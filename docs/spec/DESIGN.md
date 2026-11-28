@@ -684,3 +684,90 @@ Measurements are observed; semantic classifications are inferred from measured u
 **Coverage:** 250 visible elements sampled from 271 colour observations (16 distinct values), 9 type styles, 114 spacing and 44 radius observations, 0 shadow observations.
 
 Document model version 2. Captured 2026-11-26T23:38:38.166Z.
+
+
+---
+
+## Global Refinement Rules — Neutral-First Semantic System & Anti-Slop
+
+1. **Neutral-First Feedback**:
+   - Feedback containers (success, error, warning, info, permission) use neutral `#FFFFFF` surfaces and neutral `#1616161F` borders with `#161616` headings and `#5C5C5C` supporting text.
+   - Avoid full-surface emerald, red, amber, or blue-tinted alert cards as default feedback patterns.
+   - Use contextual, specific copy (e.g., `"Account access restored"`, `"Couldn't update subscription"`, `"4 of 5 accounts updated"`) instead of generic headings (`"Action Completed"`, `"Success!"`).
+2. **Contextual Use of Cards & Removing Unnecessary Containers**:
+   - Do not wrap simple supporting text or single metadata lines in extra bordered cards. Use plain supporting text, inline feedback, compact toasts, or thin horizontal dividers.
+3. **Semantic Color Restrictions & Functional Exceptions**:
+   - Reserve semantic foreground/border colors strictly for functional signals: inline validation text & affected input borders, destructive action buttons/labels, diff additions/deletions, progress/usage bars, and meaningful chart series.
+4. **Status Treatment**:
+   - Normal states (`Active`, `Paid`, `Published`, `Completed`, `Success`, `Operational`) use neutral plain text (`#161616` / `#5C5C5C`).
+   - Exceptional states (`Failed`, `Banned`, `Unavailable`, `Suspended`, `Degraded`, `Pending`) may use restrained semantic text without saturated pill backgrounds.
+5. **Bulk Selection Styling**:
+   - Integrate bulk selection into the table toolbar using neutral `#FFFFFF` surface, `#1616161F` border, explicit selection count + scope, `Actions ▾`, and clear action (`Clear` / `×`).
+6. **ZERO DOTS Requirement**:
+   - No status dots (`● Active`), decorative bullet separators (`•`), three-dot menus (`...`, `⋮`), three-dot loading animations, or dot pagination indicators. Use explicit text labels, `—` separators, and numbered/cursor pagination.
+
+---
+
+## Global Dark Mode Design System
+
+### 1. Theme Architecture
+- **Single-source-of-truth files:** Light and Dark designs live side-by-side inside the same feature pages across `public.figcraft`, `user.figcraft`, and `admin.figcraft` (`... / Light` and `... / Dark` artboards).
+- **Shared Semantic Collection:** All 3 FigCraft files define the `Semantic` variable collection (`VariableCollectionId:2`) with two modes (`Light` and `Dark`) and 25 color tokens, bound to component/artboard layers with explicit `Light`/`Dark` mode assignments on each artboard root.
+- **Typography & Accent:** `Geist Variable` (with `Geist Mono Variable` for technical/code blocks) and primary accent `#00B8ED` are preserved identically across both themes.
+
+### 2. Light & Dark Theme Tokens (Finalized Values)
+| Semantic Token | Light | Dark |
+| :--- | :--- | :--- |
+| `Background / Page` | `#F1F0EE` | `#141414` |
+| `Background / Sidebar` | `#F8F7F6` | `#191919` |
+| `Surface / Default` | `#FFFFFF` | `#1C1C1C` |
+| `Surface / Elevated` | `#FFFFFF` | `#242424` |
+| `Surface / Subtle` | `#F7F6F5` | `#202020` |
+| `Surface / Hover` | `#ECEAE7` | `#262626` |
+| `Surface / Selected` | `#E6E4E1` | `#292929` |
+| `Surface / Canvas` | `#F8F7F6` | `#151515` |
+| `Surface / Canvas Node` | `#FFFFFF` | `#202020` |
+| `Input / Background` | `#FFFFFF` | `#1C1C1C` |
+| `Border / Default` | `#1616161F` | `#333333` |
+| `Border / Subtle` | `#16161614` | `#2B2B2B` |
+| `Border / Strong` | `#16161638` | `#484848` |
+| `Border / Canvas Node` | `#1616161F` | `#393939` |
+| `Text / Primary` | `#161616` | `#F0F0ED` |
+| `Text / Secondary` | `#5C5C5C` | `#AAAAA6` |
+| `Text / Muted` | `#8A8A8A` | `#8E8E8A` |
+| `Accent / Primary` | `#00B8ED` | `#00B8ED` |
+| `Accent / On Primary` | `#FFFFFF` | `#141414` |
+| `Accent / Subtle` | `#DFF5FD` | `#0D2C36` |
+| `Canvas / Grid` | `#E6E4E1` | `#292929` |
+| `Canvas / Edge` | `#8A8A8A` | `#626262` |
+
+### 3. Semantic Color Usage & Neutral-First Feedback
+- **Restrained Dark Semantic Foregrounds:** Success `#87B69A`, Warning `#D6B17A`, Error `#E18B83`, Destructive `#E18B83` / `#D92D20` (buttons).
+- **Neutral-First Feedback:** Toasts, alerts, and callouts use `#1C1C1C` / `#242424` neutral surfaces with `#333333` borders and `#F0F0ED` headings (no emerald/red/amber/blue card fills).
+- **ZERO DOTS:** Preserved across all Dark Mode artboards and menus (explicit status labels, checkmarks for active theme/selections, `—` separators).
+
+### 4. Surface Hierarchy, Typography Contrast & Accessibility
+- **Luminance Hierarchy:** Page `#141414` → Sidebar `#191919` → Content `#1C1C1C` → Elevated overlays/dialogs/dropdowns `#242424`.
+- **WCAG AA Contrast:**
+  - `#F0F0ED` on `#141414` / `#1C1C1C` exceeds `15:1`.
+  - `#AAAAA6` on `#1C1C1C` exceeds `6.5:1`.
+  - `Text / Muted` adjusted from `#858581` to `#8E8E8A` so muted metadata passes `>= 4.5:1` even on `#242424` elevated surfaces.
+  - Primary `#00B8ED` buttons in Dark Mode use `#141414` foreground (`~8.15:1`) instead of white.
+
+### 5. Component State Mapping
+- **Default / Hover / Selected / Disabled:** `#1C1C1C` → `#262626` → `#292929`; disabled states preserve readable text contrast (`#8E8E8A` on `#202020`).
+- **Inputs & Focus:** `#1C1C1C` input background with `#333333` border; focus ring `#00B8ED`; validation error border `#E18B83` on affected input only.
+
+### 6. Canvas Dark Treatment (Feature Canvas & Task Canvas)
+- Canvas background `#151515`, functional grid `#292929`, unselected nodes `#202020` with `#393939` borders, selected node border `#00B8ED` (no neon glow), default edge lines `#626262`.
+
+### 7. Brand Assets, Printable Documents, Charts & Diff Colors
+- **Brand Assets:** Google official 4-color logo (`#4285F4`, `#34A853`, `#FBBC05`, `#EA4335`) preserved untouched; GitHub & dark-only marks use `#F0F0ED` on dark surfaces; Specenter mark keeps `#00B8ED`.
+- **Printable Invoices:** `Invoice Document` (`user.figcraft` Billing History) retains its printable `#FFFFFF` background with `#161616` text inside the `#141414` dark application chrome.
+- **Charts:** Clean neutral gridlines (`#2B2B2B`), readable `#AAAAA6` axis labels, `#00B8ED` primary series without neon glow or decorative dots.
+- **Diff Highlighting:** Added text `#87B69A` on `#1A2E22` localized highlight (`+`); removed text `#E18B83` on `#331D1C` localized highlight (`−`).
+
+### 8. Theme Switching Behavior
+- **Public Website:** Compact Sun/Moon icon switcher in public navbar without adding a new navbar row.
+- **User & Admin Applications:** `Appearance` item (`Light` / `Dark` / `System` with checkmark) inside the existing Account Dropdown — no separate Appearance Settings page.
+- **State Preservation & Intended Persistence:** Theme switching is presentation-only (preserves current project, document, canvas viewport, selection, filters, and unsaved edits); intended production persistence restores user/OS preference prior to initial render to prevent theme flash.
