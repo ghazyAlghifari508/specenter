@@ -1,0 +1,16 @@
+.git
+.env*
+!.env.example
+node_modules
+.output
+.nitro
+.tanstack
+.vite
+dist
+build
+out
+coverage
+playwright-report
+test-results
+design
+docs

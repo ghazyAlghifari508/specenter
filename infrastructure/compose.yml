@@ -1,0 +1,94 @@
+# Specenter Production / Full-Stack Topology Template (Dormant Deployment Foundation)
+#
+# Local frontend development on Windows uses `pnpm dev` directly and does NOT
+# require Docker, PostgreSQL, Caddy, or a background worker.
+#
+# Note on future durable worker:
+# The `worker` service (dedicated Node.js + pg-boss process) is intentionally
+# commented out below because `worker/` is not yet implemented in F01.
+# Do not enable a worker service until the backend phase implements `worker/`.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    profiles:
+      - production
+
+  web:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+    restart: unless-stopped
+    expose:
+      - '3000'
+    environment:
+      NODE_ENV: production
+      PORT: '3000'
+      HOST: 0.0.0.0
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_URL: ${DATABASE_URL:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
+      NINE_ROUTER_BASE_URL: ${NINE_ROUTER_BASE_URL:-}
+      NINE_ROUTER_API_KEY: ${NINE_ROUTER_API_KEY:-}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
+      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-false}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    profiles:
+      - production
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    expose:
+      - '5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-specenter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-specenter}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-specenter} -d ${POSTGRES_DB:-specenter}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - production
+
+  # Future durable worker service (deferred until backend phase implements `worker/`):
+  # worker:
+  #   build:
+  #     context: ..
+  #     dockerfile: infrastructure/Dockerfile
+  #   restart: unless-stopped
+  #   command: ["node", "worker/dist/index.mjs"]
+  #   environment:
+  #     NODE_ENV: production
+  #     DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL before starting worker}
+  #     NINE_ROUTER_BASE_URL: ${NINE_ROUTER_BASE_URL:-}
+  #     NINE_ROUTER_API_KEY: ${NINE_ROUTER_API_KEY:-}
+  #     SENTRY_DSN: ${SENTRY_DSN:-}
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   profiles:
+  #     - production
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:

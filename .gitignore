@@ -16,3 +16,8 @@ __pycache__/
 dist/
 build/
 out/
+.output/
+.nitro/
+.tanstack/
+playwright-report/
+test-results/

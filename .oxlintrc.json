@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc"],
+  "ignorePatterns": [
+    "node_modules/**",
+    "dist/**",
+    "build/**",
+    "out/**",
+    "coverage/**",
+    ".output/**",
+    ".nitro/**",
+    ".tanstack/**",
+    "playwright-report/**",
+    "test-results/**",
+    "design/**",
+    "docs/spec/**",
+    "src/routeTree.gen.ts"
+  ],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "react/react-in-jsx-scope": "off"
+  }
+}
