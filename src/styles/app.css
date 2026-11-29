@@ -47,6 +47,11 @@
   --color-danger-soft: var(--danger-subtle);
   --color-danger-text: var(--danger-text);
   --color-danger-foreground: var(--danger-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-text: var(--success);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-text: var(--warning);
+  --color-danger-subtle: var(--danger-subtle);
 
   --color-canvas-bg: var(--canvas-background);
   --color-canvas-surface: var(--canvas-surface);
@@ -232,4 +237,57 @@
 .prd-prosemirror table.prd-table th {
   background-color: var(--surface-subtle);
   font-weight: 600;
+}
+
+/* F16 — Task dependency canvas */
+.task-flow.react-flow {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.task-flow .react-flow__node {
+  font-family: var(--font-sans);
+}
+
+.task-flow .react-flow__edge-path {
+  stroke: var(--border-strong);
+}
+
+.task-flow .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--accent);
+}
+
+.task-flow .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow-composer);
+}
+
+.task-flow .react-flow__controls-button {
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground-secondary);
+  fill: currentColor;
+}
+
+.task-flow .react-flow__controls-button:hover {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+
+.task-flow .react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-elevated);
+}
+
+.task-flow .react-flow__attribution {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .task-flow .react-flow__minimap {
+    display: none;
+  }
 }

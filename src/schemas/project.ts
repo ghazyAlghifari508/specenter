@@ -9,7 +9,7 @@ import {
   DownstreamArtifactStatusSchema,
   ProjectPrdWorkspaceStateSchema,
 } from './prd'
-import { TaskGenerationResultSchema } from './task'
+import { TaskGenerationResultSchema, TaskWorkspaceStateSchema } from './task'
 import { ConfirmedDiscoveryContextSchema, DiscoveryDraftSchema } from './discovery'
 import { FeatureGenerationHandoffSchema, ProjectTechStackDraftSchema } from './tech-stack'
 
@@ -90,6 +90,7 @@ export const ProjectRecordSchema = z.object({
   acceptanceCriteriaGenerationResult:
     AcceptanceCriteriaGenerationResultSchema.nullable().optional(),
   taskGenerationResult: TaskGenerationResultSchema.nullable().optional(),
+  taskWorkspaceState: TaskWorkspaceStateSchema.nullable().optional(),
   downstreamArtifactStatus: DownstreamArtifactStatusSchema.nullable().optional(),
 })
 export type ProjectRecord = z.infer<typeof ProjectRecordSchema>

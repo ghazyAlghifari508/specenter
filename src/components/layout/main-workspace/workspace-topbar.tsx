@@ -1,10 +1,11 @@
-import { ChevronDown, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { BrandMark } from '@/components/shared/brand-mark'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -21,6 +22,8 @@ export interface WorkspaceTopbarProps {
   hasTasks: boolean
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
+  implementationAvailable?: boolean
+  implementationReasons?: string[]
   primaryActionLabel?: string
   primaryActionDisabled?: boolean
   onSelectArtifact: (artifact: WorkspaceArtifactId) => void
@@ -30,8 +33,9 @@ export interface WorkspaceTopbarProps {
   onNavigateDiscovery: () => void
   onBackToProjects: () => void
   onOpenExport: () => void
-  onPrimaryAction?: () => void
+  onImplementWithAI?: () => void
   onRetrySave?: () => void
+  onPrimaryAction?: () => void
   onOpenHistory?: () => void
 }
 
@@ -56,6 +60,8 @@ export function WorkspaceTopbar({
   hasTasks,
   tasksNeedsReview,
   saveState,
+  implementationAvailable = false,
+  implementationReasons = [],
   primaryActionLabel = 'Generate AC',
   primaryActionDisabled = false,
   onSelectArtifact,
@@ -65,6 +71,7 @@ export function WorkspaceTopbar({
   onNavigateDiscovery,
   onBackToProjects,
   onOpenExport,
+  onImplementWithAI,
   onPrimaryAction,
   onRetrySave,
   onOpenHistory,
@@ -147,6 +154,47 @@ export function WorkspaceTopbar({
             </button>
           ) : null}
 
+          {onImplementWithAI ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Implementation actions"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <Sparkles className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Implementation</span>
+                <ChevronDown className="size-3 text-foreground-muted" aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[280px]">
+                {!implementationAvailable && implementationReasons.length > 0 ? (
+                  <DropdownMenuLabel className="normal-case tracking-normal text-warning">
+                    Complete task plan before copying project prompt.
+                  </DropdownMenuLabel>
+                ) : null}
+                <DropdownMenuItem
+                  disabled={!implementationAvailable}
+                  onClick={onImplementWithAI}
+                  className="h-auto py-1.5"
+                >
+                  <span className="flex flex-col">
+                    <span className="text-[13px] font-medium">Implement with AI</span>
+                    <span className="text-[11px] text-foreground-muted">
+                      Set up CLI and copy the project prompt.
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onOpenExport} className="h-auto py-1.5">
+                  <span className="flex flex-col">
+                    <span className="text-[13px] font-medium">Export project</span>
+                    <span className="text-[11px] text-foreground-muted">
+                      Download planning files.
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+
           <Button
             type="button"
             variant="secondary"
@@ -179,7 +227,14 @@ export function WorkspaceTopbar({
               <SlidersHorizontal className="size-4" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" sideOffset={6} className="w-[208px]">
-              <DropdownMenuItem onClick={onOpenExport}>Export PRD (.md)</DropdownMenuItem>
+              <DropdownMenuItem onClick={onOpenExport}>
+                {activeArtifact === 'tasks' ? 'Export project' : 'Export PRD (.md)'}
+              </DropdownMenuItem>
+              {onImplementWithAI ? (
+                <DropdownMenuItem disabled={!implementationAvailable} onClick={onImplementWithAI}>
+                  Implement with AI
+                </DropdownMenuItem>
+              ) : null}
               {onPrimaryAction ? (
                 <DropdownMenuItem disabled={primaryActionDisabled} onClick={onPrimaryAction}>
                   {primaryActionLabel}

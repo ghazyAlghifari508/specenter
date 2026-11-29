@@ -93,6 +93,7 @@ import { useMockSessionStore } from '@/stores/mock-session'
 
 export interface AcWorkspacePageProps {
   projectId: string
+  targetCriterionId?: string
   projectService?: ProjectService
   assistantService?: AcAssistantService
   acGenerationService?: AcceptanceCriteriaGenerationService
@@ -107,6 +108,7 @@ const CHECKPOINT_INTERVAL_MS = 60_000
 
 interface AcWorkspaceSessionProps {
   project: ProjectRecord
+  targetCriterionId?: string
   generationResult: AcceptanceCriteriaGenerationResult | null
   projectService: ProjectService
   assistantService: AcAssistantService
@@ -201,6 +203,7 @@ function requirementPreview(
 
 function AcWorkspaceSession({
   project,
+  targetCriterionId,
   generationResult,
   projectService,
   assistantService,
@@ -245,7 +248,9 @@ function AcWorkspaceSession({
 
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const [tocOpen, setTocOpen] = useState(true)
-  const [filters, setFilters] = useState<AcFilterState>({})
+  const [filters, setFilters] = useState<AcFilterState>(() =>
+    targetCriterionId ? { query: targetCriterionId } : {},
+  )
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<DraftCriterion | null>(null)
   const draftCommittingRef = useRef(false)
@@ -1736,6 +1741,7 @@ function AcArtifactUnavailableShell({
 
 export function AcWorkspacePage({
   projectId,
+  targetCriterionId,
   projectService = mockProjectService,
   assistantService = mockAcAssistantService,
   acGenerationService = mockAcceptanceCriteriaGenerationService,
@@ -1779,6 +1785,7 @@ export function AcWorkspacePage({
     <AcWorkspaceSession
       key={`${project.id}:${project.acceptanceCriteriaGenerationResult?.operationId ?? 'manual'}:${project.acceptanceCriteriaGenerationResult?.sourcePrdRevision ?? project.acWorkspaceState?.revision ?? ''}`}
       project={project}
+      targetCriterionId={targetCriterionId}
       generationResult={project.acceptanceCriteriaGenerationResult ?? null}
       projectService={projectService}
       assistantService={assistantService}

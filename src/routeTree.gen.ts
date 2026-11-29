@@ -33,7 +33,9 @@ import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_da
 import { Route as UserProjectsProjectIdIndexRouteImport } from './routes/_user/projects/$projectId/index'
 import { Route as UserProjectsProjectIdAcRouteImport } from './routes/_user/projects/$projectId/ac'
 import { Route as UserProjectsProjectIdDiscoveryRouteImport } from './routes/_user/projects/$projectId/discovery'
+import { Route as UserProjectsProjectIdExportRouteImport } from './routes/_user/projects/$projectId/export'
 import { Route as UserProjectsProjectIdFeaturesRouteImport } from './routes/_user/projects/$projectId/features'
+import { Route as UserProjectsProjectIdImplementRouteImport } from './routes/_user/projects/$projectId/implement'
 import { Route as UserProjectsProjectIdPrdRouteImport } from './routes/_user/projects/$projectId/prd'
 import { Route as UserProjectsProjectIdTasksRouteImport } from './routes/_user/projects/$projectId/tasks'
 import { Route as UserProjectsProjectIdTechStackRouteImport } from './routes/_user/projects/$projectId/tech-stack'
@@ -158,10 +160,22 @@ const UserProjectsProjectIdDiscoveryRoute =
     path: '/discovery',
     getParentRoute: () => UserProjectsProjectIdRoute,
   } as any)
+const UserProjectsProjectIdExportRoute =
+  UserProjectsProjectIdExportRouteImport.update({
+    id: '/export',
+    path: '/export',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
 const UserProjectsProjectIdFeaturesRoute =
   UserProjectsProjectIdFeaturesRouteImport.update({
     id: '/features',
     path: '/features',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdImplementRoute =
+  UserProjectsProjectIdImplementRouteImport.update({
+    id: '/implement',
+    path: '/implement',
     getParentRoute: () => UserProjectsProjectIdRoute,
   } as any)
 const UserProjectsProjectIdPrdRoute =
@@ -203,7 +217,9 @@ export interface FileRoutesByFullPath {
   '/app/archived': typeof UserDashboardAppArchivedRoute
   '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
+  '/projects/$projectId/export': typeof UserProjectsProjectIdExportRoute
   '/projects/$projectId/features': typeof UserProjectsProjectIdFeaturesRoute
+  '/projects/$projectId/implement': typeof UserProjectsProjectIdImplementRoute
   '/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
   '/projects/$projectId/tasks': typeof UserProjectsProjectIdTasksRoute
   '/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
@@ -229,7 +245,9 @@ export interface FileRoutesByTo {
   '/app/archived': typeof UserDashboardAppArchivedRoute
   '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
+  '/projects/$projectId/export': typeof UserProjectsProjectIdExportRoute
   '/projects/$projectId/features': typeof UserProjectsProjectIdFeaturesRoute
+  '/projects/$projectId/implement': typeof UserProjectsProjectIdImplementRoute
   '/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
   '/projects/$projectId/tasks': typeof UserProjectsProjectIdTasksRoute
   '/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
@@ -260,7 +278,9 @@ export interface FileRoutesById {
   '/_user/_dashboard/app/archived': typeof UserDashboardAppArchivedRoute
   '/_user/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/_user/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
+  '/_user/projects/$projectId/export': typeof UserProjectsProjectIdExportRoute
   '/_user/projects/$projectId/features': typeof UserProjectsProjectIdFeaturesRoute
+  '/_user/projects/$projectId/implement': typeof UserProjectsProjectIdImplementRoute
   '/_user/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
   '/_user/projects/$projectId/tasks': typeof UserProjectsProjectIdTasksRoute
   '/_user/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
@@ -289,7 +309,9 @@ export interface FileRouteTypes {
     | '/app/archived'
     | '/projects/$projectId/ac'
     | '/projects/$projectId/discovery'
+    | '/projects/$projectId/export'
     | '/projects/$projectId/features'
+    | '/projects/$projectId/implement'
     | '/projects/$projectId/prd'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/tech-stack'
@@ -315,7 +337,9 @@ export interface FileRouteTypes {
     | '/app/archived'
     | '/projects/$projectId/ac'
     | '/projects/$projectId/discovery'
+    | '/projects/$projectId/export'
     | '/projects/$projectId/features'
+    | '/projects/$projectId/implement'
     | '/projects/$projectId/prd'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/tech-stack'
@@ -345,7 +369,9 @@ export interface FileRouteTypes {
     | '/_user/_dashboard/app/archived'
     | '/_user/projects/$projectId/ac'
     | '/_user/projects/$projectId/discovery'
+    | '/_user/projects/$projectId/export'
     | '/_user/projects/$projectId/features'
+    | '/_user/projects/$projectId/implement'
     | '/_user/projects/$projectId/prd'
     | '/_user/projects/$projectId/tasks'
     | '/_user/projects/$projectId/tech-stack'
@@ -531,11 +557,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserProjectsProjectIdDiscoveryRouteImport
       parentRoute: typeof UserProjectsProjectIdRoute
     }
+    '/_user/projects/$projectId/export': {
+      id: '/_user/projects/$projectId/export'
+      path: '/export'
+      fullPath: '/projects/$projectId/export'
+      preLoaderRoute: typeof UserProjectsProjectIdExportRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
     '/_user/projects/$projectId/features': {
       id: '/_user/projects/$projectId/features'
       path: '/features'
       fullPath: '/projects/$projectId/features'
       preLoaderRoute: typeof UserProjectsProjectIdFeaturesRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/implement': {
+      id: '/_user/projects/$projectId/implement'
+      path: '/implement'
+      fullPath: '/projects/$projectId/implement'
+      preLoaderRoute: typeof UserProjectsProjectIdImplementRouteImport
       parentRoute: typeof UserProjectsProjectIdRoute
     }
     '/_user/projects/$projectId/prd': {
@@ -606,7 +646,9 @@ const UserDashboardRouteWithChildren = UserDashboardRoute._addFileChildren(
 interface UserProjectsProjectIdRouteChildren {
   UserProjectsProjectIdAcRoute: typeof UserProjectsProjectIdAcRoute
   UserProjectsProjectIdDiscoveryRoute: typeof UserProjectsProjectIdDiscoveryRoute
+  UserProjectsProjectIdExportRoute: typeof UserProjectsProjectIdExportRoute
   UserProjectsProjectIdFeaturesRoute: typeof UserProjectsProjectIdFeaturesRoute
+  UserProjectsProjectIdImplementRoute: typeof UserProjectsProjectIdImplementRoute
   UserProjectsProjectIdPrdRoute: typeof UserProjectsProjectIdPrdRoute
   UserProjectsProjectIdTasksRoute: typeof UserProjectsProjectIdTasksRoute
   UserProjectsProjectIdTechStackRoute: typeof UserProjectsProjectIdTechStackRoute
@@ -616,7 +658,9 @@ interface UserProjectsProjectIdRouteChildren {
 const UserProjectsProjectIdRouteChildren: UserProjectsProjectIdRouteChildren = {
   UserProjectsProjectIdAcRoute: UserProjectsProjectIdAcRoute,
   UserProjectsProjectIdDiscoveryRoute: UserProjectsProjectIdDiscoveryRoute,
+  UserProjectsProjectIdExportRoute: UserProjectsProjectIdExportRoute,
   UserProjectsProjectIdFeaturesRoute: UserProjectsProjectIdFeaturesRoute,
+  UserProjectsProjectIdImplementRoute: UserProjectsProjectIdImplementRoute,
   UserProjectsProjectIdPrdRoute: UserProjectsProjectIdPrdRoute,
   UserProjectsProjectIdTasksRoute: UserProjectsProjectIdTasksRoute,
   UserProjectsProjectIdTechStackRoute: UserProjectsProjectIdTechStackRoute,

@@ -1,7 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { TasksHandoffPage } from '@/features/ac/tasks-handoff-page'
+import { TaskWorkspacePage } from '@/features/tasks/task-workspace-page'
 
 export const Route = createFileRoute('/_user/projects/$projectId/tasks')({
+  validateSearch: (search: Record<string, unknown>): { view?: 'canvas' | 'list' | 'kanban' } => ({
+    view:
+      search.view === 'canvas' || search.view === 'list' || search.view === 'kanban'
+        ? search.view
+        : undefined,
+  }),
   head: () => ({
     meta: [{ title: 'Tasks — Specenter' }],
   }),
@@ -10,5 +16,6 @@ export const Route = createFileRoute('/_user/projects/$projectId/tasks')({
 
 function ProjectTasksRoute() {
   const { projectId } = Route.useParams()
-  return <TasksHandoffPage projectId={projectId} />
+  const { view } = Route.useSearch()
+  return <TaskWorkspacePage projectId={projectId} initialView={view} />
 }

@@ -2,6 +2,9 @@ import { createFileRoute } from '@tanstack/react-router'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
 
 export const Route = createFileRoute('/_user/projects/$projectId/ac')({
+  validateSearch: (search: Record<string, unknown>): { criterion?: string } => ({
+    criterion: typeof search.criterion === 'string' ? search.criterion : undefined,
+  }),
   head: () => ({
     meta: [{ title: 'Acceptance Criteria — Specenter' }],
   }),
@@ -10,5 +13,6 @@ export const Route = createFileRoute('/_user/projects/$projectId/ac')({
 
 function ProjectAcRoute() {
   const { projectId } = Route.useParams()
-  return <AcWorkspacePage projectId={projectId} />
+  const { criterion } = Route.useSearch()
+  return <AcWorkspacePage projectId={projectId} targetCriterionId={criterion} />
 }

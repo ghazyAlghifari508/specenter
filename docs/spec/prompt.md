@@ -1,58 +1,58 @@
-# F16 — Task Workspace, Interactive Dependency Canvas, Dagre Layout, Task List, Kanban & Implementation Progress
+# F17 — Implement with AI, Project-Level CLI Handoff, Implementation Prompt & Multi-Artifact Export
 
 ## 1. Objective
 
-Implement Specenter's complete Task Workspace using the latest approved FigCraft designs.
+Implement Specenter's complete Implement with AI and Export Project experiences based on the latest approved FigCraft designs.
 
-Continue directly from the implementation-task generation handoff established during F15.
+Continue directly from the Task Workspace and Implementation dropdown established during F16.
 
-This task completes the core software-planning workspace by connecting confirmed project requirements to an actionable implementation plan.
+This task completes the core project-planning workflow.
 
 Implement:
 
-- Shared Main Workspace integration.
-- Canvas, List, and Kanban views.
-- One canonical project-owned task collection.
-- React Flow dependency canvas.
-- Dagre-based automatic dependency layout.
-- Implementation phase grouping.
-- Directed prerequisite relationships.
-- Dependency validation and cycle prevention.
-- Recommended implementation order.
-- Task selection and shared Task Details inspector.
-- Manual task creation and editing.
-- Task duplication, splitting, and deletion.
-- Prerequisite selection and editing.
-- Search and filtering.
-- Canvas Undo and appropriate task mutation recovery.
-- Four implementation statuses.
-- Manual Kanban status management.
-- Implementation progress calculation.
-- Separate requirement-review state.
-- Dependency warnings.
-- Task-specific AI Assistant.
-- Graph changes and Task details proposal review.
-- Safe proposal application and discard.
-- Project-owned task persistence.
-- Simulated CLI progress-event ingestion.
-- CLI synchronization failure and recovery presentation.
-- Implementation dropdown.
-- Project-level handoff to Implement with AI and Export Project in F17.
+- Dedicated Implement with AI page.
+- Dedicated Export Project page.
+- Shared project-level handoff layout.
+- Actual planning-artifact availability summary.
+- Initial CLI setup presentation.
+- Returning-user presentation.
+- Simulated project authorization states.
+- Simulated workspace connection states.
+- Project-level implementation prompt.
+- Expanded implementation prompt view.
+- Functional clipboard actions.
+- Open Kanban navigation.
+- Artifact selection.
+- Markdown package export.
+- Single Markdown export.
+- Individual artifact download.
+- Dynamic package preview.
+- Read-only file content preview.
+- Edit in workspace navigation.
+- Actual browser-generated ZIP files.
+- Actual Markdown file downloads.
+- Export-ready presentation.
+- Export validation and recovery.
+- Unsaved-change handling.
+- Pending AI proposal exclusion.
+- Partial project export.
 - Desktop, Tablet, Mobile, Light, and Dark appearances.
 
-This must be an operational frontend implementation.
+The resulting frontend must provide operational clipboard and file-export functionality.
 
-Do not substitute static dependency diagrams, hardcoded Kanban columns, decorative graph controls, or fake progress counters for actual functionality.
+CLI authorization, local workspace connectivity, and external progress synchronization remain simulated.
 
-All AI operations and CLI synchronization scenarios remain deterministic frontend simulations.
+Do not claim that an actual Specenter CLI is installed, authenticated, connected, or operational.
 
-Do not implement a real CLI, execute coding agents, connect to a user's local repository, integrate actual AI providers, or introduce production backend infrastructure.
+Specenter is a software-planning product.
 
-## 2. Inspect the existing repository
+It does not execute implementation tasks, generate the user's application code, deploy applications, or operate external coding agents during this frontend phase.
 
-Before modifying the application, inspect the actual working directory and relevant implementation handoffs.
+## 2. Inspect the existing implementation
 
-Read:
+Before modifying anything, inspect the actual repository and completed implementation handoffs.
+
+Required references:
 
 ```text
 design/figcraft/user.figcraft
@@ -67,6 +67,7 @@ docs/frontend/F12-handoff.md
 docs/frontend/F13-handoff.md
 docs/frontend/F14-handoff.md
 docs/frontend/F15-handoff.md
+docs/frontend/F16-handoff.md
 
 docs/architecture/architecture.md
 docs/architecture/dependency-baseline.md
@@ -87,37 +88,41 @@ package.json
 pnpm-lock.yaml
 ```
 
-Use actual repository paths where they differ from these suggested locations.
+Resolve actual repository paths where they differ from these suggestions.
 
 Identify:
 
-- Canonical project service.
-- Stable project identity and ownership conventions.
-- Existing Main Workspace shell.
-- Project navigation and artifact availability.
-- Actual selected technology stack.
+- Canonical project identity and lifecycle.
+- Existing authenticated frontend route boundary.
+- Main Workspace navigation.
+- F16 Implementation dropdown.
+- Existing implementation-readiness selector.
+- Actual Discovery and Tech Stack context.
 - Canonical Feature Canvas hierarchy.
-- Current PRD content and stable requirement references.
-- Current Acceptance Criteria artifact and stable criterion identifiers.
-- F15 task-generation result and source revision metadata.
-- Existing React Flow integration from F13.
-- Existing canvas interaction utilities.
-- Existing Zustand store conventions.
-- Existing persistence and revision handling.
-- Existing assistant, proposal, and history architecture.
-- Existing downstream review metadata.
-- Existing conditional AI usage contract.
-- Installed Dagre and React Flow versions.
+- Current committed PRD.
+- PRD Markdown serializer.
+- Current committed Acceptance Criteria.
+- AC Markdown serializer.
+- Current canonical Task Plan.
+- Stable task identifiers.
+- Dependency validation and topological sorting.
+- Actual implementation progress.
+- Requirement-review metadata.
+- Existing unsaved-change behavior.
+- Existing pending-proposal behavior.
+- F16 simulated CLI progress-event contract.
+- Existing clipboard and browser download utilities.
+- Appearance and shared UI primitives.
 
-Do not rebuild previous phases.
+Do not recreate F10–F16 functionality.
 
-Do not introduce a new project database, authentication system, theme provider, or general-purpose AI chatbot.
+Do not establish another project-data store.
+
+Do not copy current PRD, AC, or Tasks data into independently writable export-specific artifact records.
+
+If a required prerequisite is missing, implement only the minimum compatible extension needed by F17 and document it.
 
 Preserve unrelated changes and original FigCraft archives.
-
-If an essential prerequisite is missing, implement only the smallest compatible addition required by F16.
-
-Document that addition rather than using it as a reason to refactor unrelated completed functionality.
 
 ## 3. Authoritative FigCraft references
 
@@ -126,124 +131,107 @@ Primary source:
 ```text
 design/figcraft/user.figcraft
 
-07 · Task Workspace
-Page ID: 43089
+08 · Implement & Export
+Page ID: 44903
 ```
 
-The inspected archive contains 14 Light and 14 Dark top-level frames.
+The inspected page contains 14 Light and 14 Dark top-level frames.
+
+### Implement with AI
 
 | Frame | Light ID | Dark ID | Dimensions |
 |---|---:|---:|---|
-| Canvas / Default | 43090 | 61849 | 1440 × 900 |
-| Canvas / Selected Task | 43285 | 62044 | 1440 × 900 |
-| Canvas / AI Assistant Open | 43513 | 62272 | 1440 × 900 |
-| List / Default | 43725 | 62484 | 1440 × 900 |
-| List / Selected Task | 43833 | 62592 | 1440 × 900 |
-| Kanban / Initial | 43975 | 62733 | 1440 × 900 |
-| Kanban / Active Implementation | 44069 | 62827 | 1440 × 900 |
-| Kanban / Selected Task | 44188 | 62946 | 1440 × 900 |
-| Kanban / All Tasks Done | 44341 | 63099 | 1440 × 900 |
-| Implementation Dropdown | 44436 | 63194 | 1440 × 900 |
-| Context Menu, CLI Sync & Recovery | 44645 | 63402 | 1720 × 414 |
-| Graph Diff Preview / Revised | 44700 | 63457 | 1440 × 900 |
-| Tablet | 44764 | 63521 | 768 × 1024 |
-| Mobile Kanban | 44832 | 63589 | 390 × 844 |
+| Initial Setup | 44904 | 63616 | 1440 × 900 |
+| Returning User | 44954 | 63666 | 1440 × 900 |
+| Project Access Confirmed | 45002 | 63714 | 1440 × 900 |
+| Expanded Project Prompt | 45049 | 63761 | 1440 × 900 |
+| CLI Setup States & Handoff Feedback | 45085 | 63797 | 1100 × 531 |
+| Tablet | 45348 | 64058 | 768 × 1024 |
+| Mobile | 45393 | 64103 | 390 × 844 |
+
+### Export Project
+
+| Frame | Light ID | Dark ID | Dimensions |
+|---|---:|---:|---|
+| All Artifacts Selected | 45120 | 63831 | 1440 × 900 |
+| Selected Artifacts | 45168 | 63879 | 1440 × 900 |
+| Single Markdown | 45216 | 63927 | 1440 × 900 |
+| File Content Preview | 45264 | 63975 | 1440 × 900 |
+| Export Ready | 45294 | 64004 | 1440 × 900 |
+| Export Validation & Recovery | 45312 | 64022 | 960 × 519 |
+| Mobile | 45418 | 64128 | 390 × 844 |
 
 ### Reusable components
 
 ```text
-42952 — 16 · Task Workspace Revised Components (P14)
+44859 — 17 · Implementation & Export Revised Components (P15)
 
-42956 — Task Node / To do
-42968 — Task Node / Selected
-42980 — Task Node / In progress
-42992 — Task Node / In review
-43004 — Task Node / Done
-43016 — Task Node / Needs Review
-
-43031 — Implementation Dropdown
-43043 — Task Context Menu
-43064 — Kanban Card
-43070 — Add Prerequisite Dialog
+44863 — Implementation/Project Context Summary
+44873 — Implementation/CLI Setup Snippet
+44879 — Export/Simplified Package Tree
+44887 — Implementation/Project Prompt Card
+44897 — Implementation/Open Kanban Bar
 ```
 
-Inspect actual visible characters, component instances, source geometry, theme-specific values, connector treatment, and overrides.
+Inspect actual node content, typography, spacing, fills, borders, layout measurements, component overrides, and Dark counterparts.
 
-If a newer owner-approved revision exists, resolve its equivalent references.
+If a newer owner-approved revision exists, locate its equivalent references.
 
-Do not implement reference sheets as standalone routes.
+Do not implement reference sheets as independent application routes.
 
-Do not use artboard heights as fixed CSS application heights.
+Do not use reference artboard heights as fixed CSS application heights.
 
-## 4. Source interpretation and conflicts
+## 4. Source precedence and conflict resolution
 
-Resolve the following source details deliberately.
+Preserve the approved revised design.
 
-### Revised design takes precedence
+Apply the existing global ZERO DOTS requirement.
 
-The reusable component section explicitly states:
+The source contains decorative middle-dot separators and shortened preview text.
 
-"No Per-Task Prompts"
+Use the approved dash separators for metadata.
 
-Therefore:
+Preserve functional punctuation, Markdown syntax, code content, checkboxes, and file-tree characters.
 
-- No Generate prompt action on individual tasks.
-- No Copy task prompt action.
-- No Run task with AI action.
-- No per-task coding-agent execution.
-- No separate implementation prompt generated for every task.
+Do not treat ordinary sentence punctuation or intentional textual truncation as prohibited decorative status dots.
 
-Implement with AI is a project-level operation.
+### One project prompt
 
-Edit with AI remains available because it modifies the planning task through a reviewed proposal, not because it executes the task.
+The source contains a shorter collapsed implementation prompt and a more complete expanded implementation prompt.
 
-Do not confuse these two AI interaction types.
+These are two presentations of the same project-level handoff concept.
 
-### Incorrect assistant placeholder
+Use one canonical complete prompt.
 
-The Task Assistant source contains inherited wording:
+The collapsed presentation may preview or truncate its content.
 
-"Ask anything about this PRD..."
+The expanded presentation reveals the complete prompt.
 
-Correct only the artifact-specific wording:
+Copy prompt must always copy the same complete canonical prompt.
 
-"Ask anything about these tasks..."
+Do not generate one incomplete prompt for the collapsed state and another incompatible prompt for the expanded state.
 
-Do not redesign the entire Assistant.
+### Single selected artifact
 
-### ZERO DOTS
+The Selected Artifacts artboard retains Markdown package (.zip) in its format control while its footer displays Download Markdown.
 
-The source contains ellipsis triggers, middle-dot separators, and circle-like status symbols.
+Resolve this inconsistency.
 
-Apply the later global ZERO DOTS requirement.
+When exactly one artifact is selected, use direct Markdown download as the default effective output.
 
-Replace prohibited decorative menus and separators with the existing approved explicit Actions treatment and dash separators.
+The format control, preview, filename, file count, footer, and download action must agree with the actual effective output.
 
-Preserve meaningful status semantics using the approved text, checkmark, and functional icon treatments.
+Do not show Download Markdown and silently generate a ZIP.
 
-The dotted canvas grid is a functional spatial grid and must remain.
+### Frontend-only CLI behavior
 
-Do not remove legitimate graph connection handles or meaningful selection indicators.
+The source describes the intended future CLI product behavior.
 
-### Inconsistent sample counts
+It does not establish an existing CLI package, executable command syntax, authentication protocol, or backend API.
 
-The Canvas and List examples display twelve tasks while depicting only nine task records.
+Do not invent these implementation details.
 
-The active Kanban displays counts of five To do, two In progress, one In review, and four Done, but several cards are omitted from the illustrated viewport.
-
-These are representative designs, not complete task datasets.
-
-Do not invent missing task definitions or dependencies and claim they were extracted from FigCraft.
-
-Derive actual counts, task positions, implementation order, and progress from the canonical task artifact.
-
-### Status versus review state
-
-Needs review is not a fifth implementation status.
-
-A task can be Done and simultaneously require review because its source requirements changed.
-
-Keep those concepts separate throughout the domain model, inspector, Canvas, List, Kanban, and progress calculation.
+Implement the approved visual states through an explicitly simulated frontend contract.
 
 ## 5. Technology constraints
 
@@ -256,3212 +244,2347 @@ Continue using:
 - Base UI.
 - Lucide React.
 - TanStack Query.
-- Zustand.
 - Zod.
-- React Flow through `@xyflow/react`.
-- Dagre through `@dagrejs/dagre`.
-- Existing self-hosted Geist fonts.
+- Existing Geist Variable and Geist Mono Variable fonts.
 - Existing appearance mechanism.
 - Existing Vitest, Oxlint, and Oxfmt tooling.
 
-Use React Flow for rendering and interaction.
+Consult Context7 and installed package definitions for relevant version-specific APIs.
 
-Use Dagre for Task Canvas dependency layout.
+Verify the existing:
 
-Do not replace Dagre with ELK simply because ELK was already used during F13.
+- Routing and validated search-state conventions.
+- Query and asynchronous mutation APIs.
+- Tiptap Markdown serialization boundary.
+- Clipboard support.
+- Browser Blob and object URL behavior.
+- Existing compression or ZIP dependencies.
 
-Feature Canvas and Task Canvas have different graph requirements.
+If Context7 is unavailable, use official documentation and local dependency inspection.
 
-### Documentation verification
+Do not upgrade unrelated packages.
 
-Consult Context7 for the installed-version APIs relevant to:
+### ZIP dependency
 
-- React Flow custom nodes and edges.
-- Controlled graph updates.
-- Connection validation.
-- Node measurement.
-- Viewport operations.
-- Pan, zoom, and selection behavior.
-- Dagre graph construction.
-- Dagre rank direction and spacing configuration.
-- Dagre layout output coordinates.
-- Zustand scoped stores.
-- TanStack Router artifact navigation.
-- TanStack Query persistence and mutation behavior.
+Inspect the current dependency inventory first.
 
-Verify APIs against actual installed package definitions.
+Reuse an existing suitable browser-compatible ZIP utility if one is already available.
 
-If Context7 is unavailable, use official documentation and installed-package inspection.
+If none exists, a small maintained browser-compatible library such as fflate is an acceptable implementation direction.
 
-Do not assume API compatibility across library versions.
+Verify its actual stable version, compatibility, license, browser support, and available APIs before installing it.
 
-Do not unnecessarily upgrade dependencies.
+Do not install several compression libraries for the same task.
 
-Do not install another canvas engine, graph database, UI library, or state-management framework.
+Do not manually implement a complex ZIP binary format unless there is a compelling documented reason.
 
-If Kanban drag-and-drop requires a small additional library that is not already available, justify it through actual interaction and accessibility requirements, verify compatibility, and document the addition.
+Keep ZIP-specific code lazy-loaded or scoped to the export operation.
 
-Prefer existing dependencies and native browser capabilities where sufficient.
+Do not require a Node.js server, external API, cloud storage, or operating-system compression utility to generate downloadable files.
 
 ---
 
-# Part A — Shared Workspace & Canonical Task Domain
+# Part A — Project Handoff Routes and Layout
 
-## 6. Main Workspace integration
+## 6. Routing
 
-Reuse the Main Workspace created during F14.
+Reuse the existing authenticated project route architecture.
 
-The active artifact is Tasks.
-
-Conceptual architecture:
+Connect the two actions established during F16:
 
 ```text
-Main Workspace
-├── Global project topbar
-├── PRD / Acceptance Criteria / Tasks navigation
-├── Left navigation rail
-├── Optional secondary panel
-└── Task Workspace
-    ├── Canvas
-    ├── List
-    ├── Kanban
-    └── Shared Task Details inspector
+Implementation
+├── Implement with AI
+└── Export project
 ```
 
-Use the actual route convention established during previous phases.
-
-An illustrative destination:
+Illustrative route structure:
 
 ```text
-/projects/$projectId/tasks
+/projects/$projectId/implement
+/projects/$projectId/export
 ```
 
-The active view may use validated route search state or an existing persisted workspace preference.
+These are suggested URLs, not URLs defined by FigCraft.
 
-Do not create a separate task collection for each route or view.
+Use actual repository conventions.
 
-Canvas, List, and Kanban are three representations of the same artifact.
+Preserve the stable project ID throughout both experiences.
 
-Direct navigation must resolve actual existing project-owned task data.
+Do not create a new project when entering either page.
 
-Opening the Tasks route must not automatically generate tasks.
+Resolve the current project through the existing canonical project service.
 
-Missing, deleted, archived, or otherwise unavailable projects must respect the existing project lifecycle.
+Handle missing, deleted, archived, or otherwise unavailable projects using the established lifecycle policy.
 
-Do not resurrect a deleted project from stale task data.
+Do not restore deleted projects from stale export selections or cached implementation prompts.
 
-## 7. Global topbar
+### Route guards
+
+Implement with AI availability must use the actual F16 planning-readiness contract.
+
+Export project availability must remain independent from complete implementation readiness.
+
+A project with a valid PRD but no Tasks must still be able to export its PRD.
+
+Direct URL navigation must enforce the same applicable readiness rules as the Implementation dropdown.
+
+Do not rely only on disabled menu styling.
+
+## 7. Dedicated project topbar
 
 Use:
 
 ```text
-43091 — Global Topbar
-43105 — Implementation action
+44905 — Implement with AI Project Topbar
+45121 — Export Project Topbar
 ```
 
-Reference height: 50px.
+Reference height: 52px.
 
-Preserve:
+Approved composition:
 
-- Specenter brand.
-- Current project name.
-- Existing project dropdown.
-- PRD tab.
-- Acceptance Criteria tab.
-- Tasks tab.
-- Implementation dropdown.
-
-The active artifact is Tasks.
+```text
+Specenter / Fintrack                  Back to workspace
+```
 
 Use the actual project name.
 
-Do not retain the PRD-specific Generate AC action or the AC-specific Generate tasks action as the main action for an already generated Task Workspace.
+Preserve the source brand treatment, compact typography, alignment, and border.
 
-The approved replacement is:
+Do not render:
 
-"Implementation"
+- Public navigation.
+- Public footer.
+- Dashboard sidebar.
+- Main Workspace navigation rail.
+- PRD / AC / Tasks artifact tabs.
+- Unrelated account-management navigation.
 
-Do not add a separate large Implement with AI button beside the dropdown.
+These are dedicated project handoff pages.
 
-Do not add a Dashboard navbar or unrelated application chrome.
+Reuse a shared project-handoff topbar between Implement with AI and Export Project.
 
-The source Tasks topbar does not display the same explicit Save indicator as the PRD workspace.
+### Back to workspace
 
-Preserve the approved source composition and use the existing compact persistence feedback mechanism for actual save failures or pending work.
+Return to the actual originating project workspace.
 
-Do not imply that persistence is unnecessary merely because this particular topbar omits a save label.
+Where a valid previous task view is available, preserve it.
 
-## 8. Workspace navigation rail and secondary panels
+For example, entering Implement with AI from Task List should not necessarily return the user to a reset Canvas view.
 
-Reuse the existing F14 navigation rail.
+If no originating view is available, use the established safe project workspace destination.
 
-Reference width: 50px.
+Do not use uncontrolled browser history as the only navigation mechanism.
 
-Preserve the source-supported access to:
+Directly opened pages must still provide a valid same-project return path.
 
-- AI Assistant.
-- Project Context.
-- Applicable revision/history capability.
-- Back to Projects.
-- Account and Appearance.
+## 8. Layout geometry
 
-Do not create another general-purpose navigation system.
+Implement with AI Desktop:
 
-The Task Assistant is closed by default in the Default Canvas reference.
+- Topbar: 52px high.
+- Outer content region: 840px reference width.
+- Main inner content: 800px reference width.
+- Project Context Summary: 520 × 42px.
+- CLI Setup Snippet: 560 × 144px.
+- Project Prompt Card: 680 × 227px in collapsed reference.
+- Expanded prompt region: 800 × 340px in its reference.
+- Open Kanban bar: 800 × 64px in the main product artboard.
 
-Opening an existing secondary panel must preserve task data, selected view, and meaningful editing state.
+Export Project Desktop:
 
-Where a shared history action exists, provide a task-appropriate revision experience based on existing reusable history infrastructure.
+- Topbar: 52px high.
+- Outer content region: 920px reference width.
+- Main content: 880px reference width.
+- Artifact selection and package preview region: 880 × 214px.
+- Package Preview reusable component: approximately 340 × 171px.
+- Export footer: 880 × 34px.
 
-The F16 source does not contain a dedicated Task Version History artboard.
+These are source measurements.
 
-Do not invent an elaborate new history design.
+Use fluid width, appropriate maximum-width constraints, responsive padding, and natural content height.
 
-Use the smallest coherent task-specific adaptation where needed, and document the inferred runtime treatment.
+Do not force the text content into a fixed-height card if the actual project name or prompt is longer.
 
-## 9. Shared Task Workspace toolbar
+Keep the layout compact and source-faithful.
+
+Do not turn the handoff pages into generic SaaS landing pages.
+
+---
+
+# Part B — Implementation Readiness and Context
+
+## 9. Readiness contract
+
+Reuse the canonical readiness selector established during F16.
+
+A project-level implementation handoff should be eligible when the current planning artifacts form a coherent implementation plan.
+
+Evaluate applicable:
+
+- Valid project identity.
+- Confirmed project context.
+- Selected technology information.
+- Valid committed PRD.
+- Valid committed Acceptance Criteria.
+- Meaningful committed task collection.
+- Valid prerequisite relationships.
+- Acyclic dependency graph.
+- Relevant unresolved upstream review requirements.
+- Meaningful unsaved editing conflicts.
+
+Use actual existing progression rules.
+
+Do not create contradictory independent readiness algorithms in F16 and F17.
+
+### Readiness is not progress
+
+Do not require all tasks to be Done.
+
+A valid project with twelve tasks, all in To do, can be ready for implementation.
+
+A project with every task marked Done can still require review after its source requirements change.
+
+Do not use implementation percentage as the sole readiness signal.
+
+### Readiness failure
+
+When the task plan is incomplete or invalid:
+
+- Explain the actual missing prerequisite.
+- Preserve all existing planning artifacts.
+- Provide a valid return-to-workspace action.
+- Keep applicable export functionality available.
+
+Do not silently generate missing requirements to make the project appear ready.
+
+Do not fabricate AI usage restrictions.
+
+## 10. Project Context Summary
 
 Use:
 
 ```text
-43127 — Canvas Toolbar
-43762 — List Toolbar
-44106 — Kanban Toolbar
+44863 — Reusable Project Context Summary
+44918 — Initial Setup instance
+44968 — Returning User instance
+45016 — Project Access Confirmed instance
 ```
 
-Reference height: 44px.
-
-Left region:
-
-- Tasks.
-- Actual total task count.
-- Canvas.
-- List.
-- Kanban.
-
-Right region:
-
-- Search.
-- Filter.
-- Undo, where shown in Canvas.
-- Auto layout, where shown in Canvas.
-- Add task.
-
-Do not show Auto layout as an irrelevant List or Kanban action.
-
-Do not make the task count depend on the number of visible filtered nodes.
-
-The active view control must reflect the actual current view.
-
-Switching views must not regenerate or duplicate tasks.
-
-## 10. Consume the F15 task-generation handoff
-
-Read the existing validated generation result produced by F15.
-
-Validate:
-
-- Project ID.
-- Task artifact identity.
-- Task record structure.
-- Stable task identities.
-- Task display identifiers.
-- Implementation groups.
-- Feature references.
-- PRD requirement references.
-- Acceptance criterion references.
-- Prerequisite relationships.
-- Relevant source revision metadata.
-- Initial implementation status.
-
-Initialize the canonical Task Workspace only when a valid existing task artifact does not already exist.
-
-Do not reseed tasks after every navigation.
-
-Do not replace user-edited tasks with the original generation fixture.
-
-Do not initialize all newly generated projects with a mixture of Done, In progress, and In review statuses.
-
-Newly generated tasks begin in To do unless actual persisted implementation history establishes otherwise.
-
-The source mixed-status Canvas is an example of a project already in implementation.
-
-## 11. Canonical task model
-
-Extend the existing F15 contract minimally.
-
-A suitable conceptual model:
-
-```ts
-type ImplementationStatus =
-  | 'todo'
-  | 'in-progress'
-  | 'in-review'
-  | 'done'
-
-type ImplementationTask = {
-  id: string
-  displayId: string
-  projectId: string
-  groupId: string
-  title: string
-  objective: string
-  implementationScope: string[]
-  verificationRequirements: string[]
-
-  featureIds: string[]
-  sourceRequirementIds: string[]
-  sourceCriterionIds: string[]
-  prerequisiteTaskIds: string[]
-
-  status: ImplementationStatus
-
-  reviewState: {
-    required: boolean
-    reasons: string[]
-  }
-
-  order: number
-
-  lastStatusUpdate?: {
-    source: 'manual' | 'cli'
-    updatedAt: string
-  }
-}
-```
-
-Adapt the actual types to the existing repository.
-
-Do not create speculative production database schemas.
-
-Do not introduce redundant fields solely because they appeared in this illustrative model.
-
-### Separate state responsibilities
-
-Semantic task data includes:
-
-- Objective.
-- Implementation scope.
-- Verification requirements.
-- Source relationships.
-- Prerequisite relationships.
-- Implementation group.
-
-Progress data includes:
-
-- Implementation status.
-- Last status update.
-- Relevant status-update provenance.
-
-Presentation data includes:
-
-- Canvas positions.
-- Viewport.
-- Selected task.
-- Active view.
-- Search.
-- Filters.
-- Kanban ordering.
-- Open menus and panels.
-
-Do not treat ordinary viewport movement as a requirement revision.
-
-Do not treat implementation status updates as rewritten requirements.
-
-Preserve sufficient revision information for planning changes, progress updates, and future F17 export.
-
-## 12. Stable IDs
-
-The source uses task display IDs such as:
+Approved source inventory:
 
 ```text
-T-001
-T-006
-T-009
-T-012
-T-013
-T-014
+PRD                 Available
+Acceptance Criteria Available
+Tasks               12 tasks
 ```
 
-Use stable internal IDs and unique display identifiers.
+Derive actual values.
 
-Requirements:
+The task count comes from the committed canonical task collection.
 
-- Rename preserves identity.
-- Edit preserves identity.
-- Moving between Kanban columns preserves identity.
-- Updating status through CLI preserves identity.
-- Changing prerequisite relationships preserves identity.
-- Duplicating creates a new identity.
-- Splitting creates new identities for replacement tasks.
-- Undo restores original identities where applicable.
-- Version restoration preserves historical task references.
+Do not count pending proposed tasks.
 
-Do not derive task IDs from array positions, topological order, column order, or current task count.
+Do not count abandoned task creation drafts.
 
-Do not renumber all tasks after deleting one.
+Do not hardcode twelve tasks.
 
-A deleted task identifier must not be accidentally reassigned to another task that could receive an older CLI progress update.
+Availability must reflect actual artifact state.
 
-Use a project-owned monotonic allocation policy or an equivalent safe existing convention.
+The source does not display Discovery, Tech Stack, or Feature Canvas as extra export-style cards.
 
-## 13. Implementation groups
+Keep their relevant context available internally without adding unrelated summary widgets.
 
-The source Default Canvas defines four example planning groups:
-
-```text
-01 — Foundation
-02 — Core services
-03 — Product features
-04 — Verification
-```
-
-These are implementation phases, not Kanban statuses.
-
-Keep group assignment distinct from status.
-
-A task can belong to Foundation while its implementation status is Done.
-
-A task can belong to Product features while its status is In progress.
-
-Render actual groups derived from the F15 generation result.
-
-Do not require every user project to have exactly four groups.
-
-Do not assume authentication, database configuration, a web UI, or deployment work is required for every software project.
-
-The planned project's technologies and requirements determine its applicable task content.
-
-Do not confuse the planned project's stack with Specenter's internal application dependencies.
-
-## 14. Source-backed Fintrack task inventory
-
-The actual Default Canvas and List references contain the following task records.
-
-| ID | Title | Prerequisites shown |
-|---|---|---|
-| T-001 | Initialize project | None |
-| T-002 | Set up design system | T-001 |
-| T-003 | Configure authentication | T-001 |
-| T-004 | Create financial data models | T-001 |
-| T-005 | Build application shell | T-002 |
-| T-006 | Implement transaction recording | T-003, T-004, T-005 |
-| T-007 | Implement transaction history | T-006 |
-| T-009 | Implement monthly budgets | T-004 |
-| T-011 | Verify authorization & isolation | T-003, T-009 |
-
-Additional Kanban examples show:
-
-- T-008 — Implement transaction categories.
-- T-010 — Implement financial reports.
-- T-012 — Verify acceptance scenarios.
-
-The reference does not provide a complete prerequisite inventory for these additional task records.
-
-Use actual valid F15 seed data.
-
-Do not fabricate missing dependencies and describe them as source-extracted.
-
-### Source dependency inconsistency
-
-The reusable Needs Review node for T-009 shows two prerequisites, whereas the Default Canvas and List show T-004 as its prerequisite.
-
-Treat the reusable state sample and main screen as independent examples.
-
-Runtime prerequisite labels must derive from the actual canonical dependency collection.
-
-The displayed prerequisite count, rendered graph edges, inspector list, and recommended implementation order must agree.
+Do not add a large project-readiness percentage, artificial quality score, or analytics section.
 
 ---
 
-# Part B — Dependency Graph
+# Part C — Implement with AI
 
-## 15. Canonical dependency representation
-
-The Task Canvas is a directed acyclic graph.
-
-A prerequisite edge has this direction:
-
-```text
-Prerequisite task → Dependent task
-```
-
-Example:
-
-```text
-T-003 Configure authentication ──┐
-                                │
-T-004 Create data models ────────┼──→ T-006 Transaction recording
-                                │
-T-005 Build application shell ───┘
-```
-
-A task may have:
-
-- Zero prerequisites.
-- One prerequisite.
-- Multiple prerequisites.
-- Zero dependent tasks.
-- Multiple dependent tasks.
-
-Do not reuse the Feature Canvas parent-child hierarchy model.
-
-Do not require exactly one parent per task.
-
-Do not add an artificial root task solely because Feature Canvas has a root project node.
-
-Do not treat the visual implementation group as a prerequisite relationship.
-
-### Canonical relationships
-
-Keep one authoritative dependency representation.
-
-For example, store prerequisiteTaskIds on task records and derive React Flow edges from them.
-
-Alternatively, preserve an existing canonical dependency collection if F15 already established one.
-
-Do not maintain independently mutable edge arrays and prerequisite arrays that can disagree.
-
-## 16. Dependency invariants
-
-Every committed graph mutation must preserve:
-
-- Unique task IDs.
-- Valid same-project task references.
-- No self-dependencies.
-- No duplicate edges.
-- No references to missing tasks.
-- No cyclic prerequisite relationships.
-
-A graph may contain multiple independent starting tasks.
-
-Disconnected valid components are permitted.
-
-Do not force every task to depend on the first task.
-
-### Cycle example
-
-If the graph contains:
-
-```text
-A → B → C
-```
-
-Adding:
-
-```text
-C → A
-```
-
-creates a cycle and must be rejected.
-
-Adding another valid independent prerequisite does not create a cycle merely because a task already has a prerequisite.
-
-Validate the entire proposed next graph before committing.
-
-Use a deterministic cycle detector, such as depth-first traversal or Kahn's algorithm.
-
-A graph library may assist with layout, but layout success is not proof of dependency validity.
-
-Dagre must not be used as the sole cycle-validation mechanism.
-
-## 17. Central task commands
-
-Keep task mutations behind one coherent domain boundary.
-
-Illustrative commands:
-
-```text
-addTask
-updateTask
-duplicateTask
-splitTask
-deleteTask
-setTaskPrerequisites
-addDependency
-removeDependency
-setTaskStatus
-reviewTask
-applyTaskProposal
-commitTaskPositions
-applyAutoLayout
-```
-
-Adapt names to repository conventions.
-
-Every applicable command must:
-
-- Resolve actual current task IDs.
-- Validate the intended change.
-- Preserve unrelated records.
-- Produce a coherent next artifact.
-- Update relevant revision metadata.
-- Schedule or perform persistence.
-- Update shared project read models.
-
-Do not implement separate conflicting task mutations inside Canvas, List, Kanban, inspector, and context-menu components.
-
----
-
-# Part C — React Flow Task Canvas
-
-## 18. Canvas layout and geometry
+## 11. Initial Setup page
 
 Use:
 
 ```text
-43090 — Canvas / Default
-43285 — Canvas / Selected Task
-43513 — Canvas / AI Assistant Open
-
-43126 — Default Task Workspace
-43127 — Task Workspace Toolbar
-43149 — Canvas Viewport
-```
-
-Desktop reference:
-
-- Global topbar: 50px.
-- Navigation rail: 50px.
-- Workspace toolbar: 44px.
-- Default workspace: 1390px wide.
-- Default Canvas viewport: 1390 × 806px.
-- Inspector-open workspace: 1050px wide.
-- Inspector: 340px wide.
-- Assistant: 296px wide.
-
-Use fluid application sizing.
-
-The canvas must fill the available region beneath its toolbar.
-
-Do not hardcode the viewport to 1390 × 806px.
-
-Ensure React Flow receives a measurable nonzero parent width and height.
-
-Do not create accidental nested document scrolling.
-
-## 19. Custom task node
-
-Use:
-
-```text
-42956 — To do
-42968 — Selected
-42980 — In progress
-42992 — In review
-43004 — Done
-43016 — Needs Review
-```
-
-Reusable node reference size: approximately 244 × 115px.
-
-Actual Default Canvas node size: approximately 224 × 108px.
-
-The source node anatomy is:
-
-```text
-T-006                         Actions
-
-Implement transaction recording
-
-Transactions — Add transaction
-
-────────────────────────────────────
-
-3 prerequisites                To do
-```
-
-Preserve:
-
-- Compact identifier.
-- Explicit task action trigger.
-- Title.
-- Relevant implementation context.
-- Divider.
-- Prerequisite summary.
-- Implementation status.
-- Selected treatment.
-- Appropriate Needs review indication.
-
-Do not use the generic default React Flow node appearance.
-
-Do not create giant colored status cards.
-
-Do not display unrelated task fields such as assignee avatars, deadlines, story points, or priority scores.
-
-The source does not establish those project-management features.
-
-### Prerequisite summary
-
-Render actual prerequisite information.
-
-Use the source-supported compact forms:
-
-- 0 prerequisites.
-- A single task ID.
-- A short list of task IDs where suitable.
-- A derived prerequisite count.
-
-Long dependency inventories should remain fully accessible through Task Details.
-
-Do not hardcode the same prerequisite count for all nodes.
-
-### Status treatment
-
-Use actual theme-specific source tokens and compact status text.
-
-Do not add a random bright color scheme for each implementation group.
-
-Keep Needs review visually distinguishable from selection and implementation status.
-
-## 20. Graph edges
-
-Use the source edge treatment and actual prerequisite relationships.
-
-Requirements:
-
-- Arrow direction communicates prerequisite to dependent.
-- Edges remain attached while nodes move.
-- Edges update after dependency editing.
-- No orphaned edge remains after task deletion.
-- No duplicate edge.
-- Selected or focused relationships remain readable.
-- Edge contrast is appropriate in both themes.
-
-Do not introduce animated glowing connections.
-
-Do not draw fixed SVG edge paths that ignore actual node coordinates.
-
-Use React Flow-supported edge routing and custom edge treatment where needed.
-
-### Implementation phase labels
-
-The source displays four horizontal implementation-phase headings.
-
-Preserve their role as visual orientation.
-
-Do not convert these headings into extra executable task records.
-
-Do not create invisible dependency edges merely to force group appearance.
-
-Group labels and layout annotations must not be included in:
-
-- Task counts.
-- Progress calculation.
-- Prerequisite lists.
-- Recommended implementation order.
-- F17 export as executable tasks.
-
-## 21. Reuse F13 canvas interactions
-
-Reuse genuine shared canvas utilities from F13 where appropriate.
-
-Do not duplicate the complete Feature Canvas implementation.
-
-Preserve the established interaction contract:
-
-| Gesture | Behavior |
-|---|---|
-| Normal two-finger scroll | Horizontal/vertical pan |
-| Pinch | Zoom |
-| Ctrl+Scroll | Zoom |
-| Select tool | Select and move permitted nodes |
-| Pan tool | Move viewport |
-| Space + drag | Temporary pan |
-| Escape | Dismiss applicable interaction |
-
-Use the installed-version React Flow APIs.
-
-Do not attach competing wheel listeners.
-
-Normal trackpad scrolling must not simultaneously zoom the canvas.
-
-Preserve interaction exclusion for inputs, menus, inspector fields, and scrollable overlays.
-
-Do not hijack ordinary native text-editing shortcuts.
-
-### Floating controls
-
-Use the actual reused source components:
-
-```text
-43253 — Floating Toolbar: 40 × 115px
-43264 — Zoom Controls: 138 × 34px
-43270 — Minimap: 180 × 110px
-```
-
-Reuse the existing Select, Pan, and Add control treatment.
-
-Add must open the actual task-creation workflow.
-
-Do not allow it to create unsupported Feature Canvas node types.
-
-### Zoom and minimap
-
-Reuse the validated F13 viewport conventions where applicable.
-
-The displayed zoom percentage must reflect actual scale.
-
-Support:
-
-- Zoom in.
-- Zoom out.
-- Fit.
-- Appropriate percentage selection.
-- Zoom to selection where supported by the shared control.
-- Actual minimap graph and viewport updates.
-
-Do not hardcode 75%.
-
-The minimap must represent actual current task positions and visible graph bounds.
-
-Do not render a decorative static minimap.
-
-## 22. Manual node positioning
-
-Support spatial dragging of task nodes.
-
-A spatial move changes presentation coordinates only.
-
-It must not:
-
-- Change the task's status.
-- Change its implementation group automatically.
-- Create a prerequisite.
-- Delete a dependency.
-- Change implementation order merely because the node was moved visually.
-
-Commit relevant position updates at the end of the drag gesture.
-
-Do not persist every pointer movement.
-
-One meaningful completed drag should create one applicable canvas history operation.
-
-Connectors remain attached during movement.
-
-Restore saved manual positions on reopening the same project.
-
-## 23. Connection interaction
-
-The approved source explicitly provides Add dependency through the task context menu.
-
-That workflow must be fully functional.
-
-Where direct React Flow connection creation is supported by the chosen custom-node interaction design, route it through the same central dependency validator.
-
-Do not enable unrestricted default connections without validating them.
-
-If source-faithful direct edge editing is not available, keep the prerequisite dialog as the authoritative accessible method.
-
-Do not add prominent generic flowchart connection handles that conflict with the approved source.
-
-Document whether dependency creation uses the dialog only or additionally supports direct graph connections.
-
-Moving a task near another task is not a dependency-creation operation.
-
----
-
-# Part D — Dagre Automatic Layout
-
-## 24. Layout engine ownership
-
-Use `@dagrejs/dagre` for Task Canvas automatic layout.
-
-Dagre calculates graph positions.
-
-React Flow renders the graph and supports interaction.
-
-The canonical domain remains independent of both libraries.
-
-Do not implement Auto layout as a reset to hardcoded Fintrack coordinates.
-
-The algorithm must work for arbitrary valid task graphs.
-
-### Direction
-
-The source uses a left-to-right implementation flow.
-
-Use an appropriate verified Dagre rank direction, typically LR.
-
-Edges should read naturally from prerequisite tasks toward dependent tasks.
-
-Preserve the source visual grouping and phase-label treatment.
-
-Do not force all tasks into exactly four rigid columns when the actual dependencies require a different number of ranks.
-
-Implementation phase and topological depth are separate concepts.
-
-Use a minimal phase-aware positioning or annotation adapter where needed to retain the source visual identity.
-
-Do not change the actual dependency graph simply to achieve a visually regular four-column arrangement.
-
-## 25. Node dimensions and layout coordinates
-
-Build the Dagre graph using actual measured or validated node dimensions.
-
-Do not represent all tasks as arbitrary 100 × 100 rectangles.
-
-Account for:
-
-- Source node dimensions.
-- Long wrapped titles.
-- Actual available card width.
-- Relevant node spacing.
-- Rank spacing.
-- Disconnected graph components.
-- Actual prerequisite edges.
-
-Verify the installed Dagre output-coordinate convention.
-
-If Dagre returns node centers and React Flow expects top-left coordinates, perform the appropriate conversion.
-
-Do not accidentally offset every node by half its width or height.
-
-Do not hardcode coordinates based on the sample artboard.
-
-Ensure ordinary valid graph layouts do not contain overlapping task nodes.
-
-## 26. Auto layout operation
-
-When Auto layout is selected:
-
-1. Resolve the latest valid canonical graph.
-2. Capture the relevant graph and presentation revision.
-3. Build the Dagre input.
-4. Calculate positions.
-5. Validate the result.
-6. Reject obsolete results.
-7. Apply positions coherently.
-8. Preserve task identities and prerequisites.
-9. Record one undoable layout operation.
-10. Persist applicable presentation data.
-
-Do not modify implementation statuses, requirements, or source references.
-
-Do not rerun layout merely because a task changes from To do to In progress.
-
-Do not trigger automatic full-graph layout during every edit.
-
-Prevent duplicate overlapping layout operations.
-
-For large graphs, keep expensive work away from high-frequency rendering paths.
-
-Dagre is synchronous in its ordinary usage; only introduce a client worker if justified by actual workload or existing approved architecture.
-
-Do not create a production server worker for browser graph layout.
-
-Preserve previous positions if layout fails.
-
-## 27. Initial layout and restoration
-
-For a newly generated valid task artifact without positions:
-
-- Calculate initial layout once.
-- Establish a coherent viewport.
-
-For an existing saved task artifact:
-
-- Restore existing positions.
-- Restore relevant viewport preferences.
-- Preserve the user's manual arrangement.
-
-Switching:
-
-```text
-Canvas → List → Kanban → Canvas
-```
-
-must not unexpectedly rearrange the graph.
-
-Opening or closing the inspector must not rerun Dagre.
-
-If the selected task becomes obscured, use the smallest necessary focus adjustment instead of automatically refitting the entire graph.
-
----
-
-# Part E — Task List & Recommended Implementation Order
-
-## 28. Task List layout
-
-Use:
-
-```text
-43725 — List / Default
-43833 — List / Selected Task
-
-43780 — Main List Content, 1020px reference width
-43782 — Task List Table
+44904 — Initial Setup / Light
+63616 — Initial Setup / Dark
+
+44914 — Main Content
+44915 — Page Heading
+44918 — Project Context Summary
+44928 — Setup Section Heading
+44931 — CLI Setup Snippet
+44937 — Copy Prompt Section Heading
+44938 — Implementation Prompt Card
+44948 — Track Implementation Progress
 ```
 
 Approved heading:
 
-"Recommended implementation order"
+"Implement with AI"
 
-Approved columns:
+Approved supporting copy:
+
+"Use your project plan with your coding agent."
+
+Preserve the two-step composition.
 
 ```text
-ORDER | TASK | PREREQUISITES | STATUS
+1. Set up Specenter CLI
+
+   [CLI setup instructions]
+
+2. Copy the implementation prompt
+
+   [Implementation prompt card]
+
+Track implementation progress
+                                    Open Kanban
+```
+
+Do not introduce a third step for selecting an AI model.
+
+Do not introduce an installation wizard with invented terminal commands.
+
+Do not introduce separate instructions for every task.
+
+Do not add additional model-specific prompt cards.
+
+## 12. CLI Setup Snippet
+
+Use:
+
+```text
+44873 — Reusable CLI Setup Snippet
+44931 — Product Instance
+
+44933 — Specenter CLI setup
+44935 — Copy setup instructions
+44936 — Setup instruction content
+```
+
+Preserve the actual source component anatomy:
+
+- Compact heading.
+- Copy setup instructions action.
+- Readable instruction content.
+- Appropriate monospace treatment where established by the source.
+
+The source describes four conceptual steps:
+
+1. Access Specenter CLI in the local coding workspace.
+2. Authenticate the Specenter account.
+3. Connect the local folder to the current project.
+4. Retrieve PRD, Acceptance Criteria, and Tasks.
+
+Use the actual current project name in applicable text.
+
+### Critical restriction
+
+The frontend phase does not establish an operational CLI.
+
+Do not invent:
+
+```text
+npm install -g specenter-cli
+npx specenter init
+specenter login
+specenter connect
+specenter pull
+specenter task update
+```
+
+These examples are prohibited invented command syntax, not implementation instructions.
+
+Do not display fake API keys, access tokens, executable installation links, authorization URLs, or terminal output.
+
+Do not copy fictional shell commands to the user's clipboard.
+
+Use the approved conceptual setup instructions.
+
+Add a concise prototype clarification in the appropriate setup context indicating that actual CLI connectivity is not available in the current frontend implementation.
+
+Do not turn the clarification into a large intrusive development banner.
+
+### Functional boundary
+
+Copy setup instructions copies actual instructional text.
+
+It does not:
+
+- Install a CLI.
+- Open a terminal.
+- Authenticate an account.
+- Access local folders.
+- Connect a repository.
+- Issue a token.
+- Change implementation progress.
+
+## 13. Copy setup instructions
+
+Use the existing clipboard utility if suitable.
+
+Requirements:
+
+- Copy the complete setup instructions.
+- Include the actual current project context.
+- Preserve meaningful line breaks.
+- Do not copy truncated visible text.
+- Do not include hidden UI labels or decorative icons.
+- Do not copy actual or fictional credentials.
+- Handle clipboard rejection.
+- Show success feedback only when the copy operation succeeds.
+
+Use the browser Clipboard API through a real user-initiated interaction.
+
+If clipboard access is unavailable, provide a minimal selectable-text fallback.
+
+Do not claim success based solely on a button click.
+
+The approved feedback reference:
+
+```text
+45087 — Setup instructions copied
+```
+
+Use temporary success feedback through the existing toast convention.
+
+Do not leave a permanent success message covering subsequent controls.
+
+## 14. Returning User page
+
+Use:
+
+```text
+44954 — Returning User / Light
+63666 — Returning User / Dark
+
+44964 — Main Content
+44981 — Collapsed Setup Row
+44986 — Implementation Prompt Card
+44996 — Open Kanban Bar
+```
+
+Source supporting copy includes the current implementation progress.
+
+Example:
+
+"Resume implementation with your coding agent — 4 of 12 tasks done."
+
+Derive progress using the F16 canonical progress selector.
+
+Do not persist a separate returning-user progress counter.
+
+The setup section is collapsed by default for the appropriate returning-user state.
+
+Approved action:
+
+"Show setup"
+
+Opening Show setup must reveal the actual setup instructions.
+
+Do not reset the project or start simulated authentication merely because setup instructions were expanded.
+
+### Returning-user definition
+
+The source does not fully define how a returning user is detected.
+
+Use a minimal project-scoped frontend policy.
+
+For example:
+
+- Track whether the implementation handoff has previously been opened or setup instructions reviewed.
+- Use actual existing implementation progress when displaying the resume description.
+- Keep the returning-user preference separate from simulated connection authorization.
+
+Opening the page previously does not prove that a real local coding workspace is connected.
+
+Do not infer confirmed CLI authorization from task progress.
+
+Document the implemented returning-user policy.
+
+## 15. Project Access Confirmed
+
+Use:
+
+```text
+45002 — Project Access Confirmed / Light
+63714 — Project Access Confirmed / Dark
+
+45029 — Confirmed Access Row
+45030 — Access Confirmation
+45031 — View setup
+```
+
+The approved source displays a checkmark and confirmation for the current project.
+
+The frontend prototype may render this visual state only after an explicit successful mock authorization outcome.
+
+Use actual project identity in the displayed message.
+
+Maintain clear distinction between simulated confirmation and genuine authorization.
+
+Do not show the confirmed-access state merely because:
+
+- Setup instructions were copied.
+- The project prompt was copied.
+- The page was opened twice.
+- A task was manually marked Done.
+- The user selected Open Kanban.
+- A fixed timer elapsed without an operation result.
+
+View setup must reveal the existing instructions.
+
+It must not automatically clear the confirmed mock state.
+
+---
+
+# Part D — Simulated CLI Connection Lifecycle
+
+## 16. Reuse F16 progress integration
+
+F16 established the frontend-only task progress-event boundary.
+
+Reuse it.
+
+F17 establishes the corresponding simulated workspace-connection experience.
+
+Do not implement a second progress-event service.
+
+Do not create separate canonical Kanban progress.
+
+The frontend mock connection contract should remain suitable for replacement by a future real backend integration.
+
+No production transport or protocol is selected by this task.
+
+## 17. Connection state model
+
+Use a small validated frontend model.
+
+Illustrative direction:
+
+```ts
+type MockCliConnectionState =
+  | 'not-connected'
+  | 'awaiting-authorization'
+  | 'authorized'
+  | 'authorization-failed'
+  | 'expired'
+  | 'project-mismatch'
+```
+
+An associated record may contain:
+
+```ts
+type MockCliConnection = {
+  projectId: string
+  state: MockCliConnectionState
+  connectedProjectId?: string
+  lastCheckedAt?: string
+  simulated: true
+}
+```
+
+Adapt to the actual F16 integration contract.
+
+Do not create speculative production session or token schemas.
+
+Do not store real credentials.
+
+Keep this state distinct from the existing application login session.
+
+A signed-in Specenter web user is not necessarily an authorized local CLI workspace.
+
+A simulated connection state is not evidence of a real connection.
+
+## 18. CLI setup state references
+
+Use:
+
+```text
+45085 — CLI Setup States & Handoff Feedback / Light
+63797 — Dark counterpart
+```
+
+Actual source states:
+
+| Node | State | Action |
+|---|---|---|
+| 45087 | Setup instructions copied | Temporary confirmation |
+| 45091 | Awaiting project authorization | Check status |
+| 45097 | Authorization failed | Retry setup |
+| 45103 | CLI connection expired | Reconnect |
+| 45109 | Project mismatch | Switch project |
+| 45115 | Prompt copied | Temporary confirmation |
+
+Implement these as meaningful state presentations.
+
+Do not render all six messages simultaneously.
+
+Do not create six separate product routes.
+
+Use existing neutral feedback and recovery primitives.
+
+Avoid decorative status dots.
+
+## 19. Awaiting project authorization
+
+Approved source heading:
+
+"Awaiting project authorization"
+
+Action:
+
+"Check status"
+
+Use the existing mock-provider boundary.
+
+Check status must resolve the appropriate current simulated connection state.
+
+Do not fabricate real external authorization.
+
+In a normal frontend-only environment without a configured real integration, represent the unavailable real connection honestly.
+
+Deterministic test scenarios may supply successful, pending, failed, or mismatched simulated results.
+
+Do not expose developer-only scenario selectors in the production-facing UI.
+
+Prevent overlapping status-check operations.
+
+Use an actual operation identity so stale responses cannot authorize the wrong project.
+
+## 20. Authorization failed
+
+Approved heading:
+
+"Authorization failed"
+
+Action:
+
+"Retry setup"
+
+Preserve the current project.
+
+Preserve existing setup and prompt state.
+
+Retry setup must invoke the appropriate simulated recovery boundary or reopen the required setup context.
+
+Do not delete planning artifacts.
+
+Do not reset implementation progress.
+
+Do not log the user out of the web application solely because a simulated CLI authorization failed.
+
+Do not invent an OAuth login endpoint or local authentication callback.
+
+## 21. CLI connection expired
+
+Approved heading:
+
+"CLI connection expired"
+
+Action:
+
+"Reconnect"
+
+Connect the F16 simulated synchronization-failure action to this state.
+
+Preserve previously accepted implementation statuses.
+
+Reconnect must use the correct project-scoped mock operation.
+
+Do not generate a new project access token.
+
+Do not claim a real expired token exists.
+
+Manual Kanban editing remains available.
+
+Export remains available.
+
+Copy prompt remains available for valid planning data, subject to the appropriate truthful frontend-only handoff guidance.
+
+## 22. Project mismatch
+
+Approved heading:
+
+"Project mismatch"
+
+Action:
+
+"Switch project"
+
+The state represents a simulated local workspace associated with a different project.
+
+Use actual project identities where available.
+
+Do not automatically replace the current browser project with another project.
+
+Do not overwrite the other project's task plan.
+
+The recovery action must resolve the mismatch through the mock connection boundary.
+
+Do not automatically authorize the requested project without an explicit corresponding simulated result.
+
+Do not allow a progress event intended for another project to update the current project's tasks.
+
+## 23. Cancellation and stale-result protection
+
+Every asynchronous mock connection operation must belong to:
+
+- Current project identity.
+- Current operation identity.
+- Relevant connection state.
+
+Ignore obsolete results after:
+
+- Project switching.
+- Project deletion.
+- Operation cancellation.
+- A newer connection attempt.
+- Relevant route teardown.
+
+Do not let an old project's successful simulated authorization appear as confirmation for the newly opened project.
+
+Do not use indefinite polling during the frontend-only phase.
+
+Clean up timers and operation resources.
+
+The actual production connection mechanism belongs to a later backend implementation.
+
+---
+
+# Part E — Canonical Project Implementation Prompt
+
+## 24. Prompt architecture
+
+The implementation prompt is project-level.
+
+It instructs an external coding agent to work from the approved Specenter planning artifacts.
+
+It is not:
+
+- A separate generated prompt for every task.
+- The code of the planned application.
+- An executable shell script.
+- An autonomous coding agent.
+- A hidden system prompt.
+- A real LLM generation request.
+
+Use a deterministic local prompt builder.
+
+A suitable conceptual boundary:
+
+```ts
+buildProjectImplementationPrompt(context)
+```
+
+The builder receives the actual current project's validated handoff context.
+
+Do not call AI simply to build this standard implementation instruction.
+
+Do not deduct AI usage.
+
+Do not hardcode Fintrack.
+
+Do not confuse the project's selected implementation stack with Specenter's own internal stack.
+
+## 25. Source prompt requirements
+
+Use:
+
+```text
+44887 — Reusable Project Prompt Card
+44892 — Collapsed Prompt Content
+
+45049 — Expanded Project Prompt
+45075 — Complete Expanded Prompt Content
+```
+
+The complete expanded source establishes these instructions:
+
+- Implement the actual project using its approved planning artifacts.
+- Retrieve the current PRD, Acceptance Criteria, and structured implementation tasks.
+- Understand project requirements, selected technologies, scope boundaries, and dependencies.
+- Inspect current implementation statuses.
+- Avoid repeating completed work unnecessarily.
+- Follow a valid dependency-respecting implementation order.
+- Confirm prerequisites before starting a task.
+- Update task progress through the CLI when the integration is available.
+- Verify relevant acceptance criteria before declaring completion.
+- Do not mark tasks Done when required verification has failed or is incomplete.
+
+Preserve these requirements.
+
+Do not expand the prompt into an unrelated massive generic coding-agent instruction.
+
+The source establishes a concise project handoff, not an entire alternative implementation plan.
+
+## 26. Frontend-only prompt handling
+
+The intended source prompt assumes a configured operational CLI.
+
+The current frontend implementation cannot provide that integration.
+
+Preserve the intended future CLI handoff concept without copying instructions that falsely assume the CLI is currently operational.
+
+Use a minimal conditional distinction:
+
+- If an actual configured Specenter CLI is available in a future integration, retrieve artifacts and synchronize statuses through it.
+- Otherwise, use the exported planning Markdown files supplied by the user and report implementation progress for manual tracking.
+
+The current frontend mock authorization state must not be treated as evidence of actual CLI availability.
+
+Do not generate invented CLI commands.
+
+Do not instruct the coding agent to execute commands that have not been defined by the product.
+
+Do not tell the coding agent that it has already retrieved project files when no retrieval has occurred.
+
+### Illustrative canonical prompt
+
+Use the actual project name and source-aligned wording.
+
+A suitable frontend-compatible direction:
+
+```text
+Implement the [project name] project using its approved
+Specenter planning artifacts.
+
+Retrieve the current PRD, acceptance criteria, and
+structured implementation tasks through the configured
+Specenter CLI, if available. Otherwise, use the exported
+planning files provided with this instruction.
+
+Read and understand the project requirements, selected
+technology stack, scope boundaries, and task dependencies
+before beginning implementation.
+
+Inspect the existing implementation and task statuses.
+Avoid repeating completed work unnecessarily. Follow a
+valid dependency-respecting implementation order and
+confirm required prerequisites before starting each task.
+
+Verify the relevant acceptance criteria using checks
+appropriate to the task. Do not mark a task done if its
+required verification has failed or remains incomplete.
+
+Synchronize task progress through the configured CLI
+when available. Otherwise, report status updates using
+the stable task identifiers for manual tracking.
+```
+
+This is a source-aligned implementation recommendation, not a new source-extracted paragraph.
+
+Keep the final prompt concise and appropriate to the actual product.
+
+## 27. Current project context
+
+The prompt must identify the actual project.
+
+Use meaningful current project context where necessary.
+
+Do not fabricate:
+
+- Repository URL.
+- Local project folder.
+- Operating system.
+- Coding agent.
+- Framework versions.
+- Deployment destination.
+- Installed CLI.
+- Existing application files.
+- Completed implementation checks.
+
+Do not include secrets, access tokens, user account credentials, or private application configuration in the prompt.
+
+Do not expose raw unrelated conversation history.
+
+The approved planning artifacts remain the authoritative implementation specification.
+
+Do not embed a second independently generated full PRD, AC collection, and task list inside the prompt.
+
+The exported planning files provide that content.
+
+### Pending changes
+
+The prompt must not direct the coding agent to implement unaccepted AI proposals.
+
+Resolve meaningful unsaved planning conflicts according to the existing readiness policy.
+
+Do not describe an outdated task plan as current without appropriate review.
+
+## 28. Implementation Prompt Card
+
+Use:
+
+```text
+44938 — Initial Setup Prompt Card
+44986 — Returning User Prompt Card
+45033 — Access Confirmed Prompt Card
+44887 — Reusable Component
+```
+
+Reference size: 680 × 227px.
+
+Approved anatomy:
+
+```text
+Implementation prompt                 Expand
+────────────────────────────────────────────
+
+[Prompt content preview]
+
+────────────────────────────────────────────
+One project-level prompt for your coding agent
+
+                                  Copy prompt
 ```
 
 Preserve:
 
-- Compact table composition.
-- Order column.
-- Task ID and title.
-- Actual prerequisite references.
-- Current implementation status.
-- Selected-row treatment.
-- Shared inspector.
+- Header.
+- Expand action.
+- Readable prompt preview.
+- Footer.
+- Copy action.
+- Compact source styling.
 
-Do not replace the List view with an unrelated generic administrative data table containing unnecessary columns.
+Use the actual canonical prompt as the preview source.
 
-Do not add fake dates, assignees, estimated hours, or progress percentages.
+Do not maintain a separately hardcoded preview string that can become inconsistent with copied content.
 
-## 29. Topological ordering
+Long project names and long prompt content must wrap or truncate predictably without obscuring controls.
 
-Recommended implementation order must derive from the dependency graph.
+Do not add:
 
-Implement a deterministic topological sort.
+- Regenerate prompt.
+- Model selection.
+- Prompt quality score.
+- Prompt marketplace.
+- Edit prompt with AI.
+- Per-task prompt tabs.
+- Code execution controls.
+
+## 29. Expanded Project Prompt
+
+Use:
+
+```text
+45049 — Expanded Project Prompt / Light
+63761 — Expanded Project Prompt / Dark
+
+45073 — Expanded Prompt Heading
+45074 — Expanded Content Region
+45075 — Prompt Body
+45077 — Copy prompt
+```
+
+The source replaces the ordinary setup/prompt composition with a focused expanded prompt presentation while retaining project context and Open Kanban access.
+
+Implement the actual expanded state.
+
+Do not display the entire expanded prompt as a small unreadable tooltip.
+
+Do not stack duplicate collapsed and expanded prompt cards.
+
+The user must be able to return to the normal setup view.
+
+The source does not establish a complete dedicated Collapse control.
+
+Use the smallest source-consistent return action and document its placement.
+
+Expanded and collapsed states consume the same canonical prompt.
+
+Changing appearance or expanding the prompt must not regenerate different instructions.
+
+## 30. Copy prompt
+
+Copy the complete canonical implementation prompt.
 
 Requirements:
 
-- Every prerequisite appears before its dependent in the recommended order.
-- Independent tasks receive stable deterministic tie-breaking.
-- Actual implementation group and sibling/order metadata may assist tie-breaking.
-- Tie-breaking must never violate prerequisite ordering.
-- The displayed order number is not the task's stable ID.
-- Manual node positioning does not determine implementation order.
-- Changing status does not arbitrarily reorder the implementation plan.
+- Same content from collapsed and expanded states.
+- Correct actual project name.
+- Complete instructions.
+- Preserved line breaks.
+- No truncation.
+- No fake command syntax.
+- No authentication credentials.
+- No invisible UI metadata.
 
-Do not sort tasks alphabetically and describe the result as dependency-aware implementation order.
+Copying the prompt must not:
 
-Do not assume ascending display IDs always represent a valid order.
+- Change task statuses.
+- Mark implementation started.
+- Mark implementation completed.
+- Connect the CLI.
+- Create a new project.
+- Deduct AI usage.
+- Trigger actual coding activity.
 
-If an invalid persisted dependency graph is recovered, do not produce a misleading successful topological order.
+Use actual clipboard operation success to display feedback.
 
-Display the relevant dependency recovery state and preserve affected task information.
+Reference:
 
-## 30. List interaction
+```text
+45115 — Prompt Copied feedback
+```
 
-Selecting a task opens the same shared Task Details inspector used by Canvas and Kanban.
+The source mentions Claude Code, Codex, Cursor, Google Antigravity, OpenCode, and GitHub Copilot as examples of external coding agents.
 
-The selected task ID must remain coherent when switching views.
+These are informational examples.
 
-Prerequisite references should resolve the actual related tasks.
+Do not present them as individually integrated providers.
 
-Allow the user to inspect a prerequisite or dependent task without creating another task record.
+Do not redirect or send project content to any external provider automatically.
 
-Use meaningful row and control keyboard accessibility.
-
-Do not nest several interactive controls inside an invalid clickable table row structure.
-
-Search and filters apply to the displayed list but must not mutate the canonical recommended implementation order.
-
-If filtered prerequisites are not visible, their references remain accurate.
-
----
-
-# Part F — Shared Task Details Inspector
-
-## 31. Inspector composition
+## 31. Open Kanban
 
 Use:
 
 ```text
-43480 — Canvas Task Inspector
-43941 — List Task Inspector
-44307 — Kanban Task Inspector
+44897 — Reusable Open Kanban Bar
+44948 — Initial Setup instance
+44996 — Returning User instance
+45043 — Access Confirmed instance
+45079 — Expanded Prompt instance
 ```
 
-Reference width: 340px.
+Approved heading:
 
-Use one reusable inspector.
+"Track implementation progress"
 
-Approved sections:
+Approved action:
 
-- Task details.
-- Task ID.
-- Task title.
-- Status.
-- Objective.
-- Implementation scope.
-- Prerequisites.
-- Dependent tasks.
-- Related requirements.
-- Verification requirements.
-- Last status update where applicable.
-- Edit task.
+"Open Kanban"
 
-Do not create separate inconsistent inspectors for each view.
+Navigate to the actual F16 Kanban view for the same project.
 
-Do not add an individual task prompt field, code editor, AI-generated implementation code, terminal, or Execute task button.
+Use the established route or validated view-state contract.
 
-## 32. Source T-006 inspector example
+Do not generate a new Kanban artifact.
 
-Source task:
+Do not reset implementation status.
 
-"T-006 — Implement transaction recording"
+Do not mark the CLI connected.
 
-Objective:
+The source's supporting text describes intended CLI status synchronization.
 
-"Implement validated income and expense recording."
+Use concise truthful wording that distinguishes current manual/mock progress tracking from the future real CLI integration.
 
-Implementation scope:
-
-- Transaction form.
-- Input validation.
-- Transaction persistence.
-
-Prerequisites:
-
-- T-003 — Configure authentication.
-- T-004 — Create financial data models.
-- T-005 — Build application shell.
-
-Dependent tasks:
-
-- T-007 — Implement transaction history.
-
-Related requirements:
-
-```text
-PRD §4.2
-AC-005
-AC-006
-```
-
-Verification requirements:
-
-"Validate the associated scenarios."
-
-The selected Kanban source additionally displays:
-
-"Last status update — Manual"
-
-Use actual current task data.
-
-Do not hardcode this inspector content for every selected task.
-
-## 33. Related requirement navigation
-
-Resolve actual stable references established during F13–F15.
-
-A task may reference:
-
-- Multiple features.
-- Multiple PRD requirements.
-- Multiple acceptance criteria.
-- Relevant technology context.
-
-The displayed PRD section number and criterion display ID are presentation labels.
-
-The persistent relationship must use stable identifiers.
-
-Implement relevant navigation to the actual source artifact.
-
-For example:
-
-- PRD §4.2 opens the actual current PRD section.
-- AC-005 opens the actual criterion.
-- Feature references resolve the corresponding Feature Canvas node where appropriate.
-
-Preserve the same project identity.
-
-Do not navigate to a different project's artifact.
-
-If a referenced requirement no longer exists, preserve historical reference information and expose the actual review state.
-
-Do not fabricate a valid source link.
-
-## 34. Status selector
-
-The inspector Status control must update the canonical implementation status.
-
-Available values:
-
-```text
-To do
-In progress
-In review
-Done
-```
-
-No fifth status is introduced for Needs review.
-
-Changing status through the inspector must update:
-
-- Canvas node treatment.
-- List row treatment.
-- Kanban column placement.
-- Actual implementation progress.
-- Last status update metadata.
-
-Use the same central status-transition command for every view.
-
-Do not update only the local inspector field.
-
-Dependency warnings must be evaluated before the applicable Done transition.
-
-Do not report a task successfully changed if persistence failed.
-
-## 35. Edit task
-
-The source includes Edit task but does not contain a dedicated complete editing form.
-
-Reuse the inspector or existing compact dialog/form pattern with minimal source-consistent additions.
-
-Editable planning fields should include:
-
-- Task title.
-- Objective.
-- Implementation scope.
-- Verification requirements.
-- Applicable implementation group.
-- Relevant source associations where supported.
-
-Prerequisites use the dedicated dependency-selection workflow.
-
-Status remains distinct from planning edits.
-
-### Editing transaction
-
-Opening Edit task initializes a temporary buffer.
-
-Save validates and commits the intended change.
-
-Cancel preserves the previous committed task.
-
-Require a meaningful title.
-
-Use reasonable structural validation for generated or manually authored planning fields.
-
-Do not impose arbitrary word-count requirements.
-
-Do not automatically replace unknown requirements with fabricated content.
-
-Prevent loss of meaningful unsaved edits when switching the selected task.
-
-Use the existing minimal unsaved-change convention.
-
-Do not add confirmation dialogs when no meaningful edits exist.
+Manual status editing must remain usable without CLI connectivity.
 
 ---
 
-# Part G — Task Management
+# Part F — Export Project
 
-## 36. Add task
+## 32. Export Project page
 
-Use the source-defined Add task action.
+Use:
 
-The reference does not establish a complete dedicated creation dialog.
+```text
+45120 — All Artifacts Selected / Light
+63831 — Dark counterpart
 
-Implement the smallest coherent form consistent with the shared Task Details editor.
+45130 — Main Content
+45131 — Heading Region
+45134 — Artifact Selection and Format
+45163 — Divider
+45164 — Export Footer
+```
+
+Approved heading:
+
+"Export project"
+
+Supporting copy:
+
+"Download your planning files."
+
+Preserve the source two-region composition:
+
+```text
+Include in export             Package preview
+
+[✓] PRD                        project-name/
+[✓] Acceptance Criteria         ├── prd.md
+[✓] Tasks                       ├── acceptance-criteria.md
+                                └── tasks.md
+
+Format
+Markdown package (.zip)
+
+─────────────────────────────────────────────
+
+3 files — Markdown package          Download ZIP
+```
+
+Use actual availability and current project identity.
+
+Do not add dashboard metrics, marketing content, extra file types, cloud-sharing options, or automatic deployment features.
+
+## 33. Artifact inventory
+
+The approved project export includes exactly three selectable planning artifacts.
+
+| Artifact | Package filename |
+|---|---|
+| PRD | prd.md |
+| Acceptance Criteria | acceptance-criteria.md |
+| Tasks | tasks.md |
+
+Do not add separate default export checkboxes for:
+
+- Discovery answers.
+- Technology stack.
+- Feature Canvas.
+- Conversation history.
+- AI proposals.
+- Version History.
+- Account information.
+- Implementation prompt.
+- CLI configuration.
+- Database schema.
+- Generated application code.
+
+The current source supports three planning files.
+
+Relevant confirmed project context may be included within appropriate document content according to the existing serializer contract.
+
+Do not silently expand the package inventory.
+
+## 34. Artifact availability
+
+Resolve availability through the canonical project service.
+
+An artifact is not available merely because a route exists.
+
+Distinguish:
+
+- Valid committed artifact.
+- Valid but incomplete artifact.
+- Artifact not generated.
+- Artifact loading.
+- Artifact retrieval failure.
+- Invalid data requiring recovery.
+
+Use the existing product lifecycle policy.
+
+Export all available artifacts by default.
+
+Unavailable artifacts must be clearly identified and unavailable for selection.
+
+Do not create empty Markdown files and pretend missing artifacts were generated.
+
+Do not disable every available export because one artifact is unavailable.
+
+If Tasks have not been generated, PRD and Acceptance Criteria remain exportable.
+
+## 35. Selection behavior
+
+The selection controls must update actual export configuration.
 
 Support:
 
-- Meaningful task title.
-- Applicable implementation group.
+- Selecting available artifacts.
+- Deselecting selected artifacts.
+- Selecting a single artifact.
+- Selecting multiple artifacts.
+- No artifact selected.
+
+Use accessible checkbox controls.
+
+Preserve the source compact label and filename treatment.
+
+Do not render checkbox glyphs as inert text.
+
+The visible selected artifact count must derive from the actual selected available artifact identities.
+
+Changing selection must update:
+
+- Effective output format.
+- Package preview.
+- File count.
+- Filename.
+- Download button.
+- Validation state.
+- Read-only preview availability.
+
+Do not generate file bytes unnecessarily for every checkbox change.
+
+Build a lightweight derived export manifest first.
+
+## 36. Export formats
+
+Approved formats:
+
+```text
+Markdown package (.zip)
+Single Markdown (.md)
+```
+
+### Markdown package
+
+For multiple selected artifacts:
+
+- Create a valid ZIP archive.
+- Include one Markdown file per selected artifact.
+- Use the source-supported project directory structure.
+
+### Single Markdown
+
+For one or more selected artifacts:
+
+- Produce one Markdown file.
+- Include only the selected artifact contents.
+- Preserve their logical order.
+
+### One selected artifact
+
+The source Selected Artifacts footer explicitly establishes direct Markdown output.
+
+Use that behavior as the default for one selected artifact.
+
+Synchronize the effective format control and actual download action.
+
+Do not create a misleading one-file ZIP presentation unless an explicit future approved format behavior supports it.
+
+When returning from one selected artifact to several, restore a coherent previously selected multi-artifact format or the default ZIP format.
+
+Document the exact selection/format transition policy.
+
+Do not add PDF, DOCX, HTML, JSON, CSV, or proprietary export formats.
+
+---
+
+# Part G — Export Snapshot and Serialization
+
+## 37. One coherent export snapshot
+
+Export must use a coherent project snapshot.
+
+Do not independently fetch PRD, AC, and Tasks at different times during ZIP construction without checking their relevant identities and revisions.
+
+A suitable boundary:
+
+```ts
+type ProjectExportSnapshot = {
+  projectId: string
+  projectName: string
+  selectedArtifacts: ArtifactKind[]
+  format: ExportFormat
+  artifactRevisions: ArtifactRevisionMap
+  files: ExportFile[]
+}
+
+type ExportFile = {
+  artifactKind: ArtifactKind | 'combined'
+  path: string
+  content: string
+}
+```
+
+Adapt to the actual application architecture.
+
+Do not create a second writable project database.
+
+Build the snapshot from actual selected committed artifacts.
+
+The snapshot must remain immutable during one preview or download operation.
+
+Preview, Copy Markdown, and the associated download must use the same generated content.
+
+If source artifacts change, detect the changed revisions before starting a new export.
+
+Do not silently show a preview of old content and download newer different content under the same operation.
+
+## 38. PRD serialization
+
+Reuse the F14 canonical Markdown serializer.
+
+Do not introduce another incompatible PRD conversion engine.
+
+Export actual committed document content.
+
+Preserve supported:
+
+- Document title.
+- Headings.
+- Paragraphs.
+- Lists.
+- Links.
+- Tables.
+- Dividers.
+- Applicable text formatting.
+- Requirement context where already represented.
+
+Do not export raw Tiptap JSON as a Markdown file.
+
+Do not scrape the rendered editor DOM.
+
+Do not serialize the initial generation seed when an edited current document exists.
+
+Do not discard table rows or cells.
+
+If the existing Markdown conversion cannot preserve a supported rich-text feature without loss, retain the documented compatible fallback or identify the limitation.
+
+Do not claim lossless serialization when it has not been established.
+
+Keep the export serializer independent from mounting a live document editor wherever the existing architecture permits.
+
+## 39. Acceptance Criteria serialization
+
+Reuse the F15 structured Markdown serializer.
+
+Export actual committed criteria.
+
+Organize content according to canonical module and feature grouping.
+
+Include applicable:
+
+- Stable criterion display IDs.
+- Criterion titles.
+- Given conditions.
+- When events.
+- Then outcomes.
+- Additional And conditions.
+- Source requirement references.
+- Relevant unresolved-link information.
+
+Do not omit a criterion because:
+
+- Its module is collapsed.
+- Search does not match it.
+- A filter hides it.
+- It is outside the visible viewport.
+
+Do not include uncommitted inline editing buffers.
+
+Do not include pending proposed criteria.
+
+Do not fabricate source PRD references.
+
+## 40. Task serialization
+
+Use the actual F16 canonical task plan.
+
+The source file preview establishes:
+
+```text
+Recommended implementation order
+
+Task ID
+Task title
+Phase
+Prerequisites
+Scope
+References
+```
+
+The exported task file must be sufficiently complete for the intended project-level coding-agent handoff.
+
+Include applicable:
+
+- Project name.
+- Task display IDs.
+- Actual recommended implementation order.
+- Implementation group or phase.
+- Task title.
 - Objective.
 - Implementation scope.
+- Actual prerequisite task IDs.
+- Related requirement and criterion references.
 - Verification requirements.
-- Valid optional source references.
-- Valid optional prerequisites.
+- Current implementation status.
+- Relevant requirement-review warnings.
 
-New manually created tasks begin in To do unless an existing approved explicit status-selection workflow establishes otherwise.
+Use stable task identities consistently.
 
-Do not invoke AI automatically when Add task is clicked.
+Do not use arbitrary array order when the dependency-aware order is available.
 
-Do not create an incomplete committed task before form confirmation.
+Reuse the existing F16 topological-sort implementation.
 
-On success:
+Do not regenerate the graph from visual node coordinates.
 
-- Allocate unique task identifiers.
-- Validate the complete proposed graph.
-- Insert the task.
-- Update Canvas, List, and Kanban.
-- Update relevant counts and progress.
-- Persist through the project service.
+Do not include:
 
-Cancel leaves the canonical artifact unchanged.
+- React Flow internal state.
+- Viewport coordinates.
+- Decorative group nodes.
+- Search queries.
+- Active filters.
+- Open inspector state.
+- Temporary selection data.
 
-## 37. Task context menu
+### Invalid graph recovery
+
+A project may contain a recoverable invalid dependency graph.
+
+Do not produce a fake valid recommended implementation order.
+
+If the task artifact is not safe for ordinary implementation export, identify the actual problem.
+
+Preserve export of other valid selected artifacts.
+
+If the existing product policy permits exporting recoverable task content, clearly identify unresolved dependency issues and omit any falsely validated implementation order.
+
+Do not automatically repair or delete user task records during export.
+
+## 41. Combined Markdown serialization
+
+When Single Markdown is selected, combine the selected artifacts into one meaningful document.
+
+Recommended structure:
+
+```md
+# Project name — Project Plan
+
+## Product Requirements Document
+
+[Actual selected PRD content]
+
+## Acceptance Criteria
+
+[Actual selected AC content]
+
+## Implementation Tasks
+
+[Actual selected Tasks content]
+```
+
+Include only selected sections.
+
+Use stable ordering:
+
+1. PRD.
+2. Acceptance Criteria.
+3. Tasks.
+
+Normalize heading boundaries deliberately so that combined content remains readable.
+
+Do not simply concatenate malformed Markdown fragments without necessary separation.
+
+Preserve code fences, tables, nested lists, links, and requirement identifiers.
+
+Do not blindly renumber or rewrite requirements.
+
+Do not fabricate a missing artifact section.
+
+The combined file is a derived export artifact.
+
+It must not become a fourth canonical planning artifact inside the project.
+
+## 42. Filename and path generation
+
+Use a deterministic sanitized project filename.
+
+Source example:
+
+```text
+fintrack/
+├── prd.md
+├── acceptance-criteria.md
+└── tasks.md
+```
+
+ZIP filename:
+
+```text
+fintrack-plan.zip
+```
+
+Combined Markdown filename:
+
+```text
+fintrack-plan.md
+```
+
+For direct single-artifact downloads, use a consistent meaningful filename aligned with the existing F14/F15 export convention.
+
+For example:
+
+```text
+fintrack-prd.md
+fintrack-acceptance-criteria.md
+fintrack-tasks.md
+```
+
+The source package entries retain their short canonical filenames.
+
+### Filename safety
+
+Handle:
+
+- Spaces.
+- Long names.
+- Unicode characters.
+- Reserved filename characters.
+- Slashes and backslashes.
+- Empty sanitized names.
+- Dot segments.
+- Windows reserved device names where applicable.
+
+Do not allow project names to create unintended ZIP directory traversal paths.
+
+Do not permit arbitrary absolute paths.
+
+Do not include user-supplied file paths as ZIP entry names.
+
+Use a safe fallback when the project name cannot produce a meaningful filename.
+
+Do not mutate the actual project display name merely to sanitize an export filename.
+
+---
+
+# Part H — Package Preview and File Content Preview
+
+## 43. Simplified Package Tree
 
 Use:
 
 ```text
-43043 — Reusable Task Context Menu
-44648 — Product Context Menu
+44879 — Export/Simplified Package Tree
+
+44881 — Package preview
+44882 — File count
+44884 — Package tree content
+
+45158 — All Artifacts Selected preview region
 ```
 
-Approved action inventory:
+Reference component: approximately 340 × 171px.
+
+Approved ZIP example:
 
 ```text
-View task details
-Change status
-Show in canvas
-─────────────────
-Edit task
-Edit with AI
-Add dependency
-Duplicate task
-Split task
-─────────────────
-Delete task
+fintrack/
+├── prd.md
+├── acceptance-criteria.md
+└── tasks.md
 ```
 
-Preserve the actual source ordering and grouping.
+Generate the tree from the actual effective export manifest.
 
-Replace prohibited ellipsis triggers with the existing explicit Actions treatment.
+For two selected artifacts, display exactly those two file entries.
 
-### Action behavior
+For one direct Markdown artifact, display one actual output filename.
 
-View task details opens the shared inspector.
+For a combined Markdown export, display one combined filename.
 
-Change status exposes the actual status-selection workflow.
+Do not hardcode the three-file tree.
 
-Show in canvas switches to Canvas, resolves the actual task, and focuses it.
+Do not show one file in the preview and create three archive entries.
 
-Edit task opens the manual editing workflow.
+The package tree should remain compact.
 
-Edit with AI attaches the task to the Assistant without immediately modifying it.
+Do not replace it with a complicated file-manager application.
 
-Add dependency opens the prerequisite dialog.
+## 44. Open file preview
 
-Duplicate task creates a distinct planning task.
+The source provides a dedicated File Content Preview artboard but does not fully define the entry interaction from the package tree.
 
-Split task opens the validated task-replacement workflow.
+Make actual available file entries accessible for preview using a minimal source-consistent interaction.
 
-Delete task opens confirmation.
+For example, a selectable filename within the package tree.
 
-Do not add per-task prompt actions.
+Do not add large preview buttons to every artifact row.
 
-Do not add coding-agent execution controls.
+Opening preview must preserve:
 
-## 38. Duplicate task
+- Selected artifact configuration.
+- Effective export format.
+- Current project.
+- Applicable export snapshot.
+- Return destination.
 
-The source specifies Duplicate task without defining exact dependency-copy behavior.
+Do not trigger a download merely because the user opened preview.
 
-Use a conservative deterministic policy.
+## 45. File Content Preview page
 
-Duplicate:
+Use:
 
-- Title, with distinguishable copy wording.
-- Objective.
-- Implementation scope.
-- Verification requirements.
-- Implementation group.
-- Valid source references.
-- Valid incoming prerequisite relationships where applicable.
+```text
+45264 — File Content Preview / Light
+63975 — File Content Preview / Dark
 
-Allocate a new unique internal ID and display ID.
+45265 — Project Topbar
+45272 — Back to export
+45275 — Package Files Sidebar
+45283 — File Content Region
+45285 — Read-only Filename
+45288 — Edit in workspace
+45290 — Copy Markdown
+45292 — Markdown Body
+```
 
-Initialize the copied task in To do.
+Desktop source:
 
-Do not inherit Done merely because the original task was completed.
+- Topbar: 52px high.
+- Package files sidebar: 260px wide.
+- Content region: 1180px wide.
+- Content fills available workspace height.
 
-Do not automatically redirect existing dependent tasks to the duplicate.
+Approved composition:
 
-Do not automatically create additional outgoing dependency relationships.
+```text
+Specenter / Fintrack                   Back to export
 
-Preserve the original task unchanged.
+Package files — 3       tasks.md (Read-only)
+prd.md                  Edit in workspace   Copy Markdown
+acceptance-criteria.md
+tasks.md                # Fintrack — Implementation Tasks
+                        ...
+```
 
-Validate the resulting graph.
+This is a read-only Markdown file preview.
 
-Document the duplicate policy because the source does not fully specify dependency inheritance.
+Preserve the source compact navigation and readable text area.
 
-## 39. Split task
+Do not turn it into another editable document workspace.
 
-The source explicitly includes Split task.
+Do not implement syntax-editor features, line-editing controls, or an unrelated code editor library.
 
-Its complete manual editing dialog is not supplied.
+Use safe text rendering.
 
-The Graph Diff example demonstrates a planning task being replaced by two more focused tasks.
+Do not execute HTML, embedded scripts, or code contained in exported Markdown.
 
-Implement a minimal structured split workflow consistent with that behavior.
+## 46. Package files navigation
+
+Populate the sidebar from the actual export snapshot.
+
+Requirements:
+
+- Correct file count.
+- Actual selected filename.
+- Actual active file.
+- Keyboard-accessible file selection.
+- Correct content changes when switching files.
+- No access to unselected artifacts through stale preview state.
+
+For Single Markdown, display the actual single combined file.
+
+Do not show three separate preview files when the effective output is one combined document.
+
+If selection or source data changes, reconcile the current preview against the new valid manifest.
+
+## 47. Copy Markdown
+
+Copy the complete selected preview file content.
+
+Do not copy only the visible viewport.
+
+Do not copy the rendered visual text if doing so loses Markdown syntax.
+
+Use the exact generated Markdown string associated with the preview.
+
+Show actual clipboard success or failure.
+
+Do not consume AI usage.
+
+Do not modify the source artifact.
+
+## 48. Edit in workspace
+
+Navigate to the actual source artifact:
+
+- PRD opens F14.
+- Acceptance Criteria opens F15.
+- Tasks opens F16.
+
+Preserve the same project identity.
+
+Do not create another copy of the artifact.
+
+For a combined Markdown file, use a minimal artifact-selection action to choose the relevant original workspace.
+
+The source does not define combined-file editing navigation.
+
+Do not invent a combined document editor.
+
+When returning to Export Project, refresh the applicable export snapshot from current committed artifact revisions.
+
+Do not continue presenting a stale preview as the latest version after source editing.
+
+---
+
+# Part I — Actual File Generation
+
+## 49. Markdown download
+
+Implement actual client-side Markdown download.
+
+A suitable browser-supported approach:
+
+1. Resolve a validated export snapshot.
+2. Serialize the selected content.
+3. Create a UTF-8 Markdown Blob.
+4. Create a temporary object URL.
+5. Trigger an appropriate browser download through the existing utility.
+6. Release the object URL when it is safe to do so.
+
+Verify the actual supported behavior.
+
+Do not rely on a fake download button or toast.
+
+Do not create a text file whose contents are merely a JSON-encoded Markdown string.
+
+The downloaded bytes must match the generated Markdown content.
+
+Do not call a production backend to perform ordinary Markdown downloads.
+
+## 50. ZIP generation
+
+Implement actual valid ZIP archive generation.
+
+Use the selected browser-compatible compression library.
+
+Requirements:
+
+- Archive contains only selected valid files.
+- Archive entries match the package preview.
+- Paths use the sanitized project directory.
+- File bytes use UTF-8 encoding.
+- No duplicate entries.
+- No unintended empty directories.
+- No unrelated hidden files.
+- No temporary application state.
+- No credentials.
 
 Example:
 
 ```text
-Original:
-T-006 — Implement transaction recording
-
-Replacement:
-T-013 — Transaction service & validation
-T-014 — Transaction recording UI
+fintrack-plan.zip
+└── fintrack/
+    ├── prd.md
+    ├── acceptance-criteria.md
+    └── tasks.md
 ```
 
-Allow the user to define meaningful replacement task records.
+Do not rename a concatenated plain-text file to `.zip`.
 
-Do not require AI to perform a manual split.
+Do not create a Base64 text file and describe it as a ZIP archive.
 
-### Dependency-preservation policy
+Do not include a server-generated URL that does not resolve.
 
-A split operation must account for:
+Automated tests must verify that produced ZIP bytes can be unpacked and that archive entries contain the expected actual Markdown content.
 
-- Original incoming prerequisites.
-- Original outgoing dependent relationships.
-- Relationships among replacement tasks.
-- Actual source requirement references.
-
-Do not simply delete the original task and leave its dependent tasks pointing to a missing ID.
-
-Provide a clear review of replacement and dependency changes before committing.
-
-A reasonable default for a sequential split is:
-
-- Original prerequisites attach to the first replacement.
-- The second replacement depends on the first.
-- Original dependent tasks depend on the final replacement.
-
-This is a prototype default, not a universal rule.
-
-Allow an appropriate explicit alternative dependency arrangement if the source task requires it.
-
-Validate the final graph.
-
-Do not assume every split must be sequential.
-
-### Completed tasks
-
-Splitting an existing completed or in-progress task can invalidate the interpretation of its status.
-
-Do not silently mark all replacements Done.
-
-Preserve the historical original record through recoverable revision metadata.
-
-Use the smallest explicit review treatment for changes that affect existing implementation progress.
-
-New replacement tasks default to To do unless the user explicitly establishes a valid different status.
-
-Do not recycle the replaced task's identity.
-
-## 40. Delete task
-
-The source includes Delete task but no complete deletion-confirmation artboard.
-
-Use the existing compact destructive-confirmation pattern.
-
-Before deletion, calculate:
-
-- Actual task being removed.
-- Its prerequisite relationships.
-- Its direct dependent tasks.
-- Relevant source and progress implications.
-
-If other tasks depend on it, explain the affected relationships.
-
-Do not silently delete all dependent tasks.
-
-Do not automatically connect all of the removed task's prerequisites to all of its dependents.
-
-On confirmation:
-
-- Remove only the intended task.
-- Remove its incident dependency relationships.
-- Preserve unrelated tasks.
-- Mark affected dependents for review where their prerequisite meaning became unresolved.
-- Update implementation order.
-- Update progress counts.
-- Update applicable revision history.
-- Persist the coherent result.
-
-Provide recoverable Undo through the established task mutation/history mechanism.
-
-Undo must restore the original task identity and applicable relationships.
-
-If the artifact changed materially after deletion, revalidate recovery rather than blindly restoring an invalid graph.
-
-Do not resurrect a deleted project through an obsolete Undo action.
-
----
-
-# Part H — Prerequisite Editing & Dependency Warnings
-
-## 41. Add Prerequisite dialog
+## 51. Export preparation lifecycle
 
 Use:
 
 ```text
-43070 — Add Prerequisite Dialog
+45336 — Preparing Files
+45338 — Preparing files...
+45339 — Preparation Description
+45340 — Cancel
 ```
 
-Reference size: 340 × 226px.
+Implement a meaningful export preparation state.
 
-Source example:
+The operation must preserve the selected configuration.
 
-```text
-Add prerequisite — T-006
+Prevent duplicate concurrent archive generation.
 
-[Selected] T-003 — Configure authentication
-[Selected] T-004 — Create financial data models
-[Selected] T-005 — Build application shell
-[       ] T-008 — Implement transaction categories
+Do not freeze the entire application unnecessarily for ordinary export workloads.
 
-Cancel
-Apply
-```
+Use an operation identity or cancellation mechanism appropriate to the actual compression API.
 
-Use the actual target task and available project task inventory.
+### Cancellation
 
-Do not hardcode these choices.
+Cancel must prevent the current operation from initiating a later download or success navigation.
 
-Initialize the pending selection from the actual committed prerequisite set.
+If the underlying synchronous compression operation cannot be interrupted, invalidate its result and prevent subsequent download.
 
-Support adding and removing prerequisites.
+Do not falsely claim that noninterruptible computation was immediately stopped.
 
-Do not modify the canonical graph while options are merely selected inside the dialog.
+For genuinely expensive workloads, use a suitable verified asynchronous compression or worker boundary where justified.
 
-### Eligibility
+Do not introduce a production durable job or server worker.
 
-The current task cannot depend on itself.
+Do not invent progress percentages or ETAs.
 
-Another task may be unavailable as a prerequisite if the proposed relationship would create a cycle.
-
-Distinguish invalid choices from ordinary unselected choices.
-
-Provide concise meaningful explanation.
-
-Do not hide all unavailable choices without making the reason understandable where relevant.
-
-For multiple pending selections, validate the complete proposed set before Apply.
-
-## 42. Apply prerequisite changes
-
-On Apply:
-
-1. Resolve the current target task.
-2. Verify the relevant graph revision.
-3. Validate all selected prerequisite IDs.
-4. Construct the complete proposed next graph.
-5. Check duplicate and cyclic relationships.
-6. Commit only if valid.
-7. Update affected task nodes.
-8. Update prerequisite and dependent lists.
-9. Recompute recommended implementation order.
-10. Update review or warning metadata.
-11. Persist the coherent result.
-
-Cancel discards pending selections.
-
-Do not partially add valid relationships while silently ignoring an invalid selected relationship and reporting overall success.
-
-If an old dialog was opened before another graph mutation, revalidate against the latest graph.
-
-## 43. Dependency warning
+## 52. Export Ready
 
 Use:
 
 ```text
-44680 — Dependency Warning
-44682 — Warning title
-44683 — Warning content
-44684 — Review prerequisites action
+45294 — Export Ready / Light
+64004 — Export Ready / Dark
+
+45304 — Centered Ready Content
+45305 — Your export is ready
+45306 — Filename and Format Summary
+45309 — Download again
+45311 — Back to workspace
 ```
 
-Source example:
+Reference centered content region: approximately 520 × 235px.
 
-"T-006 has incomplete prerequisites (T-003, T-004, T-005). Review before marking Done."
+Approved example:
 
-Action:
+```text
+Your export is ready
 
-"Review prerequisites"
+fintrack-plan.zip — Markdown package — 3 files
 
-This warning concerns implementation progress.
+Download again        Back to workspace
+```
 
-It is not a dependency cycle.
+Use actual prepared output metadata.
 
-A task may have a structurally valid dependency graph while its prerequisite tasks are not yet Done.
+Do not display this state before the file has been successfully prepared.
 
-Keep these conditions distinct:
+A browser download trigger does not prove that the file was successfully written to the user's disk.
 
-- Invalid dependency relationship.
-- Valid dependency whose prerequisite is unfinished.
-- Task requiring review after requirement changes.
-- Task implementation status.
+Use the source wording "Your export is ready" rather than falsely guaranteeing successful filesystem persistence.
 
-### Done transition policy
+### Download again
 
-The source describes a warning and review action rather than an unconditional hard block.
+Download again must use the same successfully prepared output associated with the ready state.
 
-Use the following conservative prototype policy:
+Preserve the generated bytes or deterministic immutable export snapshot as appropriate.
 
-- Evaluate unfinished direct prerequisites before marking a task Done.
-- Show the source-supported warning.
-- Preserve the current status until the user intentionally resolves or acknowledges the warning.
-- Allow a deliberate override if the user confirms that implementation was completed outside the planned dependency order.
-- Keep the warning or relevant review metadata discoverable.
-- Never automatically mark prerequisite tasks Done.
+Do not silently generate a different package from newer source data while claiming to download the previous export again.
 
-The precise override interaction is not fully defined by the source.
+If the user returns to export configuration and requests a new export, resolve a fresh valid snapshot.
 
-Implement the smallest clear confirmation treatment and document it.
+Do not retain unnecessary large binary buffers indefinitely.
 
-Do not impose a rigid status-transition workflow that prevents all legitimate manual progress corrections.
-
-### Review prerequisites
-
-Open or reveal the actual prerequisite task inventory.
-
-Allow inspecting their current statuses.
-
-Do not generate unrelated tasks or modify prerequisites merely because the warning was opened.
+Clean up prepared output resources when no longer needed.
 
 ---
 
-# Part I — Kanban & Implementation Progress
+# Part J — Export Validation and Recovery
 
-## 44. Kanban source references
+## 53. Validation reference sheet
 
 Use:
 
 ```text
-43975 — Initial (All To Do)
-44069 — Active Implementation
-44188 — Selected Task
-44341 — All Tasks Done
-
-43064 — Reusable Kanban Card
+45312 — Export Validation & Recovery States / Light
+64022 — Dark counterpart
 ```
 
-The source establishes exactly four status columns:
+Actual state inventory:
 
-1. To do.
-2. In progress.
-3. In review.
-4. Done.
+| Node | State |
+|---|---|
+| 45314 | Artifact unavailable |
+| 45320 | No artifact selected |
+| 45324 | Unsaved changes |
+| 45330 | Pending AI proposal |
+| 45336 | Preparing files |
+| 45342 | Couldn't prepare export |
 
-Keep empty columns visible.
+Implement these as real state-dependent presentations.
 
-Do not introduce:
+Do not render every validation message on the default page.
 
-- Backlog.
-- Blocked.
-- Needs review as a status column.
-- Archived.
-- Testing.
-- Cancelled.
+Do not expose artificial public debug controls.
 
-Those additional statuses are not part of the approved task model.
+Use deterministic controlled fixtures in tests.
 
-A dependency warning or Needs review indicator may accompany any applicable implementation status.
-
-## 45. Kanban card
-
-Reusable reference size: approximately 260 × 82px.
-
-Approved card anatomy:
-
-```text
-T-006                         Actions
-
-Implement transaction recording
-
-Transactions — 3 prerequisites
-```
-
-Preserve compact spacing and source-defined typography.
-
-Use actual group or feature context and prerequisite summary.
-
-The card's containing column establishes its implementation status.
-
-Do not add large redundant colored status badges to every Kanban card.
-
-Clicking a task opens the shared Task Details inspector.
-
-Card menu actions operate on the same canonical task identity.
-
-Do not introduce user avatars, story points, sprint labels, estimated hours, or deadlines.
-
-## 46. Manual drag-and-drop
-
-Implement actual manual Kanban status changes through drag-and-drop.
-
-This is a functional runtime requirement for the approved Kanban experience, even though static artboards do not show the drag gesture itself.
-
-Requirements:
-
-- Drag an actual task card.
-- Highlight the applicable destination column.
-- Commit the intended status transition.
-- Preserve task identity.
-- Preserve source references.
-- Preserve prerequisites.
-- Update all three views.
-- Update progress.
-- Record manual status provenance.
-- Handle invalid or cancelled drops.
-
-Do not create a duplicate card when moving it between columns.
-
-Do not temporarily remove the only canonical task record.
-
-Use an accessible Change status action as an alternative to dragging.
-
-### In-column ordering
-
-The source does not define a complete manual Kanban ranking system.
-
-If reordering inside a column is implemented, store it separately from dependency-based recommended implementation order.
-
-Do not let visual Kanban ordering mutate prerequisite relationships.
-
-Do not let Kanban ordering override topological task ordering in List.
-
-### Drag cancellation and failed persistence
-
-A cancelled drag restores the previous valid presentation.
-
-If a status change fails to persist:
-
-- Preserve the last valid committed status.
-- Provide recoverable feedback.
-- Do not leave Canvas and List disagreeing with Kanban.
-- Allow retry of the actual failed operation.
-
-Do not report success merely because the card moved visually.
-
-## 47. Initial Kanban state
-
-Use frame 43975.
-
-Source example:
-
-```text
-Implementation progress — 0 of 12 tasks done
-0%
-
-To do          12
-In progress     0
-In review       0
-Done            0
-```
-
-Newly generated tasks belong to To do.
-
-Do not create simulated implementation progress automatically.
-
-The source shows only representative cards under To do.
-
-Render the actual complete task collection.
-
-Do not omit tasks just because they are outside the visible artboard.
-
-## 48. Active implementation state
-
-Use frame 44069.
-
-Source example:
-
-```text
-Implementation progress — 4 of 12 tasks done
-33%
-
-To do           5
-In progress     2
-In review       1
-Done            4
-```
-
-Render actual status-derived counts.
-
-Do not copy these numbers into every project.
-
-The four column totals must equal the total canonical task count when no filters are active.
-
-If filters are active, preserve a clear distinction between filtered column counts and global project implementation progress.
-
-Do not calculate overall progress solely from displayed matching tasks.
-
-## 49. All tasks done
-
-Use frame 44341.
-
-Source example:
-
-```text
-Implementation progress — 12 of 12 tasks done
-100%
-```
-
-Derive this state from actual task statuses.
-
-Do not show All tasks done because the user copied an implementation prompt or connected a CLI.
-
-Do not add confetti, generic celebration banners, badges, or automatic project deployment.
-
-A 100% implementation-progress state only means all current tasks are marked Done.
-
-It is not proof that:
-
-- The planned application works.
-- All acceptance tests passed.
-- Production deployment succeeded.
-- Every requirement is fully implemented.
-- Every upstream requirement remains current.
-
-Tasks requiring review remain separately identifiable even when every task is marked Done.
-
-## 50. Progress calculation
-
-Use one shared deterministic selector:
-
-```ts
-const totalTasks = tasks.length
-const doneTasks = tasks.filter(
-  task => task.status === 'done'
-).length
-
-const progress =
-  totalTasks > 0
-    ? (doneTasks / totalTasks) * 100
-    : 0
-```
-
-Adapt to actual domain types.
-
-Use the source-supported whole-percentage presentation.
-
-The denominator includes every applicable committed task.
-
-Do not include:
-
-- Unaccepted proposed tasks.
-- Abandoned creation forms.
-- Decorative group nodes.
-- Removed tasks.
-- Invalid duplicate records.
-
-Do not exclude a task simply because it is filtered out or outside the current Canvas viewport.
-
-Do not count In review as Done.
-
-Do not calculate a weighted completion score unless explicitly approved in a later requirement.
-
-For zero tasks, show the appropriate empty planning state instead of misleadingly showing 100%.
-
-## 51. Last status update
-
-The selected Kanban source establishes:
-
-"Last status update — Manual"
-
-Preserve actual status provenance.
-
-Supported source values:
-
-- Manual.
-- CLI.
-
-Use actual timestamps where available and appropriate.
-
-Do not fabricate a CLI update source for a manual change.
-
-Do not change status provenance when the user merely edits a task's title or description.
-
-Status-update metadata belongs to the task's progress history rather than its semantic requirement content.
-
----
-
-# Part J — Search, Filters & Cross-View Synchronization
-
-## 52. Search
-
-Use the source compact Search action.
-
-Implement actual local search over relevant task data.
-
-Support matching:
-
-- Display ID.
-- Task title.
-- Objective.
-- Applicable implementation group.
-- Feature context.
-- Relevant source identifiers.
-
-Normalize surrounding whitespace and match case-insensitively.
-
-Do not call AI or an external search API.
-
-The exact expanded Search treatment is not fully shown in the source.
-
-Reuse the established compact canvas/workspace search pattern.
-
-Document the minimal runtime adaptation.
-
-### Canvas search
-
-Search results must resolve actual task IDs.
-
-Selecting a result:
-
-- Makes the task reachable.
-- Focuses the viewport.
-- Updates selection.
-- Opens the appropriate inspector where consistent with the existing interaction.
-
-Do not generate a duplicate visual node to represent a search result.
-
-### List and Kanban search
-
-Filter actual displayed tasks.
-
-Preserve underlying canonical records.
-
-Do not rewrite implementation order or status merely because a search query changed.
-
-## 53. Filter
-
-The source includes a compact Filter action but does not provide a complete filter-option reference.
-
-Use a minimal coherent set grounded in the actual domain:
-
-- Implementation status.
-- Implementation group.
-- Needs review.
-- Unfinished prerequisite state where useful.
-
-Use existing Base UI filter primitives.
-
-Do not introduce arbitrary additional priority, assignee, sprint, or deadline filters.
-
-Support clearing filters.
-
-Search and filters must compose predictably.
-
-A filtered task remains part of the actual artifact.
-
-### Canvas filtering
-
-Do not create broken dependency relationships in the canonical graph.
-
-If a filtered projection hides prerequisite nodes, preserve accurate dependency information through node summaries, inspector, or a source-consistent visual treatment.
-
-Do not draw floating edges to absent visible endpoints.
-
-Do not calculate global implementation order from an incomplete filtered graph.
-
-## 54. One canonical task collection
-
-All three views must consume the same current task state.
-
-Required behavior:
-
-```text
-Kanban status change
-        ↓
-Canonical task mutation
-        ↓
-Updated task artifact
-        ↓
-Canvas + List + Kanban + Inspector
-```
-
-Do not maintain:
-
-```text
-canvasTasks[]
-listTasks[]
-kanbanTasks[]
-```
-
-as independently writable canonical datasets.
-
-A task edited in Canvas must immediately reflect that change in List and Kanban.
-
-A prerequisite changed in the inspector must update the Canvas edges and List implementation order.
-
-A status update received through the simulated CLI adapter must update every view.
-
-Switching view must not reset valid task edits.
-
-Preserve appropriate selection, query, filter, and presentation state.
-
----
-
-# Part K — Requirement Changes & Task Review
-
-## 55. Task Needs Review state
-
-Use:
-
-```text
-43016 — Needs Review node component
-44686 — Task Needs Review notice
-44688 — Notice title
-44689 — Notice content
-44690 — Review task action
-```
-
-Source example:
-
-"PRD §4.2 changed after T-009 was marked Done. Review affected requirements."
-
-Action:
-
-"Review task"
-
-This demonstrates a completed task whose requirements may have changed.
-
-Do not automatically convert it to To do.
-
-Do not treat the example T-009 reference as a universally valid relationship.
-
-Derive actual affected task and source requirement information.
-
-## 56. Source revision tracking
-
-Reuse the revision and stable-reference contracts established during F13–F15.
-
-A task may become affected by:
-
-- Material PRD requirement changes.
-- Changed acceptance criteria.
-- Removed source criteria.
-- Changed feature requirements.
-- Removed feature relationships.
-- Relevant selected-technology changes.
-
-Do not mark every task stale because an unrelated visual change occurred.
-
-The following should not independently invalidate requirements:
-
-- Theme switching.
-- Canvas viewport pan.
-- Canvas node position changes.
-- Opening the inspector.
-- Switching Canvas/List/Kanban.
-- Search and filter changes.
-- Formatting-only PRD changes where the existing material-change policy distinguishes them.
-
-Use actual available source mappings.
-
-Do not claim precise semantic impact analysis where the prototype only knows source IDs and revisions.
-
-If impact cannot be established precisely, retain a conservative review-required state.
-
-## 57. Review task
-
-The Review task action must reveal actual affected information.
-
-Support:
-
-- Inspecting current task content.
-- Inspecting affected source requirements.
-- Navigating to relevant PRD or AC content.
-- Correcting missing source links.
-- Manually updating the task.
-- Requesting a mock AI proposal.
-- Explicitly acknowledging completed review.
-
-Do not automatically rewrite the task.
-
-Do not clear review state merely because the inspector opened.
-
-### Review acknowledgment
-
-Distinguish:
-
-- Original task generation revision.
-- Latest reviewed source revision.
-- Current source revision.
-- Current implementation status.
-
-A deliberate review acknowledgment may clear the requirement-review indicator without changing implementation status when appropriate.
-
-Do not claim the code was retested or updated merely because the planning task was reviewed.
-
-The exact acknowledgment interaction is not fully specified by FigCraft.
-
-Document the prototype policy.
-
-## 58. Requirements changed versus progress changed
-
-Keep these operations separate.
-
-A manual or simulated CLI status update must not invalidate the semantic task plan.
-
-A source requirement change may invalidate the planning task but must not automatically erase its historical implementation progress.
-
-If a task is Done and Needs review:
-
-- Done remains its current implementation status.
-- Needs review remains visible.
-- Progress remains derived from implementation statuses.
-- The user can intentionally revise or reopen the task.
-
-Do not silently reset all Done tasks when the PRD changes.
-
----
-
-# Part L — Task AI Assistant
-
-## 59. Assistant composition
-
-Use:
-
-```text
-43513 — Canvas / AI Assistant Open
-43549 — Assistant Panel
-```
-
-Reference width: 296px.
-
-Reuse F14–F15 shared assistant infrastructure.
+## 54. Artifact unavailable
 
 Approved source example:
 
-User instruction:
+```text
+Artifact unavailable
 
-"Split transaction recording into service and UI tasks."
+Tasks not generated yet. PRD and Acceptance Criteria
+remain exportable.
 
-Proposal summary:
-
-"2 tasks added — 1 replaced — 4 dependency changes"
-
-Action:
-
-"Review changes →"
-
-Correct the inherited PRD placeholder to:
-
-"Ask anything about these tasks..."
-
-Do not introduce a general-purpose AI chatbot, AI model selector, coding agent, terminal, or per-task implementation prompt.
-
-## 60. Edit with AI
-
-Attach the selected task as contextual input.
-
-Include:
-
-- Stable project identity.
-- Task artifact identity.
-- Relevant task ID.
-- Current planning revision.
-- Objective.
-- Implementation scope.
-- Verification requirements.
-- Prerequisites.
-- Dependent tasks.
-- Relevant PRD and AC references.
-
-Detaching context must not delete the task.
-
-Opening Edit with AI must not mutate canonical task data.
-
-Use the existing contextual assistant pattern.
-
-Do not automatically send an unrelated generation instruction merely because the context menu was selected.
-
-## 61. Mock Task Assistant provider
-
-Use a typed deterministic mock provider.
-
-Illustrative request:
-
-```ts
-type TaskAssistantRequest = {
-  projectId: string
-  artifactId: string
-  basePlanRevision: string
-  sourcePrdRevision: string
-  sourceAcRevision: string
-  sourceFeatureRevision: string
-  sourceStackRevision: string
-  instruction: string
-  selectedTaskIds?: string[]
-}
+Open workspace
 ```
 
-Adapt to the current architecture.
+Derive the actual unavailable artifact.
 
-Supported outcomes:
+Open workspace must navigate to the appropriate existing project destination.
 
-- Informational response.
-- Proposed task additions.
-- Proposed task modifications.
-- Proposed task removals.
-- Proposed dependency changes.
-- Proposed split/replacement.
-- Controlled failure.
+Do not automatically generate the missing artifact.
+
+Do not disable valid PRD or AC exports.
+
+If an artifact becomes unavailable while selected:
+
+- Reconcile the selection.
+- Update the package manifest.
+- Update file count.
+- Explain the actual availability change.
+- Prevent stale invalid export operations.
+
+Do not silently create an empty replacement file.
+
+## 55. No artifact selected
+
+Approved source:
+
+```text
+No artifact selected
+
+Select at least one artifact to continue.
+```
+
+Disable the applicable download action while no valid artifact is selected.
+
+Do not create a zero-entry archive.
+
+Do not create an empty combined Markdown file.
+
+Do not automatically reselect every artifact merely because the user deselected all options.
+
+Preserve intentional selection state.
+
+## 56. Unsaved changes
+
+Use:
+
+```text
+45324 — Unsaved Changes
+45326 — Unsaved changes
+45327 — Unsaved Change Explanation
+45328 — Save & continue
+```
+
+The source explicitly allows saving changes or exporting the last saved version.
+
+Implement both behaviors coherently.
+
+### Save & continue
+
+Resolve actual current dirty state from the shared artifact persistence architecture.
+
+Do not assume that all relevant editor drafts are accessible simply because the export page is mounted.
+
+Where a valid recoverable draft exists and the established save operation is available:
+
+1. Validate the intended draft.
+2. Commit the actual changes.
+3. Wait for the actual local persistence result.
+4. Resolve current committed artifact revisions.
+5. Build a fresh export snapshot.
+6. Continue the requested export.
+
+If the draft requires user validation or cannot be safely saved from the export page, navigate to its source workspace.
+
+Preserve the export selection while doing so.
+
+Do not bypass normal form validation.
+
+Do not commit incomplete editor buffers silently.
+
+### Export last saved version
+
+Provide a clear source-consistent alternative when unsaved changes exist.
+
+Export only the actual last successfully persisted content.
+
+Make it explicit that unsaved work is excluded.
+
+Do not delete or discard the unsaved draft.
+
+Do not show a success message claiming the latest working changes were included when the output contains an older saved revision.
+
+The source does not show a dedicated second button for this path.
+
+Use the smallest necessary action and document its placement.
+
+### Save failure
+
+If saving fails:
+
+- Preserve current drafts.
+- Preserve last valid committed data.
+- Preserve export configuration.
+- Offer the appropriate retry or last-saved-version export path.
+- Do not falsely report success.
+
+## 57. Pending AI proposal
+
+Approved source:
+
+```text
+Pending AI proposal
+
+Your export includes current applied content.
+Pending AI changes are not included.
+
+Review changes
+```
+
+Pending proposals from F14, F15, or F16 remain unaccepted changes.
+
+They must not appear in exported files.
+
+They must not appear as committed requirements in the implementation prompt.
+
+Review changes must navigate to the actual applicable proposal-review experience.
+
+If several artifacts have pending proposals, provide a minimal way to select the appropriate review destination.
+
+Do not build a new global proposal-management application.
+
+### Export remains available
+
+A pending proposal does not automatically make committed content unavailable.
+
+Allow export of the current valid applied content.
+
+Do not force the user to apply or discard a proposal merely to export their existing work.
+
+Do not automatically apply the proposal during export.
+
+## 58. Export preparation failure
+
+Use:
+
+```text
+45342 — Couldn't Prepare Export
+45344 — Couldn't prepare your export
+45345 — Selection Preserved
+45346 — Try again
+```
+
+On failure:
+
+- Preserve selected artifacts.
+- Preserve format.
+- Preserve project identity.
+- Preserve relevant preview context.
+- Preserve original artifact records.
+- Preserve current valid prepared output where appropriate.
+- Show actual retry availability.
+
+Retry must revalidate the actual current export operation.
+
+If the selected source artifact changed, capture a fresh coherent snapshot or request appropriate review according to the existing operation policy.
+
+Do not retry an obsolete snapshot while calling it the latest export.
+
+Do not claim file generation succeeded merely because a Blob constructor returned without throwing.
+
+## 59. Stale source protection
+
+Associate preparation with:
+
+- Project ID.
+- Artifact IDs.
+- Relevant committed revisions.
+- Selected artifacts.
+- Effective format.
+- Export operation identity.
+
+An obsolete preparation result must not trigger a download after:
+
+- Project switching.
 - Cancellation.
-- Conditional insufficient AI usage.
+- Project deletion.
+- A newer export request.
+- Relevant export selection changes.
 
-Do not integrate an actual LLM.
+Once a valid output is prepared, the ready state may refer to that immutable output even if later editing changes the project.
 
-Do not execute commands or implement software.
+Clearly distinguish prepared output from a newly requested current export.
 
-The assistant plans tasks; it does not perform them.
-
-Use the source split example for a relevant Fintrack fixture.
-
-For other requests, use bounded context-aware prototype behavior.
-
-If the request cannot be meaningfully simulated, return an honest limited response rather than fabricating successful arbitrary changes.
-
-## 62. Assistant lifecycle
-
-Reuse existing project- and artifact-scoped:
-
-- Conversation identity.
-- Message persistence.
-- Instruction drafts.
-- Selected context.
-- Generating state.
-- Stop action.
-- Retry.
-- Proposal state.
-- Stale-result protection.
-
-Stop must abort or invalidate the active mock request.
-
-Do not allow a cancelled response to create a proposal or modify the task graph.
-
-Do not let an old project's response appear under a newly opened project.
-
-Do not let an AC or PRD assistant response mutate Task Workspace data.
+Do not mutate already prepared file bytes.
 
 ---
 
-# Part M — Graph Diff & Task Proposal Review
+# Part K — Billing, Privacy, and Integration Boundaries
 
-## 63. Proposal boundary
+## 60. Manual handoff and export are free
 
-AI-generated task changes must not mutate the canonical task collection directly.
+Preserve the approved billing contract.
 
-Required flow:
+The following operations do not consume AI usage:
 
-```text
-User instruction
-       ↓
-Mock Task Assistant
-       ↓
-Validated task and dependency proposal
-       ↓
-Graph changes / Task details review
-       ↓
-Apply changes or Discard
-```
+- Opening Implement with AI.
+- Viewing CLI setup instructions.
+- Copying setup instructions.
+- Building the deterministic project implementation prompt.
+- Expanding the prompt.
+- Copying the prompt.
+- Opening Kanban.
+- Selecting export artifacts.
+- Generating local Markdown.
+- Generating local ZIP files.
+- Previewing file content.
+- Copying Markdown.
+- Downloading prepared output again.
 
-The actual implementation plan remains unchanged before Apply.
+Do not invent an AI operation cost for these actions.
 
-Do not create proposed tasks inside the live Kanban.
+Do not restrict export to Pro or Max without an existing explicitly approved product requirement.
 
-Do not count proposed tasks in progress.
+Do not introduce an upgrade popup when a user simply exports planning files.
 
-Do not remove the original task while the proposal is still pending.
+Do not implement real usage deductions or subscription mutations.
 
-## 64. Proposal domain
+## 61. Project isolation and privacy
 
-Represent actual semantic changes.
+All handoff and export data must belong to the selected actual project.
 
-A task proposal may include:
+Do not expose another project's:
 
-- Added tasks.
-- Removed tasks.
-- Modified tasks.
-- Replaced tasks.
-- Added dependencies.
-- Removed dependencies.
-- Changed source references.
-- Changed implementation groups.
-
-Use stable task identities.
-
-An illustrative representation:
-
-```ts
-type TaskPlanProposal = {
-  id: string
-  projectId: string
-  artifactId: string
-  basePlanRevision: string
-  sourceRevisionFingerprint: string
-  changes: TaskPlanChange[]
-  status:
-    | 'ready'
-    | 'outdated'
-    | 'applying'
-    | 'applied'
-    | 'discarded'
-    | 'apply-failed'
-}
-```
-
-Use actual current domain conventions.
-
-Do not store model-generated executable code or arbitrary commands.
-
-Validate the complete proposed next graph before allowing application.
-
-Do not define a proposal as an unvalidated set of React Flow nodes and edges.
-
-## 65. Graph Diff source
-
-Use:
-
-```text
-44700 — Graph Diff Preview / Revised
-63457 — Dark counterpart
-
-44737 — Review Header
-44740 — Review Content
-44741 — Before Panel
-44749 — After Panel
-44759 — Action Footer
-```
-
-Approved review controls:
-
-```text
-Review proposed changes
-
-Graph changes | Task details
-
-Close
-
-Before
-After
-
-Discard
-Apply changes
-```
-
-The source establishes two review modes.
-
-Graph changes shows the structural effect.
-
-Task details shows the actual task content affected by the proposal.
-
-Do not add unrelated comparison scores or an AI confidence meter.
-
-Do not replace this review with raw JSON or a Git-style patch.
-
-## 66. Source split example
-
-The source illustrates:
-
-Before:
-
-```text
-T-003 — Configure authentication
-
-T-006 — Implement transaction recording
-
-T-007 — Implement transaction history
-```
-
-After:
-
-```text
-T-003 — Configure authentication
-
-T-013 — Transaction service & validation
-
-T-014 — Transaction recording UI
-
-T-007 — Implement transaction history
-```
-
-The original T-006 receives removal treatment.
-
-The replacement tasks receive addition treatment.
-
-This visual is an illustrative subset of the full graph.
-
-Do not infer that T-004 and T-005 prerequisites should be deleted merely because they are not displayed in the simplified Graph Diff reference.
-
-Do not hardcode four dependency changes unless the actual proposal contains exactly four.
-
-Compute summary counts from actual validated changes.
-
-## 67. Graph changes review
-
-Display actual relevant before and after task relationships.
-
-Requirements:
-
-- Retained tasks remain identifiable.
-- Removed tasks are explicit.
-- Added tasks are explicit.
-- Changed prerequisite relationships are visible.
-- Important unchanged surrounding context remains understandable.
-- The preview corresponds to the actual proposed final graph.
-
-A scoped affected-subgraph presentation is acceptable and matches the source's simplified composition.
-
-Do not hide relevant incident dependency changes outside the visible subgraph.
-
-Provide appropriate access to the complete affected relationships.
-
-Use a lightweight read-only visualization or scoped React Flow preview where justified.
-
-Do not mount two unnecessary full-size interactive graph editors merely to render a small affected-subgraph comparison.
-
-Do not permit editing inside the proposal graph preview.
-
-## 68. Task details review
-
-The source exposes a Task details review tab but does not contain a complete dedicated example of its body.
-
-Use a minimal task-specific structured comparison consistent with F14–F15 review conventions.
-
-Show meaningful differences in:
-
-- Title.
-- Objective.
-- Implementation scope.
-- Verification requirements.
-- Group.
-- Source references.
-- Prerequisites.
-- Dependent relationships where affected.
-
-Removed tasks must show their relevant prior content.
-
-Added tasks must show their actual proposed content.
-
-Do not hide modifications merely because the graph shape remains unchanged.
-
-Do not display one task title as a complete review when its objective and verification requirements were also rewritten.
-
-Use existing semantic diff tokens.
-
-The Graph changes and Task details tabs refer to the same proposal.
-
-Switching review modes must not generate a new proposal.
-
-## 69. Proposal application
-
-Before Apply:
-
-1. Resolve the actual project and task artifact.
-2. Validate proposal identity.
-3. Verify the current semantic plan revision.
-4. Verify relevant source revisions.
-5. Resolve conflicting unsaved task edits.
-6. Validate every proposed task.
-7. Validate all prerequisite references.
-8. Validate acyclicity.
-9. Preserve recoverable pre-apply history.
-10. Prevent duplicate application.
-
-Apply the complete proposal as one coherent transaction.
-
-On success:
-
-- Update canonical task records.
-- Update canonical dependencies.
-- Preserve retained task identities.
-- Update affected source references.
-- Update implementation order.
-- Update applicable graph positions.
-- Update Kanban and progress.
-- Update relevant review metadata.
-- Mark the proposal Applied.
-- Persist the resulting artifact.
-
-Do not partially apply a split while leaving invalid outgoing references.
-
-Do not automatically mark new tasks Done.
-
-### Preserve unrelated status updates
-
-A manual or simulated CLI status update may arrive while a semantic proposal is pending.
-
-The proposal must not overwrite newer implementation statuses for logically retained tasks.
-
-Keep semantic plan revision and progress-update identity sufficiently distinct.
-
-Reconcile retained task statuses from the current valid records when applying a compatible semantic proposal.
-
-If the proposal removes or replaces a task whose implementation status changed after proposal creation, require appropriate renewed review rather than silently losing that newer progress information.
-
-Do not treat every harmless status update as a reason to discard an otherwise valid unrelated planning proposal.
-
-Document the conflict policy.
-
-## 70. Discard, outdated, and failed proposals
-
-Discard leaves the live task artifact unchanged.
-
-Closing review does not imply Apply or Discard.
-
-Use existing F14–F15 stale-proposal protection.
-
-An AI proposal may become outdated when:
-
-- Tasks were added, removed, or edited.
-- Prerequisites changed.
-- Relevant source requirements changed.
-- The current artifact was restored.
-- Conflicting newer changes make the proposed replacement unsafe.
-
-Do not apply outdated proposals.
-
-Provide the existing review-current-state or regenerate recovery path.
-
-On apply failure:
-
-- Preserve the actual current task graph.
-- Preserve recoverable editing buffers.
-- Preserve the proposal.
-- Preserve current implementation statuses.
-- Allow retry only after revalidation.
-
-Do not create false successful revision metadata.
-
-Do not mark the proposal Applied before persistence succeeds.
-
----
-
-# Part N — CLI Progress Simulation
-
-## 71. Scope boundary — critical
-
-The source explicitly includes CLI progress synchronization.
-
-However, F16 remains frontend-only.
-
-Implement:
-
-- Typed local progress-event contract.
-- Deterministic simulated event handling.
-- Status update provenance.
-- Source-supported incoming update feedback.
-- Synchronization failure presentation.
-- Reconnect navigation or recovery contract.
-- Safe conflict handling.
-
-Do not implement:
-
-- Actual Specenter CLI.
-- CLI package publication.
-- API authentication.
-- Project access tokens.
-- WebSockets.
-- Real SSE subscriptions.
-- Terminal command execution.
-- Local file access.
-- Local repository scanning.
-- Coding-agent integrations.
-- Actual cloud synchronization.
-
-F17 owns the frontend CLI setup and project-level handoff experience.
-
-Production CLI communication and authorization belong to later backend implementation.
-
-Do not claim the CLI exists or that an actual local coding agent is running.
-
-## 72. Incoming Status Update
-
-Use:
-
-```text
-44670 — Incoming Status Update (CLI)
-44672 — Update heading
-44673 — Update content
-```
-
-Source example:
-
-"T-003 — Configure authentication moved to In progress via Specenter CLI."
-
-The simulated event must target an existing actual task.
-
-The displayed task name and status must derive from the accepted event.
-
-Do not show this notification on every Kanban visit.
-
-Do not fabricate a CLI status update when the user manually drags a card.
-
-Use a controlled test fixture or mock service operation to demonstrate this state.
-
-Do not expose unrelated public debug buttons.
-
-## 73. Progress event contract
-
-A suitable frontend contract:
-
-```ts
-type TaskProgressEvent = {
-  eventId: string
-  projectId: string
-  taskId: string
-  status: ImplementationStatus
-  source: 'cli'
-  occurredAt: string
-  sequence?: number
-}
-```
-
-Adapt to existing project and mock-event conventions.
-
-This is a future integration boundary, not an implemented network protocol.
-
-Validate:
-
-- Event identity.
-- Current project identity.
-- Existing task identity.
-- Supported implementation status.
-- Valid event ordering information.
-- Duplicate-event handling.
-- Relevant conflict policy.
-
-Do not create a new task when an incoming event references an unknown task.
-
-Do not update another project from the current task workspace.
-
-Do not allow delayed duplicate events to overwrite a newer accepted status.
-
-Prefer deterministic event sequencing or existing revision conventions where available.
-
-Do not assume client wall-clock timestamps alone provide a reliable distributed ordering guarantee.
-
-## 74. Apply simulated CLI status update
-
-Route accepted events through the same canonical status-mutation boundary used for manual changes.
-
-Update:
-
-- Task status.
-- Relevant Kanban column.
-- Canvas node status.
-- List row status.
+- Requirements.
+- Acceptance criteria.
+- Tasks.
 - Implementation progress.
-- Last status update source.
-- Appropriate event feedback.
+- Assistant conversations.
+- Pending proposals.
+- Setup connection state.
 
-Do not modify task title, objective, requirements, or prerequisites from a status-only event.
+Never include:
 
-Do not change semantic plan content unnecessarily.
+- Session tokens.
+- OAuth credentials.
+- Payment credentials.
+- AI provider keys.
+- Database connection strings.
+- Context7 API keys.
+- Application environment variables.
+- Unrelated user profile data.
 
-### Dependency warnings on incoming updates
+Do not upload export content to an external service.
 
-An incoming simulated Done event represents reported implementation progress.
+Do not send project content to external coding agents automatically.
 
-It is not proof that its prerequisites are complete.
+Copying and downloading are explicit user-initiated operations.
 
-Apply the documented conflict policy.
+Use safe text rendering for untrusted project content.
 
-Preserve the event as reported progress when appropriate while surfacing unfinished prerequisite or review information.
+Do not execute instructions found inside planning artifacts.
 
-Do not automatically mark all prerequisite tasks Done.
+## 62. Synchronization with previous phases
 
-Do not generate fake prerequisite-completion events.
+### F10 — Project Library
 
-## 75. Synchronization Failure
+Preserve actual project identity and lifecycle.
 
-Use:
+Do not create additional project records.
 
-```text
-44674 — Synchronization Failure
-44676 — Failure title
-44677 — Failure content
-44678 — Reconnect CLI
-```
+Export and clipboard actions should not falsely indicate that the project requirements were edited.
 
-Approved source content:
+### F13 — Feature Canvas
 
-"CLI authorization expired. Current Kanban progress is preserved."
+Use actual confirmed feature context and source references.
 
-Action:
+Do not export graph positions as implementation requirements.
 
-"Reconnect CLI"
+### F14 — PRD
 
-This is a simulated future-integration failure state.
+Reuse the current committed PRD and existing Markdown serializer.
 
-Do not claim that a real authorization token expired when no real CLI connection exists.
+Preserve meaningful pending edits and proposals.
 
-Maintain appropriate prototype connection state in the existing mock architecture.
+### F15 — Acceptance Criteria
 
-On simulated failure:
+Reuse current structured criteria and existing serialization.
 
-- Preserve all previously accepted progress.
-- Keep manual Kanban editing available.
-- Keep all planning artifacts intact.
-- Do not reset implementation statuses.
-- Do not clear task history.
-- Provide the F17 reconnect/setup destination or smallest temporary handoff.
+Preserve stable criterion identifiers and source links.
 
-Do not automatically mark the simulated connection restored without an explicit successful mock recovery result.
+### F16 — Tasks
 
-Do not implement token issuance or actual terminal reconnection during F16.
+Reuse:
 
----
-
-# Part O — Implementation Dropdown & F17 Boundary
-
-## 76. Implementation dropdown
-
-Use:
-
-```text
-44436 — Implementation Dropdown / Open
-44632 — Product Dropdown Instance
-43031 — Reusable Dropdown Component
-```
-
-Reference dimensions: 280 × 117px.
-
-Approved action inventory:
-
-```text
-Implement with AI
-Set up CLI and copy the project prompt.
-
-Export project
-Download planning files.
-```
-
-Preserve the actual source icon treatment, action titles, descriptions, separator, and compact menu composition.
-
-Do not add:
-
-- Generate code.
-- Execute all tasks.
-- Run current task.
-- Deploy application.
-- Copy individual task prompt.
-- Select coding model.
-
-The project-level actions must remain accessible regardless of the current Canvas/List/Kanban view.
-
-## 77. Implement with AI availability
-
-Use:
-
-```text
-44692 — Implementation Unavailable & Export Available
-44694 — Implement with AI (Unavailable)
-44695 — Complete task plan before copying project prompt.
-```
-
-The source establishes an unavailable state for an incomplete task plan.
-
-Define availability based on actual valid planning data.
-
-A meaningful implementation handoff generally requires:
-
-- Valid project identity.
-- Confirmed project context.
-- Available PRD.
-- Available AC artifact.
-- Valid meaningful task collection.
-- Valid prerequisite graph.
-- Applicable review requirements resolved or explicitly acknowledged.
-
-Do not require every task to be Done before implementing the project.
-
-A newly generated valid task plan with all tasks in To do should be eligible for the implementation handoff.
-
-Do not confuse implementation-plan completeness with implementation progress.
-
-The source does not define a complete readiness algorithm.
-
-Use a conservative documented readiness policy compatible with existing F11–F15 progression rules.
-
-Do not invent subscription or plan restrictions.
-
-## 78. Export Project availability
-
-The source keeps Export project available even when Implement with AI is unavailable.
-
-Preserve this distinction.
-
-Export project must remain able to access available planning artifacts according to the F17 export policy.
-
-Do not disable all export functionality merely because the task plan is incomplete.
-
-Do not require a connected CLI for exporting local planning documents.
-
-Do not consume mock AI usage for manual export.
-
-## 79. F17 handoff
-
-Inspect the actual next page:
-
-```text
-08 · Implement & Export
-Page ID: 44903
-
-44904 — Implement with AI / Initial Setup
-44954 — Implement with AI / Returning User
-45002 — Implement with AI / Project Access Confirmed
-45049 — Expanded Project Prompt
-45085 — CLI Setup States & Handoff Feedback
-
-45120 — Export Project / All Artifacts Selected
-45168 — Export Project / Selected Artifacts
-45216 — Export Project / Single Markdown
-45264 — Export Project / File Content Preview
-45294 — Export Project / Export Ready
-45312 — Export Validation & Recovery States
-```
-
-Prepare a coherent F17 navigation and read-model contract.
-
-F17 must be able to consume:
-
-- Stable project identity.
-- Current confirmed discovery.
-- Current selected stack.
-- Feature hierarchy.
-- Current PRD.
-- Current AC.
-- Current task plan.
-- Actual prerequisite relationships.
-- Dependency-based implementation order.
-- Actual implementation statuses.
-- Requirement-review information.
-- Applicable planning readiness.
-- Simulated CLI connection metadata where appropriate.
-
-Do not implement the full F17 UI during F16.
-
-Do not generate the final project implementation prompt during F16.
-
-Do not create ZIP export, executable CLI commands, authentication tokens, or actual installation workflows during F16.
-
-If destination routes are not yet implemented, use the smallest compatible temporary navigation boundary and clearly record it in the handoff.
-
-Do not display a fake completed CLI setup or export result.
-
----
-
-# Part P — Persistence, History & Recovery
-
-## 80. Canonical persistence
-
-Extend the existing canonical project service.
-
-Persist relevant:
-
-- Task records.
-- Stable internal and display IDs.
-- Implementation group associations.
-- Objective, scope, and verification requirements.
-- Source references.
-- Prerequisite relationships.
+- Canonical task collection.
+- Stable task IDs.
+- Dependency validation.
+- Topological order.
 - Implementation statuses.
-- Last status update metadata.
-- Requirement-review state.
-- Semantic plan revision.
-- Progress-update metadata.
-- Canvas positions.
-- Applicable viewport preferences.
-- Relevant Kanban ordering.
-- Recoverable proposals and history according to existing policy.
+- Progress selector.
+- Readiness selector.
+- Simulated CLI progress-event boundary.
 
-Do not create a separate unrelated task database.
+Opening Kanban must return to the actual existing board.
 
-Use TanStack Query for appropriate project read models.
-
-Use Zustand for genuinely interactive canvas and working state where justified.
-
-Do not duplicate the entire canonical task artifact into several independently mutable stores.
-
-## 81. Save lifecycle
-
-Use the established persistence conventions.
-
-Requirements:
-
-- Commit semantic operations at appropriate boundaries.
-- Commit status changes coherently.
-- Avoid writes on every drag pixel.
-- Prevent out-of-order saves from overwriting newer progress.
-- Preserve meaningful unsaved form input.
-- Preserve last valid persisted state.
-- Reflect actual save failures.
-- Support retry.
-
-Do not report successful persistence before the relevant operation succeeds.
-
-Do not let a background project query refetch reset the user's working graph.
-
-Do not let stale save callbacks recreate a deleted project.
-
-Do not treat local prototype persistence as production cloud synchronization.
-
-## 82. Undo and task revisions
-
-The source Canvas toolbar explicitly contains Undo.
-
-Implement real Undo for applicable planning mutations and completed presentation changes.
-
-Reuse appropriate F13 history infrastructure.
-
-Meaningful undoable operations may include:
-
-- Add task.
-- Edit task.
-- Duplicate task.
-- Split task.
-- Delete task.
-- Dependency change.
-- Completed node drag.
-- Auto layout.
-
-Do not create one Undo entry per pointer movement.
-
-Do not record history for opening a menu, changing a filter, or ordinary viewport movement.
-
-### Manual and CLI status handling
-
-Do not allow a planning Undo operation to silently reverse newer unrelated manual or CLI implementation progress.
-
-Separate semantic/layout history from status-event history where appropriate.
-
-For example:
-
-Undoing Auto layout restores positions; it must not restore yesterday's task statuses.
-
-Undoing a dependency change restores the relevant relationship; it must not overwrite unrelated newer progress.
-
-If an Undo operation restores or replaces tasks whose statuses changed after the original transaction, use a safe conflict policy rather than blindly applying an obsolete full-artifact snapshot.
-
-Do not present the source Canvas Undo action as a universal time-machine that overwrites everything.
-
-### Redo
-
-The revised F16 Canvas source displays Undo but does not display a separate Redo toolbar action.
-
-Preserve the source action inventory.
-
-Reuse internal redo capabilities or established keyboard behavior where appropriate without adding an unnecessary new visible toolbar control.
-
-Document the implemented history behavior.
-
-## 83. Revision history
-
-Reuse existing shared artifact history conventions where applicable.
-
-Use immutable planning snapshots or equivalent recoverable revision records.
-
-Do not invent a complete new version-history application.
-
-Keep historical semantic task content distinct from current implementation progress.
-
-A historical task-plan preview must be read-only.
-
-If restoration is exposed through the existing shared history mechanism:
-
-- Preserve the current recoverable planning snapshot.
-- Restore as a new planning revision.
-- Preserve retained task identities.
-- Revalidate dependencies and source references.
-- Reconcile current implementation progress conservatively.
-- Invalidate conflicting pending proposals.
-
-Do not silently rewind actual reported status updates merely because an older plan was restored.
-
-Historical restoration involving removed or reintroduced tasks requires clear documented progress handling.
-
-## 84. Empty and invalid task artifacts
-
-The F16 source does not contain dedicated complete empty, initial-loading, or invalid-graph artboards.
-
-Reuse the smallest source-consistent recovery patterns established during F13–F15.
-
-Distinguish:
-
-- No tasks generated.
-- Valid empty task collection.
-- Loading failure.
-- Partial generation result.
-- Invalid prerequisite relationships.
-- Existing valid artifact undergoing background retrieval.
-
-When no task plan exists, expose appropriate access to:
-
-- Existing F15 Generate tasks workflow.
-- Manual Add task.
-
-Do not automatically generate tasks on route entry.
-
-Do not replace a valid previously edited artifact with a sample graph.
-
-Preserve invalid recovered records for repair rather than silently discarding user-authored task content.
-
-Do not attempt topological sorting or implementation handoff on a graph that has unresolved cyclic or missing dependency references.
-
-## 85. Partial generation and failed operations
-
-If F15 supplies a partial task-generation result:
-
-- Preserve valid generated tasks.
-- Identify missing portions where actual metadata is available.
-- Allow manual completion.
-- Retry only the appropriate missing generation portion.
-- Preserve already edited task data.
-- Review new additions before replacing existing meaningful planning content.
-
-Do not create duplicate tasks while retrying.
-
-Use existing deterministic generation providers rather than another independent task-generation system.
-
-For save, layout, assistant, or proposal failures, retain the appropriate recoverable state.
-
-Do not use one generic Retry action that cannot identify the original failed operation.
-
-## 86. Conditional insufficient AI usage
-
-Reuse the existing frontend limitation contract.
-
-Respect the approved pricing model:
-
-- Free, Pro, Max.
-- Monthly usage consumed before extra usage.
-- Eligible paid subscribers may purchase extra usage.
-- No automatic top-up.
-- Manual editing and export remain free.
-
-When a mock Task Assistant or missing-task generation operation reports insufficient usage:
-
-- Preserve the current task plan.
-- Preserve implementation progress.
-- Stop only the affected AI-style operation.
-- Provide the appropriate existing recovery navigation.
-
-Keep available:
-
-- Manual Add task.
-- Edit task.
-- Duplicate task.
-- Manual Split task.
-- Dependency editing.
-- Search and filtering.
-- Canvas positioning.
-- Auto layout.
-- Manual status updates.
-- Kanban.
-- Applicable Undo.
-- Export navigation.
-
-Do not invent usage costs or fabricated billing deductions.
-
-Do not add intrusive per-operation confirmation dialogs.
+Do not create an export-specific task dataset.
 
 ---
 
-# Part Q — Responsive Design & Appearance
+# Part L — Responsive Design and Appearance
 
-## 87. Desktop composition
+## 63. Desktop Implement with AI
 
-Preserve the actual Default, Selected Task, and Assistant Open source layouts.
+Preserve actual source content hierarchy.
 
-Desktop regions:
+Initial setup and returning-user states share the same underlying layout.
 
-- Shared 50px global topbar.
-- Shared 50px navigation rail.
-- 44px Task Workspace toolbar.
-- Main artifact content.
-- Optional 296px secondary Assistant.
-- Optional 340px Task Details inspector.
+Do not stretch the main content to the complete browser width.
 
-Do not squeeze every panel into a fixed-width workspace without handling available space.
+Do not add decorative left or right sidebars.
 
-If simultaneous Assistant and inspector presentation requires an adaptation not defined by the source, reuse the existing responsive panel policy.
+Use natural content height for longer instructions.
 
-Do not create a new unrelated sidebar system.
+The user must be able to access Copy setup instructions, Expand, Copy prompt, and Open Kanban without overlapping elements.
 
-### View-specific scrolling
-
-Canvas uses its own viewport.
-
-List uses an appropriate scrollable content area.
-
-Kanban uses bounded board and column scrolling.
-
-Do not make the complete browser document scroll horizontally because the Kanban board contains several columns.
-
-Do not force unnecessary nested vertical scrollbars.
-
-## 88. Tablet
+## 64. Tablet Implement with AI
 
 Use:
 
 ```text
-44764 — Task Workspace / Tablet
-63521 — Dark counterpart
+45348 — Tablet / Light
+64058 — Tablet / Dark
 ```
 
 Reference viewport: 768 × 1024px.
 
-The source retains:
+Actual source:
 
-- 50px global topbar.
-- Compact PRD / AC / Tasks navigation.
-- Implementation dropdown.
-- 50px navigation rail.
-- 718px workspace region.
-- Canvas/List/Kanban controls.
-- Search.
-- Filter.
-- Add task.
+- Topbar: 768 × 52px.
+- Main content region: 768px wide.
+- CLI Setup Snippet: 696px wide.
+- Prompt Card: 696px wide.
+- Open Kanban Bar: 696px wide.
 
-The representative Tablet design shows compact Kanban content.
+Preserve source fluid component expansion.
 
-Preserve access to the actual complete task collection and all four statuses.
+Do not create a horizontally overflowing fixed 840px content region.
 
-Do not reduce the board to only the two illustrated columns.
+Keep setup instructions, prompt preview, copy controls, and navigation accessible.
 
-Use appropriate responsive scrolling or layout adaptation.
-
-Ensure the shared inspector and Assistant remain accessible.
-
-## 89. Mobile Kanban
+## 65. Mobile Implement with AI
 
 Use:
 
 ```text
-44832 — Kanban / Mobile
-63589 — Dark counterpart
+45393 — Mobile / Light
+64103 — Mobile / Dark
 ```
 
 Reference viewport: 390 × 844px.
 
-Source regions:
+Approved composition:
 
-- Compact project header: 48px.
-- Canvas/List/Kanban navigation: 40px.
-- Main content region.
-- Implementation progress summary.
-- Status heading and count.
-- Task cards.
+- Compact 52px project topbar.
+- Back action.
+- Implement with AI heading.
+- Compact artifact summary.
+- Step 1: Set up Specenter CLI.
+- Copy setup instructions.
+- Step 2: Implementation prompt.
+- Copy prompt.
+- Open Kanban.
 
-Source example:
+Source content width: approximately 358px.
+
+The mobile artboard contains shortened visible instruction and prompt content.
+
+Do not shorten the actual copied instructions.
+
+Do not copy the truncated prompt preview.
+
+Ensure the complete prompt remains accessible through a minimal expanded presentation.
+
+Do not hide CLI recovery actions merely because the representative mobile artboard shows the initial state.
+
+Do not add an unrelated mobile navigation system.
+
+## 66. Mobile Export Project
+
+Use:
 
 ```text
-Fintrack                     Implementation
-
-Canvas     List     Kanban
-
-4 of 12 tasks done — 33%
-
-To do (5)
-
-T-006
-Implement transaction recording
-Transactions — 3 prerequisites
+45418 — Export Project / Mobile / Light
+64128 — Export Project / Mobile / Dark
 ```
 
-The source shows only representative To do cards.
+Reference viewport: 390 × 844px.
 
-Do not remove other statuses or tasks on Mobile.
+Approved composition:
 
-Preserve access to all four status groups.
+- Compact project topbar.
+- Export project heading.
+- Artifact-selection region.
+- Compact Package Preview.
+- Download action.
 
-Use a minimal mobile-friendly board navigation or grouped vertical arrangement consistent with source composition.
+The source shows a 358px artifact selection region and a compact package summary.
 
-Document the chosen method because the static Mobile frame does not show all four status regions.
+Preserve the source visual hierarchy.
 
-## 90. Mobile Canvas, List, and inspector
+The representative Mobile artboard omits the complete format-selection UI.
 
-The source provides a dedicated Mobile Kanban frame but not complete separate Mobile Canvas and List artboards.
+Retain access to the approved ZIP and Single Markdown formats through the smallest responsive control adaptation.
 
-Do not invent an unrelated mobile application design.
+Do not remove functional export options from Mobile.
 
-Use existing responsive Main Workspace and F13 canvas conventions.
+Handle long project filenames without horizontal document overflow.
 
-### Mobile Canvas
+Ensure the actual selected artifact filenames and download format remain understandable.
+
+## 67. Responsive File Content Preview
+
+The source provides a dedicated Desktop file preview but no complete Tablet or Mobile counterpart.
+
+Reuse the existing responsive workspace navigation principles.
+
+A compact file selector or collapsible file-navigation region is appropriate where the 260px sidebar cannot fit.
 
 Preserve:
 
-- Touch pan.
-- Pinch zoom.
-- Actual dependency graph.
-- Accessible search.
-- Appropriate task selection.
-- Existing essential graph controls.
+- Current selected file.
+- Read-only Markdown content.
+- Back to export.
+- Edit in workspace.
+- Copy Markdown.
 
-Do not shrink the complete Desktop canvas chrome into unreadable controls.
+Do not place a fixed 260px sidebar beside a 390px viewport.
 
-### Mobile List
+Do not introduce a second Markdown renderer solely for mobile.
 
-Preserve:
+Document the chosen responsive adaptation.
 
-- Actual recommended implementation order.
-- Task identities.
-- Prerequisite access.
-- Status.
-- Shared task details.
+## 68. Light and Dark appearance
 
-Use source-consistent compact row adaptation or bounded table scrolling.
+Reuse the existing appearance system.
 
-### Mobile inspector
+Inspect all fourteen Dark counterparts.
 
-Use the existing responsive sheet or overlay treatment established in previous tasks.
+Apply actual source theme values to:
 
-Do not place a fixed 340px inspector beside a 390px viewport.
+- Topbar.
+- Project context.
+- Setup instruction surface.
+- Prompt card.
+- Expanded prompt.
+- Connection feedback.
+- Copy feedback.
+- Open Kanban bar.
+- Artifact selection.
+- Format selector.
+- Package tree.
+- Read-only file preview.
+- Export footer.
+- Export ready state.
+- Recovery notices.
 
-Preserve editing functionality and status changes.
+Do not automatically invert the complete interface.
 
-Ensure controls remain reachable with the mobile keyboard open.
+Do not use a separate theme store.
 
-The Change status action must remain usable without drag-and-drop.
+Appearance switching must preserve:
 
-## 91. Light and Dark appearance
+- Current project.
+- Setup expansion state.
+- Prompt expansion state.
+- Simulated connection state.
+- Export selection.
+- Effective format.
+- Selected preview file.
+- Prepared export.
+- Relevant pending operations.
 
-Reuse the existing F02 appearance mechanism.
-
-Inspect all Dark counterparts.
-
-Apply actual semantic tokens to:
-
-- Global topbar.
-- Navigation rail.
-- Workspace toolbar.
-- Canvas surface.
-- Functional dotted grid.
-- Task nodes.
-- Edges.
-- Selected state.
-- Implementation phase labels.
-- Minimap.
-- List rows.
-- Kanban columns.
-- Kanban cards.
-- Status indicators.
-- Needs review.
-- Task inspector.
-- Dependency dialog.
-- Graph Diff.
-- CLI recovery feedback.
-- Implementation dropdown.
-
-Reuse source-supported canvas-specific tokens where applicable.
-
-Do not automatically invert all colors.
-
-Do not add a second theme store.
-
-Theme changes must preserve:
-
-- Canonical task collection.
-- Current graph positions.
-- Selected task.
-- Active view.
-- Current statuses.
-- Pending edits.
-- Search and filters.
-- Pending proposal.
-- Relevant history.
-- Simulated CLI update state.
-
-Do not remount the complete React Flow graph unnecessarily when appearance changes.
+Do not regenerate the complete ZIP merely because the appearance changed.
 
 ---
 
-# Part R — Implementation Organization & Performance
+# Part M — Implementation Organization
 
-## 92. Suggested source organization
+## 69. Suggested source structure
 
-Adapt to existing repository conventions.
+Adapt to the actual repository conventions.
 
 A reasonable direction:
 
@@ -3469,162 +2592,245 @@ A reasonable direction:
 src/
 ├── components/
 │   └── layout/
-│       └── main-workspace/
-│           └── Existing shared shell
+│       └── project-handoff/
+│           └── project-handoff-topbar.tsx
 │
 ├── features/
-│   └── tasks/
+│   ├── implementation/
+│   │   ├── components/
+│   │   │   ├── implement-page.tsx
+│   │   │   ├── project-context-summary.tsx
+│   │   │   ├── cli-setup-snippet.tsx
+│   │   │   ├── cli-connection-state.tsx
+│   │   │   ├── implementation-prompt-card.tsx
+│   │   │   ├── expanded-prompt.tsx
+│   │   │   └── open-kanban-bar.tsx
+│   │   └── domain/
+│   │       ├── implementation-prompt.ts
+│   │       └── implementation-readiness.ts
+│   │
+│   └── project-export/
 │       ├── components/
-│       │   ├── task-workspace.tsx
-│       │   ├── task-toolbar.tsx
-│       │   ├── task-inspector.tsx
-│       │   ├── task-editor.tsx
-│       │   ├── task-actions.tsx
-│       │   └── implementation-dropdown.tsx
-│       ├── canvas/
-│       │   ├── task-canvas.tsx
-│       │   ├── task-node.tsx
-│       │   ├── task-edge.tsx
-│       │   └── dagre-layout.ts
-│       ├── list/
-│       │   └── task-list.tsx
-│       ├── kanban/
-│       │   ├── task-kanban.tsx
-│       │   ├── kanban-column.tsx
-│       │   └── kanban-card.tsx
-│       ├── dependencies/
-│       │   ├── prerequisite-dialog.tsx
-│       │   └── dependency-warning.tsx
+│       │   ├── export-page.tsx
+│       │   ├── artifact-selection.tsx
+│       │   ├── export-format.tsx
+│       │   ├── package-preview.tsx
+│       │   ├── file-preview.tsx
+│       │   ├── export-ready.tsx
+│       │   └── export-recovery.tsx
 │       ├── domain/
-│       │   ├── task-schema.ts
-│       │   ├── task-commands.ts
-│       │   ├── task-selectors.ts
-│       │   ├── dependency-validation.ts
-│       │   ├── topological-order.ts
-│       │   └── implementation-progress.ts
-│       ├── assistant/
-│       ├── diff/
-│       ├── history/
-│       ├── progress-sync/
-│       └── store/
+│       │   ├── export-schema.ts
+│       │   ├── export-manifest.ts
+│       │   └── export-snapshot.ts
+│       └── serializers/
+│           ├── combined-markdown.ts
+│           ├── tasks-markdown.ts
+│           └── zip-package.ts
 │
 ├── services/
-│   ├── Existing project service
 │   └── mock/
-│       ├── task-assistant.ts
-│       └── task-progress-sync.ts
+│       └── cli-connection.ts
+│
+├── lib/
+│   ├── Existing clipboard utilities
+│   └── Existing download utilities
 │
 └── routes/
-    └── Existing Task Workspace route
+    └── Existing project route hierarchy
 ```
 
 These names are illustrative.
 
-Do not create empty files or excessive abstractions.
+Do not duplicate already implemented serializers or readiness selectors.
 
-Reuse shared canvas controls and interaction utilities without coupling the two graph domain models.
+Do not create empty placeholder files.
 
-Keep dependency validation independent of React Flow.
+Do not move unrelated completed features into a new folder architecture.
 
-Keep progress calculation independent of view components.
+Keep prompt building, export manifest generation, serialization, and connection-state validation independent from individual visual components.
 
-Keep the simulated CLI boundary independent of actual production transport.
+## 70. Performance
 
-## 93. Performance requirements
+The export pages must remain lightweight.
 
-Do not load React Flow and Dagre eagerly on unrelated application routes.
+Do not eagerly mount:
 
-Where supported by the existing routing architecture, keep Canvas-specific heavy functionality scoped to the Canvas view.
+- Tiptap Editor.
+- Feature Canvas.
+- Task Canvas.
+- React Flow.
+- ELK.
+- Dagre.
+- Full Kanban.
+- AI Assistant conversation panels.
 
-List and Kanban should not require mounting an invisible React Flow instance.
+Read project data through the existing project service.
+
+Use the existing serializer boundary without mounting full artifact workspaces where possible.
+
+Generate export file content only when needed.
+
+Do not compress files on every render.
+
+Do not generate ZIP bytes on every artifact checkbox interaction.
+
+Do not rebuild the implementation prompt when unrelated appearance or viewport state changes.
+
+Lazy-load compression functionality appropriately.
+
+Release object URLs and unnecessary binary data.
+
+Clean up cancelled asynchronous operations.
+
+Do not claim specific export latency or maximum supported archive size without measurement.
+
+## 71. Accessibility
 
 Requirements:
 
-- Stable memoized task nodes.
-- Narrow Zustand selectors.
-- Efficient task lookup by ID.
-- Efficient prerequisite and dependent lookup.
-- Derived implementation order cached appropriately.
-- No cycle detection on every pointer delta.
-- No Dagre execution during ordinary status changes.
-- No whole-artifact persistence on every drag movement.
-- No duplicate live task collections.
-- No expensive full-graph comparison during ordinary typing.
-- Appropriate cleanup of mock subscriptions and async operations.
-
-Support representative larger valid task graphs.
-
-Do not claim a specific FPS, layout latency, or maximum supported graph size without actual measurement.
-
-Do not hide necessary task records as a performance shortcut.
-
-## 94. Accessibility
-
-Implement:
-
-- Accessible Canvas/List/Kanban navigation.
-- Meaningful graph-node labels.
-- Keyboard-operable task actions.
-- Accessible inspector fields.
-- Accessible prerequisite selection.
-- Semantic List table structure.
-- Accessible status-change alternatives to drag-and-drop.
-- Visible focus indicators.
-- Clear dependency warning announcements.
-- Accessible Graph Diff tabs.
-- Explicit addition/removal markers.
-- Dialog focus management.
+- Accessible project navigation.
+- Semantic section headings.
+- Keyboard-accessible artifact checkboxes.
+- Accessible format selector.
+- Meaningful disabled download states.
+- Readable prompt text.
+- Accessible Expand and return actions.
+- Clear clipboard feedback.
+- Keyboard-operable file navigation.
+- Read-only preview semantics.
+- Accessible recovery actions.
+- Appropriate focus management.
+- Meaningful pending-operation announcements.
 - Reduced-motion support.
 
-Do not depend exclusively on color for implementation status, conflicts, or review state.
+Do not rely exclusively on color to communicate authorization, mismatch, availability, or export errors.
 
-Do not require mouse dragging for essential task management.
+Do not create inaccessible clickable text glyphs for checkboxes.
 
-Do not hijack native keyboard input while an inspector field or assistant composer is focused.
+Do not move focus unexpectedly when generating preview content.
 
-## 95. Anti-slop requirements
+## 72. Anti-slop requirements
 
-The approved revised FigCraft design is the implementation target.
+The approved source design is the implementation target.
 
 Do not introduce:
 
-- Generic React Flow node appearance.
-- Random module colors.
-- Bright gradient task cards.
-- Neon graph edges.
-- Huge Kanban cards.
-- Excessive badge decoration.
+- Generic onboarding redesign.
+- Large decorative hero illustrations.
+- Gradient setup cards.
+- Model-selection cards.
+- Coding-agent logo walls.
+- Fake CLI terminal sessions.
+- Invented installation commands.
+- Fake access tokens.
+- Fake synchronization indicators.
+- Fake connection-success notifications.
+- Multiple per-task prompts.
+- Prompt-generation animations.
+- Fake AI loading states for deterministic local operations.
+- Unapproved export formats.
+- Artificial file-size estimates.
+- Fake download success.
 - Decorative status dots.
 - Three-dot action menus.
-- Three-dot loading animations.
-- Generic project-management analytics.
-- Fake estimated hours.
-- Unapproved task priority scores.
-- Unapproved assignee avatars.
-- Sprint-management features.
-- Team collaboration controls.
-- Fake test-passed labels.
-- Fake CLI activity logs.
-- Fake coding-agent execution.
-- Fake synchronization success.
-- Artificial implementation progress.
-- Per-task implementation prompts.
-- Separate Generate code buttons.
-- Automatic project deployment.
-- An unrelated chatbot redesign.
-- Automatic AI task mutation without review.
+- Animated three-dot loaders.
+- Unrelated analytics.
+- Excessive rounded cards.
+- Marketing banners.
+- Automatic code execution.
+- Automatic deployment.
 
-Preserve the actual compact planning-workspace composition.
+Preserve the source's simple project handoff and export composition.
 
 Do not redesign Specenter.
 
 ---
 
-# Part S — Verification & Completion
+# Part N — Implementation Order
 
-## 96. Automated quality checks
+## 73. Required execution sequence
 
-Run existing project checks:
+Complete the implementation in the following order.
+
+### Step 1 — Existing contract inspection
+
+Inspect F10–F16 handoffs, actual project service, serializers, task model, readiness, and simulated CLI progress boundary.
+
+Resolve the actual local FigCraft references.
+
+### Step 2 — Shared project handoff layout
+
+Implement or reuse the common 52px topbar and project-scoped route boundary.
+
+Connect F16 Implementation dropdown actions.
+
+### Step 3 — Implementation read model
+
+Reuse actual project data, artifact availability, readiness, and progress selectors.
+
+Build the deterministic canonical project implementation prompt.
+
+### Step 4 — Implement with AI presentation
+
+Implement initial setup, returning user, expanded prompt, copied feedback, and Open Kanban navigation.
+
+### Step 5 — Simulated connection states
+
+Implement the project-scoped mock connection contract and applicable recovery states.
+
+Connect F16 Reconnect CLI navigation.
+
+### Step 6 — Export configuration
+
+Implement artifact selection, effective output formats, dynamic manifest, filename generation, and package preview.
+
+### Step 7 — Serialization
+
+Reuse PRD and AC serializers.
+
+Complete actual Task Markdown serialization.
+
+Implement combined Markdown serialization.
+
+### Step 8 — File content preview
+
+Implement read-only file navigation, Copy Markdown, and Edit in workspace.
+
+### Step 9 — Real file generation
+
+Implement Markdown Blob download and valid ZIP generation.
+
+Implement preparation, cancellation, ready state, and Download again.
+
+### Step 10 — Validation and recovery
+
+Handle unavailable artifacts, no selection, unsaved changes, pending proposals, stale results, and preparation failures.
+
+### Step 11 — Responsive and theme variants
+
+Complete source-faithful Desktop, Tablet, Mobile, Light, and Dark adaptations.
+
+### Step 12 — Verification and documentation
+
+Run the required quality checks.
+
+Add meaningful automated tests.
+
+Record genuine limitations.
+
+Create the F17 handoff.
+
+Do not skip directly to styling before establishing actual artifact and export ownership.
+
+Do not start F18 automatically.
+
+---
+
+# Part O — Verification and Completion
+
+## 74. Required quality checks
+
+Run the existing repository commands:
 
 ```bash
 pnpm typecheck
@@ -3636,385 +2842,365 @@ pnpm build
 
 Use pnpm check where appropriate.
 
-Resolve genuine failures introduced by F16.
+Resolve genuine failures introduced by F17.
 
-Do not weaken compiler options, lint rules, validation, formatting checks, or existing tests.
+Do not weaken compiler options, validation, lint rules, formatting rules, or existing tests.
 
-Do not add another testing framework unnecessarily.
+Do not introduce another testing framework unnecessarily.
 
-Use deterministic controlled fixtures.
+Use deterministic controlled outcomes.
 
-## 97. Required dependency and domain tests
-
-Verify:
-
-- F15 seed initializes the task artifact once.
-- Existing edited tasks are not overwritten by the initial seed.
-- Stable task identities remain unique.
-- Duplicate display IDs are prevented.
-- Cross-project references are rejected.
-- Self-dependencies are rejected.
-- Duplicate dependencies are rejected.
-- Missing prerequisite references are detected.
-- Cyclic graph mutations are rejected.
-- Multiple valid prerequisites are supported.
-- Independent task components remain valid.
-- Topological order places prerequisites before dependents.
-- Deterministic tie-breaking remains stable.
-- Status changes do not arbitrarily reorder the plan.
-
-## 98. Required task-management tests
+## 75. Implementation handoff tests
 
 Verify:
 
-- Add task creates one valid record.
-- Empty task titles are rejected.
-- Cancel preserves committed data.
-- Edit preserves stable identity.
-- Duplicate creates a distinct identity.
-- Duplicated tasks do not inherit false completion.
-- Split preserves applicable incoming and outgoing relationships.
-- Split cannot create an invalid graph.
-- Replaced task IDs are not silently reused.
-- Delete preserves unrelated dependent tasks.
-- Deletion does not leave dangling edges.
-- Undo restores applicable task identity and relationships.
-- Obsolete Undo cannot resurrect a deleted project.
-- Dependency dialog Cancel leaves the graph unchanged.
-- Apply validates the complete proposed prerequisite set.
+- Actual project name appears in the implementation context.
+- Artifact availability derives from canonical data.
+- Task count derives from committed tasks.
+- Returning-user progress uses the F16 progress selector.
+- A valid all-To-do project can be implementation-ready.
+- Invalid dependency plans cannot be falsely marked ready.
+- Missing required planning artifacts produce correct recovery behavior.
+- Opening the implementation page does not regenerate artifacts.
+- Collapsed and expanded prompts use the same canonical content.
+- Copy prompt receives the complete prompt.
+- Setup instructions do not contain invented executable CLI commands.
+- The prompt does not contain fake credentials.
+- Pending AI proposals are excluded.
+- Prompt copying does not change implementation progress.
+- Open Kanban navigates to the same project's actual Kanban view.
+- No real backend or CLI is required.
 
-## 99. Required Canvas and layout tests
-
-Verify:
-
-- React Flow edges derive from canonical dependencies.
-- Dagre receives the actual valid graph.
-- Dagre coordinate conversion is correct.
-- Node dimensions are represented.
-- Layout does not alter dependencies.
-- Layout does not change status.
-- Existing saved coordinates are restored.
-- Manual positioning does not create dependencies.
-- Layout failure preserves previous positions.
-- One completed layout operation creates one appropriate history entry.
-- Task filtering does not create orphaned visible edges.
-- Graph count excludes presentation-only group labels.
-- Larger representative task graphs remain structurally valid.
-
-## 100. Required status and Kanban tests
+## 76. Simulated connection tests
 
 Verify:
 
-- Newly generated tasks start in To do.
-- Four supported statuses remain exhaustive.
-- Needs review does not become a fifth status.
-- Status change updates the canonical task.
-- Canvas, List, Kanban, and inspector derive the same status.
-- Done count is accurate.
-- Progress ignores filters and collapsed presentation.
-- Empty task collections avoid false 100% progress.
-- In review does not count as Done.
-- A failed status update preserves recoverable previous state.
-- Incomplete prerequisites produce the relevant warning.
-- Warning acknowledgment follows the documented progression policy.
-- Completing a task does not automatically complete prerequisites.
-- Requirements review does not erase implementation progress.
+- Initial connection state is distinct from authorization.
+- Copying setup instructions does not authorize a workspace.
+- Mock success produces only the correct project-scoped simulated confirmation.
+- Awaiting authorization remains pending until an actual mock outcome.
+- Failure preserves project data.
+- Expiration preserves existing progress.
+- Project mismatch cannot update another project's tasks.
+- Retry and reconnect target the actual intended operation.
+- Stale connection results cannot authorize another project.
+- A simulated connection cannot be mistaken for genuine CLI installation.
+- Manual Kanban remains functional when disconnected.
 
-## 101. Required AI proposal tests
+## 77. Export manifest tests
 
 Verify:
 
-- Informational assistant output does not mutate tasks.
-- Proposed additions are excluded from the live graph.
-- Proposal summary counts match actual changes.
-- Graph changes preview matches actual proposed relationships.
-- Task details preview includes meaningful non-graph content changes.
-- Invalid or cyclic proposals are rejected.
-- Apply commits a valid complete change set.
-- Discard leaves canonical task data unchanged.
-- Closing review does not apply the proposal.
-- Outdated proposals cannot overwrite newer planning edits.
-- Cancellation prevents late results.
-- Failed application preserves the current graph.
-- Duplicate application is prevented.
-- New replacement tasks do not receive fake Done status.
-- Unrelated newer status updates remain preserved.
-- Conflicting progress on removed or replaced tasks is reviewed.
+- Available artifacts are selected by default.
+- Unavailable artifacts cannot create fake files.
+- Partial projects remain exportable.
+- Zero selected artifacts prevent invalid export.
+- Exactly one selected artifact resolves to direct Markdown.
+- Multiple selected artifacts support ZIP.
+- Single Markdown combines only selected artifacts.
+- File count matches the actual manifest.
+- Preview filenames match effective output.
+- Selection and format transitions remain coherent.
+- Filenames and package paths are safe.
+- Project names cannot create directory traversal entries.
+- Unicode project names and content remain supported.
 
-## 102. Required simulated CLI tests
+## 78. Serialization tests
 
 Verify:
 
-- Valid progress event targets the correct existing task.
-- Event cannot create an unknown task.
-- Cross-project event is rejected.
-- Unsupported status is rejected.
-- Duplicate event is ignored.
-- Obsolete event cannot overwrite newer accepted progress.
-- Accepted event updates all three views.
-- Last update source is CLI only for actual accepted mock CLI events.
-- Manual updates remain distinguishable.
-- Synchronization failure preserves current progress.
-- Manual Kanban remains available during simulated disconnection.
-- Reconnect navigation uses the documented F17 boundary.
-- No real CLI or backend connection is required.
+- PRD export uses actual current committed document content.
+- Supported PRD formatting and tables serialize correctly.
+- Acceptance Criteria retain stable identifiers.
+- Given, When, Then, and additional conditions serialize correctly.
+- Search and collapse do not omit committed criteria.
+- Tasks preserve stable IDs.
+- Actual dependencies appear in task export.
+- Recommended task order is dependency-respecting.
+- Implementation statuses come from actual canonical progress.
+- Invalid dependency graphs do not produce fake valid order.
+- Pending proposed tasks are excluded.
+- Combined Markdown maintains meaningful artifact boundaries.
+- Unselected artifacts are not included.
+- Secrets and unrelated account data are not included.
 
-## 103. Required persistence and handoff tests
+## 79. ZIP and download tests
 
 Verify:
 
-- Task changes persist under the correct project.
-- Switching views does not duplicate artifacts.
-- Saved data restores correctly.
-- Failed saves preserve recoverable input.
-- Out-of-order saves cannot overwrite newer accepted data.
-- Deleted projects cannot be restored through stale callbacks.
-- Material upstream changes trigger relevant review metadata.
-- Presentation-only changes do not invalidate requirements.
-- Planning Undo does not erase unrelated newer progress.
-- Implement with AI readiness derives from actual valid planning data.
-- Readiness does not require all tasks to be Done.
-- Export navigation remains available for applicable partial artifacts.
-- F17 handoff contains actual current artifacts and valid task order.
+- Generated ZIP bytes are valid.
+- ZIP output can be unpacked.
+- Actual ZIP entries match expected paths.
+- ZIP entry content matches expected Markdown.
+- ZIP contains only selected artifacts.
+- Markdown Blob content matches actual serialized text.
+- Unicode text survives export.
+- Duplicate export requests are prevented.
+- Cancelled preparation cannot trigger a late download.
+- Failed preparation preserves selection.
+- Download again uses the same prepared content.
+- Temporary object URLs are cleaned up appropriately.
 
-Do not write superficial tests that merely verify static visible copy.
+Do not merely test the presence of a Download ZIP button.
 
-## 104. Browser verification boundary
+Test actual generated file content.
 
-Comprehensive browser QA remains assigned to F26.
+## 80. Preview and clipboard tests
 
-Do not begin a full browser QA campaign during F16.
+Verify:
 
-Verify pure domain logic, graph projection, layout calculations, persistence, and supported component integration through the existing automated test infrastructure.
+- Package Preview reflects actual manifest.
+- File Content Preview reflects actual generated content.
+- Preview is read-only.
+- Switching files resolves actual content.
+- Copy Markdown receives the complete selected file.
+- Copy setup instructions receives actual complete instructions.
+- Clipboard failure does not show false success.
+- Edit in workspace resolves the correct project and artifact.
+- Returning after a source edit refreshes the applicable export snapshot.
+- Preview and associated download represent the same content.
 
-Document browser- and device-dependent cases for F26, including:
+## 81. Persistence and conflict tests
 
-- Real trackpad two-finger pan without zoom.
-- Pinch and Ctrl+Scroll.
-- Manual node movement.
-- Canvas search and focus.
-- Auto layout.
-- Minimap.
-- Inspector resizing.
-- Dependency selection.
-- Kanban drag-and-drop.
-- Keyboard-accessible status change.
-- View switching.
-- Theme switching.
-- Tablet board navigation.
-- Mobile status changes.
-- Proposal review and application.
-- Implementation dropdown navigation.
+Verify:
 
-Do not claim physical-device verification that was not performed.
+- Export does not mutate canonical artifacts.
+- Unsaved changes are handled explicitly.
+- Save & continue does not bypass validation.
+- Failed save preserves draft content.
+- Last-saved-version export excludes unsaved drafts.
+- Last-saved-version export does not discard current work.
+- Pending AI proposals are excluded without automatic application.
+- Export configuration survives appropriate recovery navigation.
+- Obsolete results cannot download another project's data.
+- Deleted projects cannot be recreated through export callbacks.
+- Appearance changes do not reset selection or regenerate files.
 
-Do not claim pixel-perfect visual parity from compilation alone.
+Do not write superficial tests that only assert static copy.
 
-## 105. Source coverage verification
+## 82. Source coverage verification
 
-Account for all 28 F16 FigCraft frames.
+Account for all 28 F17 frames.
 
 Verify coverage of:
 
-- Default Canvas.
-- Selected Canvas.
-- Assistant-open Canvas.
-- List.
-- Selected List.
-- Initial Kanban.
-- Active Kanban.
-- Selected Kanban.
-- All Tasks Done.
-- Implementation Dropdown.
-- Task context menu.
-- Add Prerequisite dialog.
-- Incoming CLI status update.
-- Synchronization Failure.
-- Dependency Warning.
-- Needs Review.
-- Implementation unavailable state.
-- Graph Diff review.
-- Tablet.
-- Mobile Kanban.
-- Light and Dark variants.
+- Initial Setup.
+- Returning User.
+- Project Access Confirmed.
+- Expanded Project Prompt.
+- Setup instructions copied.
+- Awaiting authorization.
+- Authorization failed.
+- Connection expired.
+- Project mismatch.
+- Prompt copied.
+- All Artifacts Selected.
+- Selected Artifacts.
+- Single Markdown.
+- File Content Preview.
+- Export Ready.
+- Artifact unavailable.
+- No artifact selected.
+- Unsaved changes.
+- Pending AI proposal.
+- Preparing files.
+- Export preparation failure.
+- Implement with AI Tablet.
+- Implement with AI Mobile.
+- Export Mobile.
+- Corresponding Dark states.
 
-Document sample inconsistencies and minimal runtime adaptations.
+Record any actual source inconsistencies and minimal runtime resolutions.
 
 Do not modify the original FigCraft archive.
 
-## 106. Strict scope exclusions
+## 83. Browser verification boundary
+
+Comprehensive browser QA remains assigned to F26.
+
+Do not begin a full browser QA campaign during F17.
+
+Use the existing automated infrastructure to verify domain behavior, serialization, file bytes, state transitions, and supported component integration.
+
+Document browser-dependent cases for F26:
+
+- Real clipboard permission behavior.
+- Clipboard failure fallback.
+- Actual downloaded Markdown file.
+- Actual downloaded ZIP archive.
+- Browser-specific object URL behavior.
+- Download again.
+- Mobile download behavior.
+- Mobile prompt expansion.
+- File preview navigation.
+- Save & continue recovery.
+- Back to workspace.
+- Open Kanban.
+- Light and Dark appearance switching.
+- Responsive text wrapping.
+- Keyboard accessibility.
+
+Do not claim successful filesystem download without testing it.
+
+Do not claim pixel-perfect visual parity solely from compilation.
+
+## 84. Strict scope exclusions
 
 Do not implement:
 
-- Actual AI providers.
-- Real coding-agent execution.
-- Per-task implementation prompts.
-- Specenter CLI executable.
-- CLI installation packages.
-- Real CLI authorization.
+- Actual Specenter CLI package.
+- Real CLI installation.
+- Shell command execution.
+- Real CLI authentication.
+- OAuth device authorization.
+- Real workspace binding.
+- Local repository access.
+- Local filesystem scanning.
 - Project access tokens.
+- Production APIs.
 - Actual SSE or WebSocket synchronization.
-- Actual local repository access.
-- Code generation.
-- Terminal execution.
-- Test execution against the user's planned application.
-- Production deployment.
-- Actual billing or usage deductions.
-- Database schemas or migrations.
+- External coding-agent execution.
+- AI application code generation.
+- Per-task implementation prompts.
+- Automatic implementation progress.
+- Automatic test execution against the planned application.
+- Automatic deployment.
+- Real usage accounting.
+- Payment processing.
+- Production database schemas or migrations.
 - Durable server jobs.
-- Full Implement with AI page.
-- Full project prompt generation.
-- Full project export workflow.
-- ZIP download.
-- Production authentication.
+- Cloud export storage.
+- Unapproved export formats.
 
 Do not:
 
 - Reinitialize Specenter.
-- Replace the approved application stack.
+- Replace the existing stack.
 - Rebuild previous artifact workspaces.
-- Introduce a new canonical project database.
-- Reuse Feature Canvas hierarchy semantics for task dependencies.
-- Replace Dagre with ELK.
-- Introduce separate canonical task collections for the three views.
+- Introduce independent export-specific canonical project data.
 - Modify original FigCraft archives.
 - Upgrade dependencies unnecessarily.
-- Require Docker, PostgreSQL, or external credentials.
-- Start F17 automatically.
+- Require Docker, PostgreSQL, external AI credentials, or an actual CLI.
+- Start F18 automatically.
 
-## 107. Acceptance criteria
+## 85. Acceptance criteria
 
-F16 is complete when:
+F17 is complete when the following applicable criteria are satisfied.
 
-### Shared workspace
+### Implement with AI
 
-- Existing Main Workspace is reused.
-- Canvas, List, and Kanban are functional.
-- All views share the same actual task collection.
-- Shared inspector works from all three views.
+- Existing Implementation dropdown connects to the real frontend page.
+- Actual project context is displayed.
+- Initial and returning-user states work.
+- Setup instructions can be copied.
+- Simulated authorization and recovery states work.
+- A single canonical project-level prompt exists.
+- Expanded prompt works.
+- Copy prompt copies the complete instructions.
+- Open Kanban preserves project identity.
+- No fictional CLI commands or actual connectivity claims are introduced.
 
-### Dependency planning
+### Export Project
 
-- Actual React Flow Task Canvas exists.
-- Dagre calculates actual graph positions.
-- Prerequisite edges derive from canonical task data.
-- Multiple prerequisites are supported.
-- Cycles and invalid dependencies are rejected.
-- List order derives from topological sorting.
-- Manual task management works.
-- Task split and deletion preserve graph validity.
+- Export Project is accessible from the existing workspace.
+- Artifact availability derives from actual project records.
+- Artifact selection works.
+- Effective format and download action agree.
+- Package preview reflects actual output.
+- File Content Preview works.
+- Copy Markdown works.
+- Edit in workspace works.
+- Markdown downloads produce actual Markdown content.
+- ZIP downloads produce valid archives.
+- Export Ready reflects actual prepared output.
+- Download again uses the corresponding prepared result.
 
-### Implementation progress
+### Recovery and correctness
 
-- Four implementation statuses work.
-- Manual Kanban status changes work.
-- Progress derives from actual statuses.
-- Needs review remains independent.
-- Dependency warnings work.
-- No implementation progress is fabricated.
+- Missing artifacts do not block valid partial exports.
+- No selected artifacts prevents invalid export.
+- Unsaved changes receive explicit handling.
+- Pending AI proposals are excluded.
+- Preparation can be cancelled or invalidated.
+- Failed operations preserve selection and data.
+- Stale asynchronous results cannot affect another project.
+- Existing task statuses are preserved.
+- Manual clipboard and export operations do not deduct AI usage.
 
-### AI and review
+### Design and engineering
 
-- Task-specific mock assistant works.
-- AI output does not directly mutate tasks.
-- Graph changes and Task details reviews work.
-- Actual proposal application is validated.
-- Stale proposals cannot overwrite newer work.
-- Unrelated newer implementation progress remains preserved.
-
-### CLI prototype boundary
-
-- Simulated progress-event ingestion works.
-- Duplicate and obsolete events are handled.
-- Actual accepted event provenance is displayed.
-- Synchronization failure preserves data.
-- Reconnect leads to the appropriate next-phase boundary.
-- No real CLI integration is claimed.
-
-### Persistence and design
-
-- Canonical project-owned persistence works.
-- Applicable Undo works.
-- Actual source review relationships remain recoverable.
-- Search and filters work.
+- All applicable source states are covered.
 - Desktop, Tablet, Mobile, Light, and Dark are implemented.
-- Original source archives remain unchanged.
+- Existing shared components and appearance system are reused.
+- Original design archives remain unchanged.
+- Existing canonical project ownership is preserved.
 - Relevant automated checks pass.
+- No real backend or CLI is required.
 
-### F17 handoff
+Only mark criteria verified when corresponding evidence exists.
 
-- Implementation dropdown works.
-- Implement with AI readiness follows actual planning completeness.
-- Export project remains available according to artifact availability.
-- Current project context and task graph are ready for F17.
-- Full project-level implementation and export remain deferred.
-
-Only mark criteria verified when the corresponding evidence exists.
-
-## 108. Completion report and F17 handoff
+## 86. Completion report and F18 handoff
 
 Create:
 
 ```text
-docs/frontend/F16-handoff.md
+docs/frontend/F17-handoff.md
 ```
 
 Record concisely:
 
-- Actual Task Workspace route and active-view contract.
-- Reused Main Workspace components.
+- Actual implementation and export routes.
+- F16 dropdown integration.
+- Reused project components.
 - Exact FigCraft references.
-- Canonical task schema.
-- Stable ID allocation.
-- Task grouping.
-- Dependency direction and invariants.
-- Cycle-detection implementation.
-- Topological ordering implementation.
-- React Flow custom node and edge implementation.
-- Dagre layout configuration.
-- Coordinate-conversion behavior.
-- Canvas interaction reuse.
-- Shared inspector.
-- Task creation, editing, duplication, splitting, and deletion.
-- Prerequisite dialog behavior.
-- Dependency-warning and override policy.
-- Four implementation statuses.
-- Kanban interaction behavior.
-- Progress calculation.
-- Separation of plan revisions and progress updates.
-- Requirement-review behavior.
-- Search and filter semantics.
-- Task Assistant contract.
-- Graph Diff and Task details review.
-- Proposal application and progress-conflict policy.
-- Undo and revision-history behavior.
-- Canonical persistence.
-- Simulated CLI event contract.
-- Event ordering and duplicate-event handling.
-- Synchronization failure recovery.
-- Implementation dropdown.
-- Implement with AI readiness policy.
-- Export availability policy.
-- Exact F17 navigation and data contracts.
+- Implementation-readiness contract.
+- Project Context Summary data sources.
+- Returning-user state policy.
+- Canonical project prompt builder.
+- Frontend-only prompt adaptation.
+- Clipboard behavior.
+- Simulated CLI connection contract.
+- Connection and recovery state handling.
+- Open Kanban navigation.
+- Available artifact inventory.
+- Selection and effective-format policy.
+- Export snapshot ownership.
+- PRD serializer reuse.
+- AC serializer reuse.
+- Task Markdown serialization.
+- Combined Markdown serialization.
+- Filename and ZIP path policy.
+- Package Preview behavior.
+- Read-only File Content Preview.
+- Actual ZIP library, if introduced.
+- Dependency verification source and selected version.
+- Actual ZIP and Markdown file-generation results.
+- Unsaved-change handling.
+- Pending proposal exclusion.
+- Cancellation and stale-result protection.
+- Export Ready and Download again behavior.
+- Responsive adaptations.
 - Actual quality-check results.
 - Genuine unresolved limitations.
 - Browser-dependent cases assigned to F26.
+- Future backend and CLI integration boundaries.
 
 Clearly distinguish:
 
-- Verified implementation.
-- Implemented behavior not yet independently browser-verified.
-- Simulated CLI functionality.
-- Intentionally deferred backend or F17 functionality.
+- Verified frontend functionality.
+- Simulated connectivity.
+- Actual local file generation.
+- Implemented but browser-unverified behavior.
+- Intentionally deferred functionality.
 - Genuine blockers.
 - Non-blocking limitations.
 
 Do not duplicate this entire prompt in documentation.
 
-Do not manufacture another hardening phase for minor stylistic preferences or functionality intentionally assigned to F17 or F26.
+Do not manufacture another hardening phase for minor preferences or functionality intentionally assigned to later phases.
 
-Stop after completing F16.
+Stop after completing F17.
 
-The next task is F17 — Implement with AI, Project-Level CLI Handoff, Project Prompt & Multi-Artifact Export.
+The next task is F18 — Account Management, Profile, Preferences & Account Settings.
 
-Implement a reliable Task Workspace with a valid dependency graph, one canonical task collection, accurate implementation progress, transparent planning proposals, and a coherent project-level implementation handoff. Do not substitute a generic project-management dashboard or create per-task coding-agent prompts.
+Implement the approved Specenter project handoff and export experience with functional clipboard actions, actual downloadable planning files, safe project-scoped state, transparent frontend-only CLI simulation, and one coherent project-level implementation prompt.

@@ -20,6 +20,8 @@ export interface WorkspaceLayoutProps {
   hasTasks: boolean
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
+  implementationAvailable?: boolean
+  implementationReasons?: string[]
   activePanel: WorkspacePanelId
   tocOpen: boolean
   primaryActionLabel?: string
@@ -36,6 +38,7 @@ export interface WorkspaceLayoutProps {
   onNavigateDiscovery: () => void
   onBackToProjects: () => void
   onOpenExport: () => void
+  onImplementWithAI?: () => void
   onPrimaryAction?: () => void
   onRetrySave?: () => void
   children: ReactNode
@@ -49,6 +52,8 @@ export function WorkspaceLayout({
   hasTasks,
   tasksNeedsReview,
   saveState,
+  implementationAvailable,
+  implementationReasons,
   activePanel,
   tocOpen,
   primaryActionLabel,
@@ -66,6 +71,7 @@ export function WorkspaceLayout({
   onBackToProjects,
   onOpenExport,
   onPrimaryAction,
+  onImplementWithAI,
   onRetrySave,
   children,
 }: WorkspaceLayoutProps) {
@@ -79,6 +85,8 @@ export function WorkspaceLayout({
         hasTasks={hasTasks}
         tasksNeedsReview={tasksNeedsReview}
         saveState={saveState}
+        implementationAvailable={implementationAvailable}
+        implementationReasons={implementationReasons}
         primaryActionLabel={primaryActionLabel}
         primaryActionDisabled={primaryActionDisabled}
         onSelectArtifact={onSelectArtifact}
@@ -88,6 +96,7 @@ export function WorkspaceLayout({
         onNavigateDiscovery={onNavigateDiscovery}
         onBackToProjects={onBackToProjects}
         onOpenExport={onOpenExport}
+        onImplementWithAI={onImplementWithAI}
         onPrimaryAction={onPrimaryAction}
         onRetrySave={onRetrySave}
         onOpenHistory={() => onTogglePanel('history')}

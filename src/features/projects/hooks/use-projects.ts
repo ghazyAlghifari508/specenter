@@ -14,6 +14,7 @@ import type {
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
   SaveTaskGenerationResultRequest,
+  SaveTaskWorkspaceRequest,
 } from '@/services/projects'
 
 export const projectQueryKeys = {
@@ -316,6 +317,21 @@ export function useSaveTaskGenerationResultMutation(
   return useMutation({
     mutationFn: (payload: Omit<SaveTaskGenerationResultRequest, 'ownerId'>) =>
       projectService.saveTaskGenerationResult({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveTaskWorkspaceMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveTaskWorkspaceRequest, 'ownerId'>) =>
+      projectService.saveTaskWorkspace({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

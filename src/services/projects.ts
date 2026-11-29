@@ -7,7 +7,7 @@ import type { AcWorkspaceState } from '@/schemas/ac'
 import type { AcceptanceCriteriaGenerationResult, ProjectPrdWorkspaceState } from '@/schemas/prd'
 import type { PlanningStage, ProjectRecord } from '@/schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
-import type { TaskGenerationResult } from '@/schemas/task'
+import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 
 export interface ListProjectsRequest {
   ownerId: string
@@ -120,6 +120,15 @@ export interface SaveTaskGenerationResultRequest {
   result: TaskGenerationResult
   delayMs?: number
 }
+export interface SaveTaskWorkspaceRequest {
+  ownerId: string
+  projectId: string
+  taskWorkspaceState: TaskWorkspaceState
+  acknowledgeReview?: boolean
+  /** Rejects a save that was prepared before a newer accepted update. */
+  expectedUpdatedAt?: string
+  delayMs?: number
+}
 export interface ProjectService {
   listProjects: (request: ListProjectsRequest) => Promise<ProjectRecord[]>
   getProject: (request: GetProjectRequest) => Promise<ProjectRecord | null>
@@ -142,4 +151,5 @@ export interface ProjectService {
   completePrdAndGenerateAc: (request: CompletePrdAndGenerateAcRequest) => Promise<ProjectRecord>
   saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
+  saveTaskWorkspace: (request: SaveTaskWorkspaceRequest) => Promise<ProjectRecord>
 }

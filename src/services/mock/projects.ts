@@ -25,6 +25,7 @@ import type {
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
   SaveTaskGenerationResultRequest,
+  SaveTaskWorkspaceRequest,
 } from '@/services/projects'
 import { createSourceProjectFixtures } from './project-fixtures'
 
@@ -939,6 +940,48 @@ export function createMockProjectService(): ProjectService {
           affectedRequirementIds: existing.downstreamArtifactStatus?.affectedRequirementIds ?? [],
           lastAcSyncedPrdRevision: existing.downstreamArtifactStatus?.lastAcSyncedPrdRevision,
           lastTasksSyncedAcRevision: request.result.sourceAcRevision,
+        },
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
+      return { ...updated }
+    },
+
+    async saveTaskWorkspace(request: SaveTaskWorkspaceRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (request.taskWorkspaceState.projectId !== request.projectId) {
+        throw new Error('Task workspace belongs to another project.')
+      }
+
+      if (request.expectedUpdatedAt && existing.updatedAt !== request.expectedUpdatedAt) {
+        throw new Error(
+          'A newer saved version replaced this task workspace. Reload before saving again.',
+        )
+      }
+      const nowIso = new Date().toISOString()
+      const previous = existing.downstreamArtifactStatus
+      const reviewed = request.acknowledgeReview === true
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        taskWorkspaceState: request.taskWorkspaceState,
+        downstreamArtifactStatus: {
+          acNeedsReview: previous?.acNeedsReview ?? false,
+          tasksNeedsReview: reviewed ? false : (previous?.tasksNeedsReview ?? false),
+          affectedRequirementIds: previous?.affectedRequirementIds ?? [],
+          lastAcSyncedPrdRevision: previous?.lastAcSyncedPrdRevision,
+          lastTasksSyncedAcRevision:
+            previous?.lastTasksSyncedAcRevision ?? request.taskWorkspaceState.source.acRevision,
         },
       }
       const nextProjects = [...library.projects]
