@@ -3,9 +3,11 @@ import type {
   InitialPrdHandoff,
   ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
+import type { AcWorkspaceState } from '@/schemas/ac'
 import type { AcceptanceCriteriaGenerationResult, ProjectPrdWorkspaceState } from '@/schemas/prd'
 import type { PlanningStage, ProjectRecord } from '@/schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
+import type { TaskGenerationResult } from '@/schemas/task'
 
 export interface ListProjectsRequest {
   ownerId: string
@@ -105,6 +107,19 @@ export interface CompletePrdAndGenerateAcRequest {
   delayMs?: number
 }
 
+export interface SaveAcWorkspaceRequest {
+  ownerId: string
+  projectId: string
+  acWorkspaceState: AcWorkspaceState
+  acknowledgeReview?: boolean
+  delayMs?: number
+}
+export interface SaveTaskGenerationResultRequest {
+  ownerId: string
+  projectId: string
+  result: TaskGenerationResult
+  delayMs?: number
+}
 export interface ProjectService {
   listProjects: (request: ListProjectsRequest) => Promise<ProjectRecord[]>
   getProject: (request: GetProjectRequest) => Promise<ProjectRecord | null>
@@ -125,4 +140,6 @@ export interface ProjectService {
   ) => Promise<ProjectRecord>
   savePrdWorkspace: (request: SavePrdWorkspaceRequest) => Promise<ProjectRecord>
   completePrdAndGenerateAc: (request: CompletePrdAndGenerateAcRequest) => Promise<ProjectRecord>
+  saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
+  saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
 }

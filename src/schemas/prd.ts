@@ -1,3 +1,4 @@
+import { AcScenarioTypeSchema, CriterionConditionSchema } from './ac'
 import { z } from 'zod'
 
 export interface PrdJsonMark {
@@ -146,6 +147,7 @@ export type ProjectPrdWorkspaceState = z.infer<typeof ProjectPrdWorkspaceStateSc
 
 export const AcceptanceCriterionSeedSchema = z.object({
   id: z.string().min(1),
+  displayId: z.string().optional(),
   featureId: z.string().nullable(),
   moduleTitle: z.string().min(1),
   sourceRequirementIds: z.array(z.string()),
@@ -153,6 +155,9 @@ export const AcceptanceCriterionSeedSchema = z.object({
   givenText: z.string().min(1),
   whenText: z.string().min(1),
   thenText: z.string().min(1),
+  additionalConditions: z.array(CriterionConditionSchema).default([]),
+  scenarioType: AcScenarioTypeSchema.nullable().default(null),
+  order: z.number().int().min(0).optional(),
 })
 export type AcceptanceCriterionSeed = z.infer<typeof AcceptanceCriterionSeedSchema>
 
@@ -175,6 +180,7 @@ export const DownstreamArtifactStatusSchema = z.object({
   tasksNeedsReview: z.boolean().default(false),
   affectedRequirementIds: z.array(z.string()).default([]),
   lastAcSyncedPrdRevision: z.string().optional(),
+  acknowledgedPrdRevision: z.string().optional(),
   lastTasksSyncedAcRevision: z.string().optional(),
 })
 export type DownstreamArtifactStatus = z.infer<typeof DownstreamArtifactStatusSchema>

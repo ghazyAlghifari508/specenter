@@ -103,6 +103,8 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
               givenText: `the user has access to ${request.project.name} and opens ${h.text}`,
               whenText: `valid input is submitted for ${featureNode?.title ?? h.text}`,
               thenText: 'the action persists cleanly and displays accurate confirmation',
+              additionalConditions: [],
+              scenarioType: null,
             })
           }
         } else if (!h.text.toLowerCase().includes('functional requirements')) {
@@ -117,6 +119,8 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
             givenText: `the user is in ${request.project.name}`,
             whenText: `requirements under "${h.text}" are exercised`,
             thenText: 'expected behavior matches the committed PRD specification',
+            additionalConditions: [],
+            scenarioType: null,
           })
         }
       }
@@ -131,6 +135,8 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
           givenText: 'an authenticated user opens the workspace',
           whenText: 'the primary capability is invoked',
           thenText: 'state persists reliably across sessions',
+          additionalConditions: [],
+          scenarioType: null,
         })
       }
 

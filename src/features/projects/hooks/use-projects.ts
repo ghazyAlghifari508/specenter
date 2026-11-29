@@ -11,7 +11,9 @@ import type {
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
   SavePrdWorkspaceRequest,
+  SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
+  SaveTaskGenerationResultRequest,
 } from '@/services/projects'
 
 export const projectQueryKeys = {
@@ -284,6 +286,36 @@ export function useCompletePrdAndGenerateAcMutation(
   return useMutation({
     mutationFn: (payload: Omit<CompletePrdAndGenerateAcRequest, 'ownerId'>) =>
       projectService.completePrdAndGenerateAc({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveAcWorkspaceMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveAcWorkspaceRequest, 'ownerId'>) =>
+      projectService.saveAcWorkspace({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveTaskGenerationResultMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveTaskGenerationResultRequest, 'ownerId'>) =>
+      projectService.saveTaskGenerationResult({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

@@ -85,6 +85,7 @@ export interface PrdWorkspacePageProps {
   simulateAcOutcome?: AcGenerationOutcome
   planTier?: 'free' | 'pro' | 'max' | string
   onExportComplete?: (filename: string, markdown: string) => void
+  targetSectionId?: string
 }
 
 const MANUAL_CHECKPOINT_INTERVAL_MS = 60_000
@@ -133,6 +134,7 @@ interface PrdWorkspaceSessionProps {
   simulateAcOutcome?: AcGenerationOutcome
   planTier: string
   onExportComplete?: (filename: string, markdown: string) => void
+  targetSectionId?: string
 }
 
 function PrdWorkspaceSession({
@@ -149,6 +151,7 @@ function PrdWorkspaceSession({
   simulateAcOutcome,
   planTier,
   onExportComplete,
+  targetSectionId,
 }: PrdWorkspaceSessionProps) {
   const navigate = useNavigate()
   const saveMutation = useSavePrdWorkspaceMutation(ownerId, projectService)
@@ -177,6 +180,15 @@ function PrdWorkspaceSession({
     nonce: number
   } | null>(null)
 
+  useEffect(() => {
+    if (!targetSectionId) {
+      return undefined
+    }
+    const timer = window.setTimeout(() => {
+      setScrollToSectionReq({ sectionId: targetSectionId, nonce: Date.now() })
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [targetSectionId])
   const [composerValue, setComposerValue] = useState('')
   const [selectedContext, setSelectedContext] = useState<SelectedPrdContext | null>(null)
   const [isAiGenerating, setIsAiGenerating] = useState(false)
@@ -1283,6 +1295,7 @@ function PrdWorkspaceSession({
 
 export function PrdWorkspacePage({
   projectId,
+  targetSectionId,
   projectService = mockProjectService,
   assistantService = mockPrdAssistantService,
   acGenerationService = mockAcceptanceCriteriaGenerationService,
@@ -1373,6 +1386,7 @@ export function PrdWorkspacePage({
       simulateAssistantOutcome={simulateAssistantOutcome}
       simulateAcOutcome={simulateAcOutcome}
       planTier={effectivePlan}
+      targetSectionId={targetSectionId}
       onExportComplete={onExportComplete}
     />
   )

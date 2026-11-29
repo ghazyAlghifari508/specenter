@@ -3,11 +3,13 @@ import {
   InitialPrdHandoffSchema,
   ProjectFeatureCanvasStateSchema,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { AcWorkspaceStateSchema } from './ac'
 import {
   AcceptanceCriteriaGenerationResultSchema,
   DownstreamArtifactStatusSchema,
   ProjectPrdWorkspaceStateSchema,
 } from './prd'
+import { TaskGenerationResultSchema } from './task'
 import { ConfirmedDiscoveryContextSchema, DiscoveryDraftSchema } from './discovery'
 import { FeatureGenerationHandoffSchema, ProjectTechStackDraftSchema } from './tech-stack'
 
@@ -84,8 +86,10 @@ export const ProjectRecordSchema = z.object({
   featureCanvasState: ProjectFeatureCanvasStateSchema.nullable().optional(),
   initialPrdHandoff: InitialPrdHandoffSchema.nullable().optional(),
   prdWorkspaceState: ProjectPrdWorkspaceStateSchema.nullable().optional(),
+  acWorkspaceState: AcWorkspaceStateSchema.nullable().optional(),
   acceptanceCriteriaGenerationResult:
     AcceptanceCriteriaGenerationResultSchema.nullable().optional(),
+  taskGenerationResult: TaskGenerationResultSchema.nullable().optional(),
   downstreamArtifactStatus: DownstreamArtifactStatusSchema.nullable().optional(),
 })
 export type ProjectRecord = z.infer<typeof ProjectRecordSchema>

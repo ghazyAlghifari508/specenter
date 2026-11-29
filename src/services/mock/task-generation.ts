@@ -1,0 +1,235 @@
+import { validateAcWorkspace } from '@/features/ac/domain/criteria'
+import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
+import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
+import type { TaskSeed } from '@/schemas/task'
+import {
+  TaskGenerationError,
+  type TaskGenerationRequest,
+  type TaskGenerationService,
+} from '@/services/task-generation'
+
+function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) {
+    return signal?.aborted
+      ? Promise.reject(new TaskGenerationError('cancelled', 'Task generation cancelled.'))
+      : Promise.resolve()
+  }
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new TaskGenerationError('cancelled', 'Task generation cancelled.'))
+      return
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    function onAbort() {
+      clearTimeout(timer)
+      reject(new TaskGenerationError('cancelled', 'Task generation cancelled.'))
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+function selectedTechnologyLabels(request: TaskGenerationRequest): string[] {
+  const draft = request.project.techStackDraft
+  if (!draft) {
+    return []
+  }
+  return draft.selections
+    .filter((selection) => selection.technologyId)
+    .map((selection) => {
+      const resolved = resolveTechnology(selection.technologyId, draft.customTechnologies)
+      return resolved?.name ?? selection.technologyId ?? ''
+    })
+    .filter((label) => label.length > 0)
+}
+
+export function createMockTaskGenerationService(): TaskGenerationService {
+  return {
+    async generateTasks(request: TaskGenerationRequest) {
+      if (
+        request.projectId !== request.project.id ||
+        request.workspace.projectId !== request.project.id ||
+        request.sourceAcRevision !== request.workspace.revision
+      ) {
+        throw new TaskGenerationError(
+          'validation',
+          'Task generation input no longer matches the active project or AC artifact.',
+        )
+      }
+      if (!request.project.prdWorkspaceState) {
+        throw new TaskGenerationError(
+          'validation',
+          'A confirmed PRD is required before task generation.',
+        )
+      }
+      if (request.project.taskGenerationResult) {
+        throw new TaskGenerationError(
+          'existing-artifact',
+          'A task artifact already exists for this project.',
+        )
+      }
+      if (
+        validateAcWorkspace(request.workspace, request.project.id).some(
+          (issue) => issue.severity === 'error',
+        )
+      ) {
+        throw new TaskGenerationError(
+          'validation',
+          'Resolve invalid acceptance criteria before generating tasks.',
+        )
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new TaskGenerationError(
+          'offline',
+          'Connection interrupted. Planning artifacts are preserved.',
+        )
+      }
+
+      await waitWithAbort(request.delayMs ?? 900, request.signal)
+      if (request.signal?.aborted) {
+        throw new TaskGenerationError('cancelled', 'Task generation cancelled.')
+      }
+      if (request.simulateOutcome === 'failed' || request.simulateOutcome === 'offline') {
+        throw new TaskGenerationError('failed', 'Task generation could not complete.')
+      }
+      if (request.simulateOutcome === 'insufficient-usage') {
+        const isFree = (request.project.techStackDraft?.stackRevision ?? '').length > 0
+        throw new TaskGenerationError(
+          'insufficient-usage',
+          'AI usage is unavailable for this operation. Manual planning content is preserved.',
+          isFree,
+        )
+      }
+
+      const tech = selectedTechnologyLabels(request)
+      const techContext = tech.length > 0 ? ` Use ${tech.join(', ')} as selected.` : ''
+      const nodes = request.project.featureCanvasState?.nodes ?? []
+      const features = nodes.filter((node) => node.kind === 'feature')
+      const tasks: TaskSeed[] = []
+      const add = (task: Omit<TaskSeed, 'status'>) => {
+        tasks.push({ ...task, status: 'To do' })
+      }
+
+      add({
+        id: 'task_01',
+        displayId: 'T-001',
+        title: `Initialize ${request.project.name}`,
+        description: `Establish the project structure and baseline configuration for ${request.project.name}.${techContext}`,
+        groupId: 'foundation',
+        featureIds: [],
+        sourceRequirementIds: [],
+        sourceCriterionIds: [],
+        prerequisiteTaskIds: [],
+      })
+      add({
+        id: 'task_02',
+        displayId: 'T-002',
+        title: 'Set up design system',
+        description: 'Prepare the shared visual foundation and reusable interface primitives.',
+        groupId: 'foundation',
+        featureIds: [],
+        sourceRequirementIds: [],
+        sourceCriterionIds: [],
+        prerequisiteTaskIds: ['task_01'],
+      })
+      add({
+        id: 'task_03',
+        displayId: 'T-003',
+        title: 'Create project data models',
+        description:
+          'Define the data structures needed by the confirmed PRD and acceptance criteria.',
+        groupId: 'core-services',
+        featureIds: [],
+        sourceRequirementIds: [],
+        sourceCriterionIds: [],
+        prerequisiteTaskIds: ['task_01'],
+      })
+      add({
+        id: 'task_04',
+        displayId: 'T-004',
+        title: 'Configure access and isolation',
+        description: 'Establish the planned boundary between users and their project data.',
+        groupId: 'core-services',
+        featureIds: [],
+        sourceRequirementIds: [],
+        sourceCriterionIds: [],
+        prerequisiteTaskIds: ['task_01'],
+      })
+      add({
+        id: 'task_05',
+        displayId: 'T-005',
+        title: 'Build application shell',
+        description: 'Compose the navigation and workspace shell that hosts product features.',
+        groupId: 'core-services',
+        featureIds: [],
+        sourceRequirementIds: [],
+        sourceCriterionIds: [],
+        prerequisiteTaskIds: ['task_02'],
+      })
+
+      let counter = 6
+      const productTaskIds: string[] = []
+      for (const feature of features) {
+        const id = `task_${String(counter).padStart(2, '0')}`
+        const displayId = `T-${String(counter).padStart(3, '0')}`
+        const related = request.workspace.criteria.filter(
+          (criterion) => criterion.featureId === feature.id,
+        )
+        add({
+          id,
+          displayId,
+          title: `Implement ${feature.title}`,
+          description: `Implement the ${feature.title} behaviour described by the accepted criteria.${techContext}`,
+          groupId: 'product-features',
+          featureIds: [feature.id],
+          sourceRequirementIds: [
+            ...new Set(related.flatMap((criterion) => criterion.sourceRequirementIds)),
+          ],
+          sourceCriterionIds: related.map((criterion) => criterion.displayId || criterion.id),
+          prerequisiteTaskIds: ['task_03', 'task_05'],
+        })
+        productTaskIds.push(id)
+        counter += 1
+      }
+
+      add({
+        id: `task_${String(counter).padStart(2, '0')}`,
+        displayId: `T-${String(counter).padStart(3, '0')}`,
+        title: 'Verify acceptance criteria',
+        description: `Check that the planned implementation satisfies the ${request.workspace.criteria.length} accepted criteria.`,
+        groupId: 'verification',
+        featureIds: features.map((feature) => feature.id),
+        sourceRequirementIds: [
+          ...new Set(
+            request.workspace.criteria.flatMap((criterion) => criterion.sourceRequirementIds),
+          ),
+        ],
+        sourceCriterionIds: request.workspace.criteria.map(
+          (criterion) => criterion.displayId || criterion.id,
+        ),
+        prerequisiteTaskIds: productTaskIds.length > 0 ? productTaskIds : ['task_03', 'task_05'],
+      })
+
+      const result = {
+        operationId: request.operationId,
+        projectId: request.project.id,
+        sourcePrdRevision: request.sourcePrdRevision,
+        sourceAcRevision: request.sourceAcRevision,
+        sourceFeatureRevision: request.sourceFeatureRevision,
+        sourceStackRevision: request.sourceStackRevision,
+        tasks,
+        generatedAt: new Date().toISOString(),
+      }
+      const issues = validateTaskGenerationResult(result, request.project.id)
+      if (issues.length > 0) {
+        throw new TaskGenerationError('failed', 'Generated task seed failed structural validation.')
+      }
+
+      return result
+    },
+  }
+}
+
+export const mockTaskGenerationService: TaskGenerationService = createMockTaskGenerationService()

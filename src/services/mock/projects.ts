@@ -7,6 +7,7 @@ import {
   type ProjectRecord,
 } from '@/schemas/project'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
+import type { AcWorkspaceState } from '@/schemas/ac'
 import type {
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
@@ -21,7 +22,9 @@ import type {
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
   SavePrdWorkspaceRequest,
+  SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
+  SaveTaskGenerationResultRequest,
 } from '@/services/projects'
 import { createSourceProjectFixtures } from './project-fixtures'
 
@@ -837,6 +840,110 @@ export function createMockProjectService(): ProjectService {
         projects: nextProjects,
         updatedAt: nowIso,
       })
+      return { ...updated }
+    },
+
+    async saveAcWorkspace(request: SaveAcWorkspaceRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+
+      const state: AcWorkspaceState = request.acWorkspaceState
+      const nowIso = new Date().toISOString()
+      const firstCriterion = state.criteria[0]
+      const currentPrdRevision = existing.prdWorkspaceState?.document.meaningfulRevision ?? null
+      const previousDownstream = existing.downstreamArtifactStatus
+      const reviewed = request.acknowledgeReview === true
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        acWorkspaceState: state,
+        acceptancePreview: firstCriterion
+          ? {
+              code: firstCriterion.displayId || firstCriterion.id,
+              title: firstCriterion.title,
+              givenText: firstCriterion.givenText,
+              whenText: firstCriterion.whenText,
+              thenText: firstCriterion.thenText,
+            }
+          : null,
+        downstreamArtifactStatus: {
+          acNeedsReview: reviewed ? false : (previousDownstream?.acNeedsReview ?? false),
+          tasksNeedsReview:
+            Boolean(existing.taskGenerationResult ?? existing.taskGraphPreview) ||
+            (previousDownstream?.tasksNeedsReview ?? false),
+          affectedRequirementIds: reviewed
+            ? []
+            : (previousDownstream?.affectedRequirementIds ?? []),
+          lastAcSyncedPrdRevision: existing.acceptanceCriteriaGenerationResult?.sourcePrdRevision,
+          lastTasksSyncedAcRevision: previousDownstream?.lastTasksSyncedAcRevision,
+          ...(reviewed && currentPrdRevision
+            ? { acknowledgedPrdRevision: currentPrdRevision }
+            : {}),
+        },
+      }
+
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({
+        ...library,
+        projects: nextProjects,
+        updatedAt: nowIso,
+      })
+      return { ...updated }
+    },
+
+    async saveTaskGenerationResult(
+      request: SaveTaskGenerationResultRequest,
+    ): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      if (request.result.projectId !== request.projectId) {
+        throw new Error('Task generation result belongs to another project.')
+      }
+
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (existing.taskGenerationResult) {
+        throw new Error('A task artifact already exists for this project.')
+      }
+
+      const nowIso = new Date().toISOString()
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        taskGenerationResult: request.result,
+        taskGraphPreview: {
+          rootLabel: 'Foundation',
+          leftLabel: 'Core services',
+          rightLabel: 'Product features',
+          outcomeLabel: 'Verification',
+        },
+        downstreamArtifactStatus: {
+          acNeedsReview: existing.downstreamArtifactStatus?.acNeedsReview ?? false,
+          tasksNeedsReview: false,
+          affectedRequirementIds: existing.downstreamArtifactStatus?.affectedRequirementIds ?? [],
+          lastAcSyncedPrdRevision: existing.downstreamArtifactStatus?.lastAcSyncedPrdRevision,
+          lastTasksSyncedAcRevision: request.result.sourceAcRevision,
+        },
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
       return { ...updated }
     },
   }
