@@ -1,0 +1,152 @@
+import { ChevronDown } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import type {
+  CompatibilityIssue,
+  StackCategoryDefinition,
+  StackSelectionItem,
+  TechnologyDefinition,
+} from '@/schemas/tech-stack'
+import { TechnologyLogo } from './technology-logo'
+
+export interface TechnologyCardProps {
+  category: StackCategoryDefinition
+  selection: StackSelectionItem
+  technology: TechnologyDefinition | null
+  isModified: boolean
+  conflictIssue?: CompatibilityIssue
+  onChooseTechnology: () => void
+  onRetryCategory?: () => void
+  isRetryingCategory?: boolean
+}
+
+export function TechnologyCard({
+  category,
+  selection,
+  technology,
+  isModified,
+  conflictIssue,
+  onChooseTechnology,
+  onRetryCategory,
+  isRetryingCategory = false,
+}: TechnologyCardProps) {
+  const isConflict = Boolean(conflictIssue && technology)
+  const isCustom = Boolean(technology?.isCustom)
+  const isUnavailable = !technology && selection.recommendationStatus === 'unavailable'
+  const isUnselected = !technology && !isUnavailable
+
+  const statusBadge = isConflict
+    ? { label: 'Conflict', tone: 'danger' as const }
+    : isCustom
+      ? { label: 'Custom', tone: 'accent' as const }
+      : isModified
+        ? { label: 'Modified', tone: 'neutral' as const }
+        : null
+
+  return (
+    <article
+      className={cn(
+        'flex flex-col justify-between overflow-hidden rounded-[12px] border bg-surface transition-[border-color] duration-150 dark:bg-[#1C1C1C]',
+        isConflict
+          ? 'border-amber-500/60 dark:border-amber-500/50'
+          : 'border-border hover:border-border-strong',
+      )}
+    >
+      <div className="space-y-3 p-4.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[12px] font-medium text-foreground-muted">{category.name}</h2>
+          {statusBadge ? (
+            <span
+              className={cn(
+                'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-opacity duration-150',
+                statusBadge.tone === 'danger' &&
+                  'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+                statusBadge.tone === 'accent' &&
+                  'bg-accent-subtle text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]',
+                statusBadge.tone === 'neutral' &&
+                  'bg-surface-subtle text-foreground-secondary dark:bg-[#2A2A2D] dark:text-foreground',
+              )}
+            >
+              {statusBadge.label}
+            </span>
+          ) : null}
+        </div>
+
+        {technology ? (
+          <>
+            <div className="flex items-center gap-3">
+              {!isCustom ? <TechnologyLogo technology={technology} size={36} /> : null}
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-medium text-foreground">
+                  {technology.name}
+                </p>
+                <p className="truncate text-[12px] text-foreground-secondary">
+                  {isCustom ? 'Custom technology' : technology.shortDescription}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[13px] leading-[1.5] text-foreground-secondary">
+              {isConflict
+                ? conflictIssue!.message
+                : isCustom
+                  ? technology.customContext ||
+                    selection.customContext ||
+                    'Custom technology selected for this category.'
+                  : selection.rationale || technology.shortDescription}
+            </p>
+          </>
+        ) : isUnavailable ? (
+          <>
+            <p className="text-[15px] font-medium text-foreground">Recommendation unavailable</p>
+            <p className="text-[13px] leading-[1.5] text-foreground-secondary">
+              {selection.rationale ||
+                `Couldn't load ${category.name.toLowerCase()} recommendation. Retry or choose manually.`}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-[15px] font-medium text-foreground">No technology selected</p>
+            <p className="text-[13px] leading-[1.5] text-foreground-secondary">
+              {selection.rationale || category.description}
+            </p>
+          </>
+        )}
+      </div>
+
+      {isUnavailable ? (
+        <div className="flex h-[38px] items-center justify-between border-t border-border/80 bg-surface-subtle/40 px-4 dark:bg-[#19191B]">
+          <button
+            type="button"
+            onClick={onRetryCategory}
+            disabled={isRetryingCategory}
+            className="text-[12px] font-medium text-accent-text hover:underline disabled:opacity-50"
+          >
+            {isRetryingCategory ? 'Retrying...' : 'Retry'}
+          </button>
+          <button
+            type="button"
+            onClick={onChooseTechnology}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground-secondary transition-colors hover:text-foreground"
+          >
+            <span>Choose manually</span>
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onChooseTechnology}
+          aria-label={
+            isUnselected
+              ? `Choose technology for ${category.name}`
+              : `Change technology for ${category.name}`
+          }
+          className="flex h-[38px] w-full items-center justify-between border-t border-border/80 px-4 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+        >
+          <span>{isUnselected ? 'Choose technology' : 'Change technology'}</span>
+          <ChevronDown className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </article>
+  )
+}

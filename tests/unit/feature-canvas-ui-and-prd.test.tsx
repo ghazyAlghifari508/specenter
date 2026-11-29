@@ -1,0 +1,430 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
+import { PrdHandoffPage } from '@/features/feature-canvas/prd-handoff-page'
+import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
+import { ThemeProvider } from '@/lib/theme'
+import type { ProjectRecord } from '@/schemas/project'
+import { createMockPrdGenerationService } from '@/services/mock/prd-generation'
+import {
+  clearMockProjectLibrary,
+  createMockProjectService,
+  seedMockProjectLibrary,
+} from '@/services/mock/projects'
+import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
+import type { ProjectService } from '@/services/projects'
+import { useMockSessionStore } from '@/stores/mock-session'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const TEST_USER = {
+  id: 'mock-user-f13-ui',
+  displayName: 'Nadia Patel',
+  email: 'nadia@example.com',
+  provider: 'google' as const,
+}
+
+async function flushUi(rounds = 10) {
+  for (let i = 0; i < rounds; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+  }
+}
+
+async function clickElement(el: HTMLElement | null) {
+  if (!el) {
+    throw new Error('Expected interactive element to exist')
+  }
+  await act(async () => {
+    el.click()
+  })
+}
+
+async function setInputValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const proto =
+    el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
+  await act(async () => {
+    setter?.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | null {
+  const buttons = Array.from(container.querySelectorAll('button'))
+  return (
+    buttons.find((btn) => btn.textContent?.trim() === text || btn.textContent?.includes(text)) ??
+    null
+  )
+}
+
+function seedFeatureCanvasProject(overrides?: Partial<ProjectRecord>): ProjectRecord {
+  return {
+    id: 'proj_f13_demo',
+    ownerId: TEST_USER.id,
+    name: 'InvoiceFlow',
+    description: 'Recurring billing automation for solo consultants.',
+    lifecycle: 'active',
+    planningStage: 'features',
+    isDraft: true,
+    createdAt: '2026-04-01T10:00:00.000Z',
+    updatedAt: '2026-04-01T10:00:00.000Z',
+    archivedAt: null,
+    mainPreview: {
+      kind: 'features',
+      documentLabel: 'Feature Seed',
+      overviewHeading: 'Prepared modules',
+      featureItems: ['Authentication', 'Billing'],
+    },
+    acceptancePreview: null,
+    taskGraphPreview: null,
+    featureGenerationHandoff: {
+      operationId: 'op_invoice_1',
+      projectId: 'proj_f13_demo',
+      projectName: 'InvoiceFlow',
+      discoveryRevision: 'disc_r1',
+      stackRevision: 'stack_r1',
+      status: 'ready',
+      confirmedDiscovery: {
+        projectId: 'proj_f13_demo',
+        projectName: 'InvoiceFlow',
+        ideaText: 'Recurring billing automation for solo consultants.',
+        categoryKey: 'finance-fintrack',
+        analysisSummary: 'Recurring invoicing platform',
+        items: [],
+        confirmedAt: '2026-04-01T10:00:00.000Z',
+      },
+      categories: [],
+      selections: [],
+      customTechnologies: {},
+      seedNodes: [
+        { id: 'root_proj_f13_demo', kind: 'project', parentId: null, title: 'InvoiceFlow' },
+        { id: 'mod_auth', kind: 'module', parentId: 'root_proj_f13_demo', title: 'Authentication' },
+        { id: 'feat_sso', kind: 'feature', parentId: 'mod_auth', title: 'Workspace login' },
+        { id: 'sub_mfa', kind: 'subfeature', parentId: 'feat_sso', title: 'Passkey check' },
+        { id: 'mod_billing', kind: 'module', parentId: 'root_proj_f13_demo', title: 'Billing' },
+        { id: 'feat_inv', kind: 'feature', parentId: 'mod_billing', title: 'Invoice builder' },
+      ],
+      generatedAt: '2026-04-01T10:02:00.000Z',
+    },
+    ...overrides,
+  }
+}
+
+describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    clearMockProjectLibrary()
+    useFeatureCanvasStore.getState().resetCanvasStore()
+    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: vi.fn().mockImplementation((query: string) => ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      })
+    }
+
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    }
+
+    container = document.createElement('div')
+    container.style.width = '1280px'
+    container.style.height = '800px'
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount()
+    })
+    container.remove()
+    useFeatureCanvasStore.getState().resetCanvasStore()
+    clearMockProjectLibrary()
+  })
+
+  async function renderFeatureCanvasRoute(options: {
+    projectService: ProjectService
+    prdService?: PrdGenerationService
+    prdDelayMs?: number
+    simulatePrdOutcome?: PrdGenerationOutcome
+    planTier?: 'free' | 'pro' | 'max'
+  }) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const featuresRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId/features',
+      component: () => {
+        const { projectId } = featuresRoute.useParams()
+        return (
+          <FeatureCanvasPage
+            projectId={projectId}
+            projectService={options.projectService}
+            prdGenerationService={options.prdService}
+            prdDelayMs={options.prdDelayMs ?? 0}
+            simulatePrdOutcome={options.simulatePrdOutcome}
+            planTier={options.planTier}
+          />
+        )
+      },
+    })
+    const prdRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId/prd',
+      component: () => {
+        const { projectId } = prdRoute.useParams()
+        return <PrdHandoffPage projectId={projectId} projectService={options.projectService} />
+      },
+    })
+    const appRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/app',
+      component: () => <div data-testid="app-library-stub">Projects Library</div>,
+    })
+
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([featuresRoute, prdRoute, appRoute]),
+      history: createMemoryHistory({ initialEntries: ['/projects/proj_f13_demo/features'] }),
+    })
+
+    await act(async () => {
+      root.render(
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <RouterProvider router={router} />
+          </QueryClientProvider>
+        </ThemeProvider>,
+      )
+    })
+    await flushUi(14)
+    return { router }
+  }
+
+  it('renders custom canvas nodes without Fintrack fallback, edits in Inspector, and toggles Mobile Outline', async () => {
+    const seededProject = seedFeatureCanvasProject()
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService })
+
+    expect(container.textContent).toContain('InvoiceFlow')
+    expect(container.textContent).not.toContain('Fintrack')
+    expect(container.querySelector('[data-testid="canvas-hierarchy-counts"]')?.textContent).toBe(
+      '2 modules - 2 features',
+    )
+
+    // Search for a subfeature and open its inspector
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Search features"]',
+    )!
+    await setInputValue(searchInput, 'Passkey')
+    await flushUi(4)
+    const searchOption = container.querySelector<HTMLButtonElement>('[role="option"]')
+    expect(searchOption?.textContent).toContain('Passkey check')
+    await clickElement(searchOption)
+    await flushUi(4)
+
+    expect(container.textContent).toContain('Subfeature details')
+    const titleInput = container.querySelector<HTMLInputElement>('#inspector-node-title')!
+    await setInputValue(titleInput, 'Passkey WebAuthn login')
+    const saveBtn = findButtonByText(container, 'Save changes')
+    expect(saveBtn?.disabled).toBe(false)
+    await clickElement(saveBtn)
+    await flushUi(4)
+
+    expect(
+      useFeatureCanvasStore
+        .getState()
+        .canvasState?.nodes.some((n) => n.title === 'Passkey WebAuthn login'),
+    ).toBe(true)
+
+    // Switch to Outline view cleanly (canonical shared hierarchy)
+    const outlineToggle = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Show hierarchy outline"]',
+    )
+    await clickElement(outlineToggle)
+    await flushUi(3)
+    const outlineView = container.querySelector('[data-testid="hierarchy-outline-view"]')
+    expect(outlineView?.textContent).toContain('Passkey WebAuthn login')
+  })
+
+  it('repairs invalid parent recovery state before allowing PRD generation and completes F14 handoff', async () => {
+    const base = seedFeatureCanvasProject()
+    const corruptedState: ProjectRecord['featureCanvasState'] = {
+      projectId: base.id,
+      hierarchyRevision: 'rev_broken',
+      discoveryRevision: 'disc_r1',
+      stackRevision: 'stack_r1',
+      nodes: [
+        {
+          id: 'root_proj_f13_demo',
+          kind: 'project',
+          parentId: null,
+          title: 'InvoiceFlow',
+          description: '',
+          priority: null,
+          order: 0,
+        },
+        {
+          id: 'mod_billing',
+          kind: 'module',
+          parentId: 'root_proj_f13_demo',
+          title: 'Billing',
+          description: '',
+          priority: null,
+          order: 0,
+        },
+        {
+          id: 'feat_orphan',
+          kind: 'feature',
+          parentId: 'missing_mod',
+          title: 'Orphaned ledger sync',
+          description: '',
+          priority: 'must-have',
+          order: 0,
+        },
+      ],
+      positions: {
+        root_proj_f13_demo: { x: 0, y: 0 },
+        mod_billing: { x: 0, y: 120 },
+        feat_orphan: { x: 16, y: 210 },
+      },
+      hasInitialLayout: true,
+      collapsedIds: [],
+      updatedAt: '2026-04-01T10:05:00.000Z',
+    }
+    seedMockProjectLibrary({
+      ownerId: TEST_USER.id,
+      projects: [{ ...base, featureCanvasState: corruptedState }],
+    })
+    const projectService = createMockProjectService()
+    const prdService = createMockPrdGenerationService()
+
+    const { router } = await renderFeatureCanvasRoute({ projectService, prdService })
+
+    expect(container.textContent).toContain('Some features need a valid parent')
+
+    // Trying to Generate PRD opens repair dialog rather than passing broken graph
+    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await flushUi(4)
+    expect(document.body.textContent).toContain('Repair hierarchy connections')
+
+    await clickElement(findButtonByText(document.body, 'Apply fixes'))
+    await flushUi(6)
+    expect(container.textContent).not.toContain('Some features need a valid parent')
+
+    // Now Generate PRD succeeds cleanly and lands on PRD handoff route
+    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await flushUi(14)
+
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
+    expect(container.textContent).toContain('InvoiceFlow — Initial PRD')
+    expect(container.textContent).toContain('PRD handoff ready')
+    expect(container.textContent).toContain('8 structured sections')
+  })
+
+  it('handles Free vs Pro insufficient AI usage and PRD cancellation cleanly', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
+    const projectService = createMockProjectService()
+    const prdService = createMockPrdGenerationService()
+
+    // Pro plan insufficient usage: NO Free-plan upgrade CTA shown
+    await renderFeatureCanvasRoute({
+      projectService,
+      prdService,
+      simulatePrdOutcome: 'insufficient-usage',
+      planTier: 'pro',
+    })
+
+    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await flushUi(10)
+
+    expect(container.textContent).toContain('Usage limit reached')
+    expect(container.textContent).not.toContain('View plans')
+
+    await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
+    await flushUi(4)
+    expect(container.textContent).toContain('Feature Canvas')
+  })
+
+  it('shows View plans on Free plan insufficient AI usage', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
+    const projectService = createMockProjectService()
+    const prdService = createMockPrdGenerationService()
+
+    await renderFeatureCanvasRoute({
+      projectService,
+      prdService,
+      simulatePrdOutcome: 'insufficient-usage',
+      planTier: 'free',
+    })
+
+    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await flushUi(8)
+    expect(container.textContent).toContain('Not enough AI usage')
+    expect(container.textContent).toContain('View plans')
+
+    await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
+    await flushUi(4)
+    expect(container.textContent).toContain('Feature Canvas')
+  })
+
+  it('aborts PRD generation cleanly on Cancel without advancing planningStage', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
+    const projectService = createMockProjectService()
+    const prdService = createMockPrdGenerationService()
+
+    await renderFeatureCanvasRoute({
+      projectService,
+      prdService,
+      prdDelayMs: 400,
+    })
+    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await flushUi(3)
+    expect(container.textContent).toContain('Generating your PRD')
+
+    await clickElement(findButtonByText(container, 'Cancel'))
+    await flushUi(8)
+    expect(container.textContent).toContain('Feature Canvas')
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    expect(saved?.planningStage).toBe('features')
+    expect(saved?.initialPrdHandoff ?? null).toBeNull()
+  })
+})

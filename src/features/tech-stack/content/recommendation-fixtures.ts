@@ -1,0 +1,737 @@
+import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import {
+  computeDiscoveryRevision,
+  computeStackRevision,
+  type FeatureSeedNode,
+  type ProjectTechStackDraft,
+  type RecommendationTemplateKey,
+  type StackCategoryDefinition,
+  type StackSelectionItem,
+  type TechStackBaseline,
+  type TechnologyDefinition,
+} from '@/schemas/tech-stack'
+import { CORE_CATEGORY_DEFINITIONS } from './technology-catalog'
+
+export type RecommendationMode = 'complete' | 'partial' | 'manual-only'
+
+function pickCategories(ids: readonly string[]): StackCategoryDefinition[] {
+  return ids.map((id) => {
+    const def = CORE_CATEGORY_DEFINITIONS[id]
+    if (!def) {
+      return {
+        id,
+        name: id,
+        description: `Select a technology for ${id}.`,
+        required: true,
+        isCustom: false,
+      }
+    }
+    return { ...def }
+  })
+}
+
+export function detectRecommendationTemplate(
+  confirmed: ConfirmedDiscoveryContext,
+): Exclude<RecommendationTemplateKey, 'manual-web'> {
+  const combined = `${confirmed.projectName} ${confirmed.ideaText} ${confirmed.items
+    .map((i) => `${i.prompt} ${i.displayValue}`)
+    .join(' ')}`.toLowerCase()
+
+  const isMobile =
+    /\b(mobile|flutter|dart|ios|android|campus hub|student event)\b/.test(combined) &&
+    !/\bweb application\b/.test(combined)
+  if (isMobile) {
+    return 'campus-hub-mobile'
+  }
+
+  const isBackendApi =
+    (/\b(ledger api|fastapi|backend api|rest service|backend service|backend-only|microservice)\b/.test(
+      combined,
+    ) ||
+      (/\bapi\b/.test(combined) && /\bdocker|python\b/.test(combined))) &&
+    !/\bweb application\b/.test(combined)
+  if (isBackendApi) {
+    return 'ledger-api-backend'
+  }
+
+  if (
+    confirmed.categoryKey === 'finance-fintrack' ||
+    /\bfintrack|personal finance|daily expenses|monthly budgets\b/.test(combined)
+  ) {
+    return 'fintrack-web'
+  }
+
+  return 'generic-web'
+}
+
+export function buildManualOnlyDraft(options: {
+  projectId: string
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  templateHint?: Exclude<RecommendationTemplateKey, 'manual-web'>
+}): ProjectTechStackDraft {
+  const discoveryRevision = computeDiscoveryRevision(options.confirmedDiscovery)
+  const detected = options.templateHint ?? detectRecommendationTemplate(options.confirmedDiscovery)
+
+  let categories: StackCategoryDefinition[]
+  if (detected === 'campus-hub-mobile') {
+    categories = pickCategories([
+      'mobile-framework',
+      'programming-language',
+      'backend-service',
+      'local-storage',
+    ])
+  } else if (detected === 'ledger-api-backend') {
+    categories = pickCategories([
+      'programming-language',
+      'backend-framework',
+      'database',
+      'deployment',
+    ])
+  } else {
+    categories = pickCategories(['frontend', 'framework', 'database', 'styling'])
+  }
+
+  const selections: StackSelectionItem[] = categories.map((cat) => ({
+    categoryId: cat.id,
+    technologyId: null,
+    recommendationStatus: 'manual',
+    rationale: cat.description,
+  }))
+
+  const baseline: TechStackBaseline = {
+    discoveryRevision,
+    mode: 'manual-only',
+    templateKey: 'manual-web',
+    subtitle: `Choose technologies for each layer of ${options.projectName}.`,
+    summary: '',
+    reasoningGroups: [],
+    items: selections,
+    categories,
+  }
+
+  const customTechnologies: Record<string, TechnologyDefinition> = {}
+  const stackRevision = computeStackRevision({
+    categories,
+    selections,
+    customTechnologies,
+  })
+
+  return {
+    projectId: options.projectId,
+    discoveryRevision,
+    stackRevision,
+    categories,
+    baseline,
+    selections,
+    customTechnologies,
+    compatibility: {
+      stackRevision,
+      status: 'not-checked',
+      issues: [],
+    },
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export function buildRecommendedBaseline(options: {
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  mode?: Exclude<RecommendationMode, 'manual-only'>
+}): TechStackBaseline {
+  const { projectName, confirmedDiscovery, mode = 'complete' } = options
+  const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
+  const templateKey = detectRecommendationTemplate(confirmedDiscovery)
+
+  if (templateKey === 'campus-hub-mobile') {
+    const categories = pickCategories([
+      'mobile-framework',
+      'programming-language',
+      'backend-service',
+      'local-storage',
+    ])
+    const items: StackSelectionItem[] = [
+      {
+        categoryId: 'mobile-framework',
+        technologyId: 'flutter',
+        recommendationStatus: 'recommended',
+        rationale: 'Single codebase for iOS and Android student event feeds.',
+      },
+      {
+        categoryId: 'programming-language',
+        technologyId: 'dart',
+        recommendationStatus: 'recommended',
+        rationale: 'Native compilation and type-safe UI state management.',
+      },
+      {
+        categoryId: 'backend-service',
+        technologyId: 'firebase',
+        recommendationStatus: 'recommended',
+        rationale: 'Real-time event updates and push notifications without custom servers.',
+      },
+      {
+        categoryId: 'local-storage',
+        technologyId: 'sqlite-local',
+        recommendationStatus: 'recommended',
+        rationale: 'Offline access to saved campus events and organization schedules.',
+      },
+    ]
+
+    return {
+      discoveryRevision,
+      mode: 'complete',
+      templateKey: 'campus-hub-mobile',
+      subtitle: `Cross-platform mobile stack recommended for ${projectName}.`,
+      summary:
+        'Cross-platform Flutter mobile architecture with Firebase auth/sync and local SQLite caching for campus events.',
+      reasoningGroups: [
+        {
+          label: 'Architecture',
+          text: 'Flutter + Dart compiles directly for iOS and Android from one shared codebase.',
+        },
+        {
+          label: 'Data & sync',
+          text: 'Firebase manages user sessions and real-time updates alongside offline SQLite caching.',
+        },
+      ],
+      categories,
+      items,
+    }
+  }
+
+  if (templateKey === 'ledger-api-backend') {
+    const categories = pickCategories([
+      'programming-language',
+      'backend-framework',
+      'database',
+      'deployment',
+    ])
+    const items: StackSelectionItem[] = [
+      {
+        categoryId: 'programming-language',
+        technologyId: 'python',
+        recommendationStatus: 'recommended',
+        rationale: 'Strong ecosystem for financial calculations and data validation.',
+      },
+      {
+        categoryId: 'backend-framework',
+        technologyId: 'fastapi',
+        recommendationStatus: 'recommended',
+        rationale: 'Automatic OpenAPI schema generation and typed request validation.',
+      },
+      {
+        categoryId: 'database',
+        technologyId: 'postgresql',
+        recommendationStatus: 'recommended',
+        rationale: 'ACID-compliant ledger storage and relational reporting queries.',
+      },
+      {
+        categoryId: 'deployment',
+        technologyId: 'docker',
+        recommendationStatus: 'recommended',
+        rationale: 'Consistent local and production API environment packaging.',
+      },
+    ]
+
+    return {
+      discoveryRevision,
+      mode: 'complete',
+      templateKey: 'ledger-api-backend',
+      subtitle: `Backend service stack recommended for ${projectName}.`,
+      summary:
+        'Python + FastAPI REST service backed by PostgreSQL and Docker for reproducible deployment.',
+      reasoningGroups: [
+        {
+          label: 'Architecture',
+          text: 'Python + FastAPI delivers typed REST handlers and OpenAPI documentation out of the box.',
+        },
+        {
+          label: 'Data & deployment',
+          text: 'PostgreSQL preserves transactional integrity while Docker standardizes runtime environments.',
+        },
+      ],
+      categories,
+      items,
+    }
+  }
+
+  const isFintrack = templateKey === 'fintrack-web'
+  const categories = pickCategories([
+    'frontend',
+    'framework',
+    'backend-runtime',
+    'database',
+    'orm',
+    'styling',
+  ])
+
+  const completeItems: StackSelectionItem[] = [
+    {
+      categoryId: 'frontend',
+      technologyId: 'react',
+      recommendationStatus: 'recommended',
+      rationale: isFintrack
+        ? 'Component model suited for interactive expense forms and spending charts.'
+        : `Component model suited for interactive workflows in ${projectName}.`,
+    },
+    {
+      categoryId: 'framework',
+      technologyId: 'nextjs',
+      recommendationStatus: 'recommended',
+      rationale: 'Combines server rendering, routing, and API endpoints in one workspace.',
+    },
+    {
+      categoryId: 'backend-runtime',
+      technologyId: 'nodejs',
+      recommendationStatus: 'recommended',
+      rationale: 'Shared TypeScript ecosystem across client UI and backend logic.',
+    },
+    {
+      categoryId: 'database',
+      technologyId: mode === 'partial' ? null : 'postgresql',
+      recommendationStatus: mode === 'partial' ? 'unavailable' : 'recommended',
+      rationale:
+        mode === 'partial'
+          ? "Couldn't load database recommendation. Retry or choose manually."
+          : isFintrack
+            ? 'Suitable for structured financial records and transactional consistency.'
+            : `Suitable for structured application records and relational queries in ${projectName}.`,
+    },
+    {
+      categoryId: 'orm',
+      technologyId: mode === 'partial' ? null : 'drizzle',
+      recommendationStatus: mode === 'partial' ? 'manual' : 'recommended',
+      rationale:
+        mode === 'partial'
+          ? 'Select a data access layer after choosing your database.'
+          : 'Type-safe SQL queries and straightforward schema migrations.',
+    },
+    {
+      categoryId: 'styling',
+      technologyId: 'tailwindcss',
+      recommendationStatus: 'recommended',
+      rationale: 'Rapid responsive interface development for desktop and mobile views.',
+    },
+  ]
+
+  return {
+    discoveryRevision,
+    mode,
+    templateKey,
+    subtitle: `Technologies recommended for ${projectName}.`,
+    summary:
+      mode === 'partial'
+        ? '4 of 6 categories recommended. Select a database and ORM to complete your stack.'
+        : isFintrack
+          ? 'A TypeScript-based stack with relational storage for financial records and monthly budget tracking.'
+          : `A TypeScript-based web stack tailored to the core workflows of ${projectName}.`,
+    reasoningGroups: isFintrack
+      ? [
+          {
+            label: 'Architecture',
+            text: 'Next.js + React keeps UI rendering and API routes in one TypeScript codebase.',
+          },
+          {
+            label: 'Data requirements',
+            text: 'PostgreSQL + Drizzle ensures strict relational integrity for expenses and monthly budgets.',
+          },
+          {
+            label: 'Development workflow',
+            text: 'Shared TypeScript types across database schema, server handlers, and UI components.',
+          },
+          {
+            label: 'Deployment',
+            text: 'Standard Node.js runtime compatible with managed PostgreSQL and serverless or container hosts.',
+          },
+        ]
+      : [
+          {
+            label: 'Architecture',
+            text: `Next.js + React organizes UI views and server handlers for ${projectName} in one codebase.`,
+          },
+          {
+            label: 'Data requirements',
+            text: 'PostgreSQL + Drizzle pairs relational integrity with type-safe queries.',
+          },
+          {
+            label: 'Development workflow',
+            text: 'Shared TypeScript interfaces from UI components down to database tables.',
+          },
+        ],
+    categories,
+    items: completeItems,
+  }
+}
+
+export function createDraftFromBaseline(options: {
+  projectId: string
+  baseline: TechStackBaseline
+}): ProjectTechStackDraft {
+  const stackRevision = computeStackRevision({
+    categories: options.baseline.categories,
+    selections: options.baseline.items,
+    customTechnologies: {},
+  })
+
+  return {
+    projectId: options.projectId,
+    discoveryRevision: options.baseline.discoveryRevision,
+    stackRevision,
+    categories: options.baseline.categories.map((cat) => ({ ...cat })),
+    baseline: options.baseline,
+    selections: options.baseline.items.map((item) => ({ ...item })),
+    customTechnologies: {},
+    compatibility: {
+      stackRevision,
+      status: options.baseline.mode === 'partial' ? 'not-checked' : 'compatible',
+      issues: [],
+    },
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+/**
+ * Conservative reset policy: restores every category covered by the original AI baseline
+ * while preserving independently added optional or custom categories and custom technologies cataloged in them.
+ */
+export function applyResetToRecommended(draft: ProjectTechStackDraft): ProjectTechStackDraft {
+  if (!draft.baseline) {
+    return draft
+  }
+
+  const baselineMap = new Map(draft.baseline.items.map((item) => [item.categoryId, item]))
+  const nextSelections = draft.selections.map((sel) => {
+    const baseItem = baselineMap.get(sel.categoryId)
+    if (!baseItem) {
+      return sel
+    }
+    return { ...baseItem }
+  })
+
+  const stackRevision = computeStackRevision({
+    categories: draft.categories,
+    selections: nextSelections,
+    customTechnologies: draft.customTechnologies,
+  })
+
+  return {
+    ...draft,
+    stackRevision,
+    selections: nextSelections,
+    compatibility: {
+      stackRevision,
+      status: 'not-checked',
+      issues: [],
+    },
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+/**
+ * Conservative requirements-refresh merge policy: updates the baseline and discovery revision,
+ * keeps existing user choices where their category remains applicable in the refreshed software type,
+ * adds any newly introduced required categories, and drops obsolete categories not carrying user-added custom techs.
+ */
+export function mergeStackAfterRequirementsRefresh(options: {
+  previousDraft: ProjectTechStackDraft
+  nextBaseline: TechStackBaseline
+}): ProjectTechStackDraft {
+  const { previousDraft, nextBaseline } = options
+  const prevSelectionMap = new Map(previousDraft.selections.map((item) => [item.categoryId, item]))
+  const prevBaselineMap = new Map(
+    (previousDraft.baseline?.items ?? []).map((item) => [item.categoryId, item]),
+  )
+
+  const mergedCategories: StackCategoryDefinition[] = nextBaseline.categories.map((c) => ({ ...c }))
+  const nextCategoryIds = new Set(mergedCategories.map((c) => c.id))
+
+  // Preserve optional user-added categories and categories holding custom technologies
+  for (const prevCat of previousDraft.categories) {
+    if (nextCategoryIds.has(prevCat.id)) {
+      continue
+    }
+    const prevSel = prevSelectionMap.get(prevCat.id)
+    const holdsCustomTech =
+      prevCat.isCustom ||
+      (prevSel?.technologyId
+        ? Boolean(previousDraft.customTechnologies[prevSel.technologyId])
+        : false)
+    if (!prevCat.required || holdsCustomTech) {
+      mergedCategories.push({ ...prevCat })
+      nextCategoryIds.add(prevCat.id)
+    }
+  }
+
+  const nextBaselineMap = new Map(nextBaseline.items.map((item) => [item.categoryId, item]))
+
+  const mergedSelections: StackSelectionItem[] = mergedCategories.map((cat) => {
+    const newBase = nextBaselineMap.get(cat.id)
+    const oldSel = prevSelectionMap.get(cat.id)
+    const oldBase = prevBaselineMap.get(cat.id)
+
+    if (!oldSel) {
+      return (
+        newBase ?? {
+          categoryId: cat.id,
+          technologyId: null,
+          recommendationStatus: 'manual',
+          rationale: cat.description,
+        }
+      )
+    }
+
+    const wasUserModified =
+      oldSel.technologyId !== null && oldSel.technologyId !== (oldBase?.technologyId ?? null)
+
+    if (wasUserModified) {
+      return { ...oldSel }
+    }
+
+    return newBase ? { ...newBase } : { ...oldSel }
+  })
+
+  const stackRevision = computeStackRevision({
+    categories: mergedCategories,
+    selections: mergedSelections,
+    customTechnologies: previousDraft.customTechnologies,
+  })
+
+  return {
+    projectId: previousDraft.projectId,
+    discoveryRevision: nextBaseline.discoveryRevision,
+    stackRevision,
+    categories: mergedCategories,
+    baseline: nextBaseline,
+    selections: mergedSelections,
+    customTechnologies: previousDraft.customTechnologies,
+    compatibility: {
+      stackRevision,
+      status: 'not-checked',
+      issues: [],
+    },
+    updatedAt: new Date().toISOString(),
+  }
+}
+
+export function buildFeatureSeedNodes(options: {
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+}): FeatureSeedNode[] {
+  const template = detectRecommendationTemplate(options.confirmedDiscovery)
+  const rootId = 'node_root'
+
+  if (template === 'fintrack-web') {
+    return [
+      {
+        id: rootId,
+        parentId: null,
+        kind: 'project',
+        title: options.projectName,
+        subtitle: '4 modules · 12 features',
+      },
+      {
+        id: 'mod_accounts',
+        parentId: rootId,
+        kind: 'module',
+        title: 'Accounts',
+        subtitle: '3 features',
+      },
+      { id: 'feat_sign_in', parentId: 'mod_accounts', kind: 'feature', title: 'Sign in' },
+      { id: 'feat_profile', parentId: 'mod_accounts', kind: 'feature', title: 'User profile' },
+      {
+        id: 'feat_account_settings',
+        parentId: 'mod_accounts',
+        kind: 'feature',
+        title: 'Account settings',
+      },
+      {
+        id: 'mod_transactions',
+        parentId: rootId,
+        kind: 'module',
+        title: 'Transactions',
+        subtitle: '3 features · 3 subfeatures',
+      },
+      {
+        id: 'feat_add_tx',
+        parentId: 'mod_transactions',
+        kind: 'feature',
+        title: 'Add transaction',
+      },
+      { id: 'sub_amount', parentId: 'feat_add_tx', kind: 'subfeature', title: 'Enter amount' },
+      { id: 'sub_category', parentId: 'feat_add_tx', kind: 'subfeature', title: 'Select category' },
+      {
+        id: 'sub_note',
+        parentId: 'feat_add_tx',
+        kind: 'subfeature',
+        title: 'Add transaction note',
+      },
+      { id: 'feat_categories', parentId: 'mod_transactions', kind: 'feature', title: 'Categories' },
+      {
+        id: 'feat_tx_history',
+        parentId: 'mod_transactions',
+        kind: 'feature',
+        title: 'Transaction history',
+      },
+      {
+        id: 'mod_budgets',
+        parentId: rootId,
+        kind: 'module',
+        title: 'Budgets',
+        subtitle: '3 features',
+      },
+      {
+        id: 'feat_monthly_budget',
+        parentId: 'mod_budgets',
+        kind: 'feature',
+        title: 'Monthly budget',
+      },
+      {
+        id: 'feat_budget_limits',
+        parentId: 'mod_budgets',
+        kind: 'feature',
+        title: 'Budget limits',
+      },
+      {
+        id: 'feat_spending_summary',
+        parentId: 'mod_budgets',
+        kind: 'feature',
+        title: 'Spending summary',
+      },
+      {
+        id: 'mod_reports',
+        parentId: rootId,
+        kind: 'module',
+        title: 'Reports',
+        subtitle: '3 features',
+      },
+      {
+        id: 'feat_financial_overview',
+        parentId: 'mod_reports',
+        kind: 'feature',
+        title: 'Financial overview',
+      },
+      {
+        id: 'feat_expense_reports',
+        parentId: 'mod_reports',
+        kind: 'feature',
+        title: 'Expense reports',
+      },
+      { id: 'feat_export_data', parentId: 'mod_reports', kind: 'feature', title: 'Export data' },
+    ]
+  }
+
+  if (template === 'campus-hub-mobile') {
+    return [
+      {
+        id: rootId,
+        parentId: null,
+        kind: 'project',
+        title: options.projectName,
+        subtitle: '3 modules · 6 features',
+      },
+      { id: 'mod_auth', parentId: rootId, kind: 'module', title: 'Student Access' },
+      { id: 'feat_campus_login', parentId: 'mod_auth', kind: 'feature', title: 'Campus sign in' },
+      {
+        id: 'feat_student_profile',
+        parentId: 'mod_auth',
+        kind: 'feature',
+        title: 'Student preferences',
+      },
+      { id: 'mod_events', parentId: rootId, kind: 'module', title: 'Event Discovery' },
+      {
+        id: 'feat_event_feed',
+        parentId: 'mod_events',
+        kind: 'feature',
+        title: 'Campus event feed',
+      },
+      { id: 'feat_event_rsvp', parentId: 'mod_events', kind: 'feature', title: 'RSVP & reminders' },
+      { id: 'mod_offline', parentId: rootId, kind: 'module', title: 'Offline Schedule' },
+      {
+        id: 'feat_saved_events',
+        parentId: 'mod_offline',
+        kind: 'feature',
+        title: 'Saved schedules',
+      },
+      {
+        id: 'feat_sync_queue',
+        parentId: 'mod_offline',
+        kind: 'feature',
+        title: 'Offline schedule sync',
+      },
+    ]
+  }
+
+  if (template === 'ledger-api-backend') {
+    return [
+      {
+        id: rootId,
+        parentId: null,
+        kind: 'project',
+        title: options.projectName,
+        subtitle: '3 modules · 6 features',
+      },
+      { id: 'mod_security', parentId: rootId, kind: 'module', title: 'Service Auth' },
+      {
+        id: 'feat_api_keys',
+        parentId: 'mod_security',
+        kind: 'feature',
+        title: 'API key verification',
+      },
+      { id: 'feat_health', parentId: 'mod_security', kind: 'feature', title: 'Health & readiness' },
+      { id: 'mod_ledger', parentId: rootId, kind: 'module', title: 'Ledger Endpoints' },
+      {
+        id: 'feat_post_entries',
+        parentId: 'mod_ledger',
+        kind: 'feature',
+        title: 'Record journal entries',
+      },
+      {
+        id: 'feat_query_balances',
+        parentId: 'mod_ledger',
+        kind: 'feature',
+        title: 'Account balance queries',
+      },
+      { id: 'mod_ops', parentId: rootId, kind: 'module', title: 'Audit & Export' },
+      { id: 'feat_audit_log', parentId: 'mod_ops', kind: 'feature', title: 'Immutable entry log' },
+      {
+        id: 'feat_statement_export',
+        parentId: 'mod_ops',
+        kind: 'feature',
+        title: 'Statement export',
+      },
+    ]
+  }
+
+  const featureAnswer =
+    options.confirmedDiscovery.items.find((i) => i.code === 'DQ03')?.displayValue ?? 'Core workflow'
+  const featureItems = featureAnswer
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== 'No answer selected yet')
+    .slice(0, 4)
+
+  const nodes: FeatureSeedNode[] = [
+    { id: rootId, parentId: null, kind: 'project', title: options.projectName },
+    { id: 'mod_core', parentId: rootId, kind: 'module', title: 'Core Application' },
+  ]
+
+  if (featureItems.length === 0) {
+    nodes.push({
+      id: 'feat_workspace',
+      parentId: 'mod_core',
+      kind: 'feature',
+      title: 'Primary workflow',
+    })
+  } else {
+    featureItems.forEach((label, index) => {
+      nodes.push({
+        id: `feat_custom_${index + 1}`,
+        parentId: 'mod_core',
+        kind: 'feature',
+        title: label,
+      })
+    })
+  }
+
+  return nodes
+}

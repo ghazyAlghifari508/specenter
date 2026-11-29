@@ -1,0 +1,180 @@
+import { z } from 'zod'
+
+export interface PrdJsonMark {
+  type: string
+  attrs?: Record<string, unknown>
+}
+
+export interface PrdJsonNode {
+  type: string
+  attrs?: Record<string, unknown>
+  content?: PrdJsonNode[]
+  marks?: PrdJsonMark[]
+  text?: string
+}
+
+export const PrdJsonMarkSchema: z.ZodType<PrdJsonMark> = z.object({
+  type: z.string().min(1),
+  attrs: z.record(z.string(), z.unknown()).optional(),
+})
+
+export const PrdJsonNodeSchema: z.ZodType<PrdJsonNode> = z.lazy(() =>
+  z.object({
+    type: z.string().min(1),
+    attrs: z.record(z.string(), z.unknown()).optional(),
+    content: z.array(PrdJsonNodeSchema).optional(),
+    marks: z.array(PrdJsonMarkSchema).optional(),
+    text: z.string().optional(),
+  }),
+)
+
+export const PrdSectionMappingSchema = z.object({
+  sectionId: z.string().min(1),
+  headingText: z.string().min(1),
+  level: z.number().int().min(1).max(3),
+  sourceFeatureIds: z.array(z.string()),
+})
+export type PrdSectionMapping = z.infer<typeof PrdSectionMappingSchema>
+
+export const PrdDocumentSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  documentRevision: z.string().min(1),
+  meaningfulRevision: z.string().min(1),
+  content: PrdJsonNodeSchema,
+  sectionMappings: z.array(PrdSectionMappingSchema),
+  sourceDiscoveryRevision: z.string(),
+  sourceStackRevision: z.string(),
+  sourceFeatureRevision: z.string(),
+  acknowledgedContextRevision: z.string().optional(),
+  updatedAt: z.string(),
+})
+export type PrdDocument = z.infer<typeof PrdDocumentSchema>
+
+export const PrdVersionSourceSchema = z.enum(['generated', 'manual', 'ai-assisted', 'restored'])
+export type PrdVersionSource = z.infer<typeof PrdVersionSourceSchema>
+
+export const PrdVersionSchema = z.object({
+  id: z.string().min(1),
+  documentId: z.string().min(1),
+  projectId: z.string().min(1),
+  revision: z.string().min(1),
+  meaningfulRevision: z.string().min(1),
+  content: PrdJsonNodeSchema,
+  sectionMappings: z.array(PrdSectionMappingSchema),
+  source: PrdVersionSourceSchema,
+  title: z.string().min(1),
+  createdAt: z.string(),
+  restoredFromVersionId: z.string().optional(),
+})
+export type PrdVersion = z.infer<typeof PrdVersionSchema>
+
+export const SelectedPrdContextSchema = z.object({
+  projectId: z.string().min(1),
+  documentId: z.string().min(1),
+  baseRevision: z.string().min(1),
+  blockId: z.string().nullable(),
+  sectionId: z.string().nullable(),
+  sectionTitle: z.string().min(1),
+  selectedText: z.string(),
+  contextExcerpt: z.string(),
+  from: z.number().int().min(0).optional(),
+  to: z.number().int().min(0).optional(),
+})
+export type SelectedPrdContext = z.infer<typeof SelectedPrdContextSchema>
+
+export const PrdProposalStatusSchema = z.enum([
+  'ready',
+  'outdated',
+  'applying',
+  'applied',
+  'discarded',
+  'apply-failed',
+])
+export type PrdProposalStatus = z.infer<typeof PrdProposalStatusSchema>
+
+export const PrdProposalAffectedSectionSchema = z.object({
+  sectionId: z.string().min(1),
+  heading: z.string().min(1),
+})
+export type PrdProposalAffectedSection = z.infer<typeof PrdProposalAffectedSectionSchema>
+
+export const PrdProposalSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  documentId: z.string().min(1),
+  baseRevision: z.string().min(1),
+  instruction: z.string().min(1),
+  assistantSummary: z.string().min(1),
+  proposedContent: PrdJsonNodeSchema,
+  proposedMappings: z.array(PrdSectionMappingSchema),
+  affectedSections: z.array(PrdProposalAffectedSectionSchema),
+  status: PrdProposalStatusSchema,
+  createdAt: z.string(),
+})
+export type PrdProposal = z.infer<typeof PrdProposalSchema>
+
+export const PrdAssistantMessageSchema = z.object({
+  id: z.string().min(1),
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+  selectedContext: SelectedPrdContextSchema.nullable().optional(),
+  proposalId: z.string().nullable().optional(),
+  createdAt: z.string(),
+})
+export type PrdAssistantMessage = z.infer<typeof PrdAssistantMessageSchema>
+
+export const PrdConversationSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  title: z.string().min(1),
+  messages: z.array(PrdAssistantMessageSchema),
+  proposals: z.array(PrdProposalSchema),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type PrdConversation = z.infer<typeof PrdConversationSchema>
+
+export const ProjectPrdWorkspaceStateSchema = z.object({
+  document: PrdDocumentSchema,
+  versions: z.array(PrdVersionSchema),
+  conversations: z.array(PrdConversationSchema),
+  activeConversationId: z.string().min(1),
+  lastManualCheckpointAt: z.string().nullable().optional(),
+})
+export type ProjectPrdWorkspaceState = z.infer<typeof ProjectPrdWorkspaceStateSchema>
+
+export const AcceptanceCriterionSeedSchema = z.object({
+  id: z.string().min(1),
+  featureId: z.string().nullable(),
+  moduleTitle: z.string().min(1),
+  sourceRequirementIds: z.array(z.string()),
+  title: z.string().min(1),
+  givenText: z.string().min(1),
+  whenText: z.string().min(1),
+  thenText: z.string().min(1),
+})
+export type AcceptanceCriterionSeed = z.infer<typeof AcceptanceCriterionSeedSchema>
+
+export const AcceptanceCriteriaGenerationResultSchema = z.object({
+  operationId: z.string().min(1),
+  projectId: z.string().min(1),
+  projectName: z.string().min(1),
+  sourcePrdRevision: z.string().min(1),
+  sourceMeaningfulPrdRevision: z.string().min(1),
+  sourceFeatureRevision: z.string(),
+  criteria: z.array(AcceptanceCriterionSeedSchema),
+  generatedAt: z.string(),
+})
+export type AcceptanceCriteriaGenerationResult = z.infer<
+  typeof AcceptanceCriteriaGenerationResultSchema
+>
+
+export const DownstreamArtifactStatusSchema = z.object({
+  acNeedsReview: z.boolean().default(false),
+  tasksNeedsReview: z.boolean().default(false),
+  affectedRequirementIds: z.array(z.string()).default([]),
+  lastAcSyncedPrdRevision: z.string().optional(),
+  lastTasksSyncedAcRevision: z.string().optional(),
+})
+export type DownstreamArtifactStatus = z.infer<typeof DownstreamArtifactStatusSchema>

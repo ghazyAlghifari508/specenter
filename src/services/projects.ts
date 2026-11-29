@@ -1,0 +1,128 @@
+import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '@/schemas/discovery'
+import type {
+  InitialPrdHandoff,
+  ProjectFeatureCanvasState,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
+import type { AcceptanceCriteriaGenerationResult, ProjectPrdWorkspaceState } from '@/schemas/prd'
+import type { PlanningStage, ProjectRecord } from '@/schemas/project'
+import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
+
+export interface ListProjectsRequest {
+  ownerId: string
+  delayMs?: number
+}
+
+export interface GetProjectRequest {
+  ownerId: string
+  projectId: string
+  delayMs?: number
+}
+
+export interface RenameProjectRequest {
+  ownerId: string
+  projectId: string
+  name: string
+  delayMs?: number
+}
+
+export interface ProjectLifecycleRequest {
+  ownerId: string
+  projectId: string
+  delayMs?: number
+}
+
+export interface CreateDraftProjectRequest {
+  ownerId: string
+  projectId?: string
+  name: string
+  description: string
+  discoveryDraft: DiscoveryDraft
+  delayMs?: number
+}
+
+export interface SaveDiscoveryDraftRequest {
+  ownerId: string
+  projectId: string
+  name?: string
+  description?: string
+  discoveryDraft: DiscoveryDraft
+  planningStage?: PlanningStage
+  delayMs?: number
+}
+
+export interface CompleteDiscoveryRequest {
+  ownerId: string
+  projectId: string
+  draft: DiscoveryDraft
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  delayMs?: number
+}
+
+export interface SaveTechStackDraftRequest {
+  ownerId: string
+  projectId: string
+  techStackDraft: ProjectTechStackDraft
+  planningStage?: PlanningStage
+  delayMs?: number
+}
+
+export interface CompleteTechStackRequest {
+  ownerId: string
+  projectId: string
+  techStackDraft: ProjectTechStackDraft
+  featureGenerationHandoff: FeatureGenerationHandoff
+  delayMs?: number
+}
+
+export interface SaveFeatureCanvasRequest {
+  ownerId: string
+  projectId: string
+  featureCanvasState: ProjectFeatureCanvasState
+  planningStage?: PlanningStage
+  delayMs?: number
+}
+
+export interface CompleteFeaturesGeneratePrdRequest {
+  ownerId: string
+  projectId: string
+  featureCanvasState: ProjectFeatureCanvasState
+  initialPrdHandoff: InitialPrdHandoff
+  delayMs?: number
+}
+
+export interface SavePrdWorkspaceRequest {
+  ownerId: string
+  projectId: string
+  prdWorkspaceState: ProjectPrdWorkspaceState
+  delayMs?: number
+}
+
+export interface CompletePrdAndGenerateAcRequest {
+  ownerId: string
+  projectId: string
+  prdWorkspaceState: ProjectPrdWorkspaceState
+  acGenerationResult: AcceptanceCriteriaGenerationResult
+  delayMs?: number
+}
+
+export interface ProjectService {
+  listProjects: (request: ListProjectsRequest) => Promise<ProjectRecord[]>
+  getProject: (request: GetProjectRequest) => Promise<ProjectRecord | null>
+  renameProject: (request: RenameProjectRequest) => Promise<ProjectRecord>
+  archiveProject: (request: ProjectLifecycleRequest) => Promise<ProjectRecord>
+  restoreProject: (request: ProjectLifecycleRequest) => Promise<ProjectRecord>
+  deleteProject: (request: ProjectLifecycleRequest) => Promise<{ deletedId: string }>
+  createDraftProject: (request: CreateDraftProjectRequest) => Promise<ProjectRecord>
+  saveDiscoveryDraft: (request: SaveDiscoveryDraftRequest) => Promise<ProjectRecord>
+  completeDiscovery: (request: CompleteDiscoveryRequest) => Promise<ProjectRecord>
+  saveTechStackDraft: (request: SaveTechStackDraftRequest) => Promise<ProjectRecord>
+  completeTechStackAndGenerateFeatures: (
+    request: CompleteTechStackRequest,
+  ) => Promise<ProjectRecord>
+  saveFeatureCanvas: (request: SaveFeatureCanvasRequest) => Promise<ProjectRecord>
+  completeFeaturesAndGeneratePrd: (
+    request: CompleteFeaturesGeneratePrdRequest,
+  ) => Promise<ProjectRecord>
+  savePrdWorkspace: (request: SavePrdWorkspaceRequest) => Promise<ProjectRecord>
+  completePrdAndGenerateAc: (request: CompletePrdAndGenerateAcRequest) => Promise<ProjectRecord>
+}

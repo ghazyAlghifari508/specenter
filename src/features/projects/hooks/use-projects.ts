@@ -1,0 +1,291 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ProjectRecord } from '@/schemas/project'
+import { mockProjectService } from '@/services/mock/projects'
+import type {
+  CompleteDiscoveryRequest,
+  CompleteFeaturesGeneratePrdRequest,
+  CompletePrdAndGenerateAcRequest,
+  CompleteTechStackRequest,
+  CreateDraftProjectRequest,
+  ProjectService,
+  SaveDiscoveryDraftRequest,
+  SaveFeatureCanvasRequest,
+  SavePrdWorkspaceRequest,
+  SaveTechStackDraftRequest,
+} from '@/services/projects'
+
+export const projectQueryKeys = {
+  all: ['projects'] as const,
+  library: (ownerId: string) => ['projects', ownerId, 'library'] as const,
+  detail: (ownerId: string, projectId: string) =>
+    ['projects', ownerId, 'detail', projectId] as const,
+}
+
+export function useProjectsQuery(
+  ownerId: string | null | undefined,
+  projectService: ProjectService = mockProjectService,
+) {
+  return useQuery<ProjectRecord[], Error>({
+    queryKey: projectQueryKeys.library(ownerId ?? 'anonymous'),
+    enabled: Boolean(ownerId),
+    queryFn: () => {
+      if (!ownerId) {
+        return Promise.resolve([])
+      }
+      return projectService.listProjects({ ownerId })
+    },
+  })
+}
+
+export function useProjectQuery(
+  ownerId: string | null | undefined,
+  projectId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  return useQuery<ProjectRecord | null, Error>({
+    queryKey: projectQueryKeys.detail(ownerId ?? 'anonymous', projectId),
+    enabled: Boolean(ownerId) && Boolean(projectId),
+    queryFn: () => {
+      if (!ownerId) {
+        return Promise.resolve(null)
+      }
+      return projectService.getProject({ ownerId, projectId })
+    },
+  })
+}
+
+export function useRenameProjectMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ projectId, name }: { projectId: string; name: string }) =>
+      projectService.renameProject({ ownerId, projectId, name }),
+    onSuccess: (updatedProject) => {
+      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
+        prev
+          ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
+          : [updatedProject],
+      )
+      queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
+    },
+  })
+}
+
+export function useArchiveProjectMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ projectId }: { projectId: string }) =>
+      projectService.archiveProject({ ownerId, projectId }),
+    onSuccess: (updatedProject) => {
+      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
+        prev
+          ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
+          : [updatedProject],
+      )
+      queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
+    },
+  })
+}
+
+export function useRestoreProjectMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ projectId }: { projectId: string }) =>
+      projectService.restoreProject({ ownerId, projectId }),
+    onSuccess: (updatedProject) => {
+      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
+        prev
+          ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
+          : [updatedProject],
+      )
+      queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
+    },
+  })
+}
+
+export function useDeleteProjectMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ projectId }: { projectId: string }) =>
+      projectService.deleteProject({ ownerId, projectId }),
+    onSuccess: ({ deletedId }) => {
+      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
+        prev ? prev.filter((item) => item.id !== deletedId) : [],
+      )
+      queryClient.removeQueries({
+        queryKey: projectQueryKeys.detail(ownerId, deletedId),
+      })
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
+    },
+  })
+}
+
+function upsertProjectInCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  ownerId: string,
+  updatedProject: ProjectRecord,
+) {
+  queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) => {
+    if (!prev) {
+      return [updatedProject]
+    }
+    const exists = prev.some((item) => item.id === updatedProject.id)
+    return exists
+      ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
+      : [updatedProject, ...prev]
+  })
+  queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+}
+
+export function useCreateDraftProjectMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<CreateDraftProjectRequest, 'ownerId'>) =>
+      projectService.createDraftProject({ ...payload, ownerId }),
+    onSuccess: (created) => {
+      upsertProjectInCache(queryClient, ownerId, created)
+    },
+  })
+}
+
+export function useSaveDiscoveryDraftMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveDiscoveryDraftRequest, 'ownerId'>) =>
+      projectService.saveDiscoveryDraft({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useCompleteDiscoveryMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<CompleteDiscoveryRequest, 'ownerId'>) =>
+      projectService.completeDiscovery({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveTechStackDraftMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveTechStackDraftRequest, 'ownerId'>) =>
+      projectService.saveTechStackDraft({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useCompleteTechStackMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<CompleteTechStackRequest, 'ownerId'>) =>
+      projectService.completeTechStackAndGenerateFeatures({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveFeatureCanvasMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveFeatureCanvasRequest, 'ownerId'>) =>
+      projectService.saveFeatureCanvas({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useCompleteFeaturesGeneratePrdMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<CompleteFeaturesGeneratePrdRequest, 'ownerId'>) =>
+      projectService.completeFeaturesAndGeneratePrd({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSavePrdWorkspaceMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SavePrdWorkspaceRequest, 'ownerId'>) =>
+      projectService.savePrdWorkspace({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useCompletePrdAndGenerateAcMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<CompletePrdAndGenerateAcRequest, 'ownerId'>) =>
+      projectService.completePrdAndGenerateAc({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}

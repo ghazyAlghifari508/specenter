@@ -1,0 +1,432 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PublicLayout } from '@/components/layout/public/public-layout'
+import { getHelpArticleDocument } from '@/features/help/content/article-bodies'
+import {
+  findHelpArticleBySlug,
+  getFeaturedArticles,
+  getNextArticle,
+  getPreviousArticle,
+  getTopicArticleCount,
+  HELP_ARTICLES,
+  HELP_TOPICS,
+  searchHelpArticles,
+} from '@/features/help/content/article-catalog'
+import { HelpArticlePage } from '@/features/help/help-article-page'
+import { HelpCenterPage } from '@/features/help/help-center-page'
+import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+function createMatchMediaMock() {
+  return vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
+interface MountedApp {
+  container: HTMLElement
+  router: ReturnType<typeof createAppRouter>
+  unmount: () => Promise<void>
+}
+
+function createAppRouter(initialEntry = '/help') {
+  const rootRoute = createRootRoute({
+    component: () => (
+      <ThemeProvider defaultPreference="light">
+        <Outlet />
+      </ThemeProvider>
+    ),
+  })
+
+  const publicLayoutRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: '_public',
+    component: () => (
+      <PublicLayout>
+        <Outlet />
+      </PublicLayout>
+    ),
+  })
+
+  const homeRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/',
+    component: () => <div>Home</div>,
+  })
+
+  const pricingRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/pricing',
+    component: () => <div>Pricing</div>,
+  })
+
+  const helpRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/help',
+    component: HelpCenterPage,
+  })
+
+  const helpArticleRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/help/$slug',
+    component: () => {
+      const { slug } = helpArticleRoute.useParams()
+      return <HelpArticlePage slug={slug} />
+    },
+  })
+
+  const changelogRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/changelog',
+    component: () => <div>Changelog</div>,
+  })
+
+  const contactRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/contact',
+    component: () => <div data-testid="route-contact">Contact</div>,
+  })
+
+  const privacyRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/privacy',
+    component: () => <div>Privacy</div>,
+  })
+
+  const termsRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/terms',
+    component: () => <div>Terms</div>,
+  })
+
+  const refundRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/refund',
+    component: () => <div>Refund</div>,
+  })
+
+  const loginRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/login',
+    component: () => <div>Login</div>,
+  })
+
+  const registerRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/register',
+    component: () => <div>Register</div>,
+  })
+
+  const routeTree = rootRoute.addChildren([
+    publicLayoutRoute.addChildren([
+      homeRoute,
+      pricingRoute,
+      helpRoute,
+      helpArticleRoute,
+      changelogRoute,
+      contactRoute,
+      privacyRoute,
+      termsRoute,
+      refundRoute,
+    ]),
+    loginRoute,
+    registerRoute,
+  ])
+
+  return createRouter({
+    routeTree,
+    history: createMemoryHistory({
+      initialEntries: [initialEntry],
+    }),
+  })
+}
+
+async function mountHelpApp(initialEntry = '/help'): Promise<MountedApp> {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root: Root = createRoot(container)
+  const queryClient = new QueryClient()
+  const router = createAppRouter(initialEntry)
+
+  await router.load()
+
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+  })
+
+  return {
+    container,
+    router,
+    unmount: async () => {
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+    },
+  }
+}
+
+function setReactInputValue(input: HTMLInputElement, value: string) {
+  const descriptor = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')
+  descriptor?.set?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+describe('F06 Help Center, Documentation Navigation & Help Article', () => {
+  let cleanups: Array<() => Promise<void>> = []
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', createMatchMediaMock())
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    window.localStorage.removeItem(THEME_STORAGE_KEY)
+    document.documentElement.className = ''
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    for (const cleanup of cleanups) {
+      await cleanup()
+    }
+    cleanups = []
+  })
+
+  it('maintains a unique 6-topic / 18-article catalog with derived counts, featured guide labels, and alias resolution', () => {
+    expect(HELP_TOPICS).toHaveLength(6)
+    expect(HELP_ARTICLES).toHaveLength(18)
+
+    const ids = new Set(HELP_ARTICLES.map((a) => a.id))
+    const slugs = new Set(HELP_ARTICLES.map((a) => a.slug))
+    expect(ids.size).toBe(18)
+    expect(slugs.size).toBe(18)
+
+    expect(getTopicArticleCount('getting-started')).toBe(2)
+    expect(getTopicArticleCount('project-planning')).toBe(3)
+    expect(getTopicArticleCount('specifications-tasks')).toBe(4)
+    expect(getTopicArticleCount('editing-revisions')).toBe(3)
+    expect(getTopicArticleCount('billing-usage')).toBe(3)
+    expect(getTopicArticleCount('account-workspace')).toBe(3)
+
+    // Footer Getting started alias resolves to Create your first project without duplication
+    const aliased = findHelpArticleBySlug('getting-started')
+    expect(aliased?.id).toBe('create-your-first-project')
+
+    // Featured guide alternate labels map back to canonical articles
+    const featured = getFeaturedArticles()
+    expect(featured).toHaveLength(6)
+    expect(featured[2]?.featuredTitle).toBe('Organize features in the Feature Canvas')
+    expect(featured[4]?.featuredTitle).toBe('Export your plan to AI coding tools')
+
+    // Search deduplication and whitespace normalization
+    const usageResults = searchHelpArticles('  AI   usage ')
+    const usageResultIds = usageResults.map((r) => r.id)
+    expect(new Set(usageResultIds).size).toBe(usageResults.length)
+    expect(usageResultIds).toContain('how-ai-usage-works')
+    expect(searchHelpArticles('zzzzunmatched')).toEqual([])
+
+    // Adjacent article navigation: first article has no previous, next is How the planning workflow works
+    expect(getPreviousArticle('create-your-first-project')).toBeNull()
+    expect(getNextArticle('create-your-first-project')?.title).toBe(
+      'How the planning workflow works',
+    )
+  })
+
+  it('handles Help Center search input states, empty state, Ctrl+K focus, Clear reset, and topic filtering across theme changes', async () => {
+    const app = await mountHelpApp('/help')
+    cleanups.push(app.unmount)
+
+    expect(app.container.querySelectorAll('header').length).toBe(1)
+    expect(app.container.querySelectorAll('footer').length).toBe(1)
+
+    const searchInput = app.container.querySelector('input[role="combobox"]') as HTMLInputElement
+
+    // Ctrl+K focuses search field
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+    })
+    expect(document.activeElement).toBe(searchInput)
+
+    // Type matching query -> deduplicated result
+    await act(async () => {
+      setReactInputValue(searchInput, 'AI usage')
+    })
+    const resultsPanel = app.container.querySelector('[data-testid="help-search-results"]')!
+    expect(resultsPanel.textContent).toContain('How AI usage works')
+    expect(resultsPanel.textContent).toContain('Billing & usage')
+    const optionMatches = Array.from(resultsPanel.querySelectorAll('[role="option"]')).filter(
+      (el) => el.textContent?.includes('How AI usage works'),
+    )
+    expect(optionMatches).toHaveLength(1)
+
+    // Unmatched query displays source empty state
+    await act(async () => {
+      setReactInputValue(searchInput, 'doesnotexistxyz')
+    })
+    expect(resultsPanel.textContent).toContain('No articles found.')
+    expect(resultsPanel.textContent).toContain('Try another keyword or browse the topics below.')
+
+    // Clear button clears input and dismisses panel
+    const clearBtn = app.container.querySelector(
+      'button[aria-label="Clear search"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      clearBtn.click()
+    })
+    expect(searchInput.value).toBe('')
+    expect(app.container.querySelector('[data-testid="help-search-results"]')).toBeNull()
+
+    // Selecting "Billing & usage" filters list in-place
+    const billingTopicBtn = Array.from(
+      app.container.querySelectorAll('[role="group"][aria-label="Help topics"] button'),
+    ).find((b) => b.textContent?.includes('Billing & usage')) as HTMLButtonElement
+    await act(async () => {
+      billingTopicBtn.click()
+    })
+    expect(billingTopicBtn.getAttribute('aria-pressed')).toBe('true')
+    const filteredList = app.container.querySelector('[data-testid="filtered-topic-articles"]')!
+    expect(filteredList.textContent).toContain('How AI usage works')
+    expect(filteredList.textContent).toContain('Manage your subscription')
+    expect(filteredList.textContent).toContain('Get help with billing')
+
+    // Theme toggle preserves selected category and search query
+    await act(async () => {
+      setReactInputValue(searchInput, 'Fintrack')
+    })
+    const themeToggle = app.container.querySelector(
+      'header button[aria-label*="Switch to"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      themeToggle.click()
+    })
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(searchInput.value).toBe('Fintrack')
+    expect(billingTopicBtn.getAttribute('aria-pressed')).toBe('true')
+
+    // "Show all featured guides" restores default featured list
+    const showAllBtn = Array.from(app.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Show all featured guides'),
+    ) as HTMLButtonElement
+    await act(async () => {
+      showAllBtn.click()
+    })
+    expect(app.container.querySelector('[data-testid="featured-guides-list"]')).not.toBeNull()
+  })
+
+  it('renders source-backed Create your first project article with matching TOC headings, PH-01..PH-03 illustrations, sidebar state, feedback isolation, and Next article', async () => {
+    vi.useFakeTimers()
+    const app = await mountHelpApp('/help/create-your-first-project')
+    cleanups.push(app.unmount)
+
+    // Sidebar highlights active article
+    const activeSidebarLink = app.container.querySelector(
+      'aside[aria-label="Documentation navigation"] a[aria-current="page"]',
+    )
+    expect(activeSidebarLink?.textContent).toBe('Create your first project')
+
+    // TOC links match actual DOM headings 1:1
+    const doc = getHelpArticleDocument('create-your-first-project')
+    expect(doc.sections).toHaveLength(5)
+    for (const section of doc.sections) {
+      expect(app.container.querySelector(`#${section.id}`)).not.toBeNull()
+      expect(
+        app.container.querySelector(`aside[aria-label="On this page"] a[href="#${section.id}"]`),
+      ).not.toBeNull()
+    }
+
+    // Renders PH-01, PH-02, PH-03 Fintrack illustrations
+    const text = app.container.textContent ?? ''
+    expect(text).toContain('Specenter / New project')
+    expect(text).toContain('Fintrack — Feature Canvas')
+    expect(text).toContain('Exported planning artifacts (Markdown)')
+    expect(text).toContain('Review your Feature Canvas before generating the PRD.')
+
+    // First article has Next article ("How the planning workflow works") and NO Previous article
+    const nav = app.container.querySelector('nav[aria-label="Article navigation"]')!
+    expect(nav.textContent).toContain('Next article')
+    expect(nav.textContent).toContain('How the planning workflow works')
+    expect(nav.textContent).not.toContain('Previous article')
+
+    // Submit Yes feedback -> acknowledges and does not reset on theme toggle
+    const feedback = app.container.querySelector('[data-testid="article-feedback"]')!
+    const yesBtn = Array.from(feedback.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Yes'),
+    ) as HTMLButtonElement
+    await act(async () => {
+      yesBtn.click()
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(160)
+    })
+    expect(feedback.textContent).toContain('Thank you for your feedback.')
+
+    // Navigating to Next article resets feedback view for the new article ID
+    const nextLink = nav.querySelector('a')!
+    await act(async () => {
+      nextLink.click()
+    })
+    expect(app.router.state.location.pathname).toBe('/help/how-the-planning-workflow-works')
+    expect(app.container.querySelector('[data-testid="article-feedback"]')?.textContent).toContain(
+      'Was this article helpful?',
+    )
+  })
+
+  it('opens mobile Browse articles disclosure cleanly and handles unknown article slugs without crashing', async () => {
+    const app = await mountHelpApp('/help/create-your-first-project')
+    cleanups.push(app.unmount)
+
+    const browseBtn = Array.from(app.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Browse articles'),
+    ) as HTMLButtonElement
+    expect(browseBtn.getAttribute('aria-expanded')).toBe('false')
+
+    await act(async () => {
+      browseBtn.click()
+    })
+    expect(browseBtn.getAttribute('aria-expanded')).toBe('true')
+
+    const mobileNav = app.container.querySelector(
+      'nav[aria-label="Mobile documentation articles"]',
+    )!
+    const targetLink = Array.from(mobileNav.querySelectorAll('a')).find((a) =>
+      a.textContent?.includes('How AI usage works'),
+    )!
+    await act(async () => {
+      targetLink.click()
+    })
+    expect(app.router.state.location.pathname).toBe('/help/how-ai-usage-works')
+    expect(browseBtn.getAttribute('aria-expanded')).toBe('false')
+
+    // Unknown slug renders clean fallback inside PublicLayout
+    await app.unmount()
+    cleanups = []
+    const unknownApp = await mountHelpApp('/help/unknown-slug-example')
+    cleanups.push(unknownApp.unmount)
+    expect(unknownApp.container.textContent).toContain('Article not found')
+    expect(unknownApp.container.querySelector('a[href="/help"]')).not.toBeNull()
+  })
+})

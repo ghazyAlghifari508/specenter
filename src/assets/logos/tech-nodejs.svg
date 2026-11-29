@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+  <rect x="0.5" y="0.5" width="35" height="35" rx="8" fill="#FFFFFF" stroke="#161616" stroke-opacity="0.1" stroke-width="1" />
+  <path d="M9 0 L18 5.2 L18 16.8 L9 22 L0 16.8 L0 5.2 L9 0 Z" fill="#339933" transform="translate(9 7)" />
+  <text x="9" y="9.36" text-anchor="middle" font-family="Geist Variable, Geist, sans-serif" font-size="9" font-weight="500" fill="#FFFFFF" transform="translate(9 12)">JS</text>
+</svg>

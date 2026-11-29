@@ -1,0 +1,522 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PublicLayout } from '@/components/layout/public/public-layout'
+import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
+import { LandingPage } from '@/features/landing/landing-page'
+import {
+  clearPendingIdeaDraft,
+  PENDING_IDEA_STORAGE_KEY,
+  readPendingIdeaDraft,
+} from '@/features/landing/lib/idea-draft'
+import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+function createMatchMediaMock(reducedMotion = false) {
+  return vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('prefers-reduced-motion') ? reducedMotion : false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
+interface MountedHarness {
+  container: HTMLElement
+  router: ReturnType<typeof buildRouter>
+  unmount: () => Promise<void>
+}
+
+function buildRouter(initialEntry = '/') {
+  const rootRoute = createRootRoute({
+    component: () => (
+      <ThemeProvider defaultPreference="light">
+        <Outlet />
+      </ThemeProvider>
+    ),
+  })
+
+  const publicLayoutRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: '_public',
+    component: () => (
+      <PublicLayout>
+        <Outlet />
+      </PublicLayout>
+    ),
+  })
+
+  const homeRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/',
+    component: LandingPage,
+  })
+
+  const pricingRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/pricing',
+    component: () => <div data-testid="route-pricing">Pricing</div>,
+  })
+
+  const helpRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/help',
+    component: () => <div>Help</div>,
+  })
+
+  const helpArticleRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/help/$slug',
+    component: () => <div>Help article</div>,
+  })
+
+  const changelogRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/changelog',
+    component: () => <div>Changelog</div>,
+  })
+
+  const contactRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/contact',
+    component: () => <div>Contact</div>,
+  })
+
+  const privacyRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/privacy',
+    component: () => <div>Privacy</div>,
+  })
+
+  const termsRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/terms',
+    component: () => <div>Terms</div>,
+  })
+
+  const refundRoute = createRoute({
+    getParentRoute: () => publicLayoutRoute,
+    path: '/refund',
+    component: () => <div>Refund</div>,
+  })
+
+  const loginRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/login',
+    component: () => <div data-testid="route-login">Login</div>,
+  })
+
+  const registerRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/register',
+    component: () => <div data-testid="route-register">Register</div>,
+  })
+
+  const routeTree = rootRoute.addChildren([
+    publicLayoutRoute.addChildren([
+      homeRoute,
+      pricingRoute,
+      helpRoute,
+      helpArticleRoute,
+      changelogRoute,
+      contactRoute,
+      privacyRoute,
+      termsRoute,
+      refundRoute,
+    ]),
+    loginRoute,
+    registerRoute,
+  ])
+
+  const history = createMemoryHistory({
+    initialEntries: [initialEntry],
+  })
+
+  return createRouter({
+    routeTree,
+    history,
+  })
+}
+
+async function mountLanding(): Promise<MountedHarness> {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root: Root = createRoot(container)
+  const queryClient = new QueryClient()
+  const router = buildRouter('/')
+
+  await router.load()
+
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+  })
+
+  return {
+    container,
+    router,
+    unmount: async () => {
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+    },
+  }
+}
+
+function setReactTextareaValue(textarea: HTMLTextAreaElement, value: string) {
+  const descriptor = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')
+  descriptor?.set?.call(textarea, value)
+  textarea.dispatchEvent(new Event('input', { bubbles: true }))
+  textarea.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
+describe('F04 Landing Page & Interactive Demonstrations', () => {
+  let cleanups: Array<() => Promise<void>> = []
+
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', createMatchMediaMock(false))
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    window.sessionStorage.clear()
+    window.localStorage.removeItem(THEME_STORAGE_KEY)
+    document.documentElement.className = ''
+  })
+
+  afterEach(async () => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    for (const cleanup of cleanups) {
+      await cleanup()
+    }
+    cleanups = []
+    clearPendingIdeaDraft()
+  })
+
+  it('renders all 11 sections inside PublicLayout once and defines all navbar/footer anchor IDs', async () => {
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    expect(app.container.querySelectorAll('header').length).toBe(1)
+    expect(app.container.querySelectorAll('footer').length).toBe(1)
+
+    for (const id of Object.values(LANDING_ANCHOR_IDS)) {
+      expect(app.container.querySelector(`#${id}`), `Missing anchor #${id}`).not.toBeNull()
+    }
+
+    expect(app.container.textContent).toContain('Plan your app before you write a line of code.')
+    expect(app.container.textContent).toContain('Start with the idea you already have')
+  })
+
+  it('prevents empty composer submit, handles Shift+Enter and IME guard, populates suggestions without auto-submit, and stores draft across /register navigation', async () => {
+    vi.useFakeTimers()
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const heroForm = app.container.querySelector(
+      '[data-testid="hero-idea-composer"]',
+    ) as HTMLFormElement
+    const closingForm = app.container.querySelector(
+      '[data-testid="closing-idea-composer"]',
+    ) as HTMLFormElement
+    const heroTextarea = heroForm.querySelector('textarea')!
+    const heroSubmit = heroForm.querySelector('button[type="submit"]') as HTMLButtonElement
+    const closingTextarea = closingForm.querySelector('textarea')!
+
+    // Disabled initially and on whitespace-only input
+    expect(heroSubmit.disabled).toBe(true)
+    await act(async () => {
+      setReactTextareaValue(heroTextarea, '   \n  ')
+    })
+    expect(heroSubmit.disabled).toBe(true)
+    expect(readPendingIdeaDraft()).toBeNull()
+
+    // Clicking suggestion populates Hero without auto-submitting or affecting Closing composer
+    const chip = Array.from(app.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Habit tracker with streaks'),
+    )!
+    await act(async () => {
+      chip.click()
+    })
+    expect(heroTextarea.value).toBe('Habit tracker with streaks')
+    expect(closingTextarea.value).toBe('')
+    expect(heroSubmit.disabled).toBe(false)
+    expect(app.router.state.location.pathname).toBe('/')
+
+    // Shift+Enter does NOT submit
+    await act(async () => {
+      heroTextarea.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }),
+      )
+    })
+    expect(app.router.state.location.pathname).toBe('/')
+
+    // IME composing Enter does NOT submit
+    await act(async () => {
+      const imeEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      Object.defineProperty(imeEvent, 'isComposing', { value: true })
+      heroTextarea.dispatchEvent(imeEvent)
+    })
+    expect(app.router.state.location.pathname).toBe('/')
+
+    // Plain Enter submits, persists sessionStorage draft, navigates cleanly to /register with empty search
+    await act(async () => {
+      heroTextarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(220)
+    })
+
+    const savedDraft = readPendingIdeaDraft()
+    expect(savedDraft).not.toBeNull()
+    expect(savedDraft?.idea).toBe('Habit tracker with streaks')
+    expect(window.sessionStorage.getItem(PENDING_IDEA_STORAGE_KEY)).toContain(
+      'Habit tracker with streaks',
+    )
+    expect(app.router.state.location.pathname).toBe('/register')
+    expect(app.router.state.location.searchStr).toBe('')
+  })
+
+  it('controls ProductDemo Play/Pause/Replay, respects manual pause and reduced motion, and cleans up timers', async () => {
+    vi.useFakeTimers()
+
+    const observerCallbacks: IntersectionObserverCallback[] = []
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallbacks.push(cb)
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
+
+    const triggerIntersection = (isIntersecting: boolean) => {
+      for (const cb of observerCallbacks) {
+        cb([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
+      }
+    }
+
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const stage = app.container.querySelector('[data-testid="product-demo-stage"]')!
+    const timecodeEl = stage.querySelector('[data-testid="demo-current-time"]')!
+    expect(timecodeEl.textContent).toBe('00:14')
+
+    // Simulate entering viewport -> auto-plays
+    await act(async () => {
+      triggerIntersection(true)
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(timecodeEl.textContent).toBe('00:16')
+
+    // Pause stops advancing and stays paused even if observer fires intersecting again
+    const pauseButton = stage.querySelector('button[aria-label="Pause demo"]') as HTMLButtonElement
+    await act(async () => {
+      pauseButton.click()
+    })
+    expect(stage.querySelector('button[aria-label="Play demo"]')).not.toBeNull()
+
+    await act(async () => {
+      triggerIntersection(true)
+      vi.advanceTimersByTime(2000)
+    })
+    expect(timecodeEl.textContent).toBe('00:16')
+
+    // Replay resets to 00:00 and plays
+    const replayButton = stage.querySelector(
+      'button[aria-label="Replay demo"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      replayButton.click()
+    })
+    expect(timecodeEl.textContent).toBe('00:00')
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(timecodeEl.textContent).toBe('00:01')
+
+    // Leaving viewport suspends timer cleanly
+    await act(async () => {
+      triggerIntersection(false)
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(timecodeEl.textContent).toBe('00:01')
+
+    // Reduced motion suppresses auto-play
+    await app.unmount()
+    cleanups = []
+    vi.stubGlobal('matchMedia', createMatchMediaMock(true))
+    const reducedApp = await mountLanding()
+    cleanups.push(reducedApp.unmount)
+
+    await act(async () => {
+      triggerIntersection(true)
+      vi.advanceTimersByTime(3000)
+    })
+    const reducedTimecode = reducedApp.container.querySelector('[data-testid="demo-current-time"]')!
+    expect(reducedTimecode.textContent).toBe('00:14')
+  })
+
+  it('supports Workflow step selection, Revision Apply/Discard/Replay state machine, 6 Coding Agents, and Tech Stack category switching', async () => {
+    vi.useFakeTimers()
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    // Workflow step selection
+    const workflowSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.howItWorks}`)!
+    const step03Btn = Array.from(workflowSection.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Confirm the stack'),
+    )!
+    await act(async () => {
+      step03Btn.click()
+    })
+    expect(step03Btn.getAttribute('aria-current')).toBe('step')
+    expect(workflowSection.textContent).toContain('Step 03 of 05')
+
+    // Revision section Apply / Discard / Replay
+    const revisionSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.aiEditing}`)!
+    const diffCard = revisionSection.querySelector('[data-testid="revision-diff-card"]')!
+    expect(diffCard.textContent).toContain('+4')
+
+    const applyBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Apply changes'),
+    )!
+    await act(async () => {
+      applyBtn.click()
+    })
+    expect(diffCard.textContent).toContain('v4 saved')
+    expect(diffCard.textContent).toContain('Applied')
+
+    const replayBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Replay'),
+    )!
+    await act(async () => {
+      replayBtn.click()
+      vi.advanceTimersByTime(400)
+    })
+    expect(diffCard.textContent).toContain('+4')
+
+    const discardBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Discard'),
+    )!
+    await act(async () => {
+      discardBtn.click()
+    })
+    expect(diffCard.textContent).toContain('Unchanged')
+    expect(diffCard.textContent).toContain(
+      'Expense tracking is out of scope for the first release.',
+    )
+
+    // Coding agents all present
+    for (const agentName of [
+      'Claude Code',
+      'OpenAI Codex',
+      'Cursor',
+      'Google Antigravity',
+      'OpenCode',
+      'GitHub Copilot',
+    ]) {
+      expect(app.container.textContent).toContain(agentName)
+    }
+
+    // Tech stack switching
+    const techSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.techStack}`)!
+    expect(techSection.textContent).toContain('React')
+    const mobileTab = Array.from(techSection.querySelectorAll('[role="tab"], button')).find((b) =>
+      b.textContent?.includes('Mobile application'),
+    ) as HTMLElement
+    await act(async () => {
+      mobileTab.click()
+    })
+    expect(techSection.textContent).toContain('Flutter')
+    expect(techSection.textContent).toContain('SwiftUI')
+
+    const backendTab = Array.from(techSection.querySelectorAll('[role="tab"], button')).find((b) =>
+      b.textContent?.includes('Backend / API'),
+    ) as HTMLElement
+    await act(async () => {
+      backendTab.click()
+    })
+    expect(techSection.textContent).toContain('FastAPI')
+    expect(techSection.textContent).toContain('Drizzle')
+  })
+
+  it('renders Workspace capabilities, Pricing placeholder tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    // 6 Workspace capabilities
+    for (const cap of [
+      'Version history',
+      'Manual editing',
+      'Autosave and drafts',
+      'Artifact export',
+      'Project library',
+      'Traceability',
+    ]) {
+      expect(app.container.textContent).toContain(cap)
+    }
+
+    // Pricing preview uses Free/Pro/Max placeholder copy without invented prices or legacy terms
+    expect(app.container.textContent).toContain('Placeholder tier')
+    expect(app.container.textContent).toContain('Free')
+    expect(app.container.textContent).toContain('Pro')
+    expect(app.container.textContent).toContain('Max')
+    expect(app.container.textContent).not.toContain('$19')
+    expect(app.container.textContent).not.toContain('AI credits')
+
+    const yearlyTab = Array.from(app.container.querySelectorAll('[role="tab"], button')).find(
+      (b) => b.textContent?.trim() === 'Yearly',
+    ) as HTMLElement
+    await act(async () => {
+      yearlyTab.click()
+    })
+    expect(app.container.textContent).toContain('/ year')
+
+    // FAQ accordion starts with Q1 open and allows opening Q2
+    const faqSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.faq}`)!
+    expect(faqSection.textContent).toContain('A planning workspace.')
+    const q2Trigger = Array.from(faqSection.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Does Specenter generate source code?'),
+    )!
+    await act(async () => {
+      q2Trigger.click()
+    })
+    expect(faqSection.textContent).toContain('focuses purely on planning artifacts')
+
+    // Theme toggle switches root dark class cleanly while keeping Yearly selection
+    const themeToggle = app.container.querySelector(
+      'header button[aria-label*="Switch to"]',
+    ) as HTMLButtonElement
+    await act(async () => {
+      themeToggle.click()
+    })
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(app.container.textContent).toContain('/ year')
+  })
+})

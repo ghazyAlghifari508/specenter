@@ -2,6 +2,11 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { getPreHydrationThemeScript, ThemeProvider } from '@/lib/theme'
+import { useMockSessionHydration } from '@/stores/mock-session'
+import { PublicLayout } from '@/components/layout/public/public-layout'
+import { ToastProvider } from '@/components/ui/toast'
+import { PublicNotFound } from '@/features/errors/public-not-found'
 import appCss from '../styles/app.css?url'
 
 export const Route = createRootRouteWithContext<{
@@ -14,25 +19,47 @@ export const Route = createRootRouteWithContext<{
       { title: 'Specenter' },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
+    scripts: [
+      {
+        children: getPreHydrationThemeScript(),
+      },
+    ],
   }),
   component: RootComponent,
+  notFoundComponent: RootNotFoundComponent,
 })
 
+function RootNotFoundComponent() {
+  return (
+    <PublicLayout>
+      <PublicNotFound />
+    </PublicLayout>
+  )
+}
+
 function RootComponent() {
+  useMockSessionHydration()
+
   return (
     <RootDocument>
-      <Outlet />
+      <ThemeProvider>
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      </ThemeProvider>
     </RootDocument>
   )
 }
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en">
+    // suppressHydrationWarning applies solely to the root element whose `.dark` class
+    // and `colorScheme` are initialized by the pre-hydration <head> theme script.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-screen bg-white text-neutral-900 antialiased">
+      <body className="min-h-screen bg-background text-foreground antialiased">
         {children}
         <Scripts />
       </body>

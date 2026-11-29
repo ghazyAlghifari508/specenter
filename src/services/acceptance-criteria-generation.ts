@@ -1,0 +1,34 @@
+import type { AcceptanceCriteriaGenerationResult, PrdDocument } from '@/schemas/prd'
+import type { ProjectRecord } from '@/schemas/project'
+
+export type AcGenerationOutcome = 'ready' | 'failed' | 'insufficient-usage' | 'offline'
+
+export type AcGenerationErrorCode = 'failed' | 'insufficient-usage' | 'offline' | 'cancelled'
+
+export class AcGenerationError extends Error {
+  readonly code: AcGenerationErrorCode
+  readonly canUpgrade: boolean
+
+  constructor(code: AcGenerationErrorCode, message: string, canUpgrade = false) {
+    super(message)
+    this.name = 'AcGenerationError'
+    this.code = code
+    this.canUpgrade = canUpgrade
+  }
+}
+
+export interface GenerateAcceptanceCriteriaRequest {
+  operationId: string
+  project: ProjectRecord
+  document: PrdDocument
+  planTier?: 'free' | 'pro' | 'max' | string | null
+  signal?: AbortSignal
+  delayMs?: number
+  simulateOutcome?: AcGenerationOutcome
+}
+
+export interface AcceptanceCriteriaGenerationService {
+  generateAcceptanceCriteria: (
+    request: GenerateAcceptanceCriteriaRequest,
+  ) => Promise<AcceptanceCriteriaGenerationResult>
+}

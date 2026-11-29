@@ -1,0 +1,78 @@
+import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import type {
+  CompatibilityResult,
+  FeatureGenerationHandoff,
+  ProjectTechStackDraft,
+  StackSelectionItem,
+  TechStackBaseline,
+} from '@/schemas/tech-stack'
+
+export type TechStackRecommendOutcome =
+  | 'complete'
+  | 'partial'
+  | 'failed'
+  | 'network-interrupted'
+  | 'insufficient-usage'
+
+export type FeatureGenerationOutcome =
+  | 'ready'
+  | 'failed'
+  | 'network-interrupted'
+  | 'insufficient-usage'
+
+export class TechStackOperationError extends Error {
+  readonly code: 'failed' | 'network-interrupted' | 'insufficient-usage' | 'cancelled'
+
+  constructor(
+    code: 'failed' | 'network-interrupted' | 'insufficient-usage' | 'cancelled',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'TechStackOperationError'
+    this.code = code
+  }
+}
+
+export interface RecommendStackRequest {
+  projectId: string
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  signal?: AbortSignal
+  delayMs?: number
+  outcome?: TechStackRecommendOutcome
+}
+
+export interface RetryCategoryRecommendationRequest {
+  projectId: string
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  categoryId: string
+  signal?: AbortSignal
+  delayMs?: number
+}
+
+export interface CheckCompatibilityRequest {
+  draft: ProjectTechStackDraft
+  signal?: AbortSignal
+  delayMs?: number
+}
+
+export interface GenerateFeaturesRequest {
+  projectId: string
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  draft: ProjectTechStackDraft
+  operationId: string
+  signal?: AbortSignal
+  delayMs?: number
+  outcome?: FeatureGenerationOutcome
+}
+
+export interface TechStackService {
+  recommendStack: (request: RecommendStackRequest) => Promise<TechStackBaseline>
+  retryCategoryRecommendation: (
+    request: RetryCategoryRecommendationRequest,
+  ) => Promise<StackSelectionItem>
+  checkCompatibility: (request: CheckCompatibilityRequest) => Promise<CompatibilityResult>
+  generateFeatures: (request: GenerateFeaturesRequest) => Promise<FeatureGenerationHandoff>
+}

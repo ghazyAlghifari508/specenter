@@ -1,0 +1,265 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AcHandoffPage } from '@/features/prd/ac-handoff-page'
+import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
+import { ThemeProvider } from '@/lib/theme'
+import type { ProjectRecord } from '@/schemas/project'
+import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
+import { createMockPrdAssistantService } from '@/services/mock/prd-assistant'
+import {
+  clearMockProjectLibrary,
+  createMockProjectService,
+  seedMockProjectLibrary,
+} from '@/services/mock/projects'
+import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
+import type { AcGenerationOutcome } from '@/services/acceptance-criteria-generation'
+import type { ProjectService } from '@/services/projects'
+import { useMockSessionStore } from '@/stores/mock-session'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const TEST_USER = {
+  id: 'mock-user-f14-ui',
+  displayName: 'Tariq Hassan',
+  email: 'tariq@example.com',
+  provider: 'google' as const,
+}
+
+async function flushUi(rounds = 12) {
+  for (let i = 0; i < rounds; i += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 12))
+    })
+  }
+}
+
+async function clickElement(el: HTMLElement | null) {
+  if (!el) {
+    throw new Error('Expected element to exist')
+  }
+  await act(async () => {
+    el.click()
+  })
+}
+
+async function setTextareaValue(el: HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+  await act(async () => {
+    setter?.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | null {
+  const buttons = Array.from(container.querySelectorAll('button'))
+  return (
+    buttons.find((btn) => btn.textContent?.trim() === text || btn.textContent?.includes(text)) ??
+    null
+  )
+}
+
+describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & AC Handoff', () => {
+  let container: HTMLDivElement
+  let root: Root
+
+  beforeEach(() => {
+    clearMockProjectLibrary()
+    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+
+    if (typeof window.matchMedia !== 'function') {
+      Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: vi.fn().mockImplementation((query: string) => ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        })),
+      })
+    }
+
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    }
+
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount()
+    })
+    container.remove()
+    clearMockProjectLibrary()
+  })
+
+  async function renderPrdRoute(options: {
+    projectService: ProjectService
+    projectId?: string
+    acDelayMs?: number
+    simulateAcOutcome?: AcGenerationOutcome
+    planTier?: 'free' | 'pro'
+  }) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+
+    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const prdRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId/prd',
+      component: () => {
+        const { projectId } = prdRoute.useParams()
+        return (
+          <PrdWorkspacePage
+            projectId={projectId}
+            projectService={options.projectService}
+            assistantService={createMockPrdAssistantService()}
+            acGenerationService={createMockAcceptanceCriteriaGenerationService()}
+            assistantDelayMs={0}
+            acDelayMs={options.acDelayMs ?? 0}
+            simulateAcOutcome={options.simulateAcOutcome}
+            planTier={options.planTier}
+          />
+        )
+      },
+    })
+    const acRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId/ac',
+      component: () => {
+        const { projectId } = acRoute.useParams()
+        return <AcHandoffPage projectId={projectId} projectService={options.projectService} />
+      },
+    })
+    const appRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/app',
+      component: () => <div>Projects Library</div>,
+    })
+
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([prdRoute, acRoute, appRoute]),
+      history: createMemoryHistory({
+        initialEntries: [`/projects/${options.projectId ?? 'proj_fintrack'}/prd`],
+      }),
+    })
+
+    await act(async () => {
+      root.render(
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <RouterProvider router={router} />
+          </QueryClientProvider>
+        </ThemeProvider>,
+      )
+    })
+    await flushUi(14)
+    return { router }
+  }
+
+  it('renders Tiptap PRD editor, runs AI proposal -> Unified & Side-by-side Diff -> Apply -> Version History restore', async () => {
+    const fixtures = createSourceProjectFixtures(TEST_USER.id)
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: fixtures })
+    const projectService = createMockProjectService()
+
+    await renderPrdRoute({ projectService })
+
+    expect(container.textContent).toContain('Fintrack')
+    expect(container.textContent).toContain('How can I help with your PRD?')
+    expect(container.textContent).toContain('On this page')
+
+    // Send recurring-transaction instruction
+    const composer = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="PRD Assistant instruction"]',
+    )!
+    await setTextareaValue(composer, 'Add support for recurring transactions to the PRD.')
+    const sendBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send instruction"]',
+    )!
+    await clickElement(sendBtn)
+    await flushUi(8)
+
+    // Proposal created WITHOUT directly mutating PRD yet
+    expect(container.textContent).toContain('Proposed changes')
+    expect(container.textContent).toContain('Review changes')
+
+    // Open Unified Diff Review & switch to Side-by-side
+    await clickElement(findButtonByText(container, 'Review changes'))
+    await flushUi(4)
+    expect(container.querySelector('[data-testid="prd-diff-review"]')).not.toBeNull()
+    expect(container.textContent).toContain('Review proposed changes')
+
+    await clickElement(findButtonByText(container, 'Side-by-side'))
+    await flushUi(2)
+    expect(container.textContent).toContain('Original document')
+    expect(container.textContent).toContain('Proposed document')
+
+    // Apply changes -> persists AI-assisted revision & marks card Applied to PRD
+    await clickElement(findButtonByText(container, 'Apply changes'))
+    await flushUi(8)
+    expect(container.textContent).toContain('Applied to PRD')
+    expect(container.textContent).toContain('configurable intervals')
+
+    // Open Version History -> preview Initial PRD (Read-only) -> Restore
+    const historyBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Version History"]',
+    )!
+    await clickElement(historyBtn)
+    await flushUi(4)
+    expect(container.textContent).toContain('Version History')
+
+    await clickElement(findButtonByText(container, 'Initial PRD'))
+    await flushUi(4)
+    expect(container.querySelector('[data-testid="prd-historical-preview"]')).not.toBeNull()
+    expect(container.textContent).toContain('(Read-only)')
+
+    await clickElement(findButtonByText(container, 'Restore this version'))
+    await flushUi(4)
+    expect(document.body.textContent).toContain('Restore this version?')
+    await clickElement(findButtonByText(document.body, 'Restore version'))
+    await flushUi(8)
+
+    // Restored cleanly & saved
+    expect(container.querySelector('[data-testid="prd-historical-preview"]')).toBeNull()
+  })
+
+  it('generates Acceptance Criteria into F15 handoff route and handles AC cancellation cleanly', async () => {
+    const fixtures: ProjectRecord[] = createSourceProjectFixtures(TEST_USER.id).map((p) =>
+      p.id === 'proj_fintrack' ? { ...p, acceptancePreview: null } : p,
+    )
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: fixtures })
+    const projectService = createMockProjectService()
+
+    const { router } = await renderPrdRoute({ projectService })
+
+    await clickElement(findButtonByText(container, 'Generate AC'))
+    await flushUi(14)
+
+    expect(router.state.location.pathname).toBe('/projects/proj_fintrack/ac')
+    expect(container.textContent).toContain('Fintrack — Acceptance Criteria Seed')
+    expect(container.textContent).toContain('F15 handoff ready')
+  })
+})

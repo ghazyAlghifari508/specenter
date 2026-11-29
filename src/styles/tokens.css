@@ -1,0 +1,170 @@
+/* ============================================================================
+ * Specenter Design Tokens — Consolidated from FigCraft Archives & Refined Specs
+ * ============================================================================
+ * Sources:
+ * - FigCraft Primitives, Semantic, Tokens, Viewport collections & Paint/Text/Effect styles
+ * - Dark Mode artboard evidence across public.figcraft, user.figcraft, admin.figcraft
+ * - Conflict resolution: Light accent foreground uses #062B36 (6.39:1 contrast, from
+ *   public Atoms & VariableID:94) rather than #FFFFFF (2.31:1 WCAG AA failure);
+ *   Dark accent foreground uses #141414 (7.96:1 contrast, verified on Dark artboards).
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces & Backgrounds */
+  --background: #f1f0ee;
+  --sidebar-background: #f8f7f6;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f7f6f5;
+  --surface-secondary: #e4e2df;
+  --surface-hover: #16161614;
+  --surface-hover-solid: #eceae7;
+  --surface-selected: #e6e4e1;
+  --input-background: #ffffff;
+
+  /* Foregrounds */
+  --foreground: #161616;
+  --foreground-secondary: #5c5c5c;
+  --foreground-muted: #8a8a8a;
+  --foreground-inverse: #ffffff;
+  --foreground-inverse-secondary: #b9b9b9;
+  --ink: #101010;
+
+  /* Borders */
+  --border: #1616161f;
+  --border-subtle: #16161614;
+  --border-strong: #d8d6d3;
+  --border-input: #16161633;
+  --border-inverse: #ffffff33;
+
+  /* Primary Accent */
+  --accent: #00b8ed;
+  --accent-hover: #00a3d3;
+  --accent-subtle: #dff5fd;
+  --accent-text: #0a6b88;
+  --accent-foreground: #062b36;
+  --accent-glow: #00b8ed2e;
+
+  /* Semantic Status & Diff (Neutral-First Exceptions Only) */
+  --success: #16b364;
+  --success-subtle: #d0f0e0;
+  --warning: #9a6700;
+  --warning-raw: #eaaa08;
+  --warning-subtle: #fbeece;
+  --danger: #d92d20;
+  --danger-hover: #b42318;
+  --danger-text: #c62828;
+  --danger-subtle: #ffdada;
+  --danger-foreground: #ffffff;
+  --diff-add-bg: #ddf5e7;
+  --diff-add-text: #16b364;
+  --diff-remove-bg: #fbe3e3;
+  --diff-remove-text: #c62828;
+
+  /* Canvas Tokens */
+  --canvas-background: #f8f7f6;
+  --canvas-surface: #ecebe9;
+  --canvas-grid: #e6e4e1;
+  --canvas-node-background: #ffffff;
+  --canvas-node-border: #1616161f;
+  --canvas-edge: #8a8a8a;
+
+  /* Persistent Dark Media Stage Surfaces (Intentional Theme Exception) */
+  --dark-surface: #1d1d1d;
+  --dark-surface-2: #292929;
+  --dark-surface-3: #343434;
+
+  /* Toast Surfaces (Restrained Neutral Treatment from user.figcraft) */
+  --toast-background: #161616;
+  --toast-foreground: #ffffff;
+
+  /* Radii (FigCraft Tokens Collection) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  /* Layout Containers (FigCraft Tokens & Viewport Collections) */
+  --container-max: 1280px;
+  --container-wide: 1152px;
+  --container-narrow: 760px;
+
+  /* Scoped Elevations (S:3 & S:52 Only — Not Default Card Shadows) */
+  --shadow-composer: 0 2px 4px rgba(16, 16, 16, 0.04), 0 12px 32px rgba(16, 16, 16, 0.06);
+  --shadow-video-stage: 0 24px 64px rgba(16, 16, 16, 0.18);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Surfaces & Backgrounds */
+  --background: #141414;
+  --sidebar-background: #191919;
+  --surface: #1c1c1c;
+  --surface-elevated: #242424;
+  --surface-subtle: #202020;
+  --surface-secondary: #262626;
+  --surface-hover: #262626;
+  --surface-hover-solid: #262626;
+  --surface-selected: #292929;
+  --input-background: #1c1c1c;
+
+  /* Foregrounds */
+  --foreground: #f0f0ed;
+  --foreground-secondary: #aaaaa6;
+  --foreground-muted: #8e8e8a;
+  --foreground-inverse: #141414;
+  --foreground-inverse-secondary: #aaaaa6;
+  --ink: #f0f0ed;
+
+  /* Borders */
+  --border: #333333;
+  --border-subtle: #2b2b2b;
+  --border-strong: #484848;
+  --border-input: #333333;
+  --border-inverse: #f0f0ed33;
+
+  /* Primary Accent */
+  --accent: #00b8ed;
+  --accent-hover: #00a3d3;
+  --accent-subtle: #0d2c36;
+  --accent-text: #67d8f7;
+  --accent-foreground: #141414;
+  --accent-glow: #00b8ed2e;
+
+  /* Semantic Status & Diff */
+  --success: #87b69a;
+  --success-subtle: #1a2e22;
+  --warning: #d6b17a;
+  --warning-raw: #d6b17a;
+  --warning-subtle: #2e2414;
+  --danger: #d92d20;
+  --danger-hover: #b42318;
+  --danger-text: #e18b83;
+  --danger-subtle: #331d1c;
+  --danger-foreground: #ffffff;
+  --diff-add-bg: #1a2e22;
+  --diff-add-text: #87b69a;
+  --diff-remove-bg: #331d1c;
+  --diff-remove-text: #e18b83;
+
+  /* Canvas Tokens */
+  --canvas-background: #151515;
+  --canvas-surface: #191919;
+  --canvas-grid: #292929;
+  --canvas-node-background: #202020;
+  --canvas-node-border: #393939;
+  --canvas-edge: #626262;
+
+  /* Toast Surfaces */
+  --toast-background: #242424;
+  --toast-foreground: #f0f0ed;
+
+  /* Scoped Elevations */
+  --shadow-composer: 0 2px 8px rgba(0, 0, 0, 0.28), 0 12px 32px rgba(0, 0, 0, 0.36);
+  --shadow-video-stage: 0 24px 64px rgba(0, 0, 0, 0.45);
+}

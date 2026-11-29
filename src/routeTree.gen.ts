@@ -9,50 +9,627 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as PublicRouteImport } from './routes/_public'
+import { Route as UserRouteImport } from './routes/_user'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as RegisterRouteImport } from './routes/register'
+import { Route as PublicIndexRouteImport } from './routes/_public/index'
+import { Route as PublicChangelogRouteImport } from './routes/_public/changelog'
+import { Route as PublicContactRouteImport } from './routes/_public/contact'
+import { Route as PublicPricingRouteImport } from './routes/_public/pricing'
+import { Route as PublicPrivacyRouteImport } from './routes/_public/privacy'
+import { Route as PublicRefundRouteImport } from './routes/_public/refund'
+import { Route as PublicTermsRouteImport } from './routes/_public/terms'
+import { Route as UserDashboardRouteImport } from './routes/_user/_dashboard'
+import { Route as UserBillingRouteImport } from './routes/_user/billing'
+import { Route as UserSettingsRouteImport } from './routes/_user/settings'
+import { Route as PublicHelpIndexRouteImport } from './routes/_public/help/index'
+import { Route as PublicHelpSlugRouteImport } from './routes/_public/help/$slug'
+import { Route as UserProjectsProjectIdRouteImport } from './routes/_user/projects/$projectId'
+import { Route as UserProjectsNewRouteImport } from './routes/_user/projects/new'
+import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
+import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_dashboard/app/archived'
+import { Route as UserProjectsProjectIdIndexRouteImport } from './routes/_user/projects/$projectId/index'
+import { Route as UserProjectsProjectIdAcRouteImport } from './routes/_user/projects/$projectId/ac'
+import { Route as UserProjectsProjectIdDiscoveryRouteImport } from './routes/_user/projects/$projectId/discovery'
+import { Route as UserProjectsProjectIdFeaturesRouteImport } from './routes/_user/projects/$projectId/features'
+import { Route as UserProjectsProjectIdPrdRouteImport } from './routes/_user/projects/$projectId/prd'
+import { Route as UserProjectsProjectIdTechStackRouteImport } from './routes/_user/projects/$projectId/tech-stack'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const PublicRoute = PublicRouteImport.update({
+  id: '/_public',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UserRoute = UserRouteImport.update({
+  id: '/_user',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PublicIndexRoute = PublicIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicChangelogRoute = PublicChangelogRouteImport.update({
+  id: '/changelog',
+  path: '/changelog',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicContactRoute = PublicContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicPricingRoute = PublicPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicPrivacyRoute = PublicPrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicRefundRoute = PublicRefundRouteImport.update({
+  id: '/refund',
+  path: '/refund',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicTermsRoute = PublicTermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => PublicRoute,
+} as any)
+const UserDashboardRoute = UserDashboardRouteImport.update({
+  id: '/_dashboard',
+  getParentRoute: () => UserRoute,
+} as any)
+const UserBillingRoute = UserBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => UserRoute,
+} as any)
+const UserSettingsRoute = UserSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => UserRoute,
+} as any)
+const PublicHelpIndexRoute = PublicHelpIndexRouteImport.update({
+  id: '/help/',
+  path: '/help/',
+  getParentRoute: () => PublicRoute,
+} as any)
+const PublicHelpSlugRoute = PublicHelpSlugRouteImport.update({
+  id: '/help/$slug',
+  path: '/help/$slug',
+  getParentRoute: () => PublicRoute,
+} as any)
+const UserProjectsProjectIdRoute = UserProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => UserRoute,
+} as any)
+const UserProjectsNewRoute = UserProjectsNewRouteImport.update({
+  id: '/projects/new',
+  path: '/projects/new',
+  getParentRoute: () => UserRoute,
+} as any)
+const UserDashboardAppIndexRoute = UserDashboardAppIndexRouteImport.update({
+  id: '/app/',
+  path: '/app/',
+  getParentRoute: () => UserDashboardRoute,
+} as any)
+const UserDashboardAppArchivedRoute =
+  UserDashboardAppArchivedRouteImport.update({
+    id: '/app/archived',
+    path: '/app/archived',
+    getParentRoute: () => UserDashboardRoute,
+  } as any)
+const UserProjectsProjectIdIndexRoute =
+  UserProjectsProjectIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdAcRoute = UserProjectsProjectIdAcRouteImport.update({
+  id: '/ac',
+  path: '/ac',
+  getParentRoute: () => UserProjectsProjectIdRoute,
+} as any)
+const UserProjectsProjectIdDiscoveryRoute =
+  UserProjectsProjectIdDiscoveryRouteImport.update({
+    id: '/discovery',
+    path: '/discovery',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdFeaturesRoute =
+  UserProjectsProjectIdFeaturesRouteImport.update({
+    id: '/features',
+    path: '/features',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdPrdRoute =
+  UserProjectsProjectIdPrdRouteImport.update({
+    id: '/prd',
+    path: '/prd',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdTechStackRoute =
+  UserProjectsProjectIdTechStackRouteImport.update({
+    id: '/tech-stack',
+    path: '/tech-stack',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof PublicIndexRoute
+  '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
+  '/register': typeof RegisterRoute
+  '/changelog': typeof PublicChangelogRoute
+  '/contact': typeof PublicContactRoute
+  '/pricing': typeof PublicPricingRoute
+  '/privacy': typeof PublicPrivacyRoute
+  '/refund': typeof PublicRefundRoute
+  '/terms': typeof PublicTermsRoute
+  '/billing': typeof UserBillingRoute
+  '/settings': typeof UserSettingsRoute
+  '/help/$slug': typeof PublicHelpSlugRoute
+  '/projects/$projectId': typeof UserProjectsProjectIdRouteWithChildren
+  '/projects/new': typeof UserProjectsNewRoute
+  '/help/': typeof PublicHelpIndexRoute
+  '/app/archived': typeof UserDashboardAppArchivedRoute
+  '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
+  '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
+  '/projects/$projectId/features': typeof UserProjectsProjectIdFeaturesRoute
+  '/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
+  '/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
+  '/app/': typeof UserDashboardAppIndexRoute
+  '/projects/$projectId/': typeof UserProjectsProjectIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof PublicIndexRoute
+  '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
+  '/register': typeof RegisterRoute
+  '/changelog': typeof PublicChangelogRoute
+  '/contact': typeof PublicContactRoute
+  '/pricing': typeof PublicPricingRoute
+  '/privacy': typeof PublicPrivacyRoute
+  '/refund': typeof PublicRefundRoute
+  '/terms': typeof PublicTermsRoute
+  '/billing': typeof UserBillingRoute
+  '/settings': typeof UserSettingsRoute
+  '/help/$slug': typeof PublicHelpSlugRoute
+  '/projects/new': typeof UserProjectsNewRoute
+  '/help': typeof PublicHelpIndexRoute
+  '/app/archived': typeof UserDashboardAppArchivedRoute
+  '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
+  '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
+  '/projects/$projectId/features': typeof UserProjectsProjectIdFeaturesRoute
+  '/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
+  '/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
+  '/app': typeof UserDashboardAppIndexRoute
+  '/projects/$projectId': typeof UserProjectsProjectIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_public': typeof PublicRouteWithChildren
+  '/_user': typeof UserRouteWithChildren
+  '/login': typeof LoginRoute
+  '/onboarding': typeof OnboardingRoute
+  '/register': typeof RegisterRoute
+  '/_public/changelog': typeof PublicChangelogRoute
+  '/_public/contact': typeof PublicContactRoute
+  '/_public/pricing': typeof PublicPricingRoute
+  '/_public/privacy': typeof PublicPrivacyRoute
+  '/_public/refund': typeof PublicRefundRoute
+  '/_public/terms': typeof PublicTermsRoute
+  '/_user/_dashboard': typeof UserDashboardRouteWithChildren
+  '/_user/billing': typeof UserBillingRoute
+  '/_user/settings': typeof UserSettingsRoute
+  '/_public/': typeof PublicIndexRoute
+  '/_public/help/$slug': typeof PublicHelpSlugRoute
+  '/_user/projects/$projectId': typeof UserProjectsProjectIdRouteWithChildren
+  '/_user/projects/new': typeof UserProjectsNewRoute
+  '/_public/help/': typeof PublicHelpIndexRoute
+  '/_user/_dashboard/app/archived': typeof UserDashboardAppArchivedRoute
+  '/_user/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
+  '/_user/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
+  '/_user/projects/$projectId/features': typeof UserProjectsProjectIdFeaturesRoute
+  '/_user/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
+  '/_user/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
+  '/_user/_dashboard/app/': typeof UserDashboardAppIndexRoute
+  '/_user/projects/$projectId/': typeof UserProjectsProjectIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/onboarding'
+    | '/register'
+    | '/changelog'
+    | '/contact'
+    | '/pricing'
+    | '/privacy'
+    | '/refund'
+    | '/terms'
+    | '/billing'
+    | '/settings'
+    | '/help/$slug'
+    | '/projects/$projectId'
+    | '/projects/new'
+    | '/help/'
+    | '/app/archived'
+    | '/projects/$projectId/ac'
+    | '/projects/$projectId/discovery'
+    | '/projects/$projectId/features'
+    | '/projects/$projectId/prd'
+    | '/projects/$projectId/tech-stack'
+    | '/app/'
+    | '/projects/$projectId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/login'
+    | '/onboarding'
+    | '/register'
+    | '/changelog'
+    | '/contact'
+    | '/pricing'
+    | '/privacy'
+    | '/refund'
+    | '/terms'
+    | '/billing'
+    | '/settings'
+    | '/help/$slug'
+    | '/projects/new'
+    | '/help'
+    | '/app/archived'
+    | '/projects/$projectId/ac'
+    | '/projects/$projectId/discovery'
+    | '/projects/$projectId/features'
+    | '/projects/$projectId/prd'
+    | '/projects/$projectId/tech-stack'
+    | '/app'
+    | '/projects/$projectId'
+  id:
+    | '__root__'
+    | '/_public'
+    | '/_user'
+    | '/login'
+    | '/onboarding'
+    | '/register'
+    | '/_public/changelog'
+    | '/_public/contact'
+    | '/_public/pricing'
+    | '/_public/privacy'
+    | '/_public/refund'
+    | '/_public/terms'
+    | '/_user/_dashboard'
+    | '/_user/billing'
+    | '/_user/settings'
+    | '/_public/'
+    | '/_public/help/$slug'
+    | '/_user/projects/$projectId'
+    | '/_user/projects/new'
+    | '/_public/help/'
+    | '/_user/_dashboard/app/archived'
+    | '/_user/projects/$projectId/ac'
+    | '/_user/projects/$projectId/discovery'
+    | '/_user/projects/$projectId/features'
+    | '/_user/projects/$projectId/prd'
+    | '/_user/projects/$projectId/tech-stack'
+    | '/_user/_dashboard/app/'
+    | '/_user/projects/$projectId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  PublicRoute: typeof PublicRouteWithChildren
+  UserRoute: typeof UserRouteWithChildren
+  LoginRoute: typeof LoginRoute
+  OnboardingRoute: typeof OnboardingRoute
+  RegisterRoute: typeof RegisterRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_public': {
+      id: '/_public'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PublicRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_user': {
+      id: '/_user'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof UserRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_public/': {
+      id: '/_public/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof PublicIndexRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/changelog': {
+      id: '/_public/changelog'
+      path: '/changelog'
+      fullPath: '/changelog'
+      preLoaderRoute: typeof PublicChangelogRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/contact': {
+      id: '/_public/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof PublicContactRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/pricing': {
+      id: '/_public/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PublicPricingRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/privacy': {
+      id: '/_public/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PublicPrivacyRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/refund': {
+      id: '/_public/refund'
+      path: '/refund'
+      fullPath: '/refund'
+      preLoaderRoute: typeof PublicRefundRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/terms': {
+      id: '/_public/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof PublicTermsRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_user/_dashboard': {
+      id: '/_user/_dashboard'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof UserDashboardRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/billing': {
+      id: '/_user/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof UserBillingRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/settings': {
+      id: '/_user/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof UserSettingsRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_public/help/': {
+      id: '/_public/help/'
+      path: '/help'
+      fullPath: '/help/'
+      preLoaderRoute: typeof PublicHelpIndexRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/help/$slug': {
+      id: '/_public/help/$slug'
+      path: '/help/$slug'
+      fullPath: '/help/$slug'
+      preLoaderRoute: typeof PublicHelpSlugRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_user/projects/$projectId': {
+      id: '/_user/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof UserProjectsProjectIdRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/projects/new': {
+      id: '/_user/projects/new'
+      path: '/projects/new'
+      fullPath: '/projects/new'
+      preLoaderRoute: typeof UserProjectsNewRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/_dashboard/app/': {
+      id: '/_user/_dashboard/app/'
+      path: '/app'
+      fullPath: '/app/'
+      preLoaderRoute: typeof UserDashboardAppIndexRouteImport
+      parentRoute: typeof UserDashboardRoute
+    }
+    '/_user/_dashboard/app/archived': {
+      id: '/_user/_dashboard/app/archived'
+      path: '/app/archived'
+      fullPath: '/app/archived'
+      preLoaderRoute: typeof UserDashboardAppArchivedRouteImport
+      parentRoute: typeof UserDashboardRoute
+    }
+    '/_user/projects/$projectId/': {
+      id: '/_user/projects/$projectId/'
+      path: '/'
+      fullPath: '/projects/$projectId/'
+      preLoaderRoute: typeof UserProjectsProjectIdIndexRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/ac': {
+      id: '/_user/projects/$projectId/ac'
+      path: '/ac'
+      fullPath: '/projects/$projectId/ac'
+      preLoaderRoute: typeof UserProjectsProjectIdAcRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/discovery': {
+      id: '/_user/projects/$projectId/discovery'
+      path: '/discovery'
+      fullPath: '/projects/$projectId/discovery'
+      preLoaderRoute: typeof UserProjectsProjectIdDiscoveryRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/features': {
+      id: '/_user/projects/$projectId/features'
+      path: '/features'
+      fullPath: '/projects/$projectId/features'
+      preLoaderRoute: typeof UserProjectsProjectIdFeaturesRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/prd': {
+      id: '/_user/projects/$projectId/prd'
+      path: '/prd'
+      fullPath: '/projects/$projectId/prd'
+      preLoaderRoute: typeof UserProjectsProjectIdPrdRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/tech-stack': {
+      id: '/_user/projects/$projectId/tech-stack'
+      path: '/tech-stack'
+      fullPath: '/projects/$projectId/tech-stack'
+      preLoaderRoute: typeof UserProjectsProjectIdTechStackRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
     }
   }
 }
 
+interface PublicRouteChildren {
+  PublicChangelogRoute: typeof PublicChangelogRoute
+  PublicContactRoute: typeof PublicContactRoute
+  PublicPricingRoute: typeof PublicPricingRoute
+  PublicPrivacyRoute: typeof PublicPrivacyRoute
+  PublicRefundRoute: typeof PublicRefundRoute
+  PublicTermsRoute: typeof PublicTermsRoute
+  PublicIndexRoute: typeof PublicIndexRoute
+  PublicHelpSlugRoute: typeof PublicHelpSlugRoute
+  PublicHelpIndexRoute: typeof PublicHelpIndexRoute
+}
+
+const PublicRouteChildren: PublicRouteChildren = {
+  PublicChangelogRoute: PublicChangelogRoute,
+  PublicContactRoute: PublicContactRoute,
+  PublicPricingRoute: PublicPricingRoute,
+  PublicPrivacyRoute: PublicPrivacyRoute,
+  PublicRefundRoute: PublicRefundRoute,
+  PublicTermsRoute: PublicTermsRoute,
+  PublicIndexRoute: PublicIndexRoute,
+  PublicHelpSlugRoute: PublicHelpSlugRoute,
+  PublicHelpIndexRoute: PublicHelpIndexRoute,
+}
+
+const PublicRouteWithChildren =
+  PublicRoute._addFileChildren(PublicRouteChildren)
+
+interface UserDashboardRouteChildren {
+  UserDashboardAppArchivedRoute: typeof UserDashboardAppArchivedRoute
+  UserDashboardAppIndexRoute: typeof UserDashboardAppIndexRoute
+}
+
+const UserDashboardRouteChildren: UserDashboardRouteChildren = {
+  UserDashboardAppArchivedRoute: UserDashboardAppArchivedRoute,
+  UserDashboardAppIndexRoute: UserDashboardAppIndexRoute,
+}
+
+const UserDashboardRouteWithChildren = UserDashboardRoute._addFileChildren(
+  UserDashboardRouteChildren,
+)
+
+interface UserProjectsProjectIdRouteChildren {
+  UserProjectsProjectIdAcRoute: typeof UserProjectsProjectIdAcRoute
+  UserProjectsProjectIdDiscoveryRoute: typeof UserProjectsProjectIdDiscoveryRoute
+  UserProjectsProjectIdFeaturesRoute: typeof UserProjectsProjectIdFeaturesRoute
+  UserProjectsProjectIdPrdRoute: typeof UserProjectsProjectIdPrdRoute
+  UserProjectsProjectIdTechStackRoute: typeof UserProjectsProjectIdTechStackRoute
+  UserProjectsProjectIdIndexRoute: typeof UserProjectsProjectIdIndexRoute
+}
+
+const UserProjectsProjectIdRouteChildren: UserProjectsProjectIdRouteChildren = {
+  UserProjectsProjectIdAcRoute: UserProjectsProjectIdAcRoute,
+  UserProjectsProjectIdDiscoveryRoute: UserProjectsProjectIdDiscoveryRoute,
+  UserProjectsProjectIdFeaturesRoute: UserProjectsProjectIdFeaturesRoute,
+  UserProjectsProjectIdPrdRoute: UserProjectsProjectIdPrdRoute,
+  UserProjectsProjectIdTechStackRoute: UserProjectsProjectIdTechStackRoute,
+  UserProjectsProjectIdIndexRoute: UserProjectsProjectIdIndexRoute,
+}
+
+const UserProjectsProjectIdRouteWithChildren =
+  UserProjectsProjectIdRoute._addFileChildren(
+    UserProjectsProjectIdRouteChildren,
+  )
+
+interface UserRouteChildren {
+  UserDashboardRoute: typeof UserDashboardRouteWithChildren
+  UserBillingRoute: typeof UserBillingRoute
+  UserSettingsRoute: typeof UserSettingsRoute
+  UserProjectsProjectIdRoute: typeof UserProjectsProjectIdRouteWithChildren
+  UserProjectsNewRoute: typeof UserProjectsNewRoute
+}
+
+const UserRouteChildren: UserRouteChildren = {
+  UserDashboardRoute: UserDashboardRouteWithChildren,
+  UserBillingRoute: UserBillingRoute,
+  UserSettingsRoute: UserSettingsRoute,
+  UserProjectsProjectIdRoute: UserProjectsProjectIdRouteWithChildren,
+  UserProjectsNewRoute: UserProjectsNewRoute,
+}
+
+const UserRouteWithChildren = UserRoute._addFileChildren(UserRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  PublicRoute: PublicRouteWithChildren,
+  UserRoute: UserRouteWithChildren,
+  LoginRoute: LoginRoute,
+  OnboardingRoute: OnboardingRoute,
+  RegisterRoute: RegisterRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

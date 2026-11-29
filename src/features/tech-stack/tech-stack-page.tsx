@@ -1,0 +1,1193 @@
+import { Link, useNavigate } from '@tanstack/react-router'
+import { AlertCircle, ArrowLeft, ArrowRight, Loader2, Plus } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  PreWorkspaceLayout,
+  type PersistenceStatus,
+  type PreWorkspaceStage,
+} from '@/components/layout/pre-workspace/pre-workspace-layout'
+import { Button, getButtonClassName } from '@/components/ui/button'
+import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
+import type { PlanId } from '@/features/pricing/pricing-content'
+import {
+  useCompleteTechStackMutation,
+  useProjectQuery,
+  useSaveTechStackDraftMutation,
+} from '@/features/projects/hooks/use-projects'
+import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import type { ProjectRecord } from '@/schemas/project'
+import {
+  computeDiscoveryRevision,
+  computeStackRevision,
+  deriveModifiedCount,
+  findMissingRequiredCategoryIds,
+  type ProjectTechStackDraft,
+  type StackCategoryDefinition,
+  type TechnologyDefinition,
+} from '@/schemas/tech-stack'
+import { mockProjectService } from '@/services/mock/projects'
+import { mockTechStackService } from '@/services/mock/tech-stack'
+import type { ProjectService } from '@/services/projects'
+import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
+import { useMockSessionStore } from '@/stores/mock-session'
+import { evaluateStackCompatibility } from './compatibility-rules'
+import { AddCategoryDialog } from './components/add-category-dialog'
+import { CompatibilityPanel } from './components/compatibility-panel'
+import { CompatibilityResolutionDialog } from './components/compatibility-resolution'
+import {
+  FeatureGenerationFailureCard,
+  GeneratingFeaturesCard,
+  PreparingTechStackCard,
+  RecommendationFailureCard,
+  TechStackRecoveryBanner,
+} from './components/generation-state'
+import { RecommendationOverview } from './components/recommendation-overview'
+import { TechnologyCard } from './components/technology-card'
+import { TechnologySelectionDialog } from './components/technology-selection-dialog'
+import {
+  applyResetToRecommended,
+  buildManualOnlyDraft,
+  createDraftFromBaseline,
+  mergeStackAfterRequirementsRefresh,
+} from './content/recommendation-fixtures'
+import { resolveTechnology } from './content/technology-catalog'
+
+export interface TechStackPageProps {
+  projectId: string
+  projectService?: ProjectService
+  techStackService?: TechStackService
+  planTier?: PlanId
+  onExitNavigate?: () => void
+  onCompletedGeneration?: (project: ProjectRecord) => void
+}
+
+type TechStackPhase =
+  | 'preparing'
+  | 'recommend-failed'
+  | 'workspace'
+  | 'generating-features'
+  | 'feature-gen-failed'
+
+interface WorkspaceSessionProps {
+  project: ProjectRecord
+  confirmedDiscovery: ConfirmedDiscoveryContext
+  ownerId: string
+  projectService: ProjectService
+  techStackService: TechStackService
+  planTier: PlanId
+  onExitNavigate?: () => void
+  onCompletedGeneration?: (project: ProjectRecord) => void
+}
+
+function TechStackWorkspaceSession({
+  project,
+  confirmedDiscovery,
+  ownerId,
+  projectService,
+  techStackService,
+  planTier,
+  onExitNavigate,
+  onCompletedGeneration,
+}: WorkspaceSessionProps) {
+  const navigate = useNavigate()
+  const saveDraftMutation = useSaveTechStackDraftMutation(ownerId, projectService)
+  const completeTechStackMutation = useCompleteTechStackMutation(ownerId, projectService)
+
+  const currentDiscoveryRevision = useMemo(
+    () => computeDiscoveryRevision(confirmedDiscovery),
+    [confirmedDiscovery],
+  )
+
+  const [draft, setDraft] = useState<ProjectTechStackDraft | null>(
+    () => project.techStackDraft ?? null,
+  )
+  const [phase, setPhase] = useState<TechStackPhase>(() =>
+    project.techStackDraft ? 'workspace' : 'preparing',
+  )
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(() =>
+    project.techStackDraft ? 'saved' : 'idle',
+  )
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false,
+  )
+  const [isSavingExit, setIsSavingExit] = useState(false)
+  const [usageErrorVisible, setUsageErrorVisible] = useState(false)
+  const [networkErrorVisible, setNetworkErrorVisible] = useState(false)
+  const [validationMessage, setValidationMessage] = useState<string | null>(null)
+  const [isCheckingCompatibility, setIsCheckingCompatibility] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
+
+  const [activeSelectorCategoryId, setActiveSelectorCategoryId] = useState<string | null>(null)
+  const [addCategoryOpen, setAddCategoryOpen] = useState(false)
+  const [resolutionOpen, setResolutionOpen] = useState(false)
+
+  const recommendAbortRef = useRef<AbortController | null>(null)
+  const recommendTokenRef = useRef(0)
+  const compatAbortRef = useRef<AbortController | null>(null)
+  const compatTokenRef = useRef(0)
+  const generateAbortRef = useRef<AbortController | null>(null)
+  const generateTokenRef = useRef(0)
+
+  const draftRef = useRef(draft)
+  useEffect(() => {
+    draftRef.current = draft
+  }, [draft])
+
+  const persistQueueRef = useRef<ProjectTechStackDraft | null>(null)
+
+  useEffect(() => {
+    const onOffline = () => setIsOffline(true)
+    const onOnline = () => setIsOffline(false)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+
+    return () => {
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+      recommendAbortRef.current?.abort()
+      compatAbortRef.current?.abort()
+      generateAbortRef.current?.abort()
+    }
+  }, [])
+
+  const persistDraft = async (nextDraft: ProjectTechStackDraft): Promise<boolean> => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      persistQueueRef.current = nextDraft
+      setIsOffline(true)
+      setNetworkErrorVisible(true)
+      setSaveState('error')
+      return false
+    }
+
+    persistQueueRef.current = nextDraft
+    setSaveState('saving')
+    try {
+      await saveDraftMutation.mutateAsync({
+        projectId: project.id,
+        techStackDraft: nextDraft,
+        planningStage: 'tech-stack',
+      })
+      persistQueueRef.current = null
+      setSaveState('saved')
+      setNetworkErrorVisible(false)
+      return true
+    } catch {
+      setSaveState('error')
+      return false
+    }
+  }
+
+  const executeRecommendationAsync = async () => {
+    recommendAbortRef.current?.abort()
+    const controller = new AbortController()
+    recommendAbortRef.current = controller
+    const token = ++recommendTokenRef.current
+
+    try {
+      const baseline = await techStackService.recommendStack({
+        projectId: project.id,
+        projectName: project.name,
+        confirmedDiscovery,
+        signal: controller.signal,
+      })
+
+      if (recommendTokenRef.current !== token || controller.signal.aborted) {
+        return
+      }
+      // Guard against overwriting an existing manual draft created meanwhile
+      if (draftRef.current) {
+        return
+      }
+
+      const initialDraft = createDraftFromBaseline({
+        projectId: project.id,
+        baseline,
+      })
+      draftRef.current = initialDraft
+      setDraft(initialDraft)
+      setPhase('workspace')
+      void persistDraft(initialDraft)
+    } catch (error) {
+      if (recommendTokenRef.current !== token || controller.signal.aborted) {
+        return
+      }
+      if (error instanceof TechStackOperationError) {
+        if (error.code === 'cancelled') {
+          return
+        }
+        if (error.code === 'insufficient-usage') {
+          setUsageErrorVisible(true)
+          const manualFallback = buildManualOnlyDraft({
+            projectId: project.id,
+            projectName: project.name,
+            confirmedDiscovery,
+          })
+          draftRef.current = manualFallback
+          setDraft(manualFallback)
+          setPhase('workspace')
+          void persistDraft(manualFallback)
+          return
+        }
+        if (error.code === 'network-interrupted') {
+          setNetworkErrorVisible(true)
+          setPhase('recommend-failed')
+          return
+        }
+      }
+      setPhase('recommend-failed')
+    }
+  }
+
+  const runInitialRecommendation = () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true)
+      setNetworkErrorVisible(true)
+      setPhase('recommend-failed')
+      return
+    }
+    setPhase('preparing')
+    setUsageErrorVisible(false)
+    setNetworkErrorVisible(false)
+    void executeRecommendationAsync()
+  }
+
+  // Run initial recommendation cleanly on first visit when no saved stack draft exists
+  useEffect(() => {
+    if (project.techStackDraft) {
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return
+    }
+    let disposed = false
+    queueMicrotask(() => {
+      if (!disposed) {
+        void executeRecommendationAsync()
+      }
+    })
+    return () => {
+      disposed = true
+      recommendAbortRef.current?.abort()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id])
+
+  const goBackToLibrary = () => {
+    if (onExitNavigate) {
+      onExitNavigate()
+      return
+    }
+    void navigate({ to: '/app' })
+  }
+
+  const goBackToDiscovery = () => {
+    void navigate({
+      to: '/projects/$projectId/discovery',
+      params: { projectId: project.id },
+    })
+  }
+
+  const handleChooseManuallyFromFailure = () => {
+    recommendTokenRef.current += 1
+    recommendAbortRef.current?.abort()
+    const manualDraft = buildManualOnlyDraft({
+      projectId: project.id,
+      projectName: project.name,
+      confirmedDiscovery,
+    })
+    draftRef.current = manualDraft
+    setDraft(manualDraft)
+    setPhase('workspace')
+    void persistDraft(manualDraft)
+  }
+
+  const commitDraftUpdate = (nextDraft: ProjectTechStackDraft) => {
+    // Cancel any stale in-flight compatibility check
+    compatTokenRef.current += 1
+    compatAbortRef.current?.abort()
+    setIsCheckingCompatibility(false)
+    setValidationMessage(null)
+    draftRef.current = nextDraft
+    setDraft(nextDraft)
+    void persistDraft(nextDraft)
+  }
+
+  const handleApplySelection = ({
+    categoryId,
+    technologyId,
+    customTechnology,
+  }: {
+    categoryId: string
+    technologyId: string | null
+    customTechnology?: TechnologyDefinition
+  }) => {
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+
+    const nextCustomMap = customTechnology
+      ? { ...current.customTechnologies, [customTechnology.id]: customTechnology }
+      : { ...current.customTechnologies }
+
+    const resolvedTech = resolveTechnology(technologyId, nextCustomMap)
+    const nextSelections = current.selections.map((sel) => {
+      if (sel.categoryId !== categoryId) {
+        return sel
+      }
+      const baseItem = current.baseline?.items.find((item) => item.categoryId === categoryId)
+      const matchingOriginal =
+        baseItem?.recommendationStatus === 'recommended' && baseItem.technologyId === technologyId
+      return {
+        ...sel,
+        technologyId,
+        customContext: customTechnology?.customContext,
+        rationale: customTechnology
+          ? customTechnology.customContext || 'Custom technology selected.'
+          : matchingOriginal
+            ? baseItem!.rationale
+            : resolvedTech?.shortDescription || sel.rationale,
+      }
+    })
+
+    const nextRevision = computeStackRevision({
+      categories: current.categories,
+      selections: nextSelections,
+      customTechnologies: nextCustomMap,
+    })
+
+    const nextDraft: ProjectTechStackDraft = {
+      ...current,
+      stackRevision: nextRevision,
+      selections: nextSelections,
+      customTechnologies: nextCustomMap,
+      compatibility: {
+        stackRevision: nextRevision,
+        status: 'not-checked',
+        issues: [],
+      },
+      updatedAt: new Date().toISOString(),
+    }
+
+    setActiveSelectorCategoryId(null)
+    commitDraftUpdate(nextDraft)
+  }
+
+  const handleAddCategory = (category: StackCategoryDefinition) => {
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+    if (current.categories.some((c) => c.id === category.id)) {
+      setActiveSelectorCategoryId(category.id)
+      return
+    }
+
+    const nextCategories = [...current.categories, category]
+    const nextSelections = [
+      ...current.selections,
+      {
+        categoryId: category.id,
+        technologyId: null,
+        recommendationStatus: 'manual' as const,
+        rationale: category.description,
+      },
+    ]
+
+    const nextRevision = computeStackRevision({
+      categories: nextCategories,
+      selections: nextSelections,
+      customTechnologies: current.customTechnologies,
+    })
+
+    const nextDraft: ProjectTechStackDraft = {
+      ...current,
+      categories: nextCategories,
+      selections: nextSelections,
+      stackRevision: nextRevision,
+      compatibility: {
+        stackRevision: nextRevision,
+        status: 'not-checked',
+        issues: [],
+      },
+      updatedAt: new Date().toISOString(),
+    }
+
+    commitDraftUpdate(nextDraft)
+    setActiveSelectorCategoryId(category.id)
+  }
+
+  const handleResetToRecommended = () => {
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+    const resetDraft = applyResetToRecommended(current)
+    commitDraftUpdate(resetDraft)
+  }
+
+  const handleCheckCompatibility = async (): Promise<ProjectTechStackDraft | null> => {
+    const current = draftRef.current
+    if (!current) {
+      return null
+    }
+
+    compatAbortRef.current?.abort()
+    const controller = new AbortController()
+    compatAbortRef.current = controller
+    const token = ++compatTokenRef.current
+    const targetRevision = current.stackRevision
+
+    setIsCheckingCompatibility(true)
+
+    try {
+      const result = await techStackService.checkCompatibility({
+        draft: current,
+        signal: controller.signal,
+      })
+
+      if (
+        compatTokenRef.current !== token ||
+        controller.signal.aborted ||
+        draftRef.current?.stackRevision !== targetRevision
+      ) {
+        return null
+      }
+
+      const nextDraft: ProjectTechStackDraft = {
+        ...draftRef.current,
+        compatibility: result,
+        updatedAt: new Date().toISOString(),
+      }
+      setIsCheckingCompatibility(false)
+      draftRef.current = nextDraft
+      setDraft(nextDraft)
+      void persistDraft(nextDraft)
+      return nextDraft
+    } catch {
+      if (compatTokenRef.current === token) {
+        setIsCheckingCompatibility(false)
+      }
+      return null
+    }
+  }
+
+  const handleApplyResolutionChanges = (
+    changes: { categoryId: string; technologyId: string }[],
+  ) => {
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+    const changeMap = new Map(changes.map((c) => [c.categoryId, c.technologyId]))
+    const nextSelections = current.selections.map((sel) => {
+      const nextTechId = changeMap.get(sel.categoryId)
+      if (!nextTechId) {
+        return sel
+      }
+      const baseItem = current.baseline?.items.find((b) => b.categoryId === sel.categoryId)
+      const resolved = resolveTechnology(nextTechId, current.customTechnologies)
+      return {
+        ...sel,
+        technologyId: nextTechId,
+        rationale:
+          baseItem?.technologyId === nextTechId
+            ? baseItem.rationale
+            : resolved?.shortDescription || sel.rationale,
+      }
+    })
+
+    const nextRevision = computeStackRevision({
+      categories: current.categories,
+      selections: nextSelections,
+      customTechnologies: current.customTechnologies,
+    })
+
+    const provisional: ProjectTechStackDraft = {
+      ...current,
+      stackRevision: nextRevision,
+      selections: nextSelections,
+      compatibility: {
+        stackRevision: nextRevision,
+        status: 'not-checked',
+        issues: [],
+      },
+      updatedAt: new Date().toISOString(),
+    }
+
+    const evaluated = evaluateStackCompatibility(provisional)
+    commitDraftUpdate({
+      ...provisional,
+      compatibility: evaluated,
+    })
+  }
+
+  const handleRetryCategory = async (categoryId: string) => {
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+    setRetryingCategoryId(categoryId)
+    try {
+      const recovered = await techStackService.retryCategoryRecommendation({
+        projectId: project.id,
+        projectName: project.name,
+        confirmedDiscovery,
+        categoryId,
+      })
+
+      const latest = draftRef.current
+      if (!latest) {
+        return
+      }
+      const nextSelections = latest.selections.map((sel) =>
+        sel.categoryId === categoryId ? recovered : sel,
+      )
+      const nextBaseline = latest.baseline
+        ? {
+            ...latest.baseline,
+            items: latest.baseline.items.map((item) =>
+              item.categoryId === categoryId ? recovered : item,
+            ),
+          }
+        : null
+      const nextRevision = computeStackRevision({
+        categories: latest.categories,
+        selections: nextSelections,
+        customTechnologies: latest.customTechnologies,
+      })
+
+      commitDraftUpdate({
+        ...latest,
+        baseline: nextBaseline,
+        selections: nextSelections,
+        stackRevision: nextRevision,
+        compatibility: {
+          stackRevision: nextRevision,
+          status: 'not-checked',
+          issues: [],
+        },
+        updatedAt: new Date().toISOString(),
+      })
+    } catch {
+      setValidationMessage(`Couldn't retry ${categoryId}. Choose manually or try again.`)
+    } finally {
+      setRetryingCategoryId(null)
+    }
+  }
+
+  const handleRefreshRecommendations = async () => {
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true)
+      setNetworkErrorVisible(true)
+      return
+    }
+
+    recommendAbortRef.current?.abort()
+    const controller = new AbortController()
+    recommendAbortRef.current = controller
+    const token = ++recommendTokenRef.current
+
+    setIsRefreshing(true)
+    setUsageErrorVisible(false)
+    setNetworkErrorVisible(false)
+
+    try {
+      const nextBaseline = await techStackService.recommendStack({
+        projectId: project.id,
+        projectName: project.name,
+        confirmedDiscovery,
+        signal: controller.signal,
+      })
+
+      if (recommendTokenRef.current !== token || controller.signal.aborted) {
+        return
+      }
+
+      const merged = mergeStackAfterRequirementsRefresh({
+        previousDraft: draftRef.current ?? current,
+        nextBaseline,
+      })
+      setIsRefreshing(false)
+      commitDraftUpdate(merged)
+    } catch (error) {
+      if (recommendTokenRef.current !== token || controller.signal.aborted) {
+        return
+      }
+      setIsRefreshing(false)
+      if (error instanceof TechStackOperationError) {
+        if (error.code === 'insufficient-usage') {
+          setUsageErrorVisible(true)
+          return
+        }
+        if (error.code === 'network-interrupted') {
+          setNetworkErrorVisible(true)
+          return
+        }
+      }
+      setValidationMessage(
+        "Couldn't refresh recommendations right now. Your saved stack is intact.",
+      )
+    }
+  }
+
+  const handleSaveAndExit = async () => {
+    const current = draftRef.current
+    if (!current) {
+      goBackToLibrary()
+      return
+    }
+    setIsSavingExit(true)
+    const saved = await persistDraft(current)
+    setIsSavingExit(false)
+    if (!saved) {
+      return
+    }
+    goBackToLibrary()
+  }
+
+  const handleGenerateFeatures = async () => {
+    if (phase === 'generating-features') {
+      return
+    }
+    const current = draftRef.current
+    if (!current) {
+      return
+    }
+
+    if (current.discoveryRevision !== currentDiscoveryRevision) {
+      setValidationMessage(
+        'Project requirements changed. Refresh recommendations before generating features.',
+      )
+      return
+    }
+
+    const missingIds = findMissingRequiredCategoryIds(current.categories, current.selections)
+    if (missingIds.length > 0) {
+      const firstCategory = current.categories.find((c) => c.id === missingIds[0])
+      setValidationMessage(
+        `Select a technology for ${firstCategory?.name ?? 'all required categories'} before generating features.`,
+      )
+      return
+    }
+
+    let evaluatedDraft = current
+    if (
+      current.compatibility.status === 'not-checked' ||
+      current.compatibility.stackRevision !== current.stackRevision
+    ) {
+      const checked = await handleCheckCompatibility()
+      if (!checked) {
+        return
+      }
+      evaluatedDraft = checked
+    }
+
+    if (evaluatedDraft.compatibility.status === 'conflict') {
+      setValidationMessage('Resolve the compatibility issue before generating features.')
+      return
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true)
+      setNetworkErrorVisible(true)
+      return
+    }
+
+    const persistedOk = await persistDraft(evaluatedDraft)
+    if (!persistedOk) {
+      return
+    }
+
+    generateAbortRef.current?.abort()
+    const controller = new AbortController()
+    generateAbortRef.current = controller
+    const token = ++generateTokenRef.current
+    const operationId = `gen_${project.id}_${Date.now()}`
+
+    setPhase('generating-features')
+    setUsageErrorVisible(false)
+    setNetworkErrorVisible(false)
+
+    try {
+      const handoff = await techStackService.generateFeatures({
+        projectId: project.id,
+        projectName: project.name,
+        confirmedDiscovery,
+        draft: evaluatedDraft,
+        operationId,
+        signal: controller.signal,
+      })
+
+      if (
+        generateTokenRef.current !== token ||
+        controller.signal.aborted ||
+        draftRef.current?.stackRevision !== evaluatedDraft.stackRevision ||
+        draftRef.current?.discoveryRevision !== evaluatedDraft.discoveryRevision
+      ) {
+        return
+      }
+
+      const updatedProject = await completeTechStackMutation.mutateAsync({
+        projectId: project.id,
+        techStackDraft: evaluatedDraft,
+        featureGenerationHandoff: handoff,
+      })
+
+      if (generateTokenRef.current !== token) {
+        return
+      }
+
+      if (onCompletedGeneration) {
+        onCompletedGeneration(updatedProject)
+        return
+      }
+
+      void navigate({
+        to: '/projects/$projectId/features',
+        params: { projectId: project.id },
+      })
+    } catch (error) {
+      if (generateTokenRef.current !== token || controller.signal.aborted) {
+        return
+      }
+      if (error instanceof TechStackOperationError) {
+        if (error.code === 'cancelled') {
+          return
+        }
+        if (error.code === 'insufficient-usage') {
+          setUsageErrorVisible(true)
+          setPhase('workspace')
+          return
+        }
+        if (error.code === 'network-interrupted') {
+          setNetworkErrorVisible(true)
+          setPhase('workspace')
+          return
+        }
+      }
+      setPhase('feature-gen-failed')
+    }
+  }
+
+  const persistenceStatus: PersistenceStatus = isOffline ? 'offline' : saveState
+
+  const layoutMode =
+    phase === 'preparing' ||
+    phase === 'recommend-failed' ||
+    phase === 'generating-features' ||
+    phase === 'feature-gen-failed'
+      ? 'generation'
+      : 'tech-stack'
+
+  const activeStage: PreWorkspaceStage =
+    phase === 'generating-features' || phase === 'feature-gen-failed' ? 'features' : 'tech-stack'
+
+  const completedStages: PreWorkspaceStage[] =
+    activeStage === 'features' ? ['idea', 'discovery', 'tech-stack'] : ['idea', 'discovery']
+
+  const isCenteredPhase = layoutMode === 'generation'
+  const activeSelectorCategory =
+    draft?.categories.find((c) => c.id === activeSelectorCategoryId) ?? null
+  const activeSelectorSelection = activeSelectorCategory
+    ? draft?.selections.find((s) => s.categoryId === activeSelectorCategory.id)
+    : undefined
+  const activeRecommendedId = activeSelectorCategory
+    ? (draft?.baseline?.items.find((item) => item.categoryId === activeSelectorCategory.id)
+        ?.technologyId ?? null)
+    : null
+
+  const { modifiedCount, modifiedCategoryIds } = draft
+    ? deriveModifiedCount(draft)
+    : { modifiedCount: 0, modifiedCategoryIds: new Set<string>() }
+
+  const requirementsChanged = Boolean(draft && draft.discoveryRevision !== currentDiscoveryRevision)
+
+  const conflictMap = new Map<
+    string,
+    NonNullable<typeof draft>['compatibility']['issues'][number]
+  >()
+  if (draft && draft.compatibility.status === 'conflict') {
+    for (const issue of draft.compatibility.issues) {
+      for (const catId of issue.affectedCategoryIds) {
+        conflictMap.set(catId, issue)
+      }
+    }
+  }
+
+  const isFintrackProject = draft?.baseline?.templateKey === 'fintrack-web'
+
+  return (
+    <PreWorkspaceLayout
+      projectLabel={project.name}
+      mode={layoutMode}
+      activeStage={activeStage}
+      completedStages={completedStages}
+      persistenceStatus={persistenceStatus}
+      onExit={() => {
+        recommendTokenRef.current += 1
+        recommendAbortRef.current?.abort()
+        generateTokenRef.current += 1
+        generateAbortRef.current?.abort()
+        goBackToLibrary()
+      }}
+      onSaveAndExit={() => {
+        void handleSaveAndExit()
+      }}
+      isSavingExit={isSavingExit}
+      mainClassName={isCenteredPhase ? 'justify-center' : 'justify-start'}
+    >
+      {phase === 'preparing' ? (
+        <PreparingTechStackCard
+          onCancel={() => {
+            recommendTokenRef.current += 1
+            recommendAbortRef.current?.abort()
+            if (draft) {
+              setPhase('workspace')
+            } else {
+              goBackToDiscovery()
+            }
+          }}
+        />
+      ) : null}
+
+      {phase === 'recommend-failed' ? (
+        <RecommendationFailureCard
+          onBack={goBackToDiscovery}
+          onChooseManually={handleChooseManuallyFromFailure}
+          onTryAgain={() => {
+            void runInitialRecommendation()
+          }}
+        />
+      ) : null}
+
+      {phase === 'generating-features' ? (
+        <GeneratingFeaturesCard
+          onCancel={() => {
+            generateTokenRef.current += 1
+            generateAbortRef.current?.abort()
+            setPhase('workspace')
+          }}
+        />
+      ) : null}
+
+      {phase === 'feature-gen-failed' ? (
+        <FeatureGenerationFailureCard
+          onBackToTechStack={() => setPhase('workspace')}
+          onTryAgain={() => {
+            void handleGenerateFeatures()
+          }}
+        />
+      ) : null}
+
+      {phase === 'workspace' && draft ? (
+        <div className="w-full max-w-[1060px] space-y-5">
+          {/* Page title */}
+          <div>
+            <h1 className="text-[24px] font-medium tracking-[-0.025em] text-foreground sm:text-[28px]">
+              Choose your tech stack
+            </h1>
+            <p className="mt-1.5 text-[14px] text-foreground-secondary sm:text-[15px]">
+              {draft.baseline?.subtitle ?? `Choose technologies for each layer of ${project.name}.`}
+            </p>
+          </div>
+
+          {/* Recovery & status banners */}
+          {saveState === 'error' && !isOffline ? (
+            <TechStackRecoveryBanner
+              kind="save-failed"
+              isActionPending={saveDraftMutation.isPending}
+              onAction={() => {
+                const retryTarget = persistQueueRef.current ?? draft
+                void persistDraft(retryTarget)
+              }}
+            />
+          ) : null}
+
+          {isOffline || networkErrorVisible ? (
+            <TechStackRecoveryBanner
+              kind="network-interrupted"
+              onAction={() => {
+                if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+                  setIsOffline(false)
+                  setNetworkErrorVisible(false)
+                  if (persistQueueRef.current) {
+                    void persistDraft(persistQueueRef.current)
+                  }
+                }
+              }}
+            />
+          ) : null}
+
+          {requirementsChanged ? (
+            <TechStackRecoveryBanner
+              kind="requirements-changed"
+              isActionPending={isRefreshing}
+              onAction={() => {
+                void handleRefreshRecommendations()
+              }}
+            />
+          ) : null}
+
+          {usageErrorVisible ? (
+            <TechStackRecoveryBanner kind="insufficient-usage" planTier={planTier} />
+          ) : null}
+
+          {/* Recommendation overview (omitted cleanly in manual-only mode) */}
+          <RecommendationOverview
+            draft={draft}
+            modifiedCount={modifiedCount}
+            onResetToRecommended={handleResetToRecommended}
+          />
+
+          {/* Responsive two-column Desktop/Tablet, single-column Mobile card grid */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {draft.categories.map((category) => {
+              const selection = draft.selections.find(
+                (item) => item.categoryId === category.id,
+              ) ?? {
+                categoryId: category.id,
+                technologyId: null,
+                recommendationStatus: 'manual' as const,
+                rationale: category.description,
+              }
+              const technology = resolveTechnology(selection.technologyId, draft.customTechnologies)
+
+              return (
+                <TechnologyCard
+                  key={category.id}
+                  category={category}
+                  selection={selection}
+                  technology={technology}
+                  isModified={modifiedCategoryIds.has(category.id)}
+                  conflictIssue={conflictMap.get(category.id)}
+                  isRetryingCategory={retryingCategoryId === category.id}
+                  onChooseTechnology={() => setActiveSelectorCategoryId(category.id)}
+                  onRetryCategory={() => {
+                    void handleRetryCategory(category.id)
+                  }}
+                />
+              )
+            })}
+          </div>
+
+          {/* Add technology action */}
+          <div>
+            <button
+              type="button"
+              onClick={() => setAddCategoryOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              <span>Add technology</span>
+            </button>
+          </div>
+
+          {/* Compatibility panel */}
+          {draft.baseline?.mode !== 'manual-only' ||
+          draft.selections.some((sel) => sel.technologyId !== null) ? (
+            <CompatibilityPanel
+              compatibility={draft.compatibility}
+              isStale={draft.compatibility.stackRevision !== draft.stackRevision}
+              isChecking={isCheckingCompatibility}
+              onCheckCompatibility={() => {
+                void handleCheckCompatibility()
+              }}
+              onReviewChoices={() => setResolutionOpen(true)}
+            />
+          ) : null}
+
+          {validationMessage ? (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-[10px] border border-red-500/35 bg-red-500/10 px-3.5 py-2.5 text-[13px] text-red-700 dark:text-red-300"
+            >
+              <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+              <span>{validationMessage}</span>
+            </div>
+          ) : null}
+
+          {/* Bottom navigation */}
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
+            <Button type="button" variant="secondary" onClick={goBackToDiscovery}>
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              <span>Back</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                void handleGenerateFeatures()
+              }}
+              disabled={completeTechStackMutation.isPending}
+            >
+              <span>Generate features</span>
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+
+          <TechnologySelectionDialog
+            open={activeSelectorCategory !== null}
+            category={activeSelectorCategory}
+            committedTechId={activeSelectorSelection?.technologyId ?? null}
+            recommendedTechId={activeRecommendedId}
+            customTechnologies={draft.customTechnologies}
+            isFintrackProject={Boolean(isFintrackProject)}
+            isSaving={saveDraftMutation.isPending}
+            onOpenChange={(open) => {
+              if (!open) setActiveSelectorCategoryId(null)
+            }}
+            onApply={handleApplySelection}
+          />
+
+          <AddCategoryDialog
+            open={addCategoryOpen}
+            existingCategories={draft.categories}
+            onOpenChange={setAddCategoryOpen}
+            onSelectCategory={handleAddCategory}
+          />
+
+          <CompatibilityResolutionDialog
+            open={resolutionOpen}
+            selections={draft.selections}
+            customTechnologies={draft.customTechnologies}
+            onOpenChange={setResolutionOpen}
+            onApplyChanges={handleApplyResolutionChanges}
+            onChooseAnotherFramework={() => {
+              const hasFramework = draft.categories.some((c) => c.id === 'framework')
+              if (hasFramework) {
+                setActiveSelectorCategoryId('framework')
+              }
+            }}
+          />
+        </div>
+      ) : null}
+    </PreWorkspaceLayout>
+  )
+}
+
+export function TechStackPage({
+  projectId,
+  projectService = mockProjectService,
+  techStackService = mockTechStackService,
+  planTier = 'free',
+  onExitNavigate,
+  onCompletedGeneration,
+}: TechStackPageProps) {
+  const user = useMockSessionStore((state) => state.user)
+  const ownerId = user?.id ?? 'user_demo'
+  const projectQuery = useProjectQuery(ownerId, projectId, projectService)
+
+  if (projectQuery.isLoading) {
+    return (
+      <PreWorkspaceLayout
+        projectLabel="Loading..."
+        mode="tech-stack"
+        activeStage="tech-stack"
+        completedStages={['idea', 'discovery']}
+        mainClassName="justify-center"
+      >
+        <div className="flex items-center gap-2 text-[14px] text-foreground-secondary">
+          <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
+          <span>Loading tech stack...</span>
+        </div>
+      </PreWorkspaceLayout>
+    )
+  }
+
+  const project = projectQuery.data
+  if (!project) {
+    return (
+      <PreWorkspaceLayout
+        projectLabel="Project not found"
+        mode="handoff"
+        activeStage="tech-stack"
+        completedStages={[]}
+        hideStageIndicator
+        mainClassName="justify-center"
+      >
+        <MissingDraftRecoveryCard projectId={projectId} />
+      </PreWorkspaceLayout>
+    )
+  }
+
+  if (project.lifecycle === 'archived') {
+    return (
+      <PreWorkspaceLayout
+        projectLabel={project.name}
+        mode="handoff"
+        activeStage="tech-stack"
+        completedStages={[]}
+        hideStageIndicator
+        mainClassName="justify-center"
+      >
+        <section className="flex w-full max-w-[480px] flex-col items-center rounded-[12px] border border-border bg-surface px-6 py-8 text-center dark:bg-[#1C1C1C]">
+          <AlertCircle className="size-6 text-foreground-muted" aria-hidden="true" />
+          <h1 className="mt-3 text-[20px] font-medium tracking-[-0.02em] text-foreground">
+            Project is archived
+          </h1>
+          <p className="mt-1.5 text-[14px] text-foreground-secondary">
+            Restore {project.name} from Archived projects before modifying its tech stack.
+          </p>
+          <div className="mt-6">
+            <Link to="/app/archived" className={getButtonClassName({ variant: 'primary' })}>
+              Go to Archived projects
+            </Link>
+          </div>
+        </section>
+      </PreWorkspaceLayout>
+    )
+  }
+
+  if (!project.confirmedDiscovery) {
+    return (
+      <PreWorkspaceLayout
+        projectLabel={project.name}
+        mode="handoff"
+        activeStage="tech-stack"
+        completedStages={['idea']}
+        mainClassName="justify-center"
+      >
+        <section className="flex w-full max-w-[480px] flex-col items-center rounded-[12px] border border-border bg-surface px-6 py-8 text-center dark:bg-[#1C1C1C]">
+          <AlertCircle className="size-6 text-foreground-muted" aria-hidden="true" />
+          <h1 className="mt-3 text-[20px] font-medium tracking-[-0.02em] text-foreground">
+            Discovery confirmation required
+          </h1>
+          <p className="mt-1.5 text-[14px] text-foreground-secondary">
+            Complete and review discovery questions for {project.name} before selecting a tech
+            stack.
+          </p>
+          <div className="mt-6 flex items-center gap-2.5">
+            <Link
+              to="/projects/$projectId/discovery"
+              params={{ projectId: project.id }}
+              className={getButtonClassName({ variant: 'primary' })}
+            >
+              Return to Discovery
+            </Link>
+          </div>
+        </section>
+      </PreWorkspaceLayout>
+    )
+  }
+
+  return (
+    <TechStackWorkspaceSession
+      key={project.id}
+      project={project}
+      confirmedDiscovery={project.confirmedDiscovery}
+      ownerId={ownerId}
+      projectService={projectService}
+      techStackService={techStackService}
+      planTier={planTier}
+      onExitNavigate={onExitNavigate}
+      onCompletedGeneration={onCompletedGeneration}
+    />
+  )
+}

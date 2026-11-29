@@ -1,0 +1,94 @@
+export const PENDING_IDEA_STORAGE_KEY = 'specenter.pending-idea'
+
+export interface PendingIdeaDraft {
+  idea: string
+  savedAt: string
+}
+
+function getStorage(): Storage | null {
+  if (typeof window === 'undefined') {
+    return null
+  }
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Persist a non-empty submitted landing idea for handoff into account onboarding.
+ */
+export function savePendingIdeaDraft(rawIdea: string): PendingIdeaDraft | null {
+  const idea = rawIdea.trim()
+  if (!idea) {
+    return null
+  }
+
+  const draft: PendingIdeaDraft = {
+    idea,
+    savedAt: new Date().toISOString(),
+  }
+
+  const storage = getStorage()
+  if (storage) {
+    try {
+      storage.setItem(PENDING_IDEA_STORAGE_KEY, JSON.stringify(draft))
+    } catch {
+      // Ignore storage quota or private browsing errors cleanly.
+    }
+  }
+
+  return draft
+}
+
+/**
+ * Read a previously saved landing idea draft from session storage, if present.
+ */
+export function readPendingIdeaDraft(): PendingIdeaDraft | null {
+  const storage = getStorage()
+  if (!storage) {
+    return null
+  }
+
+  try {
+    const raw = storage.getItem(PENDING_IDEA_STORAGE_KEY)
+    if (!raw) {
+      return null
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'idea' in parsed &&
+      'savedAt' in parsed &&
+      typeof parsed.idea === 'string' &&
+      typeof parsed.savedAt === 'string' &&
+      parsed.idea.trim().length > 0
+    ) {
+      return {
+        idea: parsed.idea,
+        savedAt: parsed.savedAt,
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Clear the pending landing idea draft once onboarding has consumed it.
+ */
+export function clearPendingIdeaDraft(): void {
+  const storage = getStorage()
+  if (!storage) {
+    return
+  }
+
+  try {
+    storage.removeItem(PENDING_IDEA_STORAGE_KEY)
+  } catch {
+    // Ignore storage removal errors.
+  }
+}
