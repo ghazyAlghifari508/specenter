@@ -1,5 +1,7 @@
 # F03 Handoff to F04
 
+> F25 update: the temporary `route-placeholder.tsx` and every obsolete handoff boundary from F12–F19 were removed. See [`F25-handoff.md`](./F25-handoff.md).
+
 ## 1. Implemented Components & Layout Architecture
 
 - **Application root (`src/routes/__root.tsx`):** Owns HTML document, self-hosted fonts, pre-hydration theme script, and `ThemeProvider`. Does **not** render public navigation or footer.

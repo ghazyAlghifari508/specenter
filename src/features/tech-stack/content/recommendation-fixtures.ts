@@ -527,7 +527,7 @@ export function buildFeatureSeedNodes(options: {
         parentId: null,
         kind: 'project',
         title: options.projectName,
-        subtitle: '4 modules · 12 features',
+        subtitle: '4 modules — 12 features',
       },
       {
         id: 'mod_accounts',
@@ -549,7 +549,7 @@ export function buildFeatureSeedNodes(options: {
         parentId: rootId,
         kind: 'module',
         title: 'Transactions',
-        subtitle: '3 features · 3 subfeatures',
+        subtitle: '3 features — 3 subfeatures',
       },
       {
         id: 'feat_add_tx',
@@ -627,7 +627,7 @@ export function buildFeatureSeedNodes(options: {
         parentId: null,
         kind: 'project',
         title: options.projectName,
-        subtitle: '3 modules · 6 features',
+        subtitle: '3 modules — 6 features',
       },
       { id: 'mod_auth', parentId: rootId, kind: 'module', title: 'Student Access' },
       { id: 'feat_campus_login', parentId: 'mod_auth', kind: 'feature', title: 'Campus sign in' },
@@ -668,7 +668,7 @@ export function buildFeatureSeedNodes(options: {
         parentId: null,
         kind: 'project',
         title: options.projectName,
-        subtitle: '3 modules · 6 features',
+        subtitle: '3 modules — 6 features',
       },
       { id: 'mod_security', parentId: rootId, kind: 'module', title: 'Service Auth' },
       {

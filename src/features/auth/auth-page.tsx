@@ -6,6 +6,7 @@ import {
   type AuthOutcome,
   type AuthProvider,
 } from '@/schemas/auth-onboarding'
+import { resolvePendingIdeaDestination } from '@/lib/pending-idea'
 import { mockAuthService, type AuthService } from '@/services/mock/auth'
 import {
   resolvePostAuthDestination,
@@ -88,11 +89,12 @@ function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: Auth
 
     signInMock(result.user)
     const { onboardingStatus } = useMockSessionStore.getState()
-    const destination = resolvePostAuthDestination(onboardingStatus, safeRedirect)
+    const intended = resolvePendingIdeaDestination(safeRedirect)
+    const destination = resolvePostAuthDestination(onboardingStatus, intended)
     if (destination === '/onboarding' || destination.startsWith('/onboarding?')) {
       void navigate({
         to: '/onboarding',
-        search: safeRedirect ? { redirect: safeRedirect } : {},
+        search: intended ? { redirect: intended } : {},
         replace: true,
       })
       return
@@ -198,11 +200,12 @@ export function AuthPage({
     if (status !== 'authenticated') {
       return
     }
-    const destination = resolvePostAuthDestination(onboardingStatus, safeRedirect)
+    const intended = resolvePendingIdeaDestination(safeRedirect)
+    const destination = resolvePostAuthDestination(onboardingStatus, intended)
     if (destination === '/onboarding' || destination.startsWith('/onboarding?')) {
       void navigate({
         to: '/onboarding',
-        search: safeRedirect ? { redirect: safeRedirect } : {},
+        search: intended ? { redirect: intended } : {},
         replace: true,
       })
       return

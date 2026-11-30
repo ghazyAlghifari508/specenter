@@ -17,7 +17,7 @@ import {
   clearPendingIdeaDraft,
   readPendingIdeaDraft,
   savePendingIdeaDraft,
-} from '@/features/landing/lib/idea-draft'
+} from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { ThemeProvider } from '@/lib/theme'
 import type { AnalyzeIdeaResult, DiscoveryService } from '@/services/discovery'

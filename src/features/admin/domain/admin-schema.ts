@@ -223,6 +223,12 @@ export const AdminAccountEventTypeSchema = z.enum([
   'usage-corrected',
   'revoked',
   'plan-changed',
+  'payment-verified',
+  'activation-recovered',
+  'operation-retried',
+  'usage-reviewed',
+  'plan-configured',
+  'package-configured',
 ])
 export type AdminAccountEventType = z.infer<typeof AdminAccountEventTypeSchema>
 

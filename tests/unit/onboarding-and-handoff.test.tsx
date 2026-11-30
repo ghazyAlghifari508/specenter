@@ -19,7 +19,7 @@ import {
   PENDING_IDEA_STORAGE_KEY,
   readPendingIdeaDraft,
   savePendingIdeaDraft,
-} from '@/features/landing/lib/idea-draft'
+} from '@/lib/pending-idea'
 import { OnboardingPage } from '@/features/onboarding/onboarding-page'
 import {
   PLAN_SELECTION_STORAGE_KEY,
@@ -27,7 +27,7 @@ import {
   saveSelectedPlanDraft,
 } from '@/features/pricing/lib/plan-selection-handoff'
 import { ProjectLibraryPage } from '@/features/projects/project-library-page'
-import { NewProjectHandoffPage } from '@/routes/_user/projects/new'
+import { IdeaComposerPage } from '@/features/discovery/idea-composer-page'
 import { ThemeProvider } from '@/lib/theme'
 import { parseOnboardingStepParam, type OnboardingStep } from '@/schemas/auth-onboarding'
 import { createMockAuthService } from '@/services/mock/auth'
@@ -165,7 +165,7 @@ function createFlowRouter({
   const newProjectRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/projects/new',
-    component: NewProjectHandoffPage,
+    component: IdeaComposerPage,
   })
 
   const routeTree = rootRoute.addChildren([
@@ -480,7 +480,7 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     expect(reloaded.router.state.location.pathname).toBe('/app')
   })
 
-  it('preserves F04 landing idea draft and F05 pricing plan selection cleanly across auth, onboarding, and /app without paid activation or query leakage', async () => {
+  it('preserves F04 landing idea draft and F05 pricing plan selection cleanly across auth, onboarding, and the composer without paid activation or query leakage', async () => {
     savePendingIdeaDraft('Build an automated onboarding and spec planner for indie devs.')
     saveSelectedPlanDraft('pro', 'yearly', 'pricing-cards')
 
@@ -514,24 +514,16 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     })
     await flushMicrotasks()
 
-    expect(app.router.state.location.pathname).toBe('/app')
-    expect(app.container.textContent).toContain('All projects')
-    expect(readPendingIdeaDraft()?.idea).toBe(
-      'Build an automated onboarding and spec planner for indie devs.',
-    )
-    expect(readSelectedPlanDraft()?.planId).toBe('pro')
-
-    // Navigating from Dashboard Create project to /projects/new preserves the Landing idea draft cleanly
-    const createLink = app.container.querySelector('a[href="/projects/new"]') as HTMLAnchorElement
-    await act(async () => {
-      createLink.click()
-    })
-    await flushMicrotasks()
+    // A carried-over landing idea lands directly in the Idea Composer.
     expect(app.router.state.location.pathname).toBe('/projects/new')
     expect(app.container.textContent).toContain('Idea carried over from landing page')
     expect(app.container.textContent).toContain(
       'Build an automated onboarding and spec planner for indie devs.',
     )
+    expect(readPendingIdeaDraft()?.idea).toBe(
+      'Build an automated onboarding and spec planner for indie devs.',
+    )
+    expect(readSelectedPlanDraft()?.planId).toBe('pro')
 
     // Invalid plan storage payload is safely rejected
     window.sessionStorage.setItem(

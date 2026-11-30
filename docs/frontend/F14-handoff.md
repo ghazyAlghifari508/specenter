@@ -1,5 +1,7 @@
 # F14 Frontend Handoff — Main Workspace, PRD Editor, Tiptap Integration, AI Assistant, Diff Review & Version History
 
+> F25 update: the temporary `AcHandoffPage` was removed; `/projects/$projectId/ac` now renders the real Acceptance Criteria workspace. See [`F25-handoff.md`](./F25-handoff.md).
+
 ## Scope Implemented
 
 F14 delivers the shared **Main Workspace** application shell and full **Product Requirements Document (PRD)** workspace at `/projects/$projectId/prd`, consuming F13 `initialPrdHandoff` (or seeding active workspace fixtures cleanly), integrating Tiptap v3 (`3.35.1`) rich-text editing with SSR-safe initialization, dynamic Table of Contents, scoped AI Assistant with proposal-only diff review (`Unified` and `Side-by-side`), immutable Version History with read-only historical preview and restoration, Project Context inspection and upstream drift detection, individual Markdown (`.md`) export, and abortable Acceptance Criteria generation transitioning to `/projects/$projectId/ac`.

@@ -296,8 +296,8 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       )}
                     >
                       {tier.id === 'free'
-                        ? '— monthly AI usage · 1 project'
-                        : '— monthly AI usage · — projects'}
+                        ? '— monthly AI usage, 1 project'
+                        : '— monthly AI usage, — projects'}
                     </p>
                   </div>
 

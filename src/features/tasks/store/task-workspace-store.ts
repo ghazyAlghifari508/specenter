@@ -166,6 +166,10 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     }
     const result = command(current)
     if (!result.changed) {
+      if (result.warning) {
+        set({ pendingWarning: result.warning, errorMessage: null })
+        return false
+      }
       set({ errorMessage: result.error ?? 'No changes were made.' })
       return false
     }
@@ -182,7 +186,7 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
       saveStatus: 'dirty',
       saveError: null,
       errorMessage: null,
-      pendingWarning: result.warning?.kind === 'delete' ? null : (result.warning ?? null),
+      pendingWarning: null,
       lastHistoryLabel: label,
     }))
     return true

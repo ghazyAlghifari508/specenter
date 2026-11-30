@@ -1,89 +1,52 @@
-# F24 — Admin AI Operations, Operation Detail & Failure Investigation, System Health, Incident History, Audit Logs & Shared Administrative Feedback
+# F26 — Comprehensive Browser QA, End-to-End Functional Verification, FigCraft Visual Parity, Responsive & Appearance Verification, Performance Investigation, and Final Frontend Bug Fixes
 
 ## 1. Objective
 
-Implement the remaining operational and administrative-management experiences of Specenter using the latest approved Admin FigCraft designs.
+Perform the final comprehensive frontend quality assurance and remediation of Specenter.
 
-Continue directly from F21, F22, and F23.
+Continue directly from F25 and the implementation completed during F01–F24.
 
-Implement:
+This is the final task of the frontend implementation roadmap.
 
-- AI Operations dashboard.
-- Operation reporting periods.
-- Operation metrics.
-- Operation ID search.
-- Operation type, status, and provider filters.
-- Operation sorting.
-- Cursor pagination.
-- Operation Detail.
-- Sanitized failure investigation.
-- Review usage workflow.
-- Retry operation workflow.
-- Deterministic simulated retry outcomes.
-- Operation and retry-attempt relationships.
-- System Health.
-- Six approved service-health indicators.
-- Manual health-status refresh.
-- Background job summary.
-- Incident History.
-- Incident Detail.
-- CLI synchronization issue navigation.
-- Audit Logs.
-- Administrative action-event integration.
-- Audit search and filtering.
-- Audit Detail.
-- Shared administrative data-management states.
-- Action success, failure, and partial-success feedback.
-- Permission-denied feedback.
-- Responsive sensitive confirmations.
-- Desktop, Tablet, Mobile, Light, and Dark appearances.
+The objective is to deliver a coherent, functional, visually source-faithful frontend prototype across:
 
-This task completes the feature implementation scope of the Admin Application.
+- Public Website.
+- Authentication and Onboarding.
+- User Application.
+- Account and Billing.
+- Admin Application.
 
-F25 will handle full frontend integration.
+This task requires actual browser interaction, visual inspection, reproducible functional testing, root-cause investigation, targeted implementation fixes, regression verification, and accurate completion documentation.
 
-F26 will handle comprehensive browser QA and final fixes.
+Do not perform a report-only audit.
 
-All operational information and mutations in F24 remain frontend-only simulations.
+When a frontend defect is discovered, reproduce it, investigate its cause, implement an appropriate fix, and retest the affected behavior.
 
-Do not connect to actual AI providers, payment providers, databases, infrastructure monitoring services, background workers, or CLI processes.
+Do not declare the application complete merely because TypeScript compilation or the production build succeeds.
 
-Do not implement production audit infrastructure, real incident management, real provider retries, or production administrative APIs.
+All external operations must remain simulated.
 
-## 2. Inspect the existing repository
+Do not begin backend implementation.
 
-Before modifying the application, inspect the actual working directory and completed implementation handoffs.
+---
 
-Required references:
+# Part A — Baseline and Testing Environment
+
+## 2. Inspect the actual repository
+
+Before changing anything, inspect:
 
 ```text
-design/figcraft/admin.figcraft
-design/figcraft/user.figcraft
 design/figcraft/public.figcraft
+design/figcraft/user.figcraft
+design/figcraft/admin.figcraft
 
-docs/frontend/figcraft-manifest.json
-docs/frontend/design-system.md
+docs/frontend/
+docs/frontend/source-coverage.md
+docs/frontend/F25-handoff.md
 
-docs/frontend/F02-handoff.md
-docs/frontend/F09-handoff.md
-docs/frontend/F11-handoff.md
-docs/frontend/F12-handoff.md
-docs/frontend/F13-handoff.md
-docs/frontend/F14-handoff.md
-docs/frontend/F15-handoff.md
-docs/frontend/F16-handoff.md
-docs/frontend/F17-handoff.md
-docs/frontend/F18-handoff.md
-docs/frontend/F19-handoff.md
-docs/frontend/F20-handoff.md
-docs/frontend/F21-handoff.md
-docs/frontend/F22-handoff.md
-docs/frontend/F23-handoff.md
-
-docs/architecture/architecture.md
-docs/architecture/dependency-baseline.md
-docs/architecture/implementation-boundaries.md
-docs/spec/DESIGN.md
+docs/architecture/
+docs/spec/
 
 src/routes/
 src/components/
@@ -96,2572 +59,38 @@ src/styles/
 
 package.json
 pnpm-lock.yaml
+Existing Vite configuration
+Existing TanStack Start configuration
+Existing Vitest configuration
+Existing Playwright configuration
+Existing test fixtures
 ```
 
-Resolve actual paths where they differ from these suggestions.
+Read all relevant F01–F24 implementation handoffs.
+
+Resolve actual paths where they differ from these examples.
 
 Identify:
 
-- Existing administrative route hierarchy.
-- F21 Admin Shell.
-- Administrative access boundary.
-- Administrative mock repository.
-- Admin Overview metric definitions.
-- Needs Attention navigation contracts.
-- Shared numbered-pagination primitive.
-- Shared cursor-pagination primitive.
-- Shared current-page bulk selection.
-- Existing AI operation contracts from F11–F16.
-- Existing AI proposal and artifact-revision contracts.
-- Existing CLI handoff and synchronization concepts from F16–F17.
-- F19 usage classification and consumption policy.
-- F20 payment and fulfillment states.
-- F22 administrative usage correction.
-- F22 administrative action-event contract.
-- F22 Account History projections.
-- F23 reconciliation and catalog action events.
+- Actual route inventory.
+- Existing completed features.
 - Existing deterministic mock scenarios.
-- Existing persistence and query-cache conventions.
-- Existing feedback, dialog, table, tooltip, and skeleton components.
-- Existing Appearance mechanism.
+- Existing browser-test infrastructure.
+- Source coverage from F25.
+- Known visual deviations.
+- Remaining browser-dependent verification cases.
+- Genuine unresolved integration defects.
+- Intentionally deferred production functionality.
 
-Do not recreate previous administrative features.
+Inspect the working-directory status.
 
-Do not introduce another canonical administrative repository.
+Preserve unrelated user changes.
 
-Preserve unrelated working-directory changes and original FigCraft archives.
+Do not reset or discard existing repository modifications.
 
-If an essential prerequisite is missing, implement only the smallest compatible extension required by F24.
+## 3. Establish a baseline
 
-## 3. Authoritative FigCraft references
-
-Primary archive:
-
-```text
-design/figcraft/admin.figcraft
-```
-
-### AI Operations
-
-Page ID: 49191.
-
-```text
-05 · AI Operations
-```
-
-| Frame | Light ID | Dark ID | Dimensions |
-|---|---:|---:|---|
-| Operations List | 48554 | 50427 | 1440 × 900 |
-| Operation Detail & Failure Investigation | 48662 | 50535 | 1440 × 900 |
-| AI Operations Mobile | 49133 | 50604 | 390 × 844 |
-
-### System Health & Audit Logs
-
-Page ID: 49192.
-
-```text
-06 · System Health & Audit Logs
-```
-
-| Frame | Light ID | Dark ID | Dimensions |
-|---|---:|---:|---|
-| Services & Incident History | 48731 | 50616 | 1440 × 900 |
-| Audit Logs List | 48825 | 50710 | 1440 × 900 |
-| System Health Mobile | 49145 | 50809 | 390 × 844 |
-| Audit Logs Mobile | 49160 | 50824 | 390 × 844 |
-
-### Data Management & Feedback
-
-Page ID: 49193.
-
-```text
-07 · Data Management & Feedback
-```
-
-| Frame | Light ID | Dark ID | Dimensions |
-|---|---:|---:|---|
-| Data Management Components | 48925 | 50836 | 1040 × 383 |
-| Administrative Feedback States | 48959 | 50870 | 1080 × 185 |
-| Sensitive Confirmation Mobile | 49172 | 50885 | 390 × 844 |
-
-### Shared design-system references
-
-```text
-47382 — Admin Dashboard Components (P18)
-
-47385 — Admin Topbar
-47389 — Overview Metric Group
-47407 — Admin Sidebar
-47443 — Admin Account Dropdown
-47451 — Numbered Pagination
-47458 — Cursor Pagination
-47466 — Bulk Selection Bar
-```
-
-### Related previous references
-
-```text
-47686 — Overview Needs Attention
-47691 — Failed Generations
-47694 — CLI Sync Failures
-
-48268 — Correct Monthly Usage
-47946 — User Detail
-48375 — Transaction Detail & Reconciliation
-48530 — Plan Configuration Review
-50901 — Extra Usage Packages
-```
-
-Inspect actual visible characters, layer hierarchy, component instances, layout properties, typography, borders, semantic colors, and responsive dimensions.
-
-All ten inspected Light and Dark frame pairs have matching visible copy.
-
-Use actual theme-specific styling rather than assuming the Dark appearance is a simple color inversion.
-
-If a newer owner-approved archive exists, locate its equivalent references and document relevant differences.
-
-Do not implement interaction-reference sheets as independent application routes.
-
-## 4. Source interpretation and scope
-
-Preserve the approved administrative navigation.
-
-```text
-Overview
-
-Management
-  Users
-  Subscriptions
-  Transactions
-  Plans & Pricing
-
-Operations
-  AI Operations
-  System Health
-  Audit Logs
-```
-
-Preserve the Plans & Pricing navigation naming established in F23.
-
-The remaining FigCraft pages do not establish additional top-level administrative destinations.
-
-Do not create:
-
-- Provider Management.
-- API Keys.
-- Infrastructure Management.
-- Database Explorer.
-- Worker Management.
-- Model Leaderboard.
-- Token Analytics.
-- Terminal.
-- File Manager.
-- General Admin Settings.
-- Roles and Permissions.
-- Data Management as a new sidebar destination.
-
-Data Management & Feedback is a reusable component and interaction-reference page.
-
-It is not an independent administrative product module.
-
-Resolve the following runtime gaps conservatively:
-
-- Operation metrics must derive from coherent synthetic data.
-- Operation retries must preserve original operation history.
-- Usage correction must reuse F22 rather than introducing another accounting system.
-- Health timestamps must reflect actual simulated snapshots.
-- Incident Detail requires a minimal adaptation because the source provides View without a complete detail artboard.
-- Audit Detail requires a minimal adaptation for the same reason.
-- Sessions revoked is a historical event example, not approval to implement a new session-revocation feature.
-- Cursor pagination must use actual result sizes rather than reproducing representative counts.
-- Missing loading layouts should reuse established skeleton primitives.
-
-Apply the existing ZERO DOTS requirement.
-
-Do not introduce decorative status dots, ellipsis-only menus, or animated three-dot loading indicators.
-
-Preserve functional punctuation and legitimate graph, selection, and data indicators.
-
-## 5. Technology constraints
-
-Continue using the existing installed stack:
-
-- TanStack Start.
-- TanStack Router.
-- React and TypeScript.
-- Tailwind CSS v4.
-- Base UI.
-- Lucide React.
-- TanStack Query.
-- Zod.
-- Existing Geist Variable and Geist Mono fonts.
-- Existing Appearance mechanism.
-- Existing Vitest, Oxlint, and Oxfmt tooling.
-
-Consult Context7 for relevant installed-version APIs involving routing, validated search parameters, query mutations, cursor pagination, dialogs, menus, and accessible feedback.
-
-Verify applicable APIs against installed package definitions.
-
-Use official documentation if Context7 is unavailable.
-
-Do not unnecessarily upgrade dependencies.
-
-Do not install a monitoring SDK, job scheduler, analytics library, charting library, log-management system, or payment SDK solely for F24.
-
-Keep existing dormant backend dependencies outside frontend operational bundles.
-
----
-
-# Part A — Administrative Boundary and Data Contracts
-
-## 6. Route architecture
-
-Replace the remaining temporary F21 operational routes with actual functionality.
-
-Illustrative destinations:
-
-```text
-/admin/ai-operations
-/admin/ai-operations/$operationId
-
-/admin/system-health
-/admin/system-health/incidents/$incidentId
-
-/admin/audit-logs
-/admin/audit-logs/$eventId
-```
-
-The incident and audit detail destinations may use accessible dialogs instead of dedicated routes if that is more consistent with existing components.
-
-These paths are illustrative, not FigCraft-defined URLs.
-
-Follow actual repository conventions.
-
-Keep the correct parent sidebar item active for detail views.
-
-Reuse the F21 Admin Shell and route-level administrative access boundary.
-
-Do not create separate operational authentication.
-
-All administrative reads and mutations must resolve the current configured administrative mock identity.
-
-Reuse the actual F22 sensitive-action capability policy.
-
-Do not derive permissions from ordinary profile fields, URL parameters, or selected record values.
-
-Client-side checks are prototype interaction boundaries, not production authorization.
-
-## 7. Canonical operational repository
-
-Extend the existing F21–F23 administrative repository with compatible synthetic operational records.
-
-Maintain coherent relationships between:
-
-```text
-Synthetic users
-    ├── Subscription and usage records
-    ├── Transaction and fulfillment records
-    └── AI operation records
-
-AI operation records
-    ├── Original operation identity
-    ├── Retry attempts
-    ├── Sanitized failure information
-    └── Usage review references
-
-System health snapshots
-    ├── Service statuses
-    ├── Background jobs
-    └── Incidents
-
-Administrative action events
-    ├── Actor
-    ├── Target
-    ├── Outcome
-    └── Sanitized change summary
-```
-
-Do not duplicate the same operation or incident into independently mutable records for Overview, list, and detail pages.
-
-Use stable identifiers.
-
-Do not use mutable display labels as foreign keys.
-
-Keep operational fixture records synthetic.
-
-Do not collect actual user prompts, private project content, production provider responses, real system logs, or external service credentials.
-
-Reuse compatible earlier domain contracts without exposing private ordinary-user data through the administrative repository.
-
-## 8. Deterministic fixture clock
-
-Reuse F21's established fixture reference time.
-
-The source contains illustrative November 29, 2026 timestamps.
-
-Do not make Last 24 hours unexpectedly empty because old fixture timestamps are compared with the actual current date.
-
-Use explicit deterministic period boundaries.
-
-Preserve historical timestamps rather than rewriting them on every render or application reload.
-
-For simulated status refreshes and retries, use the existing controlled operation clock or an equivalent documented fixture-time mechanism.
-
-Distinguish:
-
-- Operation creation time.
-- Operation completion time.
-- Incident start time.
-- Incident update time.
-- Health snapshot check time.
-- Administrative action time.
-
-Do not present these different timestamps as interchangeable.
-
----
-
-# Part B — AI Operations List
-
-## 9. Desktop composition
-
-Use:
-
-```text
-48554 — Operations List / Light
-50427 — Dark counterpart
-
-48595 — Main Content
-48596 — Header
-48599 — Last 24 hours
-48600 — Operation Metrics
-48613 — Toolbar
-48625 — Data Table
-48654 — Cursor Pagination
-```
-
-Reference dimensions:
-
-- Sidebar: 240px.
-- Topbar: 52px.
-- Main inner content: 1144px.
-- Metric group: 1144 × 78px.
-- Toolbar: 1144 × 34px.
-- Representative data table: 1144 × 227px.
-
-Approved composition:
-
-```text
-AI Operations                       Last 24 hours
-
-[Operations] [Completed] [Failed] [Average duration]
-
-Search operation ID...
-Type | Status | Provider | Newest first
-
-Operation ID | Operation | Provider | Duration | Status | Action
-
-Showing 25 records
-Rows per page: 25
-Previous | Next
-```
-
-Preserve the source's compact metric cards and table hierarchy.
-
-Do not add a generic AI analytics dashboard.
-
-Do not introduce usage cost charts, token graphs, provider rankings, or model performance benchmarks.
-
-## 10. Reporting period
-
-Approved default:
-
-"Last 24 hours"
-
-The source does not define a complete selection menu.
-
-Implement a small useful reporting-period inventory using existing application conventions.
-
-Recommended prototype choices:
-
-- Last 24 hours.
-- Last 7 days.
-- Last 30 days.
-
-Additional periods are runtime recommendations.
-
-Use explicit fixture-time boundaries.
-
-The selected period must scope both the operation metrics and the applicable list dataset.
-
-Search, type, status, and provider filters may narrow the table without silently changing the meaning of the period-level metrics.
-
-Document this distinction.
-
-Do not calculate period-level metrics from only the currently visible page.
-
-Reset or reconcile cursor state when the reporting period changes.
-
-## 11. Operation metrics
-
-Approved source example:
-
-| Metric | Example value |
-|---|---:|
-| Operations | 1,284 |
-| Completed | 1,259 |
-| Failed | 25 |
-| Average duration | 23s |
-
-These are illustrative statistics.
-
-Use derived synthetic operation records where practical.
-
-If the repository intentionally uses representative detail records with an explicitly larger aggregate fixture, preserve that distinction and document the aggregate scope.
-
-Do not imply that the three displayed records constitute all 1,284 operations.
-
-### Operations
-
-Count applicable operation attempts within the selected reporting period.
-
-Define whether retry attempts count as separate executions.
-
-The recommended policy is to count each actual execution attempt once.
-
-Do not count ordinary manual editing or simple artifact viewing as AI operations.
-
-### Completed
-
-Count operations with actual completed execution status.
-
-Do not count a completed status-check request as a completed generation.
-
-### Failed
-
-Count operations with actual failed execution status.
-
-Do not infer failure solely from usage-review status.
-
-### Average duration
-
-Calculate the mean from applicable operations with valid measured simulated durations.
-
-Prefer terminal operations with meaningful duration data.
-
-Exclude missing, negative, or invalid durations.
-
-Do not substitute zero duration for unavailable duration.
-
-Document the calculation denominator.
-
-If no valid duration exists, display an appropriate unavailable value.
-
-Do not hardcode 23s into the metric card.
-
-## 12. Operation types
-
-Reuse the actual F11–F16 AI operation inventory.
-
-Applicable categories may include:
-
-- Discovery generation.
-- Technology recommendation.
-- Feature generation.
-- Generate PRD.
-- Generate acceptance criteria.
-- Generate tasks.
-- AI revision.
-
-Use actual implemented operation classifications.
-
-Do not invent operations merely to populate filters.
-
-Do not count:
-
-- Manual canvas edits.
-- Manual artifact edits.
-- Version History viewing.
-- Markdown export.
-- Clipboard operations.
-- Manual Kanban updates.
-
-These are not AI generation operations.
-
-Keep administrative retries separate from ordinary new user requests.
-
-## 13. Operation domain model
-
-Extend existing compatible operation types.
-
-Illustrative direction:
-
-```ts
-type AdminAIOperation = {
-  id: string
-  accountId: string
-  type: string
-
-  providerLabel: string
-  status: OperationStatus
-
-  createdAt: string
-  completedAt?: string
-  durationMs?: number
-
-  errorCategory?: SanitizedErrorCategory
-  usageAccounting: UsageAccountingStatus
-
-  relatedProjectId?: string
-  relatedArtifactId?: string
-
-  retryOfOperationId?: string
-
-  revision: string
-  simulated: true
-}
-```
-
-Adapt to the actual existing contracts.
-
-Do not introduce a conflicting AI execution model.
-
-Do not store complete prompts or model responses in the administrative read model.
-
-The source's visible provider label is:
-
-"Configured provider"
-
-Use this neutral label when specific provider information has not been explicitly established.
-
-Do not fabricate actual provider, model, endpoint, token cost, or infrastructure details.
-
-## 14. Search and filters
-
-Approved toolbar:
-
-```text
-Search operation ID...
-
-Type
-Status
-Provider
-Newest first
-```
-
-Search actual stable operation IDs.
-
-Use case-insensitive matching where appropriate.
-
-Preserve actual filter combinations.
-
-Type filter uses supported operation categories.
-
-Status filter uses actual compatible operation states.
-
-Provider filter uses actual available synthetic provider categories.
-
-Do not manufacture multiple providers to make a dropdown look populated.
-
-Do not expose 9Router API keys, routing configuration, or model credentials.
-
-Sort by actual relevant operation timestamps.
-
-Newest first is the source default.
-
-Use stable tie-breakers.
-
-Reset cursor navigation when search, filters, sort, or period changes.
-
-Distinguish no matching records from failed retrieval.
-
-## 15. Operations table
-
-Approved columns:
-
-```text
-Operation ID
-Operation
-Provider
-Duration
-Status
-Action
-```
-
-Source examples:
-
-| ID | Operation | Provider | Duration | Status |
-|---|---|---|---|---|
-| OP-1042 | Generate PRD | Configured provider | 24s | Completed |
-| OP-1043 | Generate tasks | Configured provider | 60s | Failed |
-| OP-1044 | AI revision | Configured provider | 12s | Completed |
-
-Use actual canonical synthetic records.
-
-The Action column contains Details.
-
-Details opens the actual selected operation.
-
-Do not add direct destructive actions to each row.
-
-Do not introduce bulk retry or bulk usage correction.
-
-Display duration through a consistent formatting utility.
-
-Do not interpret a source example of 60s as an approved production timeout limit.
-
-## 16. Cursor pagination
-
-Use:
-
-```text
-48654 — Operation List Cursor Pagination
-47458 — Reusable Cursor Pagination
-```
-
-Approved source presentation:
-
-```text
-Showing 25 records
-Rows per page: 25
-
-Previous
-Next
-```
-
-Reuse the actual F21 cursor-pagination contract.
-
-Requirements:
-
-- Actual returned record count.
-- Actual page size.
-- Actual previous cursor availability.
-- Actual next cursor availability.
-- Stable ordering.
-- Valid cursor reset after scope changes.
-- Appropriate loading and disabled states.
-
-Do not use numbered pagination when the total count is unknown.
-
-Do not fabricate page numbers or totals.
-
-Do not hardcode Showing 25 records when fewer records were returned.
-
-Use opaque synthetic cursors from the mock service.
-
-Handle invalid or obsolete cursors through a safe restart or documented recovery policy.
-
----
-
-# Part C — Operation Detail & Failure Investigation
-
-## 17. Detail composition
-
-Use:
-
-```text
-48662 — Operation Detail & Failure Investigation
-50535 — Dark counterpart
-
-48703 — Main Content
-48704 — Back to AI Operations
-48705 — Header
-48706 — Operation Title
-48709 — Review usage
-48711 — Retry operation
-48712 — Detail
-```
-
-Reference information region: 1144 × 204px.
-
-Approved example:
-
-```text
-← Back to AI Operations
-
-OP-1043 — Generate tasks
-
-Review usage                 Retry operation
-
-Operation ID
-Associated user
-Operation status
-Duration
-Error category
-Usage accounting
-```
-
-Use the actual selected operation.
-
-Do not hardcode OP-1043.
-
-Missing or invalid operation IDs must not fall back to another operation.
-
-Back to AI Operations restores the previous valid reporting period, filters, sorting, and pagination context where possible.
-
-## 18. Detail fields
-
-Approved failure example:
-
-```text
-Operation ID: OP-1043
-Associated user: usr_1042
-Operation status: Failed
-Duration: 60s
-Error category: Provider timeout (sanitized)
-Usage accounting: Requires review
-```
-
-Resolve the actual synthetic associated account.
-
-Use the same account identity established in F22.
-
-Provide navigation to User Detail where the account reference is valid.
-
-Do not fabricate a linked account when association is missing.
-
-For completed operations, omit failure-specific fields or show an honest not-applicable value.
-
-Do not display Requires review for every operation.
-
-## 19. Sanitized error categories
-
-The source explicitly provides:
-
-"Provider timeout (sanitized)"
-
-Use actual existing sanitized operation classifications where available.
-
-A limited prototype category inventory may include:
-
-- Provider timeout.
-- Provider unavailable.
-- Invalid generated result.
-- Operation cancelled.
-- Local persistence failure.
-- Unknown failure.
-
-These additional categories are implementation recommendations.
-
-Do not fabricate actual provider error codes.
-
-Do not expose:
-
-- Raw stack traces.
-- API keys.
-- Authentication headers.
-- Private prompts.
-- Model response transcripts.
-- Environment variables.
-- Local filesystem paths.
-- Database connection strings.
-- Payment credentials.
-- Internal provider configuration.
-
-Construct administrative error summaries from validated structured fields.
-
-Do not render arbitrary raw exception strings as operational details.
-
-This is a failure-investigation summary, not a production log viewer.
-
----
-
-# Part D — Review Usage
-
-## 20. Reuse F22 usage correction
-
-The source provides the Review usage action.
-
-Connect it to the existing F22 monthly usage correction workflow.
-
-Do not create another independently writable usage-adjustment service.
-
-The review must resolve:
-
-- Original operation identity.
-- Associated synthetic account.
-- Applicable subscription.
-- Applicable usage period.
-- Current usage-accounting status.
-- Existing related correction events.
-
-Use actual F19 monthly and extra usage records.
-
-Do not infer a correction amount from operation duration.
-
-Do not assume a failed generation always consumed usage.
-
-Do not assume every failed generation should receive a complete usage restoration.
-
-The production AI accounting policy remains unresolved.
-
-## 21. Usage-review eligibility
-
-Review usage is meaningful when the existing operation has applicable accounting uncertainty or a supported administrative review state.
-
-Distinguish:
-
-- No applicable usage accounting.
-- Usage recorded.
-- Requires review.
-- Correction or review completed.
-
-Use the actual existing domain vocabulary.
-
-Do not automatically classify every successful or failed operation as requiring correction.
-
-If an applicable monthly allowance record cannot be resolved, explain the limitation.
-
-Do not fabricate a current subscription or usage amount.
-
-If the operation belongs to a previous usage period, do not silently apply its correction to the current allowance period.
-
-Use the existing period-validation policy.
-
-## 22. Review workflow
-
-Recommended minimal flow:
-
-```text
-Operation Detail
-
-Review usage
-    ↓
-Resolve associated account and relevant usage
-    ↓
-Review current accounting information
-    ↓
-Open existing F22 correction form when justified
-    ↓
-Review correction
-    ↓
-Explicit confirmation
-    ↓
-Commit correction and action event
-```
-
-Preserve the actual F22 review and confirmation behavior.
-
-Prefill Related operation with the valid original operation ID.
-
-Do not allow it to reference an unrelated account's operation.
-
-Do not automatically apply a suggested correction when Review usage is clicked.
-
-Do not require a correction when review determines no adjustment is necessary.
-
-If an accounting review may be completed without changing the balance, use a small explicit review outcome with a meaningful reason.
-
-This is a runtime adaptation because the source does not define a complete review dialog.
-
-## 23. Correction outcome integration
-
-After a successful applicable correction:
-
-- Update the canonical synthetic monthly usage record.
-- Preserve purchased extra usage.
-- Preserve the monthly reset date.
-- Preserve the original operation's execution status.
-- Update the relevant usage-review state.
-- Record the existing F22-compatible correction event.
-- Connect the event to the original operation.
-- Refresh relevant User Detail and Subscription Detail projections.
-- Refresh applicable Audit Logs.
-
-A failed operation remains a failed operation after its accounting is corrected.
-
-Do not change Failed to Completed simply because a usage discrepancy was resolved.
-
-Do not count usage correction as financial revenue or a refund.
-
-Do not automatically execute another generation.
-
----
-
-# Part E — Retry Operation
-
-## 24. Retry eligibility
-
-The source provides:
-
-"Retry operation"
-
-Expose the action only for applicable recoverable synthetic operations.
-
-Resolve actual operation type, state, target context, and administrative capability.
-
-Do not enable ordinary retries for:
-
-- Already completed operations.
-- Operations with an active retry.
-- Missing or invalid associated records.
-- Unsupported operation types.
-- Obsolete artifact context.
-- Nonrecoverable failures.
-
-Do not treat every failure as safe to retry.
-
-The retry policy must remain explicit and deterministic.
-
-## 25. Retry confirmation
-
-The source does not define a complete confirmation dialog.
-
-Use the existing compact administrative dialog.
-
-Recommended composition:
-
-```text
-Retry operation?
-
-Operation: OP-1043
-Type: Generate tasks
-Associated user: usr_1042
-
-This creates a simulated retry attempt.
-The original operation record will be preserved.
-
-Reason: [required input]
-
-Cancel                 Retry operation
-```
-
-Use actual selected values.
-
-Do not prefill fictional reasons.
-
-Do not create a new execution attempt merely by opening the dialog.
-
-Do not promise that retrying is free, paid, or automatically refunded.
-
-The production operation-rate and retry-accounting policies are not finalized.
-
-## 26. Retry-attempt identity
-
-A retry is a new execution attempt associated with an existing operation.
-
-Preserve the original operation identity and historical failure.
-
-Conceptual representation:
-
-```text
-Original operation
-OP-1043
-Generate tasks
-Failed
-
-Retry attempt
-OP-DEMO-RETRY-001
-retryOfOperationId: OP-1043
-Generate tasks
-Completed / Failed / Pending
-```
-
-Use actual generated stable synthetic IDs.
-
-Do not overwrite OP-1043 as though it never failed.
-
-Do not create an unlimited chain of automatic retries.
-
-Record explicit parent relationships.
-
-Use the same compatible operation vocabulary.
-
-## 27. Deterministic retry execution
-
-Implement the simulated retry through the existing mock operation service.
-
-Support controlled outcomes:
-
-- Retry accepted and pending.
-- Retry completed.
-- Retry failed.
-- Retry unavailable.
-- Retry rejected because context changed.
-- Duplicate retry request.
-
-Do not contact an actual AI provider.
-
-Do not call 9Router.
-
-Do not launch Codex, Claude Code, or another CLI process.
-
-Do not send actual user artifact contents to any external service.
-
-A simulated retry may produce a synthetic operation outcome and summary.
-
-It must not generate fictional real provider telemetry.
-
-Do not use random success rates.
-
-## 28. Artifact integrity
-
-Administrative operation retry must not automatically overwrite the ordinary user's committed:
-
-- Discovery answers.
-- Technology stack.
-- Feature Canvas.
-- PRD.
-- Acceptance Criteria.
-- Tasks.
-- Dependency graph.
-- Kanban state.
-- Existing version history.
-
-F11–F17 establish explicit generation, proposal, revision, and artifact-ownership contracts.
-
-Preserve those contracts.
-
-For a dedicated isolated synthetic user scenario, a successfully retried generation may produce a new mock result or proposal only where the existing operation interface supports it.
-
-Applying that result must continue to follow the applicable user-workspace validation and revision policy.
-
-Do not bypass approval or replace newer manual edits.
-
-Do not introduce administrator editing of private artifacts.
-
-## 29. Retry accounting
-
-Reuse the F19 usage classification boundary.
-
-Do not invent production retry consumption rates.
-
-Do not automatically deduct an arbitrary amount because a retry was requested.
-
-Do not automatically restore previously used allowance.
-
-Do not reuse the original operation's usage identity in a way that creates a duplicate deduction.
-
-If the deterministic synthetic retry scenario explicitly includes configured demo usage, validate it using the existing monthly-first allocation and operation-identity policy.
-
-Otherwise, preserve the applicable unresolved accounting state.
-
-Keep execution outcome and usage-accounting outcome independent.
-
-## 30. Retry feedback and duplicate protection
-
-Associate retries with:
-
-- Original operation ID.
-- Current administrative actor.
-- Target account ID.
-- Expected operation revision.
-- Retry request ID.
-- Actual retry attempt ID.
-- Relevant artifact-context revision, where applicable.
-
-Prevent duplicate active retry attempts.
-
-Do not rely solely on disabled UI controls.
-
-On successful acceptance:
-
-- Record the actual new retry identity.
-- Preserve original failure history.
-- Update applicable operational projections.
-- Record the administrative retry action.
-
-Distinguish Retry requested from Retry completed.
-
-Do not display generation success when only a retry was accepted.
-
-On failure:
-
-- Preserve original operation information.
-- Preserve existing artifact and usage data.
-- Preserve recoverable confirmation context.
-- Restore appropriate retry availability.
-
----
-
-# Part F — System Health
-
-## 31. Source composition
-
-Use:
-
-```text
-48731 — Services & Incident History / Light
-50616 — Dark counterpart
-
-48772 — Main Content
-48773 — Header
-48775 — System Health
-48776 — Last checked
-48778 — Refresh status
-48779 — Services
-48798 — Background Jobs
-48803 — Incident history
-48804 — Incident Data Table
-```
-
-Reference dimensions:
-
-- Header: 1144 × 47px.
-- Service list: 1144 × 248px.
-- Individual service row: approximately 41px.
-- Background Jobs summary: 1144 × 47px.
-- Incident History table: 1144 × 141px.
-
-Approved composition:
-
-```text
-System Health
-
-Last checked: Nov 29, 2026, 01:15
-
-Refresh status
-
-Application API           Operational
-Database                  Operational
-Background workers        Operational
-AI provider               Degraded
-Payment integration       Operational
-CLI synchronization       Operational
-
-Background jobs
-Queued: 4     Running: 2     Failed: 5
-
-Incident history
-
-Service | Incident | Started | Status | Action
-
-Cursor pagination
-```
-
-Preserve the compact service list.
-
-Do not convert the page into an infrastructure observability dashboard.
-
-## 32. Approved service inventory
-
-Implement exactly these six service categories:
-
-| Service | Source example |
-|---|---|
-| Application API | Operational |
-| Database | Operational |
-| Background workers | Operational |
-| AI provider | Degraded |
-| Payment integration | Operational |
-| CLI synchronization | Operational |
-
-These are synthetic example statuses.
-
-Do not imply that those services are actually deployed or monitored.
-
-Do not add:
-
-- VPS CPU utilization.
-- Memory usage.
-- Disk capacity.
-- Network traffic.
-- PostgreSQL query analytics.
-- Redis health.
-- Model latency benchmarks.
-- Payment-provider uptime.
-- Real-time server logs.
-
-The prototype has no actual infrastructure telemetry.
-
-## 33. Health snapshot contract
-
-Illustrative direction:
-
-```ts
-type ServiceHealthStatus =
-  | 'operational'
-  | 'degraded'
-  | 'unavailable'
-  | 'unknown'
-
-type ServiceHealthRecord = {
-  serviceId: ServiceId
-  displayName: string
-  status: ServiceHealthStatus
-  checkedAt: string | null
-}
-
-type AdminHealthSnapshot = {
-  services: ServiceHealthRecord[]
-  checkedAt: string | null
-  revision: string
-  simulated: true
-}
-```
-
-Adapt to existing repository conventions.
-
-Operational and Degraded are the source-backed visible examples.
-
-Unavailable and Unknown are minimal recovery-oriented runtime states.
-
-Do not confuse health retrieval failure with a confirmed service outage.
-
-Unknown does not mean Operational.
-
-Display actual available status text.
-
-Do not use decorative status dots.
-
-## 34. Last checked
-
-Use the actual latest successfully retrieved synthetic health snapshot timestamp.
-
-Do not update Last checked merely because the page opened.
-
-Do not update it when a refresh request failed.
-
-Do not represent the timestamp as a real external infrastructure check.
-
-Use the existing fixture clock and locale-formatting conventions.
-
-The source's example Last checked and incident start timestamps should remain independent.
-
-Do not force an older snapshot to imply knowledge of an incident that had not yet occurred at that snapshot's reference time.
-
-Use coherent fixture chronology.
-
-## 35. Refresh status
-
-Approved action:
-
-"Refresh status"
-
-Connect this action to the actual synthetic health retrieval operation.
-
-Requirements:
-
-- Resolve the current administrative identity.
-- Prevent duplicate concurrent refreshes.
-- Display a meaningful pending state.
-- Resolve the deterministic mock snapshot.
-- Update actual available health records.
-- Update Last checked only after successful retrieval.
-- Preserve previous valid data on failure.
-- Ignore obsolete responses.
-
-A successful refresh request does not mean every service is operational.
-
-Do not force all statuses to Operational.
-
-Do not implement real HTTP health checks against arbitrary user-provided endpoints.
-
-Do not start polling a database, VPS, AI provider, Midtrans, or CLI process.
-
-The source does not establish automatic refresh intervals.
-
-Do not introduce persistent polling.
-
-## 36. Health unavailable and stale data
-
-Distinguish:
-
-- Initial loading.
-- Successful current snapshot.
-- Last known snapshot.
-- Refresh failure.
-- No available snapshot.
-- Individual service unknown.
-
-If refresh fails after a previous successful result, preserve the last known values and display concise recovery feedback.
-
-Do not claim those values are current.
-
-Use actual last-check information.
-
-If there has never been a successful snapshot, do not fabricate operational statuses.
-
-Try again must invoke the actual mock retrieval operation.
-
----
-
-# Part G — Background Jobs and Incident History
-
-## 37. Background job summary
-
-Use node 48798.
-
-Approved copy:
-
-```text
-Background jobs
-
-Queued: 4
-Running: 2
-Failed: 5
-```
-
-Use coherent synthetic job records or an explicitly documented aggregate fixture.
-
-Keep job state separate from AI operation state.
-
-Not every background job is an AI generation.
-
-Do not infer background worker health solely from a nonzero failed-job count.
-
-Do not add worker start, stop, restart, purge, or terminal controls.
-
-Do not instantiate pg-boss, Trigger.dev, or another job-processing service.
-
-Do not start real background tasks.
-
-If job data is unavailable, display an honest unavailable summary.
-
-## 38. Incident History
-
-Use:
-
-```text
-48804 — Incident History Data Table
-48805 — Header
-48811 — Incident Row
-48817 — Cursor Pagination
-```
-
-Approved columns:
-
-```text
-Service
-Incident
-Started
-Status
-Action
-```
-
-Source example:
-
-```text
-AI provider
-Elevated generation failures
-Nov 29, 10:12
-Investigating
-View
-```
-
-Use actual synthetic incident records.
-
-Preserve stable incident IDs and associated service IDs.
-
-Do not fabricate an actual incident affecting Specenter.
-
-Use Investigating for applicable synthetic records.
-
-Additional states such as Resolved may be supported where the existing fixture data establishes them.
-
-Do not infer a production incident lifecycle from one example.
-
-Reuse cursor pagination.
-
-The source does not show a full incident-search toolbar.
-
-Do not introduce a complex incident filter system merely to populate more controls.
-
-## 39. Incident domain and detail
-
-The source includes View but does not establish a complete Incident Detail artboard.
-
-Use a minimal compact dialog or detail page consistent with F22/F23 information layouts.
-
-Display applicable:
-
-- Incident ID.
-- Associated service.
-- Incident title.
-- Current synthetic status.
-- Start time.
-- Last update time, where available.
-- Sanitized incident summary.
-- Related synthetic operation or issue references, where available.
-- Resolution time, only when actually resolved.
-
-Do not fabricate an engineering root-cause analysis.
-
-Do not claim a provider admitted an outage.
-
-Do not expose raw production logs.
-
-Do not add incident declaration, severity escalation, assignment, resolution, restart, or remediation workflows unless already owner-approved.
-
-View is a read-only investigation action in this task.
-
-## 40. CLI synchronization issue navigation
-
-F21 Needs Attention includes:
-
-"CLI sync failures"
-
-Consume its actual validated drill-down intent.
-
-Navigate to the System Health page with the relevant synthetic CLI issue context.
-
-The default CLI synchronization service may be Operational while historical or unresolved synchronization issues still exist.
-
-Do not assume those concepts are contradictory.
-
-A service can currently be operational while an individual previous synchronization attempt requires attention.
-
-Use actual corresponding issue or incident records.
-
-If no applicable issue exists, display a truthful filtered-empty state.
-
-Do not create fake CLI failures simply to satisfy navigation.
-
-Do not execute CLI commands.
-
-Do not implement a production agent synchronization service.
-
-Preserve the F16/F17 frontend-only implementation boundary.
-
----
-
-# Part H — Audit Logs
-
-## 41. Canonical administrative events
-
-Reuse the shared administrative action-event contract introduced in F22 and extended in F23.
-
-Do not create a second independently writable audit-log dataset.
-
-The Audit Logs page is a read model of actual synthetic administrative events and clearly identified historical seed records.
-
-Applicable event categories include:
-
-```text
-Account restrictions
-- Account suspended
-- Account banned
-- Account access restored
-
-Subscription management
-- Subscription granted
-- Subscription changed
-- Subscription extended
-- Subscription revoked
-
-Usage management
-- Monthly usage corrected
-- Usage review completed
-
-Transaction management
-- Payment status verified
-- Activation retried
-
-Catalog management
-- Plan created
-- Plan updated
-- Plan published
-- Plan archived
-- Extra usage package created
-- Extra usage package updated
-- Extra usage package archived
-
-Operational management
-- Operation retry requested
-- Other supported simulated administrative outcomes
-```
-
-Use actual repository action identifiers.
-
-Do not invent successful events for functionality that does not exist.
-
-Do not introduce account or session-revocation controls solely because the source displays a historical Sessions revoked event.
-
-## 42. Audit event contract
-
-Extend the existing compatible event type only where necessary.
-
-Illustrative projection:
-
-```ts
-type AdminAuditEvent = {
-  id: string
-
-  actorAccountId: string
-  actorDisplayName: string
-
-  action: string
-
-  targetType: string
-  targetId: string
-  targetDisplayLabel: string
-
-  occurredAt: string
-  result: AdminActionResult
-
-  reason?: string
-  operationId?: string
-
-  before?: SanitizedChangeSummary
-  after?: SanitizedChangeSummary
-
-  simulated: true
-}
-```
-
-Adapt to the existing event representation.
-
-Preserve stable event identity.
-
-Do not mutate historical before/after values when the target's current state changes.
-
-Do not rewrite historical actor identity when the administrator later edits their display profile, if the event already stores a snapshot.
-
-Use explicit action-specific structured projections.
-
-Do not append entire account objects, provider responses, or private project contents.
-
-## 43. Audit Logs layout
-
-Use:
-
-```text
-48825 — Audit List / Light
-50710 — Dark counterpart
-
-48866 — Main Content
-48867 — Audit Logs
-48868 — Toolbar
-48880 — Data Table
-48916 — Cursor Pagination
-```
-
-Reference dimensions:
-
-- Main content width: 1144px.
-- Toolbar: 1144 × 34px.
-- Search and filter group: approximately 533px wide.
-- Representative table: 1144 × 270px.
-
-Approved toolbar:
-
-```text
-Search action or target...
-
-Action
-Administrator
-Date
-Newest first
-```
-
-Approved columns:
-
-```text
-Action
-Target
-Performed by
-Date
-Result
-Detail
-```
-
-Preserve the compact administrative table.
-
-Do not add generic audit analytics cards.
-
-Do not create a production security-monitoring console.
-
-## 44. Audit search and filters
-
-Search actual action labels and supported target identifiers.
-
-Do not search hidden secrets or arbitrary raw diagnostic content.
-
-Action filter uses actual supported event categories.
-
-Administrator filter uses actual synthetic actor identities.
-
-Do not derive identity from mutable display-name text alone.
-
-Date filter uses actual event timestamps and the existing deterministic fixture clock.
-
-Use existing date-control conventions.
-
-Sort by actual event occurrence time.
-
-Newest first is the source default.
-
-Use a stable secondary event identifier.
-
-Reset cursor state when relevant filters or sort order changes.
-
-Preserve valid list context when opening a detail.
-
-## 45. Audit table content
-
-Source examples:
-
-| Action | Target | Performed by | Result |
-|---|---|---|---|
-| Account banned | User #1042 | Alex Morgan | Success |
-| Subscription extended | User #1028 | Alex Morgan | Success |
-| Plan updated | Pro | Alex Morgan | Success |
-| Sessions revoked | User #1031 | Alex Morgan | Success |
-
-These are representative historical fixtures.
-
-Use coherent actual synthetic records.
-
-Do not duplicate historical seed records when a page opens or reloads.
-
-Do not fabricate completed events for newly initiated operations.
-
-The Detail column contains View.
-
-View opens the actual selected event.
-
-Do not add Edit or Delete actions to Audit Logs.
-
-## 46. Audit Detail
-
-The source provides View without a dedicated complete detail frame.
-
-Implement a minimal source-consistent read-only dialog or detail view.
-
-Recommended information structure:
-
-```text
-Audit details
-
-Event ID
-Action
-Target
-Performed by
-Date
-Result
-Reason
-
-Change details
-Before
-After
-
-Related record
-```
-
-Display only actual available event fields.
-
-For state-changing events, render meaningful before/after differences.
-
-For read-only verification events, show actual verification outcome rather than a fictional configuration diff.
-
-For failed or denied actions, show sanitized applicable outcome information.
-
-Do not invent missing reasons.
-
-Do not fabricate historical snapshots.
-
-Use an honest unavailable value when a historical field was never recorded.
-
-Provide valid related-entity navigation where the target still exists.
-
-A historical event may remain visible even when its target is no longer available.
-
-Do not delete the event merely because its target cannot be opened.
-
-## 47. Event results and integrity
-
-Preserve the actual operation outcome.
-
-Distinguish applicable:
-
-- Success.
-- Failed.
-- Partial success.
-- Permission denied.
-
-The source Audit List shows Success examples, while the shared feedback sheet establishes other outcome categories.
-
-Do not classify every attempted action as successfully completed.
-
-Where failed and denied attempts are recorded, distinguish them from committed state-change events.
-
-For partial bulk actions, use actual per-target outcomes or the existing structured aggregate-event representation.
-
-Do not hide unresolved targets.
-
-Do not count duplicate event append attempts as separate completed mutations.
-
-The event repository should expose append-oriented behavior through ordinary UI operations.
-
-Do not claim browser persistence is tamper-proof or legally compliant production auditing.
-
-## 48. F22 Account History integration
-
-Account History and Audit Logs must use the same underlying administrative event identities.
-
-Example:
-
-```text
-Administrator corrects Jamie Wilson's monthly usage
-
-Canonical event:
-EV-DEMO-001
-
-User Detail > Account history:
-EV-DEMO-001
-
-Admin > Audit Logs:
-EV-DEMO-001
-```
-
-Do not generate two separate independent events describing the same mutation merely because the event appears on two pages.
-
-Account History is an account-scoped administrative projection.
-
-Audit Logs is the applicable platform-wide synthetic administrative projection.
-
-Use stable affected-account references.
-
-Do not use names or email strings as the sole relationship.
-
-## 49. Audit scope and privacy
-
-Audit Logs must not expose:
-
-- Real OAuth tokens.
-- Passwords.
-- Session secrets.
-- API credentials.
-- Full payment details.
-- Raw environment variables.
-- Database credentials.
-- Private user prompts.
-- Complete project contents.
-- Raw model responses.
-- Unsanitized stack traces.
-
-Use explicit allowed event fields and structured projections.
-
-Do not implement arbitrary raw-object JSON inspection.
-
-Do not add unrestricted log export or an administrator-editable audit trail.
-
-Production audit retention, tamper resistance, compliance, authorization, and access logging remain outside this frontend phase.
-
----
-
-# Part I — Shared Data Management Components
-
-## 50. Source coverage
-
-Use:
-
-```text
-48925 — Data Management Components
-50836 — Dark counterpart
-
-48927 — Numbered Pagination
-48934 — Cursor Pagination
-48942 — Bulk Selection Bar
-
-48949 — States
-48950 — Empty Database
-48953 — Filtered Empty State
-48956 — Request Failure
-```
-
-Reuse the actual F21 shared components.
-
-Do not rebuild independent pagination or selection components for F24.
-
-Complete missing shared behavior only where necessary.
-
-## 51. Numbered pagination
-
-Verify coherent existing usage in:
-
-- Users.
-- Subscriptions.
-- Transactions.
-
-Preserve actual totals, visible ranges, page sizes, and page boundaries.
-
-Do not introduce a competing numbered-pagination style.
-
-Do not use the platform user count for unrelated record collections.
-
-## 52. Cursor pagination
-
-Complete shared use in:
-
-- AI Operations.
-- Incident History.
-- Audit Logs.
-
-The same primitive must consume actual returned record counts and cursor availability.
-
-Do not fabricate total pages.
-
-Handle filter changes, invalid cursors, loading, and boundary conditions.
-
-Do not force numbered pagination on cursor-based datasets.
-
-## 53. Bulk selection
-
-Preserve the F22 current-page selection policy.
-
-Approved source:
-
-```text
-5 selected (current page)
-
-Bulk actions
-Clear
-```
-
-Do not broaden selection to hidden records or all platform data.
-
-Do not introduce bulk actions in AI Operations, System Health, or Audit Logs where the source does not establish them.
-
-Do not add bulk deletion.
-
-## 54. Empty, filtered-empty, loading, and failure states
-
-Source examples:
-
-```text
-Empty Database
-No users yet.
-
-Filtered Empty State
-No matching users. Clear filters
-
-Request Failure
-Couldn't load users. Try again
-```
-
-Adapt the resource-specific copy minimally.
-
-For example:
-
-- No operations yet.
-- No matching operations.
-- Couldn't load operations.
-- No incidents recorded.
-- No matching audit events.
-- Couldn't load audit logs.
-
-Distinguish:
-
-- Actual empty dataset.
-- No matching filtered records.
-- Initial loading.
-- Retrieval failure.
-- Background refresh.
-
-Clear filters and Try again must perform actual actions.
-
-Do not display fake zero counts after failed retrieval.
-
-Use existing source-aligned skeleton primitives for loading.
-
-The Data Management source names Loading but does not provide a complete dedicated skeleton composition.
-
-Do not create another global loading system.
-
----
-
-# Part J — Administrative Feedback
-
-## 55. Feedback references
-
-Use:
-
-```text
-48959 — Administrative Feedback States
-50870 — Dark counterpart
-
-48962 — Action Completed
-48965 — Action Failed
-48968 — Partial Success
-48971 — Permission Denied
-```
-
-Reuse the feedback architecture established in F22 and F23.
-
-Complete missing behavior without introducing another toast provider.
-
-Approved examples:
-
-```text
-Account access restored
-
-The change was recorded in Audit Logs.
-```
-
-```text
-Couldn't update subscription
-
-No changes were made. Try again.
-```
-
-```text
-4 of 5 accounts updated
-
-Review the account that couldn't be updated.
-```
-
-```text
-Permission required
-
-Your account lacks permission for this action.
-```
-
-## 56. Successful actions
-
-Show success only after the corresponding local operation has actually committed.
-
-Use the Audit Logs supporting sentence only when an actual recoverable event exists.
-
-Do not report a successful retry when only a retry request was accepted.
-
-Do not report successful usage correction if the balance did not change as intended.
-
-Use temporary non-obstructive feedback.
-
-Do not introduce permanent success notifications that cover administrative controls.
-
-## 57. Failed actions
-
-Preserve previous valid committed state where the operation guarantees it.
-
-Preserve recoverable form and confirmation context.
-
-Use accurate action-specific feedback.
-
-Do not claim No changes were made after a partially committed operation.
-
-Do not hide persistence failures.
-
-Restore retry availability only where retry is actually valid.
-
-## 58. Partial success
-
-Reuse the existing F22 per-target bulk-action outcome policy.
-
-Display actual successful and unresolved counts.
-
-Allow review of unresolved records.
-
-Do not retry already successful records blindly.
-
-Do not represent partial success as complete success.
-
-Do not add unrelated bulk operations to F24 solely to demonstrate this feedback state.
-
-## 59. Permission denied
-
-Use actual administrative capability rejection.
-
-Do not mutate the target entity after denial.
-
-Do not treat permission denial as a network failure.
-
-Do not provide a retry path that bypasses the capability policy.
-
-Do not expose internal authorization implementation details unnecessarily.
-
----
-
-# Part K — Sensitive Confirmation
-
-## 60. Mobile confirmation reference
-
-Use:
-
-```text
-49172 — Sensitive Confirmation / Mobile
-50885 — Dark counterpart
-
-49179 — Ban Dialog
-49180 — Ban account?
-49181 — Restriction Explanation
-49182 — Typed Confirmation
-49183 — Actions
-```
-
-Approved example:
-
-```text
-Ban account?
-
-Jamie Wilson will lose access to Specenter
-until the restriction is removed.
-
-Type BAN to confirm.
-
-Cancel                 Ban account
-```
-
-The source displays an already entered BAN value.
-
-A fresh confirmation must remain empty.
-
-Reuse the existing F22 sensitive-action confirmation component.
-
-Do not remove the required reason field or typed-confirmation policy merely because the representative Mobile artboard abbreviates the form.
-
-## 61. Shared confirmation behavior
-
-Ensure existing sensitive operations retain their applicable safeguards.
-
-Examples:
-
-- Ban account.
-- Revoke subscription.
-- Retry activation.
-- Plan archive.
-- Package archive.
-- Usage correction.
-- Applicable operation retry.
-
-Use the appropriate existing confirmation requirements for each action.
-
-Do not force every low-risk read or filter operation to use a destructive confirmation.
-
-Do not introduce intrusive confirmation for ordinary AI usage, navigation, or manual editing.
-
-Preserve:
-
-- Actual target identity.
-- Accurate impact description.
-- Required reason where applicable.
-- Required confirmation phrase where applicable.
-- Explicit final action.
-- Cancel.
-- Pending-operation protection.
-
-Do not prepopulate destructive confirmation phrases.
-
-Do not allow keyboard submission to bypass validation.
-
----
-
-# Part L — Integration Across Administrative Features
-
-## 62. Overview integration
-
-Consume F21 Needs Attention contracts.
-
-### Failed generations
-
-Use actual operational records and the documented unresolved-attention policy.
-
-Keep historical failed-attempt counts distinct from unresolved issue counts.
-
-A successfully completed retry does not erase the original failed operation.
-
-It may resolve the original attention item according to the documented retry relationship.
-
-Do not count every historic resolved failure forever as a current unresolved problem.
-
-### CLI sync failures
-
-Use actual applicable unresolved synthetic synchronization records.
-
-Do not derive the count solely from the current CLI service-health label.
-
-### Other Overview metrics
-
-Do not change confirmed revenue because an AI operation was retried.
-
-Do not create a paid subscriber because usage was reviewed.
-
-Do not modify account access status when a service health snapshot is refreshed.
-
-Preserve existing F21 reporting definitions.
-
-## 63. F22 integration
-
-Ensure:
-
-- Operation-associated user links resolve the correct User Detail.
-- Review usage resolves the same canonical usage record.
-- Related operation references remain valid.
-- Usage correction preserves account identity and period constraints.
-- Account History receives actual administrative events.
-- Subscription details reflect applicable committed corrections.
-
-Do not create competing usage balances.
-
-Do not modify unrelated ordinary user accounts.
-
-## 64. F23 integration
-
-Audit Logs must consume actual F23 events for:
-
-- Payment verification.
-- Activation retry.
-- Plan configuration creation.
-- Plan changes.
-- Plan publication.
-- Plan archive.
-- Extra usage package management.
-
-Preserve immutable transaction amounts and original purchase snapshots.
-
-Do not reinterpret payment verification as a new financial transaction.
-
-Do not overwrite existing fulfillment markers.
-
-## 65. Persistence and stale-result protection
-
-Use the existing canonical synthetic persistence boundary.
-
-Associate applicable asynchronous operations with:
-
-- Current administrative identity.
-- Actual target identity.
-- Expected revision.
-- Operation identity.
-- Applicable usage period.
-- Current selected report scope.
-- Relevant retry or review context.
-
-Prevent:
-
-- Duplicate retry attempts.
-- Duplicate corrections.
-- Duplicate audit events.
-- Cross-account updates.
-- Stale status overwrites.
-- Older reporting-period results replacing newer results.
-- Obsolete callbacks after logout.
-- Mutations after applicable administrative permission is lost.
-
-Use coherent local commits and documented recoverable boundaries.
-
-Do not claim production atomicity or distributed exactly-once processing.
-
----
-
-# Part M — Responsive Design and Appearance
-
-## 66. Desktop
-
-Preserve the approved 240px expanded sidebar, 52px topbar, compact content padding, and source-supported 1144px inner content layout.
-
-For AI Operations:
-
-- Four metrics appear in one row at the reference Desktop width.
-- Preserve the actual search/filter toolbar.
-- Preserve all six table columns.
-
-For System Health:
-
-- Preserve six compact service rows.
-- Preserve background job summary.
-- Preserve incident history below the service information.
-
-For Audit Logs:
-
-- Preserve compact toolbar and six-column table.
-- Preserve cursor pagination.
-
-Do not introduce excessive whitespace or oversized dashboard cards.
-
-## 67. AI Operations Mobile
-
-Use:
-
-```text
-49133 — AI Operations Mobile
-50604 — Dark counterpart
-```
-
-Reference viewport: 390 × 844px.
-
-Approved representative rows:
-
-```text
-OP-1042 — Generate PRD
-24s — Completed
-
-OP-1043 — Generate tasks
-60s — Failed
-```
-
-Use compact stacked rows.
-
-Preserve actual operation navigation.
-
-The source Mobile frame omits some Desktop controls.
-
-Retain access to:
-
-- Reporting period.
-- Operation metrics.
-- Search.
-- Type, status, and provider filters.
-- Sorting.
-- Cursor pagination.
-- Operation Detail.
-- Usage review.
-- Retry confirmation.
-
-Do not create a second Mobile operation dataset.
-
-## 68. System Health Mobile
-
-Use:
-
-```text
-49145 — System Health Mobile
-50809 — Dark counterpart
-```
-
-Approved representative rows:
-
-```text
-Application API
-Operational
-
-AI provider
-Degraded
-
-CLI synchronization
-Operational
-```
-
-Preserve all six service categories in the actual implementation.
-
-Retain access to:
-
-- Last checked.
-- Refresh status.
-- Background jobs.
-- Incident History.
-- Incident Detail.
-- Applicable cursor pagination.
-
-Use natural vertical scrolling.
-
-Do not remove Database, Background workers, or Payment integration merely because the representative frame shows only three services.
-
-## 69. Audit Logs Mobile
-
-Use:
-
-```text
-49160 — Audit Logs Mobile
-50824 — Dark counterpart
-```
-
-Approved representative rows:
-
-```text
-Account banned — User #1042
-Alex Morgan — Success
-
-Subscription extended — User #1028
-Alex Morgan — Success
-```
-
-Use compact stacked event rows.
-
-Preserve actual action, target, actor, timestamp, result, and detail navigation.
-
-Retain search, filtering, sorting, and cursor pagination through compact responsive controls.
-
-Do not squeeze the full Desktop table into unreadable Mobile typography.
-
-## 70. Tablet and responsive detail adaptation
-
-The F24 source does not contain dedicated complete Tablet layouts.
-
-Reuse the responsive navigation and table conventions from F21–F23.
-
-Use fluid widths.
-
-Stack detail fields and header actions when required.
-
-Keep all required administrative actions accessible.
-
-Adapt dialogs to available viewport width.
-
-Ensure long identifiers, operation labels, error categories, and audit summaries wrap safely.
-
-Do not allow the entire document to overflow horizontally.
-
-## 71. Light and Dark
-
-Inspect all ten Dark counterparts.
-
-Reuse the global Appearance mechanism.
-
-Apply actual source-supported styling to:
-
-- Metric cards.
-- Operation filters and tables.
-- Operation Detail.
-- Sanitized failure information.
-- Usage review.
-- Retry confirmation.
-- Service health list.
-- Background job summary.
-- Incident History.
-- Audit Logs.
-- Audit Detail.
-- Shared pagination.
-- Bulk selection.
-- Loading and empty states.
-- Error feedback.
-- Sensitive confirmations.
-
-Appearance switching must preserve:
-
-- Current route.
-- Selected reporting period.
-- Filters and sort.
-- Cursor navigation state.
-- Selected operation.
-- Selected incident.
-- Selected audit event.
-- Open confirmation.
-- Required reason input.
-- Pending asynchronous operation.
-
-Do not restart a retry or refresh merely because appearance changed.
-
----
-
-# Part N — Engineering and Visual Quality
-
-## 72. Suggested source organization
-
-Adapt to actual repository conventions.
-
-```text
-src/
-├── features/
-│   └── admin/
-│       ├── access/
-│       │   └── Existing administrative access boundary
-│       ├── shared/
-│       │   ├── Existing data table
-│       │   ├── Existing numbered pagination
-│       │   ├── Existing cursor pagination
-│       │   ├── Existing bulk selection
-│       │   ├── admin-data-state.tsx
-│       │   ├── admin-action-feedback.tsx
-│       │   └── sensitive-action-dialog.tsx
-│       ├── ai-operations/
-│       │   ├── ai-operations-page.tsx
-│       │   ├── operation-metrics.tsx
-│       │   ├── operation-toolbar.tsx
-│       │   ├── operations-table.tsx
-│       │   ├── operation-detail.tsx
-│       │   ├── review-operation-usage.tsx
-│       │   ├── retry-operation-dialog.tsx
-│       │   └── operation-retry-policy.ts
-│       ├── system-health/
-│       │   ├── system-health-page.tsx
-│       │   ├── service-health-list.tsx
-│       │   ├── background-job-summary.tsx
-│       │   ├── incident-history.tsx
-│       │   └── incident-detail.tsx
-│       ├── audit-logs/
-│       │   ├── audit-logs-page.tsx
-│       │   ├── audit-toolbar.tsx
-│       │   ├── audit-table.tsx
-│       │   └── audit-detail.tsx
-│       └── domain/
-│           ├── Existing administrative event contracts
-│           ├── operation-selectors.ts
-│           ├── health-selectors.ts
-│           └── audit-selectors.ts
-│
-├── services/
-│   └── mock/
-│       └── Existing administrative repository
-│
-└── routes/
-    └── Existing Admin route hierarchy
-```
-
-These filenames are illustrative.
-
-Do not create unnecessary empty directories.
-
-Do not recreate F22 usage correction under another filename.
-
-Do not create another independent audit persistence store.
-
-Keep operation aggregation, retry validation, health snapshots, and event filtering independent from visual components.
-
-## 73. Performance
-
-Operational pages must remain lightweight.
-
-Do not eagerly import:
-
-- AI provider SDKs.
-- Payment SDKs.
-- PostgreSQL drivers.
-- pg-boss workers.
-- CLI execution libraries.
-- Tiptap.
-- React Flow.
-- ELK.
-- Dagre.
-- ZIP compression libraries.
-
-Use existing route-level code splitting.
-
-Use narrow query keys and targeted invalidation.
-
-Do not deserialize all private project contents to calculate operation metrics.
-
-Do not recreate large synthetic datasets on every render.
-
-Do not start persistent polling or real background jobs.
-
-Use existing deterministic mock services.
-
-## 74. Accessibility
-
-Implement:
-
-- Accessible reporting-period selection.
-- Associated search labels.
-- Semantic filters.
-- Semantic metric information.
-- Semantic tables.
-- Readable operation and health statuses.
-- Accessible cursor controls.
-- Keyboard-accessible detail navigation.
-- Accessible Retry operation and Review usage actions.
-- Meaningful loading announcements.
-- Dialog focus trapping and restoration.
-- Associated reason and confirmation fields.
-- Visible focus indicators.
-- Reduced-motion support.
-
-Do not communicate operational status exclusively through color.
-
-Do not introduce unlabeled icon-only sensitive actions.
-
-## 75. Anti-slop requirements
-
-Do not introduce:
-
-- Generic AI analytics dashboard.
-- Provider leaderboards.
-- Fake AI benchmarks.
-- Fake token accounting.
-- Invented provider costs.
-- Unapproved usage charts.
-- Fake server telemetry.
-- Live terminal interfaces.
-- CPU and memory gauges.
-- Fake infrastructure logs.
-- Decorative system diagrams inside management pages.
-- Automatic retry loops.
-- Unapproved model configuration.
-- Arbitrary endpoint monitoring.
-- Worker restart controls.
-- Database management controls.
-- Raw credential displays.
-- Fake real-time incident notifications.
-- Editable audit history.
-- Decorative status dots.
-- Three-dot action menus.
-- Animated three-dot loaders.
-- Oversized cards.
-- Random gradients.
-- Duplicate topbars.
-- Unapproved sidebar destinations.
-
-Preserve the restrained Specenter administrative identity.
-
-Do not redesign the product.
-
----
-
-# Part O — Required Implementation Sequence
-
-## 76. Execution order
-
-Complete F24 in the following sequence.
-
-### Step 1 — Source and prerequisite inspection
-
-Inspect all twenty F24 frames and relevant F21–F23 contracts.
-
-Resolve actual operation, usage, event, and fixture-time representations.
-
-### Step 2 — Operational domain integration
-
-Extend the canonical synthetic administrative repository.
-
-Establish coherent operation identities, retry relationships, service health snapshots, incidents, and audit projections.
-
-### Step 3 — AI Operations List
-
-Implement reporting periods, operation metrics, search, filters, sorting, and cursor pagination.
-
-Replace the temporary F21 AI Operations route.
-
-### Step 4 — Operation Detail
-
-Implement actual selected-operation information, sanitized failure details, and associated-account navigation.
-
-### Step 5 — Review usage
-
-Connect the existing F22 correction workflow and usage-review outcomes.
-
-Preserve usage-period and revision validation.
-
-### Step 6 — Retry operation
-
-Implement explicit confirmation, deterministic simulated retry attempts, original-history preservation, and duplicate protection.
-
-Do not execute external AI or CLI operations.
-
-### Step 7 — System Health
-
-Implement six service categories, manual mock refresh, Last checked, and background job summary.
-
-Replace the temporary F21 System Health route.
-
-### Step 8 — Incident History
-
-Implement canonical incident records, cursor pagination, minimal read-only detail, and CLI issue navigation.
-
-### Step 9 — Audit Logs
-
-Connect actual F22/F23 administrative events and F24 operational events.
-
-Implement search, filters, sorting, cursor pagination, and read-only detail.
-
-Replace the temporary F21 Audit Logs route.
-
-### Step 10 — Shared administrative feedback
-
-Complete applicable loading, empty, filtered-empty, error, partial-success, permission-denied, and sensitive-confirmation states.
-
-Reuse existing shared components.
-
-### Step 11 — Responsive and appearance variants
-
-Complete Desktop, Tablet, Mobile, Light, and Dark behavior.
-
-### Step 12 — Verification and handoff
-
-Run existing quality checks.
-
-Add meaningful deterministic tests.
-
-Document source coverage, runtime adaptations, actual limitations, and F25 integration requirements.
-
-Do not start F25 automatically.
-
----
-
-# Part P — Verification
-
-## 77. Required quality checks
-
-Run the existing repository commands:
+Run the existing applicable commands before substantive remediation:
 
 ```bash
 pnpm typecheck
@@ -2671,416 +100,3247 @@ pnpm test
 pnpm build
 ```
 
-Use `pnpm check` where appropriate.
+Record actual initial results.
 
-Fix genuine failures introduced by F24.
+Use the actual repository scripts.
 
-Do not weaken compiler settings, validation, formatting rules, lint rules, or existing tests.
+If the repository provides a combined `pnpm check` command, inspect what it runs rather than assuming it includes every required check.
 
-Do not install another testing framework unnecessarily.
+Record pre-existing failures separately from failures introduced during F26.
 
-## 78. AI Operations tests
+Do not fix failures by weakening compiler settings, lint rules, validation, or test assertions.
+
+## 4. Start the actual application
+
+Use the established native Node.js and pnpm frontend development workflow.
+
+Inspect package scripts to determine the correct command.
+
+Start the application using the existing development configuration.
+
+Do not assume a port without checking the actual running application.
+
+The frontend must be usable without:
+
+- Docker.
+- PostgreSQL.
+- Production Google OAuth credentials.
+- Production GitHub OAuth credentials.
+- 9Router API credentials.
+- Midtrans credentials.
+- External background workers.
+- Actual CLI agents.
+
+Keep external integrations dormant.
+
+If application startup fails, investigate and fix genuine frontend startup defects before proceeding.
+
+Do not introduce a new project initialization process.
+
+## 5. Actual browser requirement
+
+Use the available browser automation environment.
+
+Prefer the repository's existing Playwright setup.
+
+Use an available browser-control or browser-development tool where appropriate.
+
+The agent must actually:
+
+- Navigate to pages.
+- Interact with controls.
+- Fill fields.
+- Open menus.
+- Open and close dialogs.
+- Change viewport dimensions.
+- Switch appearance.
+- Inspect rendered content.
+- Capture screenshots.
+- Inspect browser console output.
+- Inspect failed requests.
+- Observe loading and recovery states.
+- Verify persistence after reload.
+- Verify clipboard and download behavior where supported.
+
+Do not simulate browser testing by reading component source files.
+
+Do not fabricate screenshots, console results, test outcomes, or browser interactions.
+
+If browser tooling is unavailable, resolve the genuine environment limitation where practical using the existing supported Playwright tooling.
+
+Do not disable browser security protections to make tests pass.
+
+If the environment cannot run a particular browser test, mark it Blocked or Not verified and explain why.
+
+Do not report that test as passing.
+
+## 6. Browser and viewport matrix
+
+Primary browser:
+
+```text
+Chromium
+```
+
+Additional compatibility browsers, where available:
+
+```text
+Firefox
+WebKit
+```
+
+Use the source-aligned viewport matrix.
+
+| Device | Width | Height |
+|---|---:|---:|
+| Desktop reference | 1440 | 900 |
+| Compact Desktop | 1280 | 800 |
+| Wide Desktop | 1920 | 1080 |
+| Tablet reference | 768 | 1024 |
+| Tablet landscape | 1024 | 768 |
+| Mobile reference | 390 | 844 |
+| Small Mobile | 320 | 568 |
+| Wide Mobile | 430 | 932 |
+
+The 1440, 768, and 390 widths correspond to the main approved source references.
+
+The other sizes are additional robustness checks.
+
+Do not require every combination to have a separately designed FigCraft frame.
+
+Test relevant source-specific viewport dimensions where they differ.
+
+For long public pages, use a normal viewport and full-page screenshots or sectional comparisons.
+
+Do not force the browser viewport height to equal an entire long design artboard.
+
+Verify both Light and Dark.
+
+Also verify System appearance using controlled browser color-scheme preferences.
+
+---
+
+# Part B — FigCraft Visual Verification
+
+## 7. Authoritative source archives
+
+Use the actual original FigCraft files.
+
+Reference Git blob identities:
+
+```text
+public.figcraft
+19b27d1babb94316fd3360040502277370e8e310
+
+user.figcraft
+081bffb2adfddf16ea4c1ff0c1108d83f6d7c2fe
+
+admin.figcraft
+50141c34d02db1e7ad94abbe4d436c5b706dc4a3
+```
+
+If newer owner-approved archives are present, use the newer approved source.
+
+Do not overwrite newer archives with these reference versions.
+
+Inspect actual `document.json` data.
+
+Use the existing F02 source manifest and F25 source-coverage matrix.
+
+Do not rely exclusively on earlier prompt descriptions.
+
+## 8. Complete source inventory
+
+### Public Website
+
+| Page | Page ID | Frame count |
+|---|---:|---:|
+| Global Navigation | 23223 | 20 |
+| Landing | 764 | 8 |
+| Pricing | 763 | 10 |
+| Help Center | 14529 | 8 |
+| Help Article | 15384 | 12 |
+| Changelog | 17467 | 14 |
+| Contact | 18356 | 18 |
+| Authentication | 23932 | 28 |
+| Onboarding | 24711 | 30 |
+| Legal | 20426 | 28 |
+| 404 Page | 22047 | 10 |
+
+Total: 186 frames.
+
+### User Application
+
+| Page | Page ID | Frame count |
+|---|---:|---:|
+| Dashboard | 26863 | 28 |
+| Idea & Discovery | 28681 | 64 |
+| Tech Stack | 30858 | 56 |
+| Feature Canvas | 32930 | 40 |
+| PRD Editor | 37616 | 40 |
+| Acceptance Criteria | 39056 | 28 |
+| Task Workspace | 43089 | 28 |
+| Implement & Export | 44903 | 28 |
+| Account Settings | 45531 | 30 |
+| Plan & Billing | 46460 | 48 |
+
+Total: 390 frames.
+
+### Admin Application
+
+| Page | Page ID | Frame count |
+|---|---:|---:|
+| Admin Overview | 47473 | 14 |
+| Users Management | 49188 | 14 |
+| Subscriptions | 49189 | 8 |
+| Transactions & Plans | 49190 | 14 |
+| AI Operations | 49191 | 6 |
+| System Health & Audit Logs | 49192 | 8 |
+| Data Management & Feedback | 49193 | 6 |
+
+Total: 70 frames.
+
+Combined inventory:
+
+```text
+646 product top-level frames
+
+323 Light frames
+323 Dark frames
+
+28 product source pages
+
+48 additional top-level Design System sections
+```
+
+Every frame must be accounted for in the final coverage inventory.
+
+However, do not interpret all frames as independent application routes.
+
+A frame may represent a page, dialog, responsive variant, component, loading state, recovery state, motion annotation, illustration, or design note.
+
+Map each frame to its actual runtime responsibility.
+
+## 9. Reference rendering strategy
+
+Obtain actual FigCraft frame renders through the available approved design tooling where supported.
+
+Use original frame exports, an existing repository rendering utility, or an available compatible FigCraft renderer.
+
+Preserve the original archives.
+
+Do not modify FigCraft references to make the implementation appear correct.
+
+Do not generate replacement reference images and present them as the original designs.
+
+An archive thumbnail is not sufficient evidence for all contained artboards.
+
+If a frame cannot be rendered directly:
+
+- Inspect its original node hierarchy.
+- Inspect dimensions, transforms, layout properties, typography, colors, borders, vector data, and visible text.
+- Compare those properties against the actual browser-rendered implementation.
+- Record the comparison as structural rather than full image-based verification.
+- Mark exact visual parity as unverified for that frame.
+
+Do not claim pixel-perfect comparison when no actual reference image was available.
+
+## 10. Visual comparison procedure
+
+For each applicable representative page or interaction:
+
+1. Resolve the source frame ID.
+2. Resolve the actual application route.
+3. Prepare the corresponding synthetic scenario.
+4. Set the correct viewport.
+5. Set the correct appearance.
+6. Wait for relevant fonts, data, and layout to settle.
+7. Capture the current browser rendering.
+8. Compare it with the actual source reference.
+9. Inspect meaningful discrepancies.
+10. Implement a targeted fix.
+11. Capture the corrected result.
+12. Verify related responsive and Dark counterparts.
+
+Use consistent data, viewport, browser scale, and font conditions.
+
+Do not compare an empty application state with a populated source frame and classify every resulting difference as a layout defect.
+
+Distinguish legitimate dynamic-content variation from incorrect implementation.
+
+Do not use an arbitrary global pixel-difference threshold as a substitute for visual inspection.
+
+For applicable stable rendered references, screenshot regression testing may support the comparison.
+
+Do not automatically approve newly generated snapshots merely because they represent the current implementation.
+
+## 11. Visual inspection criteria
+
+Inspect:
+
+- Typography family, size, weight, line height, and hierarchy.
+- Correct font loading.
+- Page background.
+- Surface colors.
+- Text contrast.
+- Accent treatment.
+- Sidebar dimensions.
+- Header and topbar height.
+- Content widths.
+- Horizontal padding.
+- Vertical spacing.
+- Grid alignment.
+- Table density.
+- Input and button dimensions.
+- Border colors and radius.
+- Dialog sizing.
+- Shadows where source-supported.
+- Icon consistency.
+- Original artwork.
+- Sticky positioning.
+- Overflow.
+- Content wrapping.
+- Responsive behavior.
+- Light and Dark equivalents.
+- Interaction states.
+
+Use actual design values.
+
+Do not force all components to share identical styling when the approved source establishes intentional differences.
+
+Do not redesign the application.
+
+---
+
+# Part C — Public Website Browser QA
+
+## 12. Global Navigation
+
+Source references include:
+
+```text
+23224 — Desktop Navbar / Default
+23248 — Product Dropdown
+23343 — Resources Dropdown
+23398 — Active States
+23445 — Tablet Navigation
+23500 — Mobile Navbar / Closed
+23514 — Mobile Navbar / Open
+23544 — Mobile Product Expanded
+23635 — Mobile Resources Expanded
+23692 — Reusable Navigation Components
+```
 
 Verify:
 
-- Operations List uses canonical synthetic records.
-- Reporting periods use deterministic boundaries.
-- Metrics use the actual documented population.
-- Metrics are not derived solely from the visible table page.
-- Completed and Failed counts follow actual statuses.
-- Average duration handles valid and unavailable durations correctly.
-- Search matches actual operation identities.
-- Type, status, and provider filters combine correctly.
-- Sorting is deterministic.
-- Cursor pagination uses actual record counts.
-- Filter changes reset or reconcile cursor state.
-- Operation Detail resolves the actual selected operation.
-- Missing IDs do not fall back to another record.
-- Associated-account navigation resolves the correct user.
-- Sanitized errors contain no prohibited credential or private artifact content.
-- Ordinary user routes cannot perform administrative operations.
+- Correct logo and navigation placement.
+- Product menu interaction.
+- Resources menu interaction.
+- Actual destination links.
+- Pricing navigation.
+- FAQ navigation.
+- Log in.
+- Get started.
+- Active states.
+- Outside-click dismissal.
+- Escape dismissal.
+- Keyboard operation.
+- Mobile menu opening and closing.
+- Mobile expanded submenu behavior.
+- Scroll behavior.
+- Correct navigation after authentication.
+- Consistent appearance.
 
-## 79. Usage review and retry tests
+Check that opening one overlay does not cause incompatible duplicate overlays.
+
+Do not add new navigation destinations.
+
+## 13. Landing Page
+
+Source references:
+
+```text
+11893 — Landing Desktop
+12984 — Landing Tablet
+13550 — Landing Mobile
+7634  — Motion Annotations
+```
+
+Verify every implemented Landing section.
+
+Inspect actual:
+
+- Hero.
+- Idea composer.
+- Suggested ideas.
+- Product demonstration.
+- Planning workflow.
+- Feature showcase.
+- Revision demonstration.
+- Agent integration showcase.
+- Technology categories.
+- Pricing preview.
+- FAQ.
+- Final CTA.
+- Shared footer.
+
+Check section ordering, typography, alignment, artwork, and responsive layout against the original source.
+
+Test composer:
+
+- Empty input.
+- Focus.
+- Suggested idea selection.
+- Manual text entry.
+- Submit.
+- Authentication handoff.
+- Loading and cancellation where applicable.
+- Returning to the previous state.
+
+Verify the entered idea survives the required authentication and onboarding process.
+
+No project should be created until the intended explicit project-start action.
+
+Check product demo playback and pause.
+
+Check technology-category switching.
+
+Check FAQ expansion, particularly the one-open-item Mobile behavior established by the source.
+
+Do not replace original approved product artwork with generic stock imagery.
+
+## 14. Pricing
+
+Source references:
+
+```text
+7702 — Pricing Placeholder Notes
+7778 — Pricing Desktop
+8523 — Pricing Yearly State
+8580 — Pricing Tablet
+9186 — Pricing Mobile
+```
 
 Verify:
 
-- Review usage resolves the actual associated account and usage record.
-- Related operation ownership is validated.
-- Old operation references cannot silently modify a new usage period.
-- Review does not automatically change usage.
-- Existing F22 correction validation is reused.
-- Completed accounting review preserves original execution status.
-- Retry requires the applicable confirmation.
-- Invalid or unsupported retries are rejected.
-- Retry creates a distinct attempt identity.
-- Original failed operation history remains preserved.
-- Duplicate active retries are prevented.
-- Retry outcomes are deterministic.
-- Accepted retry and completed retry remain distinct.
-- Failed retry preserves original data.
-- Retry does not overwrite newer user artifact revisions.
-- Retry does not automatically invent usage charges.
-- Retry does not create payment records.
-- No actual AI provider or CLI process is invoked.
+- Free, Pro, and Max cards.
+- Monthly and yearly selection.
+- Actual supported comparison information.
+- Shared FAQ.
+- Plan CTA destinations.
+- Authentication handoff.
+- Plan-selection intent.
+- Existing authenticated account behavior.
+- Mobile card layout.
+- Comparison-table readability.
+- Dark appearance.
 
-## 80. System Health and incident tests
+Preserve unresolved commercial values.
+
+Do not invent actual prices, annual discounts, allowance quantities, or per-operation consumption costs.
+
+Do not interpret an illustrative administrator catalog as approved production pricing.
+
+Do not activate subscription entitlement through a Pricing CTA.
+
+## 15. Help Center and Help Articles
+
+Verify the source-backed:
+
+- Search.
+- Category navigation.
+- Search results.
+- Empty results.
+- Article navigation.
+- Documentation sidebar.
+- Table of Contents.
+- Related articles.
+- Article feedback.
+- Feedback submission state.
+- Mobile navigation.
+
+Check that Table of Contents links target actual section identifiers.
+
+Inspect sticky sidebar behavior.
+
+Test direct navigation to a valid article and an invalid article.
+
+An invalid article must not silently show unrelated content.
+
+Verify search does not return fictional article results.
+
+Do not claim article feedback was sent to a real backend.
+
+## 16. Changelog and Contact
+
+Changelog:
+
+- Release filters.
+- Filtered state.
+- Empty state.
+- Actual release content.
+- Product artwork.
+- Responsive wrapping.
+- Navigation.
+
+Contact source states include:
+
+```text
+18787 — Topic Selected
+18820 — Validation Error
+18882 — Submitting
+18923 — Submission Error
+18961 — Success
+```
+
+Test:
+
+- Valid topic selection.
+- Invalid required fields.
+- Invalid email.
+- Valid synthetic form input.
+- Submit.
+- Duplicate submit protection.
+- Submitting state.
+- Mock submission success.
+- Mock submission failure.
+- Retry.
+- Preservation of recoverable form input.
+
+Do not send actual email or external contact requests.
+
+Feedback must accurately represent simulated submission.
+
+## 17. Legal and 404
+
+Inspect:
+
+```text
+21798 — Legal Design Notes
+22048 — 404 Desktop
+22353 — 404 Tablet
+22646 — 404 Mobile
+22874 — Custom Illustration
+```
+
+Verify the three shared legal pages.
+
+The source establishes:
+
+```text
+Desktop legal layout:
+
+200px legal navigation
+704px reading column
+200px table of contents
+```
+
+Use the actual responsive implementation.
+
+Test:
+
+- Legal navigation.
+- Active section.
+- Table of Contents scrolling.
+- Sticky behavior.
+- Shared footer boundary.
+- Mobile navigation.
+- Contact support navigation.
+
+Preserve provisional legal content.
+
+Do not invent legal company details, actual governing law, processor disclosures, retention periods, or refund windows.
+
+Verify invalid routes resolve the approved 404 experience.
+
+Ensure Back or return actions navigate to a meaningful valid destination.
+
+---
+
+# Part D — Authentication, Onboarding, and Entry Flows
+
+## 18. Authentication states
+
+Source references include:
+
+```text
+23933 — Login Desktop
+24065 — Register Desktop
+
+24197 — Google Loading
+24250 — GitHub Loading
+24306 — Authentication Error
+24361 — Network Error
+24416 — Account Conflict
+```
+
+Verify both Login and Register on Desktop, Tablet, and Mobile.
+
+Test the existing simulated Google and GitHub authentication paths.
 
 Verify:
 
-- Exactly six approved service categories are represented.
-- Health statuses derive from actual synthetic snapshots.
-- Refresh status invokes the actual mock retrieval.
-- Last checked changes only after successful retrieval.
-- Refresh failure preserves the last valid snapshot.
-- Unknown service status is not falsely displayed as Operational.
-- Older refresh results cannot overwrite newer snapshots.
-- Background job counts derive from actual documented fixture data.
-- Job status is not confused with service status.
-- Incident History uses actual stable records.
-- Incident Detail resolves the selected incident.
-- CLI synchronization drill-down resolves applicable issue context.
-- No artificial incident is created to satisfy a filter.
-- Cursor pagination handles actual result boundaries.
-- No real infrastructure health checks occur.
+- Correct provider button.
+- Loading state.
+- Successful mock authentication.
+- Authentication error.
+- Network failure.
+- Account-conflict recovery.
+- Duplicate submission protection.
+- Existing account behavior.
+- Session restoration.
+- Logout.
 
-## 81. Audit Logs tests
+Do not enter real credentials.
+
+Do not connect actual OAuth services.
+
+Do not invent a new password-based login flow.
+
+## 19. Onboarding
+
+Verify all three approved onboarding stages:
+
+```text
+Step 01 — About You
+Step 02 — Your Coding Workflow
+Step 03 — Project Preferences
+```
+
+Inspect actual six question groups and their supported selection controls.
+
+Test:
+
+- Single selection.
+- Multiple selection.
+- Applicable custom answers.
+- Back.
+- Next.
+- Skip.
+- Progress indicators.
+- Saving preferences.
+- Save failure.
+- Retry.
+- Returning user.
+- Refresh behavior.
+- Existing preference preservation.
+
+Use:
+
+```text
+26039 — Selection States
+26056 — Progress States
+26088 — Saving Preferences
+26255 — Save Error
+```
+
+Verify onboarding completion does not automatically create duplicate accounts or projects.
+
+## 20. Complete Landing-to-project journey
+
+Execute an actual browser flow:
+
+```text
+Public Landing
+    ↓
+Enter a new project idea
+    ↓
+Get started / Start planning
+    ↓
+Mock authentication
+    ↓
+Onboarding if required
+    ↓
+Idea Composer with carried-over idea
+    ↓
+Explicit Start planning
+    ↓
+Project draft
+```
+
+Use a new synthetic idea that is not the default Fintrack fixture.
+
+For example, a campus equipment reservation application.
+
+Verify the generated project context reflects that new idea.
+
+Do not allow every new project to become Fintrack.
+
+Confirm:
+
+- One stable project ID.
+- One account owner.
+- Correct initial data.
+- Correct route.
+- Recoverable failure behavior.
+- No duplicate project creation.
+
+Repeat the relevant flow after a page refresh.
+
+## 21. Authentication boundaries
+
+Test independently:
+
+- Unauthenticated visitor.
+- Ordinary authenticated mock user.
+- Restricted synthetic account.
+- Configured administrative mock identity.
+
+Verify direct protected-route navigation.
+
+Verify logout removes the active mock session.
+
+Verify ordinary authenticated users receive Access Denied when attempting to open administrative routes.
+
+Do not present client-side guard testing as production authentication or security verification.
+
+---
+
+# Part E — Project Library and Project Lifecycle
+
+## 22. Dashboard
+
+Source references:
+
+```text
+26864 — All Projects Desktop
+27136 — All Projects Tablet
+27369 — All Projects Mobile
+27522 — Archived Projects
+27661 — Empty Project Library
+27755 — Empty Archive
+27971 — Mobile Navigation
+28089 — Search Results
+28204 — No Search Results
+28276 — Loading
+28394 — Project Library Error
+28463 — Project Management States
+```
 
 Verify:
 
-- Audit Logs consumes the existing canonical event contract.
-- Successful F22 administrative mutations appear through actual events.
-- Successful F23 administrative mutations appear through actual events.
-- Applicable F24 retry and usage-review events appear.
-- Failed actions do not fabricate completed state changes.
-- Historical before/after summaries remain immutable.
-- Account History and Audit Logs share event identities.
-- Search and filters use actual action and target data.
-- Administrator filters use actual actor identities.
-- Date filtering uses deterministic boundaries.
-- Cursor pagination uses actual returned records.
-- Audit Detail resolves the correct event.
-- Missing historical fields remain unavailable rather than invented.
-- Historical events survive unavailable target records.
-- Duplicate event appends are prevented.
-- Audit Logs contains no ordinary edit or delete action.
-- Sensitive raw data is not exposed through audit projections.
-- No production audit-integrity guarantee is claimed.
+- Project cards.
+- Artifact previews.
+- Actual project metadata.
+- Create project.
+- Resume project.
+- Search.
+- Search clear.
+- Empty library.
+- Empty archive.
+- No search results.
+- Loading.
+- Retrieval failure.
+- Retry.
+- Mobile navigation.
 
-## 82. Shared component and integration tests
+Check that the approved project library does not become an unrelated analytics dashboard.
+
+## 23. Project management interactions
+
+Execute:
+
+1. Create a synthetic project.
+2. Rename it.
+3. Open its saved planning stage.
+4. Return to the library.
+5. Archive it.
+6. Verify it appears in Archived Projects.
+7. Restore it.
+8. Verify the same ID returns to the active library.
+9. Exercise the approved deletion confirmation.
+10. Exercise Undo where supported.
+
+Verify stable identities.
+
+Archive and Restore must not duplicate the project.
+
+Rename must not break its artifact relationships.
+
+Deletion must not affect another project or account.
+
+Use isolated test data for destructive scenarios.
+
+Do not delete the user's actual existing local projects during QA.
+
+---
+
+# Part F — Initial Planning Browser QA
+
+## 24. Idea Composer and Analysis
+
+Inspect:
+
+```text
+28682 — Idea Composer Empty
+28748 — Idea Composer Filled
+28814 — Landing Idea
+28990 — Analysis Loading
+29039 — Analysis Failed
+29075 — Analysis Cancelling
+```
+
+Test:
+
+- Empty composer.
+- Filled composer.
+- Suggested idea.
+- Landing carry-over.
+- Valid submission.
+- Disabled invalid submission.
+- Mock analysis.
+- Cancel.
+- Retry.
+- Navigation away during analysis.
+- Reload recovery where supported.
+
+Verify a stale analysis result cannot overwrite a newer project idea.
+
+Verify failed and cancelled operations preserve appropriate project data.
+
+## 25. Discovery questions
+
+Inspect all six representative question designs:
+
+```text
+29125 — Product Scope
+29227 — Target Users
+29301 — Core Functionality
+29370 — Account & Access Model
+29440 — Product Priorities
+29502 — Additional Requirements
+```
+
+Verify actual controls and answer behavior.
+
+Test:
+
+- Single choice.
+- Multiple selection.
+- Custom answer.
+- Explicit uncertainty where supported.
+- Optional free text.
+- Back and Next.
+- Answer persistence.
+- Required-answer validation.
+- Follow-up loading.
+- Save failure.
+- Offline recovery.
+
+Do not require optional inputs unnecessarily.
+
+Verify the question set corresponds to the actual synthetic project category.
+
+## 26. Discovery review and resume
+
+Inspect:
+
+```text
+29551 — Review Answers
+29631 — Edit Answer
+29713 — Update Idea Confirmation
+30331 — Custom Answer Expanded
+30407 — Follow-up Loading
+30446 — Answer Saving Error
+30521 — Network Interruption
+30568 — Resume Draft
+30630 — Insufficient AI Usage
+30672 — Exit Confirmation
+```
+
+Execute:
+
+- Review completed answers.
+- Edit an earlier answer.
+- Verify the updated answer appears in review.
+- Save and exit.
+- Resume the same project.
+- Update the original idea.
+- Confirm or cancel the change.
+- Continue to Technology Stack.
+
+Verify committed answers and editable drafts remain distinct.
+
+Do not create another project when revisiting Discovery.
+
+## 27. Technology Stack
+
+Inspect:
+
+```text
+30859 — Recommended Stack
+31024 — Expanded Reasoning
+31202 — Modified Stack
+31376 — Manual Selection
+31458 — Partial Recommendation
+31609 — Mobile Application Stack
+31733 — Backend API Stack
+```
+
+Test:
+
+- Recommended stack.
+- Expanded recommendation reasoning.
+- Manual selection.
+- Modified recommendation.
+- Partial recommendation.
+- Different project types.
+- Technology categories.
+- Current selection.
+- Save and return.
+
+Check that recommendations and selected technologies remain associated with the actual committed requirements.
+
+## 28. Technology selection and comparison
+
+Inspect:
+
+```text
+31866 — Frontend Selection Dialog
+31903 — Framework Selection Dialog
+31947 — Database Selection Dialog
+32002 — ORM Selection Dialog
+32036 — Technology Details
+32065 — Search Results
+32092 — Search Empty
+32112 — Add Technology Category
+32129 — Custom Technology Form
+32148 — Database Comparison
+32210 — Framework Comparison
+32266 — Compatibility States & Resolution
+```
+
+Test:
+
+- Technology search.
+- Selection.
+- Technology detail.
+- Compare actual selected technologies.
+- Empty search.
+- Add category.
+- Add custom technology.
+- Compatibility warning.
+- Compatibility resolution.
+- Cancel and restore previous selection.
+
+Do not present unknown or custom technology compatibility as a verified guarantee.
+
+Do not modify Specenter's installed dependencies when selecting technologies for a planned project.
+
+## 29. Technology Stack recovery
+
+Inspect:
+
+```text
+32309 — Preparing Tech Stack
+32361 — Recommendation Failure
+32401 — Generating Features
+32455 — Feature Generation Failure
+32809 — Recovery States
+```
+
+Test:
+
+- Recommendation loading.
+- Cancel where supported.
+- Recommendation failure.
+- Retry.
+- Save failure.
+- Network interruption.
+- Changed requirements.
+- Refresh recommendations.
+- Conditional insufficient usage.
+- Feature generation success.
+- Feature generation failure.
+
+Verify manual selections remain recoverable after refreshing recommendations.
+
+Verify accepted feature generation uses the correct project and committed stack.
+
+---
+
+# Part G — Feature Canvas Browser QA
+
+## 30. Feature Canvas interaction coverage
+
+Use the complete source page:
+
+```text
+32930 — 04 · Feature Canvas
+```
+
+Inspect representative Desktop, Tablet, Mobile, Inspector, Outline, multi-selection, large-project, auto-layout, collapsed-branch, and recovery states.
+
+Use additional source references:
+
+```text
+35456 — Hierarchy Interactions, Context Menus, Search & Dialogs
+35609 — Before Auto Layout
+36038 — After Auto Layout
+36464 — Collapsed Branch
+36865 — Tablet
+37171 — Mobile
+37221 — Mobile Inspector
+37241 — Mobile Hierarchy Outline
+37274 — Recovery States
+37318 — Generating PRD
+37362 — PRD Generation Failed
+37390 — Cancelling Generation
+37431 — Insufficient AI Usage
+```
+
+## 31. Canvas navigation and input devices
+
+Perform actual browser interactions.
 
 Verify:
 
-- Numbered pagination remains correct in Users, Subscriptions, and Transactions.
-- Cursor pagination remains correct in operational lists.
-- Current-page bulk selection excludes hidden records.
-- Empty and filtered-empty states remain distinct.
-- Retrieval failure is not represented as empty data.
-- Retry invokes the intended mock operation.
-- Partial-success counts reflect actual per-target outcomes.
-- Permission-denied outcomes do not mutate records.
-- Fresh typed confirmations are empty.
-- Sensitive confirmation validation cannot be bypassed.
-- Overview Failed Generations drill-down works.
-- Overview CLI Sync Failures drill-down works.
-- Resolved retry relationships affect attention counts according to the documented policy.
-- Historical operation failures remain preserved.
-- Existing subscription and transaction history remains coherent.
-- Theme switching preserves applicable state.
-- No obsolete administrative callback mutates another account.
+- Canvas pan.
+- Zoom in.
+- Zoom out.
+- Zoom controls.
+- Fit to view.
+- Zoom to selection.
+- Node selection.
+- Multi-selection.
+- Deselect.
+- Keyboard navigation where supported.
+- Inspector opening and closing.
+- Hierarchy outline.
+- Search and focus.
 
-Use isolated deterministic fixtures.
+Test mouse, wheel, and trackpad-equivalent input events.
 
-Do not write superficial tests that merely assert the presence of button labels.
+Check:
 
-## 83. Source coverage
+- Unintended simultaneous pan and zoom.
+- Browser page scrolling while interacting with the canvas.
+- Excessive zoom sensitivity.
+- Incorrect wheel handling.
+- Pointer drag conflicts.
+- Selection loss during navigation.
+- Canvas movement after opening or closing side panels.
 
-Account for all twenty F24 top-level frames.
+Follow the established F13 gesture contract.
 
-Verify coverage of:
+Do not invent a new gesture model.
 
-- AI Operations List.
-- Operation metrics.
+If physical trackpad testing is unavailable, use supported browser wheel-event simulation and document that physical-device verification remains unperformed.
+
+## 32. Hierarchy mutation
+
+Verify actual:
+
+- Add module.
+- Add feature.
+- Add subfeature.
+- Rename.
+- Edit details.
+- Duplicate.
+- Move to valid parent.
+- Delete.
+- Undo.
+- Expand all.
+- Collapse all.
+- Collapse branch.
+- Search.
+- Context menu.
+
+Validate hierarchy constraints.
+
+Do not allow invalid parent relationships or accidental hierarchy corruption.
+
+Deleting a module must affect only the intended descendants according to the documented confirmation behavior.
+
+Undo must restore the appropriate previous hierarchy.
+
+## 33. Auto layout and performance
+
+Test ELK-based auto layout with:
+
+- Small hierarchy.
+- Representative normal hierarchy.
+- Larger synthetic hierarchy.
+- Collapsed branches.
+- Selected nodes.
+- Manually repositioned nodes.
+
+Verify:
+
+- Stable node identities.
+- Correct parent-child edges.
+- No inappropriate node overlap.
+- Readable placement.
+- Valid bounds.
+- Appropriate fitting.
+- Responsiveness during layout computation.
+
+Check that layout-only changes do not mark semantic requirements as changed.
+
+Do not reset every graph position after unrelated UI changes.
+
+Measure actual browser responsiveness where practical.
+
+Do not fabricate frame-rate results.
+
+## 34. Feature Canvas recovery and PRD handoff
+
+Test:
+
+- Empty hierarchy.
+- Partial generation.
+- Retry missing groups.
+- Invalid parent.
+- Changed requirements.
+- Save failure.
+- Connection interruption.
+- Load failure.
+- Conditional insufficient usage.
+- Generate PRD.
+- Cancel generation.
+- Failed generation.
+- Successful generation.
+
+Manual hierarchy editing must remain available under the documented usage-limit policy.
+
+Verify PRD receives the correct committed feature hierarchy.
+
+---
+
+# Part H — PRD Editor Browser QA
+
+## 35. Workspace composition
+
+Inspect:
+
+```text
+37617 — PRD Default
+37741 — AI Assistant Closed
+37845 — TOC Closed
+37942 — Focused Editing
+38019 — Active Conversation
+38149 — Document Editing
+38211 — AI Assistant States
+```
+
+Verify:
+
+- Project identity.
+- Workspace navigation.
+- Table of Contents.
+- Document reading and editing column.
+- AI Assistant.
+- Applicable panel toggles.
+- Focused editing.
+- Toolbar.
+- Save state.
+- Project Context.
+
+Check for unnecessary duplicated sidebars, navigation, and headings.
+
+## 36. Tiptap editing
+
+Perform actual browser editing operations.
+
+Verify:
+
+- Text insertion.
+- Text selection.
+- Heading editing.
+- Lists.
+- Paragraphs.
+- Supported formatting.
+- Undo.
+- Redo.
+- Keyboard shortcuts.
+- Paste.
+- Long content.
+- Selection preservation.
+- Save behavior.
+- Reload recovery.
+
+Inspect:
+
+- Cursor jumping.
+- Unexpected focus loss.
+- Editor remounts.
+- Content duplication.
+- Broken formatting.
+- Text escaping.
+- Horizontal overflow.
+- Toolbar interaction.
+- Document scrolling.
+
+Use the supported Tiptap extension inventory.
+
+Do not add unrelated rich-text capabilities.
+
+Do not replace the editor with a textarea.
+
+## 37. AI Assistant and diff
+
+Inspect:
+
+```text
+38257 — Unified Diff Review
+38358 — Side-by-side Comparison
+```
+
+Test:
+
+1. Enter a revision instruction.
+2. Submit a deterministic mock AI request.
+3. Inspect its loading state.
+4. Inspect the generated proposal.
+5. Open Unified Diff.
+6. Open Side-by-side Comparison.
+7. Apply the proposal.
+8. Verify committed document changes.
+9. Generate another proposal.
+10. Discard it.
+11. Verify original content remains intact.
+
+Test stale proposal behavior by changing committed content after proposal generation.
+
+The stale proposal must not silently overwrite newer edits.
+
+Verify cancellation and failure preserve previous conversation and committed document state.
+
+Do not contact an actual AI provider.
+
+## 38. Version History
+
+Inspect:
+
+```text
+38455 — Historical Preview
+38536 — Version Comparison
+38607 — Restore Confirmation & Error
+38616 — Project Context & Artifact Navigation
+```
+
+Test:
+
+- Open Version History.
+- Select a historical version.
+- Preview.
+- Compare.
+- Restore confirmation.
+- Cancel restoration.
+- Successful restoration.
+- Restoration failure.
+
+Verify historical preview does not accidentally alter committed content.
+
+Verify historical versions remain available after restoration.
+
+Verify meaningful PRD changes produce applicable downstream review indications.
+
+## 39. Responsive PRD and recovery
+
+Inspect:
+
+```text
+38682 — PRD Tablet
+38758 — PRD Mobile
+38783 — Mobile AI Assistant
+38801 — Mobile Diff
+38815 — Recovery States
+38857 — Generating Acceptance Criteria
+38902 — AC Generation Failed
+```
+
+Verify:
+
+- Responsive editor.
+- Mobile navigation.
+- Mobile assistant.
+- Mobile diff.
+- Keyboard viewport behavior.
+- Loading.
+- Save error.
+- Document retrieval error.
+- AI request failure.
+- Offline editing.
+- Conditional insufficient usage.
+- AC generation.
+
+Verify the next artifact receives the correct current PRD revision.
+
+---
+
+# Part I — Acceptance Criteria Browser QA
+
+## 40. Acceptance Criteria workspace
+
+Use:
+
+```text
+39056 — 06 · Acceptance Criteria
+```
+
+Representative references:
+
+```text
+39057 — Default
+39195 — AI Assistant Open
+39353 — Outline Closed
+39454 — Focused Editing
+39558 — Large Project
+39711 — Criterion Management, Filter & Search
+39768 — Traceability & Coverage
+39793 — Structured Diff
+39892 — Version History
+39971 — Tablet
+40071 — Mobile
+40104 — Recovery States
+40140 — Generating Implementation Tasks
+40183 — Task Generation Failed
+```
+
+Test:
+
+- Criteria outline.
+- Search.
+- Filters.
+- Add criterion.
+- Edit criterion.
+- Duplicate and delete where supported.
+- Structured Given–When–Then fields.
+- Validation.
+- Requirement reference.
+- Source Requirement preview.
+- Open in PRD.
+- Coverage calculation.
+- Missing criteria generation.
+
+Verify coverage derives from actual feature and criterion relationships.
+
+Do not hardcode the illustrative source coverage values.
+
+## 41. Criteria proposals and history
+
+Test:
+
+- AI revision.
+- Structured diff.
+- Apply.
+- Discard.
+- Version History.
+- Historical preview.
+- Restoration.
+- Save failure.
+- Partial generation.
+- Retry missing groups.
+- Empty criteria collection.
+
+Ensure a failed generation does not erase existing valid criteria.
+
+Ensure pending proposals do not appear as committed criteria.
+
+Verify task generation consumes the actual current reviewed criteria and requirements.
+
+---
+
+# Part J — Task Workspace Browser QA
+
+## 42. Task views
+
+Use the actual F16 implementation and source references:
+
+```text
+43090 — Canvas Default
+43285 — Selected Task
+43513 — AI Assistant Open
+43725 — List Default
+43833 — List Selected Task
+43975 — Kanban Initial
+44069 — Active Implementation
+44188 — Kanban Selected Task
+44341 — All Tasks Done
+44436 — Implementation Dropdown
+44645 — Context Menu, CLI Sync & Recovery
+44700 — Graph Diff
+44764 — Tablet
+44832 — Mobile Kanban
+```
+
+Verify Canvas, List, and Kanban.
+
+Every view must use the same canonical task IDs, descriptions, dependencies, statuses, and applicable review state.
+
+## 43. Task mutations
+
+Perform actual:
+
+- Add task.
+- Edit task.
+- View task details.
+- Show in Canvas.
+- Duplicate.
+- Split.
+- Delete.
+- Add dependency.
+- Remove dependency.
+- Change status.
+- Undo.
+- AI revision.
+- Graph diff.
+- Apply.
+- Discard.
+
+A task created in one view must appear in the other relevant views.
+
+A status change must propagate without requiring a full application reload.
+
+Deleting a task must not leave invalid references.
+
+## 44. Task graph validation
+
+Test:
+
+- Valid dependency.
+- Self-dependency.
+- Duplicate dependency.
+- Cyclic dependency.
+- Parallel independent tasks.
+- Dagre layout.
+- Graph fit.
+- Selection.
+- Node positioning.
+- Large task plan.
+
+Verify invalid dependencies are rejected appropriately.
+
+Do not let layout operations mutate task semantics.
+
+Inspect pointer interaction, graph rendering, and edge readability.
+
+## 45. Kanban interaction
+
+Perform actual drag-and-drop where supported by the existing implementation.
+
+Verify:
+
+- Moving a task between status columns.
+- Task status updates.
+- Column counts.
+- Task detail.
+- Scrolling.
+- Empty columns.
+- All tasks done.
+- Mobile interaction.
+- Keyboard-accessible status changes.
+
+Inspect the approved dependency warning.
+
+When a user marks a task Done with incomplete prerequisites, preserve the established warning and confirmation policy.
+
+Do not introduce an unauthorized stricter workflow.
+
+## 46. Upstream review and CLI progress
+
+Generate a task plan and mark an applicable task Done.
+
+Then modify an upstream requirement through the real workspace.
+
+Verify:
+
+- Applicable Needs Review state.
+- Existing task content remains available.
+- Existing execution status remains preserved.
+- Review navigation resolves the actual affected task.
+
+Test accepted simulated CLI progress events.
+
+Verify:
+
+- Correct project.
+- Correct task.
+- Correct status.
+- Duplicate event protection.
+- Expired authorization.
+- Project mismatch.
+- Preservation of current progress on failure.
+
+Do not execute actual CLI software.
+
+---
+
+# Part K — Implement with AI and Export QA
+
+## 47. Implementation handoff
+
+Inspect:
+
+```text
+44904 — Initial Setup
+44954 — Returning User
+45002 — Project Access Confirmed
+45049 — Expanded Project Prompt
+45085 — CLI Setup States & Handoff Feedback
+45348 — Tablet
+45393 — Mobile
+```
+
+Verify:
+
+- Implementation availability.
+- Initial setup.
+- Returning-user state.
+- Copy setup instructions.
+- Mock authorization.
+- Check status.
+- Authorization failure.
+- Expired connection.
+- Project mismatch.
+- Reconnect.
+- Expanded project prompt.
+- Copy project prompt.
+
+The actual project prompt must use committed project artifacts and the current task plan.
+
+Do not hardcode Fintrack.
+
+Do not include unaccepted AI proposals.
+
+Verify the actual clipboard contents where browser tooling supports clipboard verification.
+
+Do not execute copied setup commands.
+
+Do not install or invoke external coding agents.
+
+## 48. Actual file export
+
+Inspect:
+
+```text
+45120 — All Artifacts Selected
+45168 — Selected Artifacts
+45216 — Single Markdown
+45264 — File Content Preview
+45294 — Export Ready
+45312 — Export Validation & Recovery
+45418 — Export Mobile
+```
+
+Perform actual browser downloads using the existing export feature.
+
+Verify:
+
+- Individual artifact selection.
+- All available artifacts.
+- Selected artifact subset.
+- Combined Markdown.
+- Markdown package or ZIP.
+- File preview.
+- Filename.
+- File extension.
+- MIME type where observable.
+- Actual file contents.
+- Preparing state.
+- Cancel.
+- Export failure.
+- Retry.
+
+Do not consider export verified solely because a download callback was invoked.
+
+Inspect actual downloaded bytes or extracted files.
+
+Verify the downloaded artifact contents match the selected committed project content.
+
+For ZIP exports, inspect the archive entries and their actual content.
+
+Test:
+
+- No selected artifacts.
+- Ungenerated Tasks.
+- Unsaved changes.
+- Export last saved version.
+- Save and continue.
+- Pending AI proposal.
+
+Manual exports must not consume AI usage.
+
+---
+
+# Part L — Account Settings and Billing QA
+
+## 49. Account Settings
+
+Use:
+
+```text
+45531 — 09 · Account Settings
+```
+
+Verify:
+
+- Settings Shell.
+- Account Dropdown.
+- Actual current profile.
+- Google and GitHub identity variants.
+- Name editing.
+- Form validation.
+- Save success.
+- Save failure.
+- Sign-in information.
+- Loading.
+- Unavailable state.
+- Tablet.
+- Mobile.
+
+Ensure current-account updates propagate to applicable profile presentations.
+
+Do not rewrite historical invoice or audit snapshots.
+
+## 50. Account deletion
+
+Inspect:
+
+```text
+46044 — Deletion Confirmation
+46133 — Deletion States
+46354 — Delete Account Mobile
+```
+
+Use a disposable synthetic account.
+
+Test:
+
+- Open deletion confirmation.
+- Cancel.
+- Incorrect confirmation.
+- Exact DELETE confirmation.
+- Active subscription notice.
+- Manage in Plan & billing.
+- Pending deletion.
+- Deletion failure.
+- Successful simulated deletion.
+- Session termination.
+- Applicable scoped local-data behavior.
+
+Do not delete the user's actual account or unrelated projects.
+
+Do not claim actual provider account removal, financial cancellation, or legal data erasure.
+
+## 51. Plan & Billing
+
+Inspect:
+
+```text
+46461 — Free Plan
+46505 — Active Paid Subscription
+46584 — Subscription Ending
+46640 — Expired Subscription
+46701 — Monthly Usage States
+46752 — Contextual Usage Limit
+66036 — Add Extra Usage
+46804 — Manage Plan
+46850 — Plan Selection
+46911 — Confirmations
+```
+
+Test:
+
+- Free account.
+- Active paid account.
+- Ending subscription.
+- Expired subscription.
+- Monthly allowance.
+- Extra usage.
+- Plan selection.
+- Applicable cancellation.
+- Resume.
+- Renewal intent.
+- Upgrade intent.
+- Extra usage purchase intent.
+
+Preserve existing documented prototype policies.
+
+Do not finalize unresolved commercial values.
+
+## 52. Usage-limit journeys
+
+Test conditional insufficient usage from each applicable AI-assisted feature.
+
+Verify:
+
+- Correct account eligibility.
+- Correct recovery action.
+- Free upgrade path.
+- Eligible paid extra usage path.
+- Expired subscription recovery.
+- Continue editing manually.
+- Return to the original workspace.
+- Preservation of pending user input where applicable.
+
+Verify manual editing, manual task management, and export remain usable.
+
+Do not automatically replay an obsolete AI request when returning from billing.
+
+Do not introduce an intrusive usage confirmation before every operation.
+
+## 53. Checkout and payment lifecycle
+
+Inspect:
+
+```text
+46961 — Subscription Checkout
+66097 — Extra Usage Checkout
+46999 — Payment Pending
+47016 — Payment Successful
+47041 — Activation, Failed & Expired States
+47072 — Invoice Detail
+47099 — Billing History States
+```
+
+Run separate isolated mock scenarios for:
+
+- Initial subscription.
+- Upgrade.
+- Renewal.
+- Extra usage purchase.
+- Payment pending.
+- Payment confirmation.
+- Activation pending.
+- Successful activation.
+- Activation failure.
+- Payment failure.
+- Payment expiry.
+- Status-check failure.
+- Retry.
+
+Verify exact purchase identity and immutable demo quote.
+
+Verify no entitlement appears before the applicable successful fulfillment.
+
+Do not collect financial credentials.
+
+Do not contact Midtrans.
+
+## 54. Payment idempotency
+
+Perform repeated interactions:
+
+- Double-click Checkout.
+- Reload pending payment.
+- Reopen the same payment route.
+- Check status repeatedly.
+- Retry activation repeatedly.
+- Reopen the successful payment.
+- Switch appearance during a pending operation.
+- Navigate away and return.
+
+Verify:
+
+- No unintended duplicate payment attempt.
+- No duplicate allowance.
+- No duplicate extra usage.
+- No duplicate invoice.
+- Correct historical transaction.
+- Preservation of unrelated account data.
+
+Use actual persisted fixture records to verify the resulting state.
+
+Do not rely solely on the button becoming disabled.
+
+## 55. Billing History and invoice download
+
+Verify:
+
+- Canonical history.
+- Actual payment status.
+- Fulfillment distinction.
+- Pagination.
+- Empty history.
+- Invoice unavailable.
+- Invoice navigation.
+- Actual invoice download.
+- Historical amount consistency.
+- Historical billed-to consistency.
+- Historical purchase quantity consistency.
+
+Inspect downloaded invoice content.
+
+Verify file extension and content format match.
+
+Verify explicit prototype invoice identification.
+
+Do not claim a real payment or legal invoice was generated.
+
+Inspect billing recovery and responsive references:
+
+```text
+47132 — Billing Loading
+47158 — Billing Errors
+47206 — Tablet
+47267 — Mobile Billing
+47303 — Mobile Plan Selection
+47332 — Mobile Checkout
+47353 — Mobile History
+```
+
+---
+
+# Part M — Admin Application Browser QA
+
+## 56. Administrative access and shell
+
+Inspect:
+
+```text
+47474 — Expanded Shell & Account Dropdown
+47545 — Collapsed Navigation
+47597 — Access Denied
+47603 — Overview
+47728 — Empty & Unavailable
+48975 — Tablet Overview
+49043 — Mobile Overview
+```
+
+Verify:
+
+- Actual administrative mock identity.
+- Ordinary account denial.
+- Unauthenticated recovery.
+- Direct nested-route navigation.
+- Expanded sidebar.
+- Collapsed sidebar.
+- Active navigation.
+- Topbar.
+- Account Dropdown.
+- Account settings.
+- Open Specenter.
+- Logout.
+- Mobile navigation.
+- Light and Dark.
+
+Do not expose a public role-switching control.
+
+Do not claim production authorization.
+
+## 57. Admin Overview
+
+Verify:
+
+- Total users.
+- Active paying subscribers.
+- Revenue.
+- New users.
 - Reporting period.
-- Operation search.
-- Type, status, and provider filters.
+- Revenue chart.
+- Needs Attention.
+- Recent Transactions.
+
+Validate actual synthetic fixture calculations.
+
+Verify all four Needs Attention destinations:
+
+```text
+Pending payments → Transactions
+Failed generations → AI Operations
+CLI sync failures → System Health
+Subscriptions ending → Subscriptions
+```
+
+Check count and destination consistency.
+
+Verify period changes do not incorrectly alter all-time metrics.
+
+Verify unavailable metrics are not displayed as zero.
+
+## 58. Users Management
+
+Inspect:
+
+```text
+47740 — User List
+47851 — Filtered & Bulk Selection
+47946 — User Detail
+48022 — Restriction Dialogs & Tabs
+49010 — Users Tablet
+49058 — Users Mobile
+49079 — User Detail Mobile
+```
+
+Test:
+
+- Search.
+- Plan filter.
+- Account-status filter.
+- Sorting.
+- Numbered pagination.
+- Page-size selection.
+- Current-page bulk selection.
+- Clear selection.
+- Bulk confirmation.
+- Partial success.
+- User Detail.
+- Overview tab.
+- Subscription tab.
+- Transactions tab.
+- Account History.
+- Back to list.
+
+Perform account restriction tests using disposable synthetic records.
+
+Verify:
+
+- Suspend.
+- Suspension duration.
+- Required reason.
+- Ban.
+- Exact BAN confirmation.
+- Restore access.
+- Permission denied.
+- Failure recovery.
+
+Verify account restriction does not automatically change subscription or historical payment state.
+
+## 59. Subscriptions Management
+
+Inspect:
+
+```text
+48073 — Subscription List
+48171 — Subscription Detail
+48244 — Actions & Usage Correction
+49089 — Mobile Subscriptions
+```
+
+Test:
+
+- Search.
+- Filters.
+- Expiration scope.
+- Sorting.
+- Pagination.
+- Subscription Detail.
+- Linked transaction.
+- Grant subscription.
+- Change plan.
+- Extend.
+- Revoke.
+- Correct monthly usage.
+
+Verify:
+
+- Paid versus Granted distinction.
+- Grant does not create payment or revenue.
+- Extend does not arbitrarily reset monthly usage.
+- Revoke does not ban the account.
+- Historical financial records remain preserved.
+- Usage correction requires the approved review and confirmation.
+- Correction targets the correct allowance period.
+- Extra usage remains unchanged.
+- Relevant administrative event is recorded.
+
+## 60. Transactions and reconciliation
+
+Inspect:
+
+```text
+48280 — Transaction List
+48375 — Detail & Reconciliation
+49106 — Mobile Transactions
+```
+
+Test:
+
+- Transaction ID search.
+- Email search.
+- Payment-status filter.
+- Purchase-type filter.
+- Date-range filter.
+- Sorting.
+- Pagination.
+- Detail.
+- Verify payment status.
+- Activation mismatch.
+- Retry activation.
+
+Verify original purchased item and amount remain consistent.
+
+Do not reproduce the source's contradictory TX-1042 values as conflicting runtime data.
+
+For confirmed payment with failed activation:
+
+- Retry the original fulfillment.
+- Verify no new payment.
+- Verify no duplicate entitlement.
+- Verify no duplicate revenue.
+- Verify no duplicate invoice.
+- Verify relevant Audit Logs event.
+
+## 61. Plans & Pricing and Extra Usage Packages
+
+Inspect:
+
+```text
+48447 — Plans List
+48530 — Create, Edit & Review Changes
+49118 — Plans Mobile
+50901 — Extra Usage Packages
+```
+
+Test:
+
+- Local catalog navigation.
+- Search.
+- Availability filter.
+- Display ordering.
+- Create plan.
+- Edit plan.
+- Review changes.
+- Back to edit.
+- Confirm changes.
+- Archive.
+- Create package.
+- Edit package.
+- Package review.
+- Package archive.
+
+Use synthetic catalog changes only.
+
+Verify current-period subscription snapshots remain unchanged after editing the demonstration catalog.
+
+Verify historical transaction amounts and purchased quantities remain immutable.
+
+Verify unsupported additional plans remain within the documented draft boundary.
+
+Verify Free does not become eligible for extra usage purchases.
+
+## 62. AI Operations
+
+Inspect:
+
+```text
+48554 — Operations List
+48662 — Operation Detail
+49133 — AI Operations Mobile
+```
+
+Test:
+
+- Reporting period.
+- Operation metrics.
+- Search.
+- Type filter.
+- Status filter.
+- Provider filter.
 - Sorting.
 - Cursor pagination.
 - Operation Detail.
-- Sanitized failure investigation.
+- Associated-user navigation.
+- Sanitized failure information.
 - Review usage.
 - Retry operation.
-- System Health.
-- Six service categories.
+
+Verify a retry creates a new attempt without erasing original failure history.
+
+Verify usage review does not automatically change execution status.
+
+Verify F22 correction integration.
+
+Do not execute actual AI requests.
+
+## 63. System Health
+
+Inspect:
+
+```text
+48731 — Services & Incident History
+49145 — Mobile System Health
+```
+
+Verify exactly the six approved service categories.
+
+Test:
+
+- Initial snapshot.
+- Manual refresh.
+- Refresh success.
+- Refresh failure.
 - Last checked.
-- Refresh status.
-- Background jobs.
+- Degraded.
+- Unknown where supported.
+- Background job summary.
 - Incident History.
-- Incident Detail adaptation.
-- Audit Logs.
-- Audit search and filters.
-- Audit Detail adaptation.
-- Shared numbered pagination.
-- Shared cursor pagination.
+- Incident Detail.
+- Cursor pagination.
+- CLI issue drill-down.
+
+Verify failed refresh preserves the previous known snapshot.
+
+Do not treat successful refresh as proof that all services are operational.
+
+Do not contact real infrastructure.
+
+## 64. Audit Logs
+
+Inspect:
+
+```text
+48825 — Audit Logs List
+49160 — Audit Logs Mobile
+```
+
+Test:
+
+- Search.
+- Action filter.
+- Administrator filter.
+- Date filter.
+- Sorting.
+- Cursor pagination.
+- View event.
+- Before/after details.
+- Related entity navigation.
+- Missing historical target.
+
+Perform actual simulated administrative mutations from F22–F24 and verify the corresponding events appear.
+
+Account History and Audit Logs must reference the same event identities.
+
+Do not generate fake success events during page initialization.
+
+Do not expose raw secrets or private project content.
+
+## 65. Shared administrative feedback
+
+Inspect:
+
+```text
+48925 — Data Management Components
+48959 — Administrative Feedback States
+49172 — Mobile Sensitive Confirmation
+```
+
+Verify:
+
+- Numbered pagination.
+- Cursor pagination.
 - Current-page bulk selection.
-- Empty states.
-- Loading states.
-- Request failure.
+- Loading.
+- Empty database.
+- Filtered empty.
+- Retrieval failure.
 - Action completed.
 - Action failed.
 - Partial success.
 - Permission denied.
-- Sensitive Confirmation Mobile.
-- AI Operations Mobile.
-- System Health Mobile.
-- Audit Logs Mobile.
-- Applicable Light and Dark counterparts.
+- Sensitive confirmation.
 
-Distinguish source-defined behavior from minimal inferred runtime adaptations.
+Ensure fresh confirmation inputs are empty.
 
-Across F21–F24, account for the complete seventy-frame Admin Application product-source inventory.
+Ensure invalid typed confirmation cannot submit.
 
-Do not mark unimplemented interactions as complete merely because the corresponding route exists.
-
-## 84. Browser QA boundary
-
-Comprehensive browser QA remains assigned to F26.
-
-Do not start a full browser QA campaign during F24.
-
-Use existing automated infrastructure for domain behavior, validation, persistence, state transitions, data calculations, and supported component integration.
-
-Record browser-dependent cases for F26:
-
-- Overview operational drill-downs.
-- AI Operations reporting-period selection.
-- Operation filtering and pagination.
-- Operation Detail navigation.
-- Review usage flow.
-- Retry operation confirmation.
-- Retry feedback.
-- System Health refresh.
-- Last checked rendering.
-- Incident detail interaction.
-- CLI issue navigation.
-- Audit filters.
-- Audit detail.
-- Cross-page event synchronization.
-- Mobile operational lists.
-- Mobile sensitive confirmations.
-- Responsive table behavior.
-- Light and Dark appearance.
-- Keyboard and dialog accessibility.
-
-Do not claim pixel-perfect parity solely from source inspection or successful compilation.
-
-Do not claim actual browser testing that was not performed.
+Verify Mobile dialogs preserve all required controls.
 
 ---
 
-# Part Q — Strict Scope Exclusions
+# Part N — End-to-End Regression Journeys
 
-## 85. Do not implement
+## 66. Golden journey A — New project to implementation
 
-- Real AI-provider execution.
-- Real 9Router integration.
-- Real AI retry infrastructure.
-- Production AI metering.
-- Actual AI cost accounting.
-- Production administrator authorization.
-- Actual administrative user-data access.
-- Real VPS monitoring.
-- Real database monitoring.
-- Real worker monitoring.
-- Real payment-provider health checks.
-- Real CLI synchronization monitoring.
-- Real background-job execution.
-- Production incident management.
-- Infrastructure restart or remediation controls.
-- Arbitrary endpoint probing.
-- Real audit-log collection.
-- Production audit storage.
-- Production tamper-resistant logging.
-- Audit retention or compliance infrastructure.
-- Production database migrations.
-- Durable background workers.
-- Production deployment.
-
-Do not:
-
-- Reinitialize Specenter.
-- Rebuild F21 Admin Shell.
-- Duplicate F22 usage correction.
-- Duplicate F23 reconciliation or catalog management.
-- Introduce another canonical administrative repository.
-- Add a new Data Management sidebar destination.
-- Expose private actual user data.
-- Modify original FigCraft archives.
-- Require Docker, PostgreSQL, external API keys, or production services.
-- Start F25 automatically.
-
----
-
-# Part R — Acceptance Criteria and Handoff
-
-## 86. Acceptance criteria
-
-F24 is complete when the following applicable conditions are satisfied.
-
-### AI Operations
-
-- Actual Operations List exists.
-- Reporting periods work.
-- Metrics use coherent synthetic data.
-- Search, filters, sorting, and cursor pagination work.
-- Operation Detail works.
-- Failure categories are sanitized.
-- Associated-user navigation works.
-- Review usage reuses F22.
-- Retry creates a distinct valid mock attempt.
-- Original operation history remains preserved.
-- Duplicate retries are controlled.
-- Existing user artifacts are not overwritten.
-
-### System Health
-
-- All six approved service categories exist.
-- Actual synthetic health status is displayed.
-- Refresh status works.
-- Last checked reflects the actual accepted snapshot.
-- Recovery preserves valid previous information.
-- Background job summary uses coherent data.
-- Incident History works.
-- Incident Detail works.
-- CLI synchronization issue navigation works.
-- No real infrastructure is contacted.
-
-### Audit Logs
-
-- Canonical administrative events are consumed.
-- Search and filters work.
-- Cursor pagination works.
-- Audit Detail works.
-- Actual historical changes are preserved.
-- Account History shares event identities.
-- Successful mutations and failed outcomes remain distinguishable.
-- No fictional successful action is recorded.
-- Ordinary audit editing and deletion are unavailable.
-
-### Shared administrative components
-
-- Numbered pagination remains coherent.
-- Cursor pagination is reusable.
-- Current-page bulk selection remains coherent.
-- Empty, loading, and failure states work.
-- Partial-success feedback is accurate.
-- Permission-denied behavior preserves data.
-- Sensitive confirmations remain functional on Mobile.
-
-### Engineering and design
-
-- Existing F21–F23 architecture is reused.
-- All twenty F24 source frames are accounted for.
-- Desktop, Tablet, Mobile, Light, and Dark are implemented.
-- Existing user functionality remains intact.
-- Original FigCraft archives remain unchanged.
-- Relevant automated quality checks pass.
-- No production backend is required.
-
-Only mark acceptance criteria verified when corresponding evidence exists.
-
-## 87. Completion report
-
-Create:
+Execute one complete browser journey using a newly created non-Fintrack synthetic project.
 
 ```text
-docs/frontend/F24-handoff.md
+Landing
+→ Authentication
+→ Onboarding
+→ Idea Composer
+→ Discovery
+→ Review
+→ Technology Stack
+→ Feature Canvas
+→ PRD
+→ Acceptance Criteria
+→ Tasks
+→ Implement with AI
+→ Kanban
+→ Export
 ```
 
-Record concisely:
+Verify:
 
-- Actual operational routes.
-- Exact FigCraft references.
-- Reused Admin Shell and access boundary.
-- Canonical operational data contracts.
-- Synthetic fixture strategy.
-- Reporting-period and fixture-clock policy.
-- Operation metric definitions.
-- Average-duration calculation.
-- Search and filter semantics.
-- Cursor pagination behavior.
-- Operation Detail fields.
-- Sanitized failure categories.
-- Related account navigation.
-- F22 usage-review integration.
-- Usage-period validation.
-- Retry eligibility.
-- Retry confirmation.
-- Retry-attempt relationships.
-- Artifact-integrity safeguards.
-- Retry accounting limitations.
-- Duplicate-operation protection.
-- Six service categories.
-- Health snapshot representation.
-- Refresh and Last checked policy.
-- Background job count semantics.
-- Incident representation.
-- Incident Detail runtime adaptation.
-- CLI issue navigation.
-- Canonical Audit Logs event contract.
-- F22 and F23 event integration.
-- Audit search and filter behavior.
-- Audit Detail runtime adaptation.
-- Historical snapshot policy.
-- Account History integration.
-- Sanitized event-data rules.
-- Shared administrative feedback.
-- Sensitive confirmation behavior.
-- Responsive adaptations.
-- Source inconsistencies and runtime resolutions.
-- Actual automated quality-check results.
-- Genuine limitations and blockers.
-- Browser-dependent cases assigned to F26.
+- One account identity.
+- One project identity.
+- Actual project context.
+- Correct stage transitions.
+- Correct upstream revision references.
+- Existing generated content.
+- Current task plan.
+- Clipboard content.
+- Actual exported files.
+- Persistence after refresh.
 
-Clearly distinguish:
+Do not substitute separate unrelated page screenshots for this complete journey.
 
-- Verified frontend functionality.
-- Synthetic operational records.
-- Simulated retries.
-- Simulated health information.
-- Simulated administrative action events.
-- Actual local persistence behavior.
-- Implemented but browser-unverified functionality.
-- Intentionally deferred production functionality.
+## 67. Golden journey B — Existing project revision
 
-Do not duplicate this entire prompt in the handoff.
+Open a completed synthetic project.
 
-Do not manufacture another feature implementation phase for minor integration issues.
+Perform a meaningful upstream edit.
 
-## 88. F25 integration handoff
+Verify:
 
-The next task is:
+- Updated committed revision.
+- Relevant downstream Needs Review state.
+- Preservation of previous artifact content.
+- Preservation of task execution progress.
+- AI proposal generation.
+- Diff.
+- Apply.
+- Discard.
+- Version restoration.
+- Updated handoff.
+- Updated export.
 
-F25 — Complete Frontend Integration, Route & Navigation Consistency, Cross-Feature Data Synchronization, Mock Service Cohesion, Design-System Consolidation & Implementation Readiness.
+Ensure the flow does not regenerate or erase everything unnecessarily.
 
-Provide a concise inventory of:
+## 68. Golden journey C — Usage exhaustion and recovery
 
-- Remaining temporary routes, if any.
-- Cross-feature navigation contracts.
-- Relevant shared domain dependencies.
-- Known source deviations.
-- Inconsistent or duplicated shared components.
-- Unresolved synthetic fixture relationships.
-- Persistence limitations.
-- Deferred backend operations.
-- Existing tests.
-- Browser-dependent verification cases.
+Using a supported synthetic account:
 
-F25 must not need to recreate operational features that belong to F24.
+1. Reach a configured AI usage limit.
+2. Verify the contextual recovery state.
+3. Continue editing manually.
+4. Open the correct billing destination.
+5. Complete an applicable mock subscription or extra usage purchase.
+6. Confirm payment.
+7. Complete entitlement activation.
+8. Return to the original workspace.
+9. Verify the updated usage state.
+10. Explicitly initiate a new eligible mock AI operation.
 
-Do not perform a comprehensive final integration or browser QA campaign during this task.
+Verify no obsolete operation automatically resumes after payment.
 
-Stop after completing F24.
+## 69. Golden journey D — Admin management and audit
 
-Implement Specenter's approved operational administration experience with coherent synthetic AI operation records, safe retry simulation, existing usage correction integration, truthful service-health presentation, functional incident history, canonical administrative events, and reusable feedback components.
+Using the configured administrative mock identity:
 
-Preserve the frontend-only boundary and complete the final Admin Application feature scope without introducing real operational infrastructure.
+1. Open Users.
+2. Select a synthetic user.
+3. Perform an applicable restriction.
+4. Restore access.
+5. Open the associated subscription.
+6. Perform a valid correction or extension.
+7. Open the associated transaction.
+8. Exercise applicable activation reconciliation.
+9. Update a demonstration catalog configuration.
+10. Open an AI operation.
+11. Perform an applicable mock retry.
+12. Open Audit Logs.
+
+Verify every applicable committed mutation has its correct event.
+
+Verify Account History and Audit Logs remain coherent.
+
+Verify no real external user or financial record is modified.
+
+## 70. Golden journey E — Recovery under interruption
+
+Using deterministic fixture scenarios:
+
+- Interrupt discovery saving.
+- Cancel generation.
+- Fail a PRD revision.
+- Fail export preparation.
+- Fail a payment-status request.
+- Fail entitlement activation.
+- Fail an administrative mutation.
+- Fail System Health refresh.
+
+Verify preservation of appropriate previously committed data.
+
+Verify retry and recovery.
+
+Do not manufacture recovery success through direct state injection instead of exercising the actual intended service boundary.
+
+---
+
+# Part O — Responsive, Appearance, Motion, and Accessibility
+
+## 71. Responsive verification
+
+Test all main application surfaces at source-aligned widths.
+
+Also inspect narrower and wider robustness viewports.
+
+Look for:
+
+- Document-level horizontal overflow.
+- Unreachable buttons.
+- Clipped text.
+- Clipped forms.
+- Fixed-width dialogs.
+- Overlay positioning errors.
+- Excessive nested scrolling.
+- Content hidden beneath sticky headers.
+- Incorrect mobile navigation.
+- Unreadable tables.
+- Canvas container collapse.
+- Broken editor sizing.
+- Hidden checkout actions.
+- Invoice overflow.
+- Incorrect mobile keyboard behavior.
+
+A responsive implementation must preserve the approved functionality, not simply hide difficult controls.
+
+Canvas and explicitly scrollable table regions may have intentional internal overflow.
+
+Do not classify intentional scrolling as a defect without inspecting its purpose.
+
+## 72. Light, Dark, and System appearance
+
+Verify all applicable design counterparts.
+
+Check:
+
+- Initial appearance.
+- Manual Light selection.
+- Manual Dark selection.
+- System light preference.
+- System dark preference.
+- Reload.
+- Navigation between surfaces.
+- Menus and portals.
+- Canvas.
+- Tiptap.
+- Diffs.
+- Tables.
+- Dialogs.
+- Checkout.
+- Invoices.
+- Administrative feedback.
+
+Inspect flash of incorrect theme during initial loading.
+
+Inspect missing theme tokens and hardcoded light-only colors.
+
+Appearance changes must preserve all applicable committed data, editable state, selections, and pending operations.
+
+Do not implement another appearance provider.
+
+## 73. Motion annotations
+
+Inspect the original source motion annotations.
+
+Important references:
+
+```text
+public.figcraft
+7634 — Landing Motion Annotations
+
+user.figcraft
+28680 — Idea & Discovery Motion Notes
+```
+
+Verify applicable source-defined motion, including:
+
+- Composer focus: 150ms.
+- Composer submit transition: 200ms.
+- Landing demo node appearance: 120ms intervals.
+- Landing section stagger: 400ms.
+- Workflow stage sequence: 300ms.
+- Revision apply transition: 250ms.
+- Technology category stagger: 60ms.
+- Discovery question transition: 180ms opacity and 12px directional slide.
+
+Verify actual motion rather than introducing generic animation throughout the application.
+
+Respect source-specific exceptions.
+
+Check:
+
+- Layout stability.
+- Interrupted transitions.
+- Rapid repeated interactions.
+- Off-screen animation behavior.
+- Reduced-motion fallback.
+- Correct final UI state after animation.
+
+Do not add bounce effects, gratuitous animation, or additional decorative motion.
+
+## 74. Accessibility verification
+
+Perform actual keyboard navigation for representative workflows.
+
+Verify:
+
+- Logical tab order.
+- Visible focus.
+- Accessible control names.
+- Escape dismissal.
+- Dialog focus trapping.
+- Dialog focus restoration.
+- Menu keyboard operation.
+- Form labels.
+- Required-field feedback.
+- Tab semantics.
+- Pagination labels.
+- Status announcements.
+- Accessible alternatives to applicable pointer-only interactions.
+- Reduced-motion behavior.
+
+Inspect meaningful contrast in both appearances.
+
+Use existing accessibility testing support where available.
+
+Do not introduce a large new testing dependency without a genuine requirement.
+
+Do not claim full accessibility conformance solely from passing automated checks.
+
+Record unverified assistive-technology scenarios accurately.
+
+---
+
+# Part P — Persistence, Race Conditions, and Data Isolation
+
+## 75. Reload and navigation recovery
+
+Perform actual browser reloads at relevant states:
+
+- Logged-in dashboard.
+- Saved Discovery.
+- Modified Tech Stack.
+- Feature Canvas.
+- Edited PRD.
+- Pending AI proposal.
+- Acceptance Criteria.
+- Active Kanban.
+- Pending payment.
+- Successful activation.
+- Admin list filters.
+- Committed administrative mutation.
+
+Verify the actual documented persistence policy.
+
+Do not expect transient UI state to persist if the approved implementation intentionally excludes it.
+
+Do not accept loss of committed data.
+
+## 76. Cross-account and cross-project checks
+
+Use isolated synthetic accounts and projects.
+
+Verify:
+
+- Project A data does not appear in Project B.
+- Account A data does not appear in Account B.
+- Old assistant conversation does not leak.
+- Old checkout result does not modify another account.
+- Administrative data remains within its synthetic boundary.
+- Direct invalid record navigation does not display unrelated records.
+
+These checks verify prototype behavior only.
+
+Do not treat them as production penetration testing or backend authorization evidence.
+
+## 77. Race conditions and repeated actions
+
+Test:
+
+- Rapid repeated submit.
+- Cancel during loading.
+- Switch route during an operation.
+- Switch project before a previous response returns.
+- Logout during an operation.
+- Retry after failure.
+- Rapid filter changes.
+- Theme switch during pending mutation.
+- Reopen completed action.
+- Repeated payment verification.
+- Repeated entitlement fulfillment.
+- Repeated administrative confirmation.
+
+Use deterministic delays and scenarios supported by the existing mocks.
+
+Do not introduce randomness into production-like prototype behavior.
+
+Verify stale results cannot overwrite newer committed state.
+
+---
+
+# Part Q — Browser Errors and Performance Investigation
+
+## 78. Browser console and request inspection
+
+Collect actual evidence from representative browser journeys.
+
+Inspect:
+
+- Uncaught runtime exceptions.
+- Unhandled promise rejections.
+- React warnings.
+- Hydration mismatches.
+- Invalid DOM structure.
+- Missing assets.
+- Failed font requests.
+- Broken module imports.
+- Unexpected request failures.
+- Worker errors.
+- Editor errors.
+- Canvas errors.
+- Requests to real external providers.
+
+Distinguish intentional simulated failure scenarios from unexpected application defects.
+
+Do not hide browser errors through console suppression.
+
+Do not disable Vite HMR overlays merely to conceal genuine errors.
+
+Do not indiscriminately remove application logging.
+
+Fix root causes.
+
+## 79. Performance measurement
+
+Measure relevant actual behavior before optimizing.
+
+Applicable observations:
+
+- Native development-server startup.
+- First route response.
+- Cold route navigation.
+- Warm route navigation.
+- Public page asset loading.
+- Dashboard rendering.
+- Feature Canvas initialization.
+- ELK layout duration.
+- Task Canvas initialization.
+- Dagre layout duration.
+- Tiptap initialization.
+- Editor input responsiveness.
+- Large task-list rendering.
+- Administrative table rendering.
+- Export preparation.
+- Production build output.
+
+Use the available browser Performance APIs, Playwright timing, existing development tooling, or browser profiling tools.
+
+Record:
+
+- Environment.
+- Route.
+- Scenario.
+- Dataset size.
+- Viewport.
+- Browser.
+- Cold or warm measurement.
+- Actual observed result.
+
+Separate intentional mock-generation latency from actual UI or application performance overhead.
+
+Do not invent performance scores or claim improvements without measurements.
+
+## 80. Performance remediation
+
+Investigate actual bottlenecks.
+
+Applicable fixes may include:
+
+- Accidental eager imports.
+- Unnecessary provider initialization.
+- Repeated expensive graph layout.
+- Excessive rerendering.
+- Repeated full-project persistence.
+- Repeated fixture generation.
+- Unnecessary editor remounts.
+- Incorrect query invalidation.
+- Unreleased object URLs.
+- Duplicate event listeners.
+- Off-screen animation.
+- Unnecessary large data serialization.
+
+Preserve approved functionality and technology choices.
+
+Do not optimize by removing required UI, reducing approved functionality, or substituting placeholder content.
+
+Do not perform speculative major rewrites.
+
+Measure the affected behavior again after a meaningful performance fix.
+
+---
+
+# Part R — Defect Management and Remediation
+
+## 81. Record actual defects
+
+Maintain a concise defect register.
+
+Each confirmed defect should include:
+
+```text
+Defect ID
+Application surface
+Actual route
+Source frame ID
+Viewport and appearance
+Reproduction steps
+Expected behavior
+Observed behavior
+Severity
+Root cause
+Affected source files
+Fix summary
+Retest evidence
+Regression status
+```
+
+Do not populate the register with fabricated bugs.
+
+Do not assume every previously listed risk actually exists.
+
+Record only issues supported by inspection or reproducible behavior.
+
+## 82. Severity classification
+
+Use a practical severity model.
+
+### P0 — Blocker
+
+Examples:
+
+- Application cannot start.
+- Main workflow cannot proceed.
+- Committed project data is unexpectedly lost.
+- Cross-account data corruption.
+- Unintended real external financial or AI operation.
+
+### P1 — Major
+
+Examples:
+
+- Broken primary feature.
+- Invalid stage transition.
+- Duplicate entitlement.
+- Artifact overwrite.
+- Incorrect administrative mutation.
+- Unusable responsive layout.
+- Reproducible crash.
+
+### P2 — Moderate
+
+Examples:
+
+- Incorrect interaction state.
+- Broken secondary navigation.
+- Significant visual inconsistency.
+- Recoverable usability defect.
+- Incorrect spacing causing functional difficulty.
+
+### P3 — Minor
+
+Examples:
+
+- Small source-supported spacing discrepancy.
+- Minor typography inconsistency.
+- Noncritical alignment defect.
+- Minor visual polish issue.
+
+Prioritize P0 and P1.
+
+Fix all reproducible frontend defects that are reasonably within the approved scope.
+
+Do not deliberately leave significant defects unresolved while focusing on decorative polish.
+
+## 83. Fix and retest cycle
+
+For every applicable defect:
+
+1. Reproduce the defect.
+2. Capture evidence.
+3. Identify root cause.
+4. Implement a targeted fix.
+5. Rerun the original reproduction.
+6. Verify expected behavior.
+7. Verify relevant adjacent features.
+8. Verify applicable responsive and appearance counterparts.
+9. Add or update a regression test where meaningful.
+10. Record the actual result.
+
+Do not use screenshot manipulation to conceal defects.
+
+Do not adjust design references to match incorrect implementation.
+
+Do not mark a defect fixed merely because a code change was made.
+
+A fix is verified only after the relevant behavior is successfully retested.
+
+## 84. Design fidelity and anti-slop gate
+
+Preserve all previously approved design decisions.
+
+Inspect for:
+
+- Generic AI-generated layouts.
+- Random gradient backgrounds.
+- Unapproved decorative badges.
+- Oversized cards.
+- Excessive rounded corners.
+- Generic marketing copy.
+- Duplicate topbars.
+- Unapproved breadcrumbs.
+- Inconsistent icon treatment.
+- Incorrect spacing.
+- Invented statistics.
+- Decorative status dots.
+- Three-dot loaders.
+- Ellipsis-only action menus.
+- Prohibited decorative middle-dot separators.
+
+Preserve functional canvas connection handles, graph marks, ordinary punctuation, and necessary data indicators.
+
+Do not remove functional graph controls under the ZERO DOTS rule.
+
+Do not change approved content or product structure merely to satisfy subjective aesthetic preferences.
+
+---
+
+# Part S — Browser Test Organization and Evidence
+
+## 85. Automated browser regression tests
+
+Reuse existing Playwright configuration.
+
+Add or update meaningful browser tests for critical workflows.
+
+Suggested logical grouping:
+
+```text
+Public and navigation
+Authentication and onboarding
+Project lifecycle
+Planning pipeline
+Feature Canvas
+PRD and artifact revisions
+Acceptance Criteria
+Task Workspace
+Implementation handoff and exports
+Account and billing
+Admin management
+Admin operations
+Responsive and appearance
+Persistence and recovery
+```
+
+Adapt to actual test-directory conventions.
+
+Do not create hundreds of duplicate tests that assert identical shared behavior.
+
+Use parameterized coverage where appropriate.
+
+Use stable semantic locators and meaningful test identifiers where necessary.
+
+Prefer waiting for actual observable conditions.
+
+Do not rely on arbitrary sleep durations to make asynchronous tests pass.
+
+Do not disable retries or errors in a way that hides intermittent failures.
+
+Investigate flaky tests.
+
+## 86. Test-data isolation
+
+Use separate browser contexts or equivalent isolated fixture environments.
+
+Do not mutate actual user-created projects.
+
+Use deterministic seeded synthetic records for:
+
+- Empty accounts.
+- Normal projects.
+- Large projects.
+- Partial generation.
+- Failed operations.
+- Active paid subscriptions.
+- Insufficient usage.
+- Pending payment.
+- Failed activation.
+- Restricted accounts.
+- Administrative events.
+
+Do not expose scenario-control UI to ordinary production-facing application routes merely to facilitate tests.
+
+Use the existing test injection or mock configuration architecture.
+
+Preserve actual stored records outside the test environment.
+
+## 87. Evidence storage
+
+Use a consistent evidence organization compatible with the repository.
+
+Suggested destinations:
+
+```text
+docs/frontend/qa/
+  coverage.md
+  defects.md
+  performance.md
+
+test-results/
+  screenshots/
+  traces/
+  downloads/
+```
+
+Use existing output conventions where available.
+
+Keep large generated browser artifacts out of ordinary version control where appropriate.
+
+Retain enough evidence for reproducibility.
+
+Record relative artifact paths in the QA report.
+
+Suggested screenshot naming:
+
+```text
+[frame-id]-[scenario]-[viewport]-[theme]-before.png
+[frame-id]-[scenario]-[viewport]-[theme]-after.png
+```
+
+Do not fabricate evidence paths.
+
+Do not store real credentials, sensitive private data, or actual user project content in QA artifacts.
+
+## 88. Coverage status
+
+Update the F25 source-coverage inventory.
+
+Use explicit statuses such as:
+
+```text
+Passed — visually and functionally verified
+Passed — functional verification
+Passed — structural source comparison
+Verified shared component
+Reference-only
+Intentional adaptation
+Failed
+Blocked
+Not verified
+Deferred backend
+```
+
+Record evidence separately for:
+
+- Visual fidelity.
+- Functional behavior.
+- Responsive behavior.
+- Appearance.
+- Automated regression.
+
+Do not use a single Passed status to imply every category was verified.
+
+Every one of the 646 product frames must receive an appropriate disposition.
+
+A motion annotation or reusable component sheet may be verified through its actual associated runtime behavior.
+
+Do not claim 646 distinct browser scenarios were executed if some frames were covered through shared or reference-only mappings.
+
+---
+
+# Part T — Required Execution Sequence
+
+## 89. Complete the task in this order
+
+### Step 1 — Baseline
+
+Inspect the repository and F25 handoff.
+
+Validate the actual source archives.
+
+Run initial quality checks.
+
+### Step 2 — Browser environment
+
+Start the application.
+
+Resolve genuine startup blockers.
+
+Prepare isolated fixtures, browser contexts, and viewport configurations.
+
+### Step 3 — Public and entry flows
+
+Verify Public Website, Authentication, Onboarding, Landing handoff, and Project Library.
+
+Fix discovered defects and retest.
+
+### Step 4 — Initial planning
+
+Verify Idea, Discovery, and Technology Stack.
+
+Fix discovered defects and retest.
+
+### Step 5 — Main planning workspaces
+
+Verify Feature Canvas, PRD, Acceptance Criteria, and Tasks.
+
+Perform actual editing, graph, proposal, diff, and history interactions.
+
+Fix discovered defects and retest.
+
+### Step 6 — Implementation and export
+
+Verify mock CLI handoff, clipboard, task synchronization, and actual file downloads.
+
+Fix discovered defects and retest.
+
+### Step 7 — Account and Billing
+
+Verify account settings, usage limits, plan lifecycle, checkout, payment recovery, and invoice downloads.
+
+Fix discovered defects and retest.
+
+### Step 8 — Admin Application
+
+Verify access, shell, Overview, Users, Subscriptions, Transactions, Plans, AI Operations, System Health, Audit Logs, and administrative feedback.
+
+Fix discovered defects and retest.
+
+### Step 9 — End-to-end regression journeys
+
+Execute the complete Golden journeys.
+
+Resolve cross-feature defects.
+
+### Step 10 — Responsive, appearance, motion, and accessibility
+
+Verify source-aligned layouts and additional robustness viewports.
+
+Resolve remaining applicable rendering and interaction defects.
+
+### Step 11 — Performance investigation
+
+Measure actual behavior.
+
+Fix demonstrated bottlenecks.
+
+Remeasure affected flows.
+
+### Step 12 — Final regression and quality checks
+
+Rerun relevant browser tests after remediation.
+
+Run all required automated checks.
+
+Ensure meaningful fixes have not caused regressions.
+
+### Step 13 — Completion report
+
+Finalize source coverage, defect register, actual test results, evidence, unresolved limitations, and frontend-to-backend handoff.
+
+Stop after F26.
+
+---
+
+# Part U — Final Quality Gate
+
+## 90. Required automated commands
+
+Run the actual repository equivalents of:
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test
+pnpm build
+```
+
+Run the existing Playwright or applicable browser test command.
+
+Determine the actual script from package.json.
+
+Do not invent a passing script name.
+
+If Playwright is configured directly, use the supported installed-version invocation.
+
+Record actual:
+
+- Command.
+- Result.
+- Test counts.
+- Failed tests.
+- Skipped tests.
+- Environment limitations.
+- Relevant output.
+
+Do not report skipped or blocked tests as passed.
+
+## 91. Final functional gate
+
+The frontend should satisfy all applicable verified requirements.
+
+### Public
+
+- Approved routes and navigation work.
+- Landing handoff works.
+- Pricing remains truthful.
+- Help and Contact interactions work.
+- Legal and 404 routes work.
+
+### User
+
+- Authentication and onboarding work as simulated.
+- Project lifecycle works.
+- The complete planning pipeline works.
+- Canvas editing works.
+- PRD editing works.
+- Acceptance Criteria works.
+- Task views remain synchronized.
+- AI proposals and history work.
+- Implementation handoff works as simulated.
+- Actual clipboard and export behavior is verified where available.
+
+### Billing
+
+- Usage state remains coherent.
+- Manual actions remain available.
+- Mock checkout works.
+- Payment and activation remain separate.
+- Duplicate fulfillment is prevented.
+- Historical records remain stable.
+- Invoice download works.
+
+### Admin
+
+- Administrative prototype access works.
+- Overview navigation works.
+- Management operations work against synthetic data.
+- Payment reconciliation preserves financial history.
+- Operational retry preserves original attempts.
+- System Health remains explicitly simulated.
+- Audit Logs reflect actual applicable events.
+
+## 92. Final visual gate
+
+Verify:
+
+- Applicable source frame mappings are complete.
+- Main page compositions remain faithful to FigCraft.
+- Approved responsive layouts work.
+- Light and Dark counterparts are covered.
+- Appearance switching preserves application state.
+- No confirmed significant visual defects remain unresolved without explanation.
+- Shared visual primitives are coherent.
+- Original approved artwork is preserved.
+
+Do not claim 100% pixel-perfect visual parity unless appropriate direct reference-render comparison evidence actually supports it.
+
+Distinguish source-faithful implementation from exact pixel identity.
+
+## 93. Remaining blockers
+
+If a genuine blocker remains:
+
+- Explain its actual cause.
+- Identify affected features and source frames.
+- Record attempted remediation.
+- Identify available evidence.
+- Describe what remains unverified.
+- Provide the smallest specific resolution needed.
+
+Do not label the frontend fully verified if critical tests remain blocked.
+
+Do not invent another large feature implementation phase.
+
+Do not conceal unfinished work through vague completion claims.
+
+---
+
+# Part V — Final Documentation and Backend Handoff
+
+## 94. Required final documentation
+
+Create or update:
+
+```text
+docs/frontend/source-coverage.md
+
+docs/frontend/qa/coverage.md
+docs/frontend/qa/defects.md
+docs/frontend/qa/performance.md
+
+docs/frontend/F26-handoff.md
+```
+
+Reuse existing equivalent documentation where present.
+
+Do not create redundant documents solely to match these suggested filenames.
+
+The final handoff must record:
+
+- Actual repository and source baseline.
+- Actual tested routes.
+- Actual browsers.
+- Actual viewport coverage.
+- Actual Light and Dark coverage.
+- Source frame coverage.
+- Reference rendering availability.
+- Functional test results.
+- End-to-end journey results.
+- Actual screenshot evidence.
+- Actual browser-console findings.
+- Actual download verification.
+- Performance observations.
+- Defects discovered.
+- Defects fixed.
+- Regression results.
+- Remaining defects.
+- Blocked cases.
+- Unverified cases.
+- Actual quality-command results.
+- Current frontend limitations.
+- Final readiness verdict.
+
+Do not reproduce this entire prompt in the report.
+
+## 95. Readiness verdict
+
+Use an evidence-based final verdict.
+
+Possible outcomes:
+
+```text
+Frontend prototype verified and ready for backend integration
+
+Frontend prototype substantially verified with documented limitations
+
+Frontend prototype not yet ready due to unresolved critical blockers
+```
+
+Choose the verdict based on actual results.
+
+Do not automatically select the first verdict.
+
+Frontend readiness does not mean production readiness.
+
+## 96. Future backend integration boundaries
+
+Document the actual frontend service contracts that will eventually require replacement or connection.
+
+Applicable boundaries:
+
+```text
+Mock authentication
+→ Better Auth and actual OAuth integration
+
+Local project persistence
+→ Authenticated backend services and PostgreSQL/Drizzle
+
+Deterministic AI operation services
+→ Actual AI provider integration through the approved architecture
+
+Local usage accounting
+→ Authoritative backend usage enforcement
+
+Mock checkout and payment provider
+→ Midtrans and trusted payment verification
+
+Local fulfillment
+→ Durable backend entitlement processing
+
+Simulated CLI authorization and progress
+→ Actual supported implementation-agent integration
+
+Synthetic administrative repository
+→ Authorized backend administrative APIs
+
+Synthetic System Health
+→ Actual operational telemetry
+
+Local administrative events
+→ Production audit infrastructure
+```
+
+These are integration boundaries, not instructions to implement them during F26.
+
+Preserve existing architecture decisions.
+
+Do not invent final API contracts where they have not been approved.
+
+Record unresolved legal, commercial, and operational policies separately.
+
+---
+
+# Part W — Strict Scope Exclusions
+
+## 97. Do not implement
+
+- Production authentication.
+- Actual OAuth requests.
+- Production database integration.
+- Drizzle production migrations.
+- Actual AI provider requests.
+- Real 9Router generation.
+- Authoritative financial usage metering.
+- Real Midtrans payments.
+- Payment webhooks.
+- Real subscription charges.
+- Refunds.
+- Chargebacks.
+- Final tax calculations.
+- Final proration rules.
+- Real CLI execution.
+- Real implementation-agent authorization.
+- Actual background workers.
+- Production infrastructure monitoring.
+- Production audit logging.
+- Production deployment.
+
+Do not introduce:
+
+- Existing codebase planning.
+- Team collaboration.
+- Organization management.
+- New subscription tiers.
+- Automatic top-up.
+- Pay-as-you-go.
+- A new product redesign.
+- New unrelated administrative modules.
+
+Do not replace the approved stack.
+
+Do not modify original FigCraft archives.
+
+Do not delete actual user-created records during QA.
+
+Do not remove legitimate features to make tests pass.
+
+Do not fake test results.
+
+Do not commit or push repository changes unless explicitly authorized.
+
+## 98. Final instruction
+
+Perform the actual final frontend browser QA and remediation of Specenter.
+
+This task must produce working improvements, not merely a list of potential issues.
+
+Verify the application against the actual approved FigCraft sources.
+
+Exercise complete user and administrative workflows.
+
+Find and fix genuine frontend defects.
+
+Preserve data integrity, visual consistency, responsive behavior, accessibility, and performance.
+
+Use deterministic synthetic fixtures and keep every external operation simulated.
+
+Retest all applicable fixes.
+
+Run the required final quality checks.
+
+Provide accurate evidence, actual results, remaining limitations, and a justified frontend readiness verdict.
+
+Do not claim production readiness.
+
+Do not begin backend implementation.
+
+F26 is the final task in the 26-prompt frontend implementation roadmap.
+
+Stop after completing F26.

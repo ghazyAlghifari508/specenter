@@ -1,5 +1,7 @@
 # F12 Frontend Handoff — Tech Stack Selection, Comparison, Compatibility & F13 Generation
 
+> F25 update: the temporary `FeatureCanvasHandoffPage` was removed; `/projects/$projectId/features` now renders the real Feature Canvas. See [`F25-handoff.md`](./F25-handoff.md).
+
 ## Scope Implemented
 
 F12 delivers the complete Tech Stack Selection experience under `PreWorkspaceLayout`: asynchronous mock stack recommendations (`complete`, `partial`, `manual-only`, failure/cancellation recovery), reusable category selection dialogs with instant search, detail drawers, side-by-side comparison tables, custom technologies and categories, deterministic compatibility evaluation & conflict resolution, project-owned revision tracking & requirements-change refresh, and the mock Feature Generation handoff to `/projects/$projectId/features`.

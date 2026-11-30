@@ -18,7 +18,7 @@ import {
   clearPendingIdeaDraft,
   PENDING_IDEA_STORAGE_KEY,
   readPendingIdeaDraft,
-} from '@/features/landing/lib/idea-draft'
+} from '@/lib/pending-idea'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

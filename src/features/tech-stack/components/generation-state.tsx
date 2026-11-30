@@ -50,9 +50,9 @@ function FeatureGenerationIllustration() {
 
       <div className="relative flex flex-1 flex-col gap-2 border-l border-border pl-4">
         {[
-          { title: 'Accounts', sub: 'Sign in · Profile' },
-          { title: 'Expenses', sub: 'Add · History' },
-          { title: 'Budgets', sub: 'Monthly · Summary' },
+          { title: 'Accounts', sub: 'Sign in — Profile' },
+          { title: 'Expenses', sub: 'Add — History' },
+          { title: 'Budgets', sub: 'Monthly — Summary' },
         ].map((node) => (
           <div
             key={node.title}

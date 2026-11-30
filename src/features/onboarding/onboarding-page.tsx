@@ -6,6 +6,7 @@ import {
   type CodingTool,
   type OnboardingStep,
 } from '@/schemas/auth-onboarding'
+import { resolvePendingIdeaDestination } from '@/lib/pending-idea'
 import { mockOnboardingService, type OnboardingService } from '@/services/mock/onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
 import { OnboardingLayout } from './components/onboarding-layout'
@@ -57,7 +58,7 @@ export function OnboardingPage({
   }, [])
 
   const safeRedirect = sanitizeInternalRedirect(redirectParam)
-  const destination = safeRedirect ?? '/app'
+  const destination = resolvePendingIdeaDestination(safeRedirect) ?? '/app'
 
   useEffect(() => {
     if (status === 'initializing') {

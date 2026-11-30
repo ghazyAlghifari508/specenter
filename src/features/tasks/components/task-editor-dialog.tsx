@@ -132,7 +132,7 @@ export function TaskEditorDialog({ open, taskId, onOpenChange }: TaskEditorDialo
             <Field label="Source links" htmlFor="task-source">
               <input
                 id="task-source"
-                value={linked.join(' · ') || 'None'}
+                value={linked.join(', ') || 'None'}
                 readOnly
                 className={cnInput(INPUT, 'text-foreground-muted')}
               />

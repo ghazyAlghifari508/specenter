@@ -20,10 +20,29 @@ function textNode(text: string, bold = false): PrdJsonNode {
   return bold ? { type: 'text', text, marks: [{ type: 'bold' }] } : { type: 'text', text }
 }
 
+/** Splits plain text into text nodes while converting **bold** spans. */
+function inlineNodes(text: string): PrdJsonNode[] {
+  const nodes: PrdJsonNode[] = []
+  const pattern = /\*\*([^*]+)\*\*/g
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(textNode(text.slice(lastIndex, match.index)))
+    }
+    nodes.push(textNode(match[1] ?? '', true))
+    lastIndex = match.index + match[0].length
+  }
+  if (lastIndex < text.length) {
+    nodes.push(textNode(text.slice(lastIndex)))
+  }
+  return nodes
+}
+
 function paragraph(text: string): PrdJsonNode {
   return {
     type: 'paragraph',
-    content: text ? [textNode(text)] : [],
+    content: text ? inlineNodes(text) : [],
   }
 }
 

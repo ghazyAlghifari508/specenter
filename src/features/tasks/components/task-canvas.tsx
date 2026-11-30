@@ -199,7 +199,6 @@ export function TaskCanvas({
         minZoom={0.3}
         maxZoom={1.8}
         deleteKeyCode={null}
-        proOptions={{ hideAttribution: true }}
         className="task-flow"
       >
         <Background

@@ -41,8 +41,8 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     compactYearlyInterval: '',
     ctaLabel: 'Get started',
     usageSummary: '— Monthly AI usage',
-    usageNote: 'Resets monthly · no rollover',
-    yearlyUsageNote: 'Resets monthly · no rollover',
+    usageNote: 'Resets monthly — no rollover',
+    yearlyUsageNote: 'Resets monthly — no rollover',
     extraUsageEligible: false,
     sectionHeading: 'Planning tools',
     features: [
@@ -74,7 +74,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     compactYearlyInterval: '/ yr',
     ctaLabel: 'Get Pro',
     usageSummary: '— Monthly AI usage',
-    usageNote: 'Resets monthly · extra usage eligible',
+    usageNote: 'Resets monthly — extra usage eligible',
     yearlyUsageNote: 'Monthly allowance, resets each month',
     extraUsageEligible: true,
     sectionHeading: 'Everything in Free, plus',
@@ -106,8 +106,8 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     compactYearlyInterval: '/ yr',
     ctaLabel: 'Get Max',
     usageSummary: '— Monthly AI usage',
-    usageNote: 'Higher monthly allowance · resets monthly',
-    yearlyUsageNote: 'Higher monthly allowance · resets monthly',
+    usageNote: 'Higher monthly allowance — resets monthly',
+    yearlyUsageNote: 'Higher monthly allowance — resets monthly',
     extraUsageEligible: true,
     sectionHeading: 'Everything in Pro, plus',
     features: [
@@ -398,13 +398,13 @@ export const EXTRA_USAGE_ILLUSTRATION = {
   monthlyExample: {
     title: 'Monthly allowance',
     value: '100 / 100 used',
-    caption: 'Monthly allowance used first · resets monthly',
+    caption: 'Monthly allowance used first — resets monthly',
   },
   flowCue: 'Used after monthly allowance',
   extraExample: {
     title: 'Extra usage',
     value: '+50 available',
-    caption: 'One-time purchase · does not change your plan',
+    caption: 'One-time purchase — does not change your plan',
   },
   panelFooter: 'Managed in Plan & Billing',
 } as const

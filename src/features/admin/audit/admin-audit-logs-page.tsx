@@ -36,6 +36,11 @@ const AUDIT_ACTIONS = [
   'Payment verified',
   'Account suspended',
   'Subscription revoked',
+  'Subscription granted',
+  'Activation recovered',
+  'Operation retried',
+  'Usage reviewed',
+  'Package updated',
 ] as const
 
 const ACTION_OPTIONS = [
@@ -45,6 +50,7 @@ const ACTION_OPTIONS = [
 
 const ADMINISTRATOR_OPTIONS = [
   { value: '', label: 'All administrators' },
+  { value: 'Administrator', label: 'Administrator (this prototype)' },
   { value: 'Alex Morgan', label: 'Alex Morgan' },
   { value: 'Jordan Lee', label: 'Jordan Lee' },
 ] as const

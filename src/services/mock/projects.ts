@@ -27,6 +27,7 @@ import type {
   SaveTaskGenerationResultRequest,
   SaveTaskWorkspaceRequest,
 } from '@/services/projects'
+import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { createSourceProjectFixtures } from './project-fixtures'
 
 export const MOCK_PROJECTS_STORAGE_KEY = 'specenter.mock-projects.v2'
@@ -1019,6 +1020,9 @@ export function createMockProjectService(): ProjectService {
         ...existing,
         updatedAt: nowIso,
         taskGenerationResult: request.result,
+        taskWorkspaceState:
+          existing.taskWorkspaceState ??
+          initializeTaskWorkspace(request.projectId, request.result, nowIso),
         taskGraphPreview: {
           rootLabel: 'Foundation',
           leftLabel: 'Core services',

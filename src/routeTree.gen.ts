@@ -40,9 +40,13 @@ import { Route as UserProjectsNewRouteImport } from './routes/_user/projects/new
 import { Route as UserSettingsIndexRouteImport } from './routes/_user/settings/index'
 import { Route as UserSettingsAccountRouteImport } from './routes/_user/settings/account'
 import { Route as UserSettingsBillingRouteImport } from './routes/_user/settings/billing'
+import { Route as AdminAiOperationsIndexRouteImport } from './routes/admin/ai-operations.index'
 import { Route as AdminAiOperationsOperationIdRouteImport } from './routes/admin/ai-operations.$operationId'
+import { Route as AdminSubscriptionsIndexRouteImport } from './routes/admin/subscriptions.index'
 import { Route as AdminSubscriptionsSubscriptionIdRouteImport } from './routes/admin/subscriptions.$subscriptionId'
+import { Route as AdminTransactionsIndexRouteImport } from './routes/admin/transactions.index'
 import { Route as AdminTransactionsTransactionIdRouteImport } from './routes/admin/transactions.$transactionId'
+import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users.$userId'
 import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
 import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_dashboard/app/archived'
@@ -214,24 +218,44 @@ const UserSettingsBillingRoute = UserSettingsBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => UserSettingsRoute,
 } as any)
+const AdminAiOperationsIndexRoute = AdminAiOperationsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminAiOperationsRoute,
+} as any)
 const AdminAiOperationsOperationIdRoute =
   AdminAiOperationsOperationIdRouteImport.update({
     id: '/$operationId',
     path: '/$operationId',
     getParentRoute: () => AdminAiOperationsRoute,
   } as any)
+const AdminSubscriptionsIndexRoute = AdminSubscriptionsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminSubscriptionsRoute,
+} as any)
 const AdminSubscriptionsSubscriptionIdRoute =
   AdminSubscriptionsSubscriptionIdRouteImport.update({
     id: '/$subscriptionId',
     path: '/$subscriptionId',
     getParentRoute: () => AdminSubscriptionsRoute,
   } as any)
+const AdminTransactionsIndexRoute = AdminTransactionsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminTransactionsRoute,
+} as any)
 const AdminTransactionsTransactionIdRoute =
   AdminTransactionsTransactionIdRouteImport.update({
     id: '/$transactionId',
     path: '/$transactionId',
     getParentRoute: () => AdminTransactionsRoute,
   } as any)
+const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminUsersRoute,
+} as any)
 const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
   id: '/$userId',
   path: '/$userId',
@@ -371,6 +395,10 @@ export interface FileRoutesByFullPath {
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/help/': typeof PublicHelpIndexRoute
   '/settings/': typeof UserSettingsIndexRoute
+  '/admin/ai-operations/': typeof AdminAiOperationsIndexRoute
+  '/admin/subscriptions/': typeof AdminSubscriptionsIndexRoute
+  '/admin/transactions/': typeof AdminTransactionsIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/app/archived': typeof UserDashboardAppArchivedRoute
   '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
@@ -401,13 +429,9 @@ export interface FileRoutesByTo {
   '/refund': typeof PublicRefundRoute
   '/terms': typeof PublicTermsRoute
   '/billing': typeof UserBillingRoute
-  '/admin/ai-operations': typeof AdminAiOperationsRouteWithChildren
   '/admin/audit-logs': typeof AdminAuditLogsRoute
   '/admin/plans': typeof AdminPlansRoute
-  '/admin/subscriptions': typeof AdminSubscriptionsRouteWithChildren
   '/admin/system-health': typeof AdminSystemHealthRoute
-  '/admin/transactions': typeof AdminTransactionsRouteWithChildren
-  '/admin/users': typeof AdminUsersRouteWithChildren
   '/admin': typeof AdminIndexRoute
   '/help/$slug': typeof PublicHelpSlugRoute
   '/projects/new': typeof UserProjectsNewRoute
@@ -419,6 +443,10 @@ export interface FileRoutesByTo {
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/help': typeof PublicHelpIndexRoute
   '/settings': typeof UserSettingsIndexRoute
+  '/admin/ai-operations': typeof AdminAiOperationsIndexRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsIndexRoute
+  '/admin/transactions': typeof AdminTransactionsIndexRoute
+  '/admin/users': typeof AdminUsersIndexRoute
   '/app/archived': typeof UserDashboardAppArchivedRoute
   '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
@@ -474,6 +502,10 @@ export interface FileRoutesById {
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/_public/help/': typeof PublicHelpIndexRoute
   '/_user/settings/': typeof UserSettingsIndexRoute
+  '/admin/ai-operations/': typeof AdminAiOperationsIndexRoute
+  '/admin/subscriptions/': typeof AdminSubscriptionsIndexRoute
+  '/admin/transactions/': typeof AdminTransactionsIndexRoute
+  '/admin/users/': typeof AdminUsersIndexRoute
   '/_user/_dashboard/app/archived': typeof UserDashboardAppArchivedRoute
   '/_user/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/_user/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
@@ -527,6 +559,10 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/help/'
     | '/settings/'
+    | '/admin/ai-operations/'
+    | '/admin/subscriptions/'
+    | '/admin/transactions/'
+    | '/admin/users/'
     | '/app/archived'
     | '/projects/$projectId/ac'
     | '/projects/$projectId/discovery'
@@ -557,13 +593,9 @@ export interface FileRouteTypes {
     | '/refund'
     | '/terms'
     | '/billing'
-    | '/admin/ai-operations'
     | '/admin/audit-logs'
     | '/admin/plans'
-    | '/admin/subscriptions'
     | '/admin/system-health'
-    | '/admin/transactions'
-    | '/admin/users'
     | '/admin'
     | '/help/$slug'
     | '/projects/new'
@@ -575,6 +607,10 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/help'
     | '/settings'
+    | '/admin/ai-operations'
+    | '/admin/subscriptions'
+    | '/admin/transactions'
+    | '/admin/users'
     | '/app/archived'
     | '/projects/$projectId/ac'
     | '/projects/$projectId/discovery'
@@ -629,6 +665,10 @@ export interface FileRouteTypes {
     | '/admin/users/$userId'
     | '/_public/help/'
     | '/_user/settings/'
+    | '/admin/ai-operations/'
+    | '/admin/subscriptions/'
+    | '/admin/transactions/'
+    | '/admin/users/'
     | '/_user/_dashboard/app/archived'
     | '/_user/projects/$projectId/ac'
     | '/_user/projects/$projectId/discovery'
@@ -876,12 +916,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserSettingsBillingRouteImport
       parentRoute: typeof UserSettingsRoute
     }
+    '/admin/ai-operations/': {
+      id: '/admin/ai-operations/'
+      path: '/'
+      fullPath: '/admin/ai-operations/'
+      preLoaderRoute: typeof AdminAiOperationsIndexRouteImport
+      parentRoute: typeof AdminAiOperationsRoute
+    }
     '/admin/ai-operations/$operationId': {
       id: '/admin/ai-operations/$operationId'
       path: '/$operationId'
       fullPath: '/admin/ai-operations/$operationId'
       preLoaderRoute: typeof AdminAiOperationsOperationIdRouteImport
       parentRoute: typeof AdminAiOperationsRoute
+    }
+    '/admin/subscriptions/': {
+      id: '/admin/subscriptions/'
+      path: '/'
+      fullPath: '/admin/subscriptions/'
+      preLoaderRoute: typeof AdminSubscriptionsIndexRouteImport
+      parentRoute: typeof AdminSubscriptionsRoute
     }
     '/admin/subscriptions/$subscriptionId': {
       id: '/admin/subscriptions/$subscriptionId'
@@ -890,12 +944,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSubscriptionsSubscriptionIdRouteImport
       parentRoute: typeof AdminSubscriptionsRoute
     }
+    '/admin/transactions/': {
+      id: '/admin/transactions/'
+      path: '/'
+      fullPath: '/admin/transactions/'
+      preLoaderRoute: typeof AdminTransactionsIndexRouteImport
+      parentRoute: typeof AdminTransactionsRoute
+    }
     '/admin/transactions/$transactionId': {
       id: '/admin/transactions/$transactionId'
       path: '/$transactionId'
       fullPath: '/admin/transactions/$transactionId'
       preLoaderRoute: typeof AdminTransactionsTransactionIdRouteImport
       parentRoute: typeof AdminTransactionsRoute
+    }
+    '/admin/users/': {
+      id: '/admin/users/'
+      path: '/'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof AdminUsersRoute
     }
     '/admin/users/$userId': {
       id: '/admin/users/$userId'
@@ -1146,10 +1214,12 @@ const UserRouteWithChildren = UserRoute._addFileChildren(UserRouteChildren)
 
 interface AdminAiOperationsRouteChildren {
   AdminAiOperationsOperationIdRoute: typeof AdminAiOperationsOperationIdRoute
+  AdminAiOperationsIndexRoute: typeof AdminAiOperationsIndexRoute
 }
 
 const AdminAiOperationsRouteChildren: AdminAiOperationsRouteChildren = {
   AdminAiOperationsOperationIdRoute: AdminAiOperationsOperationIdRoute,
+  AdminAiOperationsIndexRoute: AdminAiOperationsIndexRoute,
 }
 
 const AdminAiOperationsRouteWithChildren =
@@ -1157,10 +1227,12 @@ const AdminAiOperationsRouteWithChildren =
 
 interface AdminSubscriptionsRouteChildren {
   AdminSubscriptionsSubscriptionIdRoute: typeof AdminSubscriptionsSubscriptionIdRoute
+  AdminSubscriptionsIndexRoute: typeof AdminSubscriptionsIndexRoute
 }
 
 const AdminSubscriptionsRouteChildren: AdminSubscriptionsRouteChildren = {
   AdminSubscriptionsSubscriptionIdRoute: AdminSubscriptionsSubscriptionIdRoute,
+  AdminSubscriptionsIndexRoute: AdminSubscriptionsIndexRoute,
 }
 
 const AdminSubscriptionsRouteWithChildren =
@@ -1168,10 +1240,12 @@ const AdminSubscriptionsRouteWithChildren =
 
 interface AdminTransactionsRouteChildren {
   AdminTransactionsTransactionIdRoute: typeof AdminTransactionsTransactionIdRoute
+  AdminTransactionsIndexRoute: typeof AdminTransactionsIndexRoute
 }
 
 const AdminTransactionsRouteChildren: AdminTransactionsRouteChildren = {
   AdminTransactionsTransactionIdRoute: AdminTransactionsTransactionIdRoute,
+  AdminTransactionsIndexRoute: AdminTransactionsIndexRoute,
 }
 
 const AdminTransactionsRouteWithChildren =
@@ -1179,10 +1253,12 @@ const AdminTransactionsRouteWithChildren =
 
 interface AdminUsersRouteChildren {
   AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
+  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
 }
 
 const AdminUsersRouteChildren: AdminUsersRouteChildren = {
   AdminUsersUserIdRoute: AdminUsersUserIdRoute,
+  AdminUsersIndexRoute: AdminUsersIndexRoute,
 }
 
 const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(

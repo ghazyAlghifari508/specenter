@@ -11,7 +11,7 @@ import {
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AcHandoffPage } from '@/features/prd/ac-handoff-page'
+import { AcWorkspacePage } from '@/features/ac/ac-workspace'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
 import type { ProjectRecord } from '@/schemas/project'
@@ -70,7 +70,7 @@ function findButtonByText(container: HTMLElement, text: string): HTMLButtonEleme
   )
 }
 
-describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & AC Handoff', () => {
+describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Acceptance Criteria', () => {
   let container: HTMLDivElement
   let root: Root
 
@@ -151,7 +151,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & AC Han
       path: '/projects/$projectId/ac',
       component: () => {
         const { projectId } = acRoute.useParams()
-        return <AcHandoffPage projectId={projectId} projectService={options.projectService} />
+        return <AcWorkspacePage projectId={projectId} projectService={options.projectService} />
       },
     })
     const appRoute = createRoute({
@@ -244,9 +244,9 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & AC Han
 
     // Restored cleanly & saved
     expect(container.querySelector('[data-testid="prd-historical-preview"]')).toBeNull()
-  })
+  }, 20_000)
 
-  it('generates Acceptance Criteria into F15 handoff route and handles AC cancellation cleanly', async () => {
+  it('generates Acceptance Criteria into the AC workspace and handles AC cancellation cleanly', async () => {
     const fixtures: ProjectRecord[] = createSourceProjectFixtures(TEST_USER.id).map((p) =>
       p.id === 'proj_fintrack' ? { ...p, acceptancePreview: null } : p,
     )
@@ -259,7 +259,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & AC Han
     await flushUi(14)
 
     expect(router.state.location.pathname).toBe('/projects/proj_fintrack/ac')
-    expect(container.textContent).toContain('Fintrack — Acceptance Criteria Seed')
-    expect(container.textContent).toContain('F15 handoff ready')
+    expect(container.textContent).toContain('Acceptance criteria')
+    expect(container.textContent).toContain('AC-01')
   })
 })

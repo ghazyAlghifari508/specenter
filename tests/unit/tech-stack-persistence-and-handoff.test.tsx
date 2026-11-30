@@ -16,7 +16,8 @@ import {
   buildRecommendedBaseline,
   createDraftFromBaseline,
 } from '@/features/tech-stack/content/recommendation-fixtures'
-import { FeatureCanvasHandoffPage } from '@/features/tech-stack/feature-canvas-handoff-page'
+import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
+import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { ThemeProvider } from '@/lib/theme'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
@@ -87,6 +88,13 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       writable: true,
       value: createMatchMediaMock(),
     })
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+    }
     Object.defineProperty(window.navigator, 'onLine', {
       configurable: true,
       value: true,
@@ -103,6 +111,7 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       const fn = cleanups.pop()
       if (fn) await fn()
     }
+    useFeatureCanvasStore.getState().resetCanvasStore()
     vi.restoreAllMocks()
   })
 
@@ -206,7 +215,7 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       component: () => {
         const params = useParams({ strict: false }) as { projectId?: string }
         return (
-          <FeatureCanvasHandoffPage
+          <FeatureCanvasPage
             projectId={params.projectId ?? ''}
             projectService={options.projectService}
           />
@@ -448,7 +457,7 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
     await flushUi()
 
     expect(genMount.router.state.location.pathname).toBe(`/projects/${created.id}/features`)
-    expect(genMount.container.textContent).toContain('F13 Feature Canvas Handoff Boundary')
+    expect(genMount.container.textContent).toContain('Generate PRD')
     expect(genMount.container.textContent).toContain('Accounts')
 
     const finalProject = await projectService.getProject({

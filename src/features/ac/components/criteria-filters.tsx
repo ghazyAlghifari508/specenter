@@ -3,7 +3,7 @@ import type { AcFilterState, AcScenarioType } from '@/schemas/ac'
 
 export interface CriteriaFiltersProps {
   filters: AcFilterState
-  modules: string[]
+  modules: ReadonlyArray<{ id: string; title: string }>
   onChange: (filters: AcFilterState) => void
   onClear: () => void
 }
@@ -54,8 +54,8 @@ export function CriteriaFilters({ filters, modules, onChange, onClear }: Criteri
       >
         <option value="">All modules</option>
         {modules.map((module) => (
-          <option key={module} value={module}>
-            {module}
+          <option key={module.id} value={module.id}>
+            {module.title}
           </option>
         ))}
       </select>

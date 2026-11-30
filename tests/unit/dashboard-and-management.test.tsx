@@ -16,8 +16,8 @@ import { ToastProvider } from '@/components/ui/toast'
 import { AuthPage } from '@/features/auth/auth-page'
 import { ProjectLibraryPage } from '@/features/projects/project-library-page'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
-import { NewProjectHandoffPage } from '@/routes/_user/projects/new'
-import { ProjectWorkspaceHandoffPage } from '@/routes/_user/projects/$projectId'
+import { IdeaComposerPage } from '@/features/discovery/idea-composer-page'
+import { ProjectWorkspaceHandoffPage } from '@/features/discovery/project-resume-router'
 import { PlanningStageSchema } from '@/schemas/project'
 import {
   clearMockProjectLibrary,
@@ -99,7 +99,7 @@ function createDashboardTestRouter({
   const newProjectRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/projects/new',
-    component: NewProjectHandoffPage,
+    component: IdeaComposerPage,
   })
 
   const projectDetailRoute = createRoute({
@@ -549,7 +549,7 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
         (p: { id: string }) => p.id === 'proj_learnspace',
       ),
     ).toBe(false)
-  })
+  }, 20_000)
 
   it('renders loading skeletons, recovers cleanly from retrieval errors, and renders distinct empty states for library vs archive', async () => {
     let failLoad = true

@@ -579,7 +579,7 @@ function HistoryPanel() {
             <div key={version.id} className="rounded-[8px] border border-border bg-surface p-2.5">
               <p className="text-[11px] font-medium text-foreground">{version.label}</p>
               <p className="mt-0.5 text-[10px] text-foreground-muted">
-                {version.source} · {version.tasks.length} tasks · {version.planRevision}
+                {version.source} — {version.tasks.length} tasks — {version.planRevision}
               </p>
             </div>
           ))

@@ -18,6 +18,21 @@ export interface ProjectWorkspaceHandoffPageProps {
   projectService?: ProjectService
 }
 
+const STAGE_ORDER: readonly PlanningStage[] = [
+  'idea',
+  'discovery',
+  'tech-stack',
+  'features',
+  'workspace',
+]
+
+/**
+ * Entry resolver for `/projects/$projectId`. It maps the canonical project
+ * stage onto the implemented feature page; the stage pages themselves own their
+ * empty, ungenerated, archived, and failure presentations. A validated `stage`
+ * search parameter may only re-open an earlier stage than the project has
+ * reached, never skip ahead of committed upstream context.
+ */
 export function ProjectWorkspaceHandoffPage({
   projectId,
   stageParam,
@@ -28,7 +43,7 @@ export function ProjectWorkspaceHandoffPage({
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data ?? null
 
-  if (projectQuery.isLoading) {
+  if (projectQuery.isLoading && !project) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-foreground-secondary">
         <div className="flex items-center gap-2 text-[14px]">
@@ -39,9 +54,58 @@ export function ProjectWorkspaceHandoffPage({
     )
   }
 
-  const activeStage = stageParam ?? project?.planningStage ?? 'workspace'
+  if (!project && projectQuery.isError) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <WorkspaceHeader projectLabel="Project unavailable" />
+        <main className="mx-auto flex w-full max-w-[640px] flex-1 items-center px-5 py-10">
+          <section className="w-full space-y-3 rounded-[12px] border border-border bg-surface p-6">
+            <h1 className="text-[20px] leading-[28px] font-medium">Couldn&apos;t load project</h1>
+            <p className="text-[14px] leading-[21px] text-foreground-secondary">
+              {projectQuery.error.message ||
+                'The project could not be retrieved. Your data is safe.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void projectQuery.refetch()}
+              className={getButtonClassName({ variant: 'secondary', size: 'sm' })}
+            >
+              Try again
+            </button>
+          </section>
+        </main>
+      </div>
+    )
+  }
 
-  if (project && (activeStage === 'idea' || activeStage === 'discovery')) {
+  if (!project) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <WorkspaceHeader projectLabel="Project not found" />
+        <main className="mx-auto flex w-full max-w-[640px] flex-1 items-center px-5 py-10">
+          <section className="w-full space-y-3 rounded-[12px] border border-border bg-surface p-6">
+            <h1 className="text-[20px] leading-[28px] font-medium">Project not found</h1>
+            <p className="text-[14px] leading-[21px] text-foreground-secondary">
+              No project matches this address for the current account. It may have been deleted or
+              it may belong to another account.
+            </p>
+            <Link to="/app" className={getButtonClassName({ variant: 'secondary', size: 'sm' })}>
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              <span>Back to All projects</span>
+            </Link>
+          </section>
+        </main>
+      </div>
+    )
+  }
+
+  const actualStage = project.planningStage
+  const activeStage =
+    stageParam && STAGE_ORDER.indexOf(stageParam) <= STAGE_ORDER.indexOf(actualStage)
+      ? stageParam
+      : actualStage
+
+  if (activeStage === 'idea' || activeStage === 'discovery') {
     return (
       <DiscoveryPage
         projectId={project.id}
@@ -51,70 +115,34 @@ export function ProjectWorkspaceHandoffPage({
     )
   }
 
-  if (project && activeStage === 'tech-stack') {
+  if (activeStage === 'tech-stack') {
     return <TechStackPage projectId={project.id} projectService={projectService} />
   }
 
-  if (
-    project &&
-    activeStage === 'features' &&
-    (project.featureCanvasState || project.featureGenerationHandoff)
-  ) {
+  if (activeStage === 'features') {
     return <FeatureCanvasPage projectId={project.id} projectService={projectService} />
   }
 
-  if (
-    project &&
-    activeStage === 'workspace' &&
-    (project.prdWorkspaceState ||
-      project.initialPrdHandoff ||
-      project.planningStage === 'workspace')
-  ) {
-    return <PrdWorkspacePage projectId={project.id} projectService={projectService} />
-  }
+  return <PrdWorkspacePage projectId={project.id} projectService={projectService} />
+}
 
+function WorkspaceHeader({ projectLabel }: { projectLabel: string }) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="flex h-[52px] items-center justify-between border-b border-border bg-background px-5">
-        <div className="flex items-center gap-2.5 text-[14px] font-medium">
-          <BrandMark size={24} />
-          <span>Specenter</span>
-          <span className="text-foreground-muted">/</span>
-          <span className="text-foreground-secondary">{project ? project.name : projectId}</span>
-        </div>
+    <header className="flex h-[52px] items-center justify-between border-b border-border bg-background px-5">
+      <div className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
+        <BrandMark size={24} />
+        <span className="shrink-0">Specenter</span>
+        <span className="shrink-0 text-foreground-muted">/</span>
+        <span className="truncate text-foreground-secondary">{projectLabel}</span>
+      </div>
 
-        <Link
-          to="/app"
-          className={getButtonClassName({ variant: 'secondary', size: 'sm', className: 'h-8' })}
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          <span>Back to All projects</span>
-        </Link>
-      </header>
-
-      <main className="mx-auto max-w-[640px] px-5 py-10">
-        <section className="space-y-3 rounded-[12px] border border-border bg-surface p-6 dark:bg-[#1C1C1C]">
-          <span className="inline-flex rounded-full bg-accent-subtle px-2.5 py-0.5 text-[11px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
-            F11–F16 Project Resume Boundary
-          </span>
-          <h1 className="text-[22px] font-medium tracking-[-0.02em]">
-            {project ? project.name : 'Project not found'}
-          </h1>
-          {project ? (
-            <>
-              <p className="text-[14px] text-foreground-secondary">{project.description}</p>
-              <p className="font-mono text-[12px] text-foreground-muted">
-                ID: {project.id} &middot; Stage: {activeStage} &middot; Lifecycle:{' '}
-                {project.lifecycle}
-              </p>
-            </>
-          ) : (
-            <p className="text-[14px] text-foreground-secondary">
-              No matching project was found for ID &ldquo;{projectId}&rdquo;.
-            </p>
-          )}
-        </section>
-      </main>
-    </div>
+      <Link
+        to="/app"
+        className={getButtonClassName({ variant: 'secondary', size: 'sm', className: 'h-8' })}
+      >
+        <ArrowLeft className="size-3.5" aria-hidden="true" />
+        <span>Back to All projects</span>
+      </Link>
+    </header>
   )
 }

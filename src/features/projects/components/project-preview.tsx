@@ -96,7 +96,7 @@ export function ProjectCardPreview({ project }: { project: ProjectRecord }) {
               <div className="mt-0.5 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] leading-[13.5px] text-foreground-secondary">
                 {featureItems.slice(0, 4).map((item) => (
                   <span key={item} className="truncate">
-                    &bull; {item}
+                    {item}
                   </span>
                 ))}
               </div>

@@ -295,7 +295,7 @@ export function ProductDemoSection() {
               </button>
             </div>
 
-            <div className="flex flex-1 items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <span
                 data-testid="demo-current-time"
                 className="font-mono text-[12px] tabular-nums text-[#B9B9B9]"
@@ -304,14 +304,14 @@ export function ProductDemoSection() {
               </span>
 
               {/* Chapter progress bar */}
-              <div className="relative flex-1 py-2">
+              <div className="relative min-w-0 flex-1 py-2">
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--dark-surface-3)]">
                   <div
                     className="h-full rounded-full bg-accent transition-[width] duration-200 motion-reduce:transition-none"
                     style={{ width: `${progressPercent}%` }}
                   />
                 </div>
-                <div className="mt-1.5 flex items-center justify-between gap-1">
+                <div className="mt-1.5 flex items-center gap-1 overflow-x-auto pb-0.5">
                   {DEMO_CHAPTERS.map((chapter, idx) => {
                     const isCurrent = idx === activeChapterIndex
                     return (
@@ -321,7 +321,7 @@ export function ProductDemoSection() {
                         onClick={() => handleSelectChapter(chapter.startSecond)}
                         aria-current={isCurrent ? 'step' : undefined}
                         className={cn(
-                          'cursor-pointer truncate rounded px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]',
+                          'shrink-0 cursor-pointer whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]',
                           isCurrent
                             ? 'font-medium text-white'
                             : 'text-[#8A8A8A] hover:text-[#D4D4D4]',

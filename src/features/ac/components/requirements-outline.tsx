@@ -11,7 +11,7 @@ export interface OutlineModule {
 
 export interface RequirementsOutlineProps {
   modules: OutlineModule[]
-  selectedModuleId: string | null
+  selectedModule: string | null
   onSelectModule: (moduleId: string | null) => void
   onOpenSourceDocument: () => void
   sourceDocumentLabel?: string
@@ -20,7 +20,7 @@ export interface RequirementsOutlineProps {
 
 export function RequirementsOutline({
   modules,
-  selectedModuleId,
+  selectedModule,
   onSelectModule,
   onOpenSourceDocument,
   sourceDocumentLabel,
@@ -56,7 +56,7 @@ export function RequirementsOutline({
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {modules.map((module) => {
           const isCollapsed = collapsed.has(module.id)
-          const isSelected = selectedModuleId === module.id
+          const isSelected = selectedModule === module.title
           return (
             <div key={module.id}>
               <div
@@ -79,7 +79,7 @@ export function RequirementsOutline({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSelectModule(isSelected ? null : module.id)}
+                  onClick={() => onSelectModule(isSelected ? null : module.title)}
                   className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left text-[12px] text-foreground-secondary"
                 >
                   <span className="truncate">{module.title}</span>

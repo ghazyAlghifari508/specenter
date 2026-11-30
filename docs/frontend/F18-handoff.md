@@ -1,5 +1,7 @@
 # F18 — Account Settings, Profile, OAuth Identity & Shared Settings Shell
 
+> F25 update: the temporary `plan-billing-placeholder.tsx` was removed; `/settings/billing` renders the real billing surface. See [`F25-handoff.md`](./F25-handoff.md).
+
 Status: implemented. Automated type, lint, format, unit, and production-build checks pass. Browser/device QA remains F26.
 
 ## Routes and shared shell

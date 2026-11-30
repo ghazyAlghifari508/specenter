@@ -14,6 +14,7 @@ import {
   RevokeSubscriptionInputSchema,
   SuspendAccountInputSchema,
   type AdminAccountEvent,
+  type AdminAccountEventType,
   type AdminAccountStatus,
   type AdminAiOperationRecord,
   type AdminAuditEntry,
@@ -107,6 +108,24 @@ export interface MockAdminServiceOptions {
 const DEFAULT_DELAY_MS = 180
 const DAY_MS = 24 * 60 * 60 * 1000
 const NEXT_30_DAYS_MS = 30 * DAY_MS
+
+/** Canonical mapping from administrative account events to Audit Log actions. */
+const AUDIT_ACTION_BY_EVENT_TYPE: Partial<Record<AdminAccountEventType, string>> = {
+  suspended: 'Account suspended',
+  banned: 'Account banned',
+  restored: 'Account access restored',
+  granted: 'Subscription granted',
+  extended: 'Subscription extended',
+  'plan-changed': 'Plan updated',
+  'usage-corrected': 'Usage corrected',
+  revoked: 'Subscription revoked',
+  'payment-verified': 'Payment verified',
+  'activation-recovered': 'Activation recovered',
+  'operation-retried': 'Operation retried',
+  'usage-reviewed': 'Usage reviewed',
+  'plan-configured': 'Plan updated',
+  'package-configured': 'Package updated',
+}
 
 function wait(ms: number): Promise<void> {
   if (ms <= 0) {
@@ -562,7 +581,10 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
     return 30 * DAY_MS
   }
 
-  function filterAuditEntries(filter: AdminAuditFilter): AdminAuditEntry[] {
+  function filterAuditEntries(
+    rows: readonly AdminAuditEntry[],
+    filter: AdminAuditFilter,
+  ): AdminAuditEntry[] {
     const needle = filter.search.trim().toLowerCase()
     const rangeMs =
       filter.dateRange === 'last-7-days'
@@ -572,7 +594,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
           : null
     const cutoff = rangeMs === null ? null : nowMs - rangeMs
 
-    const rows = dataset.auditEntries.filter((entry) => {
+    const filtered = rows.filter((entry) => {
       if (needle.length > 0) {
         const matches =
           entry.action.toLowerCase().includes(needle) ||
@@ -586,12 +608,40 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
       return true
     })
 
-    return [...rows].sort((left, right) =>
+    return [...filtered].sort((left, right) =>
       filter.sort === 'oldest'
         ? Date.parse(left.occurredAt) - Date.parse(right.occurredAt)
         : Date.parse(right.occurredAt) - Date.parse(left.occurredAt) ||
           right.id.localeCompare(left.id),
     )
+  }
+
+  /**
+   * Administrative account events are the canonical record shared with Account
+   * History. Audit Logs project those same events (identical ids) so a single
+   * administrative action is never represented by two unrelated identities.
+   */
+  function projectAccountEventsToAudit(state: PersistedAdminState): AdminAuditEntry[] {
+    return state.events
+      .filter((event) => event.actor === 'administrator')
+      .flatMap((event) => {
+        const action = AUDIT_ACTION_BY_EVENT_TYPE[event.type]
+        if (!action) {
+          return []
+        }
+        const user = dataset.users.find((item) => item.id === event.accountId)
+        return [
+          {
+            id: event.id,
+            action,
+            target: user ? `${user.displayName} (${user.userId})` : 'Platform catalog',
+            performedBy: 'Administrator',
+            occurredAt: event.occurredAt,
+            result: 'success' as const,
+            detail: event.reason ? `${event.summary} — ${event.reason}` : event.summary,
+          },
+        ]
+      })
   }
 
   function appendEvent(
@@ -1221,10 +1271,17 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         status: 'paid',
         confirmedAt: nowIso,
       }
-      const next = {
+      let next = {
         ...state,
         transactions: { ...state.transactions, [nextTransaction.id]: nextTransaction },
       }
+      next = appendEvent(next, {
+        accountId: transaction.accountId,
+        type: 'payment-verified',
+        summary: `Payment verified (${transaction.displayId})`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return buildTransactionDetail(next, nextTransaction)
     },
@@ -1247,10 +1304,17 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         ...transaction,
         fulfillmentStatus: 'applied',
       }
-      const next = {
+      let next = {
         ...state,
         transactions: { ...state.transactions, [nextTransaction.id]: nextTransaction },
       }
+      next = appendEvent(next, {
+        accountId: transaction.accountId,
+        type: 'activation-recovered',
+        summary: `Activation recovered (${transaction.displayId})`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return buildTransactionDetail(next, nextTransaction)
     },
@@ -1297,7 +1361,14 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
           existing?.displayOrder ?? Math.max(0, ...entries.map((plan) => plan.displayOrder)) + 1,
         updatedAt: nowIso,
       }
-      const next = { ...state, plans: { ...state.plans, [id]: entry } }
+      let next = { ...state, plans: { ...state.plans, [id]: entry } }
+      next = appendEvent(next, {
+        accountId: request.adminAccountId,
+        type: 'plan-configured',
+        summary: `${existing ? 'Plan updated' : 'Plan created'}: ${entry.name}`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return planSummary(next, entry)
     },
@@ -1314,7 +1385,14 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         throw new AdminMutationError('invalid', 'The plan is already archived.')
       }
       const updated: AdminPlanEntry = { ...entry, availability: 'archived', updatedAt: nowIso }
-      const next = { ...state, plans: { ...state.plans, [entry.id]: updated } }
+      let next = { ...state, plans: { ...state.plans, [entry.id]: updated } }
+      next = appendEvent(next, {
+        accountId: request.adminAccountId,
+        type: 'plan-configured',
+        summary: `Plan archived: ${entry.name}`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return planSummary(next, updated)
     },
@@ -1378,7 +1456,14 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
           existing?.displayOrder ?? Math.max(0, ...entries.map((item) => item.displayOrder)) + 1,
         updatedAt: nowIso,
       }
-      const next = { ...state, packages: { ...state.packages, [id]: entry } }
+      let next = { ...state, packages: { ...state.packages, [id]: entry } }
+      next = appendEvent(next, {
+        accountId: request.adminAccountId,
+        type: 'package-configured',
+        summary: `${existing ? 'Package updated' : 'Package created'}: ${entry.name}`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return packageSummary(next, entry)
     },
@@ -1395,7 +1480,14 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         throw new AdminMutationError('invalid', 'The package is already archived.')
       }
       const updated: AdminPackageEntry = { ...entry, availability: 'archived', updatedAt: nowIso }
-      const next = { ...state, packages: { ...state.packages, [entry.id]: updated } }
+      let next = { ...state, packages: { ...state.packages, [entry.id]: updated } }
+      next = appendEvent(next, {
+        accountId: request.adminAccountId,
+        type: 'package-configured',
+        summary: `Package archived: ${entry.name}`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return packageSummary(next, updated)
     },
@@ -1484,10 +1576,17 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         )
       }
       const nextOperation: AdminAiOperationRecord = { ...operation, retriedAt: nowIso }
-      const next = {
+      let next = {
         ...state,
         operations: { ...state.operations, [nextOperation.id]: nextOperation },
       }
+      next = appendEvent(next, {
+        accountId: operation.accountId,
+        type: 'operation-retried',
+        summary: `Retry requested (${operation.displayId})`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return buildOperationDetail(next, nextOperation)
     },
@@ -1508,10 +1607,17 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         usageAccounting: 'applied',
         failureResolved: true,
       }
-      const next = {
+      let next = {
         ...state,
         operations: { ...state.operations, [nextOperation.id]: nextOperation },
       }
+      next = appendEvent(next, {
+        accountId: operation.accountId,
+        type: 'usage-reviewed',
+        summary: `Usage reviewed (${operation.displayId})`,
+        reason: null,
+        actor: 'administrator',
+      })
       persist(next)
       return buildOperationDetail(next, nextOperation)
     },
@@ -1549,7 +1655,9 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
     async listAuditEntries(request: ListAdminAuditRequest) {
       await wait(request.delayMs ?? delayMs)
       assertAdminIdentity(request.adminAccountId)
-      const rows = filterAuditEntries(request.filter)
+      const state = loadState()
+      const merged = [...projectAccountEventsToAudit(state), ...dataset.auditEntries]
+      const rows = filterAuditEntries(merged, request.filter)
       return paginateAdminCursor(rows, request.cursor, request.pageSize) satisfies AdminAuditPage
     },
   }

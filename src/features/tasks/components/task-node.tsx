@@ -81,7 +81,7 @@ export const TaskNode = memo(function TaskNode({ data }: NodeProps<TaskFlowNode>
       <div className="mt-2 flex items-center justify-between border-t border-border-subtle pt-2 text-[10px] text-foreground-muted">
         <span className="inline-flex items-center gap-1">
           <GitBranch className="size-3" aria-hidden="true" />
-          {prerequisiteCount} in · {dependentCount} out
+          {prerequisiteCount} in / {dependentCount} out
         </span>
         {warning ? (
           <span className="inline-flex items-center gap-1 text-warning-text">

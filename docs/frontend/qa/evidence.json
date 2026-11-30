@@ -1,0 +1,544 @@
+{
+  "shots": [
+    {
+      "frame": "11893",
+      "name": "landing",
+      "path": "/",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/11893-landing-1440-light.png",
+      "elapsedMs": 1316
+    },
+    {
+      "frame": "7778",
+      "name": "pricing",
+      "path": "/pricing",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/7778-pricing-1440-light.png",
+      "elapsedMs": 1220
+    },
+    {
+      "frame": "23224",
+      "name": "nav",
+      "path": "/",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/23224-nav-1440-light.png",
+      "elapsedMs": 1282
+    },
+    {
+      "frame": "23933",
+      "name": "login",
+      "path": "/login",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/23933-login-1440-light.png",
+      "elapsedMs": 1034
+    },
+    {
+      "frame": "14530",
+      "name": "help",
+      "path": "/help",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/14530-help-1440-light.png",
+      "elapsedMs": 1110
+    },
+    {
+      "frame": "18357",
+      "name": "contact",
+      "path": "/contact",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/18357-contact-1440-light.png",
+      "elapsedMs": 1100
+    },
+    {
+      "frame": "17468",
+      "name": "changelog",
+      "path": "/changelog",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/17468-changelog-1440-light.png",
+      "elapsedMs": 1123
+    },
+    {
+      "frame": "20427",
+      "name": "legal",
+      "path": "/privacy",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/20427-legal-1440-light.png",
+      "elapsedMs": 1090
+    },
+    {
+      "frame": "26864",
+      "name": "dashboard",
+      "path": "/app",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/26864-dashboard-1440-light.png",
+      "elapsedMs": 1002
+    },
+    {
+      "frame": "28748",
+      "name": "composer",
+      "path": "/projects/new",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/28748-composer-1440-light.png",
+      "elapsedMs": 1058
+    },
+    {
+      "frame": "30859",
+      "name": "tech-stack",
+      "path": "/projects/proj_campus_equipment_1/tech-stack",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/30859-tech-stack-1440-light.png",
+      "elapsedMs": 1003
+    },
+    {
+      "frame": "32931",
+      "name": "features",
+      "path": "/projects/proj_campus_equipment_1/features",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/32931-features-1440-light.png",
+      "elapsedMs": 989
+    },
+    {
+      "frame": "37617",
+      "name": "prd",
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/37617-prd-1440-light.png",
+      "elapsedMs": 1023
+    },
+    {
+      "frame": "39057",
+      "name": "ac",
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/39057-ac-1440-light.png",
+      "elapsedMs": 1011
+    },
+    {
+      "frame": "43090",
+      "name": "tasks",
+      "path": "/projects/proj_campus_equipment_1/tasks",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/43090-tasks-1440-light.png",
+      "elapsedMs": 1013
+    },
+    {
+      "frame": "44904",
+      "name": "implement",
+      "path": "/projects/proj_campus_equipment_1/implement",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/44904-implement-1440-light.png",
+      "elapsedMs": 1210
+    },
+    {
+      "frame": "45120",
+      "name": "export",
+      "path": "/projects/proj_campus_equipment_1/export",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/45120-export-1440-light.png",
+      "elapsedMs": 1338
+    },
+    {
+      "frame": "45532",
+      "name": "account-settings",
+      "path": "/settings/account",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/45532-account-settings-1440-light.png",
+      "elapsedMs": 1341
+    },
+    {
+      "frame": "46461",
+      "name": "billing",
+      "path": "/settings/billing",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/46461-billing-1440-light.png",
+      "elapsedMs": 992
+    },
+    {
+      "frame": "47545",
+      "name": "admin-overview",
+      "path": "/admin",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/47545-admin-overview-1440-light.png",
+      "elapsedMs": 988
+    },
+    {
+      "frame": "47740",
+      "name": "admin-users",
+      "path": "/admin/users",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/47740-admin-users-1440-light.png",
+      "elapsedMs": 1000
+    },
+    {
+      "frame": "48073",
+      "name": "admin-subs",
+      "path": "/admin/subscriptions",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/48073-admin-subs-1440-light.png",
+      "elapsedMs": 1061
+    },
+    {
+      "frame": "48447",
+      "name": "admin-plans",
+      "path": "/admin/plans",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/48447-admin-plans-1440-light.png",
+      "elapsedMs": 1182
+    },
+    {
+      "frame": "48554",
+      "name": "admin-ops",
+      "path": "/admin/ai-operations",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/48554-admin-ops-1440-light.png",
+      "elapsedMs": 1069
+    },
+    {
+      "frame": "48825",
+      "name": "admin-audit",
+      "path": "/admin/audit-logs",
+      "theme": "light",
+      "file": "docs/frontend/qa/screenshots/48825-admin-audit-1440-light.png",
+      "elapsedMs": 997
+    },
+    {
+      "frame": "11893",
+      "name": "landing",
+      "path": "/",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/11893-landing-1440-dark.png",
+      "elapsedMs": 1265
+    },
+    {
+      "frame": "7778",
+      "name": "pricing",
+      "path": "/pricing",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/7778-pricing-1440-dark.png",
+      "elapsedMs": 1242
+    },
+    {
+      "frame": "23224",
+      "name": "nav",
+      "path": "/",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/23224-nav-1440-dark.png",
+      "elapsedMs": 1253
+    },
+    {
+      "frame": "23933",
+      "name": "login",
+      "path": "/login",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/23933-login-1440-dark.png",
+      "elapsedMs": 1023
+    },
+    {
+      "frame": "14530",
+      "name": "help",
+      "path": "/help",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/14530-help-1440-dark.png",
+      "elapsedMs": 1106
+    },
+    {
+      "frame": "18357",
+      "name": "contact",
+      "path": "/contact",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/18357-contact-1440-dark.png",
+      "elapsedMs": 1074
+    },
+    {
+      "frame": "17468",
+      "name": "changelog",
+      "path": "/changelog",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/17468-changelog-1440-dark.png",
+      "elapsedMs": 1126
+    },
+    {
+      "frame": "20427",
+      "name": "legal",
+      "path": "/privacy",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/20427-legal-1440-dark.png",
+      "elapsedMs": 1081
+    },
+    {
+      "frame": "26864",
+      "name": "dashboard",
+      "path": "/app",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/26864-dashboard-1440-dark.png",
+      "elapsedMs": 1047
+    },
+    {
+      "frame": "28748",
+      "name": "composer",
+      "path": "/projects/new",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/28748-composer-1440-dark.png",
+      "elapsedMs": 999
+    },
+    {
+      "frame": "30859",
+      "name": "tech-stack",
+      "path": "/projects/proj_campus_equipment_1/tech-stack",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/30859-tech-stack-1440-dark.png",
+      "elapsedMs": 991
+    },
+    {
+      "frame": "32931",
+      "name": "features",
+      "path": "/projects/proj_campus_equipment_1/features",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/32931-features-1440-dark.png",
+      "elapsedMs": 991
+    },
+    {
+      "frame": "37617",
+      "name": "prd",
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/37617-prd-1440-dark.png",
+      "elapsedMs": 1010
+    },
+    {
+      "frame": "39057",
+      "name": "ac",
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/39057-ac-1440-dark.png",
+      "elapsedMs": 1003
+    },
+    {
+      "frame": "43090",
+      "name": "tasks",
+      "path": "/projects/proj_campus_equipment_1/tasks",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/43090-tasks-1440-dark.png",
+      "elapsedMs": 992
+    },
+    {
+      "frame": "44904",
+      "name": "implement",
+      "path": "/projects/proj_campus_equipment_1/implement",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/44904-implement-1440-dark.png",
+      "elapsedMs": 1002
+    },
+    {
+      "frame": "45120",
+      "name": "export",
+      "path": "/projects/proj_campus_equipment_1/export",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/45120-export-1440-dark.png",
+      "elapsedMs": 999
+    },
+    {
+      "frame": "45532",
+      "name": "account-settings",
+      "path": "/settings/account",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/45532-account-settings-1440-dark.png",
+      "elapsedMs": 1029
+    },
+    {
+      "frame": "46461",
+      "name": "billing",
+      "path": "/settings/billing",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/46461-billing-1440-dark.png",
+      "elapsedMs": 984
+    },
+    {
+      "frame": "47545",
+      "name": "admin-overview",
+      "path": "/admin",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/47545-admin-overview-1440-dark.png",
+      "elapsedMs": 993
+    },
+    {
+      "frame": "47740",
+      "name": "admin-users",
+      "path": "/admin/users",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/47740-admin-users-1440-dark.png",
+      "elapsedMs": 996
+    },
+    {
+      "frame": "48073",
+      "name": "admin-subs",
+      "path": "/admin/subscriptions",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/48073-admin-subs-1440-dark.png",
+      "elapsedMs": 1004
+    },
+    {
+      "frame": "48447",
+      "name": "admin-plans",
+      "path": "/admin/plans",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/48447-admin-plans-1440-dark.png",
+      "elapsedMs": 1009
+    },
+    {
+      "frame": "48554",
+      "name": "admin-ops",
+      "path": "/admin/ai-operations",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/48554-admin-ops-1440-dark.png",
+      "elapsedMs": 997
+    },
+    {
+      "frame": "48825",
+      "name": "admin-audit",
+      "path": "/admin/audit-logs",
+      "theme": "dark",
+      "file": "docs/frontend/qa/screenshots/48825-admin-audit-1440-dark.png",
+      "elapsedMs": 985
+    },
+    {
+      "frame": "11893",
+      "name": "landing",
+      "path": "/",
+      "viewport": "390x844",
+      "file": "docs/frontend/qa/screenshots/11893-landing-390-mobile.png",
+      "overflow": {
+        "scroll": 390,
+        "client": 390
+      }
+    },
+    {
+      "frame": "26864",
+      "name": "dashboard",
+      "path": "/app",
+      "viewport": "390x844",
+      "file": "docs/frontend/qa/screenshots/26864-dashboard-390-mobile.png",
+      "overflow": {
+        "scroll": 390,
+        "client": 390
+      }
+    },
+    {
+      "frame": "37617",
+      "name": "prd",
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "viewport": "390x844",
+      "file": "docs/frontend/qa/screenshots/37617-prd-390-mobile.png",
+      "overflow": {
+        "scroll": 390,
+        "client": 390
+      }
+    },
+    {
+      "frame": "43090",
+      "name": "tasks",
+      "path": "/projects/proj_campus_equipment_1/tasks",
+      "viewport": "390x844",
+      "file": "docs/frontend/qa/screenshots/43090-tasks-390-mobile.png",
+      "overflow": {
+        "scroll": 390,
+        "client": 390
+      }
+    },
+    {
+      "frame": "46461",
+      "name": "billing",
+      "path": "/settings/billing",
+      "viewport": "390x844",
+      "file": "docs/frontend/qa/screenshots/46461-billing-390-mobile.png",
+      "overflow": {
+        "scroll": 390,
+        "client": 390
+      }
+    },
+    {
+      "frame": "47545",
+      "name": "admin-overview",
+      "path": "/admin",
+      "viewport": "390x844",
+      "file": "docs/frontend/qa/screenshots/47545-admin-overview-390-mobile.png",
+      "overflow": {
+        "scroll": 390,
+        "client": 390
+      }
+    },
+    {
+      "frame": "11893",
+      "name": "landing",
+      "path": "/",
+      "viewport": "768x1024",
+      "file": "docs/frontend/qa/screenshots/11893-landing-768-tablet.png",
+      "overflow": {
+        "scroll": 768,
+        "client": 768
+      }
+    },
+    {
+      "frame": "26864",
+      "name": "dashboard",
+      "path": "/app",
+      "viewport": "768x1024",
+      "file": "docs/frontend/qa/screenshots/26864-dashboard-768-tablet.png",
+      "overflow": {
+        "scroll": 768,
+        "client": 768
+      }
+    },
+    {
+      "frame": "37617",
+      "name": "prd",
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "viewport": "768x1024",
+      "file": "docs/frontend/qa/screenshots/37617-prd-768-tablet.png",
+      "overflow": {
+        "scroll": 768,
+        "client": 768
+      }
+    },
+    {
+      "frame": "43090",
+      "name": "tasks",
+      "path": "/projects/proj_campus_equipment_1/tasks",
+      "viewport": "768x1024",
+      "file": "docs/frontend/qa/screenshots/43090-tasks-768-tablet.png",
+      "overflow": {
+        "scroll": 768,
+        "client": 768
+      }
+    },
+    {
+      "frame": "46461",
+      "name": "billing",
+      "path": "/settings/billing",
+      "viewport": "768x1024",
+      "file": "docs/frontend/qa/screenshots/46461-billing-768-tablet.png",
+      "overflow": {
+        "scroll": 768,
+        "client": 768
+      }
+    },
+    {
+      "frame": "47545",
+      "name": "admin-overview",
+      "path": "/admin",
+      "viewport": "768x1024",
+      "file": "docs/frontend/qa/screenshots/47545-admin-overview-768-tablet.png",
+      "overflow": {
+        "scroll": 768,
+        "client": 768
+      }
+    }
+  ],
+  "errors": [],
+  "timings": {
+    "dashboard": 1002,
+    "features": 989,
+    "prd": 1023,
+    "tasks": 1013,
+    "admin-users": 1000
+  }
+}

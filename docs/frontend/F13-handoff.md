@@ -1,5 +1,7 @@
 # F13 Frontend Handoff — Interactive Feature Canvas, Hierarchy Management, React Flow & ELK Auto Layout
 
+> F25 update: the temporary `PrdHandoffPage` was removed; `/projects/$projectId/prd` now renders the real PRD workspace. See [`F25-handoff.md`](./F25-handoff.md).
+
 ## Scope Implemented
 
 F13 delivers the complete interactive **Feature Canvas** workspace at `/projects/$projectId/features`, consuming the persisted `featureGenerationHandoff` from F12 once, managing editable feature hierarchies with undo/redo, ELK Web Worker auto layout, React Flow v13 canvas controls and trackpad/keyboard gestures, responsive inspectors, mobile hierarchy outline, 7 recovery states, and the abortable initial PRD generation handoff to `/projects/$projectId/prd`.

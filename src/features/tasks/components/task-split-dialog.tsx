@@ -211,7 +211,7 @@ export function TaskSplitDialog({ open, taskId, onOpenChange }: TaskSplitDialogP
                   .map((id) => workspace.tasks.find((item) => item.id === id)?.displayId ?? id)
                   .join(', ')})`
               : ''}{' '}
-            · {dependents.length} dependent task{dependents.length === 1 ? '' : 's'} will be rewired
+            — {dependents.length} dependent task{dependents.length === 1 ? '' : 's'} will be rewired
             to the replacement set
             {dependents.length > 0
               ? ` (${dependents.map((dependent) => dependent.displayId).join(', ')})`

@@ -91,7 +91,7 @@ export const DEMO_CHAPTERS: readonly DemoChapter[] = [
     label: 'Task order',
     startSecond: 25,
     statusLabel: 'Ready',
-    inspectorTitle: 'T-03 · Streak logic',
+    inspectorTitle: 'T-03 — Streak logic',
     inspectorGoal: 'Depends on T-01, T-02',
     criteria: ['Given tasks/03-streak.md is exported', 'Then coding agent receives ordered steps'],
     activeSidebarItems: [

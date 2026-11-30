@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { PreWorkspaceLayout } from '@/components/layout/pre-workspace/pre-workspace-layout'
-import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/features/landing/lib/idea-draft'
+import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-projects'
 import type { DiscoveryDraft } from '@/schemas/discovery'

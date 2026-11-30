@@ -623,7 +623,7 @@ export function classifyIdea(ideaText: string): {
   }
 
   const isLearning =
-    /\b(learning|course|courses|lesson|lessons|quiz|quizzes|student|students|instructor|certificate|lms)\b/.test(
+    /\b(learning|course|courses|lesson|lessons|quiz|quizzes|instructor|certificate|lms)\b/.test(
       lower,
     )
   if (isLearning) {
@@ -637,9 +637,7 @@ export function classifyIdea(ideaText: string): {
   }
 
   const isEcommerce =
-    /\b(ecommerce|e-commerce|shop|store|storefront|cart|checkout|catalog|merchandise|order|promo)\b/.test(
-      lower,
-    )
+    /\b(ecommerce|e-commerce|storefront|cart|checkout|catalog|merchandise|shop)\b/.test(lower)
   if (isEcommerce) {
     const name = inferProjectNameFromText(ideaText, 'ecommerce')
     return {
@@ -651,7 +649,7 @@ export function classifyIdea(ideaText: string): {
   }
 
   const isPm =
-    /\b(project management|task|tasks|milestone|milestones|sprint|kanban|issue|issues|roadmap|workspace)\b/.test(
+    /\b(project management|task|tasks|milestone|milestones|sprint|kanban|issue|issues|roadmap)\b/.test(
       lower,
     )
   if (isPm) {

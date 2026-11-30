@@ -207,9 +207,11 @@ export function RestrictionDialog({
         {action === 'ban' ? (
           <Field
             label="Type BAN to confirm"
+            htmlFor="restriction-ban-confirmation"
             description="Banning is indefinite and removes access until an administrator restores it."
           >
             <Input
+              id="restriction-ban-confirmation"
               value={confirmation}
               onChange={(event) => setConfirmation(event.target.value)}
               placeholder="BAN"
@@ -218,8 +220,9 @@ export function RestrictionDialog({
           </Field>
         ) : null}
 
-        <Field label="Reason" error={error ?? undefined}>
+        <Field label="Reason" htmlFor="restriction-reason" error={error ?? undefined}>
           <Textarea
+            id="restriction-reason"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={3}

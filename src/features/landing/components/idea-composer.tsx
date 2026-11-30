@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUp, Loader2 } from 'lucide-react'
-import { savePendingIdeaDraft } from '@/features/landing/lib/idea-draft'
+import { savePendingIdeaDraft } from '@/lib/pending-idea'
 import { cn } from '@/lib/cn'
 
 export interface IdeaComposerProps {

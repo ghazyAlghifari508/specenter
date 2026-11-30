@@ -12,9 +12,5 @@ export const Route = createFileRoute('/_user/projects/new')({
       },
     ],
   }),
-  component: NewProjectHandoffPage,
+  component: IdeaComposerPage,
 })
-
-export function NewProjectHandoffPage() {
-  return <IdeaComposerPage />
-}

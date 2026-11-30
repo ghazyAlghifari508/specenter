@@ -13,9 +13,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyIdea } from '@/features/discovery/content/discovery-fixtures'
 import { DiscoveryPage } from '@/features/discovery/discovery-page'
-import { TechStackHandoffPage } from '@/features/discovery/tech-stack-handoff-page'
+import { ProjectWorkspaceHandoffPage } from '@/features/discovery/project-resume-router'
+import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { ThemeProvider } from '@/lib/theme'
-import { ProjectWorkspaceHandoffPage } from '@/routes/_user/projects/$projectId'
+import { createMockTechStackService } from '@/services/mock/tech-stack'
 import {
   clearMockProjectLibrary,
   createMockProjectService,
@@ -226,12 +227,20 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
       },
     })
 
+    const techStackService = createMockTechStackService({ defaultDelayMs: 0 })
+
     const techStackRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: '/projects/$projectId/tech-stack',
       component: () => {
         const { projectId } = techStackRoute.useParams()
-        return <TechStackHandoffPage projectId={projectId} projectService={projectService} />
+        return (
+          <TechStackPage
+            projectId={projectId}
+            projectService={projectService}
+            techStackService={techStackService}
+          />
+        )
       },
     })
 
@@ -310,13 +319,13 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
     expect(container.textContent).toContain('Individuals, Families')
     expect(container.textContent).toContain('Personal expense tracking')
 
-    // Confirm discovery into F12 tech stack handoff
+    // Confirm discovery into the implemented tech stack stage
     await clickButton(container, 'Choose tech stack')
-    await flushUi()
+    await flushUi(12)
 
     expect(router.state.location.pathname).toBe(`/projects/${created.id}/tech-stack`)
-    expect(container.textContent).toContain('F12 Tech Stack Handoff Boundary')
-    expect(container.textContent).toContain('CSV and PDF export')
+    expect(container.textContent).toContain('Choose your tech stack')
+    expect(container.textContent).toContain('Generate features')
 
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,

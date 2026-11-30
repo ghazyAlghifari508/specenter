@@ -1,0 +1,4415 @@
+{
+  "projectEnvelope": {
+    "version": 1,
+    "owners": {
+      "mock-user-google-01": {
+        "version": 1,
+        "ownerId": "mock-user-google-01",
+        "initialized": true,
+        "projects": [
+          {
+            "id": "proj_campus_equipment_1",
+            "ownerId": "mock-user-google-01",
+            "name": "Campus Equipment",
+            "description": "Campus equipment reservation app for students to borrow lab gear",
+            "lifecycle": "active",
+            "planningStage": "workspace",
+            "isDraft": true,
+            "createdAt": "2026-11-30T14:53:15.907Z",
+            "updatedAt": "2026-11-30T14:54:01.823Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "1. Overview",
+              "secondaryHeading": "2. Target Users & Goals",
+              "featureItems": [
+                "1. Overview",
+                "2. Target Users & Goals",
+                "3. Architecture & Tech Stack",
+                "4. Modules & Feature Scope"
+              ],
+              "guidanceText": "Campus equipment reservation app for students to borrow lab gear"
+            },
+            "acceptancePreview": {
+              "code": "AC-01",
+              "title": "Verify Campus Equipment",
+              "givenText": "the user has access to Campus Equipment and opens 1. Overview",
+              "whenText": "valid input is submitted for Campus Equipment",
+              "thenText": "the action persists cleanly and displays accurate confirmation"
+            },
+            "taskGraphPreview": {
+              "rootLabel": "Foundation",
+              "leftLabel": "Core services",
+              "rightLabel": "Product features",
+              "outcomeLabel": "Verification"
+            },
+            "discoveryDraft": {
+              "ideaText": "Campus equipment reservation app for students to borrow lab gear",
+              "categoryKey": "generic",
+              "inferredName": "Campus Equipment",
+              "analysisSummary": "Focused discovery tailored to scope core users, workflows, and priorities for Campus Equipment.",
+              "currentQuestionIndex": 5,
+              "viewMode": "review",
+              "questions": [
+                {
+                  "id": "DQ01",
+                  "code": "DQ01",
+                  "sectionTitle": "Primary focus",
+                  "prompt": "What is the main focus for Campus Equipment?",
+                  "helperText": "Select one primary focus.",
+                  "type": "single-choice",
+                  "presentation": "rows",
+                  "required": true,
+                  "allowOther": true,
+                  "allowAddFeature": false,
+                  "allowNotSureYet": false,
+                  "allowNothingElse": false,
+                  "options": [
+                    {
+                      "id": "core-workflow",
+                      "label": "Streamlining one core user workflow end-to-end"
+                    },
+                    {
+                      "id": "team-collaboration",
+                      "label": "Collaborative workspaces and shared tracking"
+                    },
+                    {
+                      "id": "insights-reporting",
+                      "label": "Dashboards, visibility, and reporting"
+                    },
+                    {
+                      "id": "complete-mvp",
+                      "label": "A focused end-to-end first release"
+                    }
+                  ]
+                },
+                {
+                  "id": "DQ02",
+                  "code": "DQ02",
+                  "sectionTitle": "Target users",
+                  "prompt": "Who will use Campus Equipment?",
+                  "helperText": "Select all that apply.",
+                  "type": "multiple-choice",
+                  "presentation": "rows",
+                  "required": true,
+                  "allowOther": true,
+                  "allowAddFeature": false,
+                  "allowNotSureYet": true,
+                  "allowNothingElse": false,
+                  "options": [
+                    {
+                      "id": "individuals",
+                      "label": "Individual users"
+                    },
+                    {
+                      "id": "small-teams",
+                      "label": "Small collaborative teams"
+                    },
+                    {
+                      "id": "operators-admins",
+                      "label": "Workspace administrators"
+                    },
+                    {
+                      "id": "external-clients",
+                      "label": "External clients or guests"
+                    }
+                  ]
+                },
+                {
+                  "id": "DQ03",
+                  "code": "DQ03",
+                  "sectionTitle": "Core features",
+                  "prompt": "Which capabilities belong in the first version?",
+                  "helperText": "Select all that apply.",
+                  "type": "multiple-choice",
+                  "presentation": "checklist",
+                  "required": true,
+                  "allowOther": false,
+                  "allowAddFeature": true,
+                  "allowNotSureYet": false,
+                  "allowNothingElse": false,
+                  "options": [
+                    {
+                      "id": "accounts-and-workspace",
+                      "label": "User accounts and workspace setup"
+                    },
+                    {
+                      "id": "create-and-organize",
+                      "label": "Create, edit, and organize core items"
+                    },
+                    {
+                      "id": "status-and-tracking",
+                      "label": "Progress tracking and status updates"
+                    },
+                    {
+                      "id": "search-and-filters",
+                      "label": "Search, filtering, and saved views"
+                    }
+                  ]
+                },
+                {
+                  "id": "DQ04",
+                  "code": "DQ04",
+                  "sectionTitle": "Collaboration model",
+                  "prompt": "How should users manage access and data?",
+                  "helperText": "Select one option.",
+                  "type": "single-choice",
+                  "presentation": "rows",
+                  "required": true,
+                  "allowOther": true,
+                  "allowAddFeature": false,
+                  "allowNotSureYet": true,
+                  "allowNothingElse": false,
+                  "options": [
+                    {
+                      "id": "personal-workspace",
+                      "label": "Each user manages their own private workspace"
+                    },
+                    {
+                      "id": "shared-team-workspace",
+                      "label": "Members collaborate inside shared workspaces"
+                    },
+                    {
+                      "id": "role-based-access",
+                      "label": "Both personal and shared role-based views"
+                    }
+                  ]
+                },
+                {
+                  "id": "DQ05",
+                  "code": "DQ05",
+                  "sectionTitle": "First version priorities",
+                  "prompt": "What matters most for the first version of Campus Equipment?",
+                  "helperText": "Select all that apply.",
+                  "type": "multiple-choice",
+                  "presentation": "chips",
+                  "required": true,
+                  "allowOther": true,
+                  "allowAddFeature": false,
+                  "allowNotSureYet": false,
+                  "allowNothingElse": false,
+                  "options": [
+                    {
+                      "id": "simple-usable-ui",
+                      "label": "Simple and easy-to-use interface"
+                    },
+                    {
+                      "id": "fast-workflows",
+                      "label": "Fast day-to-day actions"
+                    },
+                    {
+                      "id": "responsive-layout",
+                      "label": "Mobile-friendly experience"
+                    },
+                    {
+                      "id": "data-security",
+                      "label": "Access control and data privacy"
+                    }
+                  ]
+                },
+                {
+                  "id": "DQ06",
+                  "code": "DQ06",
+                  "sectionTitle": "Additional notes",
+                  "prompt": "Is there anything else Campus Equipment should support?",
+                  "helperText": "Optional.",
+                  "type": "free-text",
+                  "presentation": "rows",
+                  "required": false,
+                  "allowOther": false,
+                  "allowAddFeature": false,
+                  "allowNotSureYet": false,
+                  "allowNothingElse": true,
+                  "placeholder": "Add integrations, constraints, or workflows to consider in v1...",
+                  "options": []
+                }
+              ],
+              "answers": {
+                "DQ01": {
+                  "questionId": "DQ01",
+                  "selectedIds": ["core-workflow"],
+                  "otherSelected": false,
+                  "otherText": "",
+                  "customItems": [],
+                  "freeText": "",
+                  "uncertain": false,
+                  "optionalDeclined": false
+                },
+                "DQ02": {
+                  "questionId": "DQ02",
+                  "selectedIds": ["individuals"],
+                  "otherSelected": false,
+                  "otherText": "",
+                  "customItems": [],
+                  "freeText": "",
+                  "uncertain": false,
+                  "optionalDeclined": false
+                },
+                "DQ03": {
+                  "questionId": "DQ03",
+                  "selectedIds": ["accounts-and-workspace", "create-and-organize"],
+                  "otherSelected": false,
+                  "otherText": "",
+                  "customItems": [],
+                  "freeText": "",
+                  "uncertain": false,
+                  "optionalDeclined": false
+                },
+                "DQ04": {
+                  "questionId": "DQ04",
+                  "selectedIds": ["personal-workspace"],
+                  "otherSelected": false,
+                  "otherText": "",
+                  "customItems": [],
+                  "freeText": "",
+                  "uncertain": false,
+                  "optionalDeclined": false
+                },
+                "DQ05": {
+                  "questionId": "DQ05",
+                  "selectedIds": ["simple-usable-ui"],
+                  "otherSelected": false,
+                  "otherText": "",
+                  "customItems": [],
+                  "freeText": "",
+                  "uncertain": false,
+                  "optionalDeclined": false
+                },
+                "DQ06": {
+                  "questionId": "DQ06",
+                  "selectedIds": [],
+                  "otherSelected": false,
+                  "otherText": "",
+                  "customItems": [],
+                  "freeText": "",
+                  "uncertain": false,
+                  "optionalDeclined": true
+                }
+              },
+              "updatedAt": "2026-11-30T14:53:52.442Z"
+            },
+            "confirmedDiscovery": {
+              "projectId": "proj_campus_equipment_1",
+              "projectName": "Campus Equipment",
+              "ideaText": "Campus equipment reservation app for students to borrow lab gear",
+              "categoryKey": "generic",
+              "analysisSummary": "Focused discovery tailored to scope core users, workflows, and priorities for Campus Equipment.",
+              "items": [
+                {
+                  "questionId": "DQ01",
+                  "code": "DQ01",
+                  "sectionTitle": "Primary focus",
+                  "prompt": "What is the main focus for Campus Equipment?",
+                  "displayValue": "Streamlining one core user workflow end-to-end",
+                  "rawAnswer": {
+                    "questionId": "DQ01",
+                    "selectedIds": ["core-workflow"],
+                    "otherSelected": false,
+                    "otherText": "",
+                    "customItems": [],
+                    "freeText": "",
+                    "uncertain": false,
+                    "optionalDeclined": false
+                  }
+                },
+                {
+                  "questionId": "DQ02",
+                  "code": "DQ02",
+                  "sectionTitle": "Target users",
+                  "prompt": "Who will use Campus Equipment?",
+                  "displayValue": "Individual users",
+                  "rawAnswer": {
+                    "questionId": "DQ02",
+                    "selectedIds": ["individuals"],
+                    "otherSelected": false,
+                    "otherText": "",
+                    "customItems": [],
+                    "freeText": "",
+                    "uncertain": false,
+                    "optionalDeclined": false
+                  }
+                },
+                {
+                  "questionId": "DQ03",
+                  "code": "DQ03",
+                  "sectionTitle": "Core features",
+                  "prompt": "Which capabilities belong in the first version?",
+                  "displayValue": "User accounts and workspace setup, Create, edit, and organize core items",
+                  "rawAnswer": {
+                    "questionId": "DQ03",
+                    "selectedIds": ["accounts-and-workspace", "create-and-organize"],
+                    "otherSelected": false,
+                    "otherText": "",
+                    "customItems": [],
+                    "freeText": "",
+                    "uncertain": false,
+                    "optionalDeclined": false
+                  }
+                },
+                {
+                  "questionId": "DQ04",
+                  "code": "DQ04",
+                  "sectionTitle": "Collaboration model",
+                  "prompt": "How should users manage access and data?",
+                  "displayValue": "Each user manages their own private workspace",
+                  "rawAnswer": {
+                    "questionId": "DQ04",
+                    "selectedIds": ["personal-workspace"],
+                    "otherSelected": false,
+                    "otherText": "",
+                    "customItems": [],
+                    "freeText": "",
+                    "uncertain": false,
+                    "optionalDeclined": false
+                  }
+                },
+                {
+                  "questionId": "DQ05",
+                  "code": "DQ05",
+                  "sectionTitle": "First version priorities",
+                  "prompt": "What matters most for the first version of Campus Equipment?",
+                  "displayValue": "Simple and easy-to-use interface",
+                  "rawAnswer": {
+                    "questionId": "DQ05",
+                    "selectedIds": ["simple-usable-ui"],
+                    "otherSelected": false,
+                    "otherText": "",
+                    "customItems": [],
+                    "freeText": "",
+                    "uncertain": false,
+                    "optionalDeclined": false
+                  }
+                },
+                {
+                  "questionId": "DQ06",
+                  "code": "DQ06",
+                  "sectionTitle": "Additional notes",
+                  "prompt": "Is there anything else Campus Equipment should support?",
+                  "displayValue": "Nothing else for now",
+                  "rawAnswer": {
+                    "questionId": "DQ06",
+                    "selectedIds": [],
+                    "otherSelected": false,
+                    "otherText": "",
+                    "customItems": [],
+                    "freeText": "",
+                    "uncertain": false,
+                    "optionalDeclined": true
+                  }
+                }
+              ],
+              "confirmedAt": "2026-11-30T14:53:52.440Z"
+            },
+            "techStackDraft": {
+              "projectId": "proj_campus_equipment_1",
+              "discoveryRevision": "disc_19gkftf",
+              "stackRevision": "stk_15uqw4x",
+              "categories": [
+                {
+                  "id": "frontend",
+                  "name": "Frontend",
+                  "description": "Select a UI library for interactive web views.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "framework",
+                  "name": "Framework",
+                  "description": "Select an application framework for routing and rendering.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "backend-runtime",
+                  "name": "Backend runtime",
+                  "description": "Runtime environment for server handlers and background jobs.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "database",
+                  "name": "Database",
+                  "description": "Required for storing user accounts, records, and app data.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "orm",
+                  "name": "ORM",
+                  "description": "Select a data access layer after choosing your database.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "styling",
+                  "name": "Styling",
+                  "description": "Select a CSS approach for responsive layouts.",
+                  "required": true,
+                  "isCustom": false
+                }
+              ],
+              "baseline": {
+                "discoveryRevision": "disc_19gkftf",
+                "mode": "complete",
+                "templateKey": "generic-web",
+                "subtitle": "Technologies recommended for Campus Equipment.",
+                "summary": "A TypeScript-based web stack tailored to the core workflows of Campus Equipment.",
+                "reasoningGroups": [
+                  {
+                    "label": "Architecture",
+                    "text": "Next.js + React organizes UI views and server handlers for Campus Equipment in one codebase."
+                  },
+                  {
+                    "label": "Data requirements",
+                    "text": "PostgreSQL + Drizzle pairs relational integrity with type-safe queries."
+                  },
+                  {
+                    "label": "Development workflow",
+                    "text": "Shared TypeScript interfaces from UI components down to database tables."
+                  }
+                ],
+                "items": [
+                  {
+                    "categoryId": "frontend",
+                    "technologyId": "react",
+                    "recommendationStatus": "recommended",
+                    "rationale": "Component model suited for interactive workflows in Campus Equipment."
+                  },
+                  {
+                    "categoryId": "framework",
+                    "technologyId": "nextjs",
+                    "recommendationStatus": "recommended",
+                    "rationale": "Combines server rendering, routing, and API endpoints in one workspace."
+                  },
+                  {
+                    "categoryId": "backend-runtime",
+                    "technologyId": "nodejs",
+                    "recommendationStatus": "recommended",
+                    "rationale": "Shared TypeScript ecosystem across client UI and backend logic."
+                  },
+                  {
+                    "categoryId": "database",
+                    "technologyId": "postgresql",
+                    "recommendationStatus": "recommended",
+                    "rationale": "Suitable for structured application records and relational queries in Campus Equipment."
+                  },
+                  {
+                    "categoryId": "orm",
+                    "technologyId": "drizzle",
+                    "recommendationStatus": "recommended",
+                    "rationale": "Type-safe SQL queries and straightforward schema migrations."
+                  },
+                  {
+                    "categoryId": "styling",
+                    "technologyId": "tailwindcss",
+                    "recommendationStatus": "recommended",
+                    "rationale": "Rapid responsive interface development for desktop and mobile views."
+                  }
+                ],
+                "categories": [
+                  {
+                    "id": "frontend",
+                    "name": "Frontend",
+                    "description": "Select a UI library for interactive web views.",
+                    "required": true,
+                    "isCustom": false
+                  },
+                  {
+                    "id": "framework",
+                    "name": "Framework",
+                    "description": "Select an application framework for routing and rendering.",
+                    "required": true,
+                    "isCustom": false
+                  },
+                  {
+                    "id": "backend-runtime",
+                    "name": "Backend runtime",
+                    "description": "Runtime environment for server handlers and background jobs.",
+                    "required": true,
+                    "isCustom": false
+                  },
+                  {
+                    "id": "database",
+                    "name": "Database",
+                    "description": "Required for storing user accounts, records, and app data.",
+                    "required": true,
+                    "isCustom": false
+                  },
+                  {
+                    "id": "orm",
+                    "name": "ORM",
+                    "description": "Select a data access layer after choosing your database.",
+                    "required": true,
+                    "isCustom": false
+                  },
+                  {
+                    "id": "styling",
+                    "name": "Styling",
+                    "description": "Select a CSS approach for responsive layouts.",
+                    "required": true,
+                    "isCustom": false
+                  }
+                ]
+              },
+              "selections": [
+                {
+                  "categoryId": "frontend",
+                  "technologyId": "react",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Component model suited for interactive workflows in Campus Equipment."
+                },
+                {
+                  "categoryId": "framework",
+                  "technologyId": "nextjs",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Combines server rendering, routing, and API endpoints in one workspace."
+                },
+                {
+                  "categoryId": "backend-runtime",
+                  "technologyId": "nodejs",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Shared TypeScript ecosystem across client UI and backend logic."
+                },
+                {
+                  "categoryId": "database",
+                  "technologyId": "postgresql",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Suitable for structured application records and relational queries in Campus Equipment."
+                },
+                {
+                  "categoryId": "orm",
+                  "technologyId": "drizzle",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Type-safe SQL queries and straightforward schema migrations."
+                },
+                {
+                  "categoryId": "styling",
+                  "technologyId": "tailwindcss",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Rapid responsive interface development for desktop and mobile views."
+                }
+              ],
+              "customTechnologies": {},
+              "compatibility": {
+                "stackRevision": "stk_15uqw4x",
+                "status": "compatible",
+                "issues": []
+              },
+              "updatedAt": "2026-11-30T14:53:53.685Z"
+            },
+            "featureGenerationHandoff": {
+              "operationId": "gen_proj_campus_equipment_1_1796050433498",
+              "projectId": "proj_campus_equipment_1",
+              "projectName": "Campus Equipment",
+              "discoveryRevision": "disc_19gkftf",
+              "stackRevision": "stk_15uqw4x",
+              "status": "ready",
+              "confirmedDiscovery": {
+                "projectId": "proj_campus_equipment_1",
+                "projectName": "Campus Equipment",
+                "ideaText": "Campus equipment reservation app for students to borrow lab gear",
+                "categoryKey": "generic",
+                "analysisSummary": "Focused discovery tailored to scope core users, workflows, and priorities for Campus Equipment.",
+                "items": [
+                  {
+                    "questionId": "DQ01",
+                    "code": "DQ01",
+                    "sectionTitle": "Primary focus",
+                    "prompt": "What is the main focus for Campus Equipment?",
+                    "displayValue": "Streamlining one core user workflow end-to-end",
+                    "rawAnswer": {
+                      "questionId": "DQ01",
+                      "selectedIds": ["core-workflow"],
+                      "otherSelected": false,
+                      "otherText": "",
+                      "customItems": [],
+                      "freeText": "",
+                      "uncertain": false,
+                      "optionalDeclined": false
+                    }
+                  },
+                  {
+                    "questionId": "DQ02",
+                    "code": "DQ02",
+                    "sectionTitle": "Target users",
+                    "prompt": "Who will use Campus Equipment?",
+                    "displayValue": "Individual users",
+                    "rawAnswer": {
+                      "questionId": "DQ02",
+                      "selectedIds": ["individuals"],
+                      "otherSelected": false,
+                      "otherText": "",
+                      "customItems": [],
+                      "freeText": "",
+                      "uncertain": false,
+                      "optionalDeclined": false
+                    }
+                  },
+                  {
+                    "questionId": "DQ03",
+                    "code": "DQ03",
+                    "sectionTitle": "Core features",
+                    "prompt": "Which capabilities belong in the first version?",
+                    "displayValue": "User accounts and workspace setup, Create, edit, and organize core items",
+                    "rawAnswer": {
+                      "questionId": "DQ03",
+                      "selectedIds": ["accounts-and-workspace", "create-and-organize"],
+                      "otherSelected": false,
+                      "otherText": "",
+                      "customItems": [],
+                      "freeText": "",
+                      "uncertain": false,
+                      "optionalDeclined": false
+                    }
+                  },
+                  {
+                    "questionId": "DQ04",
+                    "code": "DQ04",
+                    "sectionTitle": "Collaboration model",
+                    "prompt": "How should users manage access and data?",
+                    "displayValue": "Each user manages their own private workspace",
+                    "rawAnswer": {
+                      "questionId": "DQ04",
+                      "selectedIds": ["personal-workspace"],
+                      "otherSelected": false,
+                      "otherText": "",
+                      "customItems": [],
+                      "freeText": "",
+                      "uncertain": false,
+                      "optionalDeclined": false
+                    }
+                  },
+                  {
+                    "questionId": "DQ05",
+                    "code": "DQ05",
+                    "sectionTitle": "First version priorities",
+                    "prompt": "What matters most for the first version of Campus Equipment?",
+                    "displayValue": "Simple and easy-to-use interface",
+                    "rawAnswer": {
+                      "questionId": "DQ05",
+                      "selectedIds": ["simple-usable-ui"],
+                      "otherSelected": false,
+                      "otherText": "",
+                      "customItems": [],
+                      "freeText": "",
+                      "uncertain": false,
+                      "optionalDeclined": false
+                    }
+                  },
+                  {
+                    "questionId": "DQ06",
+                    "code": "DQ06",
+                    "sectionTitle": "Additional notes",
+                    "prompt": "Is there anything else Campus Equipment should support?",
+                    "displayValue": "Nothing else for now",
+                    "rawAnswer": {
+                      "questionId": "DQ06",
+                      "selectedIds": [],
+                      "otherSelected": false,
+                      "otherText": "",
+                      "customItems": [],
+                      "freeText": "",
+                      "uncertain": false,
+                      "optionalDeclined": true
+                    }
+                  }
+                ],
+                "confirmedAt": "2026-11-30T14:53:52.440Z"
+              },
+              "categories": [
+                {
+                  "id": "frontend",
+                  "name": "Frontend",
+                  "description": "Select a UI library for interactive web views.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "framework",
+                  "name": "Framework",
+                  "description": "Select an application framework for routing and rendering.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "backend-runtime",
+                  "name": "Backend runtime",
+                  "description": "Runtime environment for server handlers and background jobs.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "database",
+                  "name": "Database",
+                  "description": "Required for storing user accounts, records, and app data.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "orm",
+                  "name": "ORM",
+                  "description": "Select a data access layer after choosing your database.",
+                  "required": true,
+                  "isCustom": false
+                },
+                {
+                  "id": "styling",
+                  "name": "Styling",
+                  "description": "Select a CSS approach for responsive layouts.",
+                  "required": true,
+                  "isCustom": false
+                }
+              ],
+              "selections": [
+                {
+                  "categoryId": "frontend",
+                  "technologyId": "react",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Component model suited for interactive workflows in Campus Equipment."
+                },
+                {
+                  "categoryId": "framework",
+                  "technologyId": "nextjs",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Combines server rendering, routing, and API endpoints in one workspace."
+                },
+                {
+                  "categoryId": "backend-runtime",
+                  "technologyId": "nodejs",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Shared TypeScript ecosystem across client UI and backend logic."
+                },
+                {
+                  "categoryId": "database",
+                  "technologyId": "postgresql",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Suitable for structured application records and relational queries in Campus Equipment."
+                },
+                {
+                  "categoryId": "orm",
+                  "technologyId": "drizzle",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Type-safe SQL queries and straightforward schema migrations."
+                },
+                {
+                  "categoryId": "styling",
+                  "technologyId": "tailwindcss",
+                  "recommendationStatus": "recommended",
+                  "rationale": "Rapid responsive interface development for desktop and mobile views."
+                }
+              ],
+              "customTechnologies": {},
+              "seedNodes": [
+                {
+                  "id": "node_root",
+                  "parentId": null,
+                  "kind": "project",
+                  "title": "Campus Equipment"
+                },
+                {
+                  "id": "mod_core",
+                  "parentId": "node_root",
+                  "kind": "module",
+                  "title": "Core Application"
+                },
+                {
+                  "id": "feat_custom_1",
+                  "parentId": "mod_core",
+                  "kind": "feature",
+                  "title": "User accounts and workspace setup"
+                },
+                {
+                  "id": "feat_custom_2",
+                  "parentId": "mod_core",
+                  "kind": "feature",
+                  "title": "Create"
+                },
+                {
+                  "id": "feat_custom_3",
+                  "parentId": "mod_core",
+                  "kind": "feature",
+                  "title": "edit"
+                },
+                {
+                  "id": "feat_custom_4",
+                  "parentId": "mod_core",
+                  "kind": "feature",
+                  "title": "and organize core items"
+                }
+              ],
+              "generatedAt": "2026-11-30T14:53:53.684Z"
+            },
+            "featureCanvasState": {
+              "projectId": "proj_campus_equipment_1",
+              "hierarchyRevision": "hier_1gw6471",
+              "discoveryRevision": "disc_19gkftf",
+              "stackRevision": "stk_15uqw4x",
+              "nodes": [
+                {
+                  "id": "node_root",
+                  "kind": "project",
+                  "parentId": null,
+                  "title": "Campus Equipment",
+                  "description": "Campus equipment reservation app for students to borrow lab gear",
+                  "priority": null,
+                  "order": 0
+                },
+                {
+                  "id": "mod_core",
+                  "kind": "module",
+                  "parentId": "node_root",
+                  "title": "Core Application",
+                  "description": "",
+                  "priority": null,
+                  "order": 0
+                },
+                {
+                  "id": "feat_custom_1",
+                  "kind": "feature",
+                  "parentId": "mod_core",
+                  "title": "User accounts and workspace setup",
+                  "description": "Capability details",
+                  "priority": "must-have",
+                  "order": 0
+                },
+                {
+                  "id": "feat_custom_2",
+                  "kind": "feature",
+                  "parentId": "mod_core",
+                  "title": "Create",
+                  "description": "Capability details",
+                  "priority": "must-have",
+                  "order": 1
+                },
+                {
+                  "id": "feat_custom_3",
+                  "kind": "feature",
+                  "parentId": "mod_core",
+                  "title": "edit",
+                  "description": "Capability details",
+                  "priority": "must-have",
+                  "order": 2
+                },
+                {
+                  "id": "feat_custom_4",
+                  "kind": "feature",
+                  "parentId": "mod_core",
+                  "title": "and organize core items",
+                  "description": "Capability details",
+                  "priority": "must-have",
+                  "order": 3
+                }
+              ],
+              "positions": {
+                "node_root": {
+                  "x": 0,
+                  "y": 0
+                },
+                "mod_core": {
+                  "x": 0,
+                  "y": 112
+                },
+                "feat_custom_1": {
+                  "x": 12,
+                  "y": 204
+                },
+                "feat_custom_2": {
+                  "x": 12,
+                  "y": 278
+                },
+                "feat_custom_3": {
+                  "x": 12,
+                  "y": 352
+                },
+                "feat_custom_4": {
+                  "x": 12,
+                  "y": 426
+                }
+              },
+              "hasInitialLayout": false,
+              "collapsedIds": [],
+              "viewport": null,
+              "partialGeneration": null,
+              "updatedAt": "2026-11-30T14:53:55.333Z"
+            },
+            "initialPrdHandoff": {
+              "operationId": "prd_op_1796050435326_9e7zr4",
+              "projectId": "proj_campus_equipment_1",
+              "projectName": "Campus Equipment",
+              "hierarchyRevision": "hier_1gw6471",
+              "discoveryRevision": "disc_19gkftf",
+              "stackRevision": "stk_15uqw4x",
+              "status": "ready",
+              "summary": "Campus Equipment PRD seeded from 1 modules and 4 features.",
+              "sections": [
+                {
+                  "id": "sec_overview",
+                  "heading": "Overview",
+                  "content": "Campus equipment reservation app for students to borrow lab gear\n\nStructured around 1 modules and 4 top-level features.",
+                  "featureIds": ["node_root"]
+                },
+                {
+                  "id": "sec_target_users",
+                  "heading": "Target Users & Goals",
+                  "content": "Focused discovery tailored to scope core users, workflows, and priorities for Campus Equipment.\n\n- **Primary focus**: Streamlining one core user workflow end-to-end\n- **Target users**: Individual users\n- **Core features**: User accounts and workspace setup, Create, edit, and organize core items\n- **Collaboration model**: Each user manages their own private workspace",
+                  "featureIds": []
+                },
+                {
+                  "id": "sec_architecture",
+                  "heading": "Architecture & Tech Stack",
+                  "content": "- **frontend**: react — Component model suited for interactive workflows in Campus Equipment.\n- **framework**: nextjs — Combines server rendering, routing, and API endpoints in one workspace.\n- **backend-runtime**: nodejs — Shared TypeScript ecosystem across client UI and backend logic.\n- **database**: postgresql — Suitable for structured application records and relational queries in Campus Equipment.\n- **orm**: drizzle — Type-safe SQL queries and straightforward schema migrations.\n- **styling**: tailwindcss — Rapid responsive interface development for desktop and mobile views.",
+                  "featureIds": []
+                },
+                {
+                  "id": "sec_modules_scope",
+                  "heading": "Modules & Feature Scope",
+                  "content": "### Core Application\nCore functional area.\n  - **User accounts and workspace setup** [Must have]\n  - **Create** [Must have]\n  - **edit** [Must have]\n  - **and organize core items** [Must have]",
+                  "featureIds": ["feat_custom_1", "feat_custom_2", "feat_custom_3", "feat_custom_4"]
+                },
+                {
+                  "id": "sec_user_flows",
+                  "heading": "Core User Flows",
+                  "content": "1. **Core Application**: Entry into User accounts and workspace setup with persisted validation and status feedback.",
+                  "featureIds": ["mod_core"]
+                },
+                {
+                  "id": "sec_priorities",
+                  "heading": "Release Priorities",
+                  "content": "**Must have (4)**: User accounts and workspace setup, Create, edit, and organize core items\n\n**Should have (0)**: None specified\n\n**Optional / Backlog (0)**: None specified",
+                  "featureIds": ["feat_custom_1", "feat_custom_2", "feat_custom_3", "feat_custom_4"]
+                },
+                {
+                  "id": "sec_nfr",
+                  "heading": "Non-Functional Requirements",
+                  "content": "- Persistent state synchronization across canvas, outline, and PRD traceability.\n- Role and parent validation safeguards preventing orphaned capabilities.\n- Keyboard and responsive accessibility across desktop, tablet, and mobile viewports.",
+                  "featureIds": []
+                },
+                {
+                  "id": "sec_traceability",
+                  "heading": "Feature Traceability Summary",
+                  "content": "Generated from Feature Canvas revision `hier_1gw6471` covering 4 features and 0 subfeatures.",
+                  "featureIds": ["feat_custom_1", "feat_custom_2", "feat_custom_3", "feat_custom_4"]
+                }
+              ],
+              "featureTraceability": [
+                {
+                  "featureId": "feat_custom_1",
+                  "moduleId": "mod_core",
+                  "title": "User accounts and workspace setup",
+                  "priority": "must-have"
+                },
+                {
+                  "featureId": "feat_custom_2",
+                  "moduleId": "mod_core",
+                  "title": "Create",
+                  "priority": "must-have"
+                },
+                {
+                  "featureId": "feat_custom_3",
+                  "moduleId": "mod_core",
+                  "title": "edit",
+                  "priority": "must-have"
+                },
+                {
+                  "featureId": "feat_custom_4",
+                  "moduleId": "mod_core",
+                  "title": "and organize core items",
+                  "priority": "must-have"
+                }
+              ],
+              "generatedAt": "2026-11-30T14:53:55.327Z"
+            },
+            "prdWorkspaceState": {
+              "document": {
+                "id": "prd_proj_campus_equipment_1",
+                "projectId": "proj_campus_equipment_1",
+                "documentRevision": "prdrev_3adc7bcd",
+                "meaningfulRevision": "reqrev_3adc7bcd",
+                "content": {
+                  "type": "doc",
+                  "content": [
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_overview"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "1. Overview"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_1"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Campus equipment reservation app for students to borrow lab gear"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_2"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Structured around 1 modules and 4 top-level features."
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_target_users"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "2. Target Users & Goals"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_3"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Focused discovery tailored to scope core users, workflows, and priorities for Campus Equipment."
+                        }
+                      ]
+                    },
+                    {
+                      "type": "bulletList",
+                      "attrs": {
+                        "blockId": "blk_bull_1"
+                      },
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_1"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_4"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**Primary focus**: Streamlining one core user workflow end-to-end"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_2"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_5"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**Target users**: Individual users"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_3"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_6"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**Core features**: User accounts and workspace setup, Create, edit, and organize core items"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_4"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_7"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**Collaboration model**: Each user manages their own private workspace"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_architecture"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "3. Architecture & Tech Stack"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "bulletList",
+                      "attrs": {
+                        "blockId": "blk_bull_2"
+                      },
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_5"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_8"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**frontend**: react — Component model suited for interactive workflows in Campus Equipment."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_6"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_9"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**framework**: nextjs — Combines server rendering, routing, and API endpoints in one workspace."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_7"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_10"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**backend-runtime**: nodejs — Shared TypeScript ecosystem across client UI and backend logic."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_8"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_11"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**database**: postgresql — Suitable for structured application records and relational queries in Campus Equipment."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_9"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_12"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**orm**: drizzle — Type-safe SQL queries and straightforward schema migrations."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_10"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_13"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**styling**: tailwindcss — Rapid responsive interface development for desktop and mobile views."
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_modules_scope"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "4. Modules & Feature Scope"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 3,
+                        "blockId": "sec_core_application_1"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Core Application"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_14"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Core functional area."
+                        }
+                      ]
+                    },
+                    {
+                      "type": "bulletList",
+                      "attrs": {
+                        "blockId": "blk_bull_3"
+                      },
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_11"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_15"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**User accounts and workspace setup** [Must have]"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_12"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_16"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**Create** [Must have]"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_13"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_17"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**edit** [Must have]"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_14"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_18"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "**and organize core items** [Must have]"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_user_flows"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "5. Core User Flows"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_19"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "1. **Core Application**: Entry into User accounts and workspace setup with persisted validation and status feedback."
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_priorities"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "6. Release Priorities"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_20"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "**Must have (4)**: User accounts and workspace setup, Create, edit, and organize core items"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_21"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "**Should have (0)**: None specified"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_22"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "**Optional / Backlog (0)**: None specified"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_nfr"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "7. Non-Functional Requirements"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "bulletList",
+                      "attrs": {
+                        "blockId": "blk_bull_4"
+                      },
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_15"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_23"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "Persistent state synchronization across canvas, outline, and PRD traceability."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_16"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_24"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "Role and parent validation safeguards preventing orphaned capabilities."
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "listItem",
+                          "attrs": {
+                            "blockId": "blk_list_17"
+                          },
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "attrs": {
+                                "blockId": "blk_para_25"
+                              },
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "Keyboard and responsive accessibility across desktop, tablet, and mobile viewports."
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "heading",
+                      "attrs": {
+                        "level": 2,
+                        "blockId": "sec_traceability"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "8. Feature Traceability Summary"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "paragraph",
+                      "attrs": {
+                        "blockId": "blk_para_26"
+                      },
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "Generated from Feature Canvas revision `hier_1gw6471` covering 4 features and 0 subfeatures."
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "sectionMappings": [
+                  {
+                    "sectionId": "sec_overview",
+                    "headingText": "1. Overview",
+                    "level": 2,
+                    "sourceFeatureIds": ["node_root"]
+                  },
+                  {
+                    "sectionId": "sec_target_users",
+                    "headingText": "2. Target Users & Goals",
+                    "level": 2,
+                    "sourceFeatureIds": []
+                  },
+                  {
+                    "sectionId": "sec_architecture",
+                    "headingText": "3. Architecture & Tech Stack",
+                    "level": 2,
+                    "sourceFeatureIds": []
+                  },
+                  {
+                    "sectionId": "sec_modules_scope",
+                    "headingText": "4. Modules & Feature Scope",
+                    "level": 2,
+                    "sourceFeatureIds": [
+                      "feat_custom_1",
+                      "feat_custom_2",
+                      "feat_custom_3",
+                      "feat_custom_4"
+                    ]
+                  },
+                  {
+                    "sectionId": "sec_core_application_1",
+                    "headingText": "Core Application",
+                    "level": 3,
+                    "sourceFeatureIds": []
+                  },
+                  {
+                    "sectionId": "sec_user_flows",
+                    "headingText": "5. Core User Flows",
+                    "level": 2,
+                    "sourceFeatureIds": ["mod_core"]
+                  },
+                  {
+                    "sectionId": "sec_priorities",
+                    "headingText": "6. Release Priorities",
+                    "level": 2,
+                    "sourceFeatureIds": [
+                      "feat_custom_1",
+                      "feat_custom_2",
+                      "feat_custom_3",
+                      "feat_custom_4"
+                    ]
+                  },
+                  {
+                    "sectionId": "sec_nfr",
+                    "headingText": "7. Non-Functional Requirements",
+                    "level": 2,
+                    "sourceFeatureIds": []
+                  },
+                  {
+                    "sectionId": "sec_traceability",
+                    "headingText": "8. Feature Traceability Summary",
+                    "level": 2,
+                    "sourceFeatureIds": [
+                      "feat_custom_1",
+                      "feat_custom_2",
+                      "feat_custom_3",
+                      "feat_custom_4"
+                    ]
+                  }
+                ],
+                "sourceDiscoveryRevision": "disc_19gkftf",
+                "sourceStackRevision": "stk_15uqw4x",
+                "sourceFeatureRevision": "hier_1gw6471",
+                "acknowledgedContextRevision": "ctx_591172ba",
+                "updatedAt": "2026-11-30T14:53:57.051Z"
+              },
+              "versions": [
+                {
+                  "id": "ver_proj_campus_equipment_1_initial",
+                  "documentId": "prd_proj_campus_equipment_1",
+                  "projectId": "proj_campus_equipment_1",
+                  "revision": "prdrev_3adc7bcd",
+                  "meaningfulRevision": "reqrev_3adc7bcd",
+                  "content": {
+                    "type": "doc",
+                    "content": [
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_overview"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "1. Overview"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_1"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Campus equipment reservation app for students to borrow lab gear"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_2"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Structured around 1 modules and 4 top-level features."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_target_users"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "2. Target Users & Goals"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_3"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Focused discovery tailored to scope core users, workflows, and priorities for Campus Equipment."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "bulletList",
+                        "attrs": {
+                          "blockId": "blk_bull_1"
+                        },
+                        "content": [
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_1"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_4"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**Primary focus**: Streamlining one core user workflow end-to-end"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_2"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_5"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**Target users**: Individual users"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_3"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_6"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**Core features**: User accounts and workspace setup, Create, edit, and organize core items"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_4"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_7"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**Collaboration model**: Each user manages their own private workspace"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_architecture"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "3. Architecture & Tech Stack"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "bulletList",
+                        "attrs": {
+                          "blockId": "blk_bull_2"
+                        },
+                        "content": [
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_5"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_8"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**frontend**: react — Component model suited for interactive workflows in Campus Equipment."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_6"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_9"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**framework**: nextjs — Combines server rendering, routing, and API endpoints in one workspace."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_7"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_10"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**backend-runtime**: nodejs — Shared TypeScript ecosystem across client UI and backend logic."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_8"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_11"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**database**: postgresql — Suitable for structured application records and relational queries in Campus Equipment."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_9"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_12"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**orm**: drizzle — Type-safe SQL queries and straightforward schema migrations."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_10"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_13"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**styling**: tailwindcss — Rapid responsive interface development for desktop and mobile views."
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_modules_scope"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "4. Modules & Feature Scope"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 3,
+                          "blockId": "sec_core_application_1"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Core Application"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_14"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Core functional area."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "bulletList",
+                        "attrs": {
+                          "blockId": "blk_bull_3"
+                        },
+                        "content": [
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_11"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_15"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**User accounts and workspace setup** [Must have]"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_12"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_16"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**Create** [Must have]"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_13"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_17"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**edit** [Must have]"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_14"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_18"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "**and organize core items** [Must have]"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_user_flows"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "5. Core User Flows"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_19"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "1. **Core Application**: Entry into User accounts and workspace setup with persisted validation and status feedback."
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_priorities"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "6. Release Priorities"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_20"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "**Must have (4)**: User accounts and workspace setup, Create, edit, and organize core items"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_21"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "**Should have (0)**: None specified"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_22"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "**Optional / Backlog (0)**: None specified"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_nfr"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "7. Non-Functional Requirements"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "bulletList",
+                        "attrs": {
+                          "blockId": "blk_bull_4"
+                        },
+                        "content": [
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_15"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_23"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "Persistent state synchronization across canvas, outline, and PRD traceability."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_16"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_24"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "Role and parent validation safeguards preventing orphaned capabilities."
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "listItem",
+                            "attrs": {
+                              "blockId": "blk_list_17"
+                            },
+                            "content": [
+                              {
+                                "type": "paragraph",
+                                "attrs": {
+                                  "blockId": "blk_para_25"
+                                },
+                                "content": [
+                                  {
+                                    "type": "text",
+                                    "text": "Keyboard and responsive accessibility across desktop, tablet, and mobile viewports."
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "heading",
+                        "attrs": {
+                          "level": 2,
+                          "blockId": "sec_traceability"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "8. Feature Traceability Summary"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "paragraph",
+                        "attrs": {
+                          "blockId": "blk_para_26"
+                        },
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Generated from Feature Canvas revision `hier_1gw6471` covering 4 features and 0 subfeatures."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "sectionMappings": [
+                    {
+                      "sectionId": "sec_overview",
+                      "headingText": "1. Overview",
+                      "level": 2,
+                      "sourceFeatureIds": ["node_root"]
+                    },
+                    {
+                      "sectionId": "sec_target_users",
+                      "headingText": "2. Target Users & Goals",
+                      "level": 2,
+                      "sourceFeatureIds": []
+                    },
+                    {
+                      "sectionId": "sec_architecture",
+                      "headingText": "3. Architecture & Tech Stack",
+                      "level": 2,
+                      "sourceFeatureIds": []
+                    },
+                    {
+                      "sectionId": "sec_modules_scope",
+                      "headingText": "4. Modules & Feature Scope",
+                      "level": 2,
+                      "sourceFeatureIds": [
+                        "feat_custom_1",
+                        "feat_custom_2",
+                        "feat_custom_3",
+                        "feat_custom_4"
+                      ]
+                    },
+                    {
+                      "sectionId": "sec_core_application_1",
+                      "headingText": "Core Application",
+                      "level": 3,
+                      "sourceFeatureIds": []
+                    },
+                    {
+                      "sectionId": "sec_user_flows",
+                      "headingText": "5. Core User Flows",
+                      "level": 2,
+                      "sourceFeatureIds": ["mod_core"]
+                    },
+                    {
+                      "sectionId": "sec_priorities",
+                      "headingText": "6. Release Priorities",
+                      "level": 2,
+                      "sourceFeatureIds": [
+                        "feat_custom_1",
+                        "feat_custom_2",
+                        "feat_custom_3",
+                        "feat_custom_4"
+                      ]
+                    },
+                    {
+                      "sectionId": "sec_nfr",
+                      "headingText": "7. Non-Functional Requirements",
+                      "level": 2,
+                      "sourceFeatureIds": []
+                    },
+                    {
+                      "sectionId": "sec_traceability",
+                      "headingText": "8. Feature Traceability Summary",
+                      "level": 2,
+                      "sourceFeatureIds": [
+                        "feat_custom_1",
+                        "feat_custom_2",
+                        "feat_custom_3",
+                        "feat_custom_4"
+                      ]
+                    }
+                  ],
+                  "source": "generated",
+                  "title": "Initial PRD",
+                  "createdAt": "2026-11-30T14:53:55.327Z"
+                }
+              ],
+              "conversations": [
+                {
+                  "id": "conv_proj_campus_equipment_1_default",
+                  "projectId": "proj_campus_equipment_1",
+                  "title": "PRD Assistant",
+                  "messages": [],
+                  "proposals": [],
+                  "createdAt": "2026-11-30T14:53:55.327Z",
+                  "updatedAt": "2026-11-30T14:53:55.327Z"
+                }
+              ],
+              "activeConversationId": "conv_proj_campus_equipment_1_default",
+              "lastManualCheckpointAt": null
+            },
+            "acWorkspaceState": {
+              "projectId": "proj_campus_equipment_1",
+              "revision": "ac_7e904e34",
+              "criteria": [
+                {
+                  "id": "AC-01",
+                  "displayId": "AC-01",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "node_root",
+                  "moduleTitle": "1. Overview",
+                  "sourceRequirementIds": ["sec_overview"],
+                  "title": "Verify Campus Equipment",
+                  "givenText": "the user has access to Campus Equipment and opens 1. Overview",
+                  "whenText": "valid input is submitted for Campus Equipment",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 0,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-02",
+                  "displayId": "AC-02",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": null,
+                  "moduleTitle": "2. Target Users & Goals",
+                  "sourceRequirementIds": ["sec_target_users"],
+                  "title": "Verify 2. Target Users & Goals",
+                  "givenText": "the user is in Campus Equipment",
+                  "whenText": "requirements under \"2. Target Users & Goals\" are exercised",
+                  "thenText": "expected behavior matches the committed PRD specification",
+                  "additionalConditions": [],
+                  "scenarioType": null,
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 1,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-03",
+                  "displayId": "AC-03",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": null,
+                  "moduleTitle": "3. Architecture & Tech Stack",
+                  "sourceRequirementIds": ["sec_architecture"],
+                  "title": "Verify 3. Architecture & Tech Stack",
+                  "givenText": "the user is in Campus Equipment",
+                  "whenText": "requirements under \"3. Architecture & Tech Stack\" are exercised",
+                  "thenText": "expected behavior matches the committed PRD specification",
+                  "additionalConditions": [],
+                  "scenarioType": null,
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 2,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-04",
+                  "displayId": "AC-04",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_1",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify User accounts and workspace setup",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for User accounts and workspace setup",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 3,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-05",
+                  "displayId": "AC-05",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_2",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify Create",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for Create",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 4,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-06",
+                  "displayId": "AC-06",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_3",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify edit",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for edit",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 5,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-07",
+                  "displayId": "AC-07",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_4",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify and organize core items",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for and organize core items",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 6,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-08",
+                  "displayId": "AC-08",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": null,
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_core_application_1"],
+                  "title": "Verify Core Application",
+                  "givenText": "the user is in Campus Equipment",
+                  "whenText": "requirements under \"Core Application\" are exercised",
+                  "thenText": "expected behavior matches the committed PRD specification",
+                  "additionalConditions": [],
+                  "scenarioType": null,
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 7,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-09",
+                  "displayId": "AC-09",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "mod_core",
+                  "moduleTitle": "Campus Equipment",
+                  "sourceRequirementIds": ["sec_user_flows"],
+                  "title": "Verify Core Application",
+                  "givenText": "the user has access to Campus Equipment and opens 5. Core User Flows",
+                  "whenText": "valid input is submitted for Core Application",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 8,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-10",
+                  "displayId": "AC-10",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_1",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify User accounts and workspace setup",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for User accounts and workspace setup",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 9,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-11",
+                  "displayId": "AC-11",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_2",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify Create",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for Create",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 10,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-12",
+                  "displayId": "AC-12",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_3",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify edit",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for edit",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 11,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-13",
+                  "displayId": "AC-13",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_4",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify and organize core items",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for and organize core items",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 12,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-14",
+                  "displayId": "AC-14",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_1",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify User accounts and workspace setup",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for User accounts and workspace setup",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 13,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-15",
+                  "displayId": "AC-15",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_2",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify Create",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for Create",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 14,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-16",
+                  "displayId": "AC-16",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_3",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify edit",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for edit",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 15,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                },
+                {
+                  "id": "AC-17",
+                  "displayId": "AC-17",
+                  "projectId": "proj_campus_equipment_1",
+                  "featureId": "feat_custom_4",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify and organize core items",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for and organize core items",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": "happy-path",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "order": 16,
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                }
+              ],
+              "versions": [
+                {
+                  "id": "acver_proj_campus_equipment_1_generated",
+                  "projectId": "proj_campus_equipment_1",
+                  "revision": "ac_7e904e34",
+                  "criteria": [
+                    {
+                      "id": "AC-01",
+                      "displayId": "AC-01",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "node_root",
+                      "moduleTitle": "1. Overview",
+                      "sourceRequirementIds": ["sec_overview"],
+                      "title": "Verify Campus Equipment",
+                      "givenText": "the user has access to Campus Equipment and opens 1. Overview",
+                      "whenText": "valid input is submitted for Campus Equipment",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 0,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-02",
+                      "displayId": "AC-02",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": null,
+                      "moduleTitle": "2. Target Users & Goals",
+                      "sourceRequirementIds": ["sec_target_users"],
+                      "title": "Verify 2. Target Users & Goals",
+                      "givenText": "the user is in Campus Equipment",
+                      "whenText": "requirements under \"2. Target Users & Goals\" are exercised",
+                      "thenText": "expected behavior matches the committed PRD specification",
+                      "additionalConditions": [],
+                      "scenarioType": null,
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 1,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-03",
+                      "displayId": "AC-03",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": null,
+                      "moduleTitle": "3. Architecture & Tech Stack",
+                      "sourceRequirementIds": ["sec_architecture"],
+                      "title": "Verify 3. Architecture & Tech Stack",
+                      "givenText": "the user is in Campus Equipment",
+                      "whenText": "requirements under \"3. Architecture & Tech Stack\" are exercised",
+                      "thenText": "expected behavior matches the committed PRD specification",
+                      "additionalConditions": [],
+                      "scenarioType": null,
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 2,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-04",
+                      "displayId": "AC-04",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_1",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_modules_scope"],
+                      "title": "Verify User accounts and workspace setup",
+                      "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                      "whenText": "valid input is submitted for User accounts and workspace setup",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 3,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-05",
+                      "displayId": "AC-05",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_2",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_modules_scope"],
+                      "title": "Verify Create",
+                      "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                      "whenText": "valid input is submitted for Create",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 4,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-06",
+                      "displayId": "AC-06",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_3",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_modules_scope"],
+                      "title": "Verify edit",
+                      "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                      "whenText": "valid input is submitted for edit",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 5,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-07",
+                      "displayId": "AC-07",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_4",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_modules_scope"],
+                      "title": "Verify and organize core items",
+                      "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                      "whenText": "valid input is submitted for and organize core items",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 6,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-08",
+                      "displayId": "AC-08",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": null,
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_core_application_1"],
+                      "title": "Verify Core Application",
+                      "givenText": "the user is in Campus Equipment",
+                      "whenText": "requirements under \"Core Application\" are exercised",
+                      "thenText": "expected behavior matches the committed PRD specification",
+                      "additionalConditions": [],
+                      "scenarioType": null,
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 7,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-09",
+                      "displayId": "AC-09",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "mod_core",
+                      "moduleTitle": "Campus Equipment",
+                      "sourceRequirementIds": ["sec_user_flows"],
+                      "title": "Verify Core Application",
+                      "givenText": "the user has access to Campus Equipment and opens 5. Core User Flows",
+                      "whenText": "valid input is submitted for Core Application",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 8,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-10",
+                      "displayId": "AC-10",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_1",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_priorities"],
+                      "title": "Verify User accounts and workspace setup",
+                      "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                      "whenText": "valid input is submitted for User accounts and workspace setup",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 9,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-11",
+                      "displayId": "AC-11",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_2",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_priorities"],
+                      "title": "Verify Create",
+                      "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                      "whenText": "valid input is submitted for Create",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 10,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-12",
+                      "displayId": "AC-12",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_3",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_priorities"],
+                      "title": "Verify edit",
+                      "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                      "whenText": "valid input is submitted for edit",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 11,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-13",
+                      "displayId": "AC-13",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_4",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_priorities"],
+                      "title": "Verify and organize core items",
+                      "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                      "whenText": "valid input is submitted for and organize core items",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 12,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-14",
+                      "displayId": "AC-14",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_1",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_traceability"],
+                      "title": "Verify User accounts and workspace setup",
+                      "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                      "whenText": "valid input is submitted for User accounts and workspace setup",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 13,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-15",
+                      "displayId": "AC-15",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_2",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_traceability"],
+                      "title": "Verify Create",
+                      "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                      "whenText": "valid input is submitted for Create",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 14,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-16",
+                      "displayId": "AC-16",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_3",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_traceability"],
+                      "title": "Verify edit",
+                      "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                      "whenText": "valid input is submitted for edit",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 15,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    },
+                    {
+                      "id": "AC-17",
+                      "displayId": "AC-17",
+                      "projectId": "proj_campus_equipment_1",
+                      "featureId": "feat_custom_4",
+                      "moduleTitle": "Core Application",
+                      "sourceRequirementIds": ["sec_traceability"],
+                      "title": "Verify and organize core items",
+                      "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                      "whenText": "valid input is submitted for and organize core items",
+                      "thenText": "the action persists cleanly and displays accurate confirmation",
+                      "additionalConditions": [],
+                      "scenarioType": "happy-path",
+                      "sourcePrdRevision": "prdrev_3adc7bcd",
+                      "order": 16,
+                      "createdAt": "2026-11-30T14:53:58.042Z",
+                      "updatedAt": "2026-11-30T14:53:58.042Z"
+                    }
+                  ],
+                  "source": "generated",
+                  "title": "Generated acceptance criteria",
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "sourcePrdRevision": "prdrev_3adc7bcd",
+                  "sourceFeatureRevision": "hier_1gw6471",
+                  "nextDisplayNumber": 18
+                }
+              ],
+              "conversations": [
+                {
+                  "id": "conv_ac_proj_campus_equipment_1",
+                  "projectId": "proj_campus_equipment_1",
+                  "title": "Acceptance criteria assistant",
+                  "messages": [],
+                  "proposals": [],
+                  "createdAt": "2026-11-30T14:53:58.042Z",
+                  "updatedAt": "2026-11-30T14:53:58.042Z"
+                }
+              ],
+              "activeConversationId": "conv_ac_proj_campus_equipment_1",
+              "source": {
+                "operationId": "ac_op_1796050436288_nuoo",
+                "sourcePrdRevision": "prdrev_3adc7bcd",
+                "sourceMeaningfulPrdRevision": "reqrev_3adc7bcd",
+                "sourceFeatureRevision": "hier_1gw6471",
+                "generatedAt": "2026-11-30T14:53:57.047Z"
+              },
+              "nextDisplayNumber": 18
+            },
+            "acceptanceCriteriaGenerationResult": {
+              "operationId": "ac_op_1796050436288_nuoo",
+              "projectId": "proj_campus_equipment_1",
+              "projectName": "Campus Equipment",
+              "sourcePrdRevision": "prdrev_3adc7bcd",
+              "sourceMeaningfulPrdRevision": "reqrev_3adc7bcd",
+              "sourceFeatureRevision": "hier_1gw6471",
+              "criteria": [
+                {
+                  "id": "AC-01",
+                  "featureId": "node_root",
+                  "moduleTitle": "1. Overview",
+                  "sourceRequirementIds": ["sec_overview"],
+                  "title": "Verify Campus Equipment",
+                  "givenText": "the user has access to Campus Equipment and opens 1. Overview",
+                  "whenText": "valid input is submitted for Campus Equipment",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-02",
+                  "featureId": null,
+                  "moduleTitle": "2. Target Users & Goals",
+                  "sourceRequirementIds": ["sec_target_users"],
+                  "title": "Verify 2. Target Users & Goals",
+                  "givenText": "the user is in Campus Equipment",
+                  "whenText": "requirements under \"2. Target Users & Goals\" are exercised",
+                  "thenText": "expected behavior matches the committed PRD specification",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-03",
+                  "featureId": null,
+                  "moduleTitle": "3. Architecture & Tech Stack",
+                  "sourceRequirementIds": ["sec_architecture"],
+                  "title": "Verify 3. Architecture & Tech Stack",
+                  "givenText": "the user is in Campus Equipment",
+                  "whenText": "requirements under \"3. Architecture & Tech Stack\" are exercised",
+                  "thenText": "expected behavior matches the committed PRD specification",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-04",
+                  "featureId": "feat_custom_1",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify User accounts and workspace setup",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for User accounts and workspace setup",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-05",
+                  "featureId": "feat_custom_2",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify Create",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for Create",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-06",
+                  "featureId": "feat_custom_3",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify edit",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for edit",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-07",
+                  "featureId": "feat_custom_4",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_modules_scope"],
+                  "title": "Verify and organize core items",
+                  "givenText": "the user has access to Campus Equipment and opens 4. Modules & Feature Scope",
+                  "whenText": "valid input is submitted for and organize core items",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-08",
+                  "featureId": null,
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_core_application_1"],
+                  "title": "Verify Core Application",
+                  "givenText": "the user is in Campus Equipment",
+                  "whenText": "requirements under \"Core Application\" are exercised",
+                  "thenText": "expected behavior matches the committed PRD specification",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-09",
+                  "featureId": "mod_core",
+                  "moduleTitle": "Campus Equipment",
+                  "sourceRequirementIds": ["sec_user_flows"],
+                  "title": "Verify Core Application",
+                  "givenText": "the user has access to Campus Equipment and opens 5. Core User Flows",
+                  "whenText": "valid input is submitted for Core Application",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-10",
+                  "featureId": "feat_custom_1",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify User accounts and workspace setup",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for User accounts and workspace setup",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-11",
+                  "featureId": "feat_custom_2",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify Create",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for Create",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-12",
+                  "featureId": "feat_custom_3",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify edit",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for edit",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-13",
+                  "featureId": "feat_custom_4",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_priorities"],
+                  "title": "Verify and organize core items",
+                  "givenText": "the user has access to Campus Equipment and opens 6. Release Priorities",
+                  "whenText": "valid input is submitted for and organize core items",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-14",
+                  "featureId": "feat_custom_1",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify User accounts and workspace setup",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for User accounts and workspace setup",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-15",
+                  "featureId": "feat_custom_2",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify Create",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for Create",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-16",
+                  "featureId": "feat_custom_3",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify edit",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for edit",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                },
+                {
+                  "id": "AC-17",
+                  "featureId": "feat_custom_4",
+                  "moduleTitle": "Core Application",
+                  "sourceRequirementIds": ["sec_traceability"],
+                  "title": "Verify and organize core items",
+                  "givenText": "the user has access to Campus Equipment and opens 8. Feature Traceability Summary",
+                  "whenText": "valid input is submitted for and organize core items",
+                  "thenText": "the action persists cleanly and displays accurate confirmation",
+                  "additionalConditions": [],
+                  "scenarioType": null
+                }
+              ],
+              "generatedAt": "2026-11-30T14:53:57.047Z"
+            },
+            "taskGenerationResult": {
+              "operationId": "taskgen_1796050438406_jhm6",
+              "projectId": "proj_campus_equipment_1",
+              "sourcePrdRevision": "prdrev_3adc7bcd",
+              "sourceAcRevision": "ac_7e904e34",
+              "sourceFeatureRevision": "hier_1gw6471",
+              "sourceStackRevision": "stk_15uqw4x",
+              "tasks": [
+                {
+                  "id": "task_01",
+                  "displayId": "T-001",
+                  "title": "Initialize Campus Equipment",
+                  "description": "Establish the project structure and baseline configuration for Campus Equipment. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "foundation",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": [],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_02",
+                  "displayId": "T-002",
+                  "title": "Set up design system",
+                  "description": "Prepare the shared visual foundation and reusable interface primitives.",
+                  "groupId": "foundation",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_01"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_03",
+                  "displayId": "T-003",
+                  "title": "Create project data models",
+                  "description": "Define the data structures needed by the confirmed PRD and acceptance criteria.",
+                  "groupId": "core-services",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_01"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_04",
+                  "displayId": "T-004",
+                  "title": "Configure access and isolation",
+                  "description": "Establish the planned boundary between users and their project data.",
+                  "groupId": "core-services",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_01"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_05",
+                  "displayId": "T-005",
+                  "title": "Build application shell",
+                  "description": "Compose the navigation and workspace shell that hosts product features.",
+                  "groupId": "core-services",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_02"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_06",
+                  "displayId": "T-006",
+                  "title": "Implement User accounts and workspace setup",
+                  "description": "Implement the User accounts and workspace setup behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_1"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-04", "AC-10", "AC-14"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_07",
+                  "displayId": "T-007",
+                  "title": "Implement Create",
+                  "description": "Implement the Create behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_2"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-05", "AC-11", "AC-15"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_08",
+                  "displayId": "T-008",
+                  "title": "Implement edit",
+                  "description": "Implement the edit behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_3"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-06", "AC-12", "AC-16"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_09",
+                  "displayId": "T-009",
+                  "title": "Implement and organize core items",
+                  "description": "Implement the and organize core items behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_4"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-07", "AC-13", "AC-17"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do"
+                },
+                {
+                  "id": "task_10",
+                  "displayId": "T-010",
+                  "title": "Verify acceptance criteria",
+                  "description": "Check that the planned implementation satisfies the 17 accepted criteria.",
+                  "groupId": "verification",
+                  "featureIds": [
+                    "feat_custom_1",
+                    "feat_custom_2",
+                    "feat_custom_3",
+                    "feat_custom_4"
+                  ],
+                  "sourceRequirementIds": [
+                    "sec_overview",
+                    "sec_target_users",
+                    "sec_architecture",
+                    "sec_modules_scope",
+                    "sec_core_application_1",
+                    "sec_user_flows",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": [
+                    "AC-01",
+                    "AC-02",
+                    "AC-03",
+                    "AC-04",
+                    "AC-05",
+                    "AC-06",
+                    "AC-07",
+                    "AC-08",
+                    "AC-09",
+                    "AC-10",
+                    "AC-11",
+                    "AC-12",
+                    "AC-13",
+                    "AC-14",
+                    "AC-15",
+                    "AC-16",
+                    "AC-17"
+                  ],
+                  "prerequisiteTaskIds": ["task_06", "task_07", "task_08", "task_09"],
+                  "status": "To do"
+                }
+              ],
+              "generatedAt": "2026-11-30T14:53:59.501Z"
+            },
+            "downstreamArtifactStatus": {
+              "acNeedsReview": false,
+              "tasksNeedsReview": false,
+              "affectedRequirementIds": [],
+              "lastAcSyncedPrdRevision": "prdrev_3adc7bcd",
+              "lastTasksSyncedAcRevision": "ac_7e904e34"
+            },
+            "taskWorkspaceState": {
+              "projectId": "proj_campus_equipment_1",
+              "artifactId": "tasks:proj_campus_equipment_1",
+              "planRevision": "plan-1",
+              "progressRevision": "progress-1",
+              "nextDisplayNumber": 11,
+              "tasks": [
+                {
+                  "id": "task_01",
+                  "displayId": "T-001",
+                  "title": "Initialize Campus Equipment",
+                  "description": "Establish the project structure and baseline configuration for Campus Equipment. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "foundation",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": [],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 1,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_02",
+                  "displayId": "T-002",
+                  "title": "Set up design system",
+                  "description": "Prepare the shared visual foundation and reusable interface primitives.",
+                  "groupId": "foundation",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_01"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 2,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_03",
+                  "displayId": "T-003",
+                  "title": "Create project data models",
+                  "description": "Define the data structures needed by the confirmed PRD and acceptance criteria.",
+                  "groupId": "core-services",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_01"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 3,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_04",
+                  "displayId": "T-004",
+                  "title": "Configure access and isolation",
+                  "description": "Establish the planned boundary between users and their project data.",
+                  "groupId": "core-services",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_01"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 4,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_05",
+                  "displayId": "T-005",
+                  "title": "Build application shell",
+                  "description": "Compose the navigation and workspace shell that hosts product features.",
+                  "groupId": "core-services",
+                  "featureIds": [],
+                  "sourceRequirementIds": [],
+                  "sourceCriterionIds": [],
+                  "prerequisiteTaskIds": ["task_02"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 5,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_06",
+                  "displayId": "T-006",
+                  "title": "Implement User accounts and workspace setup",
+                  "description": "Implement the User accounts and workspace setup behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_1"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-04", "AC-10", "AC-14"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 6,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_07",
+                  "displayId": "T-007",
+                  "title": "Implement Create",
+                  "description": "Implement the Create behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_2"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-05", "AC-11", "AC-15"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 7,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_08",
+                  "displayId": "T-008",
+                  "title": "Implement edit",
+                  "description": "Implement the edit behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_3"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-06", "AC-12", "AC-16"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 8,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_09",
+                  "displayId": "T-009",
+                  "title": "Implement and organize core items",
+                  "description": "Implement the and organize core items behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                  "groupId": "product-features",
+                  "featureIds": ["feat_custom_4"],
+                  "sourceRequirementIds": [
+                    "sec_modules_scope",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": ["AC-07", "AC-13", "AC-17"],
+                  "prerequisiteTaskIds": ["task_03", "task_05"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 9,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                },
+                {
+                  "id": "task_10",
+                  "displayId": "T-010",
+                  "title": "Verify acceptance criteria",
+                  "description": "Check that the planned implementation satisfies the 17 accepted criteria.",
+                  "groupId": "verification",
+                  "featureIds": [
+                    "feat_custom_1",
+                    "feat_custom_2",
+                    "feat_custom_3",
+                    "feat_custom_4"
+                  ],
+                  "sourceRequirementIds": [
+                    "sec_overview",
+                    "sec_target_users",
+                    "sec_architecture",
+                    "sec_modules_scope",
+                    "sec_core_application_1",
+                    "sec_user_flows",
+                    "sec_priorities",
+                    "sec_traceability"
+                  ],
+                  "sourceCriterionIds": [
+                    "AC-01",
+                    "AC-02",
+                    "AC-03",
+                    "AC-04",
+                    "AC-05",
+                    "AC-06",
+                    "AC-07",
+                    "AC-08",
+                    "AC-09",
+                    "AC-10",
+                    "AC-11",
+                    "AC-12",
+                    "AC-13",
+                    "AC-14",
+                    "AC-15",
+                    "AC-16",
+                    "AC-17"
+                  ],
+                  "prerequisiteTaskIds": ["task_06", "task_07", "task_08", "task_09"],
+                  "status": "To do",
+                  "projectId": "proj_campus_equipment_1",
+                  "implementationScope": [],
+                  "verificationRequirements": [],
+                  "order": 10,
+                  "reviewState": {
+                    "required": false,
+                    "reasons": []
+                  },
+                  "lastStatusUpdate": null,
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.475Z"
+                }
+              ],
+              "positions": {
+                "task_01": {
+                  "x": 40,
+                  "y": 159.25
+                },
+                "task_02": {
+                  "x": 340,
+                  "y": 612
+                },
+                "task_03": {
+                  "x": 640,
+                  "y": 130
+                },
+                "task_04": {
+                  "x": 340,
+                  "y": 40
+                },
+                "task_05": {
+                  "x": 640,
+                  "y": 612
+                },
+                "task_06": {
+                  "x": 940,
+                  "y": 623.5
+                },
+                "task_07": {
+                  "x": 940,
+                  "y": 463.5
+                },
+                "task_08": {
+                  "x": 940,
+                  "y": 303.5
+                },
+                "task_09": {
+                  "x": 940,
+                  "y": 126.5
+                },
+                "task_10": {
+                  "x": 1240,
+                  "y": 388.5
+                }
+              },
+              "viewport": {
+                "x": -39.04494382022472,
+                "y": -3.6934691011235827,
+                "zoom": 0.976123595505618
+              },
+              "viewportInitialized": true,
+              "selectedTaskId": null,
+              "activeView": "canvas",
+              "kanbanOrder": {
+                "To do": [
+                  "task_01",
+                  "task_02",
+                  "task_03",
+                  "task_04",
+                  "task_05",
+                  "task_06",
+                  "task_07",
+                  "task_08",
+                  "task_09",
+                  "task_10"
+                ],
+                "In progress": [],
+                "In review": [],
+                "Done": []
+              },
+              "search": "",
+              "filters": {
+                "status": null,
+                "groupId": null,
+                "needsReview": false,
+                "unfinishedPrerequisites": false
+              },
+              "source": {
+                "prdRevision": "prdrev_3adc7bcd",
+                "acRevision": "ac_7e904e34",
+                "featureRevision": "hier_1gw6471",
+                "stackRevision": "stk_15uqw4x",
+                "generationOperationId": "taskgen_1796050438406_jhm6",
+                "generatedAt": "2026-11-30T14:53:59.501Z"
+              },
+              "conversations": [
+                {
+                  "id": "taskconv_proj_campus_equipment_1_1",
+                  "projectId": "proj_campus_equipment_1",
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "updatedAt": "2026-11-30T14:54:00.464Z",
+                  "messages": []
+                }
+              ],
+              "activeConversationId": "taskconv_proj_campus_equipment_1_1",
+              "proposals": [],
+              "versions": [
+                {
+                  "id": "taskver_proj_campus_equipment_1_1",
+                  "label": "Generated plan",
+                  "source": "generated",
+                  "createdAt": "2026-11-30T14:54:00.464Z",
+                  "planRevision": "plan-1",
+                  "tasks": [
+                    {
+                      "id": "task_01",
+                      "displayId": "T-001",
+                      "title": "Initialize Campus Equipment",
+                      "description": "Establish the project structure and baseline configuration for Campus Equipment. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                      "groupId": "foundation",
+                      "featureIds": [],
+                      "sourceRequirementIds": [],
+                      "sourceCriterionIds": [],
+                      "prerequisiteTaskIds": [],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 1,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_02",
+                      "displayId": "T-002",
+                      "title": "Set up design system",
+                      "description": "Prepare the shared visual foundation and reusable interface primitives.",
+                      "groupId": "foundation",
+                      "featureIds": [],
+                      "sourceRequirementIds": [],
+                      "sourceCriterionIds": [],
+                      "prerequisiteTaskIds": ["task_01"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 2,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_03",
+                      "displayId": "T-003",
+                      "title": "Create project data models",
+                      "description": "Define the data structures needed by the confirmed PRD and acceptance criteria.",
+                      "groupId": "core-services",
+                      "featureIds": [],
+                      "sourceRequirementIds": [],
+                      "sourceCriterionIds": [],
+                      "prerequisiteTaskIds": ["task_01"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 3,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_04",
+                      "displayId": "T-004",
+                      "title": "Configure access and isolation",
+                      "description": "Establish the planned boundary between users and their project data.",
+                      "groupId": "core-services",
+                      "featureIds": [],
+                      "sourceRequirementIds": [],
+                      "sourceCriterionIds": [],
+                      "prerequisiteTaskIds": ["task_01"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 4,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_05",
+                      "displayId": "T-005",
+                      "title": "Build application shell",
+                      "description": "Compose the navigation and workspace shell that hosts product features.",
+                      "groupId": "core-services",
+                      "featureIds": [],
+                      "sourceRequirementIds": [],
+                      "sourceCriterionIds": [],
+                      "prerequisiteTaskIds": ["task_02"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 5,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_06",
+                      "displayId": "T-006",
+                      "title": "Implement User accounts and workspace setup",
+                      "description": "Implement the User accounts and workspace setup behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                      "groupId": "product-features",
+                      "featureIds": ["feat_custom_1"],
+                      "sourceRequirementIds": [
+                        "sec_modules_scope",
+                        "sec_priorities",
+                        "sec_traceability"
+                      ],
+                      "sourceCriterionIds": ["AC-04", "AC-10", "AC-14"],
+                      "prerequisiteTaskIds": ["task_03", "task_05"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 6,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_07",
+                      "displayId": "T-007",
+                      "title": "Implement Create",
+                      "description": "Implement the Create behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                      "groupId": "product-features",
+                      "featureIds": ["feat_custom_2"],
+                      "sourceRequirementIds": [
+                        "sec_modules_scope",
+                        "sec_priorities",
+                        "sec_traceability"
+                      ],
+                      "sourceCriterionIds": ["AC-05", "AC-11", "AC-15"],
+                      "prerequisiteTaskIds": ["task_03", "task_05"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 7,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_08",
+                      "displayId": "T-008",
+                      "title": "Implement edit",
+                      "description": "Implement the edit behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                      "groupId": "product-features",
+                      "featureIds": ["feat_custom_3"],
+                      "sourceRequirementIds": [
+                        "sec_modules_scope",
+                        "sec_priorities",
+                        "sec_traceability"
+                      ],
+                      "sourceCriterionIds": ["AC-06", "AC-12", "AC-16"],
+                      "prerequisiteTaskIds": ["task_03", "task_05"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 8,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_09",
+                      "displayId": "T-009",
+                      "title": "Implement and organize core items",
+                      "description": "Implement the and organize core items behaviour described by the accepted criteria. Use React, Next.js, Node.js, PostgreSQL, Drizzle, Tailwind CSS as selected.",
+                      "groupId": "product-features",
+                      "featureIds": ["feat_custom_4"],
+                      "sourceRequirementIds": [
+                        "sec_modules_scope",
+                        "sec_priorities",
+                        "sec_traceability"
+                      ],
+                      "sourceCriterionIds": ["AC-07", "AC-13", "AC-17"],
+                      "prerequisiteTaskIds": ["task_03", "task_05"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 9,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    },
+                    {
+                      "id": "task_10",
+                      "displayId": "T-010",
+                      "title": "Verify acceptance criteria",
+                      "description": "Check that the planned implementation satisfies the 17 accepted criteria.",
+                      "groupId": "verification",
+                      "featureIds": [
+                        "feat_custom_1",
+                        "feat_custom_2",
+                        "feat_custom_3",
+                        "feat_custom_4"
+                      ],
+                      "sourceRequirementIds": [
+                        "sec_overview",
+                        "sec_target_users",
+                        "sec_architecture",
+                        "sec_modules_scope",
+                        "sec_core_application_1",
+                        "sec_user_flows",
+                        "sec_priorities",
+                        "sec_traceability"
+                      ],
+                      "sourceCriterionIds": [
+                        "AC-01",
+                        "AC-02",
+                        "AC-03",
+                        "AC-04",
+                        "AC-05",
+                        "AC-06",
+                        "AC-07",
+                        "AC-08",
+                        "AC-09",
+                        "AC-10",
+                        "AC-11",
+                        "AC-12",
+                        "AC-13",
+                        "AC-14",
+                        "AC-15",
+                        "AC-16",
+                        "AC-17"
+                      ],
+                      "prerequisiteTaskIds": ["task_06", "task_07", "task_08", "task_09"],
+                      "status": "To do",
+                      "projectId": "proj_campus_equipment_1",
+                      "implementationScope": [],
+                      "verificationRequirements": [],
+                      "order": 10,
+                      "reviewState": {
+                        "required": false,
+                        "reasons": []
+                      },
+                      "lastStatusUpdate": null,
+                      "createdAt": "2026-11-30T14:54:00.464Z",
+                      "updatedAt": "2026-11-30T14:54:00.464Z"
+                    }
+                  ],
+                  "positions": {
+                    "task_01": {
+                      "x": 40,
+                      "y": 159.25
+                    },
+                    "task_02": {
+                      "x": 340,
+                      "y": 612
+                    },
+                    "task_03": {
+                      "x": 640,
+                      "y": 130
+                    },
+                    "task_04": {
+                      "x": 340,
+                      "y": 40
+                    },
+                    "task_05": {
+                      "x": 640,
+                      "y": 612
+                    },
+                    "task_06": {
+                      "x": 940,
+                      "y": 623.5
+                    },
+                    "task_07": {
+                      "x": 940,
+                      "y": 463.5
+                    },
+                    "task_08": {
+                      "x": 940,
+                      "y": 303.5
+                    },
+                    "task_09": {
+                      "x": 940,
+                      "y": 126.5
+                    },
+                    "task_10": {
+                      "x": 1240,
+                      "y": 388.5
+                    }
+                  }
+                }
+              ],
+              "cli": {
+                "status": "disconnected",
+                "lastEventId": null,
+                "lastSequence": 0,
+                "failureMessage": null,
+                "incomingNotice": null
+              },
+              "processedEventIds": [],
+              "updatedAt": "2026-11-30T14:54:01.040Z"
+            }
+          },
+          {
+            "id": "proj_fintrack",
+            "ownerId": "mock-user-google-01",
+            "name": "Fintrack",
+            "description": "Personal finance application for tracking daily expenses and managing monthly budgets.",
+            "lifecycle": "active",
+            "planningStage": "workspace",
+            "isDraft": false,
+            "createdAt": "2026-11-20T14:53:15.907Z",
+            "updatedAt": "2026-11-30T12:53:15.907Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "01. Product overview",
+              "secondaryHeading": "02. Core features",
+              "featureItems": [
+                "Expense tracking",
+                "Transaction history",
+                "Monthly budgets",
+                "Account settings"
+              ]
+            },
+            "acceptancePreview": {
+              "code": "AC-01",
+              "title": "Record an expense",
+              "givenText": "Authenticated user",
+              "whenText": "Valid expense submitted",
+              "thenText": "Expense is saved"
+            },
+            "taskGraphPreview": {
+              "rootLabel": "Foundation",
+              "leftLabel": "Auth",
+              "rightLabel": "Database",
+              "outcomeLabel": "Expenses"
+            }
+          },
+          {
+            "id": "proj_campus_hub",
+            "ownerId": "mock-user-google-01",
+            "name": "Campus Hub",
+            "description": "Student activity platform for campus events, organization directories, and event registration.",
+            "lifecycle": "active",
+            "planningStage": "workspace",
+            "isDraft": false,
+            "createdAt": "2026-11-21T14:53:15.907Z",
+            "updatedAt": "2026-11-30T09:53:15.907Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "01. Product overview",
+              "secondaryHeading": "02. Core features",
+              "featureItems": [
+                "Student events",
+                "Org directories",
+                "Event registration",
+                "Announcements"
+              ]
+            },
+            "acceptancePreview": {
+              "code": "AC-02",
+              "title": "Register for event",
+              "givenText": "Active student session",
+              "whenText": "Seat is available",
+              "thenText": "Registration confirmed"
+            },
+            "taskGraphPreview": {
+              "rootLabel": "Core",
+              "leftLabel": "Users",
+              "rightLabel": "Orgs",
+              "outcomeLabel": "Events"
+            }
+          },
+          {
+            "id": "proj_learnspace",
+            "ownerId": "mock-user-google-01",
+            "name": "Learnspace",
+            "description": "Online learning platform for structured self-paced courses, lessons, and progress tracking.",
+            "lifecycle": "active",
+            "planningStage": "features",
+            "isDraft": false,
+            "createdAt": "2026-11-22T14:53:15.907Z",
+            "updatedAt": "2026-11-29T14:53:15.907Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "01. Product overview",
+              "secondaryHeading": "02. Core features",
+              "featureItems": ["Course catalog", "Video lessons", "Learning progress", "Quizzes"]
+            },
+            "acceptancePreview": {
+              "code": "AC-04",
+              "title": "Complete a lesson",
+              "givenText": "Enrolled learner",
+              "whenText": "Lesson marked done",
+              "thenText": "Progress updates"
+            },
+            "taskGraphPreview": null
+          },
+          {
+            "id": "proj_shoplane",
+            "ownerId": "mock-user-google-01",
+            "name": "Shoplane",
+            "description": "E-commerce web application with curated product discovery, cart persistence, and checkout.",
+            "lifecycle": "active",
+            "planningStage": "features",
+            "isDraft": true,
+            "createdAt": "2026-11-23T14:53:15.907Z",
+            "updatedAt": "2026-11-28T14:53:15.907Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "features",
+              "documentLabel": "FEATURES",
+              "overviewHeading": "01. Storefront scope",
+              "secondaryHeading": "02. Planned modules",
+              "featureItems": ["Product catalog", "Shopping cart", "Checkout flow", "Order summary"]
+            },
+            "acceptancePreview": null,
+            "taskGraphPreview": null
+          },
+          {
+            "id": "proj_sprintboard",
+            "ownerId": "mock-user-google-01",
+            "name": "Sprintboard",
+            "description": "Lightweight project management tool for organizing projects, tasks, and delivery milestones.",
+            "lifecycle": "active",
+            "planningStage": "workspace",
+            "isDraft": false,
+            "createdAt": "2026-11-24T14:53:15.907Z",
+            "updatedAt": "2026-11-27T14:53:15.907Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "01. Product overview",
+              "secondaryHeading": "02. Core features",
+              "featureItems": ["Project workspaces", "Task boards", "Milestones", "Status filters"]
+            },
+            "acceptancePreview": null,
+            "taskGraphPreview": null
+          },
+          {
+            "id": "proj_booknest",
+            "ownerId": "mock-user-google-01",
+            "name": "Booknest",
+            "description": "Personal reading tracker to organize book collections, reading lists, and chapter progress.",
+            "lifecycle": "active",
+            "planningStage": "discovery",
+            "isDraft": true,
+            "createdAt": "2026-11-25T14:53:15.907Z",
+            "updatedAt": "2026-11-26T14:53:15.907Z",
+            "archivedAt": null,
+            "mainPreview": {
+              "kind": "brief",
+              "documentLabel": "Initial project brief",
+              "guidanceText": "Continue discovery to generate features and PRD"
+            },
+            "acceptancePreview": null,
+            "taskGraphPreview": null
+          },
+          {
+            "id": "proj_pulseboard",
+            "ownerId": "mock-user-google-01",
+            "name": "Pulseboard",
+            "description": "Internal release checklist and incident review tracker for small engineering teams.",
+            "lifecycle": "archived",
+            "planningStage": "workspace",
+            "isDraft": false,
+            "createdAt": "2026-11-16T14:53:15.907Z",
+            "updatedAt": "2026-11-24T14:53:15.907Z",
+            "archivedAt": "2026-11-24T14:53:15.907Z",
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "01. Product overview",
+              "secondaryHeading": "02. Core features",
+              "featureItems": [
+                "Release logs",
+                "Checklist items",
+                "Incident notes",
+                "Export markdown"
+              ]
+            },
+            "acceptancePreview": {
+              "code": "AC-02",
+              "title": "Publish release log",
+              "givenText": "Completed checklist",
+              "whenText": "Release is logged",
+              "thenText": "Archive entry created"
+            },
+            "taskGraphPreview": {
+              "rootLabel": "Schema",
+              "leftLabel": "Auth",
+              "rightLabel": "Logs",
+              "outcomeLabel": "Export"
+            }
+          },
+          {
+            "id": "proj_mealcraft",
+            "ownerId": "mock-user-google-01",
+            "name": "Mealcraft",
+            "description": "Weekly meal planner with recipe collections, grocery list generation, and prep schedules.",
+            "lifecycle": "archived",
+            "planningStage": "workspace",
+            "isDraft": false,
+            "createdAt": "2026-11-14T14:53:15.907Z",
+            "updatedAt": "2026-11-22T14:53:15.907Z",
+            "archivedAt": "2026-11-22T14:53:15.907Z",
+            "mainPreview": {
+              "kind": "prd",
+              "documentLabel": "PRD",
+              "overviewHeading": "01. Product overview",
+              "secondaryHeading": "02. Core features",
+              "featureItems": ["Weekly planner", "Recipe cards", "Grocery lists", "Prep steps"]
+            },
+            "acceptancePreview": {
+              "code": "AC-01",
+              "title": "Generate grocery list",
+              "givenText": "Selected weekly meals",
+              "whenText": "List is generated",
+              "thenText": "Ingredients grouped"
+            },
+            "taskGraphPreview": null
+          }
+        ],
+        "updatedAt": "2026-11-30T14:54:01.823Z"
+      }
+    }
+  },
+  "billing": null,
+  "idea": "Campus equipment reservation app for students to borrow lab gear"
+}

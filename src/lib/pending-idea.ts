@@ -92,3 +92,14 @@ export function clearPendingIdeaDraft(): void {
     // Ignore storage removal errors.
   }
 }
+
+/**
+ * Destination that surfaces a carried-over landing idea after authentication or
+ * onboarding. An explicit internal redirect always wins.
+ */
+export function resolvePendingIdeaDestination(explicitRedirect: string | null): string | null {
+  if (explicitRedirect) {
+    return explicitRedirect
+  }
+  return readPendingIdeaDraft() ? '/projects/new' : null
+}

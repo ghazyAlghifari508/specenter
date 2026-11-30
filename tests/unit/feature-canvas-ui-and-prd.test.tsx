@@ -12,8 +12,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
-import { PrdHandoffPage } from '@/features/feature-canvas/prd-handoff-page'
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
+import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
 import type { ProjectRecord } from '@/schemas/project'
 import { createMockPrdGenerationService } from '@/services/mock/prd-generation'
@@ -207,7 +207,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       path: '/projects/$projectId/prd',
       component: () => {
         const { projectId } = prdRoute.useParams()
-        return <PrdHandoffPage projectId={projectId} projectService={options.projectService} />
+        return <PrdWorkspacePage projectId={projectId} projectService={options.projectService} />
       },
     })
     const appRoute = createRoute({
@@ -282,7 +282,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(outlineView?.textContent).toContain('Passkey WebAuthn login')
   })
 
-  it('repairs invalid parent recovery state before allowing PRD generation and completes F14 handoff', async () => {
+  it('repairs invalid parent recovery state before allowing PRD generation and lands in the PRD workspace', async () => {
     const base = seedFeatureCanvasProject()
     const corruptedState: ProjectRecord['featureCanvasState'] = {
       projectId: base.id,
@@ -352,9 +352,8 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await flushUi(14)
 
     expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
-    expect(container.textContent).toContain('InvoiceFlow — Initial PRD')
-    expect(container.textContent).toContain('PRD handoff ready')
-    expect(container.textContent).toContain('8 structured sections')
+    expect(container.textContent).toContain('How can I help with your PRD?')
+    expect(container.textContent).toContain('On this page')
   })
 
   it('handles Free vs Pro insufficient AI usage and PRD cancellation cleanly', async () => {

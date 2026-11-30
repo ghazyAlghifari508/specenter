@@ -30,7 +30,7 @@ export function HeroSection() {
 
           <h1
             id="landing-hero-heading"
-            className="mx-auto mt-6 max-w-[780px] text-[34px] font-normal leading-[1.12] tracking-[-0.03em] text-foreground md:text-[42px] lg:text-[56px] lg:leading-[1.08]"
+            className="mx-auto mt-6 text-[34px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[42px] md:leading-[1.18] md:tracking-[-0.025em] lg:text-[56px] lg:leading-[1.18] lg:tracking-[-0.03em]"
           >
             Plan your app before you write a line of code.
           </h1>

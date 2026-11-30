@@ -465,6 +465,17 @@ function AcWorkspaceSession({
     })
   }, [allGroups, hierarchyIndex, nodeById])
 
+  const moduleFilterOptions = useMemo(() => {
+    const seen = new Set<string>()
+    const options: Array<{ id: string; title: string }> = []
+    for (const group of allGroups) {
+      if (seen.has(group.title)) continue
+      seen.add(group.title)
+      options.push({ id: group.title, title: group.title })
+    }
+    return options
+  }, [allGroups])
+
   const activeConversation =
     workspaceState.conversations.find(
       (conversation) => conversation.id === workspaceState.activeConversationId,
@@ -1169,8 +1180,10 @@ function AcWorkspaceSession({
       tocContent={
         <RequirementsOutline
           modules={outlineModules}
-          selectedModuleId={filters.moduleId ?? null}
-          onSelectModule={(moduleId) => setFilters((current) => ({ ...current, moduleId }))}
+          selectedModule={filters.moduleId ?? null}
+          onSelectModule={(moduleTitle) =>
+            setFilters((current) => ({ ...current, moduleId: moduleTitle }))
+          }
           onOpenSourceDocument={() => navigateToArtifact('prd')}
           sourceDocumentLabel={`${project.name} PRD`}
           onClose={() => setTocOpen(false)}
@@ -1333,7 +1346,7 @@ function AcWorkspaceSession({
           <div className="shrink-0 px-5 pb-3">
             <CriteriaFilters
               filters={filters}
-              modules={allGroups.map((group) => group.title)}
+              modules={moduleFilterOptions}
               onChange={setFilters}
               onClear={() => setFilters({})}
             />

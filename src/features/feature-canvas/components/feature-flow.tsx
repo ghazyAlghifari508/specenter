@@ -577,7 +577,6 @@ function FeatureFlowCanvasInner({
           setZoom(viewport.zoom)
           onViewportChange(viewport)
         }}
-        proOptions={{ hideAttribution: true }}
       >
         <Background
           variant={BackgroundVariant.Dots}

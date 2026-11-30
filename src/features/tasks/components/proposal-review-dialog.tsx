@@ -144,7 +144,7 @@ export function ProposalReviewDialog({ proposalId, onOpenChange }: ProposalRevie
           </div>
           <div className="rounded-[8px] border border-border bg-surface p-2.5 text-[11px]">
             <p className="text-foreground-secondary">
-              {graph.nodes.length} affected tasks · {graph.edges.length} affected relationships
+              {graph.nodes.length} affected tasks — {graph.edges.length} affected relationships
             </p>
             <ul className="mt-2 space-y-1">
               {graph.edges.map((edge) => (

@@ -242,7 +242,7 @@ export function TaskWorkspaceToolbar({ onAddTask, onSimulateCli }: TaskWorkspace
               <ChevronDown className="size-3" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>CLI status · {cliStatus}</DropdownMenuLabel>
+              <DropdownMenuLabel>CLI status — {cliStatus}</DropdownMenuLabel>
               <DropdownMenuItem disabled={cliBusy} onClick={() => onSimulateCli()}>
                 Check for status updates
               </DropdownMenuItem>

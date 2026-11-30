@@ -135,7 +135,7 @@ export function PrerequisiteDialog({ open, taskId, onOpenChange }: PrerequisiteD
         ) : null}
         {selected.length > 0 ? (
           <p className="text-[11px] text-foreground-muted">
-            {selected.length} selected ·{' '}
+            {selected.length} selected —{' '}
             {selected
               .map((id) => byId.get(id)?.displayId ?? id)
               .slice(0, 6)

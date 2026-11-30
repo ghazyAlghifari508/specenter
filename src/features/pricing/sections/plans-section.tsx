@@ -52,7 +52,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
           <div className="max-w-[620px]">
             <h1
               id="pricing-page-heading"
-              className="text-[30px] font-normal leading-[1.14] tracking-[-0.03em] text-foreground md:text-[36px] lg:text-[48px]"
+              className="text-[28px] font-normal leading-[1.25] tracking-[-0.02em] text-foreground md:text-[34px] md:leading-[1.22] lg:text-[44px] lg:leading-[1.2] lg:tracking-[-0.025em]"
             >
               Plans &amp; pricing
             </h1>
