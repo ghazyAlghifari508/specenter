@@ -1,6 +1,13 @@
 /// <reference types="vite/client" />
 import type { QueryClient } from '@tanstack/react-query'
-import { HeadContent, Outlet, Scripts, createRootRouteWithContext } from '@tanstack/react-router'
+import {
+  HeadContent,
+  Link,
+  Outlet,
+  Scripts,
+  createRootRouteWithContext,
+  useRouterState,
+} from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { getPreHydrationThemeScript, ThemeProvider } from '@/lib/theme'
 import { useMockSessionHydration } from '@/stores/mock-session'
@@ -30,6 +37,25 @@ export const Route = createRootRouteWithContext<{
 })
 
 function RootNotFoundComponent() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background px-5 text-center text-foreground">
+        <div className="flex w-[440px] max-w-full flex-col items-center">
+          <h1 className="text-[20px] leading-[28px] font-medium">Page not found</h1>
+          <p className="mt-2 text-[14px] leading-[21px] text-foreground-secondary">
+            This administrative page doesn&apos;t exist.
+          </p>
+          <Link
+            to="/admin"
+            className="mt-4 inline-flex text-[12px] leading-[16px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Back to Overview
+          </Link>
+        </div>
+      </div>
+    )
+  }
   return (
     <PublicLayout>
       <PublicNotFound />

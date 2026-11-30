@@ -16,10 +16,12 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/unit/**/*.test.{ts,tsx}'],
-    // The Tiptap PRD/AC suites exceed the default 5s per-test budget when all
-    // 37 test files spawn simultaneously on a workstation. Eight workers keeps
-    // the suite deterministic without changing assertions or timeouts.
-    maxWorkers: 8,
+    // The Tiptap PRD/AC and router-mounted dashboard/admin suites exceed the
+    // default 5s per-test budget when many files run simultaneously. Six workers
+    // and a 10s per-test ceiling keep the suite deterministic without changing
+    // assertions.
+    maxWorkers: 6,
+    testTimeout: 10_000,
     exclude: ['tests/e2e/**', 'node_modules/**', '.output/**'],
   },
 })

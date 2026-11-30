@@ -1,236 +1,286 @@
-# F20 — Checkout, Simulated Payment Lifecycle, Subscription Activation, Extra Usage Activation, Payment Methods, Billing History & Invoice Details
+# F24 — Admin AI Operations, Operation Detail & Failure Investigation, System Health, Incident History, Audit Logs & Shared Administrative Feedback
 
 ## 1. Objective
 
-Implement Specenter's complete frontend checkout and payment-management experience based on the latest approved FigCraft designs.
+Implement the remaining operational and administrative-management experiences of Specenter using the latest approved Admin FigCraft designs.
 
-Continue directly from F19's canonical billing domain, subscription-management functionality, extra usage selection, and validated checkout-intent boundary.
+Continue directly from F21, F22, and F23.
 
 Implement:
 
-- Subscription checkout.
-- Upgrade checkout.
-- Subscription renewal checkout.
-- One-time Extra Usage checkout.
-- Actual order-summary calculations.
-- Hosted checkout presentation.
-- Deterministic mock payment provider.
-- Payment pending.
-- Payment confirmation.
-- Pending entitlement activation.
-- Subscription activation.
-- Extra usage activation.
-- Payment unsuccessful.
-- Payment expired.
-- Payment-status checking.
-- Safe payment retry.
-- Duplicate payment-event protection.
-- Duplicate entitlement-grant protection.
-- Payment Method update simulation.
-- Canonical Billing History.
-- Transaction pagination.
-- Invoice availability.
-- Invoice Detail.
-- Actual downloadable prototype invoice documents.
-- Account-scoped persistence.
-- Integration with existing F19 billing and usage selectors.
+- AI Operations dashboard.
+- Operation reporting periods.
+- Operation metrics.
+- Operation ID search.
+- Operation type, status, and provider filters.
+- Operation sorting.
+- Cursor pagination.
+- Operation Detail.
+- Sanitized failure investigation.
+- Review usage workflow.
+- Retry operation workflow.
+- Deterministic simulated retry outcomes.
+- Operation and retry-attempt relationships.
+- System Health.
+- Six approved service-health indicators.
+- Manual health-status refresh.
+- Background job summary.
+- Incident History.
+- Incident Detail.
+- CLI synchronization issue navigation.
+- Audit Logs.
+- Administrative action-event integration.
+- Audit search and filtering.
+- Audit Detail.
+- Shared administrative data-management states.
+- Action success, failure, and partial-success feedback.
+- Permission-denied feedback.
+- Responsive sensitive confirmations.
 - Desktop, Tablet, Mobile, Light, and Dark appearances.
 
-This task completes the user-facing frontend implementation roadmap.
+This task completes the feature implementation scope of the Admin Application.
 
-All payment-provider operations remain simulated.
+F25 will handle full frontend integration.
 
-No real payment, charge, subscription mandate, bank transfer, payment token, external checkout session, or financial transaction may be created.
+F26 will handle comprehensive browser QA and final fixes.
 
-Do not collect actual payment credentials.
+All operational information and mutations in F24 remain frontend-only simulations.
 
-Do not implement production Midtrans integration during F20.
+Do not connect to actual AI providers, payment providers, databases, infrastructure monitoring services, background workers, or CLI processes.
 
-## 2. Inspect existing implementation
+Do not implement production audit infrastructure, real incident management, real provider retries, or production administrative APIs.
 
-Before modifying anything, inspect the actual working directory and completed implementation handoffs.
+## 2. Inspect the existing repository
 
-Read:
+Before modifying the application, inspect the actual working directory and completed implementation handoffs.
+
+Required references:
 
 ```text
-design/figcraft/public.figcraft
+design/figcraft/admin.figcraft
 design/figcraft/user.figcraft
+design/figcraft/public.figcraft
 
 docs/frontend/figcraft-manifest.json
 docs/frontend/design-system.md
+
 docs/frontend/F02-handoff.md
-docs/frontend/F05-handoff.md
 docs/frontend/F09-handoff.md
+docs/frontend/F11-handoff.md
+docs/frontend/F12-handoff.md
+docs/frontend/F13-handoff.md
+docs/frontend/F14-handoff.md
+docs/frontend/F15-handoff.md
+docs/frontend/F16-handoff.md
 docs/frontend/F17-handoff.md
 docs/frontend/F18-handoff.md
 docs/frontend/F19-handoff.md
+docs/frontend/F20-handoff.md
+docs/frontend/F21-handoff.md
+docs/frontend/F22-handoff.md
+docs/frontend/F23-handoff.md
 
 docs/architecture/architecture.md
 docs/architecture/dependency-baseline.md
 docs/architecture/implementation-boundaries.md
-
 docs/spec/DESIGN.md
 
 src/routes/
 src/components/
 src/features/
 src/services/
-src/schemas/
 src/stores/
+src/schemas/
 src/lib/
+src/styles/
 
 package.json
 pnpm-lock.yaml
 ```
 
-Resolve actual repository paths where they differ from these suggestions.
+Resolve actual paths where they differ from these suggestions.
 
 Identify:
 
-- Existing account identity and mock authentication.
-- Shared F05 commercial catalog.
-- F18 Settings Shell.
-- Canonical F19 billing service.
-- Subscription lifecycle.
-- Monthly and extra usage records.
-- Extra usage eligibility.
-- Checkout-intent schema.
-- Actual prototype pricing fixtures.
-- Existing payment-method metadata.
-- Existing transaction read model.
-- Existing subscription revision handling.
-- Existing usage revision handling.
-- Browser persistence architecture.
-- F17 browser download utilities.
-- Existing loading, dialog, toast, and error primitives.
-- Existing insufficient-usage recovery navigation.
+- Existing administrative route hierarchy.
+- F21 Admin Shell.
+- Administrative access boundary.
+- Administrative mock repository.
+- Admin Overview metric definitions.
+- Needs Attention navigation contracts.
+- Shared numbered-pagination primitive.
+- Shared cursor-pagination primitive.
+- Shared current-page bulk selection.
+- Existing AI operation contracts from F11–F16.
+- Existing AI proposal and artifact-revision contracts.
+- Existing CLI handoff and synchronization concepts from F16–F17.
+- F19 usage classification and consumption policy.
+- F20 payment and fulfillment states.
+- F22 administrative usage correction.
+- F22 administrative action-event contract.
+- F22 Account History projections.
+- F23 reconciliation and catalog action events.
+- Existing deterministic mock scenarios.
+- Existing persistence and query-cache conventions.
+- Existing feedback, dialog, table, tooltip, and skeleton components.
+- Existing Appearance mechanism.
 
-Do not recreate authentication, billing, account settings, or previous planning workspaces.
+Do not recreate previous administrative features.
 
-Do not introduce a competing payment-specific account collection or independent transaction database.
-
-If an essential prerequisite is missing, implement only the smallest compatible extension required by F20.
+Do not introduce another canonical administrative repository.
 
 Preserve unrelated working-directory changes and original FigCraft archives.
 
+If an essential prerequisite is missing, implement only the smallest compatible extension required by F24.
+
 ## 3. Authoritative FigCraft references
 
-Primary source:
+Primary archive:
 
 ```text
-design/figcraft/user.figcraft
-
-10 · Plan & Billing
-Page ID: 46460
+design/figcraft/admin.figcraft
 ```
 
-F20 owns the following nine Light and nine Dark frames.
+### AI Operations
 
-| Frame | Light ID | Dark ID | Reference dimensions |
+Page ID: 49191.
+
+```text
+05 · AI Operations
+```
+
+| Frame | Light ID | Dark ID | Dimensions |
 |---|---:|---:|---|
-| Order Review & Payment Method | 46961 | 65500 | 1440 × 900 |
-| Extra Usage Checkout | 66097 | 66196 | 1440 × 900 |
-| Payment Pending | 46999 | 65538 | 1440 × 900 |
-| Payment Successful | 47016 | 65555 | 1440 × 900 |
-| Activation, Failed & Expired States | 47041 | 65580 | 1120 × 286 |
-| Invoice Detail | 47072 | 65610 | 1440 × 900 |
-| Billing History States | 47099 | 65637 | 820 × 380 |
-| Mobile Checkout | 47332 | 65869 | 390 × 844 |
-| Mobile Billing History | 47353 | 65890 | 390 × 844 |
+| Operations List | 48554 | 50427 | 1440 × 900 |
+| Operation Detail & Failure Investigation | 48662 | 50535 | 1440 × 900 |
+| AI Operations Mobile | 49133 | 50604 | 390 × 844 |
 
-Additional shared references:
+### System Health & Audit Logs
+
+Page ID: 49192.
 
 ```text
-46382 — Plan & Billing Components (P17)
-46425 — Payment Method Row
-46546 — Payment Method Section
-46557 — Billing History
-46559 — Billing History Table
-
-47158 — Billing Unavailable & Errors
-47189 — Billing History Failure
-47201 — Payment Method Update Failure
-
-46461 — Free Plan
-46505 — Active Paid Subscription
-46584 — Subscription Ending
-46640 — Expired Subscription
+06 · System Health & Audit Logs
 ```
 
-Public pricing source:
+| Frame | Light ID | Dark ID | Dimensions |
+|---|---:|---:|---|
+| Services & Incident History | 48731 | 50616 | 1440 × 900 |
+| Audit Logs List | 48825 | 50710 | 1440 × 900 |
+| System Health Mobile | 49145 | 50809 | 390 × 844 |
+| Audit Logs Mobile | 49160 | 50824 | 390 × 844 |
+
+### Data Management & Feedback
+
+Page ID: 49193.
 
 ```text
-design/figcraft/public.figcraft
-
-03 · Pricing
-Page ID: 763
-
-7702 — Pricing Placeholder Notes / Light
-31305 — Pricing Placeholder Notes / Dark
+07 · Data Management & Feedback
 ```
 
-Inspect actual node hierarchy, visible characters, component overrides, spacing, typography, fills, borders, responsive geometry, and Dark counterparts.
+| Frame | Light ID | Dark ID | Dimensions |
+|---|---:|---:|---|
+| Data Management Components | 48925 | 50836 | 1040 × 383 |
+| Administrative Feedback States | 48959 | 50870 | 1080 × 185 |
+| Sensitive Confirmation Mobile | 49172 | 50885 | 390 × 844 |
 
-If a newer owner-approved source exists, resolve its equivalent references.
+### Shared design-system references
 
-Do not infer final copy from layer names.
+```text
+47382 — Admin Dashboard Components (P18)
 
-Do not implement interaction-reference sheets as independent product routes.
+47385 — Admin Topbar
+47389 — Overview Metric Group
+47407 — Admin Sidebar
+47443 — Admin Account Dropdown
+47451 — Numbered Pagination
+47458 — Cursor Pagination
+47466 — Bulk Selection Bar
+```
 
-## 4. Commercial rules and unresolved configuration
+### Related previous references
 
-Preserve F19's confirmed hybrid subscription model.
+```text
+47686 — Overview Needs Attention
+47691 — Failed Generations
+47694 — CLI Sync Failures
 
-Confirmed:
+48268 — Correct Monthly Usage
+47946 — User Detail
+48375 — Transaction Detail & Reconciliation
+48530 — Plan Configuration Review
+50901 — Extra Usage Packages
+```
 
-- Free, Pro, and Max.
-- Monthly AI allowance.
-- Monthly allowance resets without rollover.
-- Optional one-time extra usage for eligible active Pro and Max subscribers.
-- Monthly allowance consumed before extra usage.
-- Extra usage purchase does not change the subscription plan.
-- Manual editing, exports, and manual task management do not consume AI usage.
-- No automatic top-up.
-- No pay-as-you-go.
+Inspect actual visible characters, layer hierarchy, component instances, layout properties, typography, borders, semantic colors, and responsive dimensions.
 
-The actual public pricing notes identify commercial values as provisional.
+All ten inspected Light and Dark frame pairs have matching visible copy.
 
-Do not silently finalize:
+Use actual theme-specific styling rather than assuming the Dark appearance is a simple color inversion.
 
-- Subscription prices.
-- Monthly allowance quantities.
-- Extra usage package prices or quantities.
-- Production currency.
-- Annual subscription pricing.
-- Annual discount.
-- Tax calculation.
-- Proration.
-- Refund eligibility.
-- Extra usage expiration.
-- Extra usage treatment after subscription expiry.
-- Recurring payment methods.
-- Production payment-provider configuration.
+If a newer owner-approved archive exists, locate its equivalent references and document relevant differences.
 
-### Demonstration values
+Do not implement interaction-reference sheets as independent application routes.
 
-The source includes:
+## 4. Source interpretation and scope
 
-- Pro monthly subscription: $19.00.
-- Pro monthly AI allowance: 100.
-- 100 extra AI usage: $16.00.
-- Applicable tax: $0.00.
-- Visa ending in 4242.
-- Illustrative November and December 2026 dates.
+Preserve the approved administrative navigation.
 
-These are prototype fixtures only.
+```text
+Overview
 
-Reuse the existing F19 demonstration catalog.
+Management
+  Users
+  Subscriptions
+  Transactions
+  Plans & Pricing
 
-Do not introduce separate contradictory checkout prices.
+Operations
+  AI Operations
+  System Health
+  Audit Logs
+```
 
-Do not replace unresolved public commercial values with demonstration values.
+Preserve the Plans & Pricing navigation naming established in F23.
 
-Use a concise visible prototype indication wherever a checkout or invoice could otherwise be mistaken for a real financial transaction.
+The remaining FigCraft pages do not establish additional top-level administrative destinations.
+
+Do not create:
+
+- Provider Management.
+- API Keys.
+- Infrastructure Management.
+- Database Explorer.
+- Worker Management.
+- Model Leaderboard.
+- Token Analytics.
+- Terminal.
+- File Manager.
+- General Admin Settings.
+- Roles and Permissions.
+- Data Management as a new sidebar destination.
+
+Data Management & Feedback is a reusable component and interaction-reference page.
+
+It is not an independent administrative product module.
+
+Resolve the following runtime gaps conservatively:
+
+- Operation metrics must derive from coherent synthetic data.
+- Operation retries must preserve original operation history.
+- Usage correction must reuse F22 rather than introducing another accounting system.
+- Health timestamps must reflect actual simulated snapshots.
+- Incident Detail requires a minimal adaptation because the source provides View without a complete detail artboard.
+- Audit Detail requires a minimal adaptation for the same reason.
+- Sessions revoked is a historical event example, not approval to implement a new session-revocation feature.
+- Cursor pagination must use actual result sizes rather than reproducing representative counts.
+- Missing loading layouts should reuse established skeleton primitives.
+
+Apply the existing ZERO DOTS requirement.
+
+Do not introduce decorative status dots, ellipsis-only menus, or animated three-dot loading indicators.
+
+Preserve functional punctuation and legitimate graph, selection, and data indicators.
 
 ## 5. Technology constraints
 
@@ -244,2004 +294,2284 @@ Continue using the existing installed stack:
 - Lucide React.
 - TanStack Query.
 - Zod.
-- Existing Geist fonts.
-- Existing appearance mechanism.
+- Existing Geist Variable and Geist Mono fonts.
+- Existing Appearance mechanism.
 - Existing Vitest, Oxlint, and Oxfmt tooling.
 
-Use Context7 for applicable installed-version APIs.
+Consult Context7 for relevant installed-version APIs involving routing, validated search parameters, query mutations, cursor pagination, dialogs, menus, and accessible feedback.
 
-Verify relevant behavior against official documentation and installed package definitions.
+Verify applicable APIs against installed package definitions.
 
-Do not install a payment SDK for this task.
+Use official documentation if Context7 is unavailable.
 
-The existing dormant Midtrans dependency must remain unused by frontend checkout components.
+Do not unnecessarily upgrade dependencies.
 
-Do not instantiate real Midtrans clients, Snap sessions, payment URLs, webhook endpoints, or merchant credentials.
+Do not install a monitoring SDK, job scheduler, analytics library, charting library, log-management system, or payment SDK solely for F24.
 
-Use the existing F17 browser download utilities where suitable.
+Keep existing dormant backend dependencies outside frontend operational bundles.
 
 ---
 
-# Part A — Routes and Shared Checkout Layout
+# Part A — Administrative Boundary and Data Contracts
 
-## 6. Route integration
+## 6. Route architecture
 
-Reuse the existing authenticated route architecture.
+Replace the remaining temporary F21 operational routes with actual functionality.
 
 Illustrative destinations:
 
 ```text
-/settings/billing
-/settings/billing/plans
-/settings/billing/checkout/$intentId
-/settings/billing/payments/$paymentId
-/settings/billing/history
-/settings/billing/invoices/$invoiceId
+/admin/ai-operations
+/admin/ai-operations/$operationId
+
+/admin/system-health
+/admin/system-health/incidents/$incidentId
+
+/admin/audit-logs
+/admin/audit-logs/$eventId
 ```
 
-Adapt to actual repository conventions.
+The incident and audit detail destinations may use accessible dialogs instead of dedicated routes if that is more consistent with existing components.
 
-The route identifiers must resolve actual account-owned prototype records.
+These paths are illustrative, not FigCraft-defined URLs.
 
-Do not use arbitrary query parameters as payment confirmation.
+Follow actual repository conventions.
 
-Do not allow a route such as `?status=success` to directly activate a subscription or grant extra usage.
+Keep the correct parent sidebar item active for detail views.
 
-Opening a checkout route must not automatically submit a payment.
+Reuse the F21 Admin Shell and route-level administrative access boundary.
 
-Opening a payment-result route must not create another transaction.
+Do not create separate operational authentication.
 
-Opening an invoice route must not grant any entitlement.
+All administrative reads and mutations must resolve the current configured administrative mock identity.
 
-Handle missing, invalid, expired, and wrong-account identifiers safely.
+Reuse the actual F22 sensitive-action capability policy.
 
-Preserve the current account identity through every step.
+Do not derive permissions from ordinary profile fields, URL parameters, or selected record values.
 
-## 7. Checkout topbar and page composition
+Client-side checks are prototype interaction boundaries, not production authorization.
+
+## 7. Canonical operational repository
+
+Extend the existing F21–F23 administrative repository with compatible synthetic operational records.
+
+Maintain coherent relationships between:
+
+```text
+Synthetic users
+    ├── Subscription and usage records
+    ├── Transaction and fulfillment records
+    └── AI operation records
+
+AI operation records
+    ├── Original operation identity
+    ├── Retry attempts
+    ├── Sanitized failure information
+    └── Usage review references
+
+System health snapshots
+    ├── Service statuses
+    ├── Background jobs
+    └── Incidents
+
+Administrative action events
+    ├── Actor
+    ├── Target
+    ├── Outcome
+    └── Sanitized change summary
+```
+
+Do not duplicate the same operation or incident into independently mutable records for Overview, list, and detail pages.
+
+Use stable identifiers.
+
+Do not use mutable display labels as foreign keys.
+
+Keep operational fixture records synthetic.
+
+Do not collect actual user prompts, private project content, production provider responses, real system logs, or external service credentials.
+
+Reuse compatible earlier domain contracts without exposing private ordinary-user data through the administrative repository.
+
+## 8. Deterministic fixture clock
+
+Reuse F21's established fixture reference time.
+
+The source contains illustrative November 29, 2026 timestamps.
+
+Do not make Last 24 hours unexpectedly empty because old fixture timestamps are compared with the actual current date.
+
+Use explicit deterministic period boundaries.
+
+Preserve historical timestamps rather than rewriting them on every render or application reload.
+
+For simulated status refreshes and retries, use the existing controlled operation clock or an equivalent documented fixture-time mechanism.
+
+Distinguish:
+
+- Operation creation time.
+- Operation completion time.
+- Incident start time.
+- Incident update time.
+- Health snapshot check time.
+- Administrative action time.
+
+Do not present these different timestamps as interchangeable.
+
+---
+
+# Part B — AI Operations List
+
+## 9. Desktop composition
 
 Use:
 
 ```text
-46962 — Subscription Checkout Topbar
-46967 — Checkout Wrap
-46969 — Two Columns
+48554 — Operations List / Light
+50427 — Dark counterpart
 
-66100 — Extra Usage Checkout Back Action
-66103 — Extra Usage Checkout Wrap
-66105 — Two Columns
+48595 — Main Content
+48596 — Header
+48599 — Last 24 hours
+48600 — Operation Metrics
+48613 — Toolbar
+48625 — Data Table
+48654 — Cursor Pagination
 ```
 
-Desktop reference:
+Reference dimensions:
 
-- Topbar height: 52px.
-- Main content width: 920px.
-- Payment Details width: 520px.
-- Order Summary width: 372px.
-- Approximate column gap: 28px.
+- Sidebar: 240px.
+- Topbar: 52px.
+- Main inner content: 1144px.
+- Metric group: 1144 × 78px.
+- Toolbar: 1144 × 34px.
+- Representative data table: 1144 × 227px.
 
-Use natural content height and fluid maximum widths.
-
-Do not use the persistent 240px Settings sidebar on Desktop Checkout.
-
-Approved topbar destinations:
-
-Subscription checkout:
-
-"Back to plans"
-
-Extra usage checkout:
-
-"Back to billing"
-
-Follow the actual visible source copy, not inherited layer names.
-
-Preserve validated internal return destinations.
-
-Do not use arbitrary externally supplied return URLs.
-
-Use the existing Settings navigation on Mobile as established by the responsive reference.
-
-## 8. Checkout-intent validation
-
-Consume the actual F19 checkout intent.
-
-Validate:
-
-- Intent identity.
-- Account identity.
-- Purchase purpose.
-- Current subscription context.
-- Target plan, if applicable.
-- Billing interval, if applicable.
-- Extra usage package, if applicable.
-- Demonstration quote availability.
-- Applicable eligibility.
-- Intent lifecycle.
-- Existing associated payment attempts.
-
-Supported purposes:
-
-```ts
-type CheckoutPurpose =
-  | 'subscribe'
-  | 'upgrade'
-  | 'renew'
-  | 'extra-usage'
-```
-
-Do not establish another incompatible intent model.
-
-Do not create an intent from arbitrary browser-supplied payment amounts.
-
-If the selected plan or package is no longer valid, preserve the user's selection where recoverable and provide the appropriate route back to F19.
-
-Do not silently substitute a different plan or package.
-
----
-
-# Part B — Order Review and Quote Ownership
-
-## 9. Canonical demonstration quote
-
-Use one immutable quote snapshot for each applicable checkout attempt.
-
-Illustrative structure:
-
-```ts
-type DemoMoney = {
-  currency: string
-  minorUnits: number
-}
-
-type DemoCheckoutQuote = {
-  id: string
-  intentId: string
-  accountId: string
-  purpose: CheckoutPurpose
-  description: string
-
-  subtotal: DemoMoney
-  tax: DemoMoney
-  total: DemoMoney
-
-  targetPlanId?: 'pro' | 'max'
-  billingInterval?: 'monthly' | 'yearly'
-  extraUsageQuantity?: number
-
-  createdAt: string
-  simulated: true
-}
-```
-
-Adapt to the actual F19 contract.
-
-Use integer minor units for monetary arithmetic.
-
-Validate:
-
-- Non-negative supported values.
-- Matching currency across monetary fields.
-- Coherent subtotal, tax, and total.
-- Correct plan or package identity.
-- Correct account and intent association.
-
-For the ordinary demo quote:
+Approved composition:
 
 ```text
-Total = Subtotal + Applicable tax
+AI Operations                       Last 24 hours
+
+[Operations] [Completed] [Failed] [Average duration]
+
+Search operation ID...
+Type | Status | Provider | Newest first
+
+Operation ID | Operation | Provider | Duration | Status | Action
+
+Showing 25 records
+Rows per page: 25
+Previous | Next
 ```
 
-Do not invent actual production tax rules.
+Preserve the source's compact metric cards and table hierarchy.
 
-A demo tax value of zero does not establish tax exemption.
+Do not add a generic AI analytics dashboard.
 
-If a numerical quote is unresolved, do not invent an amount to enable checkout.
+Do not introduce usage cost charts, token graphs, provider rankings, or model performance benchmarks.
 
-Provide an honest unavailable-quote recovery state.
+## 10. Reporting period
 
-## 10. Quote consistency
+Approved default:
 
-The following must agree:
+"Last 24 hours"
 
-- Selected plan or extra usage package.
-- Order Summary.
-- Amount submitted to the mock provider.
-- Confirmed transaction amount.
-- Billing History.
-- Invoice Detail.
-- Downloaded invoice.
+The source does not define a complete selection menu.
 
-Do not calculate the historical invoice using the current catalog price.
+Implement a small useful reporting-period inventory using existing application conventions.
 
-Do not recalculate an already confirmed payment because a catalog fixture later changes.
+Recommended prototype choices:
 
-Changing the selection requires a new validated quote or appropriate new checkout intent.
+- Last 24 hours.
+- Last 7 days.
+- Last 30 days.
 
-Do not mutate an existing confirmed transaction snapshot.
+Additional periods are runtime recommendations.
 
----
+Use explicit fixture-time boundaries.
 
-# Part C — Subscription Checkout
+The selected period must scope both the operation metrics and the applicable list dataset.
 
-## 11. Payment Details
+Search, type, status, and provider filters may narrow the table without silently changing the meaning of the period-level metrics.
 
-Use:
+Document this distinction.
 
-```text
-46970 — Payment Details
-46973 — Hosted Option
-46976 — Billing Info
-```
+Do not calculate period-level metrics from only the currently visible page.
 
-Approved heading:
+Reset or reconcile cursor state when the reporting period changes.
 
-"Payment details"
+## 11. Operation metrics
 
-Approved payment option:
+Approved source example:
 
-"Hosted checkout"
+| Metric | Example value |
+|---|---:|
+| Operations | 1,284 |
+| Completed | 1,259 |
+| Failed | 25 |
+| Average duration | 23s |
 
-"Selected"
+These are illustrative statistics.
 
-Approved identity section:
+Use derived synthetic operation records where practical.
 
-"Billing account"
+If the repository intentionally uses representative detail records with an explicitly larger aggregate fixture, preserve that distinction and document the aggregate scope.
 
-The source describes payment being completed through a hosted payment provider.
+Do not imply that the three displayed records constitute all 1,284 operations.
 
-Retain that intended product architecture.
+### Operations
 
-For the current frontend implementation, make the simulated nature clear.
+Count applicable operation attempts within the selected reporting period.
 
-Do not falsely state that a real secure provider session has been established.
+Define whether retry attempts count as separate executions.
 
-Display the actual current mock account's name and email.
+The recommended policy is to count each actual execution attempt once.
 
-Do not hardcode Alex Morgan.
+Do not count ordinary manual editing or simple artifact viewing as AI operations.
 
-Do not make the billing identity editable through checkout unless an existing approved account contract already supports it.
+### Completed
 
-Do not introduce a separate billing-profile database.
+Count operations with actual completed execution status.
 
-## 12. Payment credential exclusions
+Do not count a completed status-check request as a completed generation.
 
-The approved design does not contain a card-entry form.
+### Failed
 
-Do not add:
+Count operations with actual failed execution status.
 
-- Card number input.
-- CVV input.
-- Real expiry-date entry.
-- Banking credentials.
-- Payment PIN.
-- OTP.
-- E-wallet credentials.
-- Real QR payment codes.
-- Virtual account payment numbers.
-- Payment authentication secrets.
+Do not infer failure solely from usage-review status.
 
-Do not request actual financial information.
+### Average duration
 
-The simulated hosted checkout must operate without real payment credentials.
+Calculate the mean from applicable operations with valid measured simulated durations.
 
-Do not generate realistic executable payment instructions.
+Prefer terminal operations with meaningful duration data.
 
-## 13. Subscription Order Summary
+Exclude missing, negative, or invalid durations.
 
-Use:
+Do not substitute zero duration for unavailable duration.
 
-```text
-46979 — Order Summary
-46981 — Selected Plan
-46984 — Billing Period
-46987 — Plan Price
-46990 — Applicable Tax
-46994 — Total
-46997 — Primary Action
-```
+Document the calculation denominator.
 
-Approved sample composition:
+If no valid duration exists, display an appropriate unavailable value.
 
-```text
-Order summary
+Do not hardcode 23s into the metric card.
 
-Selected plan
-Pro plan (Monthly)
+## 12. Operation types
 
-Billing period
-Monthly subscription
+Reuse the actual F11–F16 AI operation inventory.
 
-Plan price
-100 AI usage / mo — $19.00
+Applicable categories may include:
 
-Applicable tax
-$0.00
+- Discovery generation.
+- Technology recommendation.
+- Feature generation.
+- Generate PRD.
+- Generate acceptance criteria.
+- Generate tasks.
+- AI revision.
 
-──────────────────────────────
+Use actual implemented operation classifications.
 
-Total due              $19.00
+Do not invent operations merely to populate filters.
 
-Subscribe
-```
+Do not count:
 
-Derive all values from the actual validated intent and demonstration quote.
+- Manual canvas edits.
+- Manual artifact edits.
+- Version History viewing.
+- Markdown export.
+- Clipboard operations.
+- Manual Kanban updates.
 
-Do not hardcode Pro.
+These are not AI generation operations.
 
-Do not silently convert a yearly intent into a monthly purchase.
+Keep administrative retries separate from ordinary new user requests.
 
-If a yearly quote is not configured, show the appropriate unavailable state rather than multiplying the sample monthly price and treating that as an approved annual offer.
+## 13. Operation domain model
 
-Preserve the source button label Subscribe for an initial subscription.
-
-For upgrade and renewal, use minimal contextual wording where needed, such as Confirm upgrade or Renew subscription.
-
-The source does not contain dedicated complete upgrade and renewal checkout artboards.
-
-Reuse the same composition rather than inventing new payment-page designs.
-
-## 14. Subscription checkout submission
-
-Before submitting:
-
-1. Resolve current account.
-2. Resolve the actual checkout intent.
-3. Validate the selected paid plan.
-4. Validate applicable billing interval.
-5. Validate the immutable demonstration quote.
-6. Revalidate subscription context.
-7. Resolve conflicting active payment attempts.
-8. Prevent duplicate submission.
-9. Invoke the deterministic mock hosted-payment provider.
-
-Submitting checkout must not immediately activate a subscription.
-
-Do not grant a monthly allowance.
-
-Do not reset current usage.
-
-Do not cancel the previous subscription.
-
-Do not create a successful Paid transaction prematurely.
-
----
-
-# Part D — Extra Usage Checkout
-
-## 15. Extra Usage order review
-
-Use:
-
-```text
-66097 — Extra Usage Checkout / Light
-66196 — Dark counterpart
-
-66106 — Payment Details
-66115 — Order Summary
-66117 — Extra Usage Package Row
-66120 — Purchase Type Row
-66123 — Subtotal Row
-66126 — Applicable Tax Row
-66130 — Total
-66133 — Complete Purchase Action
-```
-
-Approved sample:
-
-```text
-Order summary
-
-Extra usage package
-100 AI usage
-
-Purchase type
-One-time purchase
-
-Subtotal
-$16.00
-
-Applicable tax
-$0.00
-
-──────────────────────────────
-
-Total due       $16.00 (One-time)
-
-Complete purchase
-```
-
-Use the actual package selected in F19.
-
-Support the existing demonstration package inventory without creating new commercial offers.
-
-Do not hardcode the 100-usage package.
-
-Do not show a subscription billing interval for a one-time purchase.
-
-Do not imply that extra usage automatically renews.
-
-Do not add an auto-recharge option.
-
-## 16. Extra usage eligibility
-
-Revalidate the F19 eligibility selector before submitting.
-
-The account must have the applicable simulated paid entitlement.
-
-Do not allow Free or expired subscriptions to create an ordinary eligible extra usage purchase.
-
-Do not rely only on F19 hiding the Add usage button.
-
-The checkout page must perform its own domain validation.
-
-If eligibility changes after intent creation:
-
-- Preserve the existing valid account state.
-- Do not silently activate a paid subscription.
-- Do not create an incompatible successful purchase.
-- Provide an appropriate return-to-billing recovery path.
-
-If a mock payment is already confirmed before eligibility changes, retain the payment record and mark fulfillment as requiring reconciliation.
-
-Do not discard a confirmed payment record or automatically grant an incompatible entitlement.
-
-The production policy for this situation remains unresolved.
-
-## 17. Extra usage activation invariants
-
-A successful extra usage fulfillment may update:
-
-- Extra usage grant.
-- Extra usage balance revision.
-- Associated transaction.
-- Associated activation record.
-- Appropriate invoice availability.
-
-It must not modify:
-
-- Current subscription plan.
-- Subscription billing interval.
-- Subscription period.
-- Monthly allowance reset date.
-- Monthly amount already consumed.
-- Existing unrelated transaction history.
-
-Extra usage is additive within the existing F19 balance model.
-
-Example:
-
-```text
-Before:
-Monthly remaining: 0
-Extra remaining: 40
-
-Confirmed demo purchase:
-100 AI usage
-
-After successful activation:
-Monthly remaining: 0
-Extra remaining: 140
-```
-
-This example is a prototype calculation, not an approved commercial package price.
-
-Do not increase the extra balance before successful fulfillment.
-
----
-
-# Part E — Mock Payment Domain
-
-## 18. Payment state versus fulfillment state
-
-Use separate validated state representations.
+Extend existing compatible operation types.
 
 Illustrative direction:
 
 ```ts
-type PaymentStatus =
-  | 'pending'
-  | 'confirmed'
-  | 'failed'
-  | 'expired'
-
-type FulfillmentStatus =
-  | 'not-started'
-  | 'pending'
-  | 'applied'
-  | 'requires-review'
-```
-
-Payment status represents the simulated provider outcome.
-
-Fulfillment status represents whether the associated plan or usage entitlement was applied.
-
-Do not collapse both into a single `success: boolean`.
-
-A confirmed payment can exist while activation is still pending.
-
-A failed or expired payment cannot grant an entitlement.
-
-An applied fulfillment must not be applied again.
-
-## 19. Payment record
-
-Extend the existing F19 transaction model rather than introducing a competing financial store.
-
-An illustrative domain record:
-
-```ts
-type MockPayment = {
+type AdminAIOperation = {
   id: string
   accountId: string
-  intentId: string
-  quoteId: string
-  purpose: CheckoutPurpose
+  type: string
 
-  status: PaymentStatus
-  fulfillmentStatus: FulfillmentStatus
+  providerLabel: string
+  status: OperationStatus
 
   createdAt: string
-  expiresAt?: string
-  confirmedAt?: string
-  fulfilledAt?: string
+  completedAt?: string
+  durationMs?: number
 
-  transactionId: string
-  invoiceId?: string
+  errorCategory?: SanitizedErrorCategory
+  usageAccounting: UsageAccountingStatus
+
+  relatedProjectId?: string
+  relatedArtifactId?: string
+
+  retryOfOperationId?: string
 
   revision: string
   simulated: true
 }
 ```
 
-Use actual repository naming and data conventions.
+Adapt to the actual existing contracts.
 
-Do not define final production payment tables.
+Do not introduce a conflicting AI execution model.
 
-Do not store real payment tokens or credentials.
+Do not store complete prompts or model responses in the administrative read model.
 
-The canonical transaction record and payment attempt must have an explicit stable relationship.
+The source's visible provider label is:
 
-## 20. Mock provider boundary
+"Configured provider"
 
-Use a typed provider interface compatible with the existing deterministic mock service architecture.
+Use this neutral label when specific provider information has not been explicitly established.
 
-Conceptually:
+Do not fabricate actual provider, model, endpoint, token cost, or infrastructure details.
 
-```ts
-interface MockPaymentProvider {
-  createPayment(
-    request: MockPaymentRequest
-  ): Promise<MockPaymentResult>
+## 14. Search and filters
 
-  checkPaymentStatus(
-    paymentId: string
-  ): Promise<MockPaymentResult>
-}
-```
-
-Adapt to actual existing conventions.
-
-Support controlled scenarios for:
-
-- Pending payment.
-- Confirmed payment.
-- Failed payment.
-- Expired payment.
-- Payment-status retrieval failure.
-- Confirmed payment with delayed activation.
-- Activation persistence failure.
-
-Do not use random success rates.
-
-Do not mark payments successful solely because an arbitrary UI timer elapsed.
-
-An explicitly configured deterministic mock scenario may transition from pending to confirmed when checked.
-
-The transition must occur through the actual mock service boundary.
-
-Do not expose unrelated developer scenario selectors in the ordinary application UI.
-
-Make the normal demonstration path usable without contacting external services.
-
-## 21. State transition rules
-
-Implement the following conceptual flow:
+Approved toolbar:
 
 ```text
-Validated checkout intent
-          |
-          v
-Payment attempt created
-          |
-          v
-        Pending
-       /   |    \
-      /    |     \
- Failed  Expired  Confirmed
-                    |
-                    v
-             Fulfillment pending
-                    |
-                    v
-             Fulfillment applied
+Search operation ID...
+
+Type
+Status
+Provider
+Newest first
 ```
 
-Invalid transitions must be rejected or reconciled explicitly.
+Search actual stable operation IDs.
 
-Examples:
+Use case-insensitive matching where appropriate.
 
-- Failed payment cannot become active entitlement through navigation.
-- Expired payment cannot be retried by reusing a completed invalid session.
-- Confirmed payment cannot become an ordinary new unpaid checkout.
-- Applied fulfillment cannot grant the same allowance twice.
-- A delayed pending result must not overwrite an already confirmed result.
+Preserve actual filter combinations.
 
-Keep genuine reconciliation cases separate from ordinary successful transitions.
+Type filter uses supported operation categories.
 
-Do not claim that these prototype transition rules implement complete production payment-provider semantics.
+Status filter uses actual compatible operation states.
 
----
+Provider filter uses actual available synthetic provider categories.
 
-# Part F — Payment Pending, Confirmation and Recovery
+Do not manufacture multiple providers to make a dropdown look populated.
 
-## 22. Payment Pending page
+Do not expose 9Router API keys, routing configuration, or model credentials.
+
+Sort by actual relevant operation timestamps.
+
+Newest first is the source default.
+
+Use stable tie-breakers.
+
+Reset cursor navigation when search, filters, sort, or period changes.
+
+Distinguish no matching records from failed retrieval.
+
+## 15. Operations table
+
+Approved columns:
+
+```text
+Operation ID
+Operation
+Provider
+Duration
+Status
+Action
+```
+
+Source examples:
+
+| ID | Operation | Provider | Duration | Status |
+|---|---|---|---|---|
+| OP-1042 | Generate PRD | Configured provider | 24s | Completed |
+| OP-1043 | Generate tasks | Configured provider | 60s | Failed |
+| OP-1044 | AI revision | Configured provider | 12s | Completed |
+
+Use actual canonical synthetic records.
+
+The Action column contains Details.
+
+Details opens the actual selected operation.
+
+Do not add direct destructive actions to each row.
+
+Do not introduce bulk retry or bulk usage correction.
+
+Display duration through a consistent formatting utility.
+
+Do not interpret a source example of 60s as an approved production timeout limit.
+
+## 16. Cursor pagination
 
 Use:
 
 ```text
-46999 — Payment Pending
-65538 — Dark counterpart
-
-47007 — Main
-47008 — Pending Card
-47009 — Payment pending
-47010 — Supporting copy
-47013 — Check payment status
-47015 — Back to billing
+48654 — Operation List Cursor Pagination
+47458 — Reusable Cursor Pagination
 ```
 
-Reference card: 460 × 185px.
-
-Approved subscription example:
+Approved source presentation:
 
 ```text
-Payment pending
+Showing 25 records
+Rows per page: 25
 
-We're waiting for payment confirmation from the
-provider. Your subscription will activate once
-confirmed.
-
-Check payment status
-Back to billing
+Previous
+Next
 ```
 
-Adapt the wording to the current simulated purchase purpose.
-
-For extra usage, describe the pending purchase rather than subscription activation.
-
-Preserve the source compact centered composition.
-
-Use the existing 52px topbar with Back to projects.
-
-Do not render unrelated marketing content or a generic payment dashboard.
-
-The page must resolve the actual existing payment attempt.
-
-Do not create another payment when this page reloads.
-
-## 23. Check payment status
-
-The button invokes the actual mock status service.
+Reuse the actual F21 cursor-pagination contract.
 
 Requirements:
 
-- Target the correct payment ID.
-- Resolve the correct account.
-- Prevent overlapping status requests.
-- Preserve the actual purchase context.
-- Reflect real pending operation state.
-- Reject obsolete results.
-- Update canonical transaction status when an applicable result is accepted.
+- Actual returned record count.
+- Actual page size.
+- Actual previous cursor availability.
+- Actual next cursor availability.
+- Stable ordering.
+- Valid cursor reset after scope changes.
+- Appropriate loading and disabled states.
 
-If the provider result remains pending, keep Payment pending visible.
+Do not use numbered pagination when the total count is unknown.
 
-Do not show success merely because the status check completed.
+Do not fabricate page numbers or totals.
 
-If status retrieval fails, preserve the current known payment state.
+Do not hardcode Showing 25 records when fewer records were returned.
 
-Do not convert an unavailable status into failed payment.
+Use opaque synthetic cursors from the mock service.
 
-Use the existing compact retry feedback.
-
-Do not implement indefinite automatic polling or real network subscriptions.
-
-## 24. Pending activation
-
-Use:
-
-```text
-47044 — Pending Activation
-47046 — Activating your subscription
-47047 — Activation explanation
-47050 — Check status
-47052 — Back to billing
-```
-
-Approved copy:
-
-```text
-Activating your subscription
-
-Payment was received. Your subscription
-is being activated.
-
-Check status
-Back to billing
-```
-
-This state requires actual accepted simulated payment confirmation.
-
-Do not show it while the payment itself is still pending.
-
-Do not show Your plan is active before entitlement persistence succeeds.
-
-For extra usage, adapt minimally:
-
-```text
-Adding your extra usage
-
-Your simulated payment was confirmed.
-Your extra usage is being added.
-```
-
-The source does not supply a separate extra usage activation artboard.
-
-Reuse the same component and layout.
-
-## 25. Activation failure recovery
-
-A confirmed simulated payment may exist even if local entitlement persistence fails.
-
-Preserve:
-
-- Confirmed payment record.
-- Original immutable quote.
-- Actual transaction identity.
-- Existing current subscription.
-- Existing usage balances.
-- Recoverable activation state.
-
-Retry the fulfillment operation rather than creating another payment.
-
-Do not tell the user to purchase again merely because activation failed.
-
-Do not mark a confirmed payment as failed solely because entitlement persistence failed.
-
-If safe reconciliation is not currently possible, show a minimal truthful unresolved-activation state.
-
-Do not fake successful fulfillment.
-
-## 26. Payment unsuccessful
-
-Use:
-
-```text
-47053 — Payment Failed
-47055 — Payment unsuccessful
-47056 — Supporting copy
-47059 — Try again
-47061 — Back to billing
-```
-
-Approved subscription copy:
-
-"Your payment couldn't be completed. Your selected plan has been preserved."
-
-For extra usage, reference the selected package.
-
-On failure:
-
-- Preserve selected intent.
-- Preserve existing plan.
-- Preserve existing monthly usage.
-- Preserve extra usage.
-- Preserve unrelated history.
-- Record the actual failed mock attempt where supported.
-
-Do not generate an invoice for a failed payment.
-
-Do not grant entitlement.
-
-Try again must prepare an appropriate new simulated payment attempt after revalidating current eligibility and quote configuration.
-
-Preserve the old failed attempt as historical data.
-
-## 27. Payment expired
-
-Use:
-
-```text
-47062 — Payment Expired
-47064 — Payment expired
-47065 — Expiration explanation
-47068 — Try again
-47070 — Back to billing
-```
-
-Approved copy:
-
-"This payment session expired before confirmation. Start a new payment request."
-
-Use actual deterministic fixture expiry information.
-
-Do not invent a production session timeout.
-
-Do not add an unsupported countdown timer merely to make the payment experience feel urgent.
-
-An expired attempt remains historically identifiable.
-
-Try again creates a new appropriate attempt rather than changing the old expired attempt back to pending.
-
-Do not grant usage from an expired attempt.
-
-If a conflicting late confirmed mock result is received, preserve the discrepancy for reconciliation rather than applying the same purchase twice or pretending the confirmation never occurred.
-
-## 28. Leaving checkout and payment pages
-
-Back to plans, Back to billing, and Back to projects must use actual internal navigation.
-
-Leaving a pending payment page does not mean the payment failed.
-
-Do not automatically cancel or delete an existing pending attempt when the user navigates elsewhere.
-
-The user must be able to recover an applicable existing payment through Billing History or the established payment-status navigation.
-
-Do not auto-submit a second payment when returning to an existing checkout intent.
+Handle invalid or obsolete cursors through a safe restart or documented recovery policy.
 
 ---
 
-# Part G — Entitlement Fulfillment
+# Part C — Operation Detail & Failure Investigation
 
-## 29. Canonical fulfillment boundary
-
-Implement one shared fulfillment service using F19's canonical account-scoped billing model.
-
-Conceptual operation:
-
-```ts
-fulfillConfirmedMockPayment(paymentId)
-```
-
-Before fulfillment:
-
-1. Resolve the current payment.
-2. Validate account ownership.
-3. Confirm accepted mock payment status.
-4. Resolve the immutable associated quote.
-5. Resolve the intended purchase purpose.
-6. Validate current applicable subscription context.
-7. Check whether this payment was already fulfilled.
-8. Prepare a coherent next billing state.
-9. Commit through the existing persistence boundary.
-10. Update shared account and billing read models.
-
-Do not implement separate fulfillment logic inside the Success page, Billing page, and Payment Pending page.
-
-The UI must observe committed state rather than directly grant entitlements.
-
-## 30. Subscription activation
-
-For a valid confirmed subscription payment:
-
-- Apply the actual target plan.
-- Establish applicable simulated subscription status.
-- Establish the correct billing interval.
-- Establish configured demonstration period boundaries.
-- Apply the corresponding demonstration monthly allowance according to the existing prototype policy.
-- Preserve stable account identity.
-- Preserve all planning projects.
-- Preserve valid existing historical transactions.
-- Preserve appropriate existing extra usage metadata.
-
-Do not automatically finalize unapproved commercial rules.
-
-Do not invent proration.
-
-Do not silently discard existing consumed usage during an in-period upgrade.
-
-For initial subscription or renewal, use the explicitly configured simulated grant and period boundary.
-
-For in-period upgrades, use an explicitly documented deterministic fixture policy consistent with F19.
-
-If no safe approved prototype policy exists for the relevant upgrade allowance calculation, preserve the confirmed payment and expose pending fulfillment rather than inventing a final commercial rule.
-
-Do not repeatedly grant a new allowance during refresh or repeated status checks.
-
-## 31. Extra usage activation
-
-For a valid confirmed extra usage payment:
-
-- Resolve the exact purchased quantity from the immutable quote.
-- Add that quantity to the existing eligible extra usage grant.
-- Preserve previously consumed extra usage.
-- Preserve monthly usage.
-- Preserve subscription plan and interval.
-- Preserve subscription period dates.
-- Record the corresponding fulfillment identity.
-
-Do not determine extra usage expiration or post-cancellation forfeiture.
-
-Do not treat purchasing extra usage as subscription renewal.
-
-Do not reset monthly usage to zero.
-
-## 32. Idempotency and duplicate protection
-
-Repeated status checks, reloads, duplicate mock events, and retry operations must not apply the same confirmed purchase more than once.
-
-Use a stable payment or fulfillment identity.
-
-Conceptual behavior:
-
-```text
-Payment P-001 confirmed
-    → Apply 100 extra usage
-    → Record fulfillment P-001
-
-Payment P-001 checked again
-    → Already fulfilled
-    → No additional usage
-```
-
-Protect against:
-
-- Repeated clicks.
-- Route remount.
-- Page refresh.
-- Duplicate mock provider results.
-- Out-of-order responses.
-- Concurrent local activation requests.
-- Stale account state.
-- Reopening a successful payment page.
-
-Use the smallest coherent transaction mechanism supported by the existing local persistence architecture.
-
-Where the current storage boundary cannot guarantee atomic multi-record commits, implement a recoverable application marker or coherent snapshot mechanism.
-
-Do not claim distributed exactly-once processing or production financial correctness.
-
-Document actual persistence limitations.
-
-## 33. Concurrent billing changes
-
-A user may cancel, resume, or schedule a plan change while a simulated payment remains pending.
-
-Do not blindly overwrite the newer subscription state with an old checkout snapshot.
-
-Distinguish:
-
-- Quote identity.
-- Payment identity.
-- Current subscription revision.
-- Current usage revision.
-- Actual intended fulfillment.
-
-An unrelated usage consumption operation must not be erased by an incoming entitlement update.
-
-A conflicting subscription change must be reviewed or reconciled according to the documented mock policy.
-
-Do not silently discard confirmed payment data.
-
-Do not invent production compensation, refunds, or reversals.
-
----
-
-# Part H — Payment Successful
-
-## 34. Subscription success page
+## 17. Detail composition
 
 Use:
 
 ```text
-47016 — Payment Successful
-65555 — Dark counterpart
+48662 — Operation Detail & Failure Investigation
+50535 — Dark counterpart
 
-47025 — Success Card
-47026 — Your plan is active
-47027 — Selected Plan
-47030 — Subscription Period
-47033 — Amount Paid
-47038 — View invoice
-47040 — Back to billing
+48703 — Main Content
+48704 — Back to AI Operations
+48705 — Header
+48706 — Operation Title
+48709 — Review usage
+48711 — Retry operation
+48712 — Detail
 ```
 
-Reference card: 460 × 232px.
-
-Approved source composition:
-
-```text
-Your plan is active
-
-Selected plan           Pro
-
-Subscription period     Nov 15 – Dec 15, 2026
-
-Amount paid             Confirmed
-
-View invoice
-Back to billing
-```
-
-Use actual current activated plan and immutable transaction metadata.
-
-The source uses Confirmed as the Amount paid value.
-
-When a valid numerical demonstration amount is available, display the actual recorded amount rather than the current catalog price.
-
-When the historical amount is genuinely unavailable, retain an honest confirmation or unavailable-value treatment.
-
-Do not invent a numerical amount.
-
-The page must not appear merely because payment status is confirmed.
-
-Fulfillment must have succeeded.
-
-Use explicit simulated-payment context.
-
-## 35. Extra usage success page
-
-The source does not include a separate complete success artboard for extra usage.
-
-Reuse the subscription success card with the smallest necessary contextual adaptation.
-
-Recommended copy:
-
-```text
-Extra usage added
-
-Package                 100 AI usage
-
-Purchase type           One-time purchase
-
-Amount paid             [Confirmed demo amount]
-
-View invoice
-Back to billing
-```
-
-Use the actual purchased package.
-
-Do not display Your plan is active for an extra usage purchase.
-
-Do not show a new subscription period.
-
-Do not imply the plan was upgraded.
-
-Do not add celebration animations, promotional offers, or unrelated subscription upsells.
-
-## 36. Success navigation
-
-View invoice resolves the actual applicable invoice record.
-
-Back to billing returns to the actual F19 Billing page.
-
-The Billing page must reflect:
-
-- Activated plan, if applicable.
-- Updated allowance, if applicable.
-- Updated extra usage balance, if applicable.
-- Actual transaction status.
-- Invoice availability.
-
-Do not require a full browser reload to observe the accepted committed billing update.
-
-Do not automatically retry a previously rejected AI operation after payment activation.
-
-Preserve the originating workspace return context where applicable.
-
----
-
-# Part I — Payment Method Update
-
-## 37. Existing Payment Method row
-
-Reuse:
-
-```text
-46425 — Payment Method Row
-46546 — Payment Method Section
-46548 — Payment Method Instance
-```
+Reference information region: 1144 × 204px.
 
 Approved example:
 
 ```text
-VISA
+← Back to AI Operations
 
-Visa ending in 4242
-Expires 08/2028
+OP-1043 — Generate tasks
 
-Update
+Review usage                 Retry operation
+
+Operation ID
+Associated user
+Operation status
+Duration
+Error category
+Usage accounting
 ```
 
-Use actual non-sensitive mock metadata.
+Use the actual selected operation.
 
-Do not hardcode this card for every account.
+Do not hardcode OP-1043.
 
-The source does not establish a complete payment-method-update dialog.
+Missing or invalid operation IDs must not fall back to another operation.
 
-Implement the smallest source-consistent simulated update experience.
+Back to AI Operations restores the previous valid reporting period, filters, sorting, and pagination context where possible.
 
-## 38. Safe prototype update policy
+## 18. Detail fields
 
-The Update action may open a compact dialog containing predefined non-sensitive demonstration payment-method metadata.
+Approved failure example:
 
-Use the existing mock provider to return a controlled replacement result.
+```text
+Operation ID: OP-1043
+Associated user: usr_1042
+Operation status: Failed
+Duration: 60s
+Error category: Provider timeout (sanitized)
+Usage accounting: Requires review
+```
 
-Do not request user-entered card details.
+Resolve the actual synthetic associated account.
 
-Do not collect actual financial credentials.
+Use the same account identity established in F22.
 
-Do not open an external payment-provider website.
+Provide navigation to User Detail where the account reference is valid.
 
-Do not generate a real payment method or payment mandate.
+Do not fabricate a linked account when association is missing.
 
-Preserve the existing method until the simulated update succeeds.
+For completed operations, omit failure-specific fields or show an honest not-applicable value.
 
-A successful mock update changes only applicable payment-method metadata.
+Do not display Requires review for every operation.
 
-It must not:
+## 19. Sanitized error categories
 
-- Change the subscription plan.
-- Charge the account.
-- Grant extra usage.
-- Reset monthly allowance.
-- Create a successful subscription payment.
-- Create a fake invoice.
+The source explicitly provides:
 
-Do not introduce a full payment-method wallet or unsupported management features.
+"Provider timeout (sanitized)"
 
-## 39. Update failure
+Use actual existing sanitized operation classifications where available.
+
+A limited prototype category inventory may include:
+
+- Provider timeout.
+- Provider unavailable.
+- Invalid generated result.
+- Operation cancelled.
+- Local persistence failure.
+- Unknown failure.
+
+These additional categories are implementation recommendations.
+
+Do not fabricate actual provider error codes.
+
+Do not expose:
+
+- Raw stack traces.
+- API keys.
+- Authentication headers.
+- Private prompts.
+- Model response transcripts.
+- Environment variables.
+- Local filesystem paths.
+- Database connection strings.
+- Payment credentials.
+- Internal provider configuration.
+
+Construct administrative error summaries from validated structured fields.
+
+Do not render arbitrary raw exception strings as operational details.
+
+This is a failure-investigation summary, not a production log viewer.
+
+---
+
+# Part D — Review Usage
+
+## 20. Reuse F22 usage correction
+
+The source provides the Review usage action.
+
+Connect it to the existing F22 monthly usage correction workflow.
+
+Do not create another independently writable usage-adjustment service.
+
+The review must resolve:
+
+- Original operation identity.
+- Associated synthetic account.
+- Applicable subscription.
+- Applicable usage period.
+- Current usage-accounting status.
+- Existing related correction events.
+
+Use actual F19 monthly and extra usage records.
+
+Do not infer a correction amount from operation duration.
+
+Do not assume a failed generation always consumed usage.
+
+Do not assume every failed generation should receive a complete usage restoration.
+
+The production AI accounting policy remains unresolved.
+
+## 21. Usage-review eligibility
+
+Review usage is meaningful when the existing operation has applicable accounting uncertainty or a supported administrative review state.
+
+Distinguish:
+
+- No applicable usage accounting.
+- Usage recorded.
+- Requires review.
+- Correction or review completed.
+
+Use the actual existing domain vocabulary.
+
+Do not automatically classify every successful or failed operation as requiring correction.
+
+If an applicable monthly allowance record cannot be resolved, explain the limitation.
+
+Do not fabricate a current subscription or usage amount.
+
+If the operation belongs to a previous usage period, do not silently apply its correction to the current allowance period.
+
+Use the existing period-validation policy.
+
+## 22. Review workflow
+
+Recommended minimal flow:
+
+```text
+Operation Detail
+
+Review usage
+    ↓
+Resolve associated account and relevant usage
+    ↓
+Review current accounting information
+    ↓
+Open existing F22 correction form when justified
+    ↓
+Review correction
+    ↓
+Explicit confirmation
+    ↓
+Commit correction and action event
+```
+
+Preserve the actual F22 review and confirmation behavior.
+
+Prefill Related operation with the valid original operation ID.
+
+Do not allow it to reference an unrelated account's operation.
+
+Do not automatically apply a suggested correction when Review usage is clicked.
+
+Do not require a correction when review determines no adjustment is necessary.
+
+If an accounting review may be completed without changing the balance, use a small explicit review outcome with a meaningful reason.
+
+This is a runtime adaptation because the source does not define a complete review dialog.
+
+## 23. Correction outcome integration
+
+After a successful applicable correction:
+
+- Update the canonical synthetic monthly usage record.
+- Preserve purchased extra usage.
+- Preserve the monthly reset date.
+- Preserve the original operation's execution status.
+- Update the relevant usage-review state.
+- Record the existing F22-compatible correction event.
+- Connect the event to the original operation.
+- Refresh relevant User Detail and Subscription Detail projections.
+- Refresh applicable Audit Logs.
+
+A failed operation remains a failed operation after its accounting is corrected.
+
+Do not change Failed to Completed simply because a usage discrepancy was resolved.
+
+Do not count usage correction as financial revenue or a refund.
+
+Do not automatically execute another generation.
+
+---
+
+# Part E — Retry Operation
+
+## 24. Retry eligibility
+
+The source provides:
+
+"Retry operation"
+
+Expose the action only for applicable recoverable synthetic operations.
+
+Resolve actual operation type, state, target context, and administrative capability.
+
+Do not enable ordinary retries for:
+
+- Already completed operations.
+- Operations with an active retry.
+- Missing or invalid associated records.
+- Unsupported operation types.
+- Obsolete artifact context.
+- Nonrecoverable failures.
+
+Do not treat every failure as safe to retry.
+
+The retry policy must remain explicit and deterministic.
+
+## 25. Retry confirmation
+
+The source does not define a complete confirmation dialog.
+
+Use the existing compact administrative dialog.
+
+Recommended composition:
+
+```text
+Retry operation?
+
+Operation: OP-1043
+Type: Generate tasks
+Associated user: usr_1042
+
+This creates a simulated retry attempt.
+The original operation record will be preserved.
+
+Reason: [required input]
+
+Cancel                 Retry operation
+```
+
+Use actual selected values.
+
+Do not prefill fictional reasons.
+
+Do not create a new execution attempt merely by opening the dialog.
+
+Do not promise that retrying is free, paid, or automatically refunded.
+
+The production operation-rate and retry-accounting policies are not finalized.
+
+## 26. Retry-attempt identity
+
+A retry is a new execution attempt associated with an existing operation.
+
+Preserve the original operation identity and historical failure.
+
+Conceptual representation:
+
+```text
+Original operation
+OP-1043
+Generate tasks
+Failed
+
+Retry attempt
+OP-DEMO-RETRY-001
+retryOfOperationId: OP-1043
+Generate tasks
+Completed / Failed / Pending
+```
+
+Use actual generated stable synthetic IDs.
+
+Do not overwrite OP-1043 as though it never failed.
+
+Do not create an unlimited chain of automatic retries.
+
+Record explicit parent relationships.
+
+Use the same compatible operation vocabulary.
+
+## 27. Deterministic retry execution
+
+Implement the simulated retry through the existing mock operation service.
+
+Support controlled outcomes:
+
+- Retry accepted and pending.
+- Retry completed.
+- Retry failed.
+- Retry unavailable.
+- Retry rejected because context changed.
+- Duplicate retry request.
+
+Do not contact an actual AI provider.
+
+Do not call 9Router.
+
+Do not launch Codex, Claude Code, or another CLI process.
+
+Do not send actual user artifact contents to any external service.
+
+A simulated retry may produce a synthetic operation outcome and summary.
+
+It must not generate fictional real provider telemetry.
+
+Do not use random success rates.
+
+## 28. Artifact integrity
+
+Administrative operation retry must not automatically overwrite the ordinary user's committed:
+
+- Discovery answers.
+- Technology stack.
+- Feature Canvas.
+- PRD.
+- Acceptance Criteria.
+- Tasks.
+- Dependency graph.
+- Kanban state.
+- Existing version history.
+
+F11–F17 establish explicit generation, proposal, revision, and artifact-ownership contracts.
+
+Preserve those contracts.
+
+For a dedicated isolated synthetic user scenario, a successfully retried generation may produce a new mock result or proposal only where the existing operation interface supports it.
+
+Applying that result must continue to follow the applicable user-workspace validation and revision policy.
+
+Do not bypass approval or replace newer manual edits.
+
+Do not introduce administrator editing of private artifacts.
+
+## 29. Retry accounting
+
+Reuse the F19 usage classification boundary.
+
+Do not invent production retry consumption rates.
+
+Do not automatically deduct an arbitrary amount because a retry was requested.
+
+Do not automatically restore previously used allowance.
+
+Do not reuse the original operation's usage identity in a way that creates a duplicate deduction.
+
+If the deterministic synthetic retry scenario explicitly includes configured demo usage, validate it using the existing monthly-first allocation and operation-identity policy.
+
+Otherwise, preserve the applicable unresolved accounting state.
+
+Keep execution outcome and usage-accounting outcome independent.
+
+## 30. Retry feedback and duplicate protection
+
+Associate retries with:
+
+- Original operation ID.
+- Current administrative actor.
+- Target account ID.
+- Expected operation revision.
+- Retry request ID.
+- Actual retry attempt ID.
+- Relevant artifact-context revision, where applicable.
+
+Prevent duplicate active retry attempts.
+
+Do not rely solely on disabled UI controls.
+
+On successful acceptance:
+
+- Record the actual new retry identity.
+- Preserve original failure history.
+- Update applicable operational projections.
+- Record the administrative retry action.
+
+Distinguish Retry requested from Retry completed.
+
+Do not display generation success when only a retry was accepted.
+
+On failure:
+
+- Preserve original operation information.
+- Preserve existing artifact and usage data.
+- Preserve recoverable confirmation context.
+- Restore appropriate retry availability.
+
+---
+
+# Part F — System Health
+
+## 31. Source composition
 
 Use:
 
 ```text
-47195–47205 — Relevant Billing Error Reference Region
-47201 — Couldn't update payment method
+48731 — Services & Incident History / Light
+50616 — Dark counterpart
+
+48772 — Main Content
+48773 — Header
+48775 — System Health
+48776 — Last checked
+48778 — Refresh status
+48779 — Services
+48798 — Background Jobs
+48803 — Incident history
+48804 — Incident Data Table
 ```
 
-Approved supporting concept:
+Reference dimensions:
 
-"Your existing payment method was kept."
+- Header: 1144 × 47px.
+- Service list: 1144 × 248px.
+- Individual service row: approximately 41px.
+- Background Jobs summary: 1144 × 47px.
+- Incident History table: 1144 × 141px.
 
-On failure:
+Approved composition:
 
-- Preserve previous valid payment-method metadata.
-- Preserve subscription.
-- Preserve allowance and extra usage.
-- Preserve transaction history.
-- Restore appropriate retry behavior.
+```text
+System Health
 
-Show successful feedback only after the intended mock update is committed.
+Last checked: Nov 29, 2026, 01:15
 
-Do not claim the real card has been updated.
+Refresh status
 
----
+Application API           Operational
+Database                  Operational
+Background workers        Operational
+AI provider               Degraded
+Payment integration       Operational
+CLI synchronization       Operational
 
-# Part J — Canonical Billing History
+Background jobs
+Queued: 4     Running: 2     Failed: 5
 
-## 40. Transaction read model
+Incident history
 
-Extend the actual F19 transaction representation.
+Service | Incident | Started | Status | Action
 
-A suitable conceptual model:
+Cursor pagination
+```
+
+Preserve the compact service list.
+
+Do not convert the page into an infrastructure observability dashboard.
+
+## 32. Approved service inventory
+
+Implement exactly these six service categories:
+
+| Service | Source example |
+|---|---|
+| Application API | Operational |
+| Database | Operational |
+| Background workers | Operational |
+| AI provider | Degraded |
+| Payment integration | Operational |
+| CLI synchronization | Operational |
+
+These are synthetic example statuses.
+
+Do not imply that those services are actually deployed or monitored.
+
+Do not add:
+
+- VPS CPU utilization.
+- Memory usage.
+- Disk capacity.
+- Network traffic.
+- PostgreSQL query analytics.
+- Redis health.
+- Model latency benchmarks.
+- Payment-provider uptime.
+- Real-time server logs.
+
+The prototype has no actual infrastructure telemetry.
+
+## 33. Health snapshot contract
+
+Illustrative direction:
 
 ```ts
-type BillingTransaction = {
-  id: string
-  accountId: string
-  paymentId: string
-  purpose: CheckoutPurpose
+type ServiceHealthStatus =
+  | 'operational'
+  | 'degraded'
+  | 'unavailable'
+  | 'unknown'
 
-  description: string
+type ServiceHealthRecord = {
+  serviceId: ServiceId
+  displayName: string
+  status: ServiceHealthStatus
+  checkedAt: string | null
+}
 
-  amount: DemoMoney | null
-
-  paymentStatus: PaymentStatus
-  fulfillmentStatus: FulfillmentStatus
-
-  createdAt: string
-  confirmedAt?: string
-
-  invoiceId?: string
+type AdminHealthSnapshot = {
+  services: ServiceHealthRecord[]
+  checkedAt: string | null
+  revision: string
   simulated: true
 }
 ```
 
-Adapt to the existing model.
+Adapt to existing repository conventions.
 
-Do not maintain separate writable arrays for:
+Operational and Degraded are the source-backed visible examples.
+
+Unavailable and Unknown are minimal recovery-oriented runtime states.
+
+Do not confuse health retrieval failure with a confirmed service outage.
+
+Unknown does not mean Operational.
+
+Display actual available status text.
+
+Do not use decorative status dots.
+
+## 34. Last checked
+
+Use the actual latest successfully retrieved synthetic health snapshot timestamp.
+
+Do not update Last checked merely because the page opened.
+
+Do not update it when a refresh request failed.
+
+Do not represent the timestamp as a real external infrastructure check.
+
+Use the existing fixture clock and locale-formatting conventions.
+
+The source's example Last checked and incident start timestamps should remain independent.
+
+Do not force an older snapshot to imply knowledge of an incident that had not yet occurred at that snapshot's reference time.
+
+Use coherent fixture chronology.
+
+## 35. Refresh status
+
+Approved action:
+
+"Refresh status"
+
+Connect this action to the actual synthetic health retrieval operation.
+
+Requirements:
+
+- Resolve the current administrative identity.
+- Prevent duplicate concurrent refreshes.
+- Display a meaningful pending state.
+- Resolve the deterministic mock snapshot.
+- Update actual available health records.
+- Update Last checked only after successful retrieval.
+- Preserve previous valid data on failure.
+- Ignore obsolete responses.
+
+A successful refresh request does not mean every service is operational.
+
+Do not force all statuses to Operational.
+
+Do not implement real HTTP health checks against arbitrary user-provided endpoints.
+
+Do not start polling a database, VPS, AI provider, Midtrans, or CLI process.
+
+The source does not establish automatic refresh intervals.
+
+Do not introduce persistent polling.
+
+## 36. Health unavailable and stale data
+
+Distinguish:
+
+- Initial loading.
+- Successful current snapshot.
+- Last known snapshot.
+- Refresh failure.
+- No available snapshot.
+- Individual service unknown.
+
+If refresh fails after a previous successful result, preserve the last known values and display concise recovery feedback.
+
+Do not claim those values are current.
+
+Use actual last-check information.
+
+If there has never been a successful snapshot, do not fabricate operational statuses.
+
+Try again must invoke the actual mock retrieval operation.
+
+---
+
+# Part G — Background Jobs and Incident History
+
+## 37. Background job summary
+
+Use node 48798.
+
+Approved copy:
 
 ```text
-billingHistory[]
-paymentHistory[]
-invoiceHistory[]
+Background jobs
+
+Queued: 4
+Running: 2
+Failed: 5
 ```
 
-if those arrays can represent conflicting versions of the same transaction.
+Use coherent synthetic job records or an explicitly documented aggregate fixture.
 
-Use one canonical transaction identity and derived read models.
+Keep job state separate from AI operation state.
 
-Historical transaction details must remain stable when the current subscription changes.
+Not every background job is an AI generation.
 
-## 41. Billing History table
+Do not infer background worker health solely from a nonzero failed-job count.
+
+Do not add worker start, stop, restart, purge, or terminal controls.
+
+Do not instantiate pg-boss, Trigger.dev, or another job-processing service.
+
+Do not start real background tasks.
+
+If job data is unavailable, display an honest unavailable summary.
+
+## 38. Incident History
 
 Use:
 
 ```text
-46557 — Billing History
-46559 — Desktop Table
-
-47099 — Billing History States
-47101 — Billing History Region
-47103 — Table
-47104 — Table Header
+48804 — Incident History Data Table
+48805 — Header
+48811 — Incident Row
+48817 — Cursor Pagination
 ```
 
 Approved columns:
 
 ```text
-Date | Description | Amount | Status | Invoice
+Service
+Incident
+Started
+Status
+Action
 ```
 
-Preserve the source compact table composition.
-
-Derive rows from actual current account-owned transaction records.
-
-Distinguish:
-
-- Subscription purchase.
-- Upgrade.
-- Renewal.
-- Extra usage purchase.
-- Pending payment.
-- Failed payment.
-- Expired payment.
-
-Use actual stored amounts.
-
-Do not replace unknown historical amounts with invented prices.
-
-The source sometimes displays Paid invoice in the Amount column.
-
-Interpret this as illustrative unavailable numerical metadata.
-
-Use an appropriate neutral unavailable amount value or recorded actual demo amount.
-
-Do not display a textual payment status as a fabricated monetary value.
-
-## 42. Payment status presentation
-
-Display meaningful status labels derived from actual payment state.
-
-Examples:
-
-- Pending.
-- Paid.
-- Failed.
-- Expired.
-
-Where payment is confirmed but entitlement activation is pending, preserve the distinction.
-
-A payment can be Paid while activation remains pending.
-
-Use minimal supporting activation information where relevant.
-
-Do not imply that the user's subscription or extra usage is active solely because a transaction is Paid.
-
-Pending or failed transaction actions must not fabricate invoices.
-
-Where payment status recovery is applicable, provide navigation to the actual existing payment attempt.
-
-## 43. Pagination
-
-Use:
+Source example:
 
 ```text
-47122 — Pagination
-47123 — Showing 1–2 of 12 transactions
-47125 — Previous
-47127 — Next
+AI provider
+Elevated generation failures
+Nov 29, 10:12
+Investigating
+View
 ```
 
-Implement actual deterministic pagination.
+Use actual synthetic incident records.
 
-Requirements:
+Preserve stable incident IDs and associated service IDs.
 
-- Stable ordering, normally newest first.
-- Correct account filtering.
-- Actual total transaction count.
-- Valid page range.
-- Previous disabled on the first page.
-- Next disabled on the final page.
-- Correct page reconciliation after transaction changes.
+Do not fabricate an actual incident affecting Specenter.
 
-Do not hardcode twelve transactions.
+Use Investigating for applicable synthetic records.
 
-The artboard displays two representative rows, not a mandated two-row page size.
+Additional states such as Resolved may be supported where the existing fixture data establishes them.
 
-Use a reasonable page-size configuration consistent with the existing Billing layout.
+Do not infer a production incident lifecycle from one example.
 
-Document the chosen page size.
+Reuse cursor pagination.
 
-Do not add unapproved transaction search or filtering features solely because other payment dashboards contain them.
+The source does not show a full incident-search toolbar.
 
-## 44. Main Billing and full history
+Do not introduce a complex incident filter system merely to populate more controls.
 
-The F19 Billing page uses a summary table.
+## 39. Incident domain and detail
 
-F20 must complete the shared history capability.
+The source includes View but does not establish a complete Incident Detail artboard.
 
-Use the same canonical transactions for:
+Use a minimal compact dialog or detail page consistent with F22/F23 information layouts.
 
-- Main Billing summary.
-- Full history.
-- Mobile transaction rows.
-- Invoice Detail.
-- Payment-status recovery.
+Display applicable:
 
-A standalone history destination may be used if consistent with existing routing.
+- Incident ID.
+- Associated service.
+- Incident title.
+- Current synthetic status.
+- Start time.
+- Last update time, where available.
+- Sanitized incident summary.
+- Related synthetic operation or issue references, where available.
+- Resolution time, only when actually resolved.
 
-Do not duplicate the transaction dataset.
+Do not fabricate an engineering root-cause analysis.
 
-Do not hide historical records after downgrading, cancelling, or renewing a subscription.
+Do not claim a provider admitted an outage.
 
-Use the same account ownership boundary.
+Do not expose raw production logs.
 
-## 45. Empty and unavailable history
+Do not add incident declaration, severity escalation, assignment, resolution, restart, or remediation workflows unless already owner-approved.
 
-Use the established source copy:
+View is a read-only investigation action in this task.
 
-"No transactions yet."
+## 40. CLI synchronization issue navigation
 
-Only display this when the account's actual transaction collection is empty.
+F21 Needs Attention includes:
 
-Do not show empty history while data is loading or retrieval has failed.
+"CLI sync failures"
 
-Reuse:
+Consume its actual validated drill-down intent.
 
-```text
-47189 — Billing History Failure
-```
+Navigate to the System Health page with the relevant synthetic CLI issue context.
 
-A transaction retrieval failure must not change the current subscription or usage balance.
+The default CLI synchronization service may be Operational while historical or unresolved synchronization issues still exist.
 
-Try again invokes the actual history retrieval operation.
+Do not assume those concepts are contradictory.
 
-Do not seed fake transactions to make the table look populated.
+A service can currently be operational while an individual previous synchronization attempt requires attention.
+
+Use actual corresponding issue or incident records.
+
+If no applicable issue exists, display a truthful filtered-empty state.
+
+Do not create fake CLI failures simply to satisfy navigation.
+
+Do not execute CLI commands.
+
+Do not implement a production agent synchronization service.
+
+Preserve the F16/F17 frontend-only implementation boundary.
 
 ---
 
-# Part K — Invoice Detail and Download
+# Part H — Audit Logs
 
-## 46. Invoice availability
+## 41. Canonical administrative events
 
-Use:
+Reuse the shared administrative action-event contract introduced in F22 and extended in F23.
+
+Do not create a second independently writable audit-log dataset.
+
+The Audit Logs page is a read model of actual synthetic administrative events and clearly identified historical seed records.
+
+Applicable event categories include:
 
 ```text
-47129 — Invoice Unavailable
-47130 — Invoice availability explanation
-47131 — Unavailable
+Account restrictions
+- Account suspended
+- Account banned
+- Account access restored
+
+Subscription management
+- Subscription granted
+- Subscription changed
+- Subscription extended
+- Subscription revoked
+
+Usage management
+- Monthly usage corrected
+- Usage review completed
+
+Transaction management
+- Payment status verified
+- Activation retried
+
+Catalog management
+- Plan created
+- Plan updated
+- Plan published
+- Plan archived
+- Extra usage package created
+- Extra usage package updated
+- Extra usage package archived
+
+Operational management
+- Operation retry requested
+- Other supported simulated administrative outcomes
 ```
 
-Approved copy:
+Use actual repository action identifiers.
 
-"Invoice not available for pending or failed transactions."
+Do not invent successful events for functionality that does not exist.
 
-An invoice requires an actual valid associated invoice record.
+Do not introduce account or session-revocation controls solely because the source displays a historical Sessions revoked event.
 
-A confirmed payment may have an invoice even if fulfillment remains pending, provided the existing mock invoice policy establishes that record.
+## 42. Audit event contract
 
-Payment confirmation and entitlement activation remain separate.
+Extend the existing compatible event type only where necessary.
 
-Do not generate invoices for:
-
-- Pending payments.
-- Failed payments.
-- Expired payments.
-- Unknown transactions.
-- Another account's transactions.
-
-Do not enable download merely because a history row exists.
-
-## 47. Immutable invoice snapshot
-
-An invoice is a historical transaction document.
-
-Use actual immutable billing information captured by the simulated purchase.
-
-Illustrative structure:
+Illustrative projection:
 
 ```ts
-type DemoInvoice = {
+type AdminAuditEvent = {
   id: string
-  accountId: string
-  transactionId: string
 
-  paymentDate: string
-  billedTo: {
-    name: string
-    email: string
-  }
+  actorAccountId: string
+  actorDisplayName: string
 
-  description: string
-  amount: DemoMoney | null
+  action: string
+
+  targetType: string
+  targetId: string
+  targetDisplayLabel: string
+
+  occurredAt: string
+  result: AdminActionResult
+
+  reason?: string
+  operationId?: string
+
+  before?: SanitizedChangeSummary
+  after?: SanitizedChangeSummary
 
   simulated: true
 }
 ```
 
-Adapt to actual repository conventions.
+Adapt to the existing event representation.
 
-Do not generate a new invoice identity every time the user opens the document.
+Preserve stable event identity.
 
-A later account-name edit must not silently rewrite a historical invoice's billed-to identity.
+Do not mutate historical before/after values when the target's current state changes.
 
-A later price change must not modify its historical amount.
+Do not rewrite historical actor identity when the administrator later edits their display profile, if the event already stores a snapshot.
 
-Do not add fictional tax registration numbers, business registration details, legal addresses, or payment credentials.
+Use explicit action-specific structured projections.
 
-## 48. Invoice Detail layout
+Do not append entire account objects, provider responses, or private project contents.
+
+## 43. Audit Logs layout
 
 Use:
 
 ```text
-47072 — Invoice Detail
-65610 — Dark counterpart
+48825 — Audit List / Light
+50710 — Dark counterpart
 
-47073 — Topbar
-47078 — Invoice Document
-47079 — Header
-47080 — Invoice
-47081 — Download Invoice
-
-47084 — Payment Date
-47087 — Payment Status
-47090 — Billed To
-47093 — Description
-47096 — Total Paid
+48866 — Main Content
+48867 — Audit Logs
+48868 — Toolbar
+48880 — Data Table
+48916 — Cursor Pagination
 ```
 
 Reference dimensions:
 
-- Topbar: 52px.
-- Document: 680 × 305px.
-- Inner field width: approximately 614px.
+- Main content width: 1144px.
+- Toolbar: 1144 × 34px.
+- Search and filter group: approximately 533px wide.
+- Representative table: 1144 × 270px.
 
-Approved composition:
-
-```text
-Invoice                      Download invoice
-
-────────────────────────────────────────────
-
-Payment date       Nov 15, 2026
-
-Payment status     Paid
-
-Billed to          Alex Morgan
-                   (alex@example.com)
-
-Description        Pro — Monthly subscription
-                   (Nov 15 – Dec 15, 2026)
-
-Total paid         Confirmed transaction amount
-```
-
-Use actual invoice snapshot data.
-
-Preserve source typography, dividers, spacing, and compact field layout.
-
-Do not introduce a giant commercial invoice redesign.
-
-Do not fabricate numerical totals.
-
-Keep the demo document clearly identifiable as a prototype invoice with no real payment.
-
-## 49. Invoice download
-
-The source provides Download invoice but does not define a file format.
-
-For this frontend prototype:
-
-- Reuse an existing suitable invoice-document generator if already present.
-- Otherwise, implement a self-contained downloadable printable HTML invoice document using the existing F17 download utilities.
-
-This is a prototype format decision, not an owner-approved final invoice format.
-
-A printable HTML document is sufficient without adding a heavy PDF generation dependency.
-
-If an existing approved PDF export capability already exists, reuse it instead.
-
-Do not name HTML or text bytes with a `.pdf` extension.
-
-Requirements:
-
-- Actual downloadable file.
-- Stable meaningful filename.
-- Correct document MIME type.
-- Actual immutable invoice content.
-- Readable print layout.
-- Explicit "DEMO INVOICE — NO REAL PAYMENT" identification.
-- Escaped untrusted account and transaction text.
-- No external scripts.
-- No payment links.
-- No credentials.
-- No fabricated legal issuer information.
-
-Example filename:
+Approved toolbar:
 
 ```text
-specenter-demo-invoice-[invoice-id].html
+Search action or target...
+
+Action
+Administrator
+Date
+Newest first
 ```
 
-Use a sanitized actual invoice identifier.
+Approved columns:
 
-Do not trigger browser printing automatically.
+```text
+Action
+Target
+Performed by
+Date
+Result
+Detail
+```
 
-Do not report a successful disk write merely because a download was initiated.
+Preserve the compact administrative table.
 
-Document the actual format.
+Do not add generic audit analytics cards.
 
-## 50. Invoice isolation
+Do not create a production security-monitoring console.
 
-Direct navigation to an invoice must validate current account ownership.
+## 44. Audit search and filters
 
-Do not expose another account's invoice through an arbitrary ID.
+Search actual action labels and supported target identifiers.
 
-Do not allow an invoice URL to change payment or fulfillment state.
+Do not search hidden secrets or arbitrary raw diagnostic content.
 
-If an invoice is unavailable, preserve the existing billing records and provide an appropriate return-to-billing action.
+Action filter uses actual supported event categories.
 
-Invoice viewing and downloading do not consume AI usage.
+Administrator filter uses actual synthetic actor identities.
+
+Do not derive identity from mutable display-name text alone.
+
+Date filter uses actual event timestamps and the existing deterministic fixture clock.
+
+Use existing date-control conventions.
+
+Sort by actual event occurrence time.
+
+Newest first is the source default.
+
+Use a stable secondary event identifier.
+
+Reset cursor state when relevant filters or sort order changes.
+
+Preserve valid list context when opening a detail.
+
+## 45. Audit table content
+
+Source examples:
+
+| Action | Target | Performed by | Result |
+|---|---|---|---|
+| Account banned | User #1042 | Alex Morgan | Success |
+| Subscription extended | User #1028 | Alex Morgan | Success |
+| Plan updated | Pro | Alex Morgan | Success |
+| Sessions revoked | User #1031 | Alex Morgan | Success |
+
+These are representative historical fixtures.
+
+Use coherent actual synthetic records.
+
+Do not duplicate historical seed records when a page opens or reloads.
+
+Do not fabricate completed events for newly initiated operations.
+
+The Detail column contains View.
+
+View opens the actual selected event.
+
+Do not add Edit or Delete actions to Audit Logs.
+
+## 46. Audit Detail
+
+The source provides View without a dedicated complete detail frame.
+
+Implement a minimal source-consistent read-only dialog or detail view.
+
+Recommended information structure:
+
+```text
+Audit details
+
+Event ID
+Action
+Target
+Performed by
+Date
+Result
+Reason
+
+Change details
+Before
+After
+
+Related record
+```
+
+Display only actual available event fields.
+
+For state-changing events, render meaningful before/after differences.
+
+For read-only verification events, show actual verification outcome rather than a fictional configuration diff.
+
+For failed or denied actions, show sanitized applicable outcome information.
+
+Do not invent missing reasons.
+
+Do not fabricate historical snapshots.
+
+Use an honest unavailable value when a historical field was never recorded.
+
+Provide valid related-entity navigation where the target still exists.
+
+A historical event may remain visible even when its target is no longer available.
+
+Do not delete the event merely because its target cannot be opened.
+
+## 47. Event results and integrity
+
+Preserve the actual operation outcome.
+
+Distinguish applicable:
+
+- Success.
+- Failed.
+- Partial success.
+- Permission denied.
+
+The source Audit List shows Success examples, while the shared feedback sheet establishes other outcome categories.
+
+Do not classify every attempted action as successfully completed.
+
+Where failed and denied attempts are recorded, distinguish them from committed state-change events.
+
+For partial bulk actions, use actual per-target outcomes or the existing structured aggregate-event representation.
+
+Do not hide unresolved targets.
+
+Do not count duplicate event append attempts as separate completed mutations.
+
+The event repository should expose append-oriented behavior through ordinary UI operations.
+
+Do not claim browser persistence is tamper-proof or legally compliant production auditing.
+
+## 48. F22 Account History integration
+
+Account History and Audit Logs must use the same underlying administrative event identities.
+
+Example:
+
+```text
+Administrator corrects Jamie Wilson's monthly usage
+
+Canonical event:
+EV-DEMO-001
+
+User Detail > Account history:
+EV-DEMO-001
+
+Admin > Audit Logs:
+EV-DEMO-001
+```
+
+Do not generate two separate independent events describing the same mutation merely because the event appears on two pages.
+
+Account History is an account-scoped administrative projection.
+
+Audit Logs is the applicable platform-wide synthetic administrative projection.
+
+Use stable affected-account references.
+
+Do not use names or email strings as the sole relationship.
+
+## 49. Audit scope and privacy
+
+Audit Logs must not expose:
+
+- Real OAuth tokens.
+- Passwords.
+- Session secrets.
+- API credentials.
+- Full payment details.
+- Raw environment variables.
+- Database credentials.
+- Private user prompts.
+- Complete project contents.
+- Raw model responses.
+- Unsanitized stack traces.
+
+Use explicit allowed event fields and structured projections.
+
+Do not implement arbitrary raw-object JSON inspection.
+
+Do not add unrestricted log export or an administrator-editable audit trail.
+
+Production audit retention, tamper resistance, compliance, authorization, and access logging remain outside this frontend phase.
 
 ---
 
-# Part L — Integration and Persistence
+# Part I — Shared Data Management Components
 
-## 51. Canonical account synchronization
+## 50. Source coverage
 
-After a successful applicable fulfillment, update the existing F19 canonical billing service.
-
-Synchronize:
-
-- Main Billing.
-- Current plan presentation.
-- Subscription lifecycle selectors.
-- Monthly usage selectors.
-- Extra usage selectors.
-- Contextual AI usage-limit recovery.
-- Shared plan indicators.
-- F18 active-subscription deletion notice.
-- Billing History.
-- Payment-result read model.
-- Invoice availability.
-
-Do not introduce independent balances inside Checkout or Success page components.
-
-Use existing TanStack Query cache-update conventions.
-
-Do not reload every project artifact after a payment event.
-
-## 52. Persistence
-
-Persist the relevant mock records through the existing local persistence architecture.
-
-Applicable records:
-
-- Checkout intents.
-- Immutable demonstration quotes.
-- Payment attempts.
-- Accepted mock payment statuses.
-- Fulfillment status.
-- Fulfillment application markers.
-- Transaction snapshots.
-- Invoice snapshots.
-- Non-sensitive payment-method metadata.
-
-Do not persist:
-
-- Real card credentials.
-- Merchant secrets.
-- Provider API keys.
-- Fake access tokens.
-- Temporary object URLs.
-- Arbitrary external redirect URLs.
-
-Restore existing valid pending and completed payments after ordinary reload.
-
-Do not reapply entitlement during state hydration.
-
-Do not reset transaction history when the account opens a new checkout.
-
-## 53. Account switching and deletion
-
-Every operation must remain associated with its original account identity.
-
-Reject or safely reconcile obsolete results after:
-
-- Account switching.
-- Logout.
-- Account deletion.
-- A newer conflicting payment operation.
-- Relevant route teardown.
-
-Do not let an old mock payment activate a newly opened account.
-
-Do not allow stale callbacks to recreate an account removed through F18.
-
-If the current prototype's account-deletion policy removes local account-owned billing records, apply only the actual documented scoped policy.
-
-Do not claim a real subscription was cancelled or a real financial record was erased.
-
-Production financial retention requirements remain outside F20.
-
-## 54. Frontend security boundary
-
-Zod validation, route guards, and ownership checks are necessary for coherent prototype behavior.
-
-They are not production authorization or payment verification.
-
-The future backend must independently establish:
-
-- Authenticated account ownership.
-- Authoritative pricing.
-- Payment session creation.
-- Trusted payment-provider verification.
-- Idempotent entitlement fulfillment.
-- Durable transaction persistence.
-- Financial auditability.
-
-Do not treat browser-controlled state as trustworthy production payment evidence.
-
-Do not expose dormant server secrets through frontend modules.
-
-## 55. Integration contract for future backend
-
-Keep the mock provider replaceable.
-
-The future backend integration may replace the following boundaries:
+Use:
 
 ```text
-Create checkout payment
-Check payment status
-Resolve trusted payment result
-Apply entitlement
-Retrieve billing history
-Retrieve invoice
-Update payment method
+48925 — Data Management Components
+50836 — Dark counterpart
+
+48927 — Numbered Pagination
+48934 — Cursor Pagination
+48942 — Bulk Selection Bar
+
+48949 — States
+48950 — Empty Database
+48953 — Filtered Empty State
+48956 — Request Failure
 ```
 
-Do not implement these production services now.
+Reuse the actual F21 shared components.
 
-Do not invent Midtrans webhook signatures, Snap tokens, payment channels, recurring-card mechanisms, or settlement rules.
+Do not rebuild independent pagination or selection components for F24.
 
-Do not imply that the exact future API protocol has already been approved.
+Complete missing shared behavior only where necessary.
+
+## 51. Numbered pagination
+
+Verify coherent existing usage in:
+
+- Users.
+- Subscriptions.
+- Transactions.
+
+Preserve actual totals, visible ranges, page sizes, and page boundaries.
+
+Do not introduce a competing numbered-pagination style.
+
+Do not use the platform user count for unrelated record collections.
+
+## 52. Cursor pagination
+
+Complete shared use in:
+
+- AI Operations.
+- Incident History.
+- Audit Logs.
+
+The same primitive must consume actual returned record counts and cursor availability.
+
+Do not fabricate total pages.
+
+Handle filter changes, invalid cursors, loading, and boundary conditions.
+
+Do not force numbered pagination on cursor-based datasets.
+
+## 53. Bulk selection
+
+Preserve the F22 current-page selection policy.
+
+Approved source:
+
+```text
+5 selected (current page)
+
+Bulk actions
+Clear
+```
+
+Do not broaden selection to hidden records or all platform data.
+
+Do not introduce bulk actions in AI Operations, System Health, or Audit Logs where the source does not establish them.
+
+Do not add bulk deletion.
+
+## 54. Empty, filtered-empty, loading, and failure states
+
+Source examples:
+
+```text
+Empty Database
+No users yet.
+
+Filtered Empty State
+No matching users. Clear filters
+
+Request Failure
+Couldn't load users. Try again
+```
+
+Adapt the resource-specific copy minimally.
+
+For example:
+
+- No operations yet.
+- No matching operations.
+- Couldn't load operations.
+- No incidents recorded.
+- No matching audit events.
+- Couldn't load audit logs.
+
+Distinguish:
+
+- Actual empty dataset.
+- No matching filtered records.
+- Initial loading.
+- Retrieval failure.
+- Background refresh.
+
+Clear filters and Try again must perform actual actions.
+
+Do not display fake zero counts after failed retrieval.
+
+Use existing source-aligned skeleton primitives for loading.
+
+The Data Management source names Loading but does not provide a complete dedicated skeleton composition.
+
+Do not create another global loading system.
+
+---
+
+# Part J — Administrative Feedback
+
+## 55. Feedback references
+
+Use:
+
+```text
+48959 — Administrative Feedback States
+50870 — Dark counterpart
+
+48962 — Action Completed
+48965 — Action Failed
+48968 — Partial Success
+48971 — Permission Denied
+```
+
+Reuse the feedback architecture established in F22 and F23.
+
+Complete missing behavior without introducing another toast provider.
+
+Approved examples:
+
+```text
+Account access restored
+
+The change was recorded in Audit Logs.
+```
+
+```text
+Couldn't update subscription
+
+No changes were made. Try again.
+```
+
+```text
+4 of 5 accounts updated
+
+Review the account that couldn't be updated.
+```
+
+```text
+Permission required
+
+Your account lacks permission for this action.
+```
+
+## 56. Successful actions
+
+Show success only after the corresponding local operation has actually committed.
+
+Use the Audit Logs supporting sentence only when an actual recoverable event exists.
+
+Do not report a successful retry when only a retry request was accepted.
+
+Do not report successful usage correction if the balance did not change as intended.
+
+Use temporary non-obstructive feedback.
+
+Do not introduce permanent success notifications that cover administrative controls.
+
+## 57. Failed actions
+
+Preserve previous valid committed state where the operation guarantees it.
+
+Preserve recoverable form and confirmation context.
+
+Use accurate action-specific feedback.
+
+Do not claim No changes were made after a partially committed operation.
+
+Do not hide persistence failures.
+
+Restore retry availability only where retry is actually valid.
+
+## 58. Partial success
+
+Reuse the existing F22 per-target bulk-action outcome policy.
+
+Display actual successful and unresolved counts.
+
+Allow review of unresolved records.
+
+Do not retry already successful records blindly.
+
+Do not represent partial success as complete success.
+
+Do not add unrelated bulk operations to F24 solely to demonstrate this feedback state.
+
+## 59. Permission denied
+
+Use actual administrative capability rejection.
+
+Do not mutate the target entity after denial.
+
+Do not treat permission denial as a network failure.
+
+Do not provide a retry path that bypasses the capability policy.
+
+Do not expose internal authorization implementation details unnecessarily.
+
+---
+
+# Part K — Sensitive Confirmation
+
+## 60. Mobile confirmation reference
+
+Use:
+
+```text
+49172 — Sensitive Confirmation / Mobile
+50885 — Dark counterpart
+
+49179 — Ban Dialog
+49180 — Ban account?
+49181 — Restriction Explanation
+49182 — Typed Confirmation
+49183 — Actions
+```
+
+Approved example:
+
+```text
+Ban account?
+
+Jamie Wilson will lose access to Specenter
+until the restriction is removed.
+
+Type BAN to confirm.
+
+Cancel                 Ban account
+```
+
+The source displays an already entered BAN value.
+
+A fresh confirmation must remain empty.
+
+Reuse the existing F22 sensitive-action confirmation component.
+
+Do not remove the required reason field or typed-confirmation policy merely because the representative Mobile artboard abbreviates the form.
+
+## 61. Shared confirmation behavior
+
+Ensure existing sensitive operations retain their applicable safeguards.
+
+Examples:
+
+- Ban account.
+- Revoke subscription.
+- Retry activation.
+- Plan archive.
+- Package archive.
+- Usage correction.
+- Applicable operation retry.
+
+Use the appropriate existing confirmation requirements for each action.
+
+Do not force every low-risk read or filter operation to use a destructive confirmation.
+
+Do not introduce intrusive confirmation for ordinary AI usage, navigation, or manual editing.
+
+Preserve:
+
+- Actual target identity.
+- Accurate impact description.
+- Required reason where applicable.
+- Required confirmation phrase where applicable.
+- Explicit final action.
+- Cancel.
+- Pending-operation protection.
+
+Do not prepopulate destructive confirmation phrases.
+
+Do not allow keyboard submission to bypass validation.
+
+---
+
+# Part L — Integration Across Administrative Features
+
+## 62. Overview integration
+
+Consume F21 Needs Attention contracts.
+
+### Failed generations
+
+Use actual operational records and the documented unresolved-attention policy.
+
+Keep historical failed-attempt counts distinct from unresolved issue counts.
+
+A successfully completed retry does not erase the original failed operation.
+
+It may resolve the original attention item according to the documented retry relationship.
+
+Do not count every historic resolved failure forever as a current unresolved problem.
+
+### CLI sync failures
+
+Use actual applicable unresolved synthetic synchronization records.
+
+Do not derive the count solely from the current CLI service-health label.
+
+### Other Overview metrics
+
+Do not change confirmed revenue because an AI operation was retried.
+
+Do not create a paid subscriber because usage was reviewed.
+
+Do not modify account access status when a service health snapshot is refreshed.
+
+Preserve existing F21 reporting definitions.
+
+## 63. F22 integration
+
+Ensure:
+
+- Operation-associated user links resolve the correct User Detail.
+- Review usage resolves the same canonical usage record.
+- Related operation references remain valid.
+- Usage correction preserves account identity and period constraints.
+- Account History receives actual administrative events.
+- Subscription details reflect applicable committed corrections.
+
+Do not create competing usage balances.
+
+Do not modify unrelated ordinary user accounts.
+
+## 64. F23 integration
+
+Audit Logs must consume actual F23 events for:
+
+- Payment verification.
+- Activation retry.
+- Plan configuration creation.
+- Plan changes.
+- Plan publication.
+- Plan archive.
+- Extra usage package management.
+
+Preserve immutable transaction amounts and original purchase snapshots.
+
+Do not reinterpret payment verification as a new financial transaction.
+
+Do not overwrite existing fulfillment markers.
+
+## 65. Persistence and stale-result protection
+
+Use the existing canonical synthetic persistence boundary.
+
+Associate applicable asynchronous operations with:
+
+- Current administrative identity.
+- Actual target identity.
+- Expected revision.
+- Operation identity.
+- Applicable usage period.
+- Current selected report scope.
+- Relevant retry or review context.
+
+Prevent:
+
+- Duplicate retry attempts.
+- Duplicate corrections.
+- Duplicate audit events.
+- Cross-account updates.
+- Stale status overwrites.
+- Older reporting-period results replacing newer results.
+- Obsolete callbacks after logout.
+- Mutations after applicable administrative permission is lost.
+
+Use coherent local commits and documented recoverable boundaries.
+
+Do not claim production atomicity or distributed exactly-once processing.
 
 ---
 
 # Part M — Responsive Design and Appearance
 
-## 56. Desktop Checkout
+## 66. Desktop
 
-Preserve:
+Preserve the approved 240px expanded sidebar, 52px topbar, compact content padding, and source-supported 1144px inner content layout.
 
-- Dedicated 52px topbar.
-- Centered 920px content area.
-- Payment Details on the left.
-- Order Summary on the right.
-- Compact purchase action.
-- Source-supported neutral surfaces.
+For AI Operations:
 
-Do not add a large Checkout hero.
+- Four metrics appear in one row at the reference Desktop width.
+- Preserve the actual search/filter toolbar.
+- Preserve all six table columns.
 
-Do not display a persistent Dashboard sidebar.
+For System Health:
 
-Do not introduce unrelated provider logos or payment-option grids.
+- Preserve six compact service rows.
+- Preserve background job summary.
+- Preserve incident history below the service information.
 
-## 57. Tablet adaptation
+For Audit Logs:
 
-The source does not provide a dedicated complete Tablet Checkout artboard.
+- Preserve compact toolbar and six-column table.
+- Preserve cursor pagination.
 
-Use the existing responsive design system.
+Do not introduce excessive whitespace or oversized dashboard cards.
 
-Preserve the two-region composition where sufficient width exists.
-
-Stack Payment Details and Order Summary when required.
-
-Do not compress the full 920px layout into a narrow fixed-width viewport.
-
-Document the selected responsive breakpoint policy.
-
-## 58. Mobile Checkout
+## 67. AI Operations Mobile
 
 Use:
 
 ```text
-47332 — Mobile Checkout
-65869 — Dark counterpart
-
-47333 — Topbar
-47337 — Mobile Settings Navigation
-47344 — Body
-47346 — Order Summary
-47351 — Primary Action
+49133 — AI Operations Mobile
+50604 — Dark counterpart
 ```
 
 Reference viewport: 390 × 844px.
 
-Source includes:
-
-- 52px topbar.
-- 79px Settings navigation region.
-- 358px Order Summary width.
-
-Approved representative composition:
+Approved representative rows:
 
 ```text
-Specenter                  Back
+OP-1042 — Generate PRD
+24s — Completed
 
-Settings
-Account        Plan & billing
-
-Checkout
-
-Order summary
-
-Pro — Monthly subscription
-
-Total due: Confirmed at payment
-
-Subscribe
+OP-1043 — Generate tasks
+60s — Failed
 ```
 
-The Mobile reference omits some Desktop payment details.
+Use compact stacked rows.
 
-Preserve access to:
+Preserve actual operation navigation.
 
-- Current billing identity.
-- Actual purchase type.
-- Actual configured demonstration amount.
-- Applicable tax information.
-- Hosted checkout simulation.
-- Correct submission action.
+The source Mobile frame omits some Desktop controls.
 
-Do not hide the difference between monthly subscription and one-time extra usage.
+Retain access to:
 
-Do not make Mobile checkout capable of submitting a different amount from Desktop.
+- Reporting period.
+- Operation metrics.
+- Search.
+- Type, status, and provider filters.
+- Sorting.
+- Cursor pagination.
+- Operation Detail.
+- Usage review.
+- Retry confirmation.
 
-## 59. Mobile Billing History
+Do not create a second Mobile operation dataset.
+
+## 68. System Health Mobile
 
 Use:
 
 ```text
-47353 — Mobile Billing History
-65890 — Dark counterpart
+49145 — System Health Mobile
+50809 — Dark counterpart
 ```
 
-Reference transaction rows: 358 × 69px.
-
-Approved example:
+Approved representative rows:
 
 ```text
-Nov 15, 2026 — Pro — Monthly
+Application API
+Operational
 
-Paid                     View invoice
+AI provider
+Degraded
+
+CLI synchronization
+Operational
 ```
 
-Use actual transaction data.
+Preserve all six service categories in the actual implementation.
 
-Preserve:
+Retain access to:
 
-- Description.
-- Date.
-- Actual available amount.
-- Payment status.
-- Applicable invoice action.
-- Pagination where needed.
+- Last checked.
+- Refresh status.
+- Background jobs.
+- Incident History.
+- Incident Detail.
+- Applicable cursor pagination.
 
-Do not squeeze the five-column Desktop table into unreadable Mobile text.
+Use natural vertical scrolling.
 
-Use stacked source-consistent transaction rows.
+Do not remove Database, Background workers, or Payment integration merely because the representative frame shows only three services.
 
-Do not hide pending, failed, or expired transactions.
+## 69. Audit Logs Mobile
 
-## 60. Responsive result and invoice pages
+Use:
 
-The source provides Desktop result and invoice compositions.
+```text
+49160 — Audit Logs Mobile
+50824 — Dark counterpart
+```
 
-Adapt them to narrower viewports using existing components.
+Approved representative rows:
 
-Preserve:
+```text
+Account banned — User #1042
+Alex Morgan — Success
 
-- Complete status information.
-- Relevant purchase details.
-- Check status.
-- Try again.
-- Back to billing.
-- View invoice.
-- Download invoice.
+Subscription extended — User #1028
+Alex Morgan — Success
+```
 
-Do not force a 460px status card or 680px invoice document into a 390px viewport.
+Use compact stacked event rows.
 
-Allow natural wrapping of billing names, email addresses, descriptions, and dates.
+Preserve actual action, target, actor, timestamp, result, and detail navigation.
 
-## 61. Light and Dark appearance
+Retain search, filtering, sorting, and cursor pagination through compact responsive controls.
 
-Reuse F02's existing appearance mechanism.
+Do not squeeze the full Desktop table into unreadable Mobile typography.
 
-Inspect all nine Dark counterparts.
+## 70. Tablet and responsive detail adaptation
 
-Apply actual source-supported treatment to:
+The F24 source does not contain dedicated complete Tablet layouts.
 
-- Checkout topbar.
-- Payment Details.
-- Hosted checkout selection.
-- Billing account information.
-- Order Summary.
-- Price dividers.
-- Payment Pending card.
-- Activation state.
-- Failure states.
-- Success card.
-- History table.
-- Pagination.
-- Invoice document.
-- Payment-method update simulation.
+Reuse the responsive navigation and table conventions from F21–F23.
 
-Do not introduce a separate payment-page theme store.
+Use fluid widths.
+
+Stack detail fields and header actions when required.
+
+Keep all required administrative actions accessible.
+
+Adapt dialogs to available viewport width.
+
+Ensure long identifiers, operation labels, error categories, and audit summaries wrap safely.
+
+Do not allow the entire document to overflow horizontally.
+
+## 71. Light and Dark
+
+Inspect all ten Dark counterparts.
+
+Reuse the global Appearance mechanism.
+
+Apply actual source-supported styling to:
+
+- Metric cards.
+- Operation filters and tables.
+- Operation Detail.
+- Sanitized failure information.
+- Usage review.
+- Retry confirmation.
+- Service health list.
+- Background job summary.
+- Incident History.
+- Audit Logs.
+- Audit Detail.
+- Shared pagination.
+- Bulk selection.
+- Loading and empty states.
+- Error feedback.
+- Sensitive confirmations.
 
 Appearance switching must preserve:
 
-- Current intent.
-- Quote.
-- Selected purchase.
-- Pending payment identity.
-- Payment status.
-- Activation state.
-- History page.
-- Current invoice.
+- Current route.
+- Selected reporting period.
+- Filters and sort.
+- Cursor navigation state.
+- Selected operation.
+- Selected incident.
+- Selected audit event.
+- Open confirmation.
+- Required reason input.
+- Pending asynchronous operation.
 
-Do not restart a payment attempt because appearance changed.
+Do not restart a retry or refresh merely because appearance changed.
 
 ---
 
-# Part N — Implementation Organization
+# Part N — Engineering and Visual Quality
 
-## 62. Suggested source structure
+## 72. Suggested source organization
 
-Adapt to actual existing repository conventions.
+Adapt to actual repository conventions.
 
 ```text
 src/
 ├── features/
-│   └── billing/
-│       ├── components/
-│       │   ├── Existing F19 billing components
-│       │   ├── checkout-page.tsx
-│       │   ├── checkout-payment-details.tsx
-│       │   ├── checkout-order-summary.tsx
-│       │   ├── payment-pending.tsx
-│       │   ├── payment-activation.tsx
-│       │   ├── payment-success.tsx
-│       │   ├── payment-recovery.tsx
-│       │   ├── payment-method-update.tsx
-│       │   ├── billing-history.tsx
-│       │   └── invoice-detail.tsx
-│       ├── domain/
-│       │   ├── Existing F19 billing contracts
-│       │   ├── checkout-quote.ts
-│       │   ├── payment-schema.ts
-│       │   ├── payment-transitions.ts
-│       │   ├── fulfillment.ts
-│       │   ├── transaction-selectors.ts
-│       │   └── invoice-snapshot.ts
-│       └── export/
-│           └── demo-invoice-document.ts
+│   └── admin/
+│       ├── access/
+│       │   └── Existing administrative access boundary
+│       ├── shared/
+│       │   ├── Existing data table
+│       │   ├── Existing numbered pagination
+│       │   ├── Existing cursor pagination
+│       │   ├── Existing bulk selection
+│       │   ├── admin-data-state.tsx
+│       │   ├── admin-action-feedback.tsx
+│       │   └── sensitive-action-dialog.tsx
+│       ├── ai-operations/
+│       │   ├── ai-operations-page.tsx
+│       │   ├── operation-metrics.tsx
+│       │   ├── operation-toolbar.tsx
+│       │   ├── operations-table.tsx
+│       │   ├── operation-detail.tsx
+│       │   ├── review-operation-usage.tsx
+│       │   ├── retry-operation-dialog.tsx
+│       │   └── operation-retry-policy.ts
+│       ├── system-health/
+│       │   ├── system-health-page.tsx
+│       │   ├── service-health-list.tsx
+│       │   ├── background-job-summary.tsx
+│       │   ├── incident-history.tsx
+│       │   └── incident-detail.tsx
+│       ├── audit-logs/
+│       │   ├── audit-logs-page.tsx
+│       │   ├── audit-toolbar.tsx
+│       │   ├── audit-table.tsx
+│       │   └── audit-detail.tsx
+│       └── domain/
+│           ├── Existing administrative event contracts
+│           ├── operation-selectors.ts
+│           ├── health-selectors.ts
+│           └── audit-selectors.ts
 │
 ├── services/
 │   └── mock/
-│       ├── Existing canonical billing service
-│       └── mock-payment-provider.ts
-│
-├── lib/
-│   └── Existing browser download utilities
+│       └── Existing administrative repository
 │
 └── routes/
-    └── Existing billing route hierarchy
+    └── Existing Admin route hierarchy
 ```
 
 These filenames are illustrative.
 
 Do not create unnecessary empty directories.
 
-Do not separate the entire payment domain from F19 merely to duplicate billing logic.
+Do not recreate F22 usage correction under another filename.
 
-Keep quote calculation, payment validation, fulfillment, invoice generation, and transaction selection independent from visual components.
+Do not create another independent audit persistence store.
 
-## 63. Performance
+Keep operation aggregation, retry validation, health snapshots, and event filtering independent from visual components.
 
-Do not eagerly load:
+## 73. Performance
+
+Operational pages must remain lightweight.
+
+Do not eagerly import:
 
 - AI provider SDKs.
-- Midtrans server SDKs.
+- Payment SDKs.
 - PostgreSQL drivers.
+- pg-boss workers.
+- CLI execution libraries.
 - Tiptap.
 - React Flow.
 - ELK.
 - Dagre.
-- ZIP compression utilities unrelated to invoice download.
+- ZIP compression libraries.
 
-Keep checkout routes lightweight.
+Use existing route-level code splitting.
 
-Do not poll indefinitely.
+Use narrow query keys and targeted invalidation.
 
-Do not regenerate invoices on every render.
+Do not deserialize all private project contents to calculate operation metrics.
 
-Do not store duplicate large invoice documents in several state containers.
+Do not recreate large synthetic datasets on every render.
 
-Release temporary object URLs after applicable download operations.
+Do not start persistent polling or real background jobs.
 
-Avoid unnecessary application-wide query invalidation.
+Use existing deterministic mock services.
 
-## 64. Accessibility
+## 74. Accessibility
 
 Implement:
 
-- Semantic order-summary structure.
-- Accessible purchase button.
-- Meaningful pending-operation announcements.
-- Keyboard-accessible status checking.
-- Accessible disabled states.
-- Clear actual payment and activation statuses.
-- Appropriate recovery-action focus management.
-- Accessible Billing History table.
-- Keyboard-operable pagination.
-- Accessible invoice navigation and download.
-- Visible focus states.
+- Accessible reporting-period selection.
+- Associated search labels.
+- Semantic filters.
+- Semantic metric information.
+- Semantic tables.
+- Readable operation and health statuses.
+- Accessible cursor controls.
+- Keyboard-accessible detail navigation.
+- Accessible Retry operation and Review usage actions.
+- Meaningful loading announcements.
+- Dialog focus trapping and restoration.
+- Associated reason and confirmation fields.
+- Visible focus indicators.
 - Reduced-motion support.
 
-Do not rely exclusively on green or red colors to communicate payment results.
+Do not communicate operational status exclusively through color.
 
-Do not use decorative status dots.
+Do not introduce unlabeled icon-only sensitive actions.
 
-## 65. Anti-slop requirements
+## 75. Anti-slop requirements
 
 Do not introduce:
 
-- Generic payment marketing banners.
-- Fake payment-provider branding.
-- Fake secure-payment certifications.
-- Fictional card-entry forms.
-- Fake payment QR codes.
-- Fake account numbers.
-- Fake transaction credentials.
-- Decorative payment animations.
-- Confetti on successful payment.
-- Fake progress percentages.
-- Artificial urgency countdowns.
-- Invented tax or legal information.
-- Unapproved discounts.
-- Wallet analytics.
-- Automatic top-up controls.
-- Pay-as-you-go.
+- Generic AI analytics dashboard.
+- Provider leaderboards.
+- Fake AI benchmarks.
+- Fake token accounting.
+- Invented provider costs.
+- Unapproved usage charts.
+- Fake server telemetry.
+- Live terminal interfaces.
+- CPU and memory gauges.
+- Fake infrastructure logs.
+- Decorative system diagrams inside management pages.
+- Automatic retry loops.
+- Unapproved model configuration.
+- Arbitrary endpoint monitoring.
+- Worker restart controls.
+- Database management controls.
+- Raw credential displays.
+- Fake real-time incident notifications.
+- Editable audit history.
 - Decorative status dots.
 - Three-dot action menus.
-- Three-dot loading animations.
-- Oversized rounded cards.
-- Unapproved payment-management pages.
+- Animated three-dot loaders.
+- Oversized cards.
+- Random gradients.
+- Duplicate topbars.
+- Unapproved sidebar destinations.
 
-Preserve the approved restrained Specenter checkout composition.
+Preserve the restrained Specenter administrative identity.
 
 Do not redesign the product.
 
@@ -2249,67 +2579,71 @@ Do not redesign the product.
 
 # Part O — Required Implementation Sequence
 
-## 66. Execution order
+## 76. Execution order
 
-Complete F20 in the following sequence.
+Complete F24 in the following sequence.
 
-### Step 1 — Inspect source and F19 contracts
+### Step 1 — Source and prerequisite inspection
 
-Resolve all eighteen F20 source frames.
+Inspect all twenty F24 frames and relevant F21–F23 contracts.
 
-Inspect the actual billing model, demo catalog, intent schema, persistence, and transaction read model.
+Resolve actual operation, usage, event, and fixture-time representations.
 
-### Step 2 — Quote and payment domain
+### Step 2 — Operational domain integration
 
-Implement validated immutable demonstration quotes, payment identity, payment states, and fulfillment state.
+Extend the canonical synthetic administrative repository.
 
-### Step 3 — Checkout UI
+Establish coherent operation identities, retry relationships, service health snapshots, incidents, and audit projections.
 
-Implement subscription and extra usage Order Review, including actual selected purchase context.
+### Step 3 — AI Operations List
 
-### Step 4 — Mock hosted-payment provider
+Implement reporting periods, operation metrics, search, filters, sorting, and cursor pagination.
 
-Implement deterministic creation and status-check outcomes.
+Replace the temporary F21 AI Operations route.
 
-Do not integrate real financial services.
+### Step 4 — Operation Detail
 
-### Step 5 — Payment lifecycle
+Implement actual selected-operation information, sanitized failure details, and associated-account navigation.
 
-Implement Pending, Confirmed, Pending Activation, Failed, and Expired states.
+### Step 5 — Review usage
 
-Connect actual recovery actions.
+Connect the existing F22 correction workflow and usage-review outcomes.
 
-### Step 6 — Entitlement fulfillment
+Preserve usage-period and revision validation.
 
-Implement account-scoped subscription and extra usage activation.
+### Step 6 — Retry operation
 
-Prevent duplicate grants.
+Implement explicit confirmation, deterministic simulated retry attempts, original-history preservation, and duplicate protection.
 
-Preserve existing balances and unrelated state.
+Do not execute external AI or CLI operations.
 
-### Step 7 — Success presentation
+### Step 7 — System Health
 
-Implement subscription success and minimal Extra Usage success adaptation.
+Implement six service categories, manual mock refresh, Last checked, and background job summary.
 
-Connect updated Billing and invoice navigation.
+Replace the temporary F21 System Health route.
 
-### Step 8 — Payment Method update
+### Step 8 — Incident History
 
-Implement the small mock-only update experience.
+Implement canonical incident records, cursor pagination, minimal read-only detail, and CLI issue navigation.
 
-Preserve previous metadata on failure.
+### Step 9 — Audit Logs
 
-### Step 9 — Billing History
+Connect actual F22/F23 administrative events and F24 operational events.
 
-Complete the canonical history table, pagination, payment recovery, and Mobile rows.
+Implement search, filters, sorting, cursor pagination, and read-only detail.
 
-### Step 10 — Invoice
+Replace the temporary F21 Audit Logs route.
 
-Implement immutable invoice snapshots, availability, details, and actual local document download.
+### Step 10 — Shared administrative feedback
 
-### Step 11 — Recovery, responsive and appearance variants
+Complete applicable loading, empty, filtered-empty, error, partial-success, permission-denied, and sensitive-confirmation states.
 
-Complete applicable loading, error, stale-result, Desktop, Tablet, Mobile, Light, and Dark behavior.
+Reuse existing shared components.
+
+### Step 11 — Responsive and appearance variants
+
+Complete Desktop, Tablet, Mobile, Light, and Dark behavior.
 
 ### Step 12 — Verification and handoff
 
@@ -2317,17 +2651,17 @@ Run existing quality checks.
 
 Add meaningful deterministic tests.
 
-Document actual source coverage and future backend boundaries.
+Document source coverage, runtime adaptations, actual limitations, and F25 integration requirements.
 
-Do not start F21 automatically.
+Do not start F25 automatically.
 
 ---
 
 # Part P — Verification
 
-## 67. Required quality checks
+## 77. Required quality checks
 
-Run:
+Run the existing repository commands:
 
 ```bash
 pnpm typecheck
@@ -2337,375 +2671,416 @@ pnpm test
 pnpm build
 ```
 
-Use pnpm check where appropriate.
+Use `pnpm check` where appropriate.
 
-Fix actual failures introduced by F20.
+Fix genuine failures introduced by F24.
 
 Do not weaken compiler settings, validation, formatting rules, lint rules, or existing tests.
 
-Do not introduce another testing framework unnecessarily.
+Do not install another testing framework unnecessarily.
 
-## 68. Checkout and quote tests
-
-Verify:
-
-- Checkout resolves the actual F19 intent.
-- Account ownership is enforced.
-- Subscription and extra usage purposes remain distinct.
-- Actual package identity survives navigation.
-- Amounts use coherent integer minor units.
-- Currency remains consistent.
-- Order Summary matches the immutable quote.
-- Unknown price configuration does not become an invented charge.
-- Direct route inputs cannot activate payment success.
-- Opening Checkout does not submit a payment.
-- Repeated submission cannot create duplicate unintended attempts.
-- Ineligible extra usage purchases are rejected.
-- No actual payment-provider request occurs.
-
-## 69. Payment lifecycle tests
+## 78. AI Operations tests
 
 Verify:
 
-- Valid checkout creates an actual pending mock payment.
-- Pending payment does not grant entitlement.
-- Check payment status targets the correct attempt.
-- Repeated pending results remain pending.
-- Confirmation does not imply fulfillment already succeeded.
-- Failed payment preserves current billing state.
-- Expired payment preserves current billing state.
-- Retry uses a valid new attempt.
-- Failed attempts remain historically identifiable.
-- Leaving a pending payment page does not mark it failed.
-- Reload restores the existing valid payment.
-- Out-of-order pending results cannot overwrite confirmation.
-- Status retrieval failure preserves the last valid known status.
+- Operations List uses canonical synthetic records.
+- Reporting periods use deterministic boundaries.
+- Metrics use the actual documented population.
+- Metrics are not derived solely from the visible table page.
+- Completed and Failed counts follow actual statuses.
+- Average duration handles valid and unavailable durations correctly.
+- Search matches actual operation identities.
+- Type, status, and provider filters combine correctly.
+- Sorting is deterministic.
+- Cursor pagination uses actual record counts.
+- Filter changes reset or reconcile cursor state.
+- Operation Detail resolves the actual selected operation.
+- Missing IDs do not fall back to another record.
+- Associated-account navigation resolves the correct user.
+- Sanitized errors contain no prohibited credential or private artifact content.
+- Ordinary user routes cannot perform administrative operations.
 
-## 70. Fulfillment tests
-
-Verify:
-
-- Subscription activation requires accepted simulated payment confirmation.
-- Initial subscription uses the actual configured demonstration entitlement.
-- Subscription renewal uses the applicable validated period.
-- Upgrade respects the documented prototype allowance policy.
-- Extra usage activation adds the actual purchased quantity.
-- Extra usage purchase does not change the plan.
-- Extra usage purchase does not reset monthly usage.
-- Duplicate confirmation cannot grant usage twice.
-- Reopening Success does not reapply entitlement.
-- Reload does not reapply entitlement.
-- Failed fulfillment preserves confirmed payment records.
-- Fulfillment retry does not create another payment.
-- Incompatible newer subscription changes are not silently overwritten.
-- Newer unrelated usage consumption is preserved.
-- Cross-account fulfillment is rejected.
-- Obsolete callbacks cannot recreate deleted accounts.
-
-Use isolated fixtures.
-
-Do not use real financial accounts or credentials.
-
-## 71. History and invoice tests
+## 79. Usage review and retry tests
 
 Verify:
 
-- History derives from the canonical transaction model.
-- Each payment attempt has a stable historical identity.
-- Confirmed payment status and fulfillment status remain distinct.
-- Historical amounts do not change with the current catalog.
-- Historical billed-to information does not change with a later profile edit.
-- Pending, failed, and expired payments do not receive fabricated invoices.
-- Invoice ownership is enforced.
-- Invoice Detail reads the actual immutable snapshot.
-- Downloaded invoice content matches the actual invoice.
-- Demo invoice contains the required non-production identification.
-- Filename and MIME type match the actual document format.
-- Untrusted document text is safely escaped.
-- No payment credentials appear in downloaded files.
-- Pagination ranges derive from the real record count.
-- Empty history is distinguished from history-loading failure.
+- Review usage resolves the actual associated account and usage record.
+- Related operation ownership is validated.
+- Old operation references cannot silently modify a new usage period.
+- Review does not automatically change usage.
+- Existing F22 correction validation is reused.
+- Completed accounting review preserves original execution status.
+- Retry requires the applicable confirmation.
+- Invalid or unsupported retries are rejected.
+- Retry creates a distinct attempt identity.
+- Original failed operation history remains preserved.
+- Duplicate active retries are prevented.
+- Retry outcomes are deterministic.
+- Accepted retry and completed retry remain distinct.
+- Failed retry preserves original data.
+- Retry does not overwrite newer user artifact revisions.
+- Retry does not automatically invent usage charges.
+- Retry does not create payment records.
+- No actual AI provider or CLI process is invoked.
 
-## 72. Integration tests
+## 80. System Health and incident tests
 
 Verify:
 
-- Successful fulfillment updates the F19 canonical billing read model.
-- Subscription state updates the F18 subscription notice.
-- Updated extra usage is available to the existing F19 usage selector.
-- Manual project editing remains available.
-- Existing project content remains unchanged.
-- Returning to a workspace does not automatically retry an old AI request.
-- Shared plan metadata remains consistent.
-- Payment Method update changes only intended mock metadata.
-- Failed payment-method update preserves the previous method.
-- Theme switching does not create another payment attempt.
-- Billing operations do not consume AI usage.
+- Exactly six approved service categories are represented.
+- Health statuses derive from actual synthetic snapshots.
+- Refresh status invokes the actual mock retrieval.
+- Last checked changes only after successful retrieval.
+- Refresh failure preserves the last valid snapshot.
+- Unknown service status is not falsely displayed as Operational.
+- Older refresh results cannot overwrite newer snapshots.
+- Background job counts derive from actual documented fixture data.
+- Job status is not confused with service status.
+- Incident History uses actual stable records.
+- Incident Detail resolves the selected incident.
+- CLI synchronization drill-down resolves applicable issue context.
+- No artificial incident is created to satisfy a filter.
+- Cursor pagination handles actual result boundaries.
+- No real infrastructure health checks occur.
 
-Do not write superficial tests that merely assert visible text.
+## 81. Audit Logs tests
 
-## 73. Source coverage verification
+Verify:
 
-Account for all eighteen primary F20 frames.
+- Audit Logs consumes the existing canonical event contract.
+- Successful F22 administrative mutations appear through actual events.
+- Successful F23 administrative mutations appear through actual events.
+- Applicable F24 retry and usage-review events appear.
+- Failed actions do not fabricate completed state changes.
+- Historical before/after summaries remain immutable.
+- Account History and Audit Logs share event identities.
+- Search and filters use actual action and target data.
+- Administrator filters use actual actor identities.
+- Date filtering uses deterministic boundaries.
+- Cursor pagination uses actual returned records.
+- Audit Detail resolves the correct event.
+- Missing historical fields remain unavailable rather than invented.
+- Historical events survive unavailable target records.
+- Duplicate event appends are prevented.
+- Audit Logs contains no ordinary edit or delete action.
+- Sensitive raw data is not exposed through audit projections.
+- No production audit-integrity guarantee is claimed.
 
-Confirm coverage of:
+## 82. Shared component and integration tests
 
-- Subscription Checkout.
-- Extra Usage Checkout.
-- Hosted checkout presentation.
-- Billing account identity.
-- Order Summary.
-- Payment Pending.
-- Check payment status.
-- Payment Successful.
-- Pending Activation.
-- Payment Failed.
-- Payment Expired.
-- Retry.
-- Invoice Detail.
-- Download invoice.
-- Billing History.
-- Pagination.
-- Empty History.
-- Invoice Unavailable.
-- Payment Method Update recovery integration.
-- Mobile Checkout.
-- Mobile Billing History.
-- All applicable Dark counterparts.
+Verify:
 
-Together with F19, account for the complete forty-eight-frame Plan & Billing page.
+- Numbered pagination remains correct in Users, Subscriptions, and Transactions.
+- Cursor pagination remains correct in operational lists.
+- Current-page bulk selection excludes hidden records.
+- Empty and filtered-empty states remain distinct.
+- Retrieval failure is not represented as empty data.
+- Retry invokes the intended mock operation.
+- Partial-success counts reflect actual per-target outcomes.
+- Permission-denied outcomes do not mutate records.
+- Fresh typed confirmations are empty.
+- Sensitive confirmation validation cannot be bypassed.
+- Overview Failed Generations drill-down works.
+- Overview CLI Sync Failures drill-down works.
+- Resolved retry relationships affect attention counts according to the documented policy.
+- Historical operation failures remain preserved.
+- Existing subscription and transaction history remains coherent.
+- Theme switching preserves applicable state.
+- No obsolete administrative callback mutates another account.
 
-Document any relevant source inconsistencies or inferred runtime adaptations.
+Use isolated deterministic fixtures.
 
-Do not claim source coverage for inert placeholder actions.
+Do not write superficial tests that merely assert the presence of button labels.
 
-## 74. Browser QA boundary
+## 83. Source coverage
+
+Account for all twenty F24 top-level frames.
+
+Verify coverage of:
+
+- AI Operations List.
+- Operation metrics.
+- Reporting period.
+- Operation search.
+- Type, status, and provider filters.
+- Sorting.
+- Cursor pagination.
+- Operation Detail.
+- Sanitized failure investigation.
+- Review usage.
+- Retry operation.
+- System Health.
+- Six service categories.
+- Last checked.
+- Refresh status.
+- Background jobs.
+- Incident History.
+- Incident Detail adaptation.
+- Audit Logs.
+- Audit search and filters.
+- Audit Detail adaptation.
+- Shared numbered pagination.
+- Shared cursor pagination.
+- Current-page bulk selection.
+- Empty states.
+- Loading states.
+- Request failure.
+- Action completed.
+- Action failed.
+- Partial success.
+- Permission denied.
+- Sensitive Confirmation Mobile.
+- AI Operations Mobile.
+- System Health Mobile.
+- Audit Logs Mobile.
+- Applicable Light and Dark counterparts.
+
+Distinguish source-defined behavior from minimal inferred runtime adaptations.
+
+Across F21–F24, account for the complete seventy-frame Admin Application product-source inventory.
+
+Do not mark unimplemented interactions as complete merely because the corresponding route exists.
+
+## 84. Browser QA boundary
 
 Comprehensive browser QA remains assigned to F26.
 
-Do not start a comprehensive browser QA campaign during F20.
+Do not start a full browser QA campaign during F24.
 
-Use the existing automated test infrastructure for domain behavior, state transitions, calculations, persistence, document generation, and supported component integration.
+Use existing automated infrastructure for domain behavior, validation, persistence, state transitions, data calculations, and supported component integration.
 
 Record browser-dependent cases for F26:
 
-- Checkout navigation.
-- Repeated purchase-button interaction.
-- Pending payment recovery after refresh.
-- Status checking.
-- Activation recovery.
-- Back to billing.
-- Actual visible allowance synchronization.
-- Payment Method Update dialog.
-- History pagination.
-- Invoice navigation.
-- Actual invoice file download.
-- Mobile Checkout.
-- Mobile History.
-- Responsive invoice wrapping.
-- Light and Dark appearance switching.
-- Keyboard accessibility.
+- Overview operational drill-downs.
+- AI Operations reporting-period selection.
+- Operation filtering and pagination.
+- Operation Detail navigation.
+- Review usage flow.
+- Retry operation confirmation.
+- Retry feedback.
+- System Health refresh.
+- Last checked rendering.
+- Incident detail interaction.
+- CLI issue navigation.
+- Audit filters.
+- Audit detail.
+- Cross-page event synchronization.
+- Mobile operational lists.
+- Mobile sensitive confirmations.
+- Responsive table behavior.
+- Light and Dark appearance.
+- Keyboard and dialog accessibility.
 
-Do not claim browser download verification if only document-generation tests were performed.
+Do not claim pixel-perfect parity solely from source inspection or successful compilation.
 
-Do not claim pixel-perfect visual parity based solely on successful compilation.
+Do not claim actual browser testing that was not performed.
 
 ---
 
 # Part Q — Strict Scope Exclusions
 
-## 75. Do not implement
+## 85. Do not implement
 
-- Real financial transactions.
-- Actual Midtrans requests.
-- Midtrans Snap payment sessions.
-- Real payment redirect URLs.
-- Real merchant credentials.
-- Real payment-method collection.
-- Card authentication.
-- Bank transfers.
-- E-wallet payment flows.
-- Real payment QR codes.
-- Webhook endpoints.
-- Production payment verification.
-- Production subscription billing.
-- Automatic renewal charges.
-- Production accounting ledgers.
-- Tax calculation.
-- Proration.
-- Refund processing.
-- Chargebacks.
-- Final commercial pricing.
-- Real entitlement enforcement.
+- Real AI-provider execution.
+- Real 9Router integration.
+- Real AI retry infrastructure.
+- Production AI metering.
+- Actual AI cost accounting.
+- Production administrator authorization.
+- Actual administrative user-data access.
+- Real VPS monitoring.
+- Real database monitoring.
+- Real worker monitoring.
+- Real payment-provider health checks.
+- Real CLI synchronization monitoring.
+- Real background-job execution.
+- Production incident management.
+- Infrastructure restart or remediation controls.
+- Arbitrary endpoint probing.
+- Real audit-log collection.
+- Production audit storage.
+- Production tamper-resistant logging.
+- Audit retention or compliance infrastructure.
 - Production database migrations.
-- Production durable jobs.
+- Durable background workers.
 - Production deployment.
 
 Do not:
 
 - Reinitialize Specenter.
-- Replace the existing billing model.
-- Rebuild the Settings Shell.
-- Recreate the F05 commercial catalog.
-- Create another canonical account store.
-- Create conflicting transaction datasets.
-- Finalize unresolved commercial policies.
+- Rebuild F21 Admin Shell.
+- Duplicate F22 usage correction.
+- Duplicate F23 reconciliation or catalog management.
+- Introduce another canonical administrative repository.
+- Add a new Data Management sidebar destination.
+- Expose private actual user data.
 - Modify original FigCraft archives.
-- Require Docker, PostgreSQL, Midtrans credentials, or external services.
-- Start F21 automatically.
+- Require Docker, PostgreSQL, external API keys, or production services.
+- Start F25 automatically.
 
 ---
 
-# Part R — Acceptance Criteria and F21 Handoff
+# Part R — Acceptance Criteria and Handoff
 
-## 76. Acceptance criteria
+## 86. Acceptance criteria
 
-F20 is complete when the applicable requirements are satisfied.
+F24 is complete when the following applicable conditions are satisfied.
 
-### Checkout
+### AI Operations
 
-- Subscription checkout works.
-- Upgrade and renewal use the existing validated intent model.
-- Extra usage checkout works.
-- Order Summary derives from the actual demonstration quote.
-- Hosted checkout remains clearly simulated.
-- No real payment credentials are collected.
+- Actual Operations List exists.
+- Reporting periods work.
+- Metrics use coherent synthetic data.
+- Search, filters, sorting, and cursor pagination work.
+- Operation Detail works.
+- Failure categories are sanitized.
+- Associated-user navigation works.
+- Review usage reuses F22.
+- Retry creates a distinct valid mock attempt.
+- Original operation history remains preserved.
+- Duplicate retries are controlled.
+- Existing user artifacts are not overwritten.
 
-### Payment lifecycle
+### System Health
 
-- Pending state works.
-- Status checking works.
-- Confirmation and activation remain separate.
-- Failed and expired recovery works.
-- Payment retry preserves relevant selection.
-- Reload restores existing valid attempts.
-- Duplicate attempts and duplicate fulfillment are controlled.
+- All six approved service categories exist.
+- Actual synthetic health status is displayed.
+- Refresh status works.
+- Last checked reflects the actual accepted snapshot.
+- Recovery preserves valid previous information.
+- Background job summary uses coherent data.
+- Incident History works.
+- Incident Detail works.
+- CLI synchronization issue navigation works.
+- No real infrastructure is contacted.
 
-### Entitlements
+### Audit Logs
 
-- Valid subscription activation updates canonical billing state.
-- Valid extra usage activation updates only applicable extra usage.
-- Existing unrelated balances and progress are preserved.
-- Duplicate confirmation does not duplicate entitlements.
-- Failed activation retains a recoverable confirmed payment.
+- Canonical administrative events are consumed.
+- Search and filters work.
+- Cursor pagination works.
+- Audit Detail works.
+- Actual historical changes are preserved.
+- Account History shares event identities.
+- Successful mutations and failed outcomes remain distinguishable.
+- No fictional successful action is recorded.
+- Ordinary audit editing and deletion are unavailable.
 
-### Billing History and invoices
+### Shared administrative components
 
-- Canonical transaction history works.
-- Pagination works.
-- Historical amounts remain immutable.
-- Payment status remains distinct from activation.
-- Invoice availability is correct.
-- Invoice Detail works.
-- Download invoice produces an actual correctly identified prototype document.
+- Numbered pagination remains coherent.
+- Cursor pagination is reusable.
+- Current-page bulk selection remains coherent.
+- Empty, loading, and failure states work.
+- Partial-success feedback is accurate.
+- Permission-denied behavior preserves data.
+- Sensitive confirmations remain functional on Mobile.
 
-### Integration
+### Engineering and design
 
-- F19 Billing is synchronized.
-- F18 subscription-read integration remains consistent.
-- Existing AI usage selectors consume actual updated mock balances.
-- Existing project workspaces remain intact.
-- No real financial transaction is performed.
-
-### Design and engineering
-
+- Existing F21–F23 architecture is reused.
+- All twenty F24 source frames are accounted for.
 - Desktop, Tablet, Mobile, Light, and Dark are implemented.
-- Relevant source recovery states work.
+- Existing user functionality remains intact.
 - Original FigCraft archives remain unchanged.
-- Existing stack is preserved.
-- Relevant automated checks pass.
+- Relevant automated quality checks pass.
+- No production backend is required.
 
 Only mark acceptance criteria verified when corresponding evidence exists.
 
-## 77. Completion report
+## 87. Completion report
 
 Create:
 
 ```text
-docs/frontend/F20-handoff.md
+docs/frontend/F24-handoff.md
 ```
 
 Record concisely:
 
-- Actual Checkout routes.
-- Payment-result routes.
-- Billing History routes.
-- Invoice routes.
+- Actual operational routes.
 - Exact FigCraft references.
-- F19 intent integration.
-- Demonstration quote model.
-- Unresolved commercial values.
-- Money representation.
-- Mock hosted-payment provider.
-- Payment state transitions.
-- Fulfillment state transitions.
-- Payment and activation distinction.
-- Subscription activation policy.
-- Upgrade allowance prototype policy.
-- Extra usage activation.
-- Duplicate-payment protection.
-- Duplicate-fulfillment protection.
-- Concurrent billing-change handling.
-- Late-result reconciliation policy.
-- Local persistence and recovery limitations.
-- Payment Method update simulation.
-- Canonical transaction model.
-- History ordering and pagination.
-- Invoice snapshot model.
-- Invoice availability.
-- Actual downloadable invoice format.
-- Download verification results.
-- F18 and F19 synchronization.
-- Account isolation.
+- Reused Admin Shell and access boundary.
+- Canonical operational data contracts.
+- Synthetic fixture strategy.
+- Reporting-period and fixture-clock policy.
+- Operation metric definitions.
+- Average-duration calculation.
+- Search and filter semantics.
+- Cursor pagination behavior.
+- Operation Detail fields.
+- Sanitized failure categories.
+- Related account navigation.
+- F22 usage-review integration.
+- Usage-period validation.
+- Retry eligibility.
+- Retry confirmation.
+- Retry-attempt relationships.
+- Artifact-integrity safeguards.
+- Retry accounting limitations.
+- Duplicate-operation protection.
+- Six service categories.
+- Health snapshot representation.
+- Refresh and Last checked policy.
+- Background job count semantics.
+- Incident representation.
+- Incident Detail runtime adaptation.
+- CLI issue navigation.
+- Canonical Audit Logs event contract.
+- F22 and F23 event integration.
+- Audit search and filter behavior.
+- Audit Detail runtime adaptation.
+- Historical snapshot policy.
+- Account History integration.
+- Sanitized event-data rules.
+- Shared administrative feedback.
+- Sensitive confirmation behavior.
 - Responsive adaptations.
-- Actual quality-check results.
-- Genuine blockers and limitations.
+- Source inconsistencies and runtime resolutions.
+- Actual automated quality-check results.
+- Genuine limitations and blockers.
 - Browser-dependent cases assigned to F26.
-- Future backend and payment-provider integration boundaries.
 
 Clearly distinguish:
 
 - Verified frontend functionality.
-- Simulated payment functionality.
-- Simulated entitlement activation.
-- Actual local document generation.
-- Implemented but browser-unverified behavior.
-- Unresolved commercial rules.
+- Synthetic operational records.
+- Simulated retries.
+- Simulated health information.
+- Simulated administrative action events.
+- Actual local persistence behavior.
+- Implemented but browser-unverified functionality.
 - Intentionally deferred production functionality.
 
-Do not duplicate this entire prompt in documentation.
+Do not duplicate this entire prompt in the handoff.
 
-Do not manufacture another hardening phase for functionality assigned to F25, F26, or future backend implementation.
+Do not manufacture another feature implementation phase for minor integration issues.
 
-## 78. F21 Admin Application handoff
+## 88. F25 integration handoff
 
-The next phase introduces the separate Admin Application using:
+The next task is:
 
-```text
-design/figcraft/admin.figcraft
+F25 — Complete Frontend Integration, Route & Navigation Consistency, Cross-Feature Data Synchronization, Mock Service Cohesion, Design-System Consolidation & Implementation Readiness.
 
-00 · Design System
-01 · Admin Overview
-```
+Provide a concise inventory of:
 
-Prepare the existing account and billing read-model contracts so future Admin prototype fixtures can refer to consistent:
+- Remaining temporary routes, if any.
+- Cross-feature navigation contracts.
+- Relevant shared domain dependencies.
+- Known source deviations.
+- Inconsistent or duplicated shared components.
+- Unresolved synthetic fixture relationships.
+- Persistence limitations.
+- Deferred backend operations.
+- Existing tests.
+- Browser-dependent verification cases.
 
-- Account identities.
-- Plan identities.
-- Subscription lifecycle states.
-- Payment states.
-- Transaction amounts.
-- Extra usage purchases.
-- Fulfillment states.
+F25 must not need to recreate operational features that belong to F24.
 
-Do not grant administrative access through ordinary user-controlled profile fields.
+Do not perform a comprehensive final integration or browser QA campaign during this task.
 
-Do not implement admin routes or admin management functionality during F20.
+Stop after completing F24.
 
-Do not expose all account billing data to ordinary authenticated user routes.
+Implement Specenter's approved operational administration experience with coherent synthetic AI operation records, safe retry simulation, existing usage correction integration, truthful service-health presentation, functional incident history, canonical administrative events, and reusable feedback components.
 
-Stop after completing F20.
-
-The next task is F21 — Admin Application Shell, Admin Authentication Prototype, Admin Overview & Shared Administrative Components.
-
-Implement the complete approved Specenter checkout and billing-history frontend with transparent payment simulation, separate payment and activation lifecycles, safe mock fulfillment, coherent historical records, actual local invoice downloads, and reliable integration with F19. Do not introduce actual financial transactions or production payment infrastructure.
+Preserve the frontend-only boundary and complete the final Admin Application feature scope without introducing real operational infrastructure.

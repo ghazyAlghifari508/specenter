@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useEffect } from 'react'
+import { AccountRestrictionGate } from '@/features/admin/restriction/account-restriction-gate'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
 
@@ -14,6 +15,7 @@ function UserProtectedLayoutRoute() {
   const locationHref = useRouterState({ select: (state) => state.location.href })
 
   const status = useMockSessionStore((state) => state.status)
+  const user = useMockSessionStore((state) => state.user)
   const onboardingStatus = useMockSessionStore((state) => state.onboardingStatus)
   const safeRedirect = sanitizeInternalRedirect(locationHref) ?? '/app'
 
@@ -56,5 +58,9 @@ function UserProtectedLayoutRoute() {
     return null
   }
 
-  return <Outlet />
+  return (
+    <AccountRestrictionGate accountId={user?.id ?? null}>
+      <Outlet />
+    </AccountRestrictionGate>
+  )
 }
