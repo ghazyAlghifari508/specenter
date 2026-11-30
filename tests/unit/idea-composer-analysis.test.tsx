@@ -114,7 +114,7 @@ function createComposerTestRouter({
 
   const billingRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/billing',
+    path: '/settings/billing',
     component: () => <div data-testid="billing-target">Billing plans</div>,
   })
 
@@ -416,7 +416,11 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     expect(freeMount.app.container.textContent).toContain(
       'Upgrade your plan to continue with AI. Manual editing remains available.',
     )
-    expect(freeMount.app.container.querySelector('a[href="/billing"]')).not.toBeNull()
+    expect(
+      Array.from(freeMount.app.container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('View usage options'),
+      ),
+    ).toBe(true)
 
     const proMount = await mountComposer({ discoveryService: usageErrorService, planTier: 'pro' })
     await clickButtonByText(proMount.app.container, 'Personal finance tracker')

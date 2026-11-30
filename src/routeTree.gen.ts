@@ -28,6 +28,9 @@ import { Route as PublicHelpIndexRouteImport } from './routes/_public/help/index
 import { Route as PublicHelpSlugRouteImport } from './routes/_public/help/$slug'
 import { Route as UserProjectsProjectIdRouteImport } from './routes/_user/projects/$projectId'
 import { Route as UserProjectsNewRouteImport } from './routes/_user/projects/new'
+import { Route as UserSettingsIndexRouteImport } from './routes/_user/settings/index'
+import { Route as UserSettingsAccountRouteImport } from './routes/_user/settings/account'
+import { Route as UserSettingsBillingRouteImport } from './routes/_user/settings/billing'
 import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
 import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_dashboard/app/archived'
 import { Route as UserProjectsProjectIdIndexRouteImport } from './routes/_user/projects/$projectId/index'
@@ -39,6 +42,12 @@ import { Route as UserProjectsProjectIdImplementRouteImport } from './routes/_us
 import { Route as UserProjectsProjectIdPrdRouteImport } from './routes/_user/projects/$projectId/prd'
 import { Route as UserProjectsProjectIdTasksRouteImport } from './routes/_user/projects/$projectId/tasks'
 import { Route as UserProjectsProjectIdTechStackRouteImport } from './routes/_user/projects/$projectId/tech-stack'
+import { Route as UserSettingsBillingCheckoutRouteImport } from './routes/_user/settings_.billing.checkout'
+import { Route as UserSettingsBillingHistoryRouteImport } from './routes/_user/settings_.billing.history'
+import { Route as UserSettingsBillingPaymentMethodRouteImport } from './routes/_user/settings_.billing.payment-method'
+import { Route as UserSettingsBillingPlansRouteImport } from './routes/_user/settings_.billing.plans'
+import { Route as UserSettingsBillingInvoicesInvoiceIdRouteImport } from './routes/_user/settings_.billing.invoices.$invoiceId'
+import { Route as UserSettingsBillingPaymentsPaymentIdRouteImport } from './routes/_user/settings_.billing.payments.$paymentId'
 
 const PublicRoute = PublicRouteImport.update({
   id: '/_public',
@@ -132,6 +141,21 @@ const UserProjectsNewRoute = UserProjectsNewRouteImport.update({
   path: '/projects/new',
   getParentRoute: () => UserRoute,
 } as any)
+const UserSettingsIndexRoute = UserSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => UserSettingsRoute,
+} as any)
+const UserSettingsAccountRoute = UserSettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => UserSettingsRoute,
+} as any)
+const UserSettingsBillingRoute = UserSettingsBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => UserSettingsRoute,
+} as any)
 const UserDashboardAppIndexRoute = UserDashboardAppIndexRouteImport.update({
   id: '/app/',
   path: '/app/',
@@ -196,6 +220,42 @@ const UserProjectsProjectIdTechStackRoute =
     path: '/tech-stack',
     getParentRoute: () => UserProjectsProjectIdRoute,
   } as any)
+const UserSettingsBillingCheckoutRoute =
+  UserSettingsBillingCheckoutRouteImport.update({
+    id: '/settings_/billing/checkout',
+    path: '/settings/billing/checkout',
+    getParentRoute: () => UserRoute,
+  } as any)
+const UserSettingsBillingHistoryRoute =
+  UserSettingsBillingHistoryRouteImport.update({
+    id: '/settings_/billing/history',
+    path: '/settings/billing/history',
+    getParentRoute: () => UserRoute,
+  } as any)
+const UserSettingsBillingPaymentMethodRoute =
+  UserSettingsBillingPaymentMethodRouteImport.update({
+    id: '/settings_/billing/payment-method',
+    path: '/settings/billing/payment-method',
+    getParentRoute: () => UserRoute,
+  } as any)
+const UserSettingsBillingPlansRoute =
+  UserSettingsBillingPlansRouteImport.update({
+    id: '/settings_/billing/plans',
+    path: '/settings/billing/plans',
+    getParentRoute: () => UserRoute,
+  } as any)
+const UserSettingsBillingInvoicesInvoiceIdRoute =
+  UserSettingsBillingInvoicesInvoiceIdRouteImport.update({
+    id: '/settings_/billing/invoices/$invoiceId',
+    path: '/settings/billing/invoices/$invoiceId',
+    getParentRoute: () => UserRoute,
+  } as any)
+const UserSettingsBillingPaymentsPaymentIdRoute =
+  UserSettingsBillingPaymentsPaymentIdRouteImport.update({
+    id: '/settings_/billing/payments/$paymentId',
+    path: '/settings/billing/payments/$paymentId',
+    getParentRoute: () => UserRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
@@ -209,11 +269,14 @@ export interface FileRoutesByFullPath {
   '/refund': typeof PublicRefundRoute
   '/terms': typeof PublicTermsRoute
   '/billing': typeof UserBillingRoute
-  '/settings': typeof UserSettingsRoute
+  '/settings': typeof UserSettingsRouteWithChildren
   '/help/$slug': typeof PublicHelpSlugRoute
   '/projects/$projectId': typeof UserProjectsProjectIdRouteWithChildren
   '/projects/new': typeof UserProjectsNewRoute
+  '/settings/account': typeof UserSettingsAccountRoute
+  '/settings/billing': typeof UserSettingsBillingRoute
   '/help/': typeof PublicHelpIndexRoute
+  '/settings/': typeof UserSettingsIndexRoute
   '/app/archived': typeof UserDashboardAppArchivedRoute
   '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
@@ -223,8 +286,14 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
   '/projects/$projectId/tasks': typeof UserProjectsProjectIdTasksRoute
   '/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
+  '/settings/billing/checkout': typeof UserSettingsBillingCheckoutRoute
+  '/settings/billing/history': typeof UserSettingsBillingHistoryRoute
+  '/settings/billing/payment-method': typeof UserSettingsBillingPaymentMethodRoute
+  '/settings/billing/plans': typeof UserSettingsBillingPlansRoute
   '/app/': typeof UserDashboardAppIndexRoute
   '/projects/$projectId/': typeof UserProjectsProjectIdIndexRoute
+  '/settings/billing/invoices/$invoiceId': typeof UserSettingsBillingInvoicesInvoiceIdRoute
+  '/settings/billing/payments/$paymentId': typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PublicIndexRoute
@@ -238,10 +307,12 @@ export interface FileRoutesByTo {
   '/refund': typeof PublicRefundRoute
   '/terms': typeof PublicTermsRoute
   '/billing': typeof UserBillingRoute
-  '/settings': typeof UserSettingsRoute
   '/help/$slug': typeof PublicHelpSlugRoute
   '/projects/new': typeof UserProjectsNewRoute
+  '/settings/account': typeof UserSettingsAccountRoute
+  '/settings/billing': typeof UserSettingsBillingRoute
   '/help': typeof PublicHelpIndexRoute
+  '/settings': typeof UserSettingsIndexRoute
   '/app/archived': typeof UserDashboardAppArchivedRoute
   '/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
@@ -251,8 +322,14 @@ export interface FileRoutesByTo {
   '/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
   '/projects/$projectId/tasks': typeof UserProjectsProjectIdTasksRoute
   '/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
+  '/settings/billing/checkout': typeof UserSettingsBillingCheckoutRoute
+  '/settings/billing/history': typeof UserSettingsBillingHistoryRoute
+  '/settings/billing/payment-method': typeof UserSettingsBillingPaymentMethodRoute
+  '/settings/billing/plans': typeof UserSettingsBillingPlansRoute
   '/app': typeof UserDashboardAppIndexRoute
   '/projects/$projectId': typeof UserProjectsProjectIdIndexRoute
+  '/settings/billing/invoices/$invoiceId': typeof UserSettingsBillingInvoicesInvoiceIdRoute
+  '/settings/billing/payments/$paymentId': typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -269,12 +346,15 @@ export interface FileRoutesById {
   '/_public/terms': typeof PublicTermsRoute
   '/_user/_dashboard': typeof UserDashboardRouteWithChildren
   '/_user/billing': typeof UserBillingRoute
-  '/_user/settings': typeof UserSettingsRoute
+  '/_user/settings': typeof UserSettingsRouteWithChildren
   '/_public/': typeof PublicIndexRoute
   '/_public/help/$slug': typeof PublicHelpSlugRoute
   '/_user/projects/$projectId': typeof UserProjectsProjectIdRouteWithChildren
   '/_user/projects/new': typeof UserProjectsNewRoute
+  '/_user/settings/account': typeof UserSettingsAccountRoute
+  '/_user/settings/billing': typeof UserSettingsBillingRoute
   '/_public/help/': typeof PublicHelpIndexRoute
+  '/_user/settings/': typeof UserSettingsIndexRoute
   '/_user/_dashboard/app/archived': typeof UserDashboardAppArchivedRoute
   '/_user/projects/$projectId/ac': typeof UserProjectsProjectIdAcRoute
   '/_user/projects/$projectId/discovery': typeof UserProjectsProjectIdDiscoveryRoute
@@ -284,8 +364,14 @@ export interface FileRoutesById {
   '/_user/projects/$projectId/prd': typeof UserProjectsProjectIdPrdRoute
   '/_user/projects/$projectId/tasks': typeof UserProjectsProjectIdTasksRoute
   '/_user/projects/$projectId/tech-stack': typeof UserProjectsProjectIdTechStackRoute
+  '/_user/settings_/billing/checkout': typeof UserSettingsBillingCheckoutRoute
+  '/_user/settings_/billing/history': typeof UserSettingsBillingHistoryRoute
+  '/_user/settings_/billing/payment-method': typeof UserSettingsBillingPaymentMethodRoute
+  '/_user/settings_/billing/plans': typeof UserSettingsBillingPlansRoute
   '/_user/_dashboard/app/': typeof UserDashboardAppIndexRoute
   '/_user/projects/$projectId/': typeof UserProjectsProjectIdIndexRoute
+  '/_user/settings_/billing/invoices/$invoiceId': typeof UserSettingsBillingInvoicesInvoiceIdRoute
+  '/_user/settings_/billing/payments/$paymentId': typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -305,7 +391,10 @@ export interface FileRouteTypes {
     | '/help/$slug'
     | '/projects/$projectId'
     | '/projects/new'
+    | '/settings/account'
+    | '/settings/billing'
     | '/help/'
+    | '/settings/'
     | '/app/archived'
     | '/projects/$projectId/ac'
     | '/projects/$projectId/discovery'
@@ -315,8 +404,14 @@ export interface FileRouteTypes {
     | '/projects/$projectId/prd'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/tech-stack'
+    | '/settings/billing/checkout'
+    | '/settings/billing/history'
+    | '/settings/billing/payment-method'
+    | '/settings/billing/plans'
     | '/app/'
     | '/projects/$projectId/'
+    | '/settings/billing/invoices/$invoiceId'
+    | '/settings/billing/payments/$paymentId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -330,10 +425,12 @@ export interface FileRouteTypes {
     | '/refund'
     | '/terms'
     | '/billing'
-    | '/settings'
     | '/help/$slug'
     | '/projects/new'
+    | '/settings/account'
+    | '/settings/billing'
     | '/help'
+    | '/settings'
     | '/app/archived'
     | '/projects/$projectId/ac'
     | '/projects/$projectId/discovery'
@@ -343,8 +440,14 @@ export interface FileRouteTypes {
     | '/projects/$projectId/prd'
     | '/projects/$projectId/tasks'
     | '/projects/$projectId/tech-stack'
+    | '/settings/billing/checkout'
+    | '/settings/billing/history'
+    | '/settings/billing/payment-method'
+    | '/settings/billing/plans'
     | '/app'
     | '/projects/$projectId'
+    | '/settings/billing/invoices/$invoiceId'
+    | '/settings/billing/payments/$paymentId'
   id:
     | '__root__'
     | '/_public'
@@ -365,7 +468,10 @@ export interface FileRouteTypes {
     | '/_public/help/$slug'
     | '/_user/projects/$projectId'
     | '/_user/projects/new'
+    | '/_user/settings/account'
+    | '/_user/settings/billing'
     | '/_public/help/'
+    | '/_user/settings/'
     | '/_user/_dashboard/app/archived'
     | '/_user/projects/$projectId/ac'
     | '/_user/projects/$projectId/discovery'
@@ -375,8 +481,14 @@ export interface FileRouteTypes {
     | '/_user/projects/$projectId/prd'
     | '/_user/projects/$projectId/tasks'
     | '/_user/projects/$projectId/tech-stack'
+    | '/_user/settings_/billing/checkout'
+    | '/_user/settings_/billing/history'
+    | '/_user/settings_/billing/payment-method'
+    | '/_user/settings_/billing/plans'
     | '/_user/_dashboard/app/'
     | '/_user/projects/$projectId/'
+    | '/_user/settings_/billing/invoices/$invoiceId'
+    | '/_user/settings_/billing/payments/$paymentId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -522,6 +634,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserProjectsNewRouteImport
       parentRoute: typeof UserRoute
     }
+    '/_user/settings/': {
+      id: '/_user/settings/'
+      path: '/'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof UserSettingsIndexRouteImport
+      parentRoute: typeof UserSettingsRoute
+    }
+    '/_user/settings/account': {
+      id: '/_user/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof UserSettingsAccountRouteImport
+      parentRoute: typeof UserSettingsRoute
+    }
+    '/_user/settings/billing': {
+      id: '/_user/settings/billing'
+      path: '/billing'
+      fullPath: '/settings/billing'
+      preLoaderRoute: typeof UserSettingsBillingRouteImport
+      parentRoute: typeof UserSettingsRoute
+    }
     '/_user/_dashboard/app/': {
       id: '/_user/_dashboard/app/'
       path: '/app'
@@ -599,6 +732,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserProjectsProjectIdTechStackRouteImport
       parentRoute: typeof UserProjectsProjectIdRoute
     }
+    '/_user/settings_/billing/checkout': {
+      id: '/_user/settings_/billing/checkout'
+      path: '/settings/billing/checkout'
+      fullPath: '/settings/billing/checkout'
+      preLoaderRoute: typeof UserSettingsBillingCheckoutRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/settings_/billing/history': {
+      id: '/_user/settings_/billing/history'
+      path: '/settings/billing/history'
+      fullPath: '/settings/billing/history'
+      preLoaderRoute: typeof UserSettingsBillingHistoryRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/settings_/billing/payment-method': {
+      id: '/_user/settings_/billing/payment-method'
+      path: '/settings/billing/payment-method'
+      fullPath: '/settings/billing/payment-method'
+      preLoaderRoute: typeof UserSettingsBillingPaymentMethodRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/settings_/billing/plans': {
+      id: '/_user/settings_/billing/plans'
+      path: '/settings/billing/plans'
+      fullPath: '/settings/billing/plans'
+      preLoaderRoute: typeof UserSettingsBillingPlansRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/settings_/billing/invoices/$invoiceId': {
+      id: '/_user/settings_/billing/invoices/$invoiceId'
+      path: '/settings/billing/invoices/$invoiceId'
+      fullPath: '/settings/billing/invoices/$invoiceId'
+      preLoaderRoute: typeof UserSettingsBillingInvoicesInvoiceIdRouteImport
+      parentRoute: typeof UserRoute
+    }
+    '/_user/settings_/billing/payments/$paymentId': {
+      id: '/_user/settings_/billing/payments/$paymentId'
+      path: '/settings/billing/payments/$paymentId'
+      fullPath: '/settings/billing/payments/$paymentId'
+      preLoaderRoute: typeof UserSettingsBillingPaymentsPaymentIdRouteImport
+      parentRoute: typeof UserRoute
+    }
   }
 }
 
@@ -643,6 +818,22 @@ const UserDashboardRouteWithChildren = UserDashboardRoute._addFileChildren(
   UserDashboardRouteChildren,
 )
 
+interface UserSettingsRouteChildren {
+  UserSettingsAccountRoute: typeof UserSettingsAccountRoute
+  UserSettingsBillingRoute: typeof UserSettingsBillingRoute
+  UserSettingsIndexRoute: typeof UserSettingsIndexRoute
+}
+
+const UserSettingsRouteChildren: UserSettingsRouteChildren = {
+  UserSettingsAccountRoute: UserSettingsAccountRoute,
+  UserSettingsBillingRoute: UserSettingsBillingRoute,
+  UserSettingsIndexRoute: UserSettingsIndexRoute,
+}
+
+const UserSettingsRouteWithChildren = UserSettingsRoute._addFileChildren(
+  UserSettingsRouteChildren,
+)
+
 interface UserProjectsProjectIdRouteChildren {
   UserProjectsProjectIdAcRoute: typeof UserProjectsProjectIdAcRoute
   UserProjectsProjectIdDiscoveryRoute: typeof UserProjectsProjectIdDiscoveryRoute
@@ -675,17 +866,31 @@ const UserProjectsProjectIdRouteWithChildren =
 interface UserRouteChildren {
   UserDashboardRoute: typeof UserDashboardRouteWithChildren
   UserBillingRoute: typeof UserBillingRoute
-  UserSettingsRoute: typeof UserSettingsRoute
+  UserSettingsRoute: typeof UserSettingsRouteWithChildren
   UserProjectsProjectIdRoute: typeof UserProjectsProjectIdRouteWithChildren
   UserProjectsNewRoute: typeof UserProjectsNewRoute
+  UserSettingsBillingCheckoutRoute: typeof UserSettingsBillingCheckoutRoute
+  UserSettingsBillingHistoryRoute: typeof UserSettingsBillingHistoryRoute
+  UserSettingsBillingPaymentMethodRoute: typeof UserSettingsBillingPaymentMethodRoute
+  UserSettingsBillingPlansRoute: typeof UserSettingsBillingPlansRoute
+  UserSettingsBillingInvoicesInvoiceIdRoute: typeof UserSettingsBillingInvoicesInvoiceIdRoute
+  UserSettingsBillingPaymentsPaymentIdRoute: typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
 
 const UserRouteChildren: UserRouteChildren = {
   UserDashboardRoute: UserDashboardRouteWithChildren,
   UserBillingRoute: UserBillingRoute,
-  UserSettingsRoute: UserSettingsRoute,
+  UserSettingsRoute: UserSettingsRouteWithChildren,
   UserProjectsProjectIdRoute: UserProjectsProjectIdRouteWithChildren,
   UserProjectsNewRoute: UserProjectsNewRoute,
+  UserSettingsBillingCheckoutRoute: UserSettingsBillingCheckoutRoute,
+  UserSettingsBillingHistoryRoute: UserSettingsBillingHistoryRoute,
+  UserSettingsBillingPaymentMethodRoute: UserSettingsBillingPaymentMethodRoute,
+  UserSettingsBillingPlansRoute: UserSettingsBillingPlansRoute,
+  UserSettingsBillingInvoicesInvoiceIdRoute:
+    UserSettingsBillingInvoicesInvoiceIdRoute,
+  UserSettingsBillingPaymentsPaymentIdRoute:
+    UserSettingsBillingPaymentsPaymentIdRoute,
 }
 
 const UserRouteWithChildren = UserRoute._addFileChildren(UserRouteChildren)

@@ -217,6 +217,97 @@ export function clearMockProjectLibrary(): void {
   }
 }
 
+export interface MockProjectLibraryDeletion {
+  previousRaw: string | null
+  nextRaw: string | null
+  removed: boolean
+  projectIds: string[]
+}
+
+/**
+ * Remove one owner's project library in a single localStorage write. Other
+ * owners' entries and unrecognized fields are preserved verbatim.
+ *
+ * Throws instead of guessing when the store cannot be parsed, so account
+ * deletion never broad-clears unreadable project data.
+ */
+export function deleteMockProjectLibraryForOwner(ownerId: string): MockProjectLibraryDeletion {
+  const storage = getSafeLocalStorage()
+  if (!storage) {
+    throw new Error('project-storage-unavailable')
+  }
+
+  const previousRaw = storage.getItem(MOCK_PROJECTS_STORAGE_KEY)
+  if (previousRaw === null) {
+    return { previousRaw: null, nextRaw: null, removed: false, projectIds: [] }
+  }
+
+  let parsedJson: unknown
+  try {
+    parsedJson = JSON.parse(previousRaw)
+  } catch {
+    throw new Error('project-storage-unreadable')
+  }
+
+  if (typeof parsedJson !== 'object' || parsedJson === null) {
+    throw new Error('project-storage-unreadable')
+  }
+  const envelope = parsedJson as { version?: unknown; owners?: unknown }
+  if (
+    envelope.version !== 1 ||
+    typeof envelope.owners !== 'object' ||
+    envelope.owners === null ||
+    Array.isArray(envelope.owners)
+  ) {
+    throw new Error('project-storage-unreadable')
+  }
+
+  const owners = envelope.owners as Record<string, unknown>
+  const entry = owners[ownerId]
+  if (entry === undefined) {
+    return { previousRaw, nextRaw: previousRaw, removed: false, projectIds: [] }
+  }
+
+  const projectIds: string[] = []
+  if (typeof entry === 'object' && entry !== null && 'projects' in entry) {
+    const projects = entry.projects
+    if (Array.isArray(projects)) {
+      for (const project of projects) {
+        if (typeof project === 'object' && project !== null && 'id' in project) {
+          if (typeof project.id === 'string') {
+            projectIds.push(project.id)
+          }
+        }
+      }
+    }
+  }
+
+  const remainingOwners = Object.fromEntries(
+    Object.entries(owners).filter(([key]) => key !== ownerId),
+  )
+  const nextRaw = JSON.stringify({ ...envelope, owners: remainingOwners })
+  storage.setItem(MOCK_PROJECTS_STORAGE_KEY, nextRaw)
+
+  return {
+    previousRaw,
+    nextRaw,
+    removed: true,
+    projectIds,
+  }
+}
+
+export function restoreMockProjectLibraryRaw(raw: string | null): void {
+  const storage = getSafeLocalStorage()
+  if (!storage) {
+    throw new Error('project-storage-unavailable')
+  }
+  if (raw === null) {
+    storage.removeItem(MOCK_PROJECTS_STORAGE_KEY)
+    return
+  }
+  storage.setItem(MOCK_PROJECTS_STORAGE_KEY, raw)
+}
+
 export function createMockProjectService(): ProjectService {
   return {
     async listProjects(request: ListProjectsRequest): Promise<ProjectRecord[]> {

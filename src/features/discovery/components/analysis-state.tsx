@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { AlertCircle, Sparkles, WifiOff } from 'lucide-react'
-import { Button, getButtonClassName } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
 
@@ -148,9 +148,7 @@ export function AnalysisState({
           <Button type="button" variant="secondary" onClick={onBackToProject ?? onEditIdea}>
             Back to project
           </Button>
-          <Link to="/billing" className={getButtonClassName({ variant: 'primary' })}>
-            View plans
-          </Link>
+          <UsageLimitAction label="View usage options" />
         </div>
       </section>
     )

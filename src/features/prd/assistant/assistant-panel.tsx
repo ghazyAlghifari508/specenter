@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
 import { Plus, RefreshCw, Square, X } from 'lucide-react'
 import { BrandMark } from '@/components/shared/brand-mark'
-import { Button, getButtonClassName } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { PrdConversation, PrdProposal, SelectedPrdContext } from '@/schemas/prd'
 import type { PrdContextualAction, PrdQuickAction } from '@/services/prd-assistant'
 import { AssistantComposer } from './assistant-composer'
@@ -186,12 +186,7 @@ export function AssistantPanel({
             <p className="text-foreground-secondary">{errorState.message}</p>
             <div className="flex flex-wrap gap-2">
               {errorState.kind === 'insufficient-usage' && errorState.canUpgrade ? (
-                <Link
-                  to="/pricing"
-                  className={getButtonClassName({ variant: 'primary', size: 'sm' })}
-                >
-                  View plans
-                </Link>
+                <UsageLimitAction label="View usage options" />
               ) : (
                 <Button
                   type="button"

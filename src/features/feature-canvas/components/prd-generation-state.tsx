@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
 import { AlertCircle, Loader2, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
 import { BrandMark } from '@/components/shared/brand-mark'
-import { Button, getButtonClassName } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 
 export type PrdGenerationUiPhase =
   | { status: 'generating' }
@@ -136,11 +136,7 @@ export function PrdGenerationStateView({
                 {phase.message}
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                {phase.canUpgrade ? (
-                  <Link to="/pricing" className={getButtonClassName({ variant: 'primary' })}>
-                    View plans
-                  </Link>
-                ) : null}
+                {phase.canUpgrade ? <UsageLimitAction label="View usage options" /> : null}
                 <Button
                   type="button"
                   variant={phase.canUpgrade ? 'secondary' : 'primary'}

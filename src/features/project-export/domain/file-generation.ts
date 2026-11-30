@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
+import { downloadBlob } from '@/lib/download-blob'
 import type { ExportSnapshot } from './export-snapshot'
 
 export function createZipBytes(snapshot: ExportSnapshot): Uint8Array {
@@ -7,24 +8,6 @@ export function createZipBytes(snapshot: ExportSnapshot): Uint8Array {
     entries[file.path] = strToU8(file.content)
   }
   return zipSync(entries, { level: 6 })
-}
-
-export function downloadBlob(blob: Blob, filename: string): void {
-  if (typeof window === 'undefined' || typeof URL.createObjectURL !== 'function') {
-    throw new Error('Browser downloads are unavailable in this environment.')
-  }
-  const objectUrl = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = objectUrl
-  anchor.download = filename
-  anchor.style.display = 'none'
-  document.body.appendChild(anchor)
-  try {
-    anchor.click()
-  } finally {
-    document.body.removeChild(anchor)
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0)
-  }
 }
 
 export function downloadMarkdown(filename: string, content: string): void {

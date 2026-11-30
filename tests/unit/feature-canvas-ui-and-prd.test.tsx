@@ -396,7 +396,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(findButtonByText(container, 'Generate PRD'))
     await flushUi(8)
     expect(container.textContent).toContain('Not enough AI usage')
-    expect(container.textContent).toContain('View plans')
+    expect(container.textContent).toContain('View usage options')
 
     await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
     await flushUi(4)

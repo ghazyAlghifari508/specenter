@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AvatarReferenceSchema } from './account'
 
 export const AuthProviderSchema = z.enum(['google', 'github'])
 export type AuthProvider = z.infer<typeof AuthProviderSchema>
@@ -98,6 +99,15 @@ export const MockSessionUserSchema = z.object({
   displayName: z.string().min(1),
   email: z.string().email(),
   provider: AuthProviderSchema,
+  /**
+   * F18 canonical profile extensions. Optional so sessions persisted by
+   * earlier features keep hydrating; missing values are derived on read.
+   */
+  avatar: AvatarReferenceSchema.nullable().optional(),
+  providerAccountId: z.string().min(1).optional(),
+  providerUsername: z.string().min(1).nullable().optional(),
+  profileUpdatedAt: z.string().optional(),
+  profileRevision: z.number().int().min(0).optional(),
 })
 export type MockSessionUser = z.infer<typeof MockSessionUserSchema>
 

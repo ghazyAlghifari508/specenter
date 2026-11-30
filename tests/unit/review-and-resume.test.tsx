@@ -54,6 +54,19 @@ async function flushUi(rounds = 6) {
   }
 }
 
+async function waitForText(container: ParentNode, text: string, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (container.textContent?.includes(text)) {
+      return
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  }
+  throw new Error(`Timed out waiting for "${text}"`)
+}
+
 async function clickButton(container: ParentNode, matchText: string) {
   const buttons = Array.from(container.querySelectorAll('button'))
   const btn =
@@ -347,7 +360,7 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
     )
 
     await clickButton(document.body, 'Update idea')
-    await flushUi(12)
+    await waitForText(resumed.container, 'Learntrack')
 
     // Category switched from Fintrack -> Learntrack, free-text note preserved, changed questions marked for review
     expect(resumed.container.textContent).toContain('Learntrack')

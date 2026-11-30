@@ -1,20 +1,43 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import type { AccountProfile, AvatarReference } from '@/schemas/account'
 import {
   DEFAULT_ONBOARDING_PREFERENCES,
-  PersistedMockSessionSchema,
   sanitizeInternalRedirect,
   type CodingTool,
   type MockSessionUser,
   type OnboardingPreferences,
   type OnboardingStatus,
   type OnboardingStep,
-  type PersistedMockSession,
 } from '@/schemas/auth-onboarding'
+import { ACCOUNT_PROFILE_REVISION_FALLBACK } from '@/lib/account-identity'
+import { AccountUpdateError, type AccountService } from '@/services/account'
+import { mockAccountService } from '@/services/mock/account'
+import {
+  clearPersistedSession,
+  MOCK_SESSION_STORAGE_KEY,
+  readPersistedSession,
+  writePersistedSession,
+} from '@/services/mock/session-storage'
 
-export const MOCK_SESSION_STORAGE_KEY = 'specenter.mock-session.v1'
+export { MOCK_SESSION_STORAGE_KEY }
 
 export type MockSessionAuthStatus = 'initializing' | 'unauthenticated' | 'authenticated'
+
+export interface UpdateAccountProfileInput {
+  fullName: string
+  avatar: AvatarReference | null
+  /** Injected at the route/test boundary; defaults to the canonical mock service. */
+  accountService?: AccountService
+  delayMs?: number
+}
+
+export type MockAccountProfileUpdateResult =
+  | { ok: true; profile: AccountProfile }
+  | {
+      ok: false
+      reason: 'session' | 'busy' | 'invalid-name' | 'invalid-avatar' | 'stale-account' | 'storage'
+    }
 
 export interface MockSessionState {
   status: MockSessionAuthStatus
@@ -37,18 +60,10 @@ export interface MockSessionState {
   updateDraft: (updater: (current: OnboardingPreferences) => OnboardingPreferences) => void
   completeOnboarding: (preferences: OnboardingPreferences) => void
   skipOnboarding: () => void
+  updateAccountProfile: (
+    input: UpdateAccountProfileInput,
+  ) => Promise<MockAccountProfileUpdateResult>
   resetForTests: (clearStorage?: boolean) => void
-}
-
-function getSafeLocalStorage(): Storage | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
 }
 
 function uniqueItems<T extends string>(items: readonly T[]): T[] {
@@ -77,63 +92,6 @@ export function normalizeOnboardingPreferences(
   }
 }
 
-function writePersistedSession(state: {
-  user: MockSessionUser | null
-  onboardingStatus: OnboardingStatus
-  currentStep: OnboardingStep
-  draftPreferences: OnboardingPreferences
-  committedPreferences: OnboardingPreferences | null
-}) {
-  const storage = getSafeLocalStorage()
-  if (!storage) {
-    return
-  }
-
-  const payload: PersistedMockSession = {
-    version: 1,
-    user: state.user,
-    onboardingStatus: state.onboardingStatus,
-    currentStep: state.currentStep,
-    draftPreferences: state.draftPreferences,
-    committedPreferences: state.committedPreferences,
-    updatedAt: new Date().toISOString(),
-  }
-
-  try {
-    storage.setItem(MOCK_SESSION_STORAGE_KEY, JSON.stringify(payload))
-  } catch {
-    // Ignore storage write quota errors cleanly in prototype mode.
-  }
-}
-
-function readPersistedSession(): PersistedMockSession | null {
-  const storage = getSafeLocalStorage()
-  if (!storage) {
-    return null
-  }
-
-  try {
-    const raw = storage.getItem(MOCK_SESSION_STORAGE_KEY)
-    if (!raw) {
-      return null
-    }
-    const parsedJson: unknown = JSON.parse(raw)
-    const validated = PersistedMockSessionSchema.safeParse(parsedJson)
-    if (!validated.success) {
-      storage.removeItem(MOCK_SESSION_STORAGE_KEY)
-      return null
-    }
-    return validated.data
-  } catch {
-    try {
-      storage.removeItem(MOCK_SESSION_STORAGE_KEY)
-    } catch {
-      // Ignore cleanup errors.
-    }
-    return null
-  }
-}
-
 export function resolvePostAuthDestination(
   onboardingStatus: OnboardingStatus,
   intendedRedirect?: string | null,
@@ -147,6 +105,8 @@ export function resolvePostAuthDestination(
   }
   return '/onboarding'
 }
+
+const profileUpdatesInFlight = new Set<string>()
 
 export const useMockSessionStore = create<MockSessionState>((set, get) => ({
   status: 'initializing',
@@ -209,14 +169,7 @@ export const useMockSessionStore = create<MockSessionState>((set, get) => ({
   },
 
   signOut() {
-    const storage = getSafeLocalStorage()
-    if (storage) {
-      try {
-        storage.removeItem(MOCK_SESSION_STORAGE_KEY)
-      } catch {
-        // Ignore storage removal errors.
-      }
-    }
+    clearPersistedSession()
     set({
       status: 'unauthenticated',
       hasHydrated: true,
@@ -294,16 +247,65 @@ export const useMockSessionStore = create<MockSessionState>((set, get) => ({
     }
   },
 
+  async updateAccountProfile(input) {
+    const current = get()
+    if (current.status !== 'authenticated' || !current.user) {
+      return { ok: false, reason: 'session' }
+    }
+
+    const accountId = current.user.id
+    if (profileUpdatesInFlight.has(accountId)) {
+      return { ok: false, reason: 'busy' }
+    }
+
+    const expectedUpdatedAt = current.user.profileUpdatedAt ?? ACCOUNT_PROFILE_REVISION_FALLBACK
+    const expectedRevision = current.user.profileRevision ?? 0
+    profileUpdatesInFlight.add(accountId)
+
+    try {
+      const accountService = input.accountService ?? mockAccountService
+      const profile = await accountService.updateProfile({
+        accountId,
+        fullName: input.fullName,
+        avatar: input.avatar,
+        expectedUpdatedAt,
+        expectedRevision,
+        delayMs: input.delayMs,
+      })
+
+      const latest = get()
+      if (latest.status !== 'authenticated' || !latest.user || latest.user.id !== accountId) {
+        return { ok: false, reason: 'stale-account' }
+      }
+      if ((latest.user.profileRevision ?? 0) !== expectedRevision) {
+        return { ok: false, reason: 'stale-account' }
+      }
+
+      set({
+        user: {
+          ...latest.user,
+          displayName: profile.fullName,
+          avatar: profile.avatar,
+          providerAccountId: profile.providerAccountId,
+          providerUsername: profile.providerUsername,
+          profileUpdatedAt: profile.updatedAt,
+          profileRevision: profile.revision,
+        },
+      })
+      return { ok: true, profile }
+    } catch (error) {
+      if (error instanceof AccountUpdateError) {
+        return { ok: false, reason: error.reason }
+      }
+      return { ok: false, reason: 'storage' }
+    } finally {
+      profileUpdatesInFlight.delete(accountId)
+    }
+  },
+
   resetForTests(clearStorage = true) {
     if (clearStorage) {
-      const storage = getSafeLocalStorage()
-      if (storage) {
-        try {
-          storage.removeItem(MOCK_SESSION_STORAGE_KEY)
-        } catch {
-          // Ignore storage errors.
-        }
-      }
+      clearPersistedSession()
     }
     set({
       status: 'initializing',

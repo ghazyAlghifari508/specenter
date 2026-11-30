@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { AlertCircle, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
-import { Button, getButtonClassName } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
 
@@ -311,9 +311,7 @@ export function TechStackRecoveryBanner({
             <p className="text-[12px] text-foreground-secondary">{bodyText}</p>
           </div>
         </div>
-        <Link to="/billing" className={getButtonClassName({ variant: 'primary', size: 'sm' })}>
-          View plans
-        </Link>
+        <UsageLimitAction label="View usage options" />
       </div>
     )
   }

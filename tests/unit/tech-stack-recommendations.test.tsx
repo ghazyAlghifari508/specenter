@@ -206,7 +206,7 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
     })
     const billingRoute = createRoute({
       getParentRoute: () => rootRoute,
-      path: '/billing',
+      path: '/settings/billing',
       component: () => <div>Billing</div>,
     })
 

@@ -1,73 +1,69 @@
-# F17 — Implement with AI, Project-Level CLI Handoff, Implementation Prompt & Multi-Artifact Export
+# F20 — Checkout, Simulated Payment Lifecycle, Subscription Activation, Extra Usage Activation, Payment Methods, Billing History & Invoice Details
 
 ## 1. Objective
 
-Implement Specenter's complete Implement with AI and Export Project experiences based on the latest approved FigCraft designs.
+Implement Specenter's complete frontend checkout and payment-management experience based on the latest approved FigCraft designs.
 
-Continue directly from the Task Workspace and Implementation dropdown established during F16.
-
-This task completes the core project-planning workflow.
+Continue directly from F19's canonical billing domain, subscription-management functionality, extra usage selection, and validated checkout-intent boundary.
 
 Implement:
 
-- Dedicated Implement with AI page.
-- Dedicated Export Project page.
-- Shared project-level handoff layout.
-- Actual planning-artifact availability summary.
-- Initial CLI setup presentation.
-- Returning-user presentation.
-- Simulated project authorization states.
-- Simulated workspace connection states.
-- Project-level implementation prompt.
-- Expanded implementation prompt view.
-- Functional clipboard actions.
-- Open Kanban navigation.
-- Artifact selection.
-- Markdown package export.
-- Single Markdown export.
-- Individual artifact download.
-- Dynamic package preview.
-- Read-only file content preview.
-- Edit in workspace navigation.
-- Actual browser-generated ZIP files.
-- Actual Markdown file downloads.
-- Export-ready presentation.
-- Export validation and recovery.
-- Unsaved-change handling.
-- Pending AI proposal exclusion.
-- Partial project export.
+- Subscription checkout.
+- Upgrade checkout.
+- Subscription renewal checkout.
+- One-time Extra Usage checkout.
+- Actual order-summary calculations.
+- Hosted checkout presentation.
+- Deterministic mock payment provider.
+- Payment pending.
+- Payment confirmation.
+- Pending entitlement activation.
+- Subscription activation.
+- Extra usage activation.
+- Payment unsuccessful.
+- Payment expired.
+- Payment-status checking.
+- Safe payment retry.
+- Duplicate payment-event protection.
+- Duplicate entitlement-grant protection.
+- Payment Method update simulation.
+- Canonical Billing History.
+- Transaction pagination.
+- Invoice availability.
+- Invoice Detail.
+- Actual downloadable prototype invoice documents.
+- Account-scoped persistence.
+- Integration with existing F19 billing and usage selectors.
 - Desktop, Tablet, Mobile, Light, and Dark appearances.
 
-The resulting frontend must provide operational clipboard and file-export functionality.
+This task completes the user-facing frontend implementation roadmap.
 
-CLI authorization, local workspace connectivity, and external progress synchronization remain simulated.
+All payment-provider operations remain simulated.
 
-Do not claim that an actual Specenter CLI is installed, authenticated, connected, or operational.
+No real payment, charge, subscription mandate, bank transfer, payment token, external checkout session, or financial transaction may be created.
 
-Specenter is a software-planning product.
+Do not collect actual payment credentials.
 
-It does not execute implementation tasks, generate the user's application code, deploy applications, or operate external coding agents during this frontend phase.
+Do not implement production Midtrans integration during F20.
 
-## 2. Inspect the existing implementation
+## 2. Inspect existing implementation
 
-Before modifying anything, inspect the actual repository and completed implementation handoffs.
+Before modifying anything, inspect the actual working directory and completed implementation handoffs.
 
-Required references:
+Read:
 
 ```text
+design/figcraft/public.figcraft
 design/figcraft/user.figcraft
 
 docs/frontend/figcraft-manifest.json
 docs/frontend/design-system.md
 docs/frontend/F02-handoff.md
 docs/frontend/F05-handoff.md
-docs/frontend/F10-handoff.md
-docs/frontend/F11-handoff.md
-docs/frontend/F12-handoff.md
-docs/frontend/F13-handoff.md
-docs/frontend/F14-handoff.md
-docs/frontend/F15-handoff.md
-docs/frontend/F16-handoff.md
+docs/frontend/F09-handoff.md
+docs/frontend/F17-handoff.md
+docs/frontend/F18-handoff.md
+docs/frontend/F19-handoff.md
 
 docs/architecture/architecture.md
 docs/architecture/dependency-baseline.md
@@ -81,7 +77,6 @@ src/features/
 src/services/
 src/schemas/
 src/stores/
-src/styles/
 src/lib/
 
 package.json
@@ -92,37 +87,31 @@ Resolve actual repository paths where they differ from these suggestions.
 
 Identify:
 
-- Canonical project identity and lifecycle.
-- Existing authenticated frontend route boundary.
-- Main Workspace navigation.
-- F16 Implementation dropdown.
-- Existing implementation-readiness selector.
-- Actual Discovery and Tech Stack context.
-- Canonical Feature Canvas hierarchy.
-- Current committed PRD.
-- PRD Markdown serializer.
-- Current committed Acceptance Criteria.
-- AC Markdown serializer.
-- Current canonical Task Plan.
-- Stable task identifiers.
-- Dependency validation and topological sorting.
-- Actual implementation progress.
-- Requirement-review metadata.
-- Existing unsaved-change behavior.
-- Existing pending-proposal behavior.
-- F16 simulated CLI progress-event contract.
-- Existing clipboard and browser download utilities.
-- Appearance and shared UI primitives.
+- Existing account identity and mock authentication.
+- Shared F05 commercial catalog.
+- F18 Settings Shell.
+- Canonical F19 billing service.
+- Subscription lifecycle.
+- Monthly and extra usage records.
+- Extra usage eligibility.
+- Checkout-intent schema.
+- Actual prototype pricing fixtures.
+- Existing payment-method metadata.
+- Existing transaction read model.
+- Existing subscription revision handling.
+- Existing usage revision handling.
+- Browser persistence architecture.
+- F17 browser download utilities.
+- Existing loading, dialog, toast, and error primitives.
+- Existing insufficient-usage recovery navigation.
 
-Do not recreate F10–F16 functionality.
+Do not recreate authentication, billing, account settings, or previous planning workspaces.
 
-Do not establish another project-data store.
+Do not introduce a competing payment-specific account collection or independent transaction database.
 
-Do not copy current PRD, AC, or Tasks data into independently writable export-specific artifact records.
+If an essential prerequisite is missing, implement only the smallest compatible extension required by F20.
 
-If a required prerequisite is missing, implement only the minimum compatible extension needed by F17 and document it.
-
-Preserve unrelated changes and original FigCraft archives.
+Preserve unrelated working-directory changes and original FigCraft archives.
 
 ## 3. Authoritative FigCraft references
 
@@ -131,111 +120,121 @@ Primary source:
 ```text
 design/figcraft/user.figcraft
 
-08 · Implement & Export
-Page ID: 44903
+10 · Plan & Billing
+Page ID: 46460
 ```
 
-The inspected page contains 14 Light and 14 Dark top-level frames.
+F20 owns the following nine Light and nine Dark frames.
 
-### Implement with AI
-
-| Frame | Light ID | Dark ID | Dimensions |
+| Frame | Light ID | Dark ID | Reference dimensions |
 |---|---:|---:|---|
-| Initial Setup | 44904 | 63616 | 1440 × 900 |
-| Returning User | 44954 | 63666 | 1440 × 900 |
-| Project Access Confirmed | 45002 | 63714 | 1440 × 900 |
-| Expanded Project Prompt | 45049 | 63761 | 1440 × 900 |
-| CLI Setup States & Handoff Feedback | 45085 | 63797 | 1100 × 531 |
-| Tablet | 45348 | 64058 | 768 × 1024 |
-| Mobile | 45393 | 64103 | 390 × 844 |
+| Order Review & Payment Method | 46961 | 65500 | 1440 × 900 |
+| Extra Usage Checkout | 66097 | 66196 | 1440 × 900 |
+| Payment Pending | 46999 | 65538 | 1440 × 900 |
+| Payment Successful | 47016 | 65555 | 1440 × 900 |
+| Activation, Failed & Expired States | 47041 | 65580 | 1120 × 286 |
+| Invoice Detail | 47072 | 65610 | 1440 × 900 |
+| Billing History States | 47099 | 65637 | 820 × 380 |
+| Mobile Checkout | 47332 | 65869 | 390 × 844 |
+| Mobile Billing History | 47353 | 65890 | 390 × 844 |
 
-### Export Project
-
-| Frame | Light ID | Dark ID | Dimensions |
-|---|---:|---:|---|
-| All Artifacts Selected | 45120 | 63831 | 1440 × 900 |
-| Selected Artifacts | 45168 | 63879 | 1440 × 900 |
-| Single Markdown | 45216 | 63927 | 1440 × 900 |
-| File Content Preview | 45264 | 63975 | 1440 × 900 |
-| Export Ready | 45294 | 64004 | 1440 × 900 |
-| Export Validation & Recovery | 45312 | 64022 | 960 × 519 |
-| Mobile | 45418 | 64128 | 390 × 844 |
-
-### Reusable components
+Additional shared references:
 
 ```text
-44859 — 17 · Implementation & Export Revised Components (P15)
+46382 — Plan & Billing Components (P17)
+46425 — Payment Method Row
+46546 — Payment Method Section
+46557 — Billing History
+46559 — Billing History Table
 
-44863 — Implementation/Project Context Summary
-44873 — Implementation/CLI Setup Snippet
-44879 — Export/Simplified Package Tree
-44887 — Implementation/Project Prompt Card
-44897 — Implementation/Open Kanban Bar
+47158 — Billing Unavailable & Errors
+47189 — Billing History Failure
+47201 — Payment Method Update Failure
+
+46461 — Free Plan
+46505 — Active Paid Subscription
+46584 — Subscription Ending
+46640 — Expired Subscription
 ```
 
-Inspect actual node content, typography, spacing, fills, borders, layout measurements, component overrides, and Dark counterparts.
+Public pricing source:
 
-If a newer owner-approved revision exists, locate its equivalent references.
+```text
+design/figcraft/public.figcraft
 
-Do not implement reference sheets as independent application routes.
+03 · Pricing
+Page ID: 763
 
-Do not use reference artboard heights as fixed CSS application heights.
+7702 — Pricing Placeholder Notes / Light
+31305 — Pricing Placeholder Notes / Dark
+```
 
-## 4. Source precedence and conflict resolution
+Inspect actual node hierarchy, visible characters, component overrides, spacing, typography, fills, borders, responsive geometry, and Dark counterparts.
 
-Preserve the approved revised design.
+If a newer owner-approved source exists, resolve its equivalent references.
 
-Apply the existing global ZERO DOTS requirement.
+Do not infer final copy from layer names.
 
-The source contains decorative middle-dot separators and shortened preview text.
+Do not implement interaction-reference sheets as independent product routes.
 
-Use the approved dash separators for metadata.
+## 4. Commercial rules and unresolved configuration
 
-Preserve functional punctuation, Markdown syntax, code content, checkboxes, and file-tree characters.
+Preserve F19's confirmed hybrid subscription model.
 
-Do not treat ordinary sentence punctuation or intentional textual truncation as prohibited decorative status dots.
+Confirmed:
 
-### One project prompt
+- Free, Pro, and Max.
+- Monthly AI allowance.
+- Monthly allowance resets without rollover.
+- Optional one-time extra usage for eligible active Pro and Max subscribers.
+- Monthly allowance consumed before extra usage.
+- Extra usage purchase does not change the subscription plan.
+- Manual editing, exports, and manual task management do not consume AI usage.
+- No automatic top-up.
+- No pay-as-you-go.
 
-The source contains a shorter collapsed implementation prompt and a more complete expanded implementation prompt.
+The actual public pricing notes identify commercial values as provisional.
 
-These are two presentations of the same project-level handoff concept.
+Do not silently finalize:
 
-Use one canonical complete prompt.
+- Subscription prices.
+- Monthly allowance quantities.
+- Extra usage package prices or quantities.
+- Production currency.
+- Annual subscription pricing.
+- Annual discount.
+- Tax calculation.
+- Proration.
+- Refund eligibility.
+- Extra usage expiration.
+- Extra usage treatment after subscription expiry.
+- Recurring payment methods.
+- Production payment-provider configuration.
 
-The collapsed presentation may preview or truncate its content.
+### Demonstration values
 
-The expanded presentation reveals the complete prompt.
+The source includes:
 
-Copy prompt must always copy the same complete canonical prompt.
+- Pro monthly subscription: $19.00.
+- Pro monthly AI allowance: 100.
+- 100 extra AI usage: $16.00.
+- Applicable tax: $0.00.
+- Visa ending in 4242.
+- Illustrative November and December 2026 dates.
 
-Do not generate one incomplete prompt for the collapsed state and another incompatible prompt for the expanded state.
+These are prototype fixtures only.
 
-### Single selected artifact
+Reuse the existing F19 demonstration catalog.
 
-The Selected Artifacts artboard retains Markdown package (.zip) in its format control while its footer displays Download Markdown.
+Do not introduce separate contradictory checkout prices.
 
-Resolve this inconsistency.
+Do not replace unresolved public commercial values with demonstration values.
 
-When exactly one artifact is selected, use direct Markdown download as the default effective output.
-
-The format control, preview, filename, file count, footer, and download action must agree with the actual effective output.
-
-Do not show Download Markdown and silently generate a ZIP.
-
-### Frontend-only CLI behavior
-
-The source describes the intended future CLI product behavior.
-
-It does not establish an existing CLI package, executable command syntax, authentication protocol, or backend API.
-
-Do not invent these implementation details.
-
-Implement the approved visual states through an explicitly simulated frontend contract.
+Use a concise visible prototype indication wherever a checkout or invoice could otherwise be mistaken for a real financial transaction.
 
 ## 5. Technology constraints
 
-Continue using:
+Continue using the existing installed stack:
 
 - TanStack Start.
 - TanStack Router.
@@ -245,2592 +244,2090 @@ Continue using:
 - Lucide React.
 - TanStack Query.
 - Zod.
-- Existing Geist Variable and Geist Mono Variable fonts.
+- Existing Geist fonts.
 - Existing appearance mechanism.
 - Existing Vitest, Oxlint, and Oxfmt tooling.
 
-Consult Context7 and installed package definitions for relevant version-specific APIs.
+Use Context7 for applicable installed-version APIs.
 
-Verify the existing:
+Verify relevant behavior against official documentation and installed package definitions.
 
-- Routing and validated search-state conventions.
-- Query and asynchronous mutation APIs.
-- Tiptap Markdown serialization boundary.
-- Clipboard support.
-- Browser Blob and object URL behavior.
-- Existing compression or ZIP dependencies.
+Do not install a payment SDK for this task.
 
-If Context7 is unavailable, use official documentation and local dependency inspection.
+The existing dormant Midtrans dependency must remain unused by frontend checkout components.
 
-Do not upgrade unrelated packages.
+Do not instantiate real Midtrans clients, Snap sessions, payment URLs, webhook endpoints, or merchant credentials.
 
-### ZIP dependency
-
-Inspect the current dependency inventory first.
-
-Reuse an existing suitable browser-compatible ZIP utility if one is already available.
-
-If none exists, a small maintained browser-compatible library such as fflate is an acceptable implementation direction.
-
-Verify its actual stable version, compatibility, license, browser support, and available APIs before installing it.
-
-Do not install several compression libraries for the same task.
-
-Do not manually implement a complex ZIP binary format unless there is a compelling documented reason.
-
-Keep ZIP-specific code lazy-loaded or scoped to the export operation.
-
-Do not require a Node.js server, external API, cloud storage, or operating-system compression utility to generate downloadable files.
+Use the existing F17 browser download utilities where suitable.
 
 ---
 
-# Part A — Project Handoff Routes and Layout
+# Part A — Routes and Shared Checkout Layout
 
-## 6. Routing
+## 6. Route integration
 
-Reuse the existing authenticated project route architecture.
+Reuse the existing authenticated route architecture.
 
-Connect the two actions established during F16:
-
-```text
-Implementation
-├── Implement with AI
-└── Export project
-```
-
-Illustrative route structure:
+Illustrative destinations:
 
 ```text
-/projects/$projectId/implement
-/projects/$projectId/export
+/settings/billing
+/settings/billing/plans
+/settings/billing/checkout/$intentId
+/settings/billing/payments/$paymentId
+/settings/billing/history
+/settings/billing/invoices/$invoiceId
 ```
 
-These are suggested URLs, not URLs defined by FigCraft.
+Adapt to actual repository conventions.
 
-Use actual repository conventions.
+The route identifiers must resolve actual account-owned prototype records.
 
-Preserve the stable project ID throughout both experiences.
+Do not use arbitrary query parameters as payment confirmation.
 
-Do not create a new project when entering either page.
+Do not allow a route such as `?status=success` to directly activate a subscription or grant extra usage.
 
-Resolve the current project through the existing canonical project service.
+Opening a checkout route must not automatically submit a payment.
 
-Handle missing, deleted, archived, or otherwise unavailable projects using the established lifecycle policy.
+Opening a payment-result route must not create another transaction.
 
-Do not restore deleted projects from stale export selections or cached implementation prompts.
+Opening an invoice route must not grant any entitlement.
 
-### Route guards
+Handle missing, invalid, expired, and wrong-account identifiers safely.
 
-Implement with AI availability must use the actual F16 planning-readiness contract.
+Preserve the current account identity through every step.
 
-Export project availability must remain independent from complete implementation readiness.
-
-A project with a valid PRD but no Tasks must still be able to export its PRD.
-
-Direct URL navigation must enforce the same applicable readiness rules as the Implementation dropdown.
-
-Do not rely only on disabled menu styling.
-
-## 7. Dedicated project topbar
+## 7. Checkout topbar and page composition
 
 Use:
 
 ```text
-44905 — Implement with AI Project Topbar
-45121 — Export Project Topbar
+46962 — Subscription Checkout Topbar
+46967 — Checkout Wrap
+46969 — Two Columns
+
+66100 — Extra Usage Checkout Back Action
+66103 — Extra Usage Checkout Wrap
+66105 — Two Columns
 ```
 
-Reference height: 52px.
+Desktop reference:
 
-Approved composition:
+- Topbar height: 52px.
+- Main content width: 920px.
+- Payment Details width: 520px.
+- Order Summary width: 372px.
+- Approximate column gap: 28px.
 
-```text
-Specenter / Fintrack                  Back to workspace
-```
+Use natural content height and fluid maximum widths.
 
-Use the actual project name.
+Do not use the persistent 240px Settings sidebar on Desktop Checkout.
 
-Preserve the source brand treatment, compact typography, alignment, and border.
+Approved topbar destinations:
 
-Do not render:
+Subscription checkout:
 
-- Public navigation.
-- Public footer.
-- Dashboard sidebar.
-- Main Workspace navigation rail.
-- PRD / AC / Tasks artifact tabs.
-- Unrelated account-management navigation.
+"Back to plans"
 
-These are dedicated project handoff pages.
+Extra usage checkout:
 
-Reuse a shared project-handoff topbar between Implement with AI and Export Project.
+"Back to billing"
 
-### Back to workspace
+Follow the actual visible source copy, not inherited layer names.
 
-Return to the actual originating project workspace.
+Preserve validated internal return destinations.
 
-Where a valid previous task view is available, preserve it.
+Do not use arbitrary externally supplied return URLs.
 
-For example, entering Implement with AI from Task List should not necessarily return the user to a reset Canvas view.
+Use the existing Settings navigation on Mobile as established by the responsive reference.
 
-If no originating view is available, use the established safe project workspace destination.
+## 8. Checkout-intent validation
 
-Do not use uncontrolled browser history as the only navigation mechanism.
+Consume the actual F19 checkout intent.
 
-Directly opened pages must still provide a valid same-project return path.
+Validate:
 
-## 8. Layout geometry
+- Intent identity.
+- Account identity.
+- Purchase purpose.
+- Current subscription context.
+- Target plan, if applicable.
+- Billing interval, if applicable.
+- Extra usage package, if applicable.
+- Demonstration quote availability.
+- Applicable eligibility.
+- Intent lifecycle.
+- Existing associated payment attempts.
 
-Implement with AI Desktop:
-
-- Topbar: 52px high.
-- Outer content region: 840px reference width.
-- Main inner content: 800px reference width.
-- Project Context Summary: 520 × 42px.
-- CLI Setup Snippet: 560 × 144px.
-- Project Prompt Card: 680 × 227px in collapsed reference.
-- Expanded prompt region: 800 × 340px in its reference.
-- Open Kanban bar: 800 × 64px in the main product artboard.
-
-Export Project Desktop:
-
-- Topbar: 52px high.
-- Outer content region: 920px reference width.
-- Main content: 880px reference width.
-- Artifact selection and package preview region: 880 × 214px.
-- Package Preview reusable component: approximately 340 × 171px.
-- Export footer: 880 × 34px.
-
-These are source measurements.
-
-Use fluid width, appropriate maximum-width constraints, responsive padding, and natural content height.
-
-Do not force the text content into a fixed-height card if the actual project name or prompt is longer.
-
-Keep the layout compact and source-faithful.
-
-Do not turn the handoff pages into generic SaaS landing pages.
-
----
-
-# Part B — Implementation Readiness and Context
-
-## 9. Readiness contract
-
-Reuse the canonical readiness selector established during F16.
-
-A project-level implementation handoff should be eligible when the current planning artifacts form a coherent implementation plan.
-
-Evaluate applicable:
-
-- Valid project identity.
-- Confirmed project context.
-- Selected technology information.
-- Valid committed PRD.
-- Valid committed Acceptance Criteria.
-- Meaningful committed task collection.
-- Valid prerequisite relationships.
-- Acyclic dependency graph.
-- Relevant unresolved upstream review requirements.
-- Meaningful unsaved editing conflicts.
-
-Use actual existing progression rules.
-
-Do not create contradictory independent readiness algorithms in F16 and F17.
-
-### Readiness is not progress
-
-Do not require all tasks to be Done.
-
-A valid project with twelve tasks, all in To do, can be ready for implementation.
-
-A project with every task marked Done can still require review after its source requirements change.
-
-Do not use implementation percentage as the sole readiness signal.
-
-### Readiness failure
-
-When the task plan is incomplete or invalid:
-
-- Explain the actual missing prerequisite.
-- Preserve all existing planning artifacts.
-- Provide a valid return-to-workspace action.
-- Keep applicable export functionality available.
-
-Do not silently generate missing requirements to make the project appear ready.
-
-Do not fabricate AI usage restrictions.
-
-## 10. Project Context Summary
-
-Use:
-
-```text
-44863 — Reusable Project Context Summary
-44918 — Initial Setup instance
-44968 — Returning User instance
-45016 — Project Access Confirmed instance
-```
-
-Approved source inventory:
-
-```text
-PRD                 Available
-Acceptance Criteria Available
-Tasks               12 tasks
-```
-
-Derive actual values.
-
-The task count comes from the committed canonical task collection.
-
-Do not count pending proposed tasks.
-
-Do not count abandoned task creation drafts.
-
-Do not hardcode twelve tasks.
-
-Availability must reflect actual artifact state.
-
-The source does not display Discovery, Tech Stack, or Feature Canvas as extra export-style cards.
-
-Keep their relevant context available internally without adding unrelated summary widgets.
-
-Do not add a large project-readiness percentage, artificial quality score, or analytics section.
-
----
-
-# Part C — Implement with AI
-
-## 11. Initial Setup page
-
-Use:
-
-```text
-44904 — Initial Setup / Light
-63616 — Initial Setup / Dark
-
-44914 — Main Content
-44915 — Page Heading
-44918 — Project Context Summary
-44928 — Setup Section Heading
-44931 — CLI Setup Snippet
-44937 — Copy Prompt Section Heading
-44938 — Implementation Prompt Card
-44948 — Track Implementation Progress
-```
-
-Approved heading:
-
-"Implement with AI"
-
-Approved supporting copy:
-
-"Use your project plan with your coding agent."
-
-Preserve the two-step composition.
-
-```text
-1. Set up Specenter CLI
-
-   [CLI setup instructions]
-
-2. Copy the implementation prompt
-
-   [Implementation prompt card]
-
-Track implementation progress
-                                    Open Kanban
-```
-
-Do not introduce a third step for selecting an AI model.
-
-Do not introduce an installation wizard with invented terminal commands.
-
-Do not introduce separate instructions for every task.
-
-Do not add additional model-specific prompt cards.
-
-## 12. CLI Setup Snippet
-
-Use:
-
-```text
-44873 — Reusable CLI Setup Snippet
-44931 — Product Instance
-
-44933 — Specenter CLI setup
-44935 — Copy setup instructions
-44936 — Setup instruction content
-```
-
-Preserve the actual source component anatomy:
-
-- Compact heading.
-- Copy setup instructions action.
-- Readable instruction content.
-- Appropriate monospace treatment where established by the source.
-
-The source describes four conceptual steps:
-
-1. Access Specenter CLI in the local coding workspace.
-2. Authenticate the Specenter account.
-3. Connect the local folder to the current project.
-4. Retrieve PRD, Acceptance Criteria, and Tasks.
-
-Use the actual current project name in applicable text.
-
-### Critical restriction
-
-The frontend phase does not establish an operational CLI.
-
-Do not invent:
-
-```text
-npm install -g specenter-cli
-npx specenter init
-specenter login
-specenter connect
-specenter pull
-specenter task update
-```
-
-These examples are prohibited invented command syntax, not implementation instructions.
-
-Do not display fake API keys, access tokens, executable installation links, authorization URLs, or terminal output.
-
-Do not copy fictional shell commands to the user's clipboard.
-
-Use the approved conceptual setup instructions.
-
-Add a concise prototype clarification in the appropriate setup context indicating that actual CLI connectivity is not available in the current frontend implementation.
-
-Do not turn the clarification into a large intrusive development banner.
-
-### Functional boundary
-
-Copy setup instructions copies actual instructional text.
-
-It does not:
-
-- Install a CLI.
-- Open a terminal.
-- Authenticate an account.
-- Access local folders.
-- Connect a repository.
-- Issue a token.
-- Change implementation progress.
-
-## 13. Copy setup instructions
-
-Use the existing clipboard utility if suitable.
-
-Requirements:
-
-- Copy the complete setup instructions.
-- Include the actual current project context.
-- Preserve meaningful line breaks.
-- Do not copy truncated visible text.
-- Do not include hidden UI labels or decorative icons.
-- Do not copy actual or fictional credentials.
-- Handle clipboard rejection.
-- Show success feedback only when the copy operation succeeds.
-
-Use the browser Clipboard API through a real user-initiated interaction.
-
-If clipboard access is unavailable, provide a minimal selectable-text fallback.
-
-Do not claim success based solely on a button click.
-
-The approved feedback reference:
-
-```text
-45087 — Setup instructions copied
-```
-
-Use temporary success feedback through the existing toast convention.
-
-Do not leave a permanent success message covering subsequent controls.
-
-## 14. Returning User page
-
-Use:
-
-```text
-44954 — Returning User / Light
-63666 — Returning User / Dark
-
-44964 — Main Content
-44981 — Collapsed Setup Row
-44986 — Implementation Prompt Card
-44996 — Open Kanban Bar
-```
-
-Source supporting copy includes the current implementation progress.
-
-Example:
-
-"Resume implementation with your coding agent — 4 of 12 tasks done."
-
-Derive progress using the F16 canonical progress selector.
-
-Do not persist a separate returning-user progress counter.
-
-The setup section is collapsed by default for the appropriate returning-user state.
-
-Approved action:
-
-"Show setup"
-
-Opening Show setup must reveal the actual setup instructions.
-
-Do not reset the project or start simulated authentication merely because setup instructions were expanded.
-
-### Returning-user definition
-
-The source does not fully define how a returning user is detected.
-
-Use a minimal project-scoped frontend policy.
-
-For example:
-
-- Track whether the implementation handoff has previously been opened or setup instructions reviewed.
-- Use actual existing implementation progress when displaying the resume description.
-- Keep the returning-user preference separate from simulated connection authorization.
-
-Opening the page previously does not prove that a real local coding workspace is connected.
-
-Do not infer confirmed CLI authorization from task progress.
-
-Document the implemented returning-user policy.
-
-## 15. Project Access Confirmed
-
-Use:
-
-```text
-45002 — Project Access Confirmed / Light
-63714 — Project Access Confirmed / Dark
-
-45029 — Confirmed Access Row
-45030 — Access Confirmation
-45031 — View setup
-```
-
-The approved source displays a checkmark and confirmation for the current project.
-
-The frontend prototype may render this visual state only after an explicit successful mock authorization outcome.
-
-Use actual project identity in the displayed message.
-
-Maintain clear distinction between simulated confirmation and genuine authorization.
-
-Do not show the confirmed-access state merely because:
-
-- Setup instructions were copied.
-- The project prompt was copied.
-- The page was opened twice.
-- A task was manually marked Done.
-- The user selected Open Kanban.
-- A fixed timer elapsed without an operation result.
-
-View setup must reveal the existing instructions.
-
-It must not automatically clear the confirmed mock state.
-
----
-
-# Part D — Simulated CLI Connection Lifecycle
-
-## 16. Reuse F16 progress integration
-
-F16 established the frontend-only task progress-event boundary.
-
-Reuse it.
-
-F17 establishes the corresponding simulated workspace-connection experience.
-
-Do not implement a second progress-event service.
-
-Do not create separate canonical Kanban progress.
-
-The frontend mock connection contract should remain suitable for replacement by a future real backend integration.
-
-No production transport or protocol is selected by this task.
-
-## 17. Connection state model
-
-Use a small validated frontend model.
-
-Illustrative direction:
+Supported purposes:
 
 ```ts
-type MockCliConnectionState =
-  | 'not-connected'
-  | 'awaiting-authorization'
-  | 'authorized'
-  | 'authorization-failed'
-  | 'expired'
-  | 'project-mismatch'
+type CheckoutPurpose =
+  | 'subscribe'
+  | 'upgrade'
+  | 'renew'
+  | 'extra-usage'
 ```
 
-An associated record may contain:
+Do not establish another incompatible intent model.
+
+Do not create an intent from arbitrary browser-supplied payment amounts.
+
+If the selected plan or package is no longer valid, preserve the user's selection where recoverable and provide the appropriate route back to F19.
+
+Do not silently substitute a different plan or package.
+
+---
+
+# Part B — Order Review and Quote Ownership
+
+## 9. Canonical demonstration quote
+
+Use one immutable quote snapshot for each applicable checkout attempt.
+
+Illustrative structure:
 
 ```ts
-type MockCliConnection = {
-  projectId: string
-  state: MockCliConnectionState
-  connectedProjectId?: string
-  lastCheckedAt?: string
+type DemoMoney = {
+  currency: string
+  minorUnits: number
+}
+
+type DemoCheckoutQuote = {
+  id: string
+  intentId: string
+  accountId: string
+  purpose: CheckoutPurpose
+  description: string
+
+  subtotal: DemoMoney
+  tax: DemoMoney
+  total: DemoMoney
+
+  targetPlanId?: 'pro' | 'max'
+  billingInterval?: 'monthly' | 'yearly'
+  extraUsageQuantity?: number
+
+  createdAt: string
   simulated: true
 }
 ```
 
-Adapt to the actual F16 integration contract.
+Adapt to the actual F19 contract.
 
-Do not create speculative production session or token schemas.
+Use integer minor units for monetary arithmetic.
 
-Do not store real credentials.
+Validate:
 
-Keep this state distinct from the existing application login session.
+- Non-negative supported values.
+- Matching currency across monetary fields.
+- Coherent subtotal, tax, and total.
+- Correct plan or package identity.
+- Correct account and intent association.
 
-A signed-in Specenter web user is not necessarily an authorized local CLI workspace.
-
-A simulated connection state is not evidence of a real connection.
-
-## 18. CLI setup state references
-
-Use:
+For the ordinary demo quote:
 
 ```text
-45085 — CLI Setup States & Handoff Feedback / Light
-63797 — Dark counterpart
+Total = Subtotal + Applicable tax
 ```
 
-Actual source states:
+Do not invent actual production tax rules.
 
-| Node | State | Action |
-|---|---|---|
-| 45087 | Setup instructions copied | Temporary confirmation |
-| 45091 | Awaiting project authorization | Check status |
-| 45097 | Authorization failed | Retry setup |
-| 45103 | CLI connection expired | Reconnect |
-| 45109 | Project mismatch | Switch project |
-| 45115 | Prompt copied | Temporary confirmation |
+A demo tax value of zero does not establish tax exemption.
 
-Implement these as meaningful state presentations.
+If a numerical quote is unresolved, do not invent an amount to enable checkout.
 
-Do not render all six messages simultaneously.
+Provide an honest unavailable-quote recovery state.
 
-Do not create six separate product routes.
+## 10. Quote consistency
 
-Use existing neutral feedback and recovery primitives.
+The following must agree:
 
-Avoid decorative status dots.
+- Selected plan or extra usage package.
+- Order Summary.
+- Amount submitted to the mock provider.
+- Confirmed transaction amount.
+- Billing History.
+- Invoice Detail.
+- Downloaded invoice.
 
-## 19. Awaiting project authorization
+Do not calculate the historical invoice using the current catalog price.
 
-Approved source heading:
+Do not recalculate an already confirmed payment because a catalog fixture later changes.
 
-"Awaiting project authorization"
+Changing the selection requires a new validated quote or appropriate new checkout intent.
 
-Action:
-
-"Check status"
-
-Use the existing mock-provider boundary.
-
-Check status must resolve the appropriate current simulated connection state.
-
-Do not fabricate real external authorization.
-
-In a normal frontend-only environment without a configured real integration, represent the unavailable real connection honestly.
-
-Deterministic test scenarios may supply successful, pending, failed, or mismatched simulated results.
-
-Do not expose developer-only scenario selectors in the production-facing UI.
-
-Prevent overlapping status-check operations.
-
-Use an actual operation identity so stale responses cannot authorize the wrong project.
-
-## 20. Authorization failed
-
-Approved heading:
-
-"Authorization failed"
-
-Action:
-
-"Retry setup"
-
-Preserve the current project.
-
-Preserve existing setup and prompt state.
-
-Retry setup must invoke the appropriate simulated recovery boundary or reopen the required setup context.
-
-Do not delete planning artifacts.
-
-Do not reset implementation progress.
-
-Do not log the user out of the web application solely because a simulated CLI authorization failed.
-
-Do not invent an OAuth login endpoint or local authentication callback.
-
-## 21. CLI connection expired
-
-Approved heading:
-
-"CLI connection expired"
-
-Action:
-
-"Reconnect"
-
-Connect the F16 simulated synchronization-failure action to this state.
-
-Preserve previously accepted implementation statuses.
-
-Reconnect must use the correct project-scoped mock operation.
-
-Do not generate a new project access token.
-
-Do not claim a real expired token exists.
-
-Manual Kanban editing remains available.
-
-Export remains available.
-
-Copy prompt remains available for valid planning data, subject to the appropriate truthful frontend-only handoff guidance.
-
-## 22. Project mismatch
-
-Approved heading:
-
-"Project mismatch"
-
-Action:
-
-"Switch project"
-
-The state represents a simulated local workspace associated with a different project.
-
-Use actual project identities where available.
-
-Do not automatically replace the current browser project with another project.
-
-Do not overwrite the other project's task plan.
-
-The recovery action must resolve the mismatch through the mock connection boundary.
-
-Do not automatically authorize the requested project without an explicit corresponding simulated result.
-
-Do not allow a progress event intended for another project to update the current project's tasks.
-
-## 23. Cancellation and stale-result protection
-
-Every asynchronous mock connection operation must belong to:
-
-- Current project identity.
-- Current operation identity.
-- Relevant connection state.
-
-Ignore obsolete results after:
-
-- Project switching.
-- Project deletion.
-- Operation cancellation.
-- A newer connection attempt.
-- Relevant route teardown.
-
-Do not let an old project's successful simulated authorization appear as confirmation for the newly opened project.
-
-Do not use indefinite polling during the frontend-only phase.
-
-Clean up timers and operation resources.
-
-The actual production connection mechanism belongs to a later backend implementation.
+Do not mutate an existing confirmed transaction snapshot.
 
 ---
 
-# Part E — Canonical Project Implementation Prompt
+# Part C — Subscription Checkout
 
-## 24. Prompt architecture
-
-The implementation prompt is project-level.
-
-It instructs an external coding agent to work from the approved Specenter planning artifacts.
-
-It is not:
-
-- A separate generated prompt for every task.
-- The code of the planned application.
-- An executable shell script.
-- An autonomous coding agent.
-- A hidden system prompt.
-- A real LLM generation request.
-
-Use a deterministic local prompt builder.
-
-A suitable conceptual boundary:
-
-```ts
-buildProjectImplementationPrompt(context)
-```
-
-The builder receives the actual current project's validated handoff context.
-
-Do not call AI simply to build this standard implementation instruction.
-
-Do not deduct AI usage.
-
-Do not hardcode Fintrack.
-
-Do not confuse the project's selected implementation stack with Specenter's own internal stack.
-
-## 25. Source prompt requirements
+## 11. Payment Details
 
 Use:
 
 ```text
-44887 — Reusable Project Prompt Card
-44892 — Collapsed Prompt Content
-
-45049 — Expanded Project Prompt
-45075 — Complete Expanded Prompt Content
+46970 — Payment Details
+46973 — Hosted Option
+46976 — Billing Info
 ```
 
-The complete expanded source establishes these instructions:
+Approved heading:
 
-- Implement the actual project using its approved planning artifacts.
-- Retrieve the current PRD, Acceptance Criteria, and structured implementation tasks.
-- Understand project requirements, selected technologies, scope boundaries, and dependencies.
-- Inspect current implementation statuses.
-- Avoid repeating completed work unnecessarily.
-- Follow a valid dependency-respecting implementation order.
-- Confirm prerequisites before starting a task.
-- Update task progress through the CLI when the integration is available.
-- Verify relevant acceptance criteria before declaring completion.
-- Do not mark tasks Done when required verification has failed or is incomplete.
+"Payment details"
 
-Preserve these requirements.
+Approved payment option:
 
-Do not expand the prompt into an unrelated massive generic coding-agent instruction.
+"Hosted checkout"
 
-The source establishes a concise project handoff, not an entire alternative implementation plan.
+"Selected"
 
-## 26. Frontend-only prompt handling
+Approved identity section:
 
-The intended source prompt assumes a configured operational CLI.
+"Billing account"
 
-The current frontend implementation cannot provide that integration.
+The source describes payment being completed through a hosted payment provider.
 
-Preserve the intended future CLI handoff concept without copying instructions that falsely assume the CLI is currently operational.
+Retain that intended product architecture.
 
-Use a minimal conditional distinction:
+For the current frontend implementation, make the simulated nature clear.
 
-- If an actual configured Specenter CLI is available in a future integration, retrieve artifacts and synchronize statuses through it.
-- Otherwise, use the exported planning Markdown files supplied by the user and report implementation progress for manual tracking.
+Do not falsely state that a real secure provider session has been established.
 
-The current frontend mock authorization state must not be treated as evidence of actual CLI availability.
+Display the actual current mock account's name and email.
 
-Do not generate invented CLI commands.
+Do not hardcode Alex Morgan.
 
-Do not instruct the coding agent to execute commands that have not been defined by the product.
+Do not make the billing identity editable through checkout unless an existing approved account contract already supports it.
 
-Do not tell the coding agent that it has already retrieved project files when no retrieval has occurred.
+Do not introduce a separate billing-profile database.
 
-### Illustrative canonical prompt
+## 12. Payment credential exclusions
 
-Use the actual project name and source-aligned wording.
-
-A suitable frontend-compatible direction:
-
-```text
-Implement the [project name] project using its approved
-Specenter planning artifacts.
-
-Retrieve the current PRD, acceptance criteria, and
-structured implementation tasks through the configured
-Specenter CLI, if available. Otherwise, use the exported
-planning files provided with this instruction.
-
-Read and understand the project requirements, selected
-technology stack, scope boundaries, and task dependencies
-before beginning implementation.
-
-Inspect the existing implementation and task statuses.
-Avoid repeating completed work unnecessarily. Follow a
-valid dependency-respecting implementation order and
-confirm required prerequisites before starting each task.
-
-Verify the relevant acceptance criteria using checks
-appropriate to the task. Do not mark a task done if its
-required verification has failed or remains incomplete.
-
-Synchronize task progress through the configured CLI
-when available. Otherwise, report status updates using
-the stable task identifiers for manual tracking.
-```
-
-This is a source-aligned implementation recommendation, not a new source-extracted paragraph.
-
-Keep the final prompt concise and appropriate to the actual product.
-
-## 27. Current project context
-
-The prompt must identify the actual project.
-
-Use meaningful current project context where necessary.
-
-Do not fabricate:
-
-- Repository URL.
-- Local project folder.
-- Operating system.
-- Coding agent.
-- Framework versions.
-- Deployment destination.
-- Installed CLI.
-- Existing application files.
-- Completed implementation checks.
-
-Do not include secrets, access tokens, user account credentials, or private application configuration in the prompt.
-
-Do not expose raw unrelated conversation history.
-
-The approved planning artifacts remain the authoritative implementation specification.
-
-Do not embed a second independently generated full PRD, AC collection, and task list inside the prompt.
-
-The exported planning files provide that content.
-
-### Pending changes
-
-The prompt must not direct the coding agent to implement unaccepted AI proposals.
-
-Resolve meaningful unsaved planning conflicts according to the existing readiness policy.
-
-Do not describe an outdated task plan as current without appropriate review.
-
-## 28. Implementation Prompt Card
-
-Use:
-
-```text
-44938 — Initial Setup Prompt Card
-44986 — Returning User Prompt Card
-45033 — Access Confirmed Prompt Card
-44887 — Reusable Component
-```
-
-Reference size: 680 × 227px.
-
-Approved anatomy:
-
-```text
-Implementation prompt                 Expand
-────────────────────────────────────────────
-
-[Prompt content preview]
-
-────────────────────────────────────────────
-One project-level prompt for your coding agent
-
-                                  Copy prompt
-```
-
-Preserve:
-
-- Header.
-- Expand action.
-- Readable prompt preview.
-- Footer.
-- Copy action.
-- Compact source styling.
-
-Use the actual canonical prompt as the preview source.
-
-Do not maintain a separately hardcoded preview string that can become inconsistent with copied content.
-
-Long project names and long prompt content must wrap or truncate predictably without obscuring controls.
+The approved design does not contain a card-entry form.
 
 Do not add:
 
-- Regenerate prompt.
-- Model selection.
-- Prompt quality score.
-- Prompt marketplace.
-- Edit prompt with AI.
-- Per-task prompt tabs.
-- Code execution controls.
+- Card number input.
+- CVV input.
+- Real expiry-date entry.
+- Banking credentials.
+- Payment PIN.
+- OTP.
+- E-wallet credentials.
+- Real QR payment codes.
+- Virtual account payment numbers.
+- Payment authentication secrets.
 
-## 29. Expanded Project Prompt
+Do not request actual financial information.
 
-Use:
+The simulated hosted checkout must operate without real payment credentials.
 
-```text
-45049 — Expanded Project Prompt / Light
-63761 — Expanded Project Prompt / Dark
+Do not generate realistic executable payment instructions.
 
-45073 — Expanded Prompt Heading
-45074 — Expanded Content Region
-45075 — Prompt Body
-45077 — Copy prompt
-```
-
-The source replaces the ordinary setup/prompt composition with a focused expanded prompt presentation while retaining project context and Open Kanban access.
-
-Implement the actual expanded state.
-
-Do not display the entire expanded prompt as a small unreadable tooltip.
-
-Do not stack duplicate collapsed and expanded prompt cards.
-
-The user must be able to return to the normal setup view.
-
-The source does not establish a complete dedicated Collapse control.
-
-Use the smallest source-consistent return action and document its placement.
-
-Expanded and collapsed states consume the same canonical prompt.
-
-Changing appearance or expanding the prompt must not regenerate different instructions.
-
-## 30. Copy prompt
-
-Copy the complete canonical implementation prompt.
-
-Requirements:
-
-- Same content from collapsed and expanded states.
-- Correct actual project name.
-- Complete instructions.
-- Preserved line breaks.
-- No truncation.
-- No fake command syntax.
-- No authentication credentials.
-- No invisible UI metadata.
-
-Copying the prompt must not:
-
-- Change task statuses.
-- Mark implementation started.
-- Mark implementation completed.
-- Connect the CLI.
-- Create a new project.
-- Deduct AI usage.
-- Trigger actual coding activity.
-
-Use actual clipboard operation success to display feedback.
-
-Reference:
-
-```text
-45115 — Prompt Copied feedback
-```
-
-The source mentions Claude Code, Codex, Cursor, Google Antigravity, OpenCode, and GitHub Copilot as examples of external coding agents.
-
-These are informational examples.
-
-Do not present them as individually integrated providers.
-
-Do not redirect or send project content to any external provider automatically.
-
-## 31. Open Kanban
+## 13. Subscription Order Summary
 
 Use:
 
 ```text
-44897 — Reusable Open Kanban Bar
-44948 — Initial Setup instance
-44996 — Returning User instance
-45043 — Access Confirmed instance
-45079 — Expanded Prompt instance
+46979 — Order Summary
+46981 — Selected Plan
+46984 — Billing Period
+46987 — Plan Price
+46990 — Applicable Tax
+46994 — Total
+46997 — Primary Action
 ```
 
-Approved heading:
+Approved sample composition:
 
-"Track implementation progress"
+```text
+Order summary
 
-Approved action:
+Selected plan
+Pro plan (Monthly)
 
-"Open Kanban"
+Billing period
+Monthly subscription
 
-Navigate to the actual F16 Kanban view for the same project.
+Plan price
+100 AI usage / mo — $19.00
 
-Use the established route or validated view-state contract.
+Applicable tax
+$0.00
 
-Do not generate a new Kanban artifact.
+──────────────────────────────
 
-Do not reset implementation status.
+Total due              $19.00
 
-Do not mark the CLI connected.
+Subscribe
+```
 
-The source's supporting text describes intended CLI status synchronization.
+Derive all values from the actual validated intent and demonstration quote.
 
-Use concise truthful wording that distinguishes current manual/mock progress tracking from the future real CLI integration.
+Do not hardcode Pro.
 
-Manual status editing must remain usable without CLI connectivity.
+Do not silently convert a yearly intent into a monthly purchase.
+
+If a yearly quote is not configured, show the appropriate unavailable state rather than multiplying the sample monthly price and treating that as an approved annual offer.
+
+Preserve the source button label Subscribe for an initial subscription.
+
+For upgrade and renewal, use minimal contextual wording where needed, such as Confirm upgrade or Renew subscription.
+
+The source does not contain dedicated complete upgrade and renewal checkout artboards.
+
+Reuse the same composition rather than inventing new payment-page designs.
+
+## 14. Subscription checkout submission
+
+Before submitting:
+
+1. Resolve current account.
+2. Resolve the actual checkout intent.
+3. Validate the selected paid plan.
+4. Validate applicable billing interval.
+5. Validate the immutable demonstration quote.
+6. Revalidate subscription context.
+7. Resolve conflicting active payment attempts.
+8. Prevent duplicate submission.
+9. Invoke the deterministic mock hosted-payment provider.
+
+Submitting checkout must not immediately activate a subscription.
+
+Do not grant a monthly allowance.
+
+Do not reset current usage.
+
+Do not cancel the previous subscription.
+
+Do not create a successful Paid transaction prematurely.
 
 ---
 
-# Part F — Export Project
+# Part D — Extra Usage Checkout
 
-## 32. Export Project page
+## 15. Extra Usage order review
 
 Use:
 
 ```text
-45120 — All Artifacts Selected / Light
-63831 — Dark counterpart
+66097 — Extra Usage Checkout / Light
+66196 — Dark counterpart
 
-45130 — Main Content
-45131 — Heading Region
-45134 — Artifact Selection and Format
-45163 — Divider
-45164 — Export Footer
+66106 — Payment Details
+66115 — Order Summary
+66117 — Extra Usage Package Row
+66120 — Purchase Type Row
+66123 — Subtotal Row
+66126 — Applicable Tax Row
+66130 — Total
+66133 — Complete Purchase Action
 ```
 
-Approved heading:
-
-"Export project"
-
-Supporting copy:
-
-"Download your planning files."
-
-Preserve the source two-region composition:
+Approved sample:
 
 ```text
-Include in export             Package preview
+Order summary
 
-[✓] PRD                        project-name/
-[✓] Acceptance Criteria         ├── prd.md
-[✓] Tasks                       ├── acceptance-criteria.md
-                                └── tasks.md
+Extra usage package
+100 AI usage
 
-Format
-Markdown package (.zip)
+Purchase type
+One-time purchase
 
-─────────────────────────────────────────────
+Subtotal
+$16.00
 
-3 files — Markdown package          Download ZIP
+Applicable tax
+$0.00
+
+──────────────────────────────
+
+Total due       $16.00 (One-time)
+
+Complete purchase
 ```
 
-Use actual availability and current project identity.
+Use the actual package selected in F19.
 
-Do not add dashboard metrics, marketing content, extra file types, cloud-sharing options, or automatic deployment features.
+Support the existing demonstration package inventory without creating new commercial offers.
 
-## 33. Artifact inventory
+Do not hardcode the 100-usage package.
 
-The approved project export includes exactly three selectable planning artifacts.
+Do not show a subscription billing interval for a one-time purchase.
 
-| Artifact | Package filename |
-|---|---|
-| PRD | prd.md |
-| Acceptance Criteria | acceptance-criteria.md |
-| Tasks | tasks.md |
+Do not imply that extra usage automatically renews.
 
-Do not add separate default export checkboxes for:
+Do not add an auto-recharge option.
 
-- Discovery answers.
-- Technology stack.
-- Feature Canvas.
-- Conversation history.
-- AI proposals.
-- Version History.
-- Account information.
-- Implementation prompt.
-- CLI configuration.
-- Database schema.
-- Generated application code.
+## 16. Extra usage eligibility
 
-The current source supports three planning files.
+Revalidate the F19 eligibility selector before submitting.
 
-Relevant confirmed project context may be included within appropriate document content according to the existing serializer contract.
+The account must have the applicable simulated paid entitlement.
 
-Do not silently expand the package inventory.
+Do not allow Free or expired subscriptions to create an ordinary eligible extra usage purchase.
 
-## 34. Artifact availability
+Do not rely only on F19 hiding the Add usage button.
 
-Resolve availability through the canonical project service.
+The checkout page must perform its own domain validation.
 
-An artifact is not available merely because a route exists.
+If eligibility changes after intent creation:
 
-Distinguish:
+- Preserve the existing valid account state.
+- Do not silently activate a paid subscription.
+- Do not create an incompatible successful purchase.
+- Provide an appropriate return-to-billing recovery path.
 
-- Valid committed artifact.
-- Valid but incomplete artifact.
-- Artifact not generated.
-- Artifact loading.
-- Artifact retrieval failure.
-- Invalid data requiring recovery.
+If a mock payment is already confirmed before eligibility changes, retain the payment record and mark fulfillment as requiring reconciliation.
 
-Use the existing product lifecycle policy.
+Do not discard a confirmed payment record or automatically grant an incompatible entitlement.
 
-Export all available artifacts by default.
+The production policy for this situation remains unresolved.
 
-Unavailable artifacts must be clearly identified and unavailable for selection.
+## 17. Extra usage activation invariants
 
-Do not create empty Markdown files and pretend missing artifacts were generated.
+A successful extra usage fulfillment may update:
 
-Do not disable every available export because one artifact is unavailable.
+- Extra usage grant.
+- Extra usage balance revision.
+- Associated transaction.
+- Associated activation record.
+- Appropriate invoice availability.
 
-If Tasks have not been generated, PRD and Acceptance Criteria remain exportable.
+It must not modify:
 
-## 35. Selection behavior
+- Current subscription plan.
+- Subscription billing interval.
+- Subscription period.
+- Monthly allowance reset date.
+- Monthly amount already consumed.
+- Existing unrelated transaction history.
 
-The selection controls must update actual export configuration.
-
-Support:
-
-- Selecting available artifacts.
-- Deselecting selected artifacts.
-- Selecting a single artifact.
-- Selecting multiple artifacts.
-- No artifact selected.
-
-Use accessible checkbox controls.
-
-Preserve the source compact label and filename treatment.
-
-Do not render checkbox glyphs as inert text.
-
-The visible selected artifact count must derive from the actual selected available artifact identities.
-
-Changing selection must update:
-
-- Effective output format.
-- Package preview.
-- File count.
-- Filename.
-- Download button.
-- Validation state.
-- Read-only preview availability.
-
-Do not generate file bytes unnecessarily for every checkbox change.
-
-Build a lightweight derived export manifest first.
-
-## 36. Export formats
-
-Approved formats:
-
-```text
-Markdown package (.zip)
-Single Markdown (.md)
-```
-
-### Markdown package
-
-For multiple selected artifacts:
-
-- Create a valid ZIP archive.
-- Include one Markdown file per selected artifact.
-- Use the source-supported project directory structure.
-
-### Single Markdown
-
-For one or more selected artifacts:
-
-- Produce one Markdown file.
-- Include only the selected artifact contents.
-- Preserve their logical order.
-
-### One selected artifact
-
-The source Selected Artifacts footer explicitly establishes direct Markdown output.
-
-Use that behavior as the default for one selected artifact.
-
-Synchronize the effective format control and actual download action.
-
-Do not create a misleading one-file ZIP presentation unless an explicit future approved format behavior supports it.
-
-When returning from one selected artifact to several, restore a coherent previously selected multi-artifact format or the default ZIP format.
-
-Document the exact selection/format transition policy.
-
-Do not add PDF, DOCX, HTML, JSON, CSV, or proprietary export formats.
-
----
-
-# Part G — Export Snapshot and Serialization
-
-## 37. One coherent export snapshot
-
-Export must use a coherent project snapshot.
-
-Do not independently fetch PRD, AC, and Tasks at different times during ZIP construction without checking their relevant identities and revisions.
-
-A suitable boundary:
-
-```ts
-type ProjectExportSnapshot = {
-  projectId: string
-  projectName: string
-  selectedArtifacts: ArtifactKind[]
-  format: ExportFormat
-  artifactRevisions: ArtifactRevisionMap
-  files: ExportFile[]
-}
-
-type ExportFile = {
-  artifactKind: ArtifactKind | 'combined'
-  path: string
-  content: string
-}
-```
-
-Adapt to the actual application architecture.
-
-Do not create a second writable project database.
-
-Build the snapshot from actual selected committed artifacts.
-
-The snapshot must remain immutable during one preview or download operation.
-
-Preview, Copy Markdown, and the associated download must use the same generated content.
-
-If source artifacts change, detect the changed revisions before starting a new export.
-
-Do not silently show a preview of old content and download newer different content under the same operation.
-
-## 38. PRD serialization
-
-Reuse the F14 canonical Markdown serializer.
-
-Do not introduce another incompatible PRD conversion engine.
-
-Export actual committed document content.
-
-Preserve supported:
-
-- Document title.
-- Headings.
-- Paragraphs.
-- Lists.
-- Links.
-- Tables.
-- Dividers.
-- Applicable text formatting.
-- Requirement context where already represented.
-
-Do not export raw Tiptap JSON as a Markdown file.
-
-Do not scrape the rendered editor DOM.
-
-Do not serialize the initial generation seed when an edited current document exists.
-
-Do not discard table rows or cells.
-
-If the existing Markdown conversion cannot preserve a supported rich-text feature without loss, retain the documented compatible fallback or identify the limitation.
-
-Do not claim lossless serialization when it has not been established.
-
-Keep the export serializer independent from mounting a live document editor wherever the existing architecture permits.
-
-## 39. Acceptance Criteria serialization
-
-Reuse the F15 structured Markdown serializer.
-
-Export actual committed criteria.
-
-Organize content according to canonical module and feature grouping.
-
-Include applicable:
-
-- Stable criterion display IDs.
-- Criterion titles.
-- Given conditions.
-- When events.
-- Then outcomes.
-- Additional And conditions.
-- Source requirement references.
-- Relevant unresolved-link information.
-
-Do not omit a criterion because:
-
-- Its module is collapsed.
-- Search does not match it.
-- A filter hides it.
-- It is outside the visible viewport.
-
-Do not include uncommitted inline editing buffers.
-
-Do not include pending proposed criteria.
-
-Do not fabricate source PRD references.
-
-## 40. Task serialization
-
-Use the actual F16 canonical task plan.
-
-The source file preview establishes:
-
-```text
-Recommended implementation order
-
-Task ID
-Task title
-Phase
-Prerequisites
-Scope
-References
-```
-
-The exported task file must be sufficiently complete for the intended project-level coding-agent handoff.
-
-Include applicable:
-
-- Project name.
-- Task display IDs.
-- Actual recommended implementation order.
-- Implementation group or phase.
-- Task title.
-- Objective.
-- Implementation scope.
-- Actual prerequisite task IDs.
-- Related requirement and criterion references.
-- Verification requirements.
-- Current implementation status.
-- Relevant requirement-review warnings.
-
-Use stable task identities consistently.
-
-Do not use arbitrary array order when the dependency-aware order is available.
-
-Reuse the existing F16 topological-sort implementation.
-
-Do not regenerate the graph from visual node coordinates.
-
-Do not include:
-
-- React Flow internal state.
-- Viewport coordinates.
-- Decorative group nodes.
-- Search queries.
-- Active filters.
-- Open inspector state.
-- Temporary selection data.
-
-### Invalid graph recovery
-
-A project may contain a recoverable invalid dependency graph.
-
-Do not produce a fake valid recommended implementation order.
-
-If the task artifact is not safe for ordinary implementation export, identify the actual problem.
-
-Preserve export of other valid selected artifacts.
-
-If the existing product policy permits exporting recoverable task content, clearly identify unresolved dependency issues and omit any falsely validated implementation order.
-
-Do not automatically repair or delete user task records during export.
-
-## 41. Combined Markdown serialization
-
-When Single Markdown is selected, combine the selected artifacts into one meaningful document.
-
-Recommended structure:
-
-```md
-# Project name — Project Plan
-
-## Product Requirements Document
-
-[Actual selected PRD content]
-
-## Acceptance Criteria
-
-[Actual selected AC content]
-
-## Implementation Tasks
-
-[Actual selected Tasks content]
-```
-
-Include only selected sections.
-
-Use stable ordering:
-
-1. PRD.
-2. Acceptance Criteria.
-3. Tasks.
-
-Normalize heading boundaries deliberately so that combined content remains readable.
-
-Do not simply concatenate malformed Markdown fragments without necessary separation.
-
-Preserve code fences, tables, nested lists, links, and requirement identifiers.
-
-Do not blindly renumber or rewrite requirements.
-
-Do not fabricate a missing artifact section.
-
-The combined file is a derived export artifact.
-
-It must not become a fourth canonical planning artifact inside the project.
-
-## 42. Filename and path generation
-
-Use a deterministic sanitized project filename.
-
-Source example:
-
-```text
-fintrack/
-├── prd.md
-├── acceptance-criteria.md
-└── tasks.md
-```
-
-ZIP filename:
-
-```text
-fintrack-plan.zip
-```
-
-Combined Markdown filename:
-
-```text
-fintrack-plan.md
-```
-
-For direct single-artifact downloads, use a consistent meaningful filename aligned with the existing F14/F15 export convention.
-
-For example:
-
-```text
-fintrack-prd.md
-fintrack-acceptance-criteria.md
-fintrack-tasks.md
-```
-
-The source package entries retain their short canonical filenames.
-
-### Filename safety
-
-Handle:
-
-- Spaces.
-- Long names.
-- Unicode characters.
-- Reserved filename characters.
-- Slashes and backslashes.
-- Empty sanitized names.
-- Dot segments.
-- Windows reserved device names where applicable.
-
-Do not allow project names to create unintended ZIP directory traversal paths.
-
-Do not permit arbitrary absolute paths.
-
-Do not include user-supplied file paths as ZIP entry names.
-
-Use a safe fallback when the project name cannot produce a meaningful filename.
-
-Do not mutate the actual project display name merely to sanitize an export filename.
-
----
-
-# Part H — Package Preview and File Content Preview
-
-## 43. Simplified Package Tree
-
-Use:
-
-```text
-44879 — Export/Simplified Package Tree
-
-44881 — Package preview
-44882 — File count
-44884 — Package tree content
-
-45158 — All Artifacts Selected preview region
-```
-
-Reference component: approximately 340 × 171px.
-
-Approved ZIP example:
-
-```text
-fintrack/
-├── prd.md
-├── acceptance-criteria.md
-└── tasks.md
-```
-
-Generate the tree from the actual effective export manifest.
-
-For two selected artifacts, display exactly those two file entries.
-
-For one direct Markdown artifact, display one actual output filename.
-
-For a combined Markdown export, display one combined filename.
-
-Do not hardcode the three-file tree.
-
-Do not show one file in the preview and create three archive entries.
-
-The package tree should remain compact.
-
-Do not replace it with a complicated file-manager application.
-
-## 44. Open file preview
-
-The source provides a dedicated File Content Preview artboard but does not fully define the entry interaction from the package tree.
-
-Make actual available file entries accessible for preview using a minimal source-consistent interaction.
-
-For example, a selectable filename within the package tree.
-
-Do not add large preview buttons to every artifact row.
-
-Opening preview must preserve:
-
-- Selected artifact configuration.
-- Effective export format.
-- Current project.
-- Applicable export snapshot.
-- Return destination.
-
-Do not trigger a download merely because the user opened preview.
-
-## 45. File Content Preview page
-
-Use:
-
-```text
-45264 — File Content Preview / Light
-63975 — File Content Preview / Dark
-
-45265 — Project Topbar
-45272 — Back to export
-45275 — Package Files Sidebar
-45283 — File Content Region
-45285 — Read-only Filename
-45288 — Edit in workspace
-45290 — Copy Markdown
-45292 — Markdown Body
-```
-
-Desktop source:
-
-- Topbar: 52px high.
-- Package files sidebar: 260px wide.
-- Content region: 1180px wide.
-- Content fills available workspace height.
-
-Approved composition:
-
-```text
-Specenter / Fintrack                   Back to export
-
-Package files — 3       tasks.md (Read-only)
-prd.md                  Edit in workspace   Copy Markdown
-acceptance-criteria.md
-tasks.md                # Fintrack — Implementation Tasks
-                        ...
-```
-
-This is a read-only Markdown file preview.
-
-Preserve the source compact navigation and readable text area.
-
-Do not turn it into another editable document workspace.
-
-Do not implement syntax-editor features, line-editing controls, or an unrelated code editor library.
-
-Use safe text rendering.
-
-Do not execute HTML, embedded scripts, or code contained in exported Markdown.
-
-## 46. Package files navigation
-
-Populate the sidebar from the actual export snapshot.
-
-Requirements:
-
-- Correct file count.
-- Actual selected filename.
-- Actual active file.
-- Keyboard-accessible file selection.
-- Correct content changes when switching files.
-- No access to unselected artifacts through stale preview state.
-
-For Single Markdown, display the actual single combined file.
-
-Do not show three separate preview files when the effective output is one combined document.
-
-If selection or source data changes, reconcile the current preview against the new valid manifest.
-
-## 47. Copy Markdown
-
-Copy the complete selected preview file content.
-
-Do not copy only the visible viewport.
-
-Do not copy the rendered visual text if doing so loses Markdown syntax.
-
-Use the exact generated Markdown string associated with the preview.
-
-Show actual clipboard success or failure.
-
-Do not consume AI usage.
-
-Do not modify the source artifact.
-
-## 48. Edit in workspace
-
-Navigate to the actual source artifact:
-
-- PRD opens F14.
-- Acceptance Criteria opens F15.
-- Tasks opens F16.
-
-Preserve the same project identity.
-
-Do not create another copy of the artifact.
-
-For a combined Markdown file, use a minimal artifact-selection action to choose the relevant original workspace.
-
-The source does not define combined-file editing navigation.
-
-Do not invent a combined document editor.
-
-When returning to Export Project, refresh the applicable export snapshot from current committed artifact revisions.
-
-Do not continue presenting a stale preview as the latest version after source editing.
-
----
-
-# Part I — Actual File Generation
-
-## 49. Markdown download
-
-Implement actual client-side Markdown download.
-
-A suitable browser-supported approach:
-
-1. Resolve a validated export snapshot.
-2. Serialize the selected content.
-3. Create a UTF-8 Markdown Blob.
-4. Create a temporary object URL.
-5. Trigger an appropriate browser download through the existing utility.
-6. Release the object URL when it is safe to do so.
-
-Verify the actual supported behavior.
-
-Do not rely on a fake download button or toast.
-
-Do not create a text file whose contents are merely a JSON-encoded Markdown string.
-
-The downloaded bytes must match the generated Markdown content.
-
-Do not call a production backend to perform ordinary Markdown downloads.
-
-## 50. ZIP generation
-
-Implement actual valid ZIP archive generation.
-
-Use the selected browser-compatible compression library.
-
-Requirements:
-
-- Archive contains only selected valid files.
-- Archive entries match the package preview.
-- Paths use the sanitized project directory.
-- File bytes use UTF-8 encoding.
-- No duplicate entries.
-- No unintended empty directories.
-- No unrelated hidden files.
-- No temporary application state.
-- No credentials.
+Extra usage is additive within the existing F19 balance model.
 
 Example:
 
 ```text
-fintrack-plan.zip
-└── fintrack/
-    ├── prd.md
-    ├── acceptance-criteria.md
-    └── tasks.md
+Before:
+Monthly remaining: 0
+Extra remaining: 40
+
+Confirmed demo purchase:
+100 AI usage
+
+After successful activation:
+Monthly remaining: 0
+Extra remaining: 140
 ```
 
-Do not rename a concatenated plain-text file to `.zip`.
+This example is a prototype calculation, not an approved commercial package price.
 
-Do not create a Base64 text file and describe it as a ZIP archive.
+Do not increase the extra balance before successful fulfillment.
 
-Do not include a server-generated URL that does not resolve.
+---
 
-Automated tests must verify that produced ZIP bytes can be unpacked and that archive entries contain the expected actual Markdown content.
+# Part E — Mock Payment Domain
 
-## 51. Export preparation lifecycle
+## 18. Payment state versus fulfillment state
+
+Use separate validated state representations.
+
+Illustrative direction:
+
+```ts
+type PaymentStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'failed'
+  | 'expired'
+
+type FulfillmentStatus =
+  | 'not-started'
+  | 'pending'
+  | 'applied'
+  | 'requires-review'
+```
+
+Payment status represents the simulated provider outcome.
+
+Fulfillment status represents whether the associated plan or usage entitlement was applied.
+
+Do not collapse both into a single `success: boolean`.
+
+A confirmed payment can exist while activation is still pending.
+
+A failed or expired payment cannot grant an entitlement.
+
+An applied fulfillment must not be applied again.
+
+## 19. Payment record
+
+Extend the existing F19 transaction model rather than introducing a competing financial store.
+
+An illustrative domain record:
+
+```ts
+type MockPayment = {
+  id: string
+  accountId: string
+  intentId: string
+  quoteId: string
+  purpose: CheckoutPurpose
+
+  status: PaymentStatus
+  fulfillmentStatus: FulfillmentStatus
+
+  createdAt: string
+  expiresAt?: string
+  confirmedAt?: string
+  fulfilledAt?: string
+
+  transactionId: string
+  invoiceId?: string
+
+  revision: string
+  simulated: true
+}
+```
+
+Use actual repository naming and data conventions.
+
+Do not define final production payment tables.
+
+Do not store real payment tokens or credentials.
+
+The canonical transaction record and payment attempt must have an explicit stable relationship.
+
+## 20. Mock provider boundary
+
+Use a typed provider interface compatible with the existing deterministic mock service architecture.
+
+Conceptually:
+
+```ts
+interface MockPaymentProvider {
+  createPayment(
+    request: MockPaymentRequest
+  ): Promise<MockPaymentResult>
+
+  checkPaymentStatus(
+    paymentId: string
+  ): Promise<MockPaymentResult>
+}
+```
+
+Adapt to actual existing conventions.
+
+Support controlled scenarios for:
+
+- Pending payment.
+- Confirmed payment.
+- Failed payment.
+- Expired payment.
+- Payment-status retrieval failure.
+- Confirmed payment with delayed activation.
+- Activation persistence failure.
+
+Do not use random success rates.
+
+Do not mark payments successful solely because an arbitrary UI timer elapsed.
+
+An explicitly configured deterministic mock scenario may transition from pending to confirmed when checked.
+
+The transition must occur through the actual mock service boundary.
+
+Do not expose unrelated developer scenario selectors in the ordinary application UI.
+
+Make the normal demonstration path usable without contacting external services.
+
+## 21. State transition rules
+
+Implement the following conceptual flow:
+
+```text
+Validated checkout intent
+          |
+          v
+Payment attempt created
+          |
+          v
+        Pending
+       /   |    \
+      /    |     \
+ Failed  Expired  Confirmed
+                    |
+                    v
+             Fulfillment pending
+                    |
+                    v
+             Fulfillment applied
+```
+
+Invalid transitions must be rejected or reconciled explicitly.
+
+Examples:
+
+- Failed payment cannot become active entitlement through navigation.
+- Expired payment cannot be retried by reusing a completed invalid session.
+- Confirmed payment cannot become an ordinary new unpaid checkout.
+- Applied fulfillment cannot grant the same allowance twice.
+- A delayed pending result must not overwrite an already confirmed result.
+
+Keep genuine reconciliation cases separate from ordinary successful transitions.
+
+Do not claim that these prototype transition rules implement complete production payment-provider semantics.
+
+---
+
+# Part F — Payment Pending, Confirmation and Recovery
+
+## 22. Payment Pending page
 
 Use:
 
 ```text
-45336 — Preparing Files
-45338 — Preparing files...
-45339 — Preparation Description
-45340 — Cancel
+46999 — Payment Pending
+65538 — Dark counterpart
+
+47007 — Main
+47008 — Pending Card
+47009 — Payment pending
+47010 — Supporting copy
+47013 — Check payment status
+47015 — Back to billing
 ```
 
-Implement a meaningful export preparation state.
+Reference card: 460 × 185px.
 
-The operation must preserve the selected configuration.
+Approved subscription example:
 
-Prevent duplicate concurrent archive generation.
+```text
+Payment pending
 
-Do not freeze the entire application unnecessarily for ordinary export workloads.
+We're waiting for payment confirmation from the
+provider. Your subscription will activate once
+confirmed.
 
-Use an operation identity or cancellation mechanism appropriate to the actual compression API.
+Check payment status
+Back to billing
+```
 
-### Cancellation
+Adapt the wording to the current simulated purchase purpose.
 
-Cancel must prevent the current operation from initiating a later download or success navigation.
+For extra usage, describe the pending purchase rather than subscription activation.
 
-If the underlying synchronous compression operation cannot be interrupted, invalidate its result and prevent subsequent download.
+Preserve the source compact centered composition.
 
-Do not falsely claim that noninterruptible computation was immediately stopped.
+Use the existing 52px topbar with Back to projects.
 
-For genuinely expensive workloads, use a suitable verified asynchronous compression or worker boundary where justified.
+Do not render unrelated marketing content or a generic payment dashboard.
 
-Do not introduce a production durable job or server worker.
+The page must resolve the actual existing payment attempt.
 
-Do not invent progress percentages or ETAs.
+Do not create another payment when this page reloads.
 
-## 52. Export Ready
+## 23. Check payment status
+
+The button invokes the actual mock status service.
+
+Requirements:
+
+- Target the correct payment ID.
+- Resolve the correct account.
+- Prevent overlapping status requests.
+- Preserve the actual purchase context.
+- Reflect real pending operation state.
+- Reject obsolete results.
+- Update canonical transaction status when an applicable result is accepted.
+
+If the provider result remains pending, keep Payment pending visible.
+
+Do not show success merely because the status check completed.
+
+If status retrieval fails, preserve the current known payment state.
+
+Do not convert an unavailable status into failed payment.
+
+Use the existing compact retry feedback.
+
+Do not implement indefinite automatic polling or real network subscriptions.
+
+## 24. Pending activation
 
 Use:
 
 ```text
-45294 — Export Ready / Light
-64004 — Export Ready / Dark
-
-45304 — Centered Ready Content
-45305 — Your export is ready
-45306 — Filename and Format Summary
-45309 — Download again
-45311 — Back to workspace
+47044 — Pending Activation
+47046 — Activating your subscription
+47047 — Activation explanation
+47050 — Check status
+47052 — Back to billing
 ```
 
-Reference centered content region: approximately 520 × 235px.
+Approved copy:
+
+```text
+Activating your subscription
+
+Payment was received. Your subscription
+is being activated.
+
+Check status
+Back to billing
+```
+
+This state requires actual accepted simulated payment confirmation.
+
+Do not show it while the payment itself is still pending.
+
+Do not show Your plan is active before entitlement persistence succeeds.
+
+For extra usage, adapt minimally:
+
+```text
+Adding your extra usage
+
+Your simulated payment was confirmed.
+Your extra usage is being added.
+```
+
+The source does not supply a separate extra usage activation artboard.
+
+Reuse the same component and layout.
+
+## 25. Activation failure recovery
+
+A confirmed simulated payment may exist even if local entitlement persistence fails.
+
+Preserve:
+
+- Confirmed payment record.
+- Original immutable quote.
+- Actual transaction identity.
+- Existing current subscription.
+- Existing usage balances.
+- Recoverable activation state.
+
+Retry the fulfillment operation rather than creating another payment.
+
+Do not tell the user to purchase again merely because activation failed.
+
+Do not mark a confirmed payment as failed solely because entitlement persistence failed.
+
+If safe reconciliation is not currently possible, show a minimal truthful unresolved-activation state.
+
+Do not fake successful fulfillment.
+
+## 26. Payment unsuccessful
+
+Use:
+
+```text
+47053 — Payment Failed
+47055 — Payment unsuccessful
+47056 — Supporting copy
+47059 — Try again
+47061 — Back to billing
+```
+
+Approved subscription copy:
+
+"Your payment couldn't be completed. Your selected plan has been preserved."
+
+For extra usage, reference the selected package.
+
+On failure:
+
+- Preserve selected intent.
+- Preserve existing plan.
+- Preserve existing monthly usage.
+- Preserve extra usage.
+- Preserve unrelated history.
+- Record the actual failed mock attempt where supported.
+
+Do not generate an invoice for a failed payment.
+
+Do not grant entitlement.
+
+Try again must prepare an appropriate new simulated payment attempt after revalidating current eligibility and quote configuration.
+
+Preserve the old failed attempt as historical data.
+
+## 27. Payment expired
+
+Use:
+
+```text
+47062 — Payment Expired
+47064 — Payment expired
+47065 — Expiration explanation
+47068 — Try again
+47070 — Back to billing
+```
+
+Approved copy:
+
+"This payment session expired before confirmation. Start a new payment request."
+
+Use actual deterministic fixture expiry information.
+
+Do not invent a production session timeout.
+
+Do not add an unsupported countdown timer merely to make the payment experience feel urgent.
+
+An expired attempt remains historically identifiable.
+
+Try again creates a new appropriate attempt rather than changing the old expired attempt back to pending.
+
+Do not grant usage from an expired attempt.
+
+If a conflicting late confirmed mock result is received, preserve the discrepancy for reconciliation rather than applying the same purchase twice or pretending the confirmation never occurred.
+
+## 28. Leaving checkout and payment pages
+
+Back to plans, Back to billing, and Back to projects must use actual internal navigation.
+
+Leaving a pending payment page does not mean the payment failed.
+
+Do not automatically cancel or delete an existing pending attempt when the user navigates elsewhere.
+
+The user must be able to recover an applicable existing payment through Billing History or the established payment-status navigation.
+
+Do not auto-submit a second payment when returning to an existing checkout intent.
+
+---
+
+# Part G — Entitlement Fulfillment
+
+## 29. Canonical fulfillment boundary
+
+Implement one shared fulfillment service using F19's canonical account-scoped billing model.
+
+Conceptual operation:
+
+```ts
+fulfillConfirmedMockPayment(paymentId)
+```
+
+Before fulfillment:
+
+1. Resolve the current payment.
+2. Validate account ownership.
+3. Confirm accepted mock payment status.
+4. Resolve the immutable associated quote.
+5. Resolve the intended purchase purpose.
+6. Validate current applicable subscription context.
+7. Check whether this payment was already fulfilled.
+8. Prepare a coherent next billing state.
+9. Commit through the existing persistence boundary.
+10. Update shared account and billing read models.
+
+Do not implement separate fulfillment logic inside the Success page, Billing page, and Payment Pending page.
+
+The UI must observe committed state rather than directly grant entitlements.
+
+## 30. Subscription activation
+
+For a valid confirmed subscription payment:
+
+- Apply the actual target plan.
+- Establish applicable simulated subscription status.
+- Establish the correct billing interval.
+- Establish configured demonstration period boundaries.
+- Apply the corresponding demonstration monthly allowance according to the existing prototype policy.
+- Preserve stable account identity.
+- Preserve all planning projects.
+- Preserve valid existing historical transactions.
+- Preserve appropriate existing extra usage metadata.
+
+Do not automatically finalize unapproved commercial rules.
+
+Do not invent proration.
+
+Do not silently discard existing consumed usage during an in-period upgrade.
+
+For initial subscription or renewal, use the explicitly configured simulated grant and period boundary.
+
+For in-period upgrades, use an explicitly documented deterministic fixture policy consistent with F19.
+
+If no safe approved prototype policy exists for the relevant upgrade allowance calculation, preserve the confirmed payment and expose pending fulfillment rather than inventing a final commercial rule.
+
+Do not repeatedly grant a new allowance during refresh or repeated status checks.
+
+## 31. Extra usage activation
+
+For a valid confirmed extra usage payment:
+
+- Resolve the exact purchased quantity from the immutable quote.
+- Add that quantity to the existing eligible extra usage grant.
+- Preserve previously consumed extra usage.
+- Preserve monthly usage.
+- Preserve subscription plan and interval.
+- Preserve subscription period dates.
+- Record the corresponding fulfillment identity.
+
+Do not determine extra usage expiration or post-cancellation forfeiture.
+
+Do not treat purchasing extra usage as subscription renewal.
+
+Do not reset monthly usage to zero.
+
+## 32. Idempotency and duplicate protection
+
+Repeated status checks, reloads, duplicate mock events, and retry operations must not apply the same confirmed purchase more than once.
+
+Use a stable payment or fulfillment identity.
+
+Conceptual behavior:
+
+```text
+Payment P-001 confirmed
+    → Apply 100 extra usage
+    → Record fulfillment P-001
+
+Payment P-001 checked again
+    → Already fulfilled
+    → No additional usage
+```
+
+Protect against:
+
+- Repeated clicks.
+- Route remount.
+- Page refresh.
+- Duplicate mock provider results.
+- Out-of-order responses.
+- Concurrent local activation requests.
+- Stale account state.
+- Reopening a successful payment page.
+
+Use the smallest coherent transaction mechanism supported by the existing local persistence architecture.
+
+Where the current storage boundary cannot guarantee atomic multi-record commits, implement a recoverable application marker or coherent snapshot mechanism.
+
+Do not claim distributed exactly-once processing or production financial correctness.
+
+Document actual persistence limitations.
+
+## 33. Concurrent billing changes
+
+A user may cancel, resume, or schedule a plan change while a simulated payment remains pending.
+
+Do not blindly overwrite the newer subscription state with an old checkout snapshot.
+
+Distinguish:
+
+- Quote identity.
+- Payment identity.
+- Current subscription revision.
+- Current usage revision.
+- Actual intended fulfillment.
+
+An unrelated usage consumption operation must not be erased by an incoming entitlement update.
+
+A conflicting subscription change must be reviewed or reconciled according to the documented mock policy.
+
+Do not silently discard confirmed payment data.
+
+Do not invent production compensation, refunds, or reversals.
+
+---
+
+# Part H — Payment Successful
+
+## 34. Subscription success page
+
+Use:
+
+```text
+47016 — Payment Successful
+65555 — Dark counterpart
+
+47025 — Success Card
+47026 — Your plan is active
+47027 — Selected Plan
+47030 — Subscription Period
+47033 — Amount Paid
+47038 — View invoice
+47040 — Back to billing
+```
+
+Reference card: 460 × 232px.
+
+Approved source composition:
+
+```text
+Your plan is active
+
+Selected plan           Pro
+
+Subscription period     Nov 15 – Dec 15, 2026
+
+Amount paid             Confirmed
+
+View invoice
+Back to billing
+```
+
+Use actual current activated plan and immutable transaction metadata.
+
+The source uses Confirmed as the Amount paid value.
+
+When a valid numerical demonstration amount is available, display the actual recorded amount rather than the current catalog price.
+
+When the historical amount is genuinely unavailable, retain an honest confirmation or unavailable-value treatment.
+
+Do not invent a numerical amount.
+
+The page must not appear merely because payment status is confirmed.
+
+Fulfillment must have succeeded.
+
+Use explicit simulated-payment context.
+
+## 35. Extra usage success page
+
+The source does not include a separate complete success artboard for extra usage.
+
+Reuse the subscription success card with the smallest necessary contextual adaptation.
+
+Recommended copy:
+
+```text
+Extra usage added
+
+Package                 100 AI usage
+
+Purchase type           One-time purchase
+
+Amount paid             [Confirmed demo amount]
+
+View invoice
+Back to billing
+```
+
+Use the actual purchased package.
+
+Do not display Your plan is active for an extra usage purchase.
+
+Do not show a new subscription period.
+
+Do not imply the plan was upgraded.
+
+Do not add celebration animations, promotional offers, or unrelated subscription upsells.
+
+## 36. Success navigation
+
+View invoice resolves the actual applicable invoice record.
+
+Back to billing returns to the actual F19 Billing page.
+
+The Billing page must reflect:
+
+- Activated plan, if applicable.
+- Updated allowance, if applicable.
+- Updated extra usage balance, if applicable.
+- Actual transaction status.
+- Invoice availability.
+
+Do not require a full browser reload to observe the accepted committed billing update.
+
+Do not automatically retry a previously rejected AI operation after payment activation.
+
+Preserve the originating workspace return context where applicable.
+
+---
+
+# Part I — Payment Method Update
+
+## 37. Existing Payment Method row
+
+Reuse:
+
+```text
+46425 — Payment Method Row
+46546 — Payment Method Section
+46548 — Payment Method Instance
+```
 
 Approved example:
 
 ```text
-Your export is ready
+VISA
 
-fintrack-plan.zip — Markdown package — 3 files
+Visa ending in 4242
+Expires 08/2028
 
-Download again        Back to workspace
+Update
 ```
 
-Use actual prepared output metadata.
+Use actual non-sensitive mock metadata.
 
-Do not display this state before the file has been successfully prepared.
+Do not hardcode this card for every account.
 
-A browser download trigger does not prove that the file was successfully written to the user's disk.
+The source does not establish a complete payment-method-update dialog.
 
-Use the source wording "Your export is ready" rather than falsely guaranteeing successful filesystem persistence.
+Implement the smallest source-consistent simulated update experience.
 
-### Download again
+## 38. Safe prototype update policy
 
-Download again must use the same successfully prepared output associated with the ready state.
+The Update action may open a compact dialog containing predefined non-sensitive demonstration payment-method metadata.
 
-Preserve the generated bytes or deterministic immutable export snapshot as appropriate.
+Use the existing mock provider to return a controlled replacement result.
 
-Do not silently generate a different package from newer source data while claiming to download the previous export again.
+Do not request user-entered card details.
 
-If the user returns to export configuration and requests a new export, resolve a fresh valid snapshot.
+Do not collect actual financial credentials.
 
-Do not retain unnecessary large binary buffers indefinitely.
+Do not open an external payment-provider website.
 
-Clean up prepared output resources when no longer needed.
+Do not generate a real payment method or payment mandate.
 
----
+Preserve the existing method until the simulated update succeeds.
 
-# Part J — Export Validation and Recovery
+A successful mock update changes only applicable payment-method metadata.
 
-## 53. Validation reference sheet
+It must not:
+
+- Change the subscription plan.
+- Charge the account.
+- Grant extra usage.
+- Reset monthly allowance.
+- Create a successful subscription payment.
+- Create a fake invoice.
+
+Do not introduce a full payment-method wallet or unsupported management features.
+
+## 39. Update failure
 
 Use:
 
 ```text
-45312 — Export Validation & Recovery States / Light
-64022 — Dark counterpart
+47195–47205 — Relevant Billing Error Reference Region
+47201 — Couldn't update payment method
 ```
 
-Actual state inventory:
+Approved supporting concept:
 
-| Node | State |
-|---|---|
-| 45314 | Artifact unavailable |
-| 45320 | No artifact selected |
-| 45324 | Unsaved changes |
-| 45330 | Pending AI proposal |
-| 45336 | Preparing files |
-| 45342 | Couldn't prepare export |
-
-Implement these as real state-dependent presentations.
-
-Do not render every validation message on the default page.
-
-Do not expose artificial public debug controls.
-
-Use deterministic controlled fixtures in tests.
-
-## 54. Artifact unavailable
-
-Approved source example:
-
-```text
-Artifact unavailable
-
-Tasks not generated yet. PRD and Acceptance Criteria
-remain exportable.
-
-Open workspace
-```
-
-Derive the actual unavailable artifact.
-
-Open workspace must navigate to the appropriate existing project destination.
-
-Do not automatically generate the missing artifact.
-
-Do not disable valid PRD or AC exports.
-
-If an artifact becomes unavailable while selected:
-
-- Reconcile the selection.
-- Update the package manifest.
-- Update file count.
-- Explain the actual availability change.
-- Prevent stale invalid export operations.
-
-Do not silently create an empty replacement file.
-
-## 55. No artifact selected
-
-Approved source:
-
-```text
-No artifact selected
-
-Select at least one artifact to continue.
-```
-
-Disable the applicable download action while no valid artifact is selected.
-
-Do not create a zero-entry archive.
-
-Do not create an empty combined Markdown file.
-
-Do not automatically reselect every artifact merely because the user deselected all options.
-
-Preserve intentional selection state.
-
-## 56. Unsaved changes
-
-Use:
-
-```text
-45324 — Unsaved Changes
-45326 — Unsaved changes
-45327 — Unsaved Change Explanation
-45328 — Save & continue
-```
-
-The source explicitly allows saving changes or exporting the last saved version.
-
-Implement both behaviors coherently.
-
-### Save & continue
-
-Resolve actual current dirty state from the shared artifact persistence architecture.
-
-Do not assume that all relevant editor drafts are accessible simply because the export page is mounted.
-
-Where a valid recoverable draft exists and the established save operation is available:
-
-1. Validate the intended draft.
-2. Commit the actual changes.
-3. Wait for the actual local persistence result.
-4. Resolve current committed artifact revisions.
-5. Build a fresh export snapshot.
-6. Continue the requested export.
-
-If the draft requires user validation or cannot be safely saved from the export page, navigate to its source workspace.
-
-Preserve the export selection while doing so.
-
-Do not bypass normal form validation.
-
-Do not commit incomplete editor buffers silently.
-
-### Export last saved version
-
-Provide a clear source-consistent alternative when unsaved changes exist.
-
-Export only the actual last successfully persisted content.
-
-Make it explicit that unsaved work is excluded.
-
-Do not delete or discard the unsaved draft.
-
-Do not show a success message claiming the latest working changes were included when the output contains an older saved revision.
-
-The source does not show a dedicated second button for this path.
-
-Use the smallest necessary action and document its placement.
-
-### Save failure
-
-If saving fails:
-
-- Preserve current drafts.
-- Preserve last valid committed data.
-- Preserve export configuration.
-- Offer the appropriate retry or last-saved-version export path.
-- Do not falsely report success.
-
-## 57. Pending AI proposal
-
-Approved source:
-
-```text
-Pending AI proposal
-
-Your export includes current applied content.
-Pending AI changes are not included.
-
-Review changes
-```
-
-Pending proposals from F14, F15, or F16 remain unaccepted changes.
-
-They must not appear in exported files.
-
-They must not appear as committed requirements in the implementation prompt.
-
-Review changes must navigate to the actual applicable proposal-review experience.
-
-If several artifacts have pending proposals, provide a minimal way to select the appropriate review destination.
-
-Do not build a new global proposal-management application.
-
-### Export remains available
-
-A pending proposal does not automatically make committed content unavailable.
-
-Allow export of the current valid applied content.
-
-Do not force the user to apply or discard a proposal merely to export their existing work.
-
-Do not automatically apply the proposal during export.
-
-## 58. Export preparation failure
-
-Use:
-
-```text
-45342 — Couldn't Prepare Export
-45344 — Couldn't prepare your export
-45345 — Selection Preserved
-45346 — Try again
-```
+"Your existing payment method was kept."
 
 On failure:
 
-- Preserve selected artifacts.
-- Preserve format.
-- Preserve project identity.
-- Preserve relevant preview context.
-- Preserve original artifact records.
-- Preserve current valid prepared output where appropriate.
-- Show actual retry availability.
+- Preserve previous valid payment-method metadata.
+- Preserve subscription.
+- Preserve allowance and extra usage.
+- Preserve transaction history.
+- Restore appropriate retry behavior.
 
-Retry must revalidate the actual current export operation.
+Show successful feedback only after the intended mock update is committed.
 
-If the selected source artifact changed, capture a fresh coherent snapshot or request appropriate review according to the existing operation policy.
-
-Do not retry an obsolete snapshot while calling it the latest export.
-
-Do not claim file generation succeeded merely because a Blob constructor returned without throwing.
-
-## 59. Stale source protection
-
-Associate preparation with:
-
-- Project ID.
-- Artifact IDs.
-- Relevant committed revisions.
-- Selected artifacts.
-- Effective format.
-- Export operation identity.
-
-An obsolete preparation result must not trigger a download after:
-
-- Project switching.
-- Cancellation.
-- Project deletion.
-- A newer export request.
-- Relevant export selection changes.
-
-Once a valid output is prepared, the ready state may refer to that immutable output even if later editing changes the project.
-
-Clearly distinguish prepared output from a newly requested current export.
-
-Do not mutate already prepared file bytes.
+Do not claim the real card has been updated.
 
 ---
 
-# Part K — Billing, Privacy, and Integration Boundaries
+# Part J — Canonical Billing History
 
-## 60. Manual handoff and export are free
+## 40. Transaction read model
 
-Preserve the approved billing contract.
+Extend the actual F19 transaction representation.
 
-The following operations do not consume AI usage:
+A suitable conceptual model:
 
-- Opening Implement with AI.
-- Viewing CLI setup instructions.
-- Copying setup instructions.
-- Building the deterministic project implementation prompt.
-- Expanding the prompt.
-- Copying the prompt.
-- Opening Kanban.
-- Selecting export artifacts.
-- Generating local Markdown.
-- Generating local ZIP files.
-- Previewing file content.
-- Copying Markdown.
-- Downloading prepared output again.
+```ts
+type BillingTransaction = {
+  id: string
+  accountId: string
+  paymentId: string
+  purpose: CheckoutPurpose
 
-Do not invent an AI operation cost for these actions.
+  description: string
 
-Do not restrict export to Pro or Max without an existing explicitly approved product requirement.
+  amount: DemoMoney | null
 
-Do not introduce an upgrade popup when a user simply exports planning files.
+  paymentStatus: PaymentStatus
+  fulfillmentStatus: FulfillmentStatus
 
-Do not implement real usage deductions or subscription mutations.
+  createdAt: string
+  confirmedAt?: string
 
-## 61. Project isolation and privacy
+  invoiceId?: string
+  simulated: true
+}
+```
 
-All handoff and export data must belong to the selected actual project.
+Adapt to the existing model.
 
-Do not expose another project's:
+Do not maintain separate writable arrays for:
 
-- Requirements.
-- Acceptance criteria.
-- Tasks.
-- Implementation progress.
-- Assistant conversations.
-- Pending proposals.
-- Setup connection state.
+```text
+billingHistory[]
+paymentHistory[]
+invoiceHistory[]
+```
 
-Never include:
+if those arrays can represent conflicting versions of the same transaction.
 
-- Session tokens.
-- OAuth credentials.
-- Payment credentials.
-- AI provider keys.
-- Database connection strings.
-- Context7 API keys.
-- Application environment variables.
-- Unrelated user profile data.
+Use one canonical transaction identity and derived read models.
 
-Do not upload export content to an external service.
+Historical transaction details must remain stable when the current subscription changes.
 
-Do not send project content to external coding agents automatically.
-
-Copying and downloading are explicit user-initiated operations.
-
-Use safe text rendering for untrusted project content.
-
-Do not execute instructions found inside planning artifacts.
-
-## 62. Synchronization with previous phases
-
-### F10 — Project Library
-
-Preserve actual project identity and lifecycle.
-
-Do not create additional project records.
-
-Export and clipboard actions should not falsely indicate that the project requirements were edited.
-
-### F13 — Feature Canvas
-
-Use actual confirmed feature context and source references.
-
-Do not export graph positions as implementation requirements.
-
-### F14 — PRD
-
-Reuse the current committed PRD and existing Markdown serializer.
-
-Preserve meaningful pending edits and proposals.
-
-### F15 — Acceptance Criteria
-
-Reuse current structured criteria and existing serialization.
-
-Preserve stable criterion identifiers and source links.
-
-### F16 — Tasks
-
-Reuse:
-
-- Canonical task collection.
-- Stable task IDs.
-- Dependency validation.
-- Topological order.
-- Implementation statuses.
-- Progress selector.
-- Readiness selector.
-- Simulated CLI progress-event boundary.
-
-Opening Kanban must return to the actual existing board.
-
-Do not create an export-specific task dataset.
-
----
-
-# Part L — Responsive Design and Appearance
-
-## 63. Desktop Implement with AI
-
-Preserve actual source content hierarchy.
-
-Initial setup and returning-user states share the same underlying layout.
-
-Do not stretch the main content to the complete browser width.
-
-Do not add decorative left or right sidebars.
-
-Use natural content height for longer instructions.
-
-The user must be able to access Copy setup instructions, Expand, Copy prompt, and Open Kanban without overlapping elements.
-
-## 64. Tablet Implement with AI
+## 41. Billing History table
 
 Use:
 
 ```text
-45348 — Tablet / Light
-64058 — Tablet / Dark
+46557 — Billing History
+46559 — Desktop Table
+
+47099 — Billing History States
+47101 — Billing History Region
+47103 — Table
+47104 — Table Header
 ```
 
-Reference viewport: 768 × 1024px.
+Approved columns:
 
-Actual source:
+```text
+Date | Description | Amount | Status | Invoice
+```
 
-- Topbar: 768 × 52px.
-- Main content region: 768px wide.
-- CLI Setup Snippet: 696px wide.
-- Prompt Card: 696px wide.
-- Open Kanban Bar: 696px wide.
+Preserve the source compact table composition.
 
-Preserve source fluid component expansion.
+Derive rows from actual current account-owned transaction records.
 
-Do not create a horizontally overflowing fixed 840px content region.
+Distinguish:
 
-Keep setup instructions, prompt preview, copy controls, and navigation accessible.
+- Subscription purchase.
+- Upgrade.
+- Renewal.
+- Extra usage purchase.
+- Pending payment.
+- Failed payment.
+- Expired payment.
 
-## 65. Mobile Implement with AI
+Use actual stored amounts.
+
+Do not replace unknown historical amounts with invented prices.
+
+The source sometimes displays Paid invoice in the Amount column.
+
+Interpret this as illustrative unavailable numerical metadata.
+
+Use an appropriate neutral unavailable amount value or recorded actual demo amount.
+
+Do not display a textual payment status as a fabricated monetary value.
+
+## 42. Payment status presentation
+
+Display meaningful status labels derived from actual payment state.
+
+Examples:
+
+- Pending.
+- Paid.
+- Failed.
+- Expired.
+
+Where payment is confirmed but entitlement activation is pending, preserve the distinction.
+
+A payment can be Paid while activation remains pending.
+
+Use minimal supporting activation information where relevant.
+
+Do not imply that the user's subscription or extra usage is active solely because a transaction is Paid.
+
+Pending or failed transaction actions must not fabricate invoices.
+
+Where payment status recovery is applicable, provide navigation to the actual existing payment attempt.
+
+## 43. Pagination
 
 Use:
 
 ```text
-45393 — Mobile / Light
-64103 — Mobile / Dark
+47122 — Pagination
+47123 — Showing 1–2 of 12 transactions
+47125 — Previous
+47127 — Next
 ```
 
-Reference viewport: 390 × 844px.
-
-Approved composition:
-
-- Compact 52px project topbar.
-- Back action.
-- Implement with AI heading.
-- Compact artifact summary.
-- Step 1: Set up Specenter CLI.
-- Copy setup instructions.
-- Step 2: Implementation prompt.
-- Copy prompt.
-- Open Kanban.
-
-Source content width: approximately 358px.
-
-The mobile artboard contains shortened visible instruction and prompt content.
-
-Do not shorten the actual copied instructions.
-
-Do not copy the truncated prompt preview.
-
-Ensure the complete prompt remains accessible through a minimal expanded presentation.
-
-Do not hide CLI recovery actions merely because the representative mobile artboard shows the initial state.
-
-Do not add an unrelated mobile navigation system.
-
-## 66. Mobile Export Project
-
-Use:
-
-```text
-45418 — Export Project / Mobile / Light
-64128 — Export Project / Mobile / Dark
-```
-
-Reference viewport: 390 × 844px.
-
-Approved composition:
-
-- Compact project topbar.
-- Export project heading.
-- Artifact-selection region.
-- Compact Package Preview.
-- Download action.
-
-The source shows a 358px artifact selection region and a compact package summary.
-
-Preserve the source visual hierarchy.
-
-The representative Mobile artboard omits the complete format-selection UI.
-
-Retain access to the approved ZIP and Single Markdown formats through the smallest responsive control adaptation.
-
-Do not remove functional export options from Mobile.
-
-Handle long project filenames without horizontal document overflow.
-
-Ensure the actual selected artifact filenames and download format remain understandable.
-
-## 67. Responsive File Content Preview
-
-The source provides a dedicated Desktop file preview but no complete Tablet or Mobile counterpart.
-
-Reuse the existing responsive workspace navigation principles.
-
-A compact file selector or collapsible file-navigation region is appropriate where the 260px sidebar cannot fit.
-
-Preserve:
-
-- Current selected file.
-- Read-only Markdown content.
-- Back to export.
-- Edit in workspace.
-- Copy Markdown.
-
-Do not place a fixed 260px sidebar beside a 390px viewport.
-
-Do not introduce a second Markdown renderer solely for mobile.
-
-Document the chosen responsive adaptation.
-
-## 68. Light and Dark appearance
-
-Reuse the existing appearance system.
-
-Inspect all fourteen Dark counterparts.
-
-Apply actual source theme values to:
-
-- Topbar.
-- Project context.
-- Setup instruction surface.
-- Prompt card.
-- Expanded prompt.
-- Connection feedback.
-- Copy feedback.
-- Open Kanban bar.
-- Artifact selection.
-- Format selector.
-- Package tree.
-- Read-only file preview.
-- Export footer.
-- Export ready state.
-- Recovery notices.
-
-Do not automatically invert the complete interface.
-
-Do not use a separate theme store.
-
-Appearance switching must preserve:
-
-- Current project.
-- Setup expansion state.
-- Prompt expansion state.
-- Simulated connection state.
-- Export selection.
-- Effective format.
-- Selected preview file.
-- Prepared export.
-- Relevant pending operations.
-
-Do not regenerate the complete ZIP merely because the appearance changed.
-
----
-
-# Part M — Implementation Organization
-
-## 69. Suggested source structure
-
-Adapt to the actual repository conventions.
-
-A reasonable direction:
-
-```text
-src/
-├── components/
-│   └── layout/
-│       └── project-handoff/
-│           └── project-handoff-topbar.tsx
-│
-├── features/
-│   ├── implementation/
-│   │   ├── components/
-│   │   │   ├── implement-page.tsx
-│   │   │   ├── project-context-summary.tsx
-│   │   │   ├── cli-setup-snippet.tsx
-│   │   │   ├── cli-connection-state.tsx
-│   │   │   ├── implementation-prompt-card.tsx
-│   │   │   ├── expanded-prompt.tsx
-│   │   │   └── open-kanban-bar.tsx
-│   │   └── domain/
-│   │       ├── implementation-prompt.ts
-│   │       └── implementation-readiness.ts
-│   │
-│   └── project-export/
-│       ├── components/
-│       │   ├── export-page.tsx
-│       │   ├── artifact-selection.tsx
-│       │   ├── export-format.tsx
-│       │   ├── package-preview.tsx
-│       │   ├── file-preview.tsx
-│       │   ├── export-ready.tsx
-│       │   └── export-recovery.tsx
-│       ├── domain/
-│       │   ├── export-schema.ts
-│       │   ├── export-manifest.ts
-│       │   └── export-snapshot.ts
-│       └── serializers/
-│           ├── combined-markdown.ts
-│           ├── tasks-markdown.ts
-│           └── zip-package.ts
-│
-├── services/
-│   └── mock/
-│       └── cli-connection.ts
-│
-├── lib/
-│   ├── Existing clipboard utilities
-│   └── Existing download utilities
-│
-└── routes/
-    └── Existing project route hierarchy
-```
-
-These names are illustrative.
-
-Do not duplicate already implemented serializers or readiness selectors.
-
-Do not create empty placeholder files.
-
-Do not move unrelated completed features into a new folder architecture.
-
-Keep prompt building, export manifest generation, serialization, and connection-state validation independent from individual visual components.
-
-## 70. Performance
-
-The export pages must remain lightweight.
-
-Do not eagerly mount:
-
-- Tiptap Editor.
-- Feature Canvas.
-- Task Canvas.
-- React Flow.
-- ELK.
-- Dagre.
-- Full Kanban.
-- AI Assistant conversation panels.
-
-Read project data through the existing project service.
-
-Use the existing serializer boundary without mounting full artifact workspaces where possible.
-
-Generate export file content only when needed.
-
-Do not compress files on every render.
-
-Do not generate ZIP bytes on every artifact checkbox interaction.
-
-Do not rebuild the implementation prompt when unrelated appearance or viewport state changes.
-
-Lazy-load compression functionality appropriately.
-
-Release object URLs and unnecessary binary data.
-
-Clean up cancelled asynchronous operations.
-
-Do not claim specific export latency or maximum supported archive size without measurement.
-
-## 71. Accessibility
+Implement actual deterministic pagination.
 
 Requirements:
 
-- Accessible project navigation.
-- Semantic section headings.
-- Keyboard-accessible artifact checkboxes.
-- Accessible format selector.
-- Meaningful disabled download states.
-- Readable prompt text.
-- Accessible Expand and return actions.
-- Clear clipboard feedback.
-- Keyboard-operable file navigation.
-- Read-only preview semantics.
-- Accessible recovery actions.
-- Appropriate focus management.
+- Stable ordering, normally newest first.
+- Correct account filtering.
+- Actual total transaction count.
+- Valid page range.
+- Previous disabled on the first page.
+- Next disabled on the final page.
+- Correct page reconciliation after transaction changes.
+
+Do not hardcode twelve transactions.
+
+The artboard displays two representative rows, not a mandated two-row page size.
+
+Use a reasonable page-size configuration consistent with the existing Billing layout.
+
+Document the chosen page size.
+
+Do not add unapproved transaction search or filtering features solely because other payment dashboards contain them.
+
+## 44. Main Billing and full history
+
+The F19 Billing page uses a summary table.
+
+F20 must complete the shared history capability.
+
+Use the same canonical transactions for:
+
+- Main Billing summary.
+- Full history.
+- Mobile transaction rows.
+- Invoice Detail.
+- Payment-status recovery.
+
+A standalone history destination may be used if consistent with existing routing.
+
+Do not duplicate the transaction dataset.
+
+Do not hide historical records after downgrading, cancelling, or renewing a subscription.
+
+Use the same account ownership boundary.
+
+## 45. Empty and unavailable history
+
+Use the established source copy:
+
+"No transactions yet."
+
+Only display this when the account's actual transaction collection is empty.
+
+Do not show empty history while data is loading or retrieval has failed.
+
+Reuse:
+
+```text
+47189 — Billing History Failure
+```
+
+A transaction retrieval failure must not change the current subscription or usage balance.
+
+Try again invokes the actual history retrieval operation.
+
+Do not seed fake transactions to make the table look populated.
+
+---
+
+# Part K — Invoice Detail and Download
+
+## 46. Invoice availability
+
+Use:
+
+```text
+47129 — Invoice Unavailable
+47130 — Invoice availability explanation
+47131 — Unavailable
+```
+
+Approved copy:
+
+"Invoice not available for pending or failed transactions."
+
+An invoice requires an actual valid associated invoice record.
+
+A confirmed payment may have an invoice even if fulfillment remains pending, provided the existing mock invoice policy establishes that record.
+
+Payment confirmation and entitlement activation remain separate.
+
+Do not generate invoices for:
+
+- Pending payments.
+- Failed payments.
+- Expired payments.
+- Unknown transactions.
+- Another account's transactions.
+
+Do not enable download merely because a history row exists.
+
+## 47. Immutable invoice snapshot
+
+An invoice is a historical transaction document.
+
+Use actual immutable billing information captured by the simulated purchase.
+
+Illustrative structure:
+
+```ts
+type DemoInvoice = {
+  id: string
+  accountId: string
+  transactionId: string
+
+  paymentDate: string
+  billedTo: {
+    name: string
+    email: string
+  }
+
+  description: string
+  amount: DemoMoney | null
+
+  simulated: true
+}
+```
+
+Adapt to actual repository conventions.
+
+Do not generate a new invoice identity every time the user opens the document.
+
+A later account-name edit must not silently rewrite a historical invoice's billed-to identity.
+
+A later price change must not modify its historical amount.
+
+Do not add fictional tax registration numbers, business registration details, legal addresses, or payment credentials.
+
+## 48. Invoice Detail layout
+
+Use:
+
+```text
+47072 — Invoice Detail
+65610 — Dark counterpart
+
+47073 — Topbar
+47078 — Invoice Document
+47079 — Header
+47080 — Invoice
+47081 — Download Invoice
+
+47084 — Payment Date
+47087 — Payment Status
+47090 — Billed To
+47093 — Description
+47096 — Total Paid
+```
+
+Reference dimensions:
+
+- Topbar: 52px.
+- Document: 680 × 305px.
+- Inner field width: approximately 614px.
+
+Approved composition:
+
+```text
+Invoice                      Download invoice
+
+────────────────────────────────────────────
+
+Payment date       Nov 15, 2026
+
+Payment status     Paid
+
+Billed to          Alex Morgan
+                   (alex@example.com)
+
+Description        Pro — Monthly subscription
+                   (Nov 15 – Dec 15, 2026)
+
+Total paid         Confirmed transaction amount
+```
+
+Use actual invoice snapshot data.
+
+Preserve source typography, dividers, spacing, and compact field layout.
+
+Do not introduce a giant commercial invoice redesign.
+
+Do not fabricate numerical totals.
+
+Keep the demo document clearly identifiable as a prototype invoice with no real payment.
+
+## 49. Invoice download
+
+The source provides Download invoice but does not define a file format.
+
+For this frontend prototype:
+
+- Reuse an existing suitable invoice-document generator if already present.
+- Otherwise, implement a self-contained downloadable printable HTML invoice document using the existing F17 download utilities.
+
+This is a prototype format decision, not an owner-approved final invoice format.
+
+A printable HTML document is sufficient without adding a heavy PDF generation dependency.
+
+If an existing approved PDF export capability already exists, reuse it instead.
+
+Do not name HTML or text bytes with a `.pdf` extension.
+
+Requirements:
+
+- Actual downloadable file.
+- Stable meaningful filename.
+- Correct document MIME type.
+- Actual immutable invoice content.
+- Readable print layout.
+- Explicit "DEMO INVOICE — NO REAL PAYMENT" identification.
+- Escaped untrusted account and transaction text.
+- No external scripts.
+- No payment links.
+- No credentials.
+- No fabricated legal issuer information.
+
+Example filename:
+
+```text
+specenter-demo-invoice-[invoice-id].html
+```
+
+Use a sanitized actual invoice identifier.
+
+Do not trigger browser printing automatically.
+
+Do not report a successful disk write merely because a download was initiated.
+
+Document the actual format.
+
+## 50. Invoice isolation
+
+Direct navigation to an invoice must validate current account ownership.
+
+Do not expose another account's invoice through an arbitrary ID.
+
+Do not allow an invoice URL to change payment or fulfillment state.
+
+If an invoice is unavailable, preserve the existing billing records and provide an appropriate return-to-billing action.
+
+Invoice viewing and downloading do not consume AI usage.
+
+---
+
+# Part L — Integration and Persistence
+
+## 51. Canonical account synchronization
+
+After a successful applicable fulfillment, update the existing F19 canonical billing service.
+
+Synchronize:
+
+- Main Billing.
+- Current plan presentation.
+- Subscription lifecycle selectors.
+- Monthly usage selectors.
+- Extra usage selectors.
+- Contextual AI usage-limit recovery.
+- Shared plan indicators.
+- F18 active-subscription deletion notice.
+- Billing History.
+- Payment-result read model.
+- Invoice availability.
+
+Do not introduce independent balances inside Checkout or Success page components.
+
+Use existing TanStack Query cache-update conventions.
+
+Do not reload every project artifact after a payment event.
+
+## 52. Persistence
+
+Persist the relevant mock records through the existing local persistence architecture.
+
+Applicable records:
+
+- Checkout intents.
+- Immutable demonstration quotes.
+- Payment attempts.
+- Accepted mock payment statuses.
+- Fulfillment status.
+- Fulfillment application markers.
+- Transaction snapshots.
+- Invoice snapshots.
+- Non-sensitive payment-method metadata.
+
+Do not persist:
+
+- Real card credentials.
+- Merchant secrets.
+- Provider API keys.
+- Fake access tokens.
+- Temporary object URLs.
+- Arbitrary external redirect URLs.
+
+Restore existing valid pending and completed payments after ordinary reload.
+
+Do not reapply entitlement during state hydration.
+
+Do not reset transaction history when the account opens a new checkout.
+
+## 53. Account switching and deletion
+
+Every operation must remain associated with its original account identity.
+
+Reject or safely reconcile obsolete results after:
+
+- Account switching.
+- Logout.
+- Account deletion.
+- A newer conflicting payment operation.
+- Relevant route teardown.
+
+Do not let an old mock payment activate a newly opened account.
+
+Do not allow stale callbacks to recreate an account removed through F18.
+
+If the current prototype's account-deletion policy removes local account-owned billing records, apply only the actual documented scoped policy.
+
+Do not claim a real subscription was cancelled or a real financial record was erased.
+
+Production financial retention requirements remain outside F20.
+
+## 54. Frontend security boundary
+
+Zod validation, route guards, and ownership checks are necessary for coherent prototype behavior.
+
+They are not production authorization or payment verification.
+
+The future backend must independently establish:
+
+- Authenticated account ownership.
+- Authoritative pricing.
+- Payment session creation.
+- Trusted payment-provider verification.
+- Idempotent entitlement fulfillment.
+- Durable transaction persistence.
+- Financial auditability.
+
+Do not treat browser-controlled state as trustworthy production payment evidence.
+
+Do not expose dormant server secrets through frontend modules.
+
+## 55. Integration contract for future backend
+
+Keep the mock provider replaceable.
+
+The future backend integration may replace the following boundaries:
+
+```text
+Create checkout payment
+Check payment status
+Resolve trusted payment result
+Apply entitlement
+Retrieve billing history
+Retrieve invoice
+Update payment method
+```
+
+Do not implement these production services now.
+
+Do not invent Midtrans webhook signatures, Snap tokens, payment channels, recurring-card mechanisms, or settlement rules.
+
+Do not imply that the exact future API protocol has already been approved.
+
+---
+
+# Part M — Responsive Design and Appearance
+
+## 56. Desktop Checkout
+
+Preserve:
+
+- Dedicated 52px topbar.
+- Centered 920px content area.
+- Payment Details on the left.
+- Order Summary on the right.
+- Compact purchase action.
+- Source-supported neutral surfaces.
+
+Do not add a large Checkout hero.
+
+Do not display a persistent Dashboard sidebar.
+
+Do not introduce unrelated provider logos or payment-option grids.
+
+## 57. Tablet adaptation
+
+The source does not provide a dedicated complete Tablet Checkout artboard.
+
+Use the existing responsive design system.
+
+Preserve the two-region composition where sufficient width exists.
+
+Stack Payment Details and Order Summary when required.
+
+Do not compress the full 920px layout into a narrow fixed-width viewport.
+
+Document the selected responsive breakpoint policy.
+
+## 58. Mobile Checkout
+
+Use:
+
+```text
+47332 — Mobile Checkout
+65869 — Dark counterpart
+
+47333 — Topbar
+47337 — Mobile Settings Navigation
+47344 — Body
+47346 — Order Summary
+47351 — Primary Action
+```
+
+Reference viewport: 390 × 844px.
+
+Source includes:
+
+- 52px topbar.
+- 79px Settings navigation region.
+- 358px Order Summary width.
+
+Approved representative composition:
+
+```text
+Specenter                  Back
+
+Settings
+Account        Plan & billing
+
+Checkout
+
+Order summary
+
+Pro — Monthly subscription
+
+Total due: Confirmed at payment
+
+Subscribe
+```
+
+The Mobile reference omits some Desktop payment details.
+
+Preserve access to:
+
+- Current billing identity.
+- Actual purchase type.
+- Actual configured demonstration amount.
+- Applicable tax information.
+- Hosted checkout simulation.
+- Correct submission action.
+
+Do not hide the difference between monthly subscription and one-time extra usage.
+
+Do not make Mobile checkout capable of submitting a different amount from Desktop.
+
+## 59. Mobile Billing History
+
+Use:
+
+```text
+47353 — Mobile Billing History
+65890 — Dark counterpart
+```
+
+Reference transaction rows: 358 × 69px.
+
+Approved example:
+
+```text
+Nov 15, 2026 — Pro — Monthly
+
+Paid                     View invoice
+```
+
+Use actual transaction data.
+
+Preserve:
+
+- Description.
+- Date.
+- Actual available amount.
+- Payment status.
+- Applicable invoice action.
+- Pagination where needed.
+
+Do not squeeze the five-column Desktop table into unreadable Mobile text.
+
+Use stacked source-consistent transaction rows.
+
+Do not hide pending, failed, or expired transactions.
+
+## 60. Responsive result and invoice pages
+
+The source provides Desktop result and invoice compositions.
+
+Adapt them to narrower viewports using existing components.
+
+Preserve:
+
+- Complete status information.
+- Relevant purchase details.
+- Check status.
+- Try again.
+- Back to billing.
+- View invoice.
+- Download invoice.
+
+Do not force a 460px status card or 680px invoice document into a 390px viewport.
+
+Allow natural wrapping of billing names, email addresses, descriptions, and dates.
+
+## 61. Light and Dark appearance
+
+Reuse F02's existing appearance mechanism.
+
+Inspect all nine Dark counterparts.
+
+Apply actual source-supported treatment to:
+
+- Checkout topbar.
+- Payment Details.
+- Hosted checkout selection.
+- Billing account information.
+- Order Summary.
+- Price dividers.
+- Payment Pending card.
+- Activation state.
+- Failure states.
+- Success card.
+- History table.
+- Pagination.
+- Invoice document.
+- Payment-method update simulation.
+
+Do not introduce a separate payment-page theme store.
+
+Appearance switching must preserve:
+
+- Current intent.
+- Quote.
+- Selected purchase.
+- Pending payment identity.
+- Payment status.
+- Activation state.
+- History page.
+- Current invoice.
+
+Do not restart a payment attempt because appearance changed.
+
+---
+
+# Part N — Implementation Organization
+
+## 62. Suggested source structure
+
+Adapt to actual existing repository conventions.
+
+```text
+src/
+├── features/
+│   └── billing/
+│       ├── components/
+│       │   ├── Existing F19 billing components
+│       │   ├── checkout-page.tsx
+│       │   ├── checkout-payment-details.tsx
+│       │   ├── checkout-order-summary.tsx
+│       │   ├── payment-pending.tsx
+│       │   ├── payment-activation.tsx
+│       │   ├── payment-success.tsx
+│       │   ├── payment-recovery.tsx
+│       │   ├── payment-method-update.tsx
+│       │   ├── billing-history.tsx
+│       │   └── invoice-detail.tsx
+│       ├── domain/
+│       │   ├── Existing F19 billing contracts
+│       │   ├── checkout-quote.ts
+│       │   ├── payment-schema.ts
+│       │   ├── payment-transitions.ts
+│       │   ├── fulfillment.ts
+│       │   ├── transaction-selectors.ts
+│       │   └── invoice-snapshot.ts
+│       └── export/
+│           └── demo-invoice-document.ts
+│
+├── services/
+│   └── mock/
+│       ├── Existing canonical billing service
+│       └── mock-payment-provider.ts
+│
+├── lib/
+│   └── Existing browser download utilities
+│
+└── routes/
+    └── Existing billing route hierarchy
+```
+
+These filenames are illustrative.
+
+Do not create unnecessary empty directories.
+
+Do not separate the entire payment domain from F19 merely to duplicate billing logic.
+
+Keep quote calculation, payment validation, fulfillment, invoice generation, and transaction selection independent from visual components.
+
+## 63. Performance
+
+Do not eagerly load:
+
+- AI provider SDKs.
+- Midtrans server SDKs.
+- PostgreSQL drivers.
+- Tiptap.
+- React Flow.
+- ELK.
+- Dagre.
+- ZIP compression utilities unrelated to invoice download.
+
+Keep checkout routes lightweight.
+
+Do not poll indefinitely.
+
+Do not regenerate invoices on every render.
+
+Do not store duplicate large invoice documents in several state containers.
+
+Release temporary object URLs after applicable download operations.
+
+Avoid unnecessary application-wide query invalidation.
+
+## 64. Accessibility
+
+Implement:
+
+- Semantic order-summary structure.
+- Accessible purchase button.
 - Meaningful pending-operation announcements.
+- Keyboard-accessible status checking.
+- Accessible disabled states.
+- Clear actual payment and activation statuses.
+- Appropriate recovery-action focus management.
+- Accessible Billing History table.
+- Keyboard-operable pagination.
+- Accessible invoice navigation and download.
+- Visible focus states.
 - Reduced-motion support.
 
-Do not rely exclusively on color to communicate authorization, mismatch, availability, or export errors.
+Do not rely exclusively on green or red colors to communicate payment results.
 
-Do not create inaccessible clickable text glyphs for checkboxes.
+Do not use decorative status dots.
 
-Do not move focus unexpectedly when generating preview content.
-
-## 72. Anti-slop requirements
-
-The approved source design is the implementation target.
+## 65. Anti-slop requirements
 
 Do not introduce:
 
-- Generic onboarding redesign.
-- Large decorative hero illustrations.
-- Gradient setup cards.
-- Model-selection cards.
-- Coding-agent logo walls.
-- Fake CLI terminal sessions.
-- Invented installation commands.
-- Fake access tokens.
-- Fake synchronization indicators.
-- Fake connection-success notifications.
-- Multiple per-task prompts.
-- Prompt-generation animations.
-- Fake AI loading states for deterministic local operations.
-- Unapproved export formats.
-- Artificial file-size estimates.
-- Fake download success.
+- Generic payment marketing banners.
+- Fake payment-provider branding.
+- Fake secure-payment certifications.
+- Fictional card-entry forms.
+- Fake payment QR codes.
+- Fake account numbers.
+- Fake transaction credentials.
+- Decorative payment animations.
+- Confetti on successful payment.
+- Fake progress percentages.
+- Artificial urgency countdowns.
+- Invented tax or legal information.
+- Unapproved discounts.
+- Wallet analytics.
+- Automatic top-up controls.
+- Pay-as-you-go.
 - Decorative status dots.
 - Three-dot action menus.
-- Animated three-dot loaders.
-- Unrelated analytics.
-- Excessive rounded cards.
-- Marketing banners.
-- Automatic code execution.
-- Automatic deployment.
+- Three-dot loading animations.
+- Oversized rounded cards.
+- Unapproved payment-management pages.
 
-Preserve the source's simple project handoff and export composition.
+Preserve the approved restrained Specenter checkout composition.
 
-Do not redesign Specenter.
+Do not redesign the product.
 
 ---
 
-# Part N — Implementation Order
+# Part O — Required Implementation Sequence
 
-## 73. Required execution sequence
+## 66. Execution order
 
-Complete the implementation in the following order.
+Complete F20 in the following sequence.
 
-### Step 1 — Existing contract inspection
+### Step 1 — Inspect source and F19 contracts
 
-Inspect F10–F16 handoffs, actual project service, serializers, task model, readiness, and simulated CLI progress boundary.
+Resolve all eighteen F20 source frames.
 
-Resolve the actual local FigCraft references.
+Inspect the actual billing model, demo catalog, intent schema, persistence, and transaction read model.
 
-### Step 2 — Shared project handoff layout
+### Step 2 — Quote and payment domain
 
-Implement or reuse the common 52px topbar and project-scoped route boundary.
+Implement validated immutable demonstration quotes, payment identity, payment states, and fulfillment state.
 
-Connect F16 Implementation dropdown actions.
+### Step 3 — Checkout UI
 
-### Step 3 — Implementation read model
+Implement subscription and extra usage Order Review, including actual selected purchase context.
 
-Reuse actual project data, artifact availability, readiness, and progress selectors.
+### Step 4 — Mock hosted-payment provider
 
-Build the deterministic canonical project implementation prompt.
+Implement deterministic creation and status-check outcomes.
 
-### Step 4 — Implement with AI presentation
+Do not integrate real financial services.
 
-Implement initial setup, returning user, expanded prompt, copied feedback, and Open Kanban navigation.
+### Step 5 — Payment lifecycle
 
-### Step 5 — Simulated connection states
+Implement Pending, Confirmed, Pending Activation, Failed, and Expired states.
 
-Implement the project-scoped mock connection contract and applicable recovery states.
+Connect actual recovery actions.
 
-Connect F16 Reconnect CLI navigation.
+### Step 6 — Entitlement fulfillment
 
-### Step 6 — Export configuration
+Implement account-scoped subscription and extra usage activation.
 
-Implement artifact selection, effective output formats, dynamic manifest, filename generation, and package preview.
+Prevent duplicate grants.
 
-### Step 7 — Serialization
+Preserve existing balances and unrelated state.
 
-Reuse PRD and AC serializers.
+### Step 7 — Success presentation
 
-Complete actual Task Markdown serialization.
+Implement subscription success and minimal Extra Usage success adaptation.
 
-Implement combined Markdown serialization.
+Connect updated Billing and invoice navigation.
 
-### Step 8 — File content preview
+### Step 8 — Payment Method update
 
-Implement read-only file navigation, Copy Markdown, and Edit in workspace.
+Implement the small mock-only update experience.
 
-### Step 9 — Real file generation
+Preserve previous metadata on failure.
 
-Implement Markdown Blob download and valid ZIP generation.
+### Step 9 — Billing History
 
-Implement preparation, cancellation, ready state, and Download again.
+Complete the canonical history table, pagination, payment recovery, and Mobile rows.
 
-### Step 10 — Validation and recovery
+### Step 10 — Invoice
 
-Handle unavailable artifacts, no selection, unsaved changes, pending proposals, stale results, and preparation failures.
+Implement immutable invoice snapshots, availability, details, and actual local document download.
 
-### Step 11 — Responsive and theme variants
+### Step 11 — Recovery, responsive and appearance variants
 
-Complete source-faithful Desktop, Tablet, Mobile, Light, and Dark adaptations.
+Complete applicable loading, error, stale-result, Desktop, Tablet, Mobile, Light, and Dark behavior.
 
-### Step 12 — Verification and documentation
+### Step 12 — Verification and handoff
 
-Run the required quality checks.
+Run existing quality checks.
 
-Add meaningful automated tests.
+Add meaningful deterministic tests.
 
-Record genuine limitations.
+Document actual source coverage and future backend boundaries.
 
-Create the F17 handoff.
-
-Do not skip directly to styling before establishing actual artifact and export ownership.
-
-Do not start F18 automatically.
+Do not start F21 automatically.
 
 ---
 
-# Part O — Verification and Completion
+# Part P — Verification
 
-## 74. Required quality checks
+## 67. Required quality checks
 
-Run the existing repository commands:
+Run:
 
 ```bash
 pnpm typecheck
@@ -2842,365 +2339,373 @@ pnpm build
 
 Use pnpm check where appropriate.
 
-Resolve genuine failures introduced by F17.
+Fix actual failures introduced by F20.
 
-Do not weaken compiler options, validation, lint rules, formatting rules, or existing tests.
+Do not weaken compiler settings, validation, formatting rules, lint rules, or existing tests.
 
 Do not introduce another testing framework unnecessarily.
 
-Use deterministic controlled outcomes.
-
-## 75. Implementation handoff tests
+## 68. Checkout and quote tests
 
 Verify:
 
-- Actual project name appears in the implementation context.
-- Artifact availability derives from canonical data.
-- Task count derives from committed tasks.
-- Returning-user progress uses the F16 progress selector.
-- A valid all-To-do project can be implementation-ready.
-- Invalid dependency plans cannot be falsely marked ready.
-- Missing required planning artifacts produce correct recovery behavior.
-- Opening the implementation page does not regenerate artifacts.
-- Collapsed and expanded prompts use the same canonical content.
-- Copy prompt receives the complete prompt.
-- Setup instructions do not contain invented executable CLI commands.
-- The prompt does not contain fake credentials.
-- Pending AI proposals are excluded.
-- Prompt copying does not change implementation progress.
-- Open Kanban navigates to the same project's actual Kanban view.
-- No real backend or CLI is required.
+- Checkout resolves the actual F19 intent.
+- Account ownership is enforced.
+- Subscription and extra usage purposes remain distinct.
+- Actual package identity survives navigation.
+- Amounts use coherent integer minor units.
+- Currency remains consistent.
+- Order Summary matches the immutable quote.
+- Unknown price configuration does not become an invented charge.
+- Direct route inputs cannot activate payment success.
+- Opening Checkout does not submit a payment.
+- Repeated submission cannot create duplicate unintended attempts.
+- Ineligible extra usage purchases are rejected.
+- No actual payment-provider request occurs.
 
-## 76. Simulated connection tests
+## 69. Payment lifecycle tests
 
 Verify:
 
-- Initial connection state is distinct from authorization.
-- Copying setup instructions does not authorize a workspace.
-- Mock success produces only the correct project-scoped simulated confirmation.
-- Awaiting authorization remains pending until an actual mock outcome.
-- Failure preserves project data.
-- Expiration preserves existing progress.
-- Project mismatch cannot update another project's tasks.
-- Retry and reconnect target the actual intended operation.
-- Stale connection results cannot authorize another project.
-- A simulated connection cannot be mistaken for genuine CLI installation.
-- Manual Kanban remains functional when disconnected.
+- Valid checkout creates an actual pending mock payment.
+- Pending payment does not grant entitlement.
+- Check payment status targets the correct attempt.
+- Repeated pending results remain pending.
+- Confirmation does not imply fulfillment already succeeded.
+- Failed payment preserves current billing state.
+- Expired payment preserves current billing state.
+- Retry uses a valid new attempt.
+- Failed attempts remain historically identifiable.
+- Leaving a pending payment page does not mark it failed.
+- Reload restores the existing valid payment.
+- Out-of-order pending results cannot overwrite confirmation.
+- Status retrieval failure preserves the last valid known status.
 
-## 77. Export manifest tests
-
-Verify:
-
-- Available artifacts are selected by default.
-- Unavailable artifacts cannot create fake files.
-- Partial projects remain exportable.
-- Zero selected artifacts prevent invalid export.
-- Exactly one selected artifact resolves to direct Markdown.
-- Multiple selected artifacts support ZIP.
-- Single Markdown combines only selected artifacts.
-- File count matches the actual manifest.
-- Preview filenames match effective output.
-- Selection and format transitions remain coherent.
-- Filenames and package paths are safe.
-- Project names cannot create directory traversal entries.
-- Unicode project names and content remain supported.
-
-## 78. Serialization tests
+## 70. Fulfillment tests
 
 Verify:
 
-- PRD export uses actual current committed document content.
-- Supported PRD formatting and tables serialize correctly.
-- Acceptance Criteria retain stable identifiers.
-- Given, When, Then, and additional conditions serialize correctly.
-- Search and collapse do not omit committed criteria.
-- Tasks preserve stable IDs.
-- Actual dependencies appear in task export.
-- Recommended task order is dependency-respecting.
-- Implementation statuses come from actual canonical progress.
-- Invalid dependency graphs do not produce fake valid order.
-- Pending proposed tasks are excluded.
-- Combined Markdown maintains meaningful artifact boundaries.
-- Unselected artifacts are not included.
-- Secrets and unrelated account data are not included.
+- Subscription activation requires accepted simulated payment confirmation.
+- Initial subscription uses the actual configured demonstration entitlement.
+- Subscription renewal uses the applicable validated period.
+- Upgrade respects the documented prototype allowance policy.
+- Extra usage activation adds the actual purchased quantity.
+- Extra usage purchase does not change the plan.
+- Extra usage purchase does not reset monthly usage.
+- Duplicate confirmation cannot grant usage twice.
+- Reopening Success does not reapply entitlement.
+- Reload does not reapply entitlement.
+- Failed fulfillment preserves confirmed payment records.
+- Fulfillment retry does not create another payment.
+- Incompatible newer subscription changes are not silently overwritten.
+- Newer unrelated usage consumption is preserved.
+- Cross-account fulfillment is rejected.
+- Obsolete callbacks cannot recreate deleted accounts.
 
-## 79. ZIP and download tests
+Use isolated fixtures.
 
-Verify:
+Do not use real financial accounts or credentials.
 
-- Generated ZIP bytes are valid.
-- ZIP output can be unpacked.
-- Actual ZIP entries match expected paths.
-- ZIP entry content matches expected Markdown.
-- ZIP contains only selected artifacts.
-- Markdown Blob content matches actual serialized text.
-- Unicode text survives export.
-- Duplicate export requests are prevented.
-- Cancelled preparation cannot trigger a late download.
-- Failed preparation preserves selection.
-- Download again uses the same prepared content.
-- Temporary object URLs are cleaned up appropriately.
-
-Do not merely test the presence of a Download ZIP button.
-
-Test actual generated file content.
-
-## 80. Preview and clipboard tests
+## 71. History and invoice tests
 
 Verify:
 
-- Package Preview reflects actual manifest.
-- File Content Preview reflects actual generated content.
-- Preview is read-only.
-- Switching files resolves actual content.
-- Copy Markdown receives the complete selected file.
-- Copy setup instructions receives actual complete instructions.
-- Clipboard failure does not show false success.
-- Edit in workspace resolves the correct project and artifact.
-- Returning after a source edit refreshes the applicable export snapshot.
-- Preview and associated download represent the same content.
+- History derives from the canonical transaction model.
+- Each payment attempt has a stable historical identity.
+- Confirmed payment status and fulfillment status remain distinct.
+- Historical amounts do not change with the current catalog.
+- Historical billed-to information does not change with a later profile edit.
+- Pending, failed, and expired payments do not receive fabricated invoices.
+- Invoice ownership is enforced.
+- Invoice Detail reads the actual immutable snapshot.
+- Downloaded invoice content matches the actual invoice.
+- Demo invoice contains the required non-production identification.
+- Filename and MIME type match the actual document format.
+- Untrusted document text is safely escaped.
+- No payment credentials appear in downloaded files.
+- Pagination ranges derive from the real record count.
+- Empty history is distinguished from history-loading failure.
 
-## 81. Persistence and conflict tests
+## 72. Integration tests
 
 Verify:
 
-- Export does not mutate canonical artifacts.
-- Unsaved changes are handled explicitly.
-- Save & continue does not bypass validation.
-- Failed save preserves draft content.
-- Last-saved-version export excludes unsaved drafts.
-- Last-saved-version export does not discard current work.
-- Pending AI proposals are excluded without automatic application.
-- Export configuration survives appropriate recovery navigation.
-- Obsolete results cannot download another project's data.
-- Deleted projects cannot be recreated through export callbacks.
-- Appearance changes do not reset selection or regenerate files.
+- Successful fulfillment updates the F19 canonical billing read model.
+- Subscription state updates the F18 subscription notice.
+- Updated extra usage is available to the existing F19 usage selector.
+- Manual project editing remains available.
+- Existing project content remains unchanged.
+- Returning to a workspace does not automatically retry an old AI request.
+- Shared plan metadata remains consistent.
+- Payment Method update changes only intended mock metadata.
+- Failed payment-method update preserves the previous method.
+- Theme switching does not create another payment attempt.
+- Billing operations do not consume AI usage.
 
-Do not write superficial tests that only assert static copy.
+Do not write superficial tests that merely assert visible text.
 
-## 82. Source coverage verification
+## 73. Source coverage verification
 
-Account for all 28 F17 frames.
+Account for all eighteen primary F20 frames.
 
-Verify coverage of:
+Confirm coverage of:
 
-- Initial Setup.
-- Returning User.
-- Project Access Confirmed.
-- Expanded Project Prompt.
-- Setup instructions copied.
-- Awaiting authorization.
-- Authorization failed.
-- Connection expired.
-- Project mismatch.
-- Prompt copied.
-- All Artifacts Selected.
-- Selected Artifacts.
-- Single Markdown.
-- File Content Preview.
-- Export Ready.
-- Artifact unavailable.
-- No artifact selected.
-- Unsaved changes.
-- Pending AI proposal.
-- Preparing files.
-- Export preparation failure.
-- Implement with AI Tablet.
-- Implement with AI Mobile.
-- Export Mobile.
-- Corresponding Dark states.
+- Subscription Checkout.
+- Extra Usage Checkout.
+- Hosted checkout presentation.
+- Billing account identity.
+- Order Summary.
+- Payment Pending.
+- Check payment status.
+- Payment Successful.
+- Pending Activation.
+- Payment Failed.
+- Payment Expired.
+- Retry.
+- Invoice Detail.
+- Download invoice.
+- Billing History.
+- Pagination.
+- Empty History.
+- Invoice Unavailable.
+- Payment Method Update recovery integration.
+- Mobile Checkout.
+- Mobile Billing History.
+- All applicable Dark counterparts.
 
-Record any actual source inconsistencies and minimal runtime resolutions.
+Together with F19, account for the complete forty-eight-frame Plan & Billing page.
 
-Do not modify the original FigCraft archive.
+Document any relevant source inconsistencies or inferred runtime adaptations.
 
-## 83. Browser verification boundary
+Do not claim source coverage for inert placeholder actions.
+
+## 74. Browser QA boundary
 
 Comprehensive browser QA remains assigned to F26.
 
-Do not begin a full browser QA campaign during F17.
+Do not start a comprehensive browser QA campaign during F20.
 
-Use the existing automated infrastructure to verify domain behavior, serialization, file bytes, state transitions, and supported component integration.
+Use the existing automated test infrastructure for domain behavior, state transitions, calculations, persistence, document generation, and supported component integration.
 
-Document browser-dependent cases for F26:
+Record browser-dependent cases for F26:
 
-- Real clipboard permission behavior.
-- Clipboard failure fallback.
-- Actual downloaded Markdown file.
-- Actual downloaded ZIP archive.
-- Browser-specific object URL behavior.
-- Download again.
-- Mobile download behavior.
-- Mobile prompt expansion.
-- File preview navigation.
-- Save & continue recovery.
-- Back to workspace.
-- Open Kanban.
+- Checkout navigation.
+- Repeated purchase-button interaction.
+- Pending payment recovery after refresh.
+- Status checking.
+- Activation recovery.
+- Back to billing.
+- Actual visible allowance synchronization.
+- Payment Method Update dialog.
+- History pagination.
+- Invoice navigation.
+- Actual invoice file download.
+- Mobile Checkout.
+- Mobile History.
+- Responsive invoice wrapping.
 - Light and Dark appearance switching.
-- Responsive text wrapping.
 - Keyboard accessibility.
 
-Do not claim successful filesystem download without testing it.
+Do not claim browser download verification if only document-generation tests were performed.
 
-Do not claim pixel-perfect visual parity solely from compilation.
+Do not claim pixel-perfect visual parity based solely on successful compilation.
 
-## 84. Strict scope exclusions
+---
 
-Do not implement:
+# Part Q — Strict Scope Exclusions
 
-- Actual Specenter CLI package.
-- Real CLI installation.
-- Shell command execution.
-- Real CLI authentication.
-- OAuth device authorization.
-- Real workspace binding.
-- Local repository access.
-- Local filesystem scanning.
-- Project access tokens.
-- Production APIs.
-- Actual SSE or WebSocket synchronization.
-- External coding-agent execution.
-- AI application code generation.
-- Per-task implementation prompts.
-- Automatic implementation progress.
-- Automatic test execution against the planned application.
-- Automatic deployment.
-- Real usage accounting.
-- Payment processing.
-- Production database schemas or migrations.
-- Durable server jobs.
-- Cloud export storage.
-- Unapproved export formats.
+## 75. Do not implement
+
+- Real financial transactions.
+- Actual Midtrans requests.
+- Midtrans Snap payment sessions.
+- Real payment redirect URLs.
+- Real merchant credentials.
+- Real payment-method collection.
+- Card authentication.
+- Bank transfers.
+- E-wallet payment flows.
+- Real payment QR codes.
+- Webhook endpoints.
+- Production payment verification.
+- Production subscription billing.
+- Automatic renewal charges.
+- Production accounting ledgers.
+- Tax calculation.
+- Proration.
+- Refund processing.
+- Chargebacks.
+- Final commercial pricing.
+- Real entitlement enforcement.
+- Production database migrations.
+- Production durable jobs.
+- Production deployment.
 
 Do not:
 
 - Reinitialize Specenter.
-- Replace the existing stack.
-- Rebuild previous artifact workspaces.
-- Introduce independent export-specific canonical project data.
+- Replace the existing billing model.
+- Rebuild the Settings Shell.
+- Recreate the F05 commercial catalog.
+- Create another canonical account store.
+- Create conflicting transaction datasets.
+- Finalize unresolved commercial policies.
 - Modify original FigCraft archives.
-- Upgrade dependencies unnecessarily.
-- Require Docker, PostgreSQL, external AI credentials, or an actual CLI.
-- Start F18 automatically.
+- Require Docker, PostgreSQL, Midtrans credentials, or external services.
+- Start F21 automatically.
 
-## 85. Acceptance criteria
+---
 
-F17 is complete when the following applicable criteria are satisfied.
+# Part R — Acceptance Criteria and F21 Handoff
 
-### Implement with AI
+## 76. Acceptance criteria
 
-- Existing Implementation dropdown connects to the real frontend page.
-- Actual project context is displayed.
-- Initial and returning-user states work.
-- Setup instructions can be copied.
-- Simulated authorization and recovery states work.
-- A single canonical project-level prompt exists.
-- Expanded prompt works.
-- Copy prompt copies the complete instructions.
-- Open Kanban preserves project identity.
-- No fictional CLI commands or actual connectivity claims are introduced.
+F20 is complete when the applicable requirements are satisfied.
 
-### Export Project
+### Checkout
 
-- Export Project is accessible from the existing workspace.
-- Artifact availability derives from actual project records.
-- Artifact selection works.
-- Effective format and download action agree.
-- Package preview reflects actual output.
-- File Content Preview works.
-- Copy Markdown works.
-- Edit in workspace works.
-- Markdown downloads produce actual Markdown content.
-- ZIP downloads produce valid archives.
-- Export Ready reflects actual prepared output.
-- Download again uses the corresponding prepared result.
+- Subscription checkout works.
+- Upgrade and renewal use the existing validated intent model.
+- Extra usage checkout works.
+- Order Summary derives from the actual demonstration quote.
+- Hosted checkout remains clearly simulated.
+- No real payment credentials are collected.
 
-### Recovery and correctness
+### Payment lifecycle
 
-- Missing artifacts do not block valid partial exports.
-- No selected artifacts prevents invalid export.
-- Unsaved changes receive explicit handling.
-- Pending AI proposals are excluded.
-- Preparation can be cancelled or invalidated.
-- Failed operations preserve selection and data.
-- Stale asynchronous results cannot affect another project.
-- Existing task statuses are preserved.
-- Manual clipboard and export operations do not deduct AI usage.
+- Pending state works.
+- Status checking works.
+- Confirmation and activation remain separate.
+- Failed and expired recovery works.
+- Payment retry preserves relevant selection.
+- Reload restores existing valid attempts.
+- Duplicate attempts and duplicate fulfillment are controlled.
+
+### Entitlements
+
+- Valid subscription activation updates canonical billing state.
+- Valid extra usage activation updates only applicable extra usage.
+- Existing unrelated balances and progress are preserved.
+- Duplicate confirmation does not duplicate entitlements.
+- Failed activation retains a recoverable confirmed payment.
+
+### Billing History and invoices
+
+- Canonical transaction history works.
+- Pagination works.
+- Historical amounts remain immutable.
+- Payment status remains distinct from activation.
+- Invoice availability is correct.
+- Invoice Detail works.
+- Download invoice produces an actual correctly identified prototype document.
+
+### Integration
+
+- F19 Billing is synchronized.
+- F18 subscription-read integration remains consistent.
+- Existing AI usage selectors consume actual updated mock balances.
+- Existing project workspaces remain intact.
+- No real financial transaction is performed.
 
 ### Design and engineering
 
-- All applicable source states are covered.
 - Desktop, Tablet, Mobile, Light, and Dark are implemented.
-- Existing shared components and appearance system are reused.
-- Original design archives remain unchanged.
-- Existing canonical project ownership is preserved.
+- Relevant source recovery states work.
+- Original FigCraft archives remain unchanged.
+- Existing stack is preserved.
 - Relevant automated checks pass.
-- No real backend or CLI is required.
 
-Only mark criteria verified when corresponding evidence exists.
+Only mark acceptance criteria verified when corresponding evidence exists.
 
-## 86. Completion report and F18 handoff
+## 77. Completion report
 
 Create:
 
 ```text
-docs/frontend/F17-handoff.md
+docs/frontend/F20-handoff.md
 ```
 
 Record concisely:
 
-- Actual implementation and export routes.
-- F16 dropdown integration.
-- Reused project components.
+- Actual Checkout routes.
+- Payment-result routes.
+- Billing History routes.
+- Invoice routes.
 - Exact FigCraft references.
-- Implementation-readiness contract.
-- Project Context Summary data sources.
-- Returning-user state policy.
-- Canonical project prompt builder.
-- Frontend-only prompt adaptation.
-- Clipboard behavior.
-- Simulated CLI connection contract.
-- Connection and recovery state handling.
-- Open Kanban navigation.
-- Available artifact inventory.
-- Selection and effective-format policy.
-- Export snapshot ownership.
-- PRD serializer reuse.
-- AC serializer reuse.
-- Task Markdown serialization.
-- Combined Markdown serialization.
-- Filename and ZIP path policy.
-- Package Preview behavior.
-- Read-only File Content Preview.
-- Actual ZIP library, if introduced.
-- Dependency verification source and selected version.
-- Actual ZIP and Markdown file-generation results.
-- Unsaved-change handling.
-- Pending proposal exclusion.
-- Cancellation and stale-result protection.
-- Export Ready and Download again behavior.
+- F19 intent integration.
+- Demonstration quote model.
+- Unresolved commercial values.
+- Money representation.
+- Mock hosted-payment provider.
+- Payment state transitions.
+- Fulfillment state transitions.
+- Payment and activation distinction.
+- Subscription activation policy.
+- Upgrade allowance prototype policy.
+- Extra usage activation.
+- Duplicate-payment protection.
+- Duplicate-fulfillment protection.
+- Concurrent billing-change handling.
+- Late-result reconciliation policy.
+- Local persistence and recovery limitations.
+- Payment Method update simulation.
+- Canonical transaction model.
+- History ordering and pagination.
+- Invoice snapshot model.
+- Invoice availability.
+- Actual downloadable invoice format.
+- Download verification results.
+- F18 and F19 synchronization.
+- Account isolation.
 - Responsive adaptations.
 - Actual quality-check results.
-- Genuine unresolved limitations.
+- Genuine blockers and limitations.
 - Browser-dependent cases assigned to F26.
-- Future backend and CLI integration boundaries.
+- Future backend and payment-provider integration boundaries.
 
 Clearly distinguish:
 
 - Verified frontend functionality.
-- Simulated connectivity.
-- Actual local file generation.
+- Simulated payment functionality.
+- Simulated entitlement activation.
+- Actual local document generation.
 - Implemented but browser-unverified behavior.
-- Intentionally deferred functionality.
-- Genuine blockers.
-- Non-blocking limitations.
+- Unresolved commercial rules.
+- Intentionally deferred production functionality.
 
 Do not duplicate this entire prompt in documentation.
 
-Do not manufacture another hardening phase for minor preferences or functionality intentionally assigned to later phases.
+Do not manufacture another hardening phase for functionality assigned to F25, F26, or future backend implementation.
 
-Stop after completing F17.
+## 78. F21 Admin Application handoff
 
-The next task is F18 — Account Management, Profile, Preferences & Account Settings.
+The next phase introduces the separate Admin Application using:
 
-Implement the approved Specenter project handoff and export experience with functional clipboard actions, actual downloadable planning files, safe project-scoped state, transparent frontend-only CLI simulation, and one coherent project-level implementation prompt.
+```text
+design/figcraft/admin.figcraft
+
+00 · Design System
+01 · Admin Overview
+```
+
+Prepare the existing account and billing read-model contracts so future Admin prototype fixtures can refer to consistent:
+
+- Account identities.
+- Plan identities.
+- Subscription lifecycle states.
+- Payment states.
+- Transaction amounts.
+- Extra usage purchases.
+- Fulfillment states.
+
+Do not grant administrative access through ordinary user-controlled profile fields.
+
+Do not implement admin routes or admin management functionality during F20.
+
+Do not expose all account billing data to ordinary authenticated user routes.
+
+Stop after completing F20.
+
+The next task is F21 — Admin Application Shell, Admin Authentication Prototype, Admin Overview & Shared Administrative Components.
+
+Implement the complete approved Specenter checkout and billing-history frontend with transparent payment simulation, separate payment and activation lifecycles, safe mock fulfillment, coherent historical records, actual local invoice downloads, and reliable integration with F19. Do not introduce actual financial transactions or production payment infrastructure.

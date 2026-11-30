@@ -7,11 +7,11 @@ import {
   MOCK_PROJECTS_STORAGE_KEY,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
+import { getAccountInitials } from '@/lib/account-identity'
 import {
   filterProjects,
   formatProjectCount,
   formatProjectMetadataLabel,
-  getUserInitials,
   sortProjects,
 } from '@/features/projects/project-library-utils'
 
@@ -202,8 +202,9 @@ describe('F10 Project Data Foundation, Search & Sorting', () => {
   })
 
   it('derives initials, counts, and metadata labels coherently', () => {
-    expect(getUserInitials('Jordan Lee')).toBe('JL')
-    expect(getUserInitials('Alex')).toBe('AL')
+    expect(getAccountInitials('Jordan Lee')).toBe('JL')
+    expect(getAccountInitials('Alex')).toBe('A')
+    expect(getAccountInitials('   ')).toBeNull()
     expect(formatProjectCount(1)).toBe('1 project')
     expect(formatProjectCount(6)).toBe('6 projects')
 

@@ -30,12 +30,18 @@ const FIXTURE_USERS: Record<AuthProvider, MockSessionUser> = {
     displayName: 'Jordan Lee',
     email: 'jordan.lee@example.com',
     provider: 'google',
+    avatar: null,
+    providerAccountId: 'google-mock-user-google-01',
+    providerUsername: null,
   },
   github: {
     id: 'mock-user-github-01',
     displayName: 'Alex Rivera',
     email: 'alex.rivera@example.com',
     provider: 'github',
+    avatar: null,
+    providerAccountId: 'github-mock-user-github-01',
+    providerUsername: 'alex.rivera',
   },
 }
 

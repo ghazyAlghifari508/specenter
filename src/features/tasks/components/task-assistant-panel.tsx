@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Bot, Loader2, Square, WandSparkles, X } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/button'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import { cn } from '@/lib/cn'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 
@@ -140,11 +141,7 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
                   Try again
                 </Button>
               ) : null}
-              {canTopUp ? (
-                <a href="/settings" className="text-[11px] text-accent-text underline">
-                  Top up AI usage
-                </a>
-              ) : null}
+              {canTopUp ? <UsageLimitAction label="Top up AI usage" /> : null}
             </div>
           </div>
         ) : null}

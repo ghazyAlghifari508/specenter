@@ -8,6 +8,8 @@ import {
   SunMoon,
   User,
 } from 'lucide-react'
+import { AccountAvatar } from '@/components/shared/account-avatar'
+import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import { ThemeOptionList } from '@/components/shared/theme-toggle'
 import {
   DropdownMenu,
@@ -18,7 +20,6 @@ import {
   DropdownMenuSubmenuTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { getUserInitials } from '@/features/projects/project-library-utils'
 import { useMockSessionStore } from '@/stores/mock-session'
 
 interface AccountDropdownProps {
@@ -30,14 +31,13 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
   const navigate = useNavigate()
   const user = useMockSessionStore((state) => state.user)
   const signOut = useMockSessionStore((state) => state.signOut)
+  const billingQuery = useBillingQuery(user?.id)
 
   if (!user) {
     return null
   }
 
-  const initials = getUserInitials(user.displayName)
-
-  function handleNavigate(to: '/settings' | '/billing' | '/help') {
+  function handleNavigate(to: '/settings/account' | '/settings/billing' | '/help') {
     onNavigate?.()
     void navigate({ to })
   }
@@ -59,21 +59,25 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
         }
       >
         {compact ? (
-          <span
-            aria-hidden="true"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-foreground text-[11px] font-medium text-foreground-inverse dark:bg-[#262626] dark:text-[#F0F0ED]"
-          >
-            {initials}
-          </span>
+          <AccountAvatar
+            name={user.displayName}
+            avatar={user.avatar ?? null}
+            size={28}
+            shape="rounded"
+            bordered={false}
+            decorative
+          />
         ) : (
           <>
             <span className="flex min-w-0 items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-[6px] bg-foreground text-[11px] font-medium text-foreground-inverse dark:bg-[#262626] dark:text-[#F0F0ED]"
-              >
-                {initials}
-              </span>
+              <AccountAvatar
+                name={user.displayName}
+                avatar={user.avatar ?? null}
+                size={26}
+                shape="rounded"
+                bordered={false}
+                decorative
+              />
               <span className="truncate text-[13px] font-medium text-foreground">
                 {user.displayName}
               </span>
@@ -81,7 +85,7 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
 
             <span className="flex shrink-0 items-center gap-1.5">
               <span className="rounded-[4px] bg-surface-selected px-1.5 py-0.5 text-[10px] font-medium tracking-[0.04em] text-foreground-secondary dark:bg-[#262626]">
-                FREE
+                {billingQuery.data ? billingQuery.data.subscription.planId.toUpperCase() : 'FREE'}
               </span>
               <ChevronsUpDown className="size-3.5 text-foreground-muted" aria-hidden="true" />
             </span>
@@ -104,12 +108,12 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem onClick={() => handleNavigate('/settings')}>
+        <DropdownMenuItem onClick={() => handleNavigate('/settings/account')}>
           <User className="size-[15px] text-foreground-secondary" aria-hidden="true" />
           <span>Account settings</span>
         </DropdownMenuItem>
 
-        <DropdownMenuItem onClick={() => handleNavigate('/billing')}>
+        <DropdownMenuItem onClick={() => handleNavigate('/settings/billing')}>
           <CreditCard className="size-[15px] text-foreground-secondary" aria-hidden="true" />
           <span>Plan &amp; billing</span>
         </DropdownMenuItem>

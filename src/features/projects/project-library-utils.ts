@@ -14,22 +14,6 @@ export const SORT_OPTIONS: ReadonlyArray<{ value: ProjectSortOption; label: stri
   { value: 'name-desc', label: 'Name Z–A' },
 ]
 
-/**
- * Derive compact uppercase initials from a synthetic user display name.
- */
-export function getUserInitials(displayName: string): string {
-  const parts = displayName.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) {
-    return 'U'
-  }
-  if (parts.length === 1) {
-    return (parts[0] ?? 'U').slice(0, 2).toUpperCase()
-  }
-  const first = parts[0]?.charAt(0) ?? ''
-  const last = parts[parts.length - 1]?.charAt(0) ?? ''
-  return `${first}${last}`.toUpperCase()
-}
-
 export function formatProjectCount(count: number): string {
   return `${count} ${count === 1 ? 'project' : 'projects'}`
 }
