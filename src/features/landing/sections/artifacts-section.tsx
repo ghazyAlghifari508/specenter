@@ -8,7 +8,6 @@ import { PrdIllustration } from '@/features/landing/artifacts/prd-illustration'
 import { TaskCanvasIllustration } from '@/features/landing/artifacts/task-canvas-illustration'
 import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
 import { useDocumentVisible } from '@/features/landing/lib/use-document-visible'
-import { useInView } from '@/features/landing/lib/use-in-view'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
 
@@ -54,22 +53,17 @@ const ARTIFACTS = [
 export function ArtifactsSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
   const documentVisible = useDocumentVisible()
-  const { ref: gridRef, inView } = useInView<HTMLDivElement>({ threshold: 0.05 })
   const [paused, setPaused] = useState(false)
 
   const playback = useMemo(
-    () => ({ active: inView && documentVisible, paused, reducedMotion: prefersReducedMotion }),
-    [documentVisible, inView, paused, prefersReducedMotion],
+    () => ({ paused, reducedMotion: prefersReducedMotion, documentVisible }),
+    [documentVisible, paused, prefersReducedMotion],
   )
-  const ambientPaused = paused || prefersReducedMotion || !playback.active
 
   return (
     <section
       aria-labelledby="artifacts-section-heading"
-      className={cn(
-        'border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24',
-        ambientPaused && 'artifacts-paused',
-      )}
+      className="border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -100,7 +94,7 @@ export function ArtifactsSection() {
           )}
         </div>
 
-        <div ref={gridRef} className="mt-10 lg:mt-12">
+        <div className="mt-10 lg:mt-12">
           <ArtifactPlaybackProvider value={playback}>
             <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:gap-x-12 lg:gap-y-12">
               {ARTIFACTS.map((artifact, index) => {

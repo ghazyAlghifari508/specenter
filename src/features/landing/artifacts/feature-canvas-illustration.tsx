@@ -30,6 +30,7 @@ import {
   type ArtifactCamera,
 } from './primitives'
 import { useArtifactPlayback, useArtifactSequence, type SequenceStep } from './sequence'
+import { useInView } from '@/features/landing/lib/use-in-view'
 
 const SCENE = {
   blank: 0,
@@ -73,7 +74,9 @@ const LABEL =
   'Illustration: an Expense Tracker feature canvas built from the top down. The product root connects to Expenses, Budgets, and Reports, and each feature expands into a grouped container of three subfeatures.'
 
 export function FeatureCanvasIllustration() {
-  const { active, paused, reducedMotion } = useArtifactPlayback()
+  const { paused, reducedMotion, documentVisible } = useArtifactPlayback()
+  const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
+  const active = inView && documentVisible
   const scene = useArtifactSequence({
     steps: STEPS,
     finalScene: SCENE.focus,
@@ -84,12 +87,11 @@ export function FeatureCanvasIllustration() {
     startIndex: STEPS.length - 1,
   })
 
-  const animate = active && !paused && !reducedMotion
   const featuresDrawn = scene >= SCENE.features
   const subfeaturesDrawn = scene >= SCENE.subfeatures
   const focused = scene === SCENE.focus
   const cursor = focused
-    ? { x: FOCUS_POINT.x - 12, y: FOCUS_POINT.y - 4 }
+    ? { x: FOCUS_POINT.x + 40, y: FOCUS_POINT.y + 1 }
     : subfeaturesDrawn
       ? { x: featureCenterX(0), y: SUBFEATURE_Y + 26 }
       : featuresDrawn
@@ -97,132 +99,134 @@ export function FeatureCanvasIllustration() {
         : { x: ROOT_HANDLE.x, y: ROOT_HANDLE.y - 12 }
 
   return (
-    <ArtifactPreviewFrame surface="canvas">
-      <div className={ARTIFACT_STAGE_HEIGHT}>
-        <ArtifactStage
-          label={LABEL}
-          world={FEATURE_CANVAS_WORLD}
-          camera={cameraAt(CAMERA, scene)}
-          fadedOut={scene === SCENE.out}
-        >
-          <svg
-            width={FEATURE_CANVAS_WORLD.width}
-            height={FEATURE_CANVAS_WORLD.height}
-            viewBox={`0 0 ${FEATURE_CANVAS_WORLD.width} ${FEATURE_CANVAS_WORLD.height}`}
-            fill="none"
-            className="absolute inset-0"
+    <div ref={ref} data-artifact-paused={!active || paused ? 'true' : undefined}>
+      <ArtifactPreviewFrame surface="canvas">
+        <div className={ARTIFACT_STAGE_HEIGHT}>
+          <ArtifactStage
+            label={LABEL}
+            world={FEATURE_CANVAS_WORLD}
+            camera={cameraAt(CAMERA, scene)}
+            fadedOut={scene === SCENE.out}
           >
-            {SHOWCASE_FEATURES.map((feature, index) => (
-              <CanvasCable
-                key={`${feature.id}-root-cable`}
-                from={ROOT_HANDLE}
-                to={{ x: featureCenterX(index), y: FEATURE_ROW_Y }}
-                drawn={featuresDrawn}
-                delay={COLUMN_CABLE_DELAY + index * COLUMN_CABLE_STAGGER}
-                duration={1}
-                showBeam={animate && focused}
-                beamDelay={index * 0.45}
-              />
-            ))}
-            {SHOWCASE_FEATURES.map((feature, index) => (
-              <CanvasCable
-                key={`${feature.id}-subfeature-cable`}
-                from={{ x: featureCenterX(index), y: FEATURE_HANDLE_Y }}
-                to={{ x: featureCenterX(index), y: SUBFEATURE_Y }}
-                drawn={subfeaturesDrawn}
-                delay={index * CONTAINER_STAGGER}
-                duration={0.9}
-                showBeam={animate && focused && index === 0}
-                beamDelay={1.1}
-              />
-            ))}
-          </svg>
+            <svg
+              width={FEATURE_CANVAS_WORLD.width}
+              height={FEATURE_CANVAS_WORLD.height}
+              viewBox={`0 0 ${FEATURE_CANVAS_WORLD.width} ${FEATURE_CANVAS_WORLD.height}`}
+              fill="none"
+              className="absolute inset-0"
+            >
+              {SHOWCASE_FEATURES.map((feature, index) => (
+                <CanvasCable
+                  key={`${feature.id}-root-cable`}
+                  from={ROOT_HANDLE}
+                  to={{ x: featureCenterX(index), y: FEATURE_ROW_Y }}
+                  drawn={featuresDrawn}
+                  delay={COLUMN_CABLE_DELAY + index * COLUMN_CABLE_STAGGER}
+                  duration={1}
+                  showBeam={focused && !reducedMotion}
+                  beamDelay={index * 0.45}
+                />
+              ))}
+              {SHOWCASE_FEATURES.map((feature, index) => (
+                <CanvasCable
+                  key={`${feature.id}-subfeature-cable`}
+                  from={{ x: featureCenterX(index), y: FEATURE_HANDLE_Y }}
+                  to={{ x: featureCenterX(index), y: SUBFEATURE_Y }}
+                  drawn={subfeaturesDrawn}
+                  delay={index * CONTAINER_STAGGER}
+                  duration={0.9}
+                  showBeam={focused && !reducedMotion && index === 0}
+                  beamDelay={1.1}
+                />
+              ))}
+            </svg>
 
-          <RevealBlock
-            visible={scene >= SCENE.root}
-            delay={0.1}
-            rise={8}
-            duration={0.5}
-            style={{
-              left: ROOT_BOX.x,
-              top: ROOT_BOX.y,
-              width: ROOT_BOX.width,
-              height: ROOT_BOX.height,
-            }}
-          >
-            <ProductRootNode
-              title={SHOWCASE_PRODUCT.name}
-              meta={SHOWCASE_PRODUCT.meta}
-              icon={SHOWCASE_PRODUCT.icon}
-            />
-          </RevealBlock>
-
-          {SHOWCASE_FEATURES.map((feature, index) => (
             <RevealBlock
-              key={feature.id}
-              visible={featuresDrawn}
-              delay={COLUMN_CABLE_DELAY + index * COLUMN_CABLE_STAGGER + 0.8}
+              visible={scene >= SCENE.root}
+              delay={0.1}
+              rise={8}
+              duration={0.5}
               style={{
-                left: featureColumnX(index),
-                top: FEATURE_ROW_Y,
-                width: FEATURE_COLUMN_WIDTH,
-                height: 44,
+                left: ROOT_BOX.x,
+                top: ROOT_BOX.y,
+                width: ROOT_BOX.width,
+                height: ROOT_BOX.height,
               }}
             >
-              <FeatureNodeChrome
-                label={feature.label}
-                icon={feature.icon}
-                meta={`${feature.subfeatures.length} subfeatures`}
+              <ProductRootNode
+                title={SHOWCASE_PRODUCT.name}
+                meta={SHOWCASE_PRODUCT.meta}
+                icon={SHOWCASE_PRODUCT.icon}
               />
             </RevealBlock>
-          ))}
 
-          {SHOWCASE_FEATURES.map((feature, index) => {
-            const containerDelay = index * CONTAINER_STAGGER + CONTAINER_DELAY
-            return (
+            {SHOWCASE_FEATURES.map((feature, index) => (
               <RevealBlock
-                key={`${feature.id}-container`}
-                visible={subfeaturesDrawn}
-                delay={containerDelay}
+                key={feature.id}
+                visible={featuresDrawn}
+                delay={COLUMN_CABLE_DELAY + index * COLUMN_CABLE_STAGGER + 0.8}
                 style={{
                   left: featureColumnX(index),
-                  top: SUBFEATURE_Y,
+                  top: FEATURE_ROW_Y,
                   width: FEATURE_COLUMN_WIDTH,
-                  height: subfeatureContainerHeight(feature.subfeatures.length),
+                  height: 44,
                 }}
               >
-                <ContainerChrome
-                  title="Subfeatures"
-                  count={feature.subfeatures.length}
-                  tone="subfeature"
-                >
-                  {feature.subfeatures.map((subfeature, rowIndex) => (
-                    <RevealRow
-                      key={subfeature.id}
-                      visible={subfeaturesDrawn}
-                      delay={containerDelay + 0.16 + rowIndex * 0.08}
-                      className="shrink-0"
-                      style={{ height: SUBFEATURE_ROW_HEIGHT }}
-                    >
-                      <SubfeatureRowChrome
-                        label={subfeature.label}
-                        selected={focused && index === 0 && rowIndex === FOCUS_ROW_INDEX}
-                      />
-                    </RevealRow>
-                  ))}
-                </ContainerChrome>
+                <FeatureNodeChrome
+                  label={feature.label}
+                  icon={feature.icon}
+                  meta={`${feature.subfeatures.length} subfeatures`}
+                />
               </RevealBlock>
-            )
-          })}
+            ))}
 
-          <SimCursor
-            visible={scene >= SCENE.root && scene !== SCENE.out}
-            x={cursor.x}
-            y={cursor.y}
-          />
-          <ClickPulse x={FOCUS_POINT.x - 4} y={FOCUS_POINT.y} active={focused} delay={0.7} />
-        </ArtifactStage>
-      </div>
-    </ArtifactPreviewFrame>
+            {SHOWCASE_FEATURES.map((feature, index) => {
+              const containerDelay = index * CONTAINER_STAGGER + CONTAINER_DELAY
+              return (
+                <RevealBlock
+                  key={`${feature.id}-container`}
+                  visible={subfeaturesDrawn}
+                  delay={containerDelay}
+                  style={{
+                    left: featureColumnX(index),
+                    top: SUBFEATURE_Y,
+                    width: FEATURE_COLUMN_WIDTH,
+                    height: subfeatureContainerHeight(feature.subfeatures.length),
+                  }}
+                >
+                  <ContainerChrome
+                    title="Subfeatures"
+                    count={feature.subfeatures.length}
+                    tone="subfeature"
+                  >
+                    {feature.subfeatures.map((subfeature, rowIndex) => (
+                      <RevealRow
+                        key={subfeature.id}
+                        visible={subfeaturesDrawn}
+                        delay={containerDelay + 0.16 + rowIndex * 0.08}
+                        className="shrink-0"
+                        style={{ height: SUBFEATURE_ROW_HEIGHT }}
+                      >
+                        <SubfeatureRowChrome
+                          label={subfeature.label}
+                          selected={focused && index === 0 && rowIndex === FOCUS_ROW_INDEX}
+                        />
+                      </RevealRow>
+                    ))}
+                  </ContainerChrome>
+                </RevealBlock>
+              )
+            })}
+
+            <SimCursor
+              visible={scene >= SCENE.root && scene !== SCENE.out}
+              x={cursor.x}
+              y={cursor.y}
+            />
+            <ClickPulse x={FOCUS_POINT.x - 4} y={FOCUS_POINT.y} active={focused} delay={0.7} />
+          </ArtifactStage>
+        </div>
+      </ArtifactPreviewFrame>
+    </div>
   )
 }

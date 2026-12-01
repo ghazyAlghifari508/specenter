@@ -11,6 +11,7 @@ import {
   type ArtifactCamera,
 } from './primitives'
 import { useArtifactPlayback, useArtifactSequence, type SequenceStep } from './sequence'
+import { useInView } from '@/features/landing/lib/use-in-view'
 
 const SCENE = {
   blank: 0,
@@ -80,7 +81,9 @@ function ContentsItem({
 }
 
 export function PrdIllustration() {
-  const { active, paused, reducedMotion } = useArtifactPlayback()
+  const { paused, reducedMotion, documentVisible } = useArtifactPlayback()
+  const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
+  const active = inView && documentVisible
   const scene = useArtifactSequence({
     steps: STEPS,
     finalScene: SCENE.focus,
@@ -98,116 +101,121 @@ export function PrdIllustration() {
   const activeContentsItem = subsectionShown ? 'recurring' : 'scope'
 
   return (
-    <ArtifactPreviewFrame surface="panel">
-      <div className={ARTIFACT_STAGE_HEIGHT}>
-        <ArtifactStage
-          label={LABEL}
-          world={PRD_WORLD}
-          camera={cameraAt(CAMERA, scene)}
-          fadedOut={scene === SCENE.out}
-        >
-          <RevealBlock
-            visible={documentShown}
-            rise={6}
-            duration={0.45}
-            className="overflow-hidden rounded-[9px] border border-border-subtle bg-background"
-            style={{ left: 0, top: 0, width: PRD_WORLD.width, height: PRD_WORLD.height }}
+    <div ref={ref} data-artifact-paused={!active || paused ? 'true' : undefined}>
+      <ArtifactPreviewFrame surface="panel">
+        <div className={ARTIFACT_STAGE_HEIGHT}>
+          <ArtifactStage
+            label={LABEL}
+            world={PRD_WORLD}
+            camera={cameraAt(CAMERA, scene)}
+            fadedOut={scene === SCENE.out}
           >
-            <div className="flex h-full w-full flex-col">
-              <header className="flex h-[26px] shrink-0 items-center justify-between border-b border-border-subtle px-2.5">
-                <span className="text-[11px] font-medium text-foreground">
-                  Product requirements
-                </span>
-                <span className="font-mono text-[10px] text-foreground-muted">prd.md</span>
-              </header>
+            <RevealBlock
+              visible={documentShown}
+              rise={6}
+              duration={0.45}
+              className="overflow-hidden rounded-[9px] border border-border-subtle bg-background"
+              style={{ left: 0, top: 0, width: PRD_WORLD.width, height: PRD_WORLD.height }}
+            >
+              <div className="flex h-full w-full flex-col">
+                <header className="flex h-[26px] shrink-0 items-center justify-between border-b border-border-subtle px-2.5">
+                  <span className="text-[11px] font-medium text-foreground">
+                    Product requirements
+                  </span>
+                  <span className="font-mono text-[10px] text-foreground-muted">prd.md</span>
+                </header>
 
-              <div className="flex min-h-0 flex-1">
-                <aside className="w-[140px] shrink-0 border-r border-border-subtle p-2">
-                  <p className="text-[8.5px] font-medium tracking-[0.08em] text-foreground-muted uppercase">
-                    Contents
-                  </p>
-                  <ul className="mt-1.5 space-y-0.5">
-                    {CONTENTS.map((item) => (
-                      <li key={item.id}>
-                        <ContentsItem
-                          label={item.label}
-                          indented={item.indented}
-                          active={activeContentsItem === item.id}
-                        />
-                      </li>
-                    ))}
-                    {subsectionShown ? (
-                      <motion.li
-                        initial={{ opacity: 0, y: 3 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.3, delay: 0.5, ease: EASE_OUT }}
-                      >
-                        <ContentsItem
-                          label="Recurring expenses"
-                          indented
-                          active={activeContentsItem === 'recurring'}
-                        />
-                      </motion.li>
-                    ) : null}
-                  </ul>
-                </aside>
+                <div className="flex min-h-0 flex-1">
+                  <aside className="w-[140px] shrink-0 border-r border-border-subtle p-2">
+                    <p className="text-[8.5px] font-medium tracking-[0.08em] text-foreground-muted uppercase">
+                      Contents
+                    </p>
+                    <ul className="mt-1.5 space-y-0.5">
+                      {CONTENTS.map((item) => (
+                        <li key={item.id}>
+                          <ContentsItem
+                            label={item.label}
+                            indented={item.indented}
+                            active={activeContentsItem === item.id}
+                          />
+                        </li>
+                      ))}
+                      {subsectionShown ? (
+                        <motion.li
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: 0.5, ease: EASE_OUT }}
+                        >
+                          <ContentsItem
+                            label="Recurring expenses"
+                            indented
+                            active={activeContentsItem === 'recurring'}
+                          />
+                        </motion.li>
+                      ) : null}
+                    </ul>
+                  </aside>
 
-                <div className="min-w-0 flex-1 px-3 py-2.5">
-                  <p className="text-[12.5px] leading-[16px] font-medium text-foreground">
-                    Expense Tracker
-                  </p>
+                  <div className="min-w-0 flex-1 px-3 py-2.5">
+                    <p className="text-[12.5px] leading-[16px] font-medium text-foreground">
+                      Expense Tracker
+                    </p>
 
-                  <div className="mt-2">
-                    <h3 className="text-[11.5px] leading-[15px] font-medium text-foreground">
-                      2. Product scope
-                    </h3>
-                    <RevealWords
-                      text={SCOPE_REQUIREMENT}
-                      visible={scopeShown}
-                      caret={scopeShown && !subsectionShown}
-                      caretBlink={animate}
-                      className="mt-1 text-[10.5px] leading-[15px] text-foreground-secondary"
-                    />
-                  </div>
-
-                  {subsectionShown ? (
-                    <div className="mt-2.5">
-                      <motion.h3
-                        initial={{ opacity: 0, y: 3 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.32, ease: EASE_OUT }}
-                        className="text-[11.5px] leading-[15px] font-medium text-foreground"
-                      >
-                        2.1 Recurring expenses
-                      </motion.h3>
+                    <div className="mt-2">
+                      <h3 className="text-[11.5px] leading-[15px] font-medium text-foreground">
+                        2. Product scope
+                      </h3>
                       <RevealWords
-                        text={SUBSECTION_REQUIREMENT}
-                        visible={subsectionShown}
-                        delay={0.4}
-                        caret
+                        text={SCOPE_REQUIREMENT}
+                        visible={scopeShown}
+                        caret={scopeShown && !subsectionShown}
                         caretBlink={animate}
                         className="mt-1 text-[10.5px] leading-[15px] text-foreground-secondary"
                       />
                     </div>
-                  ) : null}
 
-                  <motion.div
-                    layout
-                    transition={{ duration: 0.34, ease: EASE_OUT }}
-                    className="mt-2.5 space-y-1"
-                  >
-                    {['3. User flows', '4. Data model'].map((line) => (
-                      <p key={line} className="text-[10.5px] leading-[14px] text-foreground-muted">
-                        {line}
-                      </p>
-                    ))}
-                  </motion.div>
+                    {subsectionShown ? (
+                      <div className="mt-2.5">
+                        <motion.h3
+                          initial={{ opacity: 0, y: 3 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.32, ease: EASE_OUT }}
+                          className="text-[11.5px] leading-[15px] font-medium text-foreground"
+                        >
+                          2.1 Recurring expenses
+                        </motion.h3>
+                        <RevealWords
+                          text={SUBSECTION_REQUIREMENT}
+                          visible={subsectionShown}
+                          delay={0.4}
+                          caret
+                          caretBlink={animate}
+                          className="mt-1 text-[10.5px] leading-[15px] text-foreground-secondary"
+                        />
+                      </div>
+                    ) : null}
+
+                    <motion.div
+                      layout
+                      transition={{ duration: 0.34, ease: EASE_OUT }}
+                      className="mt-2.5 space-y-1"
+                    >
+                      {['3. User flows', '4. Data model'].map((line) => (
+                        <p
+                          key={line}
+                          className="text-[10.5px] leading-[14px] text-foreground-muted"
+                        >
+                          {line}
+                        </p>
+                      ))}
+                    </motion.div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </RevealBlock>
-        </ArtifactStage>
-      </div>
-    </ArtifactPreviewFrame>
+            </RevealBlock>
+          </ArtifactStage>
+        </div>
+      </ArtifactPreviewFrame>
+    </div>
   )
 }

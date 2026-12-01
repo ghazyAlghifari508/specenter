@@ -68,7 +68,7 @@ const TASKS: Record<string, readonly ShowcaseTask[]> = {
   'feat-expenses': [
     {
       id: 'task-expense-model',
-      label: 'Define expense schema',
+      label: 'Define expense model',
       subfeatureId: 'sub-expense-create',
     },
     { id: 'task-expense-api', label: 'Implement expense API', subfeatureId: 'sub-expense-create' },
