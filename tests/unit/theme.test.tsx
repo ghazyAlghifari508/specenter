@@ -50,6 +50,36 @@ function createMockMatchMedia(initialMatches: boolean) {
   }
 }
 
+function installViewTransitionMock() {
+  let resolveFinished!: () => void
+  const finished = new Promise<void>((resolve) => {
+    resolveFinished = resolve
+  })
+  const ready = Promise.resolve()
+  const cancel = vi.fn()
+  const animate = vi.fn(() => ({ cancel }) as unknown as Animation)
+  Object.defineProperty(document.documentElement, 'animate', {
+    configurable: true,
+    value: animate,
+  })
+  const startViewTransition = vi.fn((callback: () => void) => {
+    callback()
+    return {
+      ready,
+      finished,
+      updateCallbackDone: ready,
+      skipTransition: vi.fn(),
+      types: new Set(),
+    } as unknown as ViewTransition
+  })
+  Object.defineProperty(document, 'startViewTransition', {
+    configurable: true,
+    value: startViewTransition,
+  })
+
+  return { startViewTransition, animate, cancel, resolveFinished }
+}
+
 function ThemeProbe() {
   const { preference, resolvedTheme } = useTheme()
   return (
@@ -75,6 +105,12 @@ describe('theme foundation', () => {
 
   afterEach(() => {
     container.remove()
+    Reflect.deleteProperty(document, 'startViewTransition')
+    Reflect.deleteProperty(document.documentElement, 'animate')
+    delete document.documentElement.dataset.magicuiThemeVt
+    document.documentElement.style.removeProperty('--magicui-theme-toggle-vt-duration')
+    document.documentElement.style.removeProperty('--magicui-theme-vt-clip-from')
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
 
@@ -122,18 +158,14 @@ describe('theme foundation', () => {
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
   })
-  it('applies the canonical preference synchronously without owning a View Transition', () => {
+  it('applies the canonical preference immediately when View Transitions are unsupported', () => {
     const mock = createMockMatchMedia(false)
     vi.stubGlobal(
       'matchMedia',
-      vi.fn(() => mock.mql),
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
     )
-
-    const startTransition = vi.fn()
-    Object.defineProperty(document, 'startViewTransition', {
-      configurable: true,
-      value: startTransition,
-    })
 
     const root = createRoot(container)
     act(() => {
@@ -152,14 +184,185 @@ describe('theme foundation', () => {
     })
 
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(localStorage.getItem('theme')).toBeNull()
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(document.documentElement.style.colorScheme).toBe('dark')
-    expect(startTransition).not.toHaveBeenCalled()
+    expect(document.documentElement.dataset.magicuiThemeVt).toBeUndefined()
 
     act(() => {
       root.unmount()
     })
-    Reflect.deleteProperty(document, 'startViewTransition')
+  })
+
+  it('reveals dark from the clicked toggle with the circular clip-path transition', async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const { startViewTransition, animate, cancel, resolveFinished } = installViewTransitionMock()
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    vi.spyOn(darkBtn, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 50,
+      width: 34,
+      height: 34,
+      x: 100,
+      y: 50,
+      right: 134,
+      bottom: 84,
+      toJSON: () => ({}),
+    } as DOMRect)
+
+    act(() => {
+      darkBtn.click()
+    })
+
+    const rootEl = document.documentElement
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(rootEl.classList.contains('dark')).toBe(true)
+    expect(rootEl.style.colorScheme).toBe('dark')
+    expect(rootEl.dataset.magicuiThemeVt).toBe('active')
+    expect(rootEl.style.getPropertyValue('--magicui-theme-toggle-vt-duration')).toBe('400ms')
+    expect(rootEl.style.getPropertyValue('--magicui-theme-vt-clip-from')).toBe(
+      'circle(0% at 11.42578125% 8.723958333333332%)',
+    )
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(animate).toHaveBeenCalledOnce()
+    expect(animate).toHaveBeenCalledWith(
+      {
+        clipPath: [
+          'circle(0% at 11.42578125% 8.723958333333332%)',
+          expect.stringContaining('circle('),
+        ],
+      },
+      expect.objectContaining({
+        duration: 400,
+        easing: 'ease-in-out',
+        fill: 'forwards',
+        pseudoElement: '::view-transition-new(root)',
+      }),
+    )
+
+    await act(async () => {
+      resolveFinished()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(cancel).toHaveBeenCalled()
+    expect(rootEl.dataset.magicuiThemeVt).toBeUndefined()
+    expect(rootEl.style.getPropertyValue('--magicui-theme-toggle-vt-duration')).toBe('')
+    expect(rootEl.style.getPropertyValue('--magicui-theme-vt-clip-from')).toBe('')
+
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('reveals light from the clicked toggle when switching back from dark', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+    document.documentElement.classList.add('dark')
+    const mock = createMockMatchMedia(true)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const { startViewTransition, resolveFinished } = installViewTransitionMock()
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const lightBtn = container.querySelector(
+      'button[aria-label="Switch to light theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      lightBtn.click()
+    })
+
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.style.colorScheme).toBe('light')
+    expect(document.documentElement.dataset.magicuiThemeVt).toBe('active')
+
+    resolveFinished()
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('uses one reveal for option selections and skips it when the appearance is unchanged', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const { startViewTransition, resolveFinished } = installViewTransitionMock()
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const options = () => container.querySelectorAll('button[role="radio"]')
+    const systemOption = options()[2] as HTMLButtonElement
+    act(() => {
+      systemOption.click()
+    })
+
+    // Light -> System while the OS is light keeps the same appearance.
+    expect(startViewTransition).not.toHaveBeenCalled()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
+
+    const darkOption = options()[1] as HTMLButtonElement
+    act(() => {
+      darkOption.click()
+    })
+
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+
+    resolveFinished()
+    act(() => {
+      root.unmount()
+    })
   })
 
   it('persists preferences, responds to OS changes in system mode, and cleans up listeners', () => {

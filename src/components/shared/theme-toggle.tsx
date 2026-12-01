@@ -1,6 +1,10 @@
 import { Check, Monitor, Moon, Sun } from 'lucide-react'
+import {
+  AnimatedThemeToggler,
+  startThemeViewTransition,
+} from '@/components/ui/animated-theme-toggler'
 import { cn } from '@/lib/cn'
-import { useTheme, type ThemePreference } from '@/lib/theme'
+import { getSystemPrefersDark, resolveTheme, useTheme, type ThemePreference } from '@/lib/theme'
 
 export interface ThemeIconToggleProps {
   className?: string
@@ -14,11 +18,11 @@ export function ThemeIconToggle({ className }: ThemeIconToggleProps) {
   const isDark = resolvedTheme === 'dark'
 
   return (
-    <button
-      type="button"
+    <AnimatedThemeToggler
+      theme={isDark ? 'dark' : 'light'}
+      onThemeChange={setPreference}
       aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      onClick={() => setPreference(isDark ? 'light' : 'dark')}
       className={cn(
         'inline-flex size-[34px] shrink-0 items-center justify-center rounded-[6px] bg-transparent text-foreground-secondary transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         className,
@@ -38,7 +42,7 @@ export function ThemeIconToggle({ className }: ThemeIconToggleProps) {
           )}
         />
       </span>
-    </button>
+    </AnimatedThemeToggler>
   )
 }
 
@@ -62,7 +66,23 @@ export interface ThemeOptionListProps {
  * for future user & admin account dropdowns (F10, F21).
  */
 export function ThemeOptionList({ className, onSelect }: ThemeOptionListProps) {
-  const { preference, setPreference } = useTheme()
+  const { preference, resolvedTheme, setPreference } = useTheme()
+
+  const selectPreference = (value: ThemePreference, origin: HTMLElement) => {
+    const commit = () => {
+      setPreference(value)
+      onSelect?.(value)
+    }
+
+    // Keep the three-option preference while skipping a full-screen reveal when
+    // the choice resolves to the appearance that is already on screen.
+    if (resolveTheme(value, getSystemPrefersDark()) === resolvedTheme) {
+      commit()
+      return
+    }
+
+    startThemeViewTransition({ origin, apply: commit })
+  }
 
   return (
     <div
@@ -78,10 +98,7 @@ export function ThemeOptionList({ className, onSelect }: ThemeOptionListProps) {
             type="button"
             role="radio"
             aria-checked={selected}
-            onClick={() => {
-              setPreference(value)
-              onSelect?.(value)
-            }}
+            onClick={(event) => selectPreference(value, event.currentTarget)}
             className="flex h-8 w-full items-center justify-between gap-2 rounded-[6px] px-2 text-[13px] leading-[18px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
           >
             <span className="flex items-center gap-2">

@@ -329,43 +329,19 @@
   background-color: var(--foreground-muted);
 }
 
-@keyframes theme-view-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+/*
+ * Magic UI Animated Theme Toggler. The circular clip-path reveal is driven in
+ * JS on the new root snapshot; the marker scopes these resets so unrelated
+ * View Transitions keep their own animations.
+ */
+html[data-magicui-theme-vt='active']::view-transition-group(root) {
+  animation-duration: var(--magicui-theme-toggle-vt-duration, 400ms);
 }
 
-@keyframes theme-view-fade-out {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-::view-transition-old(root) {
-  animation-name: theme-view-fade-out;
-}
-
-::view-transition-new(root) {
-  animation-name: theme-view-fade-in;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 0ms;
-  }
+html[data-magicui-theme-vt='active']::view-transition-old(root),
+html[data-magicui-theme-vt='active']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 .prd-prosemirror h1 {

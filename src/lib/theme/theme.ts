@@ -87,5 +87,3 @@ export function applyResolvedThemeToDocument(
 export function getPreHydrationThemeScript(): string {
   return `(function(){try{var k='${THEME_STORAGE_KEY}';var raw=null;try{raw=window.localStorage.getItem(k)}catch(e){}var pref=raw==='light'||raw==='dark'||raw==='system'?raw:'system';var dark=pref==='dark'||(pref==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var root=document.documentElement;if(dark){root.classList.add('dark');root.style.colorScheme='dark';}else{root.classList.remove('dark');root.style.colorScheme='light';}}catch(e){}})();`
 }
-
-
