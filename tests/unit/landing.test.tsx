@@ -227,6 +227,44 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(app.container.textContent).toContain('Start with the idea you already have')
   })
 
+  it('renders one decorative Dither background with an accessible pause control', async () => {
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const hero = app.container.querySelector('section[aria-labelledby="landing-hero-heading"]')!
+    expect(hero.querySelector('svg[viewBox="0 0 184 148"]')).toBeNull()
+
+    const dithers = hero.querySelectorAll('[data-testid="hero-dither"]')
+    expect(dithers).toHaveLength(1)
+    expect(dithers[0]!.getAttribute('aria-hidden')).toBe('true')
+    expect(dithers[0]!.className).toContain('pointer-events-none')
+
+    const pauseButton = Array.from(hero.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Pause background motion'),
+    )!
+    expect(pauseButton.getAttribute('aria-pressed')).toBe('false')
+
+    await act(async () => {
+      pauseButton.click()
+    })
+    expect(pauseButton.textContent).toContain('Resume background motion')
+    expect(pauseButton.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('omits the Dither pause control when reduced motion is preferred', async () => {
+    vi.stubGlobal('matchMedia', createMatchMediaMock(true))
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const hero = app.container.querySelector('section[aria-labelledby="landing-hero-heading"]')!
+    expect(hero.querySelector('[data-testid="hero-dither"]')).not.toBeNull()
+    expect(
+      Array.from(hero.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('background motion'),
+      ),
+    ).toBe(false)
+  })
+
   it('renders four CUI-style prompt suggestion cards and inserts the complete brief without submitting', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
