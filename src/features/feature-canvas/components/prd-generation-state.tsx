@@ -99,7 +99,13 @@ export function PrdGenerationStateView({
             <>
               <PrdGenerationArtwork />
               <div className="mt-5 flex items-center justify-center gap-2 text-[16px] font-medium text-foreground">
-              <LogoLoader size={32} variant="processing" label={phase.status === 'cancelling' ? 'Cancelling generation' : 'Generating your PRD'} />
+                <LogoLoader
+                  size={32}
+                  variant="processing"
+                  label={
+                    phase.status === 'cancelling' ? 'Cancelling generation' : 'Generating your PRD'
+                  }
+                />
                 <h1>
                   {phase.status === 'cancelling'
                     ? 'Cancelling generation...'
