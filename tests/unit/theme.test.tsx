@@ -12,6 +12,7 @@ import {
   resolveTheme,
   useTheme,
   writeStoredThemePreference,
+  runThemeTransition,
 } from '@/lib/theme'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -121,6 +122,36 @@ describe('theme foundation', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
+  })
+  it('uses View Transitions when motion is allowed and falls back when motion is reduced', () => {
+    let prefersReducedMotion = false
+    const reducedMatchMedia = vi.fn((query: string) => ({
+      matches: prefersReducedMotion && query.includes('prefers-reduced-motion'),
+    }))
+    vi.stubGlobal('matchMedia', reducedMatchMedia)
+
+    const update = vi.fn()
+    const startTransition = vi.fn((callback: () => void) => {
+      callback()
+      return {} as ViewTransition
+    })
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startTransition,
+    })
+
+    runThemeTransition(update)
+    expect(startTransition).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+
+    startTransition.mockClear()
+    update.mockClear()
+    prefersReducedMotion = true
+
+    runThemeTransition(update)
+    expect(startTransition).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledOnce()
+    Reflect.deleteProperty(document, 'startViewTransition')
   })
 
   it('persists preferences, responds to OS changes in system mode, and cleans up listeners', () => {

@@ -192,6 +192,77 @@
   }
 }
 
+/* Base UI exposes measured panel height and transition-state data attributes. */
+.accordion-panel {
+  height: var(--accordion-panel-height);
+  transition-property: height, opacity;
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-panel[data-starting-style],
+.accordion-panel[data-ending-style] {
+  height: 0;
+  opacity: 0;
+}
+
+.accordion-panel-content {
+  opacity: 1;
+  transform: translateY(0);
+  transition-property: opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-panel[data-starting-style] .accordion-panel-content,
+.accordion-panel[data-ending-style] .accordion-panel-content {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accordion-panel,
+  .accordion-panel-content {
+    transition-duration: 0ms;
+  }
+}
+
+/* Base UI measures panels and exposes transition states for safe height motion. */
+.accordion-panel {
+  height: var(--accordion-panel-height);
+  opacity: 1;
+  transition-property: height, opacity;
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-panel[data-starting-style],
+.accordion-panel[data-ending-style] {
+  height: 0;
+  opacity: 0;
+}
+
+.accordion-panel-content {
+  opacity: 1;
+  transform: translateY(0);
+  transition-property: opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.accordion-panel[data-starting-style] .accordion-panel-content,
+.accordion-panel[data-ending-style] .accordion-panel-content {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accordion-panel,
+  .accordion-panel-content {
+    transition-duration: 0ms;
+  }
+}
+
 @keyframes discovery-slide-forward {
   from {
     opacity: 0;
@@ -258,7 +329,45 @@
   background-color: var(--foreground-muted);
 }
 
-/* PRD Tiptap Editor Surface */
+@keyframes theme-view-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes theme-view-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(root) {
+  animation-name: theme-view-fade-out;
+}
+
+::view-transition-new(root) {
+  animation-name: theme-view-fade-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0ms;
+  }
+}
+
 .prd-prosemirror h1 {
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;

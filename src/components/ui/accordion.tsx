@@ -35,11 +35,11 @@ export function AccordionTrigger({
         <span>{children}</span>
         <span className="relative flex size-[18px] shrink-0 items-center justify-center text-foreground-secondary">
           <Plus
-            className="size-[18px] transition-opacity duration-150 group-data-panel-open:hidden"
+            className="absolute size-[18px] transition-[opacity,transform] duration-200 ease-out group-data-panel-open:rotate-45 group-data-panel-open:opacity-0 motion-reduce:transition-none"
             aria-hidden="true"
           />
           <Minus
-            className="hidden size-[18px] transition-opacity duration-150 group-data-panel-open:block"
+            className="absolute size-[18px] rotate-[-45deg] opacity-0 transition-[opacity,transform] duration-200 ease-out group-data-panel-open:rotate-0 group-data-panel-open:opacity-100 motion-reduce:transition-none"
             aria-hidden="true"
           />
         </span>
@@ -56,12 +56,12 @@ export function AccordionContent({
   return (
     <BaseAccordion.Panel
       className={resolveClassName(
-        'pb-5 text-[14px] leading-[21px] text-foreground-secondary',
+        'accordion-panel overflow-hidden pb-5 text-[14px] leading-[21px] text-foreground-secondary',
         className,
       )}
       {...props}
     >
-      {children}
+      <div className="accordion-panel-content">{children}</div>
     </BaseAccordion.Panel>
   )
 }
