@@ -102,27 +102,19 @@ export function HeroSection() {
                   onClick={() => handleSelectSuggestion(suggestion.id)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'flex h-full w-full cursor-pointer items-start gap-3 rounded-[12px] border px-4 py-3.5 text-left transition-colors duration-150',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                    'flex h-full w-full cursor-pointer items-start gap-3 rounded-[12px] border bg-surface px-4 py-3.5 text-left transition-colors duration-150',
+                    'hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                     isSelected
-                      ? 'border-[var(--accent)] bg-accent-subtle'
-                      : 'border-border bg-surface hover:border-border-strong hover:bg-surface-subtle',
+                      ? 'border-[var(--accent)]'
+                      : 'border-border hover:border-border-strong',
                   )}
                 >
                   <Icon
-                    className={cn(
-                      'mt-[3px] size-[18px] shrink-0',
-                      isSelected ? 'text-accent-text' : 'text-foreground-secondary',
-                    )}
+                    className="mt-[3px] size-[18px] shrink-0 text-foreground-secondary"
                     aria-hidden="true"
                   />
                   <span className="min-w-0">
-                    <span
-                      className={cn(
-                        'block text-[14px] font-medium leading-5',
-                        isSelected ? 'text-accent-text' : 'text-foreground',
-                      )}
-                    >
+                    <span className="block text-[14px] font-medium leading-5 text-foreground">
                       {suggestion.title}
                     </span>
                     <span className="mt-0.5 block text-[13px] leading-[1.4] text-foreground-secondary">

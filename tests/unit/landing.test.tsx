@@ -309,6 +309,18 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(heroTextarea.maxLength).toBe(1200)
     expect(document.activeElement).toBe(heroTextarea)
     expect(targetCard.getAttribute('aria-pressed')).toBe('true')
+    expect(targetCard.className).toContain('border-[var(--accent)]')
+    expect(targetCard.className).toContain('bg-surface')
+    expect(targetCard.className).not.toContain('bg-accent-subtle')
+    expect(targetCard.className).toContain('transition-colors')
+    const selectedIcon = targetCard.querySelector('svg')
+    const selectedTitle = Array.from(targetCard.querySelectorAll('span')).find(
+      (span) => span.textContent === target.title,
+    )
+    expect(selectedIcon?.getAttribute('class') ?? '').toContain('text-foreground-secondary')
+    expect(selectedIcon?.getAttribute('class') ?? '').not.toContain('text-accent-text')
+    expect(selectedTitle?.className).toContain('text-foreground')
+    expect(selectedTitle?.className).not.toContain('text-accent-text')
     expect(heroSubmit.disabled).toBe(false)
     expect(app.router.state.location.pathname).toBe('/')
     expect(readPendingIdeaDraft()).toBeNull()
@@ -318,6 +330,8 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       setReactTextareaValue(heroTextarea, `${target.prompt} Extra constraint.`)
     })
     expect(targetCard.getAttribute('aria-pressed')).toBe('false')
+    expect(targetCard.className).toContain('border-border')
+    expect(targetCard.className).not.toContain('border-[var(--accent)]')
     expect(heroTextarea.value).toContain('Extra constraint.')
   })
 
