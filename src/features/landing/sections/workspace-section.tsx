@@ -1,10 +1,162 @@
-import { Check, Download, GitBranch, History, Link2, PenLine } from 'lucide-react'
+import { useId, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { cn } from '@/lib/cn'
+
+type CapabilityId = 'resume' | 'review' | 'progress'
+
+interface Capability {
+  id: CapabilityId
+  label: string
+  detail: string
+}
+
+const CAPABILITIES: readonly Capability[] = [
+  {
+    id: 'resume',
+    label: 'Resume your plan',
+    detail: 'Reopen a project and land back on the artifact you were working on.',
+  },
+  {
+    id: 'review',
+    label: 'Review your specifications',
+    detail: 'Read the PRD, acceptance criteria, and task list side by side.',
+  },
+  {
+    id: 'progress',
+    label: 'Track implementation progress',
+    detail: 'Follow task status as your coding agent works through the plan.',
+  },
+] as const
+
+const PROJECT_NAV = [
+  'Campus Equipment',
+  'Meal planner',
+  'Tattoo studio booking',
+] as const
+
+function WorkspacePreview({ capability }: { capability: CapabilityId }) {
+  return (
+    <div className="overflow-hidden rounded-[10px] border border-border bg-surface">
+      <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-3.5 py-2.5">
+        <span className="text-[12px] font-medium text-foreground">Campus Equipment</span>
+        <span className="font-mono text-[11px] text-foreground-muted">Saved</span>
+      </div>
+
+      <div className="grid grid-cols-1 divide-y divide-border-subtle sm:grid-cols-[152px_minmax(0,1fr)] sm:divide-x sm:divide-y-0">
+        <div className="bg-sidebar p-3">
+          <p className="text-[10px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
+            Projects
+          </p>
+          <ul className="mt-2 space-y-0.5">
+            {PROJECT_NAV.map((project, index) => (
+              <li
+                key={project}
+                className={cn(
+                  'truncate rounded-[5px] px-2 py-1 text-[11px]',
+                  index === 0
+                    ? 'bg-surface font-medium text-foreground'
+                    : 'text-foreground-secondary',
+                )}
+              >
+                {project}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="min-h-[184px] p-3.5">
+          {capability === 'resume' ? (
+            <div>
+              <p className="text-[12px] font-medium text-foreground">Continue where you left off</p>
+              <div className="mt-2.5 space-y-1.5">
+                {[
+                  ['PRD', '2. Product scope', true],
+                  ['Acceptance criteria', '17 criteria', false],
+                  ['Tasks', '10 tasks', false],
+                ].map(([label, detail, active]) => (
+                  <div
+                    key={String(label)}
+                    className={cn(
+                      'flex items-center justify-between rounded-[6px] border px-2.5 py-1.5 text-[11px]',
+                      active
+                        ? 'border-[var(--accent)] bg-accent-subtle/40 text-foreground'
+                        : 'border-border text-foreground-secondary',
+                    )}
+                  >
+                    <span>{label}</span>
+                    <span className="text-foreground-muted">{detail}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {capability === 'review' ? (
+            <div>
+              <p className="text-[12px] font-medium text-foreground">2. Product scope</p>
+              <p className="mt-1.5 text-[11px] leading-[1.55] text-foreground-secondary">
+                Campus equipment can be reserved per student, with lab gear returned by the due
+                date.
+              </p>
+              <div className="mt-2.5 space-y-1">
+                {['AC-01 · Reserve equipment', 'T-02 · Reservation flow'].map((line) => (
+                  <p
+                    key={line}
+                    className="rounded-[5px] bg-surface-subtle px-2 py-1 font-mono text-[10px] text-foreground-secondary"
+                  >
+                    {line}
+                  </p>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {capability === 'progress' ? (
+            <div>
+              <div className="flex items-center justify-between text-[11px]">
+                <p className="font-medium text-foreground">Implementation</p>
+                <p className="font-mono text-foreground-muted">3 / 10 done</p>
+              </div>
+              <div
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-secondary"
+                aria-hidden="true"
+              >
+                <div className="h-full w-[30%] rounded-full bg-accent" />
+              </div>
+              <div className="mt-2.5 space-y-1">
+                {[
+                  ['T-01', 'Equipment schema', 'done'],
+                  ['T-02', 'Reservation flow', 'doing'],
+                  ['T-03', 'Return reminders', 'to do'],
+                ].map(([id, label, state]) => (
+                  <div
+                    key={id}
+                    className="flex items-center justify-between rounded-[5px] border border-border px-2 py-1 text-[11px]"
+                  >
+                    <span className="flex items-center gap-1.5 text-foreground">
+                      <span className="font-mono text-[10px] text-foreground-muted">{id}</span>
+                      {label}
+                    </span>
+                    <span className="text-foreground-muted">{state}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /**
- * Workspace Capabilities overview (`bg-surface`) featuring 6 miniature workspace modules.
+ * Workspace capabilities: one coherent workspace composition with accessible
+ * capability switching, replacing the previous six generic cards.
  */
 export function WorkspaceSection() {
+  const [activeId, setActiveId] = useState<CapabilityId>('resume')
+  const baseId = useId()
+
   return (
     <section
       aria-labelledby="workspace-section-heading"
@@ -16,121 +168,59 @@ export function WorkspaceSection() {
             id="workspace-section-heading"
             className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[38px]"
           >
-            The rest of the workspace
+            Keep your plan organized as your project evolves
           </h2>
           <p className="mt-3 text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-            Small things that make a plan survive contact with a real project.
+            Manage project details, review your specifications, and keep track of implementation
+            progress in one workspace.
           </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:mt-12 lg:grid-cols-3">
-          {/* 1. Version history */}
-          <article className="rounded-[12px] border border-border bg-background p-5">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-foreground">
-              <History className="size-4 text-foreground-secondary" aria-hidden="true" />
-              <h3>Version history</h3>
-            </div>
-            <div className="mt-4 space-y-2 rounded-[8px] border border-border bg-surface p-3 text-[12px]">
-              <div className="flex items-center justify-between text-foreground">
-                <span className="font-medium">v3 — scope update</span>
-                <span className="font-mono text-[11px] text-foreground-muted">2m</span>
-              </div>
-              <div className="flex items-center justify-between text-foreground-secondary">
-                <span>v2 — tasks reordered</span>
-                <span className="font-mono text-[11px] text-foreground-muted">1h</span>
-              </div>
-              <div className="flex items-center justify-between text-foreground-muted">
-                <span>v1 — first plan</span>
-                <span className="font-mono text-[11px]">1d</span>
-              </div>
-            </div>
-          </article>
+        <div className="mt-10 grid grid-cols-1 gap-8 lg:mt-12 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-12">
+          <WorkspacePreview capability={activeId} />
 
-          {/* 2. Manual editing */}
-          <article className="rounded-[12px] border border-border bg-background p-5">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-foreground">
-              <PenLine className="size-4 text-foreground-secondary" aria-hidden="true" />
-              <h3>Manual editing</h3>
+          <div>
+            <div role="tablist" aria-label="Workspace capabilities" className="space-y-1">
+              {CAPABILITIES.map((capability) => {
+                const isActive = capability.id === activeId
+                return (
+                  <button
+                    key={capability.id}
+                    type="button"
+                    role="tab"
+                    id={`${baseId}-tab-${capability.id}`}
+                    aria-selected={isActive}
+                    aria-controls={`${baseId}-panel`}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => setActiveId(capability.id)}
+                    className={cn(
+                      'w-full cursor-pointer border-l-2 py-2.5 pl-3.5 text-left transition-colors duration-150 motion-reduce:transition-none',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                      isActive
+                        ? 'border-[var(--accent)] text-foreground'
+                        : 'border-transparent text-foreground-secondary hover:border-border-strong hover:text-foreground',
+                    )}
+                  >
+                    <span className="block text-[15px] leading-[1.4]">{capability.label}</span>
+                    {isActive ? (
+                      <span className="mt-1 block text-[13px] leading-[1.5] text-foreground-secondary">
+                        {capability.detail}
+                      </span>
+                    ) : null}
+                  </button>
+                )
+              })}
             </div>
-            <div className="mt-4 space-y-2 rounded-[8px] border border-border bg-surface p-3 text-[12px]">
-              <div className="flex items-center justify-between rounded-[6px] border border-[var(--accent)] bg-accent-subtle/40 px-2.5 py-1.5 text-foreground">
-                <span className="font-medium">Habit log</span>
-                <span className="font-mono text-[10px] text-accent-text">Editing</span>
-              </div>
-              <div className="rounded-[6px] border border-border-subtle px-2.5 py-1.5 text-foreground-secondary">
-                Streak counter
-              </div>
-            </div>
-          </article>
 
-          {/* 3. Autosave and drafts */}
-          <article className="rounded-[12px] border border-border bg-background p-5">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-foreground">
-              <Check className="size-4 text-success" aria-hidden="true" />
-              <h3>Autosave and drafts</h3>
+            <div
+              role="tabpanel"
+              id={`${baseId}-panel`}
+              aria-labelledby={`${baseId}-tab-${activeId}`}
+              className="sr-only"
+            >
+              {CAPABILITIES.find((capability) => capability.id === activeId)?.detail}
             </div>
-            <div className="mt-4 flex min-h-[82px] flex-col justify-between rounded-[8px] border border-border bg-surface p-3 text-[12px]">
-              <div className="flex items-center justify-between">
-                <span className="text-foreground">Product scope</span>
-                <span className="size-2 rounded-full bg-success" aria-hidden="true" />
-              </div>
-              <p className="font-mono text-[11px] text-foreground-muted">Saved 4 seconds ago</p>
-            </div>
-          </article>
-
-          {/* 4. Artifact export */}
-          <article className="rounded-[12px] border border-border bg-background p-5">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-foreground">
-              <Download className="size-4 text-foreground-secondary" aria-hidden="true" />
-              <h3>Artifact export</h3>
-            </div>
-            <div className="mt-4 space-y-1.5 rounded-[8px] border border-border bg-surface p-3 font-mono text-[12px] text-foreground-secondary">
-              <div className="flex items-center justify-between">
-                <span>prd.md</span>
-                <span className="text-[11px] text-accent-text">Ready</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>tasks/01-schema.md</span>
-                <span className="text-[11px] text-accent-text">Ready</span>
-              </div>
-            </div>
-          </article>
-
-          {/* 5. Project library */}
-          <article className="rounded-[12px] border border-border bg-background p-5">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-foreground">
-              <GitBranch className="size-4 text-foreground-secondary" aria-hidden="true" />
-              <h3>Project library</h3>
-            </div>
-            <div className="mt-4 space-y-2 rounded-[8px] border border-border bg-surface p-3 text-[12px]">
-              <div className="flex items-center justify-between text-foreground">
-                <span className="font-medium">Habit tracker</span>
-                <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-foreground-secondary">
-                  v3
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-foreground-secondary">
-                <span>Meal planner</span>
-                <span className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] text-foreground-muted">
-                  v1
-                </span>
-              </div>
-            </div>
-          </article>
-
-          {/* 6. Traceability */}
-          <article className="rounded-[12px] border border-border bg-background p-5">
-            <div className="flex items-center gap-2 text-[15px] font-medium text-foreground">
-              <Link2 className="size-4 text-foreground-secondary" aria-hidden="true" />
-              <h3>Traceability</h3>
-            </div>
-            <div className="mt-4 flex min-h-[82px] flex-col justify-between rounded-[8px] border border-border bg-surface p-3 text-[12px]">
-              <span className="font-medium text-foreground">Habit log</span>
-              <span className="inline-flex w-fit rounded-[6px] border border-border-subtle bg-surface-subtle px-2 py-1 font-mono text-[11px] text-accent-text">
-                → AC-01, T-02
-              </span>
-            </div>
-          </article>
+          </div>
         </div>
       </PublicContainer>
     </section>
