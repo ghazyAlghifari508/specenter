@@ -11,6 +11,8 @@ import {
   type BillingPeriod,
   type PlanId,
 } from '@/features/pricing/pricing-content'
+import { useInView } from '@/features/landing/lib/use-in-view'
+import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
 
 const BILLING_OPTIONS: { value: BillingPeriod; label: string }[] = [
@@ -41,6 +43,14 @@ export interface PlansSectionProps {
  * Plans & Pricing hero intro, billing-period selector, and connected 3-column Free/Pro/Max matrix.
  */
 export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSectionProps) {
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const { ref: gridRef, inView } = useInView<HTMLDivElement>({
+    threshold: 0.1,
+    triggerOnce: true,
+    fallbackInView: true,
+  })
+  const revealed = inView || prefersReducedMotion
+
   return (
     <section
       aria-labelledby="pricing-page-heading"
@@ -75,16 +85,18 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                 data-testid="yearly-billing-note"
                 className="text-[12px] leading-[1.45] text-foreground-secondary"
               >
-                Billed once a year. Annual pricing is not set yet. Monthly AI usage resets each
-                month.
+                Yearly pricing is not published yet.
               </p>
             ) : null}
           </div>
         </div>
 
         {/* Connected 3-column Free / Pro / Max plan layout (stacks cleanly on mobile) */}
-        <div className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-border md:overflow-hidden md:rounded-[12px] md:border md:border-border md:bg-surface">
-          {PLAN_ORDER.map((planId) => {
+        <div
+          ref={gridRef}
+          className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-border md:overflow-hidden md:rounded-[12px] md:border md:border-border md:bg-surface"
+        >
+          {PLAN_ORDER.map((planId, planIndex) => {
             const tier = PLAN_CATALOG[planId]
             const isHighlighted = tier.highlighted
             const isPaid = tier.price.status === 'undecided'
@@ -95,9 +107,13 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
               <article
                 key={tier.id}
                 data-testid={`plan-column-${tier.id}`}
+                style={{
+                  transitionDelay: prefersReducedMotion ? '0ms' : `${planIndex * 80}ms`,
+                }}
                 className={cn(
-                  'flex flex-col overflow-hidden rounded-[12px] border bg-surface md:rounded-none md:border-0',
+                  'flex flex-col overflow-hidden rounded-[12px] border bg-surface transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none md:rounded-none md:border-0',
                   isHighlighted ? 'border-accent' : 'border-border',
+                  revealed ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
                 )}
               >
                 {/* Plan top header strip */}
@@ -152,7 +168,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                     </div>
                     {billingPeriod === 'yearly' && isPaid ? (
                       <p className="mt-1.5 text-[12px] text-foreground-secondary">
-                        Billed once a year
+                        Monthly AI usage resets each month
                       </p>
                     ) : null}
                   </div>

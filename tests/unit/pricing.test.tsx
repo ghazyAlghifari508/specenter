@@ -215,7 +215,7 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).toContain('Plans & pricing')
     expect(text).toContain('AI usage')
     expect(text).toContain('Compare plans')
-    expect(text).toContain('More usage. Same plan.')
+    expect(text).toContain('Need more AI usage?')
     expect(text).toContain('Frequently asked questions')
     expect(text).toContain('Try Specenter for free')
 
@@ -255,9 +255,9 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
 
     expect(
       app.container.querySelector('[data-testid="yearly-billing-note"]')?.textContent,
-    ).toContain('Annual pricing is not set yet')
+    ).toContain('Yearly pricing is not published yet')
     expect(proCol.textContent).toContain('/ year')
-    expect(proCol.textContent).toContain('Billed once a year')
+    expect(proCol.textContent).toContain('Monthly AI usage resets each month')
     expect(freeCol.textContent).toContain('forever')
     expect(table.textContent).toContain('/ yr')
   })
@@ -267,12 +267,16 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     cleanups.push(app.unmount)
 
     const text = app.container.textContent ?? ''
-    expect(text).toContain('uses AI usage')
-    expect(text).toContain('no AI usage')
+    expect(text).toContain('What counts toward your AI usage?')
+    expect(text).toContain('Uses your allowance')
+    expect(text).toContain("Doesn't use your allowance")
+    expect(text).toContain('Request AI revisions')
+    expect(text).toContain('Export your artifacts')
     expect(text).toContain('Available for active Pro and Max subscribers')
     expect(text).toContain('Monthly allowance is always used first')
-    expect(text).toContain('100 / 100 used')
-    expect(text).toContain('+50 available')
+    expect(text).toContain('No automatic top-up and no pay-as-you-go billing')
+    expect(text).toContain('+50')
+    expect(text).toContain('+250')
 
     // Expand collapsed "Editing & project management" table group
     const editingToggle = Array.from(app.container.querySelectorAll('table button')).find((btn) =>

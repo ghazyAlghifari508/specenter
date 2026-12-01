@@ -379,36 +379,6 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
   },
 ] as const
 
-/**
- * Purely illustrative example data matching FigCraft `Extra Usage Messaging` (`41977`–`42038`).
- * Separated intentionally from subscription catalog quantities.
- */
-export const EXTRA_USAGE_ILLUSTRATION = {
-  eyebrow: 'OPTIONAL ADD-ON',
-  headline: 'More usage. Same plan.',
-  description:
-    'Add extra AI usage to your Pro or Max plan with a one-time purchase, without changing your subscription.',
-  bullets: [
-    'Available for active Pro and Max subscribers',
-    'One-time purchase — no extra subscription',
-    'Monthly allowance is always used first',
-  ],
-  panelTitle: 'AI usage',
-  eligibilityPill: 'Pro & Max',
-  monthlyExample: {
-    title: 'Monthly allowance',
-    value: '100 / 100 used',
-    caption: 'Monthly allowance used first — resets monthly',
-  },
-  flowCue: 'Used after monthly allowance',
-  extraExample: {
-    title: 'Extra usage',
-    value: '+50 available',
-    caption: 'One-time purchase — does not change your plan',
-  },
-  panelFooter: 'Managed in Plan & Billing',
-} as const
-
 export interface PricingFaqItem {
   id: string
   question: string
