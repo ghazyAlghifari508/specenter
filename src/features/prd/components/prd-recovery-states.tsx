@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { AlertCircle, AlertTriangle, RefreshCw, WifiOff } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
 
@@ -60,8 +60,7 @@ export function PrdLoadFailureCard({
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="flex h-[50px] items-center border-b border-border bg-surface px-5">
         <Link to="/app" className="inline-flex items-center gap-2 text-[14px] font-medium">
-          <BrandMark size={22} />
-          <span>Specenter</span>
+          <SpecenterLogo kind="lockup" size={84} />
           {projectName ? (
             <>
               <span className="text-foreground-muted">/</span>

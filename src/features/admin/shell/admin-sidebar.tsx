@@ -1,6 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { PanelLeftClose } from 'lucide-react'
 import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/cn'
 import { AdminAccountDropdown } from './admin-account-dropdown'
@@ -101,8 +102,7 @@ function AdminSidebarHeader({
         activeOptions={{ exact: true }}
         className="inline-flex items-center gap-2.5 rounded-sm text-[14px] leading-[20px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
-        <BrandMark size={22} />
-        <span>Specenter</span>
+        <SpecenterLogo kind="lockup" size={84} />
       </Link>
       <button
         type="button"

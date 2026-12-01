@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 
 interface OnboardingLayoutProps {
   isBusy?: boolean
@@ -21,8 +21,7 @@ export function OnboardingLayout({
           to="/"
           className="inline-flex items-center gap-2.5 rounded-sm text-[15px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
-          <BrandMark size={28} />
-          <span>Specenter</span>
+          <SpecenterLogo kind="lockup" size={112} />
         </Link>
 
         <button

@@ -1,7 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { ThemeIconToggle } from '@/components/shared/theme-toggle'
 import { getButtonClassName } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -53,16 +53,13 @@ export function PublicNavbar() {
           className="inline-flex shrink-0 items-center gap-2 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:gap-2.5"
         >
           <span className="inline-flex md:hidden">
-            <BrandMark size={24} />
+            <SpecenterLogo kind="lockup" size={96} />
           </span>
           <span className="hidden md:inline-flex lg:hidden">
-            <BrandMark size={26} />
+            <SpecenterLogo kind="lockup" size={108} />
           </span>
           <span className="hidden lg:inline-flex">
-            <BrandMark size={28} />
-          </span>
-          <span className="text-[15px] font-medium leading-[22.5px] tracking-[-0.02em] text-foreground lg:text-[16px] lg:leading-[24px]">
-            Specenter
+            <SpecenterLogo kind="lockup" size={118} />
           </span>
         </Link>
 

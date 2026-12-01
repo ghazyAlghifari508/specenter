@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Globe } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { PublicContainer } from './public-container'
 import { FOOTER_BRAND_COPY, FOOTER_COLUMNS, FOOTER_COPYRIGHT } from './public-navigation'
 
@@ -24,16 +24,13 @@ export function PublicFooter() {
               className="inline-flex w-fit items-center gap-2 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:gap-2.5"
             >
               <span className="inline-flex md:hidden">
-                <BrandMark size={22} tone="inverse" />
+                <SpecenterLogo kind="lockup" size={96} tone="dark" />
               </span>
               <span className="hidden md:inline-flex lg:hidden">
-                <BrandMark size={24} tone="inverse" />
+                <SpecenterLogo kind="lockup" size={108} tone="dark" />
               </span>
               <span className="hidden lg:inline-flex">
-                <BrandMark size={26} tone="inverse" />
-              </span>
-              <span className="text-[15px] font-medium leading-[23px] tracking-[-0.02em] text-white lg:text-[16px] lg:leading-[24px]">
-                Specenter
+                <SpecenterLogo kind="lockup" size={118} tone="dark" />
               </span>
             </Link>
             <p className="text-[13px] leading-[21px] text-[#B9B9B9] lg:text-[14px] lg:leading-[22px]">

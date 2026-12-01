@@ -1,5 +1,5 @@
 import { AlertCircle, Check, WifiOff } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 
@@ -36,8 +36,7 @@ export function ProjectHeader({
       )}
     >
       <div className="flex min-w-0 items-center gap-2 text-[14px] font-medium">
-        <BrandMark size={24} />
-        <span className="text-foreground">Specenter</span>
+        <SpecenterLogo kind="lockup" size={96} />
         <span aria-hidden="true" className="text-foreground-muted">
           /
         </span>

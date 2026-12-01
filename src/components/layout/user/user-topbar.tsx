@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { HelpCircle, Menu } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 
 interface UserTopbarProps {
   mobileMenuOpen: boolean
@@ -25,8 +25,7 @@ export function UserTopbar({ mobileMenuOpen, onOpenMobileMenu }: UserTopbarProps
           to="/app"
           className="inline-flex items-center gap-2.5 rounded-sm text-[15px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <BrandMark size={24} />
-          <span>Specenter</span>
+          <SpecenterLogo kind="lockup" size={96} />
         </Link>
       </div>
 

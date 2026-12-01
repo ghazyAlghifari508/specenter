@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 
 export interface ProjectHandoffTopbarProps {
   projectName: string
@@ -17,8 +17,7 @@ export function ProjectHandoffTopbar({
     <header className="shrink-0 border-b border-border bg-surface">
       <div className="flex h-[52px] items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 text-[13px]">
-          <BrandMark size={22} />
-          <span className="hidden font-medium text-foreground sm:inline">Specenter</span>
+          <SpecenterLogo kind="lockup" size={84} />
           <span className="text-foreground-muted" aria-hidden="true">
             /
           </span>

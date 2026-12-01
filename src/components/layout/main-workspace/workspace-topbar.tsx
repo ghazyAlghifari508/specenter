@@ -1,5 +1,5 @@
 import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -87,8 +87,7 @@ export function WorkspaceTopbar({
             onClick={onBackToProjects}
             className="inline-flex shrink-0 items-center gap-2 font-medium text-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <BrandMark size={22} />
-            <span className="hidden sm:inline">Specenter</span>
+            <SpecenterLogo kind="lockup" size={84} decorative />
           </button>
 
           <span className="text-foreground-muted" aria-hidden="true">
