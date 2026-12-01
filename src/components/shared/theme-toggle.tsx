@@ -20,7 +20,7 @@ export function ThemeIconToggle({ className }: ThemeIconToggleProps) {
       title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
       onClick={() => setPreference(isDark ? 'light' : 'dark')}
       className={cn(
-        'inline-flex size-[34px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-surface text-foreground-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+'inline-flex size-[34px] shrink-0 items-center justify-center rounded-[6px] bg-transparent text-foreground-secondary transition-colors duration-150 hover:bg-transparent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         className,
       )}
     >
