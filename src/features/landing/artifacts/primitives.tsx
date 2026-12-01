@@ -8,6 +8,9 @@ import { cn } from '@/lib/cn'
 export const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1]
 export const EASE_IN_OUT: [number, number, number, number] = [0.77, 0, 0.175, 1]
 
+/** Every miniature uses the same stage height so the 2x2 grid rows align. */
+export const ARTIFACT_STAGE_HEIGHT = 'h-[300px] sm:h-[340px] lg:h-[400px]'
+
 export interface CanvasWorld {
   readonly width: number
   readonly height: number
@@ -426,6 +429,53 @@ export function CanvasCable({
         />
       ) : null}
     </>
+  )
+}
+
+/** Word-level progressive reveal for document copy. */
+export function RevealWords({
+  text,
+  visible,
+  delay = 0,
+  caret = false,
+  caretBlink = false,
+  className,
+}: {
+  text: string
+  visible: boolean
+  delay?: number
+  caret?: boolean
+  /** Blink is ambient motion: off when paused, offscreen, or reduced motion. */
+  caretBlink?: boolean
+  className?: string
+}) {
+  const words = text.split(' ')
+  return (
+    <p className={className}>
+      {words.map((word, index) => (
+        <motion.span
+          key={`${word}-${index}`}
+          className="inline-block"
+          initial={false}
+          animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : 2 }}
+          transition={{
+            duration: visible ? 0.26 : 0,
+            delay: visible ? delay + index * 0.035 : 0,
+            ease: EASE_OUT,
+          }}
+        >
+          {index < words.length - 1 ? `${word}\u00A0` : word}
+        </motion.span>
+      ))}
+      {caret ? (
+        <span
+          className={cn(
+            'ml-0.5 inline-block h-[11px] w-[1.5px] translate-y-[2px] bg-accent',
+            caretBlink && 'animate-caret-blink',
+          )}
+        />
+      ) : null}
+    </p>
   )
 }
 

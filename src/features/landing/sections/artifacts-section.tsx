@@ -3,38 +3,12 @@ import { useMemo, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import { FeatureCanvasIllustration } from '@/features/landing/artifacts/feature-canvas-illustration'
+import { PrdIllustration } from '@/features/landing/artifacts/prd-illustration'
 import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
 import { useDocumentVisible } from '@/features/landing/lib/use-document-visible'
 import { useInView } from '@/features/landing/lib/use-in-view'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
-
-function PrdPreview() {
-  return (
-    <div className="rounded-[10px] border border-border-subtle bg-surface p-4">
-      <div className="flex items-baseline justify-between">
-        <span className="font-mono text-[11px] text-foreground-muted">prd.md</span>
-        <span className="font-mono text-[10px] text-foreground-muted">v4</span>
-      </div>
-      <p className="mt-2.5 text-[13px] font-medium text-foreground">2. Product scope</p>
-      <div className="mt-2 space-y-1.5">
-        <p className="rounded-[5px] bg-surface-subtle px-2 py-1.5 text-[11px] leading-[1.5] text-foreground-secondary">
-          Track expenses with categories, budgets, and monthly reports.
-        </p>
-        <p className="rounded-[5px] bg-surface-subtle px-2 py-1.5 text-[11px] leading-[1.5] text-foreground">
-          Recurring expenses are recorded automatically at the start of each period.
-        </p>
-      </div>
-      <div className="mt-2.5 space-y-1">
-        {['3. User flows', '4. Data model'].map((line) => (
-          <p key={line} className="text-[11px] text-foreground-muted">
-            {line}
-          </p>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 function AcceptancePreview() {
   return (
@@ -107,7 +81,7 @@ const ARTIFACTS = [
     eyebrow: '02',
     title: 'Product requirements',
     copy: 'Define the requirements and expected behavior in a structured specification.',
-    preview: PrdPreview,
+    preview: PrdIllustration,
   },
   {
     id: 'acceptance',

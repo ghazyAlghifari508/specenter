@@ -14,6 +14,7 @@ import {
 } from './canvas-layout'
 import { SHOWCASE_FEATURES, SHOWCASE_PRODUCT } from './hierarchy'
 import {
+  ARTIFACT_STAGE_HEIGHT,
   ArtifactPreviewFrame,
   ArtifactStage,
   CanvasCable,
@@ -97,7 +98,7 @@ export function FeatureCanvasIllustration() {
 
   return (
     <ArtifactPreviewFrame surface="canvas">
-      <div className="h-[300px] sm:h-[340px] lg:h-[400px]">
+      <div className={ARTIFACT_STAGE_HEIGHT}>
         <ArtifactStage label={LABEL} world={FEATURE_CANVAS_WORLD} camera={cameraAt(CAMERA, scene)}>
           <svg
             width={FEATURE_CANVAS_WORLD.width}
