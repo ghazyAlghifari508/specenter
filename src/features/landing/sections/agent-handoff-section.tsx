@@ -23,7 +23,7 @@ export function AgentHandoffSection() {
     <section
       ref={sectionRef}
       aria-labelledby="agent-handoff-heading"
-      className="border-t border-border-subtle bg-surface py-16 md:py-20 lg:py-24"
+      className="border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
         <div className="max-w-[680px]">

@@ -57,7 +57,7 @@ export function FaqSection() {
     <section
       id={LANDING_ANCHOR_IDS.faq}
       aria-labelledby="faq-section-heading"
-      className="scroll-mt-20 border-t border-border-subtle bg-surface py-16 md:py-20 lg:py-24"
+      className="scroll-mt-20 border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[360px_1fr] lg:gap-16">

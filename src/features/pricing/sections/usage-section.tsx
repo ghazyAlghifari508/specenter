@@ -30,7 +30,7 @@ export function UsageSection() {
   return (
     <section
       aria-labelledby="ai-usage-heading"
-      className="border-t border-border-subtle bg-surface py-14 md:py-16 lg:py-20"
+      className="border-t border-border-subtle bg-surface-subtle py-14 md:py-16 lg:py-20"
     >
       <PublicContainer>
         <div className="overflow-hidden rounded-[12px] border border-border bg-surface lg:grid lg:grid-cols-[390px_1fr]">

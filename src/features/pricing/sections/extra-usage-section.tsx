@@ -10,7 +10,7 @@ export function ExtraUsageSection() {
   return (
     <section
       aria-labelledby="extra-usage-heading"
-      className="border-t border-border-subtle bg-surface py-14 md:py-16 lg:py-20"
+      className="border-t border-border-subtle bg-surface-subtle py-14 md:py-16 lg:py-20"
     >
       <PublicContainer>
         <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2 lg:grid-cols-[1fr_1.1fr] lg:gap-14">

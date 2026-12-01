@@ -15,7 +15,7 @@ export function PricingClosingSection({ billingPeriod }: PricingClosingSectionPr
   return (
     <section
       aria-labelledby="pricing-closing-heading"
-      className="border-t border-border-subtle bg-surface py-12 md:py-14"
+      className="border-t border-border-subtle bg-surface-subtle py-12 md:py-14"
     >
       <PublicContainer>
         <div className="flex flex-col gap-5 rounded-[12px] border border-border bg-[#DFF5FD] px-6 py-7 dark:bg-[#0D2C36] sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-8">

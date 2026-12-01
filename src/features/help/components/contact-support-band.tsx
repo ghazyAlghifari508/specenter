@@ -11,7 +11,7 @@ export function ContactSupportBand() {
   return (
     <section
       aria-labelledby="help-contact-heading"
-      className="border-t border-border bg-surface py-12 md:py-14"
+      className="border-t border-border bg-surface-subtle py-12 md:py-14"
     >
       <PublicContainer>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">

@@ -47,7 +47,7 @@ export function HelpCenterPage() {
       {/* HC03 — Browse by Topic */}
       <section
         aria-labelledby="browse-topics-heading"
-        className="border-t border-border-subtle bg-surface py-12 md:py-16"
+        className="border-t border-border-subtle bg-surface-subtle py-12 md:py-16"
       >
         <PublicContainer>
           <h2
