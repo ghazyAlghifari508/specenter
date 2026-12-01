@@ -128,6 +128,34 @@
   }
 }
 
+/* Artifact showcase: a short luminous light travelling along graph cables.
+ * Dash units are normalised by pathLength, so one 0.16 dash loops the path. */
+@keyframes artifact-beam-travel {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.artifact-beam {
+  stroke-dasharray: 0.16 0.84;
+  animation: artifact-beam-travel 1.9s linear infinite;
+}
+
+.artifacts-paused .artifact-beam {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artifact-beam {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
 @keyframes tech-arch-settle {
   from {
     opacity: 0;
