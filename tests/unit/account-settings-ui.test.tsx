@@ -542,7 +542,7 @@ describe('F18 account recovery states', () => {
 
     await mountAccount({ accountService: pendingService })
 
-    expect(document.body.textContent).toContain('Specenter')
+    expect(document.body.querySelector('[aria-label="Specenter"]')).not.toBeNull()
     expect(document.body.textContent).toContain('Plan & billing')
     expect(document.body.textContent).toContain('Loading account information.')
   })

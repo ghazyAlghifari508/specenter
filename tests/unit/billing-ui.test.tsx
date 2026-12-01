@@ -362,7 +362,7 @@ describe('F19 billing recovery and mutation feedback', () => {
     })
     await mount({ billingService: pendingService })
 
-    expect(document.body.textContent).toContain('Specenter')
+    expect(document.body.querySelector('[aria-label="Specenter"]')).not.toBeNull()
     expect(document.body.textContent).toContain('Plan & billing')
     expect(document.body.textContent).toContain('Loading billing details.')
   })

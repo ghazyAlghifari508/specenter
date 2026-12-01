@@ -229,7 +229,7 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
   it('renders Idea Composer shell, enforces non-empty submission, and populates suggestions without premature project creation', async () => {
     const { app, projectService } = await mountComposer()
 
-    expect(app.container.textContent).toContain('Specenter')
+    expect(app.container.querySelector('[aria-label="Specenter"]')).not.toBeNull()
     expect(app.container.textContent).toContain('New project')
     expect(app.container.textContent).toContain('What are you building?')
     expect(app.container.querySelector('nav[aria-label="Project planning stages"]')).not.toBeNull()
