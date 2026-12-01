@@ -21,3 +21,5 @@ out/
 .tanstack/
 playwright-report/
 test-results/
+# Supplied brand kit reference input (uncommitted)
+/specenter-brand-kit/
