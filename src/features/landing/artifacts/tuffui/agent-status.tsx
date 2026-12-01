@@ -1,7 +1,7 @@
 // TUFFUI (https://tuffui.com) · MIT License · Copyright (c) 2026 TUFFUI contributors
 // Free to use. If it helps you, you can support it: https://ko-fi.com/yurigokoryan
 // Adapted for Specenter: compact, non-interactive agent status strip.
-import { AlertTriangle, Check } from 'lucide-react'
+import { AlertTriangle, Check, Circle } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import type { SimulationStatus } from '../agent-simulation'
 import { EASE_OUT } from '../primitives'
@@ -10,6 +10,9 @@ const enter = { duration: 0.22, ease: EASE_OUT }
 const leave = { duration: 0.14, ease: EASE_OUT }
 
 function Indicator({ state }: { state: SimulationStatus['state'] }) {
+  if (state === 'done') {
+    return <Circle className="size-2.5 shrink-0 fill-success text-success" aria-hidden="true" />
+  }
   return (
     <span className="relative flex size-4 shrink-0 items-center justify-center">
       <AnimatePresence initial={false} mode="popLayout">

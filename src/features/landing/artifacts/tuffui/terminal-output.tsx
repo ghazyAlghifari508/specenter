@@ -28,7 +28,7 @@ export function AgentTerminal({ verification }: { verification: SimulationVerifi
         <Terminal className="size-2.5 shrink-0 text-foreground-muted" aria-hidden="true" />
         <span dir="ltr" className="min-w-0 flex-1 truncate font-mono text-[8.5px] text-foreground">
           <span className="text-foreground-muted select-none">$ </span>
-          npm run verify
+          Example · expense form validation
         </span>
         <span className={cn('flex shrink-0 items-center gap-1 font-mono text-[8px]', status.tone)}>
           <StatusIcon className="size-2.5" aria-hidden="true" />
