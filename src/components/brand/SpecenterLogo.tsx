@@ -52,8 +52,7 @@ export function LogoArtwork({
         .join(' ')}
       viewBox={lockup ? LOCKUP_VIEWBOX : MARK_VIEWBOX}
       width={size ?? (lockup ? 180 : 32)}
-      height="auto"
-      style={style}
+      style={{ height: 'auto', ...style }}
       focusable="false"
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : 'Specenter'}
