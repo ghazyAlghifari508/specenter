@@ -45,9 +45,9 @@ export function ContactPage({ initialTopic = '', submitService }: ContactPagePro
   }
 
   return (
-    <div className="bg-background py-12 md:py-14 lg:py-16">
+    <div className="bg-background pt-10 pb-14 sm:pt-12 md:pt-14 md:pb-16 lg:pt-16 lg:pb-20">
       <PublicContainer>
-        <div className="mx-auto w-full max-w-[688px] lg:max-w-[1120px]">
+        <div className="w-full">
           <header className="border-b border-border pb-7">
             <h1 className="text-[32px] font-normal leading-[1.15] tracking-[-0.03em] text-foreground md:text-[38px] lg:text-[42px]">
               Contact us
@@ -57,7 +57,7 @@ export function ContactPage({ initialTopic = '', submitService }: ContactPagePro
             </p>
           </header>
 
-          <div className="mt-8 grid grid-cols-1 gap-10 lg:mt-10 lg:grid-cols-[392px_minmax(0,664px)] lg:justify-between lg:gap-16">
+          <div className="mt-8 grid grid-cols-1 gap-10 lg:mt-10 lg:grid-cols-[minmax(0,360px)_minmax(0,640px)] lg:justify-between lg:gap-16">
             <SupportOptions
               onSelectBilling={() => handleSelectSupportTopic('billing')}
               onSelectFeedback={() => handleSelectSupportTopic('feedback')}
