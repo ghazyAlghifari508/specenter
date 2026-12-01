@@ -2,6 +2,7 @@ import { Pause, Play } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
+import { AcceptanceIllustration } from '@/features/landing/artifacts/acceptance-illustration'
 import { FeatureCanvasIllustration } from '@/features/landing/artifacts/feature-canvas-illustration'
 import { PrdIllustration } from '@/features/landing/artifacts/prd-illustration'
 import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
@@ -9,31 +10,6 @@ import { useDocumentVisible } from '@/features/landing/lib/use-document-visible'
 import { useInView } from '@/features/landing/lib/use-in-view'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
-
-function AcceptancePreview() {
-  return (
-    <div className="rounded-[10px] border border-border-subtle bg-surface p-4">
-      <div className="flex items-center justify-between text-[11px]">
-        <span className="text-foreground-muted">Linked to — Recurring expenses</span>
-        <span className="font-mono text-foreground-secondary">2</span>
-      </div>
-      <div className="mt-2.5 space-y-2">
-        <div className="rounded-[7px] border border-border px-2.5 py-2">
-          <p className="font-mono text-[10px] text-foreground-muted">AC-01</p>
-          <p className="mt-1 text-[11px] leading-[1.45] text-foreground-secondary">
-            Given a monthly cadence, when the period starts, then one expense is recorded.
-          </p>
-        </div>
-        <div className="rounded-[7px] border border-border px-2.5 py-2">
-          <p className="font-mono text-[10px] text-foreground-muted">AC-02</p>
-          <p className="mt-1 text-[11px] leading-[1.45] text-foreground-secondary">
-            Given an edited cadence, then future occurrences follow the new schedule.
-          </p>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 function TaskCanvasPreview() {
   return (
@@ -89,7 +65,7 @@ const ARTIFACTS = [
     eyebrow: '03',
     title: 'Acceptance criteria',
     copy: 'Describe the conditions each feature must satisfy.',
-    preview: AcceptancePreview,
+    preview: AcceptanceIllustration,
   },
   {
     id: 'tasks',
