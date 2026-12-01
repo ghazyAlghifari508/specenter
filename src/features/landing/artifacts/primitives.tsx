@@ -16,16 +16,6 @@ export interface CanvasWorld {
   readonly height: number
 }
 
-export interface ArtifactCamera {
-  readonly scale: number
-  readonly x: number
-  readonly y: number
-}
-
-export function cameraAt(frames: readonly ArtifactCamera[], scene: number): ArtifactCamera {
-  return frames[scene] ?? frames[0] ?? { scale: 1, x: 0, y: 0 }
-}
-
 function useFitScale(world: CanvasWorld, padding: number) {
   const ref = useRef<HTMLDivElement | null>(null)
   const [scale, setScale] = useState(1)
@@ -58,25 +48,19 @@ function useFitScale(world: CanvasWorld, padding: number) {
 }
 
 /**
- * Fixed-size canvas world scaled into the card, with a Motion camera on top.
- * The world is `aria-hidden`; the stage itself carries the alt description so
- * the miniature is reported as one image rather than a wall of fake UI text.
+ * Fixed-size canvas world scaled into the card. The scale is a static fit for
+ * the available frame, never an animated camera. The world is `aria-hidden`;
+ * the stage carries the alt description so the miniature is reported as one
+ * image rather than a wall of fake UI text.
  */
 export function ArtifactStage({
   label,
   world,
-  camera,
-  cameraOrigin = '50% 0%',
-  fadedOut = false,
   className,
   children,
 }: {
   label: string
   world: CanvasWorld
-  camera: ArtifactCamera
-  cameraOrigin?: string
-  /** Fades the whole canvas for the clean reset between loops. */
-  fadedOut?: boolean
   className?: string
   children: ReactNode
 }) {
@@ -98,25 +82,7 @@ export function ArtifactStage({
           transform: `translate(-50%, -50%) scale(${scale})`,
         }}
       >
-        <motion.div
-          className="relative h-full w-full"
-          style={{ transformOrigin: cameraOrigin }}
-          initial={false}
-          animate={{
-            scale: camera.scale,
-            x: camera.x,
-            y: camera.y,
-            opacity: fadedOut ? 0 : 1,
-          }}
-          transition={{
-            scale: { duration: 0.9, ease: EASE_IN_OUT },
-            x: { duration: 0.9, ease: EASE_IN_OUT },
-            y: { duration: 0.9, ease: EASE_IN_OUT },
-            opacity: { duration: fadedOut ? 0.3 : 0, ease: EASE_OUT },
-          }}
-        >
-          {children}
-        </motion.div>
+        <div className="relative h-full w-full">{children}</div>
       </div>
     </div>
   )
@@ -442,122 +408,5 @@ export function CanvasCable({
         />
       ) : null}
     </>
-  )
-}
-
-/** Word-level progressive reveal for document copy. */
-export function RevealWords({
-  text,
-  visible,
-  delay = 0,
-  caret = false,
-  caretBlink = false,
-  className,
-}: {
-  text: string
-  visible: boolean
-  delay?: number
-  caret?: boolean
-  /** Blink is ambient motion: off when paused, offscreen, or reduced motion. */
-  caretBlink?: boolean
-  className?: string
-}) {
-  const words = text.split(' ')
-  return (
-    <p className={className}>
-      {words.map((word, index) => (
-        <motion.span
-          key={`${word}-${index}`}
-          className="inline-block"
-          initial={false}
-          animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : 2 }}
-          transition={{
-            duration: visible ? 0.26 : 0,
-            delay: visible ? delay + index * 0.035 : 0,
-            ease: EASE_OUT,
-          }}
-        >
-          {index < words.length - 1 ? `${word}\u00A0` : word}
-        </motion.span>
-      ))}
-      {caret ? (
-        <span
-          className={cn(
-            'ml-0.5 inline-block h-[11px] w-[1.5px] translate-y-[2px] bg-accent',
-            caretBlink && 'animate-caret-blink',
-          )}
-        />
-      ) : null}
-    </p>
-  )
-}
-
-/** Decorative pointer; nothing it does is interactive. */
-export function SimCursor({
-  x,
-  y,
-  visible,
-  duration = 0.85,
-}: {
-  x: number
-  y: number
-  visible: boolean
-  duration?: number
-}) {
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 z-30"
-      initial={false}
-      animate={{ x, y, opacity: visible ? 1 : 0 }}
-      transition={{
-        x: { duration, ease: EASE_IN_OUT },
-        y: { duration, ease: EASE_IN_OUT },
-        opacity: { duration: 0.3, ease: EASE_OUT },
-      }}
-    >
-      <svg width="14" height="17" viewBox="0 0 14 17" fill="none">
-        <path
-          d="M1.4 1.4L11.9 8.6L7 9.7L4.9 15L1.4 1.4Z"
-          fill="var(--foreground)"
-          stroke="var(--surface)"
-          strokeWidth="1.2"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </motion.div>
-  )
-}
-
-const PULSE_SCALE = [0.5, 1.9]
-const PULSE_OPACITY = [0.5, 0]
-
-/** One restrained click ring at a simulated interaction point. */
-export function ClickPulse({
-  x,
-  y,
-  active,
-  delay = 0,
-}: {
-  x: number
-  y: number
-  active: boolean
-  delay?: number
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute z-20"
-      style={{ left: x - 8, top: y - 8 }}
-    >
-      <motion.span
-        className="block size-4 rounded-full border border-accent"
-        initial={false}
-        animate={
-          active ? { scale: PULSE_SCALE, opacity: PULSE_OPACITY } : { scale: 0.5, opacity: 0 }
-        }
-        transition={active ? { duration: 0.65, delay, ease: EASE_OUT } : { duration: 0 }}
-      />
-    </span>
   )
 }
