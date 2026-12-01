@@ -6,7 +6,6 @@ export {
   parseThemePreference,
   readStoredThemePreference,
   resolveTheme,
-  runThemeTransition,
   writeStoredThemePreference,
 } from './theme'
 export type { ResolvedTheme, ThemePreference } from './theme'

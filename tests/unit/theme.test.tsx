@@ -12,7 +12,6 @@ import {
   resolveTheme,
   useTheme,
   writeStoredThemePreference,
-  runThemeTransition,
 } from '@/lib/theme'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -123,34 +122,43 @@ describe('theme foundation', () => {
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
   })
-  it('uses View Transitions when motion is allowed and falls back when motion is reduced', () => {
-    let prefersReducedMotion = false
-    const reducedMatchMedia = vi.fn((query: string) => ({
-      matches: prefersReducedMotion && query.includes('prefers-reduced-motion'),
-    }))
-    vi.stubGlobal('matchMedia', reducedMatchMedia)
+  it('applies the canonical preference synchronously without owning a View Transition', () => {
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => mock.mql),
+    )
 
-    const update = vi.fn()
-    const startTransition = vi.fn((callback: () => void) => {
-      callback()
-      return {} as ViewTransition
-    })
+    const startTransition = vi.fn()
     Object.defineProperty(document, 'startViewTransition', {
       configurable: true,
       value: startTransition,
     })
 
-    runThemeTransition(update)
-    expect(startTransition).toHaveBeenCalledOnce()
-    expect(update).toHaveBeenCalledOnce()
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
 
-    startTransition.mockClear()
-    update.mockClear()
-    prefersReducedMotion = true
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      darkBtn.click()
+    })
 
-    runThemeTransition(update)
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(startTransition).not.toHaveBeenCalled()
-    expect(update).toHaveBeenCalledOnce()
+
+    act(() => {
+      root.unmount()
+    })
     Reflect.deleteProperty(document, 'startViewTransition')
   })
 

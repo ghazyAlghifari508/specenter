@@ -88,25 +88,4 @@ export function getPreHydrationThemeScript(): string {
   return `(function(){try{var k='${THEME_STORAGE_KEY}';var raw=null;try{raw=window.localStorage.getItem(k)}catch(e){}var pref=raw==='light'||raw==='dark'||raw==='system'?raw:'system';var dark=pref==='dark'||(pref==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var root=document.documentElement;if(dark){root.classList.add('dark');root.style.colorScheme='dark';}else{root.classList.remove('dark');root.style.colorScheme='light';}}catch(e){}})();`
 }
 
-/**
- * Applies a theme change with a short crossfade when the browser supports the
- * View Transition API and the user has not asked for reduced motion. The
- * callback only swaps tokens, so no application state is touched.
- */
-export function runThemeTransition(apply: () => void): void {
-  if (typeof document === 'undefined' || typeof window === 'undefined') {
-    apply()
-    return
-  }
 
-  const prefersReducedMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-  if (typeof document.startViewTransition === 'function' && !prefersReducedMotion) {
-    document.startViewTransition(apply)
-    return
-  }
-
-  apply()
-}

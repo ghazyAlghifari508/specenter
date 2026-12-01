@@ -13,7 +13,6 @@ import {
   getSystemPrefersDark,
   readStoredThemePreference,
   resolveTheme,
-  runThemeTransition,
   writeStoredThemePreference,
   type ResolvedTheme,
   type ThemePreference,
@@ -95,13 +94,14 @@ export function ThemeProvider({ children, defaultPreference = 'system' }: ThemeP
     applyResolvedThemeToDocument(resolvedTheme)
   }, [resolvedTheme])
 
+  /**
+   * Canonical appearance mutation. Writes the preference and updates the
+   * document synchronously; callers that want a View Transition wrap this in
+   * the transition engine so exactly one transition owns the change.
+   */
   const setPreference = useCallback((next: ThemePreference) => {
     writeStoredThemePreference(next)
-
-    runThemeTransition(() => {
-      applyResolvedThemeToDocument(resolveTheme(next, getSystemPrefersDark()))
-    })
-
+    applyResolvedThemeToDocument(resolveTheme(next, getSystemPrefersDark()))
     emitPreferenceChange()
   }, [])
 
