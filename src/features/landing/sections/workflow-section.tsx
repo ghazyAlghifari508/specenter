@@ -167,14 +167,17 @@ function StepPreview({ index }: { index: number }) {
             Export
           </p>
           <div className="mt-3 space-y-1.5 font-mono text-[11px] text-foreground-secondary">
-            {['prd.md', 'acceptance-criteria.md', 'tasks/01-schema.md', 'tasks/02-recurring.md'].map(
-              (file) => (
-                <p key={file} className="flex items-center gap-2">
-                  <Check className="size-3 text-foreground-muted" aria-hidden="true" />
-                  {file}
-                </p>
-              ),
-            )}
+            {[
+              'prd.md',
+              'acceptance-criteria.md',
+              'tasks/01-schema.md',
+              'tasks/02-recurring.md',
+            ].map((file) => (
+              <p key={file} className="flex items-center gap-2">
+                <Check className="size-3 text-foreground-muted" aria-hidden="true" />
+                {file}
+              </p>
+            ))}
           </div>
         </div>
       )

@@ -44,10 +44,8 @@ export function RevisionSection() {
     fallbackInView: true,
   })
 
-  const [phase, setPhase] = useState<Phase>(prefersReducedMotion ? 'proposal' : 'typing')
-  const [typedCharacters, setTypedCharacters] = useState(
-    prefersReducedMotion ? USER_REQUEST.length : 0,
-  )
+  const [phase, setPhase] = useState<Phase>('typing')
+  const [typedCharacters, setTypedCharacters] = useState(0)
   const [hasInteracted, setHasInteracted] = useState(false)
   const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
 
@@ -65,12 +63,6 @@ export function RevisionSection() {
 
   const restartSequence = useCallback(() => {
     clearTimers()
-    if (prefersReducedMotion) {
-      setTypedCharacters(USER_REQUEST.length)
-      setPhase('proposal')
-      return
-    }
-
     setTypedCharacters(0)
     setPhase('typing')
 
@@ -88,31 +80,35 @@ export function RevisionSection() {
     schedule(() => setPhase('responded'), elapsed)
     elapsed += RESPONSE_DELAY_MS
     schedule(() => setPhase('proposal'), elapsed)
-  }, [clearTimers, prefersReducedMotion, schedule])
+  }, [clearTimers, schedule])
 
   useEffect(() => {
-    if (prefersReducedMotion) {
-      setTypedCharacters(USER_REQUEST.length)
-      setPhase('proposal')
+    if (prefersReducedMotion || !inView || hasInteracted) {
       return
     }
-    if (!inView || hasInteracted) {
-      return
+
+    // Deferred so the effect never sets state during the same commit.
+    const startTimer = setTimeout(restartSequence, 0)
+    return () => {
+      clearTimeout(startTimer)
+      clearTimers()
     }
-    restartSequence()
-    return clearTimers
   }, [clearTimers, hasInteracted, inView, prefersReducedMotion, restartSequence])
 
   useEffect(() => clearTimers, [clearTimers])
 
-  const showUserMessage = typedCharacters > 0
-  const showAssistant = phase === 'responded' || phase === 'proposal'
-  const isReviewing = phase === 'proposal'
+  // Reduced motion lands on the completed proposal without running the sequence.
+  const resolvedPhase: Phase = prefersReducedMotion ? 'proposal' : phase
+  const resolvedCharacters = prefersReducedMotion ? USER_REQUEST.length : typedCharacters
+
+  const showUserMessage = resolvedCharacters > 0
+  const showAssistant = resolvedPhase === 'responded' || resolvedPhase === 'proposal'
+  const isReviewing = resolvedPhase === 'proposal'
 
   const diffCounts =
-    phase === 'proposal'
+    resolvedPhase === 'proposal'
       ? { add: '+4', remove: '−1' }
-      : phase === 'applied'
+      : resolvedPhase === 'applied'
         ? { add: 'v4 saved', remove: null }
         : { add: 'Unchanged', remove: null }
 
@@ -135,8 +131,8 @@ export function RevisionSection() {
                     showUserMessage ? 'opacity-100' : 'opacity-0',
                   )}
                 >
-                  {USER_REQUEST.slice(0, typedCharacters)}
-                  {phase === 'typing' ? (
+                  {USER_REQUEST.slice(0, resolvedCharacters)}
+                  {resolvedPhase === 'typing' ? (
                     <span
                       aria-hidden="true"
                       className="ml-0.5 inline-block h-[1.05em] w-px translate-y-[0.16em] bg-foreground-muted"
@@ -150,28 +146,28 @@ export function RevisionSection() {
                 aria-live="polite"
                 className={cn(
                   'mt-3 flex items-center gap-2 text-[12px] text-foreground-muted transition-opacity duration-200 motion-reduce:transition-none',
-                  phase === 'sending' || phase === 'processing' ? 'opacity-100' : 'opacity-0',
+                  resolvedPhase === 'sending' || resolvedPhase === 'processing'
+                    ? 'opacity-100'
+                    : 'opacity-0',
                 )}
               >
                 <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-                {phase === 'sending' ? 'Sending request' : 'Preparing a revision to prd.md'}
+                {resolvedPhase === 'sending' ? 'Sending request' : 'Preparing a revision to prd.md'}
               </div>
 
               {/* Assistant — left aligned */}
               <div
                 className={cn(
                   'mt-4 flex items-start gap-2.5 transition-[opacity,transform] duration-400 ease-out motion-reduce:transition-none',
-                  showAssistant
-                    ? 'translate-y-0 opacity-100'
-                    : 'translate-y-1 opacity-0',
+                  showAssistant ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
                 )}
               >
                 <BrandMark size={24} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-medium text-foreground">Specenter</p>
                   <p className="mt-1 text-[13px] leading-[1.55] text-foreground-secondary">
-                    I&apos;ve prepared a revision that adds recurring expenses to the product
-                    scope. Review the diff before applying it.
+                    I&apos;ve prepared a revision that adds recurring expenses to the product scope.
+                    Review the diff before applying it.
                   </p>
                 </div>
               </div>
@@ -182,7 +178,9 @@ export function RevisionSection() {
               data-testid="revision-diff-card"
               className={cn(
                 'mt-3 rounded-[12px] border border-border bg-background p-3.5 transition-[opacity,transform] duration-400 ease-out motion-reduce:transition-none',
-                phase === 'proposal' || phase === 'applied' || phase === 'discarded'
+                resolvedPhase === 'proposal' ||
+                  resolvedPhase === 'applied' ||
+                  resolvedPhase === 'discarded'
                   ? 'translate-y-0 opacity-100'
                   : 'translate-y-1 opacity-0',
               )}
@@ -193,7 +191,7 @@ export function RevisionSection() {
                   <span
                     className={cn(
                       'rounded px-1.5 py-0.5 font-medium',
-                      phase === 'applied'
+                      resolvedPhase === 'applied'
                         ? 'bg-surface-subtle text-foreground-secondary'
                         : 'bg-[var(--diff-add-bg)] text-[var(--diff-add-text)]',
                     )}
@@ -218,13 +216,13 @@ export function RevisionSection() {
                   <p className="rounded-[6px] bg-[var(--diff-remove-bg)] px-2.5 py-1.5 text-[var(--diff-remove-text)] line-through">
                     Recurring expenses are out of scope for the first release.
                   </p>
-                ) : phase === 'discarded' ? (
+                ) : resolvedPhase === 'discarded' ? (
                   <p className="rounded-[6px] px-2.5 py-1.5 text-foreground-secondary">
                     Expense tracking is out of scope for the first release.
                   </p>
                 ) : null}
 
-                {isReviewing || phase === 'applied' ? (
+                {isReviewing || resolvedPhase === 'applied' ? (
                   <div
                     className={cn(
                       'rounded-[6px] px-2.5 py-2',
@@ -247,26 +245,26 @@ export function RevisionSection() {
                   <Button
                     size="sm"
                     variant="primary"
-                    disabled={phase === 'applied' || phase !== 'proposal'}
+                    disabled={resolvedPhase === 'applied' || resolvedPhase !== 'proposal'}
                     onClick={() => {
                       setHasInteracted(true)
                       clearTimers()
                       setPhase('applied')
                     }}
                   >
-                    {phase === 'applied' ? 'Applied' : 'Apply changes'}
+                    {resolvedPhase === 'applied' ? 'Applied' : 'Apply changes'}
                   </Button>
                   <Button
                     size="sm"
                     variant="secondary"
-                    disabled={phase === 'discarded' || phase !== 'proposal'}
+                    disabled={resolvedPhase === 'discarded' || resolvedPhase !== 'proposal'}
                     onClick={() => {
                       setHasInteracted(true)
                       clearTimers()
                       setPhase('discarded')
                     }}
                   >
-                    {phase === 'discarded' ? 'Discarded' : 'Discard'}
+                    {resolvedPhase === 'discarded' ? 'Discarded' : 'Discard'}
                   </Button>
                 </div>
 

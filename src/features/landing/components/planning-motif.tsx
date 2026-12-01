@@ -79,9 +79,7 @@ export function PlanningMotif({
               width={Math.max(node.w - 16 - (index === 0 ? 0 : 14), 8)}
               height="2"
               rx="1"
-              fill={
-                'accent' in node && node.accent ? 'var(--accent)' : 'var(--foreground-muted)'
-              }
+              fill={'accent' in node && node.accent ? 'var(--accent)' : 'var(--foreground-muted)'}
               opacity={index === 0 ? 0.5 : 0.32}
             />
           </g>

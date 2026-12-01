@@ -441,7 +441,9 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     const workspaceSection = app.container.querySelector(
       '[aria-labelledby="workspace-section-heading"]',
     )!
-    expect(workspaceSection.textContent).toContain('Keep your plan organized as your project evolves')
+    expect(workspaceSection.textContent).toContain(
+      'Keep your plan organized as your project evolves',
+    )
     for (const cap of [
       'Resume your plan',
       'Review your specifications',

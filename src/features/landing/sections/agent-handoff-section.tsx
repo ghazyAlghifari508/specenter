@@ -2,9 +2,6 @@ import { FileText, Folder } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { BrandMark } from '@/components/shared/brand-mark'
 import { CODING_AGENTS } from '@/features/landing/data/landing-content'
-import { useInView } from '@/features/landing/lib/use-in-view'
-import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
-import { cn } from '@/lib/cn'
 
 const EXPORTED_FILES = [
   { label: 'prd.md', kind: 'file' as const },
@@ -17,18 +14,8 @@ const EXPORTED_FILES = [
  * reader already uses. All logos are genuine brand marks stored locally.
  */
 export function AgentHandoffSection() {
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const { ref: sectionRef, inView } = useInView<HTMLElement>({
-    threshold: 0.25,
-    triggerOnce: true,
-    fallbackInView: true,
-  })
-
-  const revealed = inView || prefersReducedMotion
-
   return (
     <section
-      ref={sectionRef}
       aria-labelledby="agent-handoff-heading"
       className="border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
     >
@@ -55,16 +42,10 @@ export function AgentHandoffSection() {
             </div>
 
             <ul className="mt-4 space-y-1.5">
-              {EXPORTED_FILES.map((file, index) => (
+              {EXPORTED_FILES.map((file) => (
                 <li
                   key={file.label}
-                  style={{
-                    transitionDelay: prefersReducedMotion ? '0ms' : `${index * 90}ms`,
-                  }}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-[6px] px-2.5 py-2 font-mono text-[12px] text-foreground transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none',
-                    revealed ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
-                  )}
+                  className="reveal-on-view flex items-center gap-2.5 rounded-[6px] px-2.5 py-2 font-mono text-[12px] text-foreground"
                 >
                   {file.kind === 'folder' ? (
                     <Folder className="size-3.5 text-foreground-muted" aria-hidden="true" />
@@ -82,12 +63,7 @@ export function AgentHandoffSection() {
             aria-hidden="true"
             className="flex items-center justify-center gap-1 text-foreground-muted"
           >
-            <span
-              className={cn(
-                'h-px w-10 transition-colors duration-700 motion-reduce:transition-none lg:w-14',
-                revealed ? 'bg-accent/70' : 'bg-border-strong',
-              )}
-            />
+            <span className="h-px w-10 bg-border-strong lg:w-14" />
             <svg viewBox="0 0 16 16" className="size-4 rotate-90 lg:rotate-0" fill="none">
               <path
                 d="M2 8h11M9 4l4 4-4 4"
@@ -105,17 +81,8 @@ export function AgentHandoffSection() {
               Read by the coding agent you already work in
             </p>
             <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-              {CODING_AGENTS.map((agent, index) => (
-                <li
-                  key={agent.id}
-                  style={{
-                    transitionDelay: prefersReducedMotion ? '0ms' : `${140 + index * 70}ms`,
-                  }}
-                  className={cn(
-                    'flex items-center gap-2.5 transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none',
-                    revealed ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
-                  )}
-                >
+              {CODING_AGENTS.map((agent) => (
+                <li key={agent.id} className="reveal-on-view flex items-center gap-2.5">
                   <span className="inline-flex size-6 shrink-0 items-center justify-center text-foreground">
                     <img
                       src={agent.logoSrc}
@@ -131,8 +98,8 @@ export function AgentHandoffSection() {
               ))}
             </ul>
             <p className="mt-5 text-[12px] leading-[1.5] text-foreground-muted">
-              Product names and logos belong to their respective owners. Specenter is not
-              affiliated with these tools.
+              Product names and logos belong to their respective owners. Specenter is not affiliated
+              with these tools.
             </p>
           </div>
         </div>

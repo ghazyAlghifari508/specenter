@@ -101,7 +101,10 @@ export function FeaturedGuides({ selectedTopicId, onClearTopic }: FeaturedGuides
       </div>
 
       {selectedTopic ? (
-        <ul data-testid="filtered-topic-articles" className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ul
+          data-testid="filtered-topic-articles"
+          className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2"
+        >
           {filteredArticles.map((article) => (
             <li key={article.id}>
               <GuideCard article={article} />

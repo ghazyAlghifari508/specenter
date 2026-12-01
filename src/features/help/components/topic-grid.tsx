@@ -83,9 +83,7 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
               <p
                 className={cn(
                   'mt-1.5 text-[13px] leading-[1.5]',
-                  isSelected
-                    ? 'text-foreground-secondary'
-                    : 'text-foreground-secondary',
+                  isSelected ? 'text-foreground-secondary' : 'text-foreground-secondary',
                 )}
               >
                 {topic.description}
@@ -95,9 +93,7 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
             <div className="mt-5 flex items-center justify-between gap-2 text-[12px]">
               <span
                 className={cn(
-                  isSelected
-                    ? 'font-medium text-accent-text'
-                    : 'text-foreground-muted',
+                  isSelected ? 'font-medium text-accent-text' : 'text-foreground-muted',
                 )}
               >
                 {count} {count === 1 ? 'article' : 'articles'}

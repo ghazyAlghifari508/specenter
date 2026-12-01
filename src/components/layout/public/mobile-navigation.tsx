@@ -149,9 +149,7 @@ export function MobileNavigation({
           aria-current={pricingActive ? 'page' : undefined}
           className={cn(
             'flex items-center rounded-[6px] py-3 text-[15px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-            pricingActive
-              ? 'text-accent-text'
-              : 'text-foreground hover:text-foreground-secondary',
+            pricingActive ? 'text-accent-text' : 'text-foreground hover:text-foreground-secondary',
           )}
         >
           Pricing

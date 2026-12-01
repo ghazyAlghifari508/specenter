@@ -37,9 +37,7 @@ function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: bo
     return (
       <span
         aria-label="Not decided yet"
-        className={cn(
-          highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary',
-        )}
+        className={cn(highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary')}
       >
         {cell.text}
       </span>
@@ -47,11 +45,7 @@ function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: bo
   }
 
   return (
-    <span
-      className={cn(
-        highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary',
-      )}
-    >
+    <span className={cn(highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary')}>
       {cell.text}
     </span>
   )
@@ -174,9 +168,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                           <span
                             className={cn(
                               'text-[12px]',
-                              isHighlighted
-                                ? 'text-accent-text'
-                                : 'text-foreground-secondary',
+                              isHighlighted ? 'text-accent-text' : 'text-foreground-secondary',
                             )}
                           >
                             {compactInterval}
@@ -290,9 +282,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                     <p
                       className={cn(
                         'mt-0.5 text-[12px]',
-                        isSelected
-                          ? 'text-accent-text'
-                          : 'text-foreground-secondary',
+                        isSelected ? 'text-accent-text' : 'text-foreground-secondary',
                       )}
                     >
                       {tier.id === 'free'
@@ -309,9 +299,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       <span
                         className={cn(
                           'ml-1 text-[12px]',
-                          isSelected
-                            ? 'text-accent-text'
-                            : 'text-foreground-secondary',
+                          isSelected ? 'text-accent-text' : 'text-foreground-secondary',
                         )}
                       >
                         {compactInterval}

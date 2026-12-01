@@ -28,11 +28,7 @@ const CAPABILITIES: readonly Capability[] = [
   },
 ] as const
 
-const PROJECT_NAV = [
-  'Campus Equipment',
-  'Meal planner',
-  'Tattoo studio booking',
-] as const
+const PROJECT_NAV = ['Campus Equipment', 'Meal planner', 'Tattoo studio booking'] as const
 
 function WorkspacePreview({ capability }: { capability: CapabilityId }) {
   return (

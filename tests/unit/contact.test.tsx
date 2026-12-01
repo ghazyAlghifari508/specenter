@@ -306,7 +306,7 @@ describe('F07 Contact page, schema validation, topic guidance, and mock submissi
     expect(getTopicHelperGuidance('feedback')?.kind).toBe('note')
   })
 
-  it('renders /contact inside PublicLayout with support options, security notice, and footer Feedback link preselection', async () => {
+  it('renders /contact inside PublicLayout with support options and footer Feedback link preselection', async () => {
     const app = await mountContact({ initialEntry: '/contact' })
     cleanups.push(app.unmount)
 
@@ -322,7 +322,7 @@ describe('F07 Contact page, schema validation, topic guidance, and mock submissi
     expect(app.container.textContent).toContain('Help center')
     expect(app.container.textContent).toContain('Billing questions')
     expect(app.container.textContent).toContain('Product feedback')
-    expect(app.container.textContent).toContain(
+    expect(app.container.textContent).not.toContain(
       'Do not include passwords, API keys, or payment card details.',
     )
 

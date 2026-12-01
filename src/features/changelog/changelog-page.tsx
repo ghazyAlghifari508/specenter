@@ -81,8 +81,7 @@ export function ChangelogPage({
 
     evaluate()
     window.addEventListener('resize', evaluate)
-    const observer =
-      typeof ResizeObserver === 'function' ? new ResizeObserver(evaluate) : null
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(evaluate) : null
     observer?.observe(region)
     return () => {
       window.removeEventListener('resize', evaluate)
@@ -203,7 +202,10 @@ export function ChangelogPage({
         ) : (
           <>
             {/* CL03 — Release Timeline */}
-            <div ref={stackRegionRef} className={cn(stacked ? 'space-y-3' : 'divide-y divide-border')}>
+            <div
+              ref={stackRegionRef}
+              className={cn(stacked ? 'space-y-3' : 'divide-y divide-border')}
+            >
               {visibleReleases.map((entry, entryIndex) => {
                 const isFeature = entry.category === 'feature'
                 return (
@@ -213,7 +215,10 @@ export function ChangelogPage({
                     data-testid={`release-entry-${entry.id}`}
                     style={
                       stacked
-                        ? { top: `${STACK_TOP_BASE + entryIndex * STACK_STEP}px`, zIndex: entryIndex + 1 }
+                        ? {
+                            top: `${STACK_TOP_BASE + entryIndex * STACK_STEP}px`,
+                            zIndex: entryIndex + 1,
+                          }
                         : undefined
                     }
                     className={cn(

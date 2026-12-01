@@ -58,9 +58,7 @@ export function ArticleFeedback({ articleId }: ArticleFeedbackProps) {
   return (
     <div data-testid="article-feedback" className="mt-10 border-t border-border pt-6 pb-2">
       {currentState.status === 'acknowledged' ? (
-        <p className="text-[14px] font-medium text-accent-text">
-          Thank you for your feedback.
-        </p>
+        <p className="text-[14px] font-medium text-accent-text">Thank you for your feedback.</p>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-[14px] font-medium text-foreground">Was this article helpful?</p>

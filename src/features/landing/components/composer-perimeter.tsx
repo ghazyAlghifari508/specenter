@@ -79,11 +79,7 @@ export function ComposerPerimeter({
             strokeDasharray={animated ? `${TRACE_LENGTH} ${100 - TRACE_LENGTH}` : undefined}
             strokeOpacity={animated ? 0.9 : 0.28}
             className={animated ? 'composer-perimeter-trace' : undefined}
-            style={
-              animated
-                ? { animationDuration: `${PERIMETER_CYCLE_SECONDS}s` }
-                : undefined
-            }
+            style={animated ? { animationDuration: `${PERIMETER_CYCLE_SECONDS}s` } : undefined}
           />
         </svg>
       ) : null}

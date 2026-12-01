@@ -25,10 +25,6 @@ export function ClosingSection() {
           <div className="mt-8">
             <IdeaComposer testId="closing-idea-composer" ariaLabel="Describe another app idea" />
           </div>
-
-          <p className="mt-4 text-[13px] text-foreground-muted">
-            No card needed to try. Greenfield projects only.
-          </p>
         </div>
       </PublicContainer>
     </section>

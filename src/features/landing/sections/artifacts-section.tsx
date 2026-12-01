@@ -1,7 +1,5 @@
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
-import { useInView } from '@/features/landing/lib/use-in-view'
-import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
 
 function FeatureCanvasPreview() {
@@ -111,9 +109,7 @@ function TaskCanvasPreview() {
             key={task.id}
             className={cn(
               'flex items-center justify-between gap-2 rounded-[7px] border bg-surface px-2.5 py-1.5',
-              task.state === 'active'
-                ? 'border-[var(--accent)]'
-                : 'border-border',
+              task.state === 'active' ? 'border-[var(--accent)]' : 'border-border',
             )}
           >
             <span className="flex items-center gap-2 text-[11px] text-foreground">
@@ -126,9 +122,7 @@ function TaskCanvasPreview() {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[10px] text-foreground-muted">
-        T-03 depends on T-02
-      </p>
+      <p className="mt-2 text-[10px] text-foreground-muted">T-03 depends on T-02</p>
     </div>
   )
 }
@@ -173,15 +167,6 @@ const ARTIFACTS = [
  * top, then four editorial panels carrying real product previews.
  */
 export function ArtifactsSection() {
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const { ref: gridRef, inView } = useInView<HTMLDivElement>({
-    threshold: 0.1,
-    triggerOnce: true,
-    fallbackInView: true,
-  })
-
-  const revealed = inView || prefersReducedMotion
-
   return (
     <section
       aria-labelledby="artifacts-section-heading"
@@ -200,20 +185,13 @@ export function ArtifactsSection() {
           </p>
         </div>
 
-        <div ref={gridRef} className="mt-10 lg:mt-12">
+        <div className="mt-10 lg:mt-12">
           {/* Origin */}
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground">
-              <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+            <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground">
               One project idea
             </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                'h-px flex-1 transition-colors duration-700 motion-reduce:transition-none',
-                revealed ? 'bg-accent/40' : 'bg-border',
-              )}
-            />
+            <span aria-hidden="true" className="h-px flex-1 bg-border" />
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:mt-8 lg:gap-x-12 lg:gap-y-12">
@@ -223,13 +201,9 @@ export function ArtifactsSection() {
                 <article
                   key={artifact.id}
                   id={artifact.anchor}
-                  style={{
-                    transitionDelay: prefersReducedMotion ? '0ms' : `${index * 90}ms`,
-                  }}
                   className={cn(
-                    'scroll-mt-24 border-t border-border pt-5 transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none',
+                    'reveal-on-view scroll-mt-24 border-t border-border pt-5',
                     index % 2 === 1 ? 'lg:mt-10' : '',
-                    revealed ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
                   )}
                 >
                   <div className="flex items-baseline justify-between gap-3">

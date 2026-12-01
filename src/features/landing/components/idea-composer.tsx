@@ -131,7 +131,9 @@ export function IdeaComposer({
       className={cn(
         'relative mx-auto w-full max-w-[780px] rounded-[16px] border border-border bg-surface p-5 pb-4 text-left shadow-[var(--shadow-composer)] transition-[border-color,box-shadow,opacity,transform,filter] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
         'focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-glow)]',
-        entranceDone ? 'translate-y-0 opacity-100 blur-0' : 'translate-y-[10px] opacity-0 blur-[4px]',
+        entranceDone
+          ? 'translate-y-0 opacity-100 blur-0'
+          : 'translate-y-[10px] opacity-0 blur-[4px]',
         className,
       )}
     >

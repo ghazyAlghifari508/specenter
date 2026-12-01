@@ -70,8 +70,8 @@ export function UsageSection() {
               ))}
             </ul>
             <p className="mt-5 text-[13px] leading-[1.55] text-foreground-secondary">
-              Running out of AI usage never locks the workspace. Existing projects stay readable
-              and editable.
+              Running out of AI usage never locks the workspace. Existing projects stay readable and
+              editable.
             </p>
           </div>
         </div>

@@ -48,7 +48,10 @@ export function TypingPlaceholder({
 
     if (phase === 'deleting') {
       if (visibleCharacters > 0) {
-        const timer = setTimeout(() => setVisibleCharacters((prev) => Math.max(prev - 1, 0)), DELETE_MS)
+        const timer = setTimeout(
+          () => setVisibleCharacters((prev) => Math.max(prev - 1, 0)),
+          DELETE_MS,
+        )
         return () => clearTimeout(timer)
       }
       const timer = setTimeout(() => setPhase('restarting'), RESTART_MS)
