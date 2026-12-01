@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
-/** Strong ease-out for entrances; motion on screen uses the paired in-out. */
+/** Strong ease-out for entrances; the paired in-out for on-screen movement. */
 export const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1]
 export const EASE_IN_OUT: [number, number, number, number] = [0.77, 0, 0.175, 1]
 
