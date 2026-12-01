@@ -5,6 +5,7 @@ import {
   countDocumentWords,
   documentWords,
 } from '@/features/landing/artifacts/document-content'
+import { buildDocumentLayout } from '@/features/landing/artifacts/document-streaming'
 import { SHOWCASE_FEATURES, tasksForFeature } from '@/features/landing/artifacts/hierarchy'
 import {
   applySimulationEvent,
@@ -49,7 +50,14 @@ describe('showcase planning documents', () => {
   it('shares one word stream per document without structural gaps', () => {
     const total = countDocumentWords(PRODUCT_REQUIREMENTS_DOCUMENT)
     const words = PRODUCT_REQUIREMENTS_DOCUMENT.blocks.flatMap((block) => documentWords(block.text))
+    const layout = buildDocumentLayout(PRODUCT_REQUIREMENTS_DOCUMENT.blocks)
     expect(words).toHaveLength(total)
+    expect(layout.total).toBe(total)
+    expect(layout.entries.map((entry) => entry.end - entry.start)).toEqual(
+      PRODUCT_REQUIREMENTS_DOCUMENT.blocks.map((block) => documentWords(block.text).length),
+    )
+    expect(layout.entries[0]?.start).toBe(0)
+    expect(layout.entries.at(-1)?.end).toBe(total)
     expect(words.slice(0, 3)).toEqual(['1.', 'Product', 'overview'])
     expect(words.at(-1)).toBe('accounts.')
   })

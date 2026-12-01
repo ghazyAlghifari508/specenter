@@ -3,7 +3,10 @@ import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FOOTER_COLUMNS } from '@/components/layout/public/public-navigation'
-import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
+import {
+  ArtifactPlaybackProvider,
+  useArtifactSequence,
+} from '@/features/landing/artifacts/sequence'
 import { TaskCanvasIllustration } from '@/features/landing/artifacts/task-canvas-illustration'
 import { ArtifactsSection } from '@/features/landing/sections/artifacts-section'
 import { SHOWCASE_FEATURES, tasksForFeature } from '@/features/landing/artifacts/hierarchy'
@@ -135,5 +138,96 @@ describe('task canvas connections', () => {
     expect(container.textContent).toContain('Expense Tracker')
     expect(container.textContent).toContain('Define expense model')
     expect(container.textContent).toContain('Export handler')
+  })
+
+  it('shows task-level beams only once the task cables exist', () => {
+    vi.useFakeTimers()
+    try {
+      const container = mount(
+        <ArtifactPlaybackProvider
+          value={{ paused: false, reducedMotion: false, documentVisible: true }}
+        >
+          <TaskCanvasIllustration />
+        </ArtifactPlaybackProvider>,
+      )
+      const beams = () =>
+        container.querySelectorAll('[data-artifact-cables] path.artifact-beam').length
+
+      act(() => {
+        vi.advanceTimersByTime(0)
+      })
+      // Before playback starts the completed illustration is on screen.
+      expect(beams()).toBe(9)
+      act(() => {
+        vi.advanceTimersByTime(2100)
+      })
+      // Hierarchy only: no task level yet, so no task beams.
+      expect(beams()).toBe(6)
+      act(() => {
+        vi.advanceTimersByTime(2600)
+      })
+      // Cables are extending but the task rows are not populated.
+      expect(beams()).toBe(6)
+      act(() => {
+        vi.advanceTimersByTime(1500)
+      })
+      expect(beams()).toBe(9)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('showcase playback', () => {
+  const PROBE_STEPS = [
+    { scene: 0, hold: 100 },
+    { scene: 1, hold: 100 },
+  ] as const
+
+  function SequenceProbe({ paused }: { paused: boolean }) {
+    const scene = useArtifactSequence({
+      steps: PROBE_STEPS,
+      finalScene: 1,
+      active: true,
+      paused,
+      reducedMotion: false,
+    })
+    return <span data-scene={scene} />
+  }
+
+  it('freezes every scene, including the reset frame, while paused', () => {
+    vi.useFakeTimers()
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    const render = (paused: boolean) => act(() => root.render(<SequenceProbe paused={paused} />))
+    const scene = () => container.querySelector('[data-scene]')?.getAttribute('data-scene')
+
+    try {
+      render(false)
+      act(() => {
+        vi.advanceTimersByTime(0)
+      })
+      expect(scene()).toBe('0')
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+      expect(scene()).toBe('1')
+
+      render(true)
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(scene()).toBe('1')
+
+      render(false)
+      act(() => {
+        vi.advanceTimersByTime(100)
+      })
+      expect(scene()).toBe('0')
+    } finally {
+      act(() => root.unmount())
+      container.remove()
+      vi.useRealTimers()
+    }
   })
 })
