@@ -18,7 +18,7 @@ import { cn } from '@/lib/cn'
 function renderTopicIcon(icon: HelpTopicIconKey, isSelected: boolean) {
   const iconClass = cn(
     'size-4 shrink-0',
-    isSelected ? 'text-[#088BB2] dark:text-[#67D8F7]' : 'text-foreground-secondary',
+    isSelected ? 'text-accent-text' : 'text-foreground-secondary',
   )
   switch (icon) {
     case 'book-open':
@@ -66,8 +66,8 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
               'group flex min-h-[148px] cursor-pointer flex-col justify-between p-6 text-left transition-colors duration-150 md:min-h-[182px]',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]',
               isSelected
-                ? 'bg-[#DFF5FD] ring-1 ring-inset ring-[var(--accent)] dark:bg-[#0D2C36]'
-                : 'bg-surface hover:bg-[#F5F4F2] dark:hover:bg-[#202020]',
+                ? 'bg-accent-subtle ring-1 ring-inset ring-[var(--accent)] bg-accent-subtle'
+                : 'bg-surface hover:bg-surface-subtle',
             )}
           >
             <div>
@@ -75,7 +75,7 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
               <h3
                 className={cn(
                   'mt-3 text-[16px] font-medium leading-[1.35]',
-                  isSelected ? 'text-[#062B36] dark:text-[#67D8F7]' : 'text-foreground',
+                  isSelected ? 'text-accent-text' : 'text-foreground',
                 )}
               >
                 {topic.title}
@@ -84,7 +84,7 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
                 className={cn(
                   'mt-1.5 text-[13px] leading-[1.5]',
                   isSelected
-                    ? 'text-[#062B36]/80 dark:text-[#AAAAA6]'
+                    ? 'text-foreground-secondary'
                     : 'text-foreground-secondary',
                 )}
               >
@@ -96,7 +96,7 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
               <span
                 className={cn(
                   isSelected
-                    ? 'font-medium text-[#088BB2] dark:text-[#67D8F7]'
+                    ? 'font-medium text-accent-text'
                     : 'text-foreground-muted',
                 )}
               >
@@ -105,7 +105,7 @@ export function TopicGrid({ selectedTopicId, onSelectTopic }: TopicGridProps) {
               <ArrowRight
                 className={cn(
                   'size-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none',
-                  isSelected ? 'text-[#088BB2] dark:text-[#67D8F7]' : 'text-foreground-secondary',
+                  isSelected ? 'text-accent-text' : 'text-foreground-secondary',
                 )}
                 aria-hidden="true"
               />

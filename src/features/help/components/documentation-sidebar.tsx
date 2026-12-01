@@ -30,7 +30,7 @@ export function DocumentationSidebar({ activeArticle }: DocumentationSidebarProp
   return (
     <aside
       aria-label="Documentation navigation"
-      className="hidden md:sticky md:top-24 md:block md:max-h-[calc(100vh-7.5rem)] md:w-[200px] md:shrink-0 md:self-start md:overflow-y-auto md:pr-2 lg:w-[236px]"
+      className="help-doc-sidebar hidden md:sticky md:top-24 md:block md:max-h-[calc(100vh-7.5rem)] md:w-[200px] md:shrink-0 md:self-start md:overflow-y-auto md:pr-2 lg:w-[224px]"
     >
       <Link
         to="/help"
@@ -83,8 +83,8 @@ export function DocumentationSidebar({ activeArticle }: DocumentationSidebarProp
                             'block rounded-[6px] px-2.5 py-1.5 text-[13px] leading-[1.45] transition-colors',
                             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                             isActive
-                              ? 'bg-[#DFF5FD] font-medium text-[#088BB2] dark:bg-[#0D2C36] dark:text-[#67D8F7]'
-                              : 'text-foreground-secondary hover:bg-[#F5F4F2] hover:text-foreground dark:hover:bg-[#202020]',
+                              ? 'font-medium text-accent-text'
+                              : 'text-foreground-secondary hover:text-foreground',
                           )}
                         >
                           {article.title}

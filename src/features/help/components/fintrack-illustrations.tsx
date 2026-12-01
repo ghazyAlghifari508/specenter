@@ -14,7 +14,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
         aria-label="Example: New Project Composer displaying a personal finance app prompt"
         className="my-5 overflow-hidden rounded-[8px] border border-border bg-surface"
       >
-        <div className="border-b border-border bg-surface-subtle px-4 py-2.5 dark:bg-[#202020]">
+        <div className="border-b border-border bg-surface-subtle px-4 py-2.5 bg-surface-subtle">
           <p className="text-[12px] font-medium text-foreground-secondary">
             Specenter / New project
           </p>
@@ -51,7 +51,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
         aria-label="Example: Fintrack Feature Canvas module hierarchy"
         className="my-5 overflow-hidden rounded-[8px] border border-border bg-surface"
       >
-        <div className="flex items-center justify-between border-b border-border bg-surface-subtle px-4 py-2.5 dark:bg-[#202020]">
+        <div className="flex items-center justify-between border-b border-border bg-surface-subtle px-4 py-2.5 bg-surface-subtle">
           <span className="text-[12px] font-medium text-foreground-secondary">
             Fintrack — Feature Canvas
           </span>
@@ -60,9 +60,9 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
 
         <div className="flex flex-col items-start gap-4 bg-surface p-5 md:flex-row md:items-center">
           {/* Root */}
-          <div className="shrink-0 rounded-[8px] border border-accent bg-[#DFF5FD] px-4 py-2.5 dark:bg-[#0D2C36]">
-            <p className="text-[13px] font-medium text-[#062B36] dark:text-[#67D8F7]">Fintrack</p>
-            <p className="text-[11px] text-[#088BB2] dark:text-[#67D8F7]">Personal finance</p>
+          <div className="shrink-0 rounded-[8px] border border-accent bg-accent-subtle px-4 py-2.5 bg-accent-subtle">
+            <p className="text-[13px] font-medium text-accent-text">Fintrack</p>
+            <p className="text-[11px] text-accent-text">Personal finance</p>
           </div>
 
           {/* Horizontal connector cue on tablet/desktop */}
@@ -77,7 +77,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
 
           {/* 3 Modules + subfeatures */}
           <div className="w-full flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3.5 py-2.5 dark:bg-[#202020]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
               <span className="text-[13px] font-medium text-foreground">Accounts</span>
               <div className="flex flex-wrap gap-1.5">
                 <span className="rounded-[4px] border border-border bg-surface px-2 py-0.5 text-[12px] text-foreground-secondary">
@@ -89,7 +89,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3.5 py-2.5 dark:bg-[#202020]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
               <span className="text-[13px] font-medium text-foreground">Expenses</span>
               <div className="flex flex-wrap gap-1.5">
                 <span className="rounded-[4px] border border-border bg-surface px-2 py-0.5 text-[12px] text-foreground-secondary">
@@ -101,7 +101,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3.5 py-2.5 dark:bg-[#202020]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
               <span className="text-[13px] font-medium text-foreground">Budgets</span>
               <div className="flex flex-wrap gap-1.5">
                 <span className="rounded-[4px] border border-border bg-surface px-2 py-0.5 text-[12px] text-foreground-secondary">
@@ -128,7 +128,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
     >
       <p className="text-[12px] text-foreground-muted">Exported planning artifacts (Markdown)</p>
       <div className="mt-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 dark:bg-[#202020]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
           <div className="flex items-center gap-2.5">
             <FileText className="size-4 text-foreground-secondary" aria-hidden="true" />
             <span className="font-mono text-[13px] font-medium text-foreground">prd.md</span>
@@ -138,7 +138,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 dark:bg-[#202020]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
           <div className="flex items-center gap-2.5">
             <FileText className="size-4 text-foreground-secondary" aria-hidden="true" />
             <span className="font-mono text-[13px] font-medium text-foreground">
@@ -150,7 +150,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 dark:bg-[#202020]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
           <div className="flex items-center gap-2.5">
             <FileText className="size-4 text-foreground-secondary" aria-hidden="true" />
             <span className="font-mono text-[13px] font-medium text-foreground">tasks/</span>

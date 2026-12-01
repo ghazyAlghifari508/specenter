@@ -58,7 +58,7 @@ export function ArticleFeedback({ articleId }: ArticleFeedbackProps) {
   return (
     <div data-testid="article-feedback" className="mt-10 border-t border-border pt-6 pb-2">
       {currentState.status === 'acknowledged' ? (
-        <p className="text-[14px] font-medium text-[#088BB2] dark:text-[#67D8F7]">
+        <p className="text-[14px] font-medium text-accent-text">
           Thank you for your feedback.
         </p>
       ) : (
@@ -75,7 +75,7 @@ export function ArticleFeedback({ articleId }: ArticleFeedbackProps) {
                 'inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-medium transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                 currentState.status === 'selected' && currentState.choice === 'yes'
-                  ? 'border-[var(--accent)] bg-[#DFF5FD] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                  ? 'border-[var(--accent)] bg-accent-subtle text-accent-foreground bg-accent-subtle dark:text-accent-text'
                   : 'border-border bg-surface text-foreground hover:bg-surface-hover',
               )}
             >
@@ -92,7 +92,7 @@ export function ArticleFeedback({ articleId }: ArticleFeedbackProps) {
                 'inline-flex h-9 cursor-pointer items-center gap-2 rounded-[6px] border px-3.5 text-[13px] font-medium transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                 currentState.status === 'selected' && currentState.choice === 'no'
-                  ? 'border-[var(--accent)] bg-[#DFF5FD] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                  ? 'border-[var(--accent)] bg-accent-subtle text-accent-foreground bg-accent-subtle dark:text-accent-text'
                   : 'border-border bg-surface text-foreground hover:bg-surface-hover',
               )}
             >

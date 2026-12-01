@@ -168,6 +168,30 @@
   }
 }
 
+/*
+ * Scroll reveal as a progressive enhancement. Only transform animates, so the
+ * content is never hidden: readers always get the full text, even before the
+ * element scrolls into view or when scroll-driven animations are unsupported.
+ */
+@keyframes reveal-on-view {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal-on-view {
+      animation: reveal-on-view linear both;
+      animation-timeline: view();
+      animation-range: entry 8% cover 26%;
+    }
+  }
+}
+
 @keyframes discovery-slide-forward {
   from {
     opacity: 0;
@@ -203,6 +227,35 @@
   .animate-discovery-backward {
     animation: none;
   }
+}
+
+/*
+ * Help article documentation sidebar: transparent track with a slim neutral
+ * thumb. Scoped to this sidebar only, so the rest of the application keeps its
+ * native scrollbars. Firefox gets the standard properties; Chromium and Safari
+ * get the pseudo-elements.
+ */
+.help-doc-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.help-doc-sidebar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.help-doc-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.help-doc-sidebar::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 999px;
+}
+
+.help-doc-sidebar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--foreground-muted);
 }
 
 /* PRD Tiptap Editor Surface */

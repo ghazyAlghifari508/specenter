@@ -79,7 +79,7 @@ export function DesktopTableOfContents({ sections }: TableOfContentsProps) {
                   'block border-l-2 py-1 pl-3 text-[13px] leading-[1.4] transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                   isActive
-                    ? 'border-[var(--accent)] font-medium text-[#088BB2] dark:text-[#67D8F7]'
+                    ? 'border-[var(--accent)] font-medium text-accent-text'
                     : 'border-transparent text-foreground-secondary hover:border-foreground hover:text-foreground',
                 )}
               >

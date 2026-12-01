@@ -60,7 +60,7 @@ export function MobileArticleNavigation({ activeArticle }: MobileArticleNavigati
                           className={cn(
                             'block rounded-[6px] py-1 text-[13px] transition-colors',
                             isActive
-                              ? 'font-medium text-[#088BB2] dark:text-[#67D8F7]'
+                              ? 'font-medium text-accent-text'
                               : 'text-foreground-secondary hover:text-foreground',
                           )}
                         >

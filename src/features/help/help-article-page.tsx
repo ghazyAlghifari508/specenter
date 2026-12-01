@@ -65,15 +65,15 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
   const nextArticle = getNextArticle(article.id)
 
   return (
-    <div className="bg-background py-8 md:py-12">
+    <div className="bg-background pt-8 pb-12 md:pt-10 md:pb-14">
       <PublicContainer>
-        <div className="flex flex-col md:flex-row md:items-start md:gap-8 lg:grid lg:grid-cols-[236px_minmax(0,1fr)_184px] lg:gap-10">
+        <div className="flex flex-col md:flex-row md:items-start md:gap-8 lg:grid lg:grid-cols-[224px_minmax(0,1fr)_184px] lg:gap-10">
           {/* Left Sticky Sidebar (Desktop 236px / Tablet 200px) */}
           <DocumentationSidebar activeArticle={article} />
 
           {/* Main Reading Column */}
           <div className="min-w-0 flex-1">
-            <div className="mx-auto max-w-[716px]">
+            <div className="max-w-[716px]">
               {/* Mobile inline article navigation (`Browse articles`) */}
               <MobileArticleNavigation activeArticle={article} />
 
@@ -144,7 +144,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
                     ) : null}
 
                     {section.callout ? (
-                      <div className="mt-5 flex items-start gap-3 rounded-[8px] border border-[var(--accent)] bg-[#DFF5FD] px-4 py-3.5 text-[14px] leading-[1.5] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]">
+                      <div className="mt-5 flex items-start gap-3 rounded-[8px] border border-[var(--accent)] bg-accent-subtle px-4 py-3.5 text-[14px] leading-[1.5] text-accent-foreground">
                         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                         <p>{section.callout}</p>
                       </div>
@@ -183,13 +183,13 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
                     <Link
                       to="/help/$slug"
                       params={{ slug: previousArticle.slug }}
-                      className="group flex flex-col justify-between rounded-[8px] border border-border bg-surface p-4 text-left transition-colors hover:bg-[#F5F4F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:hover:bg-[#202020]"
+                      className="group flex flex-col justify-between rounded-[8px] border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                     >
                       <span className="inline-flex items-center gap-1.5 text-[12px] text-foreground-muted">
                         <ArrowLeft className="size-3.5" aria-hidden="true" />
                         <span>Previous article</span>
                       </span>
-                      <span className="mt-1.5 text-[15px] font-medium text-foreground group-hover:text-[#088BB2] dark:group-hover:text-[#67D8F7]">
+                      <span className="mt-1.5 text-[15px] font-medium text-foreground group-hover:text-accent-text">
                         {previousArticle.title}
                       </span>
                     </Link>
@@ -199,13 +199,13 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
                     <Link
                       to="/help/$slug"
                       params={{ slug: nextArticle.slug }}
-                      className="group flex flex-col justify-between rounded-[8px] border border-border bg-surface p-4 text-left transition-colors hover:bg-[#F5F4F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:hover:bg-[#202020]"
+                      className="group flex flex-col justify-between rounded-[8px] border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                     >
                       <span className="inline-flex items-center justify-between gap-1.5 text-[12px] text-foreground-muted">
                         <span>Next article</span>
                         <ArrowRight className="size-3.5" aria-hidden="true" />
                       </span>
-                      <span className="mt-1.5 text-[15px] font-medium text-foreground group-hover:text-[#088BB2] dark:group-hover:text-[#67D8F7]">
+                      <span className="mt-1.5 text-[15px] font-medium text-foreground group-hover:text-accent-text">
                         {nextArticle.title}
                       </span>
                     </Link>

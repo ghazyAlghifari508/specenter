@@ -4,6 +4,7 @@ import {
   getArticlesByTopic,
   getFeaturedArticles,
   getHelpTopicById,
+  type HelpArticleSummary,
   type HelpTopicId,
 } from '@/features/help/content/article-catalog'
 import { cn } from '@/lib/cn'
@@ -13,13 +14,70 @@ export interface FeaturedGuidesProps {
   onClearTopic: () => void
 }
 
+function GuideCard({
+  article,
+  featured = false,
+}: {
+  article: HelpArticleSummary
+  featured?: boolean
+}) {
+  const topic = getHelpTopicById(article.topicId)
+  const displayLabel = article.featuredTitle ?? article.title
+
+  return (
+    <Link
+      to="/help/$slug"
+      params={{ slug: article.slug }}
+      className={cn(
+        'reveal-on-view group flex flex-col justify-between rounded-[10px] border border-border bg-surface transition-[border-color,background-color] duration-300 ease-out motion-reduce:transition-none',
+        'hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+        featured ? 'p-6 md:p-7' : 'p-5',
+      )}
+    >
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
+          {topic.title}
+        </p>
+        <p
+          className={cn(
+            'mt-2 text-foreground transition-colors group-hover:text-accent-text',
+            featured
+              ? 'text-[21px] leading-[1.3] tracking-[-0.015em] md:text-[23px]'
+              : 'text-[16px] leading-[1.4]',
+          )}
+        >
+          {displayLabel}
+        </p>
+        <p
+          className={cn(
+            'mt-2 text-foreground-secondary',
+            featured ? 'text-[14px] leading-[1.55]' : 'text-[13px] leading-[1.5]',
+          )}
+        >
+          {article.description}
+        </p>
+      </div>
+
+      <span className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+        Read guide
+        <ArrowRight
+          className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
+          aria-hidden="true"
+        />
+      </span>
+    </Link>
+  )
+}
+
 /**
- * Featured guides & inline category-filtered article list (`HC04` & `15333`–`15379`).
+ * Featured guides and inline topic-filtered article list (`HC04`).
+ * Guides carry category, title, description, and a clear reading affordance.
  */
 export function FeaturedGuides({ selectedTopicId, onClearTopic }: FeaturedGuidesProps) {
   const selectedTopic = selectedTopicId ? getHelpTopicById(selectedTopicId) : null
   const featuredArticles = getFeaturedArticles()
   const filteredArticles = selectedTopicId ? getArticlesByTopic(selectedTopicId) : []
+  const [primaryGuide, ...supportingGuides] = featuredArticles
 
   return (
     <div>
@@ -35,7 +93,7 @@ export function FeaturedGuides({ selectedTopicId, onClearTopic }: FeaturedGuides
           <button
             type="button"
             onClick={onClearTopic}
-            className="cursor-pointer text-[13px] font-medium text-[#088BB2] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7]"
+            className="cursor-pointer text-[13px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             Show all featured guides
           </button>
@@ -43,67 +101,27 @@ export function FeaturedGuides({ selectedTopicId, onClearTopic }: FeaturedGuides
       </div>
 
       {selectedTopic ? (
-        <ul
-          data-testid="filtered-topic-articles"
-          className="mt-5 divide-y divide-border overflow-hidden rounded-[8px] border border-border bg-surface"
-        >
+        <ul data-testid="filtered-topic-articles" className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
           {filteredArticles.map((article) => (
             <li key={article.id}>
-              <Link
-                to="/help/$slug"
-                params={{ slug: article.slug }}
-                className={cn(
-                  'group flex items-center justify-between gap-4 px-5 py-4 transition-colors',
-                  'hover:bg-[#F5F4F2] dark:hover:bg-[#202020]',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]',
-                )}
-              >
-                <span className="text-[15px] font-normal text-foreground group-hover:text-[#088BB2] dark:group-hover:text-[#67D8F7]">
-                  {article.title}
-                </span>
-                <ArrowRight
-                  className="size-4 shrink-0 text-foreground-secondary transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
-                  aria-hidden="true"
-                />
-              </Link>
+              <GuideCard article={article} />
             </li>
           ))}
         </ul>
       ) : (
-        <ul
+        <div
           data-testid="featured-guides-list"
-          className="mt-5 grid grid-cols-1 gap-x-12 md:grid-cols-2"
+          className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
         >
-          {featuredArticles.map((article) => {
-            const topic = getHelpTopicById(article.topicId)
-            const displayLabel = article.featuredTitle ?? article.title
-
-            return (
-              <li key={article.id} className="border-b border-border">
-                <Link
-                  to="/help/$slug"
-                  params={{ slug: article.slug }}
-                  className={cn(
-                    'group flex min-h-[80px] items-center justify-between gap-4 px-2 py-4 transition-colors',
-                    'hover:bg-[#F5F4F2] dark:hover:bg-[#202020]',
-                    'focus-visible:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)] dark:focus-visible:bg-[#1C1C1C]',
-                  )}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-medium leading-[1.4] text-foreground group-hover:text-[#088BB2] dark:group-hover:text-[#67D8F7]">
-                      {displayLabel}
-                    </p>
-                    <p className="mt-0.5 text-[13px] text-foreground-muted">{topic.title}</p>
-                  </div>
-                  <ArrowRight
-                    className="size-4 shrink-0 text-foreground-secondary transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
-                    aria-hidden="true"
-                  />
-                </Link>
+          {primaryGuide ? <GuideCard article={primaryGuide} featured /> : null}
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {supportingGuides.map((article) => (
+              <li key={article.id}>
+                <GuideCard article={article} />
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
