@@ -301,10 +301,6 @@ export function ContactForm({
           />
         </Field>
 
-        <p className="text-[12px] text-foreground-muted">
-          Do not include passwords, API keys, or payment card details.
-        </p>
-
         <div className="pt-1 flex justify-end">
           {isSubmitting ? (
             <button
