@@ -46,19 +46,21 @@ const SCENE = {
   reset: 4,
 } as const
 
-const STEPS: readonly SequenceStep[] = [
-  { scene: SCENE.hierarchy, hold: 2600 },
-  { scene: SCENE.extend, hold: 1500 },
-  { scene: SCENE.populate, hold: 2000 },
-  { scene: SCENE.complete, hold: 4600 },
-  { scene: SCENE.reset, hold: 420, barrier: true },
-]
-
 const CABLE_DELAY = 0.25
 const CABLE_STAGGER = 0.16
 const ROOT_BEAM_DELAYS = [0, 0.62, 1.24] as const
 const FEATURE_BEAM_DELAYS = [0.31, 0.93, 1.55] as const
 const TASK_BEAM_DELAYS = [0.15, 0.55, 0.95] as const
+/** Long enough to read the completed board before only the task level resets. */
+const TASK_LEVEL_HOLD_MS = 10000
+
+const STEPS: readonly SequenceStep[] = [
+  { scene: SCENE.hierarchy, hold: 2600 },
+  { scene: SCENE.extend, hold: 1500 },
+  { scene: SCENE.populate, hold: 2000 },
+  { scene: SCENE.complete, hold: TASK_LEVEL_HOLD_MS },
+  { scene: SCENE.reset, hold: 420 },
+]
 
 const LABEL =
   'Illustration: the Expense Tracker feature canvas. The product root connects to Expenses, Budgets, and Reports; each feature connects to its subfeatures; and each subfeature group builds its own implementation task list.'
@@ -121,7 +123,7 @@ export function TaskCanvasIllustration() {
                   drawn={extended}
                   delay={CABLE_DELAY + index * CABLE_STAGGER}
                   duration={0.7}
-                  showBeam={showBeams}
+                  showBeam={showBeams && populated}
                   beamDelay={TASK_BEAM_DELAYS[index] ?? 0}
                 />
               ))}

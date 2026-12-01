@@ -6,11 +6,6 @@ export interface SequenceStep {
   readonly scene: number
   /** How long the scene holds before advancing, in ms. */
   readonly hold: number
-  /**
-   * Never freeze a pause on this step. Used for the brief blank/reset frames so
-   * pausing always leaves a readable illustration on screen.
-   */
-  readonly barrier?: boolean
 }
 
 export interface ArtifactPlayback {
@@ -86,7 +81,7 @@ export function useArtifactSequence({
     if (!step) {
       return
     }
-    if (paused && !step.barrier) {
+    if (paused) {
       return
     }
     const timer = window.setTimeout(() => {
