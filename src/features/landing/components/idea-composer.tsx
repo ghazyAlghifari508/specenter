@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUp, Loader2 } from 'lucide-react'
 import { ComposerPerimeter } from '@/features/landing/components/composer-perimeter'
@@ -25,7 +25,40 @@ export interface IdeaComposerProps {
   perimeter?: boolean
 }
 
-const DEFAULT_PLACEHOLDER = 'Describe the app you want to build…'
+const DEFAULT_PLACEHOLDER = 'Describe the app you want to build...'
+const TEXTAREA_MIN_HEIGHT = 72
+const TEXTAREA_MAX_HEIGHT = 280
+const TEXTAREA_HEIGHT_SLACK = 4
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+function resizeComposerTextarea(textarea: HTMLTextAreaElement | null) {
+  if (!textarea) {
+    return
+  }
+
+  const currentHeight = Number.parseFloat(textarea.style.height || '0')
+  if (currentHeight >= TEXTAREA_MAX_HEIGHT && textarea.scrollHeight > TEXTAREA_MAX_HEIGHT) {
+    textarea.style.overflowY = 'auto'
+    return
+  }
+
+  const previousScrollTop = textarea.scrollTop
+  const selectionStart = textarea.selectionStart
+  const selectionEnd = textarea.selectionEnd
+  textarea.style.height = 'auto'
+  const contentHeight = textarea.scrollHeight + TEXTAREA_HEIGHT_SLACK
+  const nextHeight = Math.min(Math.max(contentHeight, TEXTAREA_MIN_HEIGHT), TEXTAREA_MAX_HEIGHT)
+
+  textarea.style.height = `${nextHeight}px`
+  textarea.style.overflowY = contentHeight > TEXTAREA_MAX_HEIGHT ? 'auto' : 'hidden'
+
+  if (contentHeight > TEXTAREA_MAX_HEIGHT) {
+    const caretAtEnd =
+      selectionStart === textarea.value.length && selectionEnd === textarea.value.length
+    textarea.scrollTop = caretAtEnd ? textarea.scrollHeight : previousScrollTop
+  }
+}
 
 /**
  * Primary idea entry surface (`Prompt` card).
@@ -81,11 +114,32 @@ export function IdeaComposer({
     return () => cancelAnimationFrame(frame)
   }, [entranceDone])
 
+  useIsomorphicLayoutEffect(() => {
+    resizeComposerTextarea(resolvedRef.current)
+  }, [currentValue, resolvedRef])
+
+  useEffect(() => {
+    const handleResize = () => resizeComposerTextarea(resolvedRef.current)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [resolvedRef])
+
   const updateValue = (nextValue: string) => {
     if (value === undefined) {
       setUncontrolledValue(nextValue)
     }
     onValueChange?.(nextValue)
+  }
+
+  const handleFormClick = (event: React.MouseEvent<HTMLFormElement>) => {
+    const target = event.target
+    if (!(target instanceof Element)) {
+      return
+    }
+    if (target.closest('button, a, input, textarea, select, label')) {
+      return
+    }
+    resolvedRef.current?.focus()
   }
 
   const handleSubmit = () => {
@@ -126,10 +180,11 @@ export function IdeaComposer({
         event.preventDefault()
         handleSubmit()
       }}
+      onClick={handleFormClick}
       data-testid={testId}
       data-entrance={entranceDone ? 'done' : 'running'}
       className={cn(
-        'relative mx-auto w-full max-w-[780px] rounded-[16px] border border-border bg-surface p-5 pb-4 text-left shadow-[var(--shadow-composer)] transition-[border-color,box-shadow,opacity,transform,filter] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+        'relative mx-auto w-full max-w-[780px] cursor-text rounded-[16px] border border-border bg-surface p-5 pb-4 text-left shadow-[var(--shadow-composer)] transition-[border-color,box-shadow,opacity,transform,filter] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
         'focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent-glow)]',
         entranceDone
           ? 'translate-y-0 opacity-100 blur-0'

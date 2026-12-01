@@ -279,6 +279,43 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(heroTextarea.value).toContain('Extra constraint.')
   })
 
+  it('grows the composer up to a capped height and focuses the textarea from its surface', async () => {
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const heroForm = app.container.querySelector(
+      '[data-testid="hero-idea-composer"]',
+    ) as HTMLFormElement
+    const heroTextarea = heroForm.querySelector('textarea')!
+    const composerFooter = heroForm.querySelector('button[type="submit"]')!.parentElement!
+
+    Object.defineProperty(heroTextarea, 'scrollHeight', {
+      configurable: true,
+      get: () => 120,
+    })
+    await act(async () => {
+      setReactTextareaValue(heroTextarea, 'One\nTwo\nThree\nFour\nFive')
+    })
+    expect(heroTextarea.style.height).toBe('124px')
+    expect(heroTextarea.style.overflowY).toBe('hidden')
+
+    Object.defineProperty(heroTextarea, 'scrollHeight', {
+      configurable: true,
+      get: () => 1000,
+    })
+    await act(async () => {
+      setReactTextareaValue(heroTextarea, 'A longer prompt that exceeds the cap')
+    })
+    expect(heroTextarea.style.height).toBe('280px')
+    expect(heroTextarea.style.overflowY).toBe('auto')
+
+    heroTextarea.blur()
+    await act(async () => {
+      composerFooter.click()
+    })
+    expect(document.activeElement).toBe(heroTextarea)
+  })
+
   it('prevents empty composer submit, handles Shift+Enter and IME guard, populates suggestions without auto-submit, and stores draft across /register navigation', async () => {
     vi.useFakeTimers()
     const app = await mountLanding()
