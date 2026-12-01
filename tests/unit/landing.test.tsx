@@ -241,6 +241,11 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     const heroSubmit = heroForm.querySelector('button[type="submit"]') as HTMLButtonElement
     const closingTextarea = closingForm.querySelector('textarea')!
 
+    // The StarBorder light is a decorative overlay, not a replacement form control.
+    expect(heroForm.querySelectorAll('[data-testid="composer-perimeter"] canvas')).toHaveLength(1)
+    expect(heroForm.querySelector('.composer-perimeter-trace')).toBeNull()
+    expect(heroForm.querySelector('[data-testid="composer-perimeter"] button')).toBeNull()
+
     // Disabled initially and on whitespace-only input
     expect(heroSubmit.disabled).toBe(true)
     await act(async () => {

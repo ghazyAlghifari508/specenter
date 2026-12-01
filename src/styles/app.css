@@ -107,21 +107,6 @@
   }
 }
 
-@keyframes composer-perimeter-trace {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.composer-perimeter-trace {
-  animation-name: composer-perimeter-trace;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-
 @keyframes caret-blink {
   0%,
   45% {
@@ -138,10 +123,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .composer-perimeter-trace {
-    animation: none;
-  }
-
   .animate-caret-blink {
     animation: none;
   }
