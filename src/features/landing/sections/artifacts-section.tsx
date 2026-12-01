@@ -6,7 +6,6 @@ function FeatureCanvasPreview() {
   return (
     <div className="rounded-[10px] border border-border-subtle bg-[var(--canvas-background)] p-4">
       <div className="flex items-center gap-2.5 rounded-[7px] border border-border bg-surface px-3 py-2">
-        <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
         <span className="text-[12px] font-medium text-foreground">Expense tracker</span>
       </div>
 
@@ -56,7 +55,7 @@ function PrdPreview() {
         <p className="rounded-[5px] bg-surface-subtle px-2 py-1.5 text-[11px] leading-[1.5] text-foreground-secondary">
           Track expenses with categories, budgets, and monthly reports.
         </p>
-        <p className="rounded-[5px] border-l-2 border-[var(--accent)] bg-accent-subtle/50 px-2 py-1.5 text-[11px] leading-[1.5] text-foreground">
+        <p className="rounded-[5px] bg-surface-subtle px-2 py-1.5 text-[11px] leading-[1.5] text-foreground">
           Recurring expenses are recorded automatically at the start of each period.
         </p>
       </div>
@@ -163,8 +162,8 @@ const ARTIFACTS = [
 ] as const
 
 /**
- * Four planning artifacts as one connected composition: a single idea at the
- * top, then four editorial panels carrying real product previews.
+ * Four planning artifacts from one illustrative Expense Tracker project, each
+ * showing an animated miniature of the product surface it describes.
  */
 export function ArtifactsSection() {
   return (
@@ -186,15 +185,7 @@ export function ArtifactsSection() {
         </div>
 
         <div className="mt-10 lg:mt-12">
-          {/* Origin */}
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground">
-              One project idea
-            </span>
-            <span aria-hidden="true" className="h-px flex-1 bg-border" />
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:mt-8 lg:gap-x-12 lg:gap-y-12">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:gap-x-12 lg:gap-y-12">
             {ARTIFACTS.map((artifact, index) => {
               const Preview = artifact.preview
               return (
@@ -202,7 +193,7 @@ export function ArtifactsSection() {
                   key={artifact.id}
                   id={artifact.anchor}
                   className={cn(
-                    'reveal-on-view scroll-mt-24 border-t border-border pt-5',
+                    'reveal-on-view scroll-mt-24',
                     index % 2 === 1 ? 'lg:mt-10' : '',
                   )}
                 >
