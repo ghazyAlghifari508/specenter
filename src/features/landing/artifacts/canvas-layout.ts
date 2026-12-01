@@ -25,7 +25,6 @@ export const TASK_ROW_Y = 305
 export const TASK_ROW_HEIGHT = 20
 export const TASK_ROW_GAP = 2
 
-export const FEATURE_CANVAS_WORLD = { width: CANVAS_WORLD_WIDTH, height: 300 } as const
 export const TASK_CANVAS_WORLD = { width: CANVAS_WORLD_WIDTH, height: 452 } as const
 
 export function featureColumnX(index: number): number {
@@ -56,26 +55,6 @@ export function taskContainerHeight(rowCount: number): number {
   )
 }
 
-export function subfeatureRowCenterY(index: number): number {
-  return (
-    SUBFEATURE_Y +
-    SUBFEATURE_HEADER_HEIGHT +
-    index * (SUBFEATURE_ROW_HEIGHT + SUBFEATURE_ROW_GAP) +
-    SUBFEATURE_ROW_HEIGHT / 2
-  )
-}
-
-export function taskRowCenterY(index: number): number {
-  return (
-    TASK_ROW_Y +
-    SUBFEATURE_HEADER_HEIGHT +
-    index * (TASK_ROW_HEIGHT + TASK_ROW_GAP) +
-    TASK_ROW_HEIGHT / 2
-  )
-}
-
 export function subfeatureContainerBottom(rowCount: number): number {
   return SUBFEATURE_Y + subfeatureContainerHeight(rowCount)
 }
-
-export const TASK_CONTAINER_HEIGHT = taskContainerHeight(5)

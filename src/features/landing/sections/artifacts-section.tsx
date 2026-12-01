@@ -3,27 +3,18 @@ import { useMemo, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import { AcceptanceIllustration } from '@/features/landing/artifacts/acceptance-illustration'
-import { FeatureCanvasIllustration } from '@/features/landing/artifacts/feature-canvas-illustration'
+import { AgentHandoffIllustration } from '@/features/landing/artifacts/agent-handoff-illustration'
 import { PrdIllustration } from '@/features/landing/artifacts/prd-illustration'
 import { TaskCanvasIllustration } from '@/features/landing/artifacts/task-canvas-illustration'
 import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
 import { useDocumentVisible } from '@/features/landing/lib/use-document-visible'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
-import { cn } from '@/lib/cn'
 
 const ARTIFACTS = [
   {
-    id: 'feature-canvas',
-    anchor: LANDING_ANCHOR_IDS.featureCanvas,
-    eyebrow: '01',
-    title: 'Feature Canvas',
-    copy: 'Organize what your app needs into modules, features, and subfeatures.',
-    preview: FeatureCanvasIllustration,
-  },
-  {
     id: 'prd',
     anchor: LANDING_ANCHOR_IDS.productRequirements,
-    eyebrow: '02',
+    eyebrow: '01',
     title: 'Product requirements',
     copy: 'Define the requirements and expected behavior in a structured specification.',
     preview: PrdIllustration,
@@ -31,7 +22,7 @@ const ARTIFACTS = [
   {
     id: 'acceptance',
     anchor: LANDING_ANCHOR_IDS.acceptanceCriteria,
-    eyebrow: '03',
+    eyebrow: '02',
     title: 'Acceptance criteria',
     copy: 'Describe the conditions each feature must satisfy.',
     preview: AcceptanceIllustration,
@@ -39,16 +30,25 @@ const ARTIFACTS = [
   {
     id: 'tasks',
     anchor: LANDING_ANCHOR_IDS.taskCanvas,
-    eyebrow: '04',
+    eyebrow: '03',
     title: 'Task Canvas',
     copy: 'Break the plan into implementation tasks and dependencies.',
     preview: TaskCanvasIllustration,
   },
+  {
+    id: 'handoff',
+    anchor: LANDING_ANCHOR_IDS.agentHandoff,
+    eyebrow: '04',
+    title: 'Agent Handoff',
+    copy: 'Hand the plan to a coding agent and follow implementation progress.',
+    preview: AgentHandoffIllustration,
+  },
 ] as const
 
 /**
- * Four planning artifacts from one illustrative Expense Tracker project, each
- * showing an animated miniature of the product surface it describes.
+ * Four artifacts from one illustrative Expense Tracker project: two streaming
+ * planning documents, the derived task hierarchy, and the external coding agent
+ * handoff with its implementation board.
  */
 export function ArtifactsSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -66,23 +66,22 @@ export function ArtifactsSection() {
       className="border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-[620px]">
-            <h2
-              id="artifacts-section-heading"
-              className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[38px]"
-            >
-              Four planning artifacts, generated from one idea
-            </h2>
-            <p className="mt-3 text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-              Each one is editable, versioned, and written to be read by a coding agent.
-            </p>
-          </div>
+        <div className="mx-auto max-w-[640px] text-center">
+          <h2
+            id="artifacts-section-heading"
+            className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[38px]"
+          >
+            From idea to implementation
+          </h2>
+          <p className="mx-auto mt-3 max-w-[520px] text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
+            Define requirements, plan implementation tasks, and hand everything off to your coding
+            agent.
+          </p>
           {prefersReducedMotion ? null : (
             <button
               type="button"
               onClick={() => setPaused((value) => !value)}
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent sm:self-auto"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
             >
               {paused ? (
                 <Play className="size-3" aria-hidden="true" />
@@ -97,13 +96,13 @@ export function ArtifactsSection() {
         <div className="mt-10 lg:mt-12">
           <ArtifactPlaybackProvider value={playback}>
             <div className="grid grid-cols-1 gap-x-8 gap-y-10 md:grid-cols-2 lg:gap-x-12 lg:gap-y-12">
-              {ARTIFACTS.map((artifact, index) => {
+              {ARTIFACTS.map((artifact) => {
                 const Preview = artifact.preview
                 return (
                   <article
                     key={artifact.id}
                     id={artifact.anchor}
-                    className={cn('reveal-on-view scroll-mt-24', index % 2 === 1 ? 'lg:mt-10' : '')}
+                    className="reveal-on-view scroll-mt-24"
                   >
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="text-[19px] font-normal leading-[1.3] tracking-[-0.015em] text-foreground">
@@ -113,10 +112,10 @@ export function ArtifactsSection() {
                         {artifact.eyebrow}
                       </span>
                     </div>
-                    <p className="mt-1.5 max-w-[380px] text-[14px] leading-[1.55] text-foreground-secondary">
+                    <p className="mt-1.5 min-h-[44px] max-w-[380px] text-[14px] leading-[1.55] text-foreground-secondary">
                       {artifact.copy}
                     </p>
-                    <div className="mt-4">
+                    <div className="mt-2.5">
                       <Preview />
                     </div>
                   </article>

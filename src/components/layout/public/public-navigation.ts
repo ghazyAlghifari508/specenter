@@ -41,10 +41,10 @@ export interface FooterColumn {
  * Anchor identifiers reserved on the Landing Page (owned by F04).
  */
 export const LANDING_ANCHOR_IDS = {
-  featureCanvas: 'feature-canvas',
   productRequirements: 'product-requirements',
   acceptanceCriteria: 'acceptance-criteria',
   taskCanvas: 'task-canvas',
+  agentHandoff: 'agent-handoff',
   aiEditing: 'ai-editing',
   techStack: 'tech-stack',
   howItWorks: 'how-it-works',
@@ -100,7 +100,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
     title: 'Product',
     links: [
       { label: 'Overview', to: '/' },
-      { label: 'Feature planning', to: '/', hash: LANDING_ANCHOR_IDS.featureCanvas },
+      { label: 'Feature planning', to: '/', hash: LANDING_ANCHOR_IDS.taskCanvas },
       { label: 'Product requirements', to: '/', hash: LANDING_ANCHOR_IDS.productRequirements },
       { label: 'Acceptance criteria', to: '/', hash: LANDING_ANCHOR_IDS.acceptanceCriteria },
       { label: 'Task planning', to: '/', hash: LANDING_ANCHOR_IDS.taskCanvas },

@@ -131,11 +131,3 @@ export function subfeatureForTask(
     feature.subfeatures[0]
   )
 }
-
-/** Copy for the illustrative task detail panel. */
-export const SHOWCASE_FOCUSED_TASK = {
-  title: 'Build expense form',
-  feature: 'Expenses',
-  subfeature: 'Create expense',
-  objective: 'Build the expense entry interface with amount, category, and validation behavior.',
-} as const
