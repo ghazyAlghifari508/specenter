@@ -99,7 +99,7 @@ export function MobileNavigation({
             aria-expanded={productOpen}
             aria-controls={productPanelId}
             onClick={() => setExpandedSection((prev) => (prev === 'product' ? null : 'product'))}
-            className="flex w-full items-center justify-between rounded-[6px] py-3 text-[15px] font-medium leading-[21px] text-foreground transition-colors hover:text-foreground-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="flex w-full items-center justify-between rounded-[6px] py-3 text-[15px] leading-[21px] text-foreground transition-colors hover:text-foreground-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <span>Product</span>
             <ChevronDown
@@ -148,9 +148,9 @@ export function MobileNavigation({
           onClick={handleNavigate}
           aria-current={pricingActive ? 'page' : undefined}
           className={cn(
-            'flex items-center rounded-[6px] py-3 text-[15px] font-medium leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+            'flex items-center rounded-[6px] py-3 text-[15px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
             pricingActive
-              ? 'bg-accent-subtle px-2.5 text-accent-text'
+              ? 'text-accent-text'
               : 'text-foreground hover:text-foreground-secondary',
           )}
         >
@@ -166,7 +166,7 @@ export function MobileNavigation({
               setExpandedSection((prev) => (prev === 'resources' ? null : 'resources'))
             }
             className={cn(
-              'flex w-full items-center justify-between rounded-[6px] py-3 text-[15px] font-medium leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              'flex w-full items-center justify-between rounded-[6px] py-3 text-[15px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
               resourcesActive
                 ? 'text-accent-text'
                 : 'text-foreground hover:text-foreground-secondary',
@@ -196,8 +196,8 @@ export function MobileNavigation({
                     className={cn(
                       'flex items-center gap-3 rounded-[8px] p-2.5 text-[14px] font-medium leading-[19px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
                       active
-                        ? 'bg-accent-subtle text-accent-text'
-                        : 'text-foreground hover:bg-surface-hover',
+                        ? 'bg-surface-subtle text-accent-text'
+                        : 'text-foreground hover:bg-surface-subtle',
                     )}
                   >
                     <span
@@ -224,10 +224,8 @@ export function MobileNavigation({
           onClick={handleNavigate}
           aria-current={faqActive ? 'page' : undefined}
           className={cn(
-            'flex items-center rounded-[6px] py-3 text-[15px] font-medium leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-            faqActive
-              ? 'bg-accent-subtle px-2.5 text-accent-text'
-              : 'text-foreground hover:text-foreground-secondary',
+            'flex items-center rounded-[6px] py-3 text-[15px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+            faqActive ? 'text-accent-text' : 'text-foreground hover:text-foreground-secondary',
           )}
         >
           FAQ

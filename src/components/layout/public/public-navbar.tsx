@@ -78,8 +78,8 @@ export function PublicNavbar() {
               className={cn(
                 NAV_LINK_BASE,
                 openMenu === 'product'
-                  ? 'bg-surface-hover font-medium text-foreground'
-                  : 'font-normal text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+                  ? 'text-foreground'
+                  : 'text-foreground-secondary hover:text-foreground',
               )}
             >
               <span>Product</span>
@@ -143,8 +143,8 @@ export function PublicNavbar() {
             className={cn(
               NAV_LINK_BASE,
               pricingActive
-                ? 'bg-accent-subtle font-medium text-accent-text'
-                : 'font-normal text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+                ? 'text-accent-text'
+                : 'text-foreground-secondary hover:text-foreground',
             )}
           >
             Pricing
@@ -160,10 +160,10 @@ export function PublicNavbar() {
               className={cn(
                 NAV_LINK_BASE,
                 resourcesActive
-                  ? 'bg-accent-subtle font-medium text-accent-text'
+                  ? 'text-accent-text'
                   : openMenu === 'resources'
-                    ? 'bg-surface-hover font-medium text-foreground'
-                    : 'font-normal text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+                    ? 'text-foreground'
+                    : 'text-foreground-secondary hover:text-foreground',
               )}
             >
               <span>Resources</span>
@@ -193,7 +193,7 @@ export function PublicNavbar() {
                       aria-current={active ? 'page' : undefined}
                       className={cn(
                         'flex items-start gap-3 rounded-[8px] p-2.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
-                        active ? 'bg-accent-subtle' : 'hover:bg-surface-hover',
+                        active ? 'bg-surface-subtle' : 'hover:bg-surface-subtle',
                       )}
                     >
                       <span
@@ -233,9 +233,7 @@ export function PublicNavbar() {
             aria-current={faqActive ? 'page' : undefined}
             className={cn(
               NAV_LINK_BASE,
-              faqActive
-                ? 'bg-accent-subtle font-medium text-accent-text'
-                : 'font-normal text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+              faqActive ? 'text-accent-text' : 'text-foreground-secondary hover:text-foreground',
             )}
           >
             FAQ
@@ -247,12 +245,7 @@ export function PublicNavbar() {
           <ThemeIconToggle />
           <Link
             to={TOP_LEVEL_AUTH_ACTIONS.login.to}
-            className={getButtonClassName({
-              variant: 'secondary',
-              size: 'md',
-              className:
-                'md:h-[36px] md:px-[14px] md:text-[13px] lg:h-[41px] lg:px-[16px] lg:text-[14px]',
-            })}
+            className="rounded-[6px] px-1.5 py-1.5 text-[14px] font-normal leading-[21px] text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {TOP_LEVEL_AUTH_ACTIONS.login.label}
           </Link>
@@ -287,7 +280,7 @@ export function PublicNavbar() {
             aria-controls={MOBILE_MENU_PANEL_ID}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-surface text-foreground-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[6px] text-foreground-secondary transition-colors duration-150 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {mobileOpen ? (
               <X className="size-4" aria-hidden="true" />
