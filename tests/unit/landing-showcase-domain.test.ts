@@ -85,6 +85,16 @@ describe('coding agent simulation', () => {
     const final = events.reduce(applySimulationEvent, initial)
     expect(final.tasks.every((task) => task.status === 'completed')).toBe(true)
     expect(simulationProgress(final)).toEqual({ completed: 11, total: 11 })
+    expect(final.status).toEqual({ label: 'All 11 implementation tasks verified', state: 'done' })
+    expect(
+      final.messages.some(
+        (message) =>
+          message.role === 'assistant' &&
+          message.text.includes(
+            'The amount field currently accepts a zero value, which violates AC-1.1.',
+          ),
+      ),
+    ).toBe(true)
   })
 
   it('recovers the expense form task through a failed verification without duplicating it', () => {
@@ -109,9 +119,7 @@ describe('coding agent simulation', () => {
     )
     expect(kinds.indexOf('task-failed')).toBeLessThan(kinds.indexOf('task-retry'))
     expect(kinds.indexOf('task-retry')).toBeLessThan(kinds.indexOf('task-completed'))
-    const formChanges = state.fileChanges.filter(
-      (change) => change.taskId === 'task-expense-form',
-    )
+    const formChanges = state.fileChanges.filter((change) => change.taskId === 'task-expense-form')
     expect(formChanges).toHaveLength(2)
     expect(formChanges.at(-1)?.status).toBe('modified')
 

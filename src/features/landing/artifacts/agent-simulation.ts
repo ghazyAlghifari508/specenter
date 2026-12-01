@@ -168,7 +168,9 @@ function statusFor(event: SimulationEvent, state: SimulationState): SimulationSt
     case 'task-retry':
       return { label: `Retrying ${task?.title ?? 'task'}`, detail: 'AC-1.1', state: 'working' }
     case 'task-completed':
-      return { label: `Completed ${task?.title ?? 'task'}`, state: 'working' }
+      return event.activity?.target === 'All 11 implementation tasks verified'
+        ? { label: 'All 11 implementation tasks verified', state: 'done' }
+        : { label: `Completed ${task?.title ?? 'task'}`, state: 'working' }
     case 'agent-message':
       return state.status
   }
@@ -458,6 +460,9 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
       },
     })
     if (task.taskId === 'task-expense-form') {
+      const failureText =
+        'Expense form verification failed. The amount field currently accepts a zero value, which violates AC-1.1.'
+      events.push(...chunkedMessage(events.length + 1, 'failure', failureText, 70))
       push({
         kind: 'task-failed',
         hold: 2200,
@@ -648,6 +653,7 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
       target: 'All 11 implementation tasks verified',
       status: 'success',
     },
+    text: 'All 11 implementation tasks verified.'
   })
 
   return events
