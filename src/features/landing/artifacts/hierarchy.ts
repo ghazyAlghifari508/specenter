@@ -68,19 +68,19 @@ const TASKS: Record<string, readonly ShowcaseTask[]> = {
   'feat-expenses': [
     {
       id: 'task-expense-model',
-      label: 'Define expense data model',
+      label: 'Define expense schema',
       subfeatureId: 'sub-expense-create',
     },
     { id: 'task-expense-api', label: 'Implement expense API', subfeatureId: 'sub-expense-create' },
     { id: 'task-expense-form', label: 'Build expense form', subfeatureId: 'sub-expense-create' },
     {
       id: 'task-expense-recurrence',
-      label: 'Implement recurrence rules',
+      label: 'Recurrence rules',
       subfeatureId: 'sub-expense-recurring',
     },
     {
       id: 'task-expense-categories',
-      label: 'Implement category assignment',
+      label: 'Category assignment',
       subfeatureId: 'sub-expense-categories',
     },
   ],
@@ -88,29 +88,29 @@ const TASKS: Record<string, readonly ShowcaseTask[]> = {
     { id: 'task-budget-model', label: 'Define budget schema', subfeatureId: 'sub-budget-monthly' },
     {
       id: 'task-budget-validation',
-      label: 'Implement budget validation',
+      label: 'Budget validation',
       subfeatureId: 'sub-budget-limits',
     },
     {
       id: 'task-budget-notifications',
-      label: 'Define notification behavior',
+      label: 'Notification behavior',
       subfeatureId: 'sub-budget-notifications',
     },
   ],
   'feat-reports': [
     {
       id: 'task-report-queries',
-      label: 'Implement aggregation queries',
+      label: 'Aggregation queries',
       subfeatureId: 'sub-report-summary',
     },
     {
       id: 'task-report-interface',
-      label: 'Build category report interface',
+      label: 'Category report UI',
       subfeatureId: 'sub-report-category',
     },
     {
       id: 'task-report-export',
-      label: 'Implement export handler',
+      label: 'Export handler',
       subfeatureId: 'sub-report-export',
     },
   ],

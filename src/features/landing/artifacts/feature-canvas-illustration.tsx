@@ -99,7 +99,12 @@ export function FeatureCanvasIllustration() {
   return (
     <ArtifactPreviewFrame surface="canvas">
       <div className={ARTIFACT_STAGE_HEIGHT}>
-        <ArtifactStage label={LABEL} world={FEATURE_CANVAS_WORLD} camera={cameraAt(CAMERA, scene)}>
+        <ArtifactStage
+          label={LABEL}
+          world={FEATURE_CANVAS_WORLD}
+          camera={cameraAt(CAMERA, scene)}
+          fadedOut={scene === SCENE.out}
+        >
           <svg
             width={FEATURE_CANVAS_WORLD.width}
             height={FEATURE_CANVAS_WORLD.height}

@@ -67,6 +67,7 @@ export function ArtifactStage({
   world,
   camera,
   cameraOrigin = '50% 0%',
+  fadedOut = false,
   className,
   children,
 }: {
@@ -74,6 +75,8 @@ export function ArtifactStage({
   world: CanvasWorld
   camera: ArtifactCamera
   cameraOrigin?: string
+  /** Fades the whole canvas for the clean reset between loops. */
+  fadedOut?: boolean
   className?: string
   children: ReactNode
 }) {
@@ -99,8 +102,18 @@ export function ArtifactStage({
           className="relative h-full w-full"
           style={{ transformOrigin: cameraOrigin }}
           initial={false}
-          animate={{ scale: camera.scale, x: camera.x, y: camera.y }}
-          transition={{ duration: 0.9, ease: EASE_IN_OUT }}
+          animate={{
+            scale: camera.scale,
+            x: camera.x,
+            y: camera.y,
+            opacity: fadedOut ? 0 : 1,
+          }}
+          transition={{
+            scale: { duration: 0.9, ease: EASE_IN_OUT },
+            x: { duration: 0.9, ease: EASE_IN_OUT },
+            y: { duration: 0.9, ease: EASE_IN_OUT },
+            opacity: { duration: fadedOut ? 0.3 : 0, ease: EASE_OUT },
+          }}
         >
           {children}
         </motion.div>
@@ -292,12 +305,12 @@ export function ContainerChrome({
   return (
     <div
       className={cn(
-        'relative flex h-full w-full flex-col rounded-[9px] border px-1.5 pt-1.5 pb-1.5 transition-[border-color,box-shadow,background-color] duration-200',
+        'relative flex h-full w-full flex-col rounded-[9px] border px-1 pt-1.5 pb-1.5 transition-[border-color,box-shadow,background-color] duration-200',
         selected
           ? 'border-accent bg-accent-soft/20 shadow-[0_0_0_2px_rgba(0,184,237,0.18)]'
           : tone === 'task'
-            ? 'border-border-strong bg-canvas-surface'
-            : 'border-canvas-node-border bg-canvas-surface/60',
+            ? 'border-border-strong bg-canvas-node shadow-[0_1px_2px_rgba(23,23,23,0.05)]'
+            : 'border-canvas-node-border bg-canvas-surface/70',
       )}
     >
       <CanvasHandle position="top" />
@@ -332,17 +345,17 @@ export function SubfeatureRowChrome({
   return (
     <div
       className={cn(
-        'flex h-full w-full items-center gap-1.5 rounded-[6px] border px-1.5 transition-[border-color,box-shadow,background-color] duration-200',
+        'flex h-full w-full items-center gap-1 rounded-[6px] border px-1 transition-[border-color,box-shadow,background-color] duration-200',
         selected
           ? 'border-accent bg-accent-soft/40 shadow-[0_0_0_2px_rgba(0,184,237,0.14)]'
           : 'border-border-subtle bg-canvas-node',
       )}
     >
-      <span className="min-w-0 flex-1 truncate text-[10.5px] leading-[13px] text-foreground">
+      <span className="min-w-0 flex-1 truncate text-[11px] leading-[13px] text-foreground">
         {label}
       </span>
       {code ? (
-        <span className="shrink-0 font-mono text-[8px] text-foreground-muted">{code}</span>
+        <span className="shrink-0 font-mono text-[8.5px] text-foreground-muted">{code}</span>
       ) : null}
     </div>
   )
@@ -360,14 +373,14 @@ export function TaskRowChrome({
   return (
     <div
       className={cn(
-        'flex h-full w-full items-center gap-1.5 rounded-[5px] border px-1.5 transition-[border-color,box-shadow,background-color] duration-200',
+        'flex h-full w-full items-center gap-1 rounded-[5px] border px-1 transition-[border-color,box-shadow,background-color] duration-200',
         selected
           ? 'border-accent bg-accent-soft/40 shadow-[0_0_0_2px_rgba(0,184,237,0.14)]'
           : 'border-border-subtle bg-canvas-node',
       )}
     >
-      <span className="shrink-0 font-mono text-[8px] text-foreground-muted">{code}</span>
-      <span className="min-w-0 flex-1 truncate text-[10px] leading-[12px] text-foreground">
+      <span className="shrink-0 font-mono text-[8.5px] text-foreground-muted">{code}</span>
+      <span className="min-w-0 flex-1 truncate text-[10.5px] leading-[12px] text-foreground">
         {label}
       </span>
     </div>

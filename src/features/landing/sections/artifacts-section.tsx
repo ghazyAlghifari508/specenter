@@ -5,42 +5,12 @@ import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation
 import { AcceptanceIllustration } from '@/features/landing/artifacts/acceptance-illustration'
 import { FeatureCanvasIllustration } from '@/features/landing/artifacts/feature-canvas-illustration'
 import { PrdIllustration } from '@/features/landing/artifacts/prd-illustration'
+import { TaskCanvasIllustration } from '@/features/landing/artifacts/task-canvas-illustration'
 import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
 import { useDocumentVisible } from '@/features/landing/lib/use-document-visible'
 import { useInView } from '@/features/landing/lib/use-in-view'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
-
-function TaskCanvasPreview() {
-  return (
-    <div className="rounded-[10px] border border-border-subtle bg-[var(--canvas-background)] p-4">
-      <div className="space-y-2">
-        {[
-          { id: 'T-01', label: 'Expense schema', state: 'done' },
-          { id: 'T-02', label: 'Recurring scheduler', state: 'active' },
-          { id: 'T-03', label: 'Budget rollups', state: 'blocked' },
-        ].map((task) => (
-          <div
-            key={task.id}
-            className={cn(
-              'flex items-center justify-between gap-2 rounded-[7px] border bg-surface px-2.5 py-1.5',
-              task.state === 'active' ? 'border-[var(--accent)]' : 'border-border',
-            )}
-          >
-            <span className="flex items-center gap-2 text-[11px] text-foreground">
-              <span className="font-mono text-[10px] text-foreground-muted">{task.id}</span>
-              {task.label}
-            </span>
-            <span className="font-mono text-[10px] text-foreground-muted">
-              {task.state === 'done' ? 'done' : task.state === 'active' ? 'doing' : 'blocked'}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-[10px] text-foreground-muted">T-03 depends on T-02</p>
-    </div>
-  )
-}
 
 const ARTIFACTS = [
   {
@@ -73,7 +43,7 @@ const ARTIFACTS = [
     eyebrow: '04',
     title: 'Task Canvas',
     copy: 'Break the plan into implementation tasks and dependencies.',
-    preview: TaskCanvasPreview,
+    preview: TaskCanvasIllustration,
   },
 ] as const
 

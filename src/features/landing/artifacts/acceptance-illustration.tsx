@@ -125,7 +125,12 @@ export function AcceptanceIllustration() {
   return (
     <ArtifactPreviewFrame surface="panel">
       <div className={ARTIFACT_STAGE_HEIGHT}>
-        <ArtifactStage label={LABEL} world={AC_WORLD} camera={cameraAt(CAMERA, scene)}>
+        <ArtifactStage
+          label={LABEL}
+          world={AC_WORLD}
+          camera={cameraAt(CAMERA, scene)}
+          fadedOut={scene === SCENE.out}
+        >
           <RevealBlock
             visible={shown}
             rise={6}

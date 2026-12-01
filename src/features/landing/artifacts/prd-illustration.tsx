@@ -100,7 +100,12 @@ export function PrdIllustration() {
   return (
     <ArtifactPreviewFrame surface="panel">
       <div className={ARTIFACT_STAGE_HEIGHT}>
-        <ArtifactStage label={LABEL} world={PRD_WORLD} camera={cameraAt(CAMERA, scene)}>
+        <ArtifactStage
+          label={LABEL}
+          world={PRD_WORLD}
+          camera={cameraAt(CAMERA, scene)}
+          fadedOut={scene === SCENE.out}
+        >
           <RevealBlock
             visible={documentShown}
             rise={6}
