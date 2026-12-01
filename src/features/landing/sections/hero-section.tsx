@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
-import { PlanningMotif } from '@/features/landing/components/planning-motif'
 import { RotatingHeadline } from '@/features/landing/components/rotating-headline'
 import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
 import { cn } from '@/lib/cn'
@@ -33,11 +32,6 @@ export function HeroSection() {
       aria-labelledby="landing-hero-heading"
       className="relative overflow-hidden bg-background pt-14 pb-10 sm:pt-16 sm:pb-12 md:pt-20 md:pb-14 lg:pt-[88px] lg:pb-14"
     >
-      <PlanningMotif className="top-[132px] left-[max(24px,calc(50%-660px))] hidden opacity-[0.55] xl:block" />
-      <PlanningMotif
-        orientation="left"
-        className="top-[168px] right-[max(24px,calc(50%-660px))] hidden opacity-[0.35] xl:block"
-      />
       <PublicContainer>
         <div className="mx-auto max-w-[820px] text-center">
           <RotatingHeadline
