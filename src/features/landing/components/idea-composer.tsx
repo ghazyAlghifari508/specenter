@@ -17,7 +17,7 @@ export interface IdeaComposerProps {
   maxLength?: number
   className?: string
   testId?: string
-  /** Example ideas typed into the empty, unfocused composer. */
+  /** Example ideas typed into the empty composer. */
   typingExamples?: readonly string[]
   /** Runs the one-time entrance animation. */
   entrance?: boolean
@@ -98,7 +98,7 @@ export function IdeaComposer({
   const trimmedValue = currentValue.trim()
   const canSubmit = trimmedValue.length > 0 && !isSubmitting
   const showTypingPlaceholder =
-    Boolean(typingExamples?.length) && trimmedValue.length === 0 && !isFocused
+    Boolean(typingExamples?.length) && currentValue.length === 0 && !prefersReducedMotion
 
   useEffect(() => {
     return () => {

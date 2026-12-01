@@ -263,6 +263,10 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
         button.textContent?.includes('background motion'),
       ),
     ).toBe(false)
+
+    const heroTextarea = hero.querySelector('textarea')!
+    expect(heroTextarea.placeholder).toBe('Describe the app you want to build...')
+    expect(hero.querySelector('[data-testid="composer-typing-placeholder"]')).toBeNull()
   })
 
   it('renders four CUI-style prompt suggestion cards and inserts the complete brief without submitting', async () => {
@@ -352,6 +356,59 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       composerFooter.click()
     })
     expect(document.activeElement).toBe(heroTextarea)
+  })
+
+  it('keeps the typing placeholder running across focus and blur until input exists', async () => {
+    vi.useFakeTimers()
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const heroForm = app.container.querySelector(
+      '[data-testid="hero-idea-composer"]',
+    ) as HTMLFormElement
+    const heroTextarea = heroForm.querySelector('textarea')!
+    const typingPlaceholder = () =>
+      app.container.querySelector('[data-testid="composer-typing-placeholder"]')
+
+    expect(typingPlaceholder()).not.toBeNull()
+    expect(heroTextarea.placeholder).toBe('')
+
+    await act(async () => {
+      vi.advanceTimersByTime(180)
+    })
+    const beforeFocus = typingPlaceholder()?.textContent ?? ''
+    expect(beforeFocus.length).toBeGreaterThan(0)
+
+    await act(async () => {
+      heroTextarea.focus()
+    })
+    expect(typingPlaceholder()).not.toBeNull()
+    expect(heroTextarea.placeholder).toBe('')
+    await act(async () => {
+      vi.advanceTimersByTime(135)
+    })
+    const afterFocus = typingPlaceholder()?.textContent ?? ''
+    expect(afterFocus.length).toBeGreaterThan(beforeFocus.length)
+
+    await act(async () => {
+      heroTextarea.blur()
+    })
+    expect(typingPlaceholder()).not.toBeNull()
+    await act(async () => {
+      vi.advanceTimersByTime(90)
+    })
+    expect((typingPlaceholder()?.textContent ?? '').length).toBeGreaterThan(afterFocus.length)
+
+    await act(async () => {
+      setReactTextareaValue(heroTextarea, 'Habit tracker')
+    })
+    expect(typingPlaceholder()).toBeNull()
+    expect(heroTextarea.placeholder).toBe('Describe the app you want to build...')
+
+    await act(async () => {
+      setReactTextareaValue(heroTextarea, '')
+    })
+    expect(typingPlaceholder()).not.toBeNull()
   })
 
   it('prevents empty composer submit, handles Shift+Enter and IME guard, populates suggestions without auto-submit, and stores draft across /register navigation', async () => {
