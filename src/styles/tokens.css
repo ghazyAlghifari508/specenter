@@ -12,31 +12,31 @@
 :root {
   color-scheme: light;
 
-  /* Surfaces & Backgrounds */
-  --background: #f1f0ee;
-  --sidebar-background: #f8f7f6;
+  /* Surfaces & Backgrounds (white-first light identity) */
+  --background: #ffffff;
+  --sidebar-background: #f8f9fb;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-subtle: #f7f6f5;
-  --surface-secondary: #e4e2df;
-  --surface-hover: #16161614;
-  --surface-hover-solid: #eceae7;
-  --surface-selected: #e6e4e1;
+  --surface-subtle: #f8f9fb;
+  --surface-secondary: #f3f4f6;
+  --surface-hover: #f1f3f5;
+  --surface-hover-solid: #f1f3f5;
+  --surface-selected: #eef1f4;
   --input-background: #ffffff;
 
   /* Foregrounds */
-  --foreground: #161616;
-  --foreground-secondary: #5c5c5c;
-  --foreground-muted: #8a8a8a;
+  --foreground: #171717;
+  --foreground-secondary: #52525b;
+  --foreground-muted: #71717a;
   --foreground-inverse: #ffffff;
   --foreground-inverse-secondary: #b9b9b9;
   --ink: #101010;
 
   /* Borders */
-  --border: #1616161f;
-  --border-subtle: #16161614;
-  --border-strong: #d8d6d3;
-  --border-input: #16161633;
+  --border: #e2e5e9;
+  --border-subtle: #eceef1;
+  --border-strong: #d3d7dd;
+  --border-input: #c9ced6;
   --border-inverse: #ffffff33;
 
   /* Primary Accent */
@@ -64,12 +64,12 @@
   --diff-remove-text: #c62828;
 
   /* Canvas Tokens */
-  --canvas-background: #f8f7f6;
-  --canvas-surface: #ecebe9;
-  --canvas-grid: #e6e4e1;
+  --canvas-background: #f8f9fb;
+  --canvas-surface: #f3f4f6;
+  --canvas-grid: #e6e8ec;
   --canvas-node-background: #ffffff;
-  --canvas-node-border: #1616161f;
-  --canvas-edge: #8a8a8a;
+  --canvas-node-border: #e2e5e9;
+  --canvas-edge: #8a8f98;
 
   /* Persistent Dark Media Stage Surfaces (Intentional Theme Exception) */
   --dark-surface: #1d1d1d;
@@ -94,8 +94,8 @@
   --container-narrow: 760px;
 
   /* Scoped Elevations (S:3 & S:52 Only — Not Default Card Shadows) */
-  --shadow-composer: 0 2px 4px rgba(16, 16, 16, 0.04), 0 12px 32px rgba(16, 16, 16, 0.06);
-  --shadow-video-stage: 0 24px 64px rgba(16, 16, 16, 0.18);
+  --shadow-composer: 0 1px 2px rgba(23, 23, 23, 0.04), 0 10px 30px rgba(23, 23, 23, 0.06);
+  --shadow-video-stage: 0 24px 64px rgba(23, 23, 23, 0.14);
 }
 
 .dark {
