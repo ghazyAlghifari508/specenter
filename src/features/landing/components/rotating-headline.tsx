@@ -117,7 +117,7 @@ export function RotatingHeadline({
           {headlines.map((headline, index) => (
             <span
               key={`sizing-${index}`}
-              className="invisible col-start-1 row-start-1 block pb-[0.08em] select-none"
+              className="invisible col-start-1 row-start-1 block py-[0.1em] select-none"
             >
               {headline}
             </span>
@@ -127,7 +127,7 @@ export function RotatingHeadline({
               <motion.span
                 key={activeIndex}
                 data-testid="rotating-headline-item"
-                className="absolute inset-0 block pb-[0.08em]"
+                className="absolute inset-0 block py-[0.1em]"
                 initial={HEADLINE_ENTER}
                 animate={HEADLINE_REST}
                 exit={HEADLINE_EXIT}
