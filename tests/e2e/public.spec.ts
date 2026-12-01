@@ -20,16 +20,13 @@ test.describe('Public website', () => {
     const consoleLog = collectConsole(page)
     await gotoApp(page, '/')
 
-    const product = page.getByRole('button', { name: /^Product/ })
-    await product.click()
-    const productMenu = page.locator('[role="dialog"]')
-    const featureCanvas = productMenu.getByRole('link', { name: /Feature Canvas/ })
-    await expect(featureCanvas).toBeVisible()
-    await expect(featureCanvas).toHaveAttribute('href', '/#feature-canvas')
-
-    await page.keyboard.press('Escape')
-    await expect(featureCanvas).toBeHidden()
-    await expect(product).toHaveAttribute('aria-expanded', 'false')
+    const banner = page.getByRole('banner')
+    await expect(banner).toHaveCSS('position', 'sticky')
+    await expect(banner.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
+      'href',
+      '/',
+    )
+    await expect(banner.getByRole('button', { name: /^Product/ })).toHaveCount(0)
 
     const resources = page.getByRole('button', { name: /^Resources/ })
     await resources.click()
@@ -76,10 +73,11 @@ test.describe('Public website', () => {
 
     await page.getByRole('button', { name: 'Open navigation menu' }).click()
     const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' })
-    await expect(mobileNav.getByRole('link', { name: 'Pricing' })).toBeVisible()
-    await mobileNav.getByRole('button', { name: /^Product/ }).click()
-    await expect(mobileNav.getByRole('link', { name: /Feature Canvas/ })).toBeVisible()
-    await page.keyboard.press('Escape')
+    await expect(mobileNav.getByRole('link', { name: 'Home' })).toBeVisible()
+    await expect(mobileNav.getByRole('button', { name: /^Product/ })).toHaveCount(0)
+    await mobileNav.getByRole('button', { name: /^Resources/ }).click()
+    await expect(mobileNav.getByRole('link', { name: /Help center/ })).toBeVisible()
+    await mobileNav.getByRole('link', { name: 'Home' }).click()
     await expect(mobileNav.getByRole('link', { name: 'Pricing' })).toBeHidden()
 
     expectCleanConsole(consoleLog)

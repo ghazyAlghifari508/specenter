@@ -1,15 +1,14 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, ChevronDown } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useState, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
 import {
   isFaqActive,
+  isHomeActive,
   isPricingActive,
   isResourceItemActive,
   isResourcesActive,
   LANDING_ANCHOR_IDS,
-  PRODUCT_DROPDOWN_ITEMS,
-  PRODUCT_FOOTER_LINK,
   RESOURCES_DROPDOWN_ITEMS,
   TOP_LEVEL_AUTH_ACTIONS,
 } from './public-navigation'
@@ -36,8 +35,7 @@ export function MobileNavigation({
   pathname,
   hash,
 }: MobileNavigationProps) {
-  const [expandedSection, setExpandedSection] = useState<'product' | 'resources' | null>(null)
-  const productPanelId = useId()
+  const [resourcesOpen, setResourcesOpen] = useState(false)
   const resourcesPanelId = useId()
 
   useEffect(() => {
@@ -79,69 +77,34 @@ export function MobileNavigation({
     return null
   }
 
-  const productOpen = expandedSection === 'product'
-  const resourcesOpen = expandedSection === 'resources'
+  const homeActive = isHomeActive(pathname, hash)
   const pricingActive = isPricingActive(pathname)
   const resourcesActive = isResourcesActive(pathname)
   const faqActive = isFaqActive(pathname, hash)
 
   const handleNavigate = () => {
-    setExpandedSection(null)
+    setResourcesOpen(false)
     onClose()
   }
 
   return (
-    <div id={MOBILE_MENU_PANEL_ID} className="border-b border-border bg-surface md:hidden">
+    <div
+      id={MOBILE_MENU_PANEL_ID}
+      className="max-h-[calc(100dvh-4rem)] overflow-y-auto bg-surface md:hidden"
+    >
       <nav aria-label="Mobile navigation" className="flex flex-col gap-1 p-5">
-        <div>
-          <button
-            type="button"
-            aria-expanded={productOpen}
-            aria-controls={productPanelId}
-            onClick={() => setExpandedSection((prev) => (prev === 'product' ? null : 'product'))}
-            className="flex w-full items-center justify-between rounded-[6px] py-3 text-[15px] leading-[21px] text-foreground transition-colors hover:text-foreground-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            <span>Product</span>
-            <ChevronDown
-              className={cn(
-                'size-4 text-foreground-secondary motion-safe:transition-transform duration-150',
-                productOpen && 'rotate-180',
-              )}
-              aria-hidden="true"
-            />
-          </button>
-
-          {productOpen ? (
-            <div id={productPanelId} className="flex flex-col gap-1 pb-2 pl-3">
-              {PRODUCT_DROPDOWN_ITEMS.map((item) => {
-                const Icon = item.icon
-                return (
-                  <Link
-                    key={item.id}
-                    to={item.to}
-                    hash={item.hash}
-                    onClick={handleNavigate}
-                    className="flex items-center gap-3 rounded-[8px] p-2.5 text-[14px] font-medium leading-[19px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-                  >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-border bg-surface-subtle text-foreground-secondary">
-                      <Icon className="size-[15px]" aria-hidden="true" />
-                    </span>
-                    <span>{item.label}</span>
-                  </Link>
-                )
-              })}
-              <Link
-                to={PRODUCT_FOOTER_LINK.to}
-                hash={PRODUCT_FOOTER_LINK.hash}
-                onClick={handleNavigate}
-                className="flex items-center justify-between rounded-[6px] px-2.5 py-2 text-[13px] font-medium leading-[18px] text-accent-text transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-              >
-                <span>{PRODUCT_FOOTER_LINK.label}</span>
-                <ArrowRight className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-              </Link>
-            </div>
-          ) : null}
-        </div>
+        <Link
+          to="/"
+          activeOptions={{ exact: true, includeHash: true }}
+          onClick={handleNavigate}
+          aria-current={homeActive ? 'page' : undefined}
+          className={cn(
+            'flex items-center rounded-[6px] py-3 text-[15px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+            homeActive ? 'text-accent-text' : 'text-foreground hover:text-foreground-secondary',
+          )}
+        >
+          Home
+        </Link>
 
         <Link
           to="/pricing"
@@ -160,9 +123,7 @@ export function MobileNavigation({
             type="button"
             aria-expanded={resourcesOpen}
             aria-controls={resourcesPanelId}
-            onClick={() =>
-              setExpandedSection((prev) => (prev === 'resources' ? null : 'resources'))
-            }
+            onClick={() => setResourcesOpen((prev) => !prev)}
             className={cn(
               'flex w-full items-center justify-between rounded-[6px] py-3 text-[15px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
               resourcesActive

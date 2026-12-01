@@ -14,11 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicLayout } from '@/components/layout/public/public-layout'
 import {
   FOOTER_COLUMNS,
-  PRODUCT_DROPDOWN_ITEMS,
-  PRODUCT_FOOTER_LINK,
   RESOURCES_DROPDOWN_ITEMS,
   TOP_LEVEL_AUTH_ACTIONS,
   isFaqActive,
+  isHomeActive,
   isPricingActive,
   isResourceItemActive,
   isResourcesActive,
@@ -180,8 +179,6 @@ describe('public shell navigation & layout', () => {
     const registeredPaths = new Set(Object.keys(appRouter.routesByPath))
 
     const allDestinations = [
-      ...PRODUCT_DROPDOWN_ITEMS.map((i) => i.to),
-      PRODUCT_FOOTER_LINK.to,
       ...RESOURCES_DROPDOWN_ITEMS.map((i) => i.to),
       TOP_LEVEL_AUTH_ACTIONS.login.to,
       TOP_LEVEL_AUTH_ACTIONS.getStarted.to,
@@ -192,6 +189,9 @@ describe('public shell navigation & layout', () => {
       expect(registeredPaths.has(dest)).toBe(true)
     }
 
+    expect(isHomeActive('/', '')).toBe(true)
+    expect(isHomeActive('/', '#faq')).toBe(false)
+    expect(isHomeActive('/pricing', '')).toBe(false)
     expect(isPricingActive('/')).toBe(false)
     expect(isPricingActive('/pricing')).toBe(true)
     expect(isResourcesActive('/help/getting-started')).toBe(true)
@@ -207,8 +207,31 @@ describe('public shell navigation & layout', () => {
   it('renders public navbar and dark footer with active-route matching and zero href="#"', async () => {
     const app = await renderPublicAppAt('/pricing')
 
+    const header = app.container.querySelector('header')!
+    expect(header.className).toContain('sticky')
+    expect(header.className).toContain('top-0')
+    expect(header.className).toContain('z-40')
+    expect(header.className).toContain('bg-background')
+    expect(header.className).not.toContain('border-b')
+
+    const main = app.container.querySelector('main#main-content')!
+    expect(main.className).toContain('scroll-mt-16')
+    expect(main.className).toContain('md:scroll-mt-[68px]')
+    expect(main.className).toContain('lg:scroll-mt-[72px]')
+
     const nav = app.container.querySelector('nav[aria-label="Main navigation"]')!
     expect(nav).toBeTruthy()
+
+    const homeLink = Array.from(nav.querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Home',
+    )!
+    expect(homeLink.getAttribute('href')).toBe('/')
+    expect(homeLink.getAttribute('aria-current')).toBeNull()
+    expect(
+      Array.from(nav.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Product'),
+      ),
+    ).toBe(false)
 
     const pricingLink = Array.from(nav.querySelectorAll('a')).find(
       (anchor) => anchor.textContent?.trim() === 'Pricing',
@@ -234,44 +257,45 @@ describe('public shell navigation & layout', () => {
     await app.unmount()
   })
 
-  it('opens desktop dropdowns, dismisses via trigger or Escape, and highlights /help/* under Resources', async () => {
+  it('keeps Resources dropdown functional and dismissible without a Product dropdown', async () => {
     const app = await renderPublicAppAt('/help/getting-started')
 
     const nav = app.container.querySelector('nav[aria-label="Main navigation"]')!
     const buttons = Array.from(nav.querySelectorAll('button'))
-    const productTrigger = buttons.find((btn) => btn.textContent?.includes('Product'))!
+    expect(buttons.some((button) => button.textContent?.includes('Product'))).toBe(false)
+
     const resourcesTrigger = buttons.find((btn) => btn.textContent?.includes('Resources'))!
-
     expect(resourcesTrigger.className).toContain('text-accent-text')
-
-    await act(async () => {
-      productTrigger.click()
-    })
-    await flush()
-    expect(productTrigger.getAttribute('aria-expanded')).toBe('true')
-    expect(document.body.textContent).toContain('Feature Canvas')
-    expect(document.body.textContent).toContain('How Specenter works')
-
-    await act(async () => {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    })
-    await flush()
-    expect(productTrigger.getAttribute('aria-expanded')).toBe('false')
+    expect(resourcesTrigger.getAttribute('aria-expanded')).toBe('false')
 
     await act(async () => {
       resourcesTrigger.click()
     })
     await flush()
+    expect(resourcesTrigger.getAttribute('aria-expanded')).toBe('true')
     const helpItem = Array.from(document.body.querySelectorAll('a')).find((anchor) =>
       anchor.textContent?.includes('Guides for using Specenter.'),
     )!
     expect(helpItem.getAttribute('aria-current')).toBe('page')
 
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await flush()
+    expect(resourcesTrigger.getAttribute('aria-expanded')).toBe('false')
+
     await app.unmount()
   })
 
-  it('handles mobile menu toggle, sub-section expansion, Escape focus restoration, and closes on navigation', async () => {
+  it('handles mobile Home, Resources, Escape focus restoration, and closes on navigation', async () => {
     const app = await renderPublicAppAt('/')
+
+    const desktopNav = app.container.querySelector('nav[aria-label="Main navigation"]')!
+    const desktopHome = Array.from(desktopNav.querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Home',
+    )!
+    expect(desktopHome.getAttribute('aria-current')).toBe('page')
+    expect(desktopHome.className).toContain('text-accent-text')
 
     const toggleBtn = app.container.querySelector<HTMLButtonElement>(
       'button[aria-label="Open navigation menu"]',
@@ -283,22 +307,51 @@ describe('public shell navigation & layout', () => {
     })
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('true')
 
-    const mobileNav = app.container.querySelector('nav[aria-label="Mobile navigation"]')!
-    const mobileProductBtn = Array.from(mobileNav.querySelectorAll('button')).find((btn) =>
-      btn.textContent?.includes('Product'),
-    )!
+    const mobilePanel = app.container.querySelector('#public-mobile-navigation-panel')!
+    expect(mobilePanel.className).toContain('max-h-[calc(100dvh-4rem)]')
+    expect(mobilePanel.className).toContain('overflow-y-auto')
+    expect(mobilePanel.className).not.toContain('border-b')
 
+    const mobileNav = app.container.querySelector('nav[aria-label="Mobile navigation"]')!
+    expect(
+      Array.from(mobileNav.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Product'),
+      ),
+    ).toBe(false)
+
+    const mobileHome = Array.from(mobileNav.querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Home',
+    )!
+    expect(mobileHome.getAttribute('href')).toBe('/')
+    expect(mobileHome.getAttribute('aria-current')).toBe('page')
+
+    const mobileResourcesBtn = Array.from(mobileNav.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Resources'),
+    )!
     await act(async () => {
-      mobileProductBtn.click()
+      mobileResourcesBtn.click()
     })
-    expect(mobileProductBtn.getAttribute('aria-expanded')).toBe('true')
-    expect(mobileNav.textContent).toContain('Feature Canvas')
+    expect(mobileResourcesBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(mobileNav.textContent).toContain('Help center')
 
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(toggleBtn)
+
+    await act(async () => {
+      toggleBtn.click()
+    })
+    const reopenedHomeLink = Array.from(
+      app.container.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Mobile navigation"] a'),
+    ).find((a) => a.textContent?.trim() === 'Home')!
+    await act(async () => {
+      reopenedHomeLink.click()
+    })
+    await flush()
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(app.router.state.location.pathname).toBe('/')
 
     await act(async () => {
       toggleBtn.click()
@@ -312,6 +365,25 @@ describe('public shell navigation & layout', () => {
     await flush()
     expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
     expect(app.router.state.location.pathname).toBe('/pricing')
+
+    await app.unmount()
+  })
+
+  it('does not show Home and FAQ as competing active items on the FAQ anchor', async () => {
+    const app = await renderPublicAppAt('/#faq')
+
+    const nav = app.container.querySelector('nav[aria-label="Main navigation"]')!
+    const homeLink = Array.from(nav.querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Home',
+    )!
+    const faqLink = Array.from(nav.querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'FAQ',
+    )!
+
+    expect(homeLink.getAttribute('aria-current')).toBeNull()
+    expect(homeLink.className).not.toContain('text-accent-text')
+    expect(faqLink.getAttribute('aria-current')).toBe('page')
+    expect(faqLink.className).toContain('text-accent-text')
 
     await app.unmount()
   })

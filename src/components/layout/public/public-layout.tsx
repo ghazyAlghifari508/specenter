@@ -20,7 +20,10 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         Skip to main content
       </a>
       <PublicNavbar />
-      <main id="main-content" className="flex-1">
+      <main
+        id="main-content"
+        className="scroll-mt-16 flex-1 md:scroll-mt-[68px] lg:scroll-mt-[72px]"
+      >
         {children}
       </main>
       <PublicFooter />

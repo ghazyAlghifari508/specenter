@@ -1,5 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router'
-import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react'
+import { ChevronDown, Menu, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { ThemeIconToggle } from '@/components/shared/theme-toggle'
@@ -9,17 +9,14 @@ import { cn } from '@/lib/cn'
 import { MOBILE_MENU_PANEL_ID, MobileNavigation } from './mobile-navigation'
 import {
   isFaqActive,
+  isHomeActive,
   isPricingActive,
   isResourceItemActive,
   isResourcesActive,
   LANDING_ANCHOR_IDS,
-  PRODUCT_DROPDOWN_ITEMS,
-  PRODUCT_FOOTER_LINK,
   RESOURCES_DROPDOWN_ITEMS,
   TOP_LEVEL_AUTH_ACTIONS,
 } from './public-navigation'
-
-type OpenDesktopMenu = 'product' | 'resources' | null
 
 const NAV_LINK_BASE =
   'inline-flex items-center gap-1 rounded-[6px] px-2.5 py-2 text-[14px] leading-[21px] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:px-3'
@@ -33,21 +30,22 @@ export function PublicNavbar() {
   const pathname = location.pathname
   const hash = location.hash
 
-  const [openMenu, setOpenMenu] = useState<OpenDesktopMenu>(null)
+  const [resourcesOpen, setResourcesOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const mobileTriggerRef = useRef<HTMLButtonElement>(null)
 
+  const homeActive = isHomeActive(pathname, hash)
   const pricingActive = isPricingActive(pathname)
   const resourcesActive = isResourcesActive(pathname)
   const faqActive = isFaqActive(pathname, hash)
 
   return (
-    <header className="w-full border-b border-border bg-background">
+    <header className="sticky top-0 z-40 w-full bg-background">
       <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-5 md:h-[68px] md:px-10 lg:h-[72px] lg:px-16">
         <Link
           to="/"
           onClick={() => {
-            setOpenMenu(null)
+            setResourcesOpen(false)
             setMobileOpen(false)
           }}
           className="inline-flex shrink-0 items-center gap-2 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:gap-2.5"
@@ -65,74 +63,17 @@ export function PublicNavbar() {
 
         {/* Desktop & Tablet Primary Navigation */}
         <nav aria-label="Main navigation" className="hidden items-center gap-0.5 md:flex">
-          <Popover
-            open={openMenu === 'product'}
-            onOpenChange={(nextOpen) => setOpenMenu(nextOpen ? 'product' : null)}
+          <Link
+            to="/"
+            activeOptions={{ exact: true, includeHash: true }}
+            aria-current={homeActive ? 'page' : undefined}
+            className={cn(
+              NAV_LINK_BASE,
+              homeActive ? 'text-accent-text' : 'text-foreground-secondary hover:text-foreground',
+            )}
           >
-            <PopoverTrigger
-              type="button"
-              aria-expanded={openMenu === 'product'}
-              className={cn(
-                NAV_LINK_BASE,
-                openMenu === 'product'
-                  ? 'text-foreground'
-                  : 'text-foreground-secondary hover:text-foreground',
-              )}
-            >
-              <span>Product</span>
-              <ChevronDown
-                className={cn(
-                  'size-3.5 text-foreground-muted motion-safe:transition-transform duration-150',
-                  openMenu === 'product' && 'rotate-180',
-                )}
-                aria-hidden="true"
-              />
-            </PopoverTrigger>
-            <PopoverContent
-              side="bottom"
-              align="start"
-              sideOffset={6}
-              className="w-[560px] max-w-[calc(100vw-2rem)] rounded-[12px] border border-border bg-surface-elevated p-3 shadow-[var(--shadow-composer)]"
-            >
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {PRODUCT_DROPDOWN_ITEMS.map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <Link
-                      key={item.id}
-                      to={item.to}
-                      hash={item.hash}
-                      onClick={() => setOpenMenu(null)}
-                      className="flex items-start gap-3 rounded-[8px] p-2.5 transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-                    >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-border bg-surface-subtle text-foreground-secondary">
-                        <Icon className="size-[15px]" aria-hidden="true" />
-                      </span>
-                      <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[14px] font-medium leading-[19px] text-foreground">
-                          {item.label}
-                        </span>
-                        <span className="text-[12px] leading-[17px] text-foreground-secondary">
-                          {item.description}
-                        </span>
-                      </span>
-                    </Link>
-                  )
-                })}
-              </div>
-              <div className="mt-2 border-t border-border pt-2.5">
-                <Link
-                  to={PRODUCT_FOOTER_LINK.to}
-                  hash={PRODUCT_FOOTER_LINK.hash}
-                  onClick={() => setOpenMenu(null)}
-                  className="flex items-center justify-between rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium leading-[18px] text-accent-text transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-                >
-                  <span>{PRODUCT_FOOTER_LINK.label}</span>
-                  <ArrowRight className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-                </Link>
-              </div>
-            </PopoverContent>
-          </Popover>
+            Home
+          </Link>
 
           <Link
             to="/pricing"
@@ -147,18 +88,15 @@ export function PublicNavbar() {
             Pricing
           </Link>
 
-          <Popover
-            open={openMenu === 'resources'}
-            onOpenChange={(nextOpen) => setOpenMenu(nextOpen ? 'resources' : null)}
-          >
+          <Popover open={resourcesOpen} onOpenChange={setResourcesOpen}>
             <PopoverTrigger
               type="button"
-              aria-expanded={openMenu === 'resources'}
+              aria-expanded={resourcesOpen}
               className={cn(
                 NAV_LINK_BASE,
                 resourcesActive
                   ? 'text-accent-text'
-                  : openMenu === 'resources'
+                  : resourcesOpen
                     ? 'text-foreground'
                     : 'text-foreground-secondary hover:text-foreground',
               )}
@@ -167,7 +105,7 @@ export function PublicNavbar() {
               <ChevronDown
                 className={cn(
                   'size-3.5 text-foreground-muted motion-safe:transition-transform duration-150',
-                  openMenu === 'resources' && 'rotate-180',
+                  resourcesOpen && 'rotate-180',
                 )}
                 aria-hidden="true"
               />
@@ -186,7 +124,7 @@ export function PublicNavbar() {
                     <Link
                       key={item.id}
                       to={item.to}
-                      onClick={() => setOpenMenu(null)}
+                      onClick={() => setResourcesOpen(false)}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
                         'flex items-start gap-3 rounded-[8px] p-2.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',

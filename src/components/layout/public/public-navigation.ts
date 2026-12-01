@@ -1,4 +1,4 @@
-import { BookOpen, Check, FileText, MessageSquare, Workflow, type LucideIcon } from 'lucide-react'
+import { BookOpen, MessageSquare, Workflow, type LucideIcon } from 'lucide-react'
 
 export type PublicInternalPath =
   | '/'
@@ -50,67 +50,6 @@ export const LANDING_ANCHOR_IDS = {
   howItWorks: 'how-it-works',
   faq: 'faq',
 } as const
-
-/**
- * Items verified in `01 · Global Navigation` -> `Desktop Navbar / Product Dropdown`
- * (`public:23248` Light, `public:28591` Dark) and Mobile `Product Expanded`.
- */
-export const PRODUCT_DROPDOWN_ITEMS: readonly DropdownNavItem[] = [
-  {
-    id: 'feature-canvas',
-    label: 'Feature Canvas',
-    description: 'Organize application modules and features.',
-    icon: Workflow,
-    to: '/',
-    hash: LANDING_ANCHOR_IDS.featureCanvas,
-  },
-  {
-    id: 'product-requirements',
-    label: 'Product requirements',
-    description: 'Define product scope and requirements.',
-    icon: FileText,
-    to: '/',
-    hash: LANDING_ANCHOR_IDS.productRequirements,
-  },
-  {
-    id: 'acceptance-criteria',
-    label: 'Acceptance criteria',
-    description: 'Specify expected application behavior.',
-    icon: Check,
-    to: '/',
-    hash: LANDING_ANCHOR_IDS.acceptanceCriteria,
-  },
-  {
-    id: 'task-canvas',
-    label: 'Task Canvas',
-    description: 'Plan tasks and implementation dependencies.',
-    icon: Workflow,
-    to: '/',
-    hash: LANDING_ANCHOR_IDS.taskCanvas,
-  },
-  {
-    id: 'ai-editing',
-    label: 'AI-assisted editing',
-    description: 'Revise and refine your specifications.',
-    icon: MessageSquare,
-    to: '/',
-    hash: LANDING_ANCHOR_IDS.aiEditing,
-  },
-  {
-    id: 'tech-stack',
-    label: 'Tech stack selection',
-    description: 'Choose technologies for your project.',
-    icon: BookOpen,
-    to: '/',
-    hash: LANDING_ANCHOR_IDS.techStack,
-  },
-] as const
-
-export const PRODUCT_FOOTER_LINK: FooterLinkItem = {
-  label: 'How Specenter works',
-  to: '/',
-  hash: LANDING_ANCHOR_IDS.howItWorks,
-}
 
 /**
  * Items verified in `01 · Global Navigation` -> `Desktop Navbar / Resources Dropdown`
@@ -225,6 +164,10 @@ export function isResourcesActive(pathname: string): boolean {
 
 export function isPricingActive(pathname: string): boolean {
   return normalizePathname(pathname) === '/pricing'
+}
+
+export function isHomeActive(pathname: string, hash: string): boolean {
+  return normalizePathname(pathname) === '/' && !isFaqActive(pathname, hash)
 }
 
 export function isFaqActive(pathname: string, hash: string): boolean {
