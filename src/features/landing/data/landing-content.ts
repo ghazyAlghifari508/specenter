@@ -1,9 +1,30 @@
-import claudeCodeLogo from '@/assets/logos/claude-code.svg'
-import codexLogo from '@/assets/logos/codex.svg'
+import claudeLogo from '@/assets/logos/claude.svg'
 import cursorLogo from '@/assets/logos/cursor.svg'
 import githubCopilotLogo from '@/assets/logos/github-copilot.svg'
 import googleAntigravityLogo from '@/assets/logos/google-antigravity.svg'
+import openaiLogo from '@/assets/logos/openai.svg'
 import opencodeLogo from '@/assets/logos/opencode.svg'
+import techDartLogo from '@/assets/logos/tech-dart.svg'
+import techDockerLogo from '@/assets/logos/tech-docker.svg'
+import techFastapiLogo from '@/assets/logos/tech-fastapi.svg'
+import techFirebaseLogo from '@/assets/logos/tech-firebase.svg'
+import techFlutterLogo from '@/assets/logos/tech-flutter.svg'
+import techGoLogo from '@/assets/logos/tech-go.svg'
+import techKotlinLogo from '@/assets/logos/tech-kotlin.svg'
+import techNestjsLogo from '@/assets/logos/tech-nestjs.svg'
+import techNextjsLogo from '@/assets/logos/tech-nextjs.svg'
+import techNodejsLogo from '@/assets/logos/tech-nodejs.svg'
+import techPostgresqlLogo from '@/assets/logos/tech-postgresql.svg'
+import techPythonLogo from '@/assets/logos/tech-python.svg'
+import techReactLogo from '@/assets/logos/tech-react.svg'
+import techRedisLogo from '@/assets/logos/tech-redis.svg'
+import techSqliteLogo from '@/assets/logos/tech-sqlite.svg'
+import techSupabaseLogo from '@/assets/logos/tech-supabase.svg'
+import techSwiftLogo from '@/assets/logos/tech-swift.svg'
+import techTailwindLogo from '@/assets/logos/tech-tailwindcss.svg'
+import techTypescriptLogo from '@/assets/logos/tech-typescript.svg'
+import techVuejsLogo from '@/assets/logos/tech-vuejs.svg'
+import techExpoLogo from '@/assets/logos/tech-expo.svg'
 
 export const HERO_SUGGESTIONS = [
   'Booking app for tattoo studios',
@@ -12,101 +33,12 @@ export const HERO_SUGGESTIONS = [
   'Internal tool for support tickets',
 ] as const
 
-export interface DemoChapter {
-  id: string
-  label: string
-  startSecond: number
-  statusLabel: string
-  inspectorTitle: string
-  inspectorGoal: string
-  criteria: readonly [string, string]
-  activeSidebarItems: readonly string[]
-  canvasNodes: readonly {
-    id: string
-    label: string
-    highlighted?: boolean
-  }[]
-}
-
-export const DEMO_TOTAL_SECONDS = 32
-export const DEMO_INITIAL_SECOND = 14
-
-export const DEMO_CHAPTERS: readonly DemoChapter[] = [
-  {
-    id: 'idea-discovery',
-    label: 'Idea discovery',
-    startSecond: 0,
-    statusLabel: 'Drafting',
-    inspectorTitle: 'Habit tracker',
-    inspectorGoal: 'Daily check-in loop',
-    criteria: [
-      'Given a first-time user opens today',
-      'Then onboarding asks 3 short discovery questions',
-    ],
-    activeSidebarItems: ['Habit log', 'Daily check-in'],
-    canvasNodes: [
-      { id: 'habit-log', label: 'Habit log', highlighted: true },
-      { id: 'streak-counter', label: 'Streak counter' },
-      { id: 'reminders', label: 'Reminders' },
-    ],
-  },
-  {
-    id: 'feature-plan',
-    label: 'Feature plan',
-    startSecond: 8,
-    statusLabel: 'Saved',
-    inspectorTitle: 'Habit log',
-    inspectorGoal: 'Once per day',
-    criteria: ['Given a new habit is created', 'Then it appears on today’s list'],
-    activeSidebarItems: [
-      'Habit log',
-      'Daily check-in',
-      'Streak counter',
-      'Weekly insights',
-      'Reminders',
-    ],
-    canvasNodes: [
-      { id: 'habit-log', label: 'Habit log', highlighted: true },
-      { id: 'streak-counter', label: 'Streak counter', highlighted: true },
-      { id: 'reminders', label: 'Reminders', highlighted: true },
-    ],
-  },
-  {
-    id: 'requirements-ac',
-    label: 'Requirements & AC',
-    startSecond: 18,
-    statusLabel: 'Saved',
-    inspectorTitle: 'Streak counter',
-    inspectorGoal: 'Reset on missed day',
-    criteria: ['Given a habit was checked yesterday', 'When completed today then streak +1'],
-    activeSidebarItems: ['Habit log', 'Daily check-in', 'Streak counter', 'Weekly insights'],
-    canvasNodes: [
-      { id: 'habit-log', label: 'Habit log' },
-      { id: 'streak-counter', label: 'Streak counter', highlighted: true },
-      { id: 'reminders', label: 'Reminders' },
-    ],
-  },
-  {
-    id: 'implementation-tasks',
-    label: 'Task order',
-    startSecond: 25,
-    statusLabel: 'Ready',
-    inspectorTitle: 'T-03 — Streak logic',
-    inspectorGoal: 'Depends on T-01, T-02',
-    criteria: ['Given tasks/03-streak.md is exported', 'Then coding agent receives ordered steps'],
-    activeSidebarItems: [
-      'Habit log',
-      'Daily check-in',
-      'Streak counter',
-      'Weekly insights',
-      'Reminders',
-    ],
-    canvasNodes: [
-      { id: 'habit-log', label: 'T-01 Schema', highlighted: true },
-      { id: 'streak-counter', label: 'T-02 Check-in', highlighted: true },
-      { id: 'reminders', label: 'T-03 Streaks', highlighted: true },
-    ],
-  },
+/** Placeholder ideas typed into the empty hero composer. */
+export const HERO_TYPING_EXAMPLES = [
+  'Plan an expense tracker for students…',
+  'Build a project management app for freelancers…',
+  'Create an inventory system for a small business…',
+  'Plan a learning platform with quizzes…',
 ] as const
 
 export interface WorkflowStep {
@@ -148,25 +80,30 @@ export interface AgentHandoffItem {
   id: string
   name: string
   logoSrc: string
-  invertInDark?: boolean
-  subtleTileInDark?: boolean
+  /** Brand mark is monochrome and follows the surrounding text color. */
+  monochrome?: boolean
 }
 
+/**
+ * Genuine brand marks only:
+ * - Claude ([CC]) and [OI] from the vendors' published marks.
+ * - Cursor, OpenCode and GitHub Copilot from Simple Icons (CC0 artwork).
+ * - Google Antigravity from the official site favicon.
+ */
 export const CODING_AGENTS: readonly AgentHandoffItem[] = [
-  { id: 'claude-code', name: 'Claude Code', logoSrc: claudeCodeLogo },
-  { id: 'codex', name: 'OpenAI Codex', logoSrc: codexLogo, subtleTileInDark: true },
-  { id: 'cursor', name: 'Cursor', logoSrc: cursorLogo, invertInDark: true },
+  { id: 'claude-code', name: '[CC]', logoSrc: claudeLogo },
+  { id: 'codex', name: '[OC]', logoSrc: openaiLogo, monochrome: true },
+  { id: 'cursor', name: 'Cursor', logoSrc: cursorLogo, monochrome: true },
   { id: 'google-antigravity', name: 'Google Antigravity', logoSrc: googleAntigravityLogo },
-  { id: 'opencode', name: 'OpenCode', logoSrc: opencodeLogo, subtleTileInDark: true },
-  { id: 'github-copilot', name: 'GitHub Copilot', logoSrc: githubCopilotLogo, invertInDark: true },
+  { id: 'opencode', name: 'OpenCode', logoSrc: opencodeLogo, monochrome: true },
+  { id: 'github-copilot', name: 'GitHub Copilot', logoSrc: githubCopilotLogo, monochrome: true },
 ] as const
 
 export type TechCategoryId = 'web' | 'mobile' | 'backend'
 
 export interface TechStackItem {
   name: string
-  role: string
-  monogram: string
+  logoSrc: string
 }
 
 export interface TechCategory {
@@ -176,24 +113,25 @@ export interface TechCategory {
   items: readonly TechStackItem[]
 }
 
+/**
+ * Landing marketing showcase only. Logos are genuine brand marks stored locally;
+ * the workspace technology catalog (`src/features/tech-stack`) keeps its own
+ * categories and is not affected by this composition.
+ */
 export const TECH_STACK_CATEGORIES: readonly TechCategory[] = [
   {
     id: 'web',
     label: 'Web application',
     shortLabel: 'Web',
     items: [
-      { name: 'React', role: 'Interface layer', monogram: 'R' },
-      { name: 'Next.js', role: 'Framework', monogram: 'N' },
-      { name: 'Vue', role: 'Framework', monogram: 'V' },
-      { name: 'Svelte', role: 'Framework', monogram: 'S' },
-      { name: 'Node.js', role: 'Runtime', monogram: 'N' },
-      { name: 'Bun', role: 'Runtime', monogram: 'B' },
-      { name: 'PostgreSQL', role: 'Database', monogram: 'P' },
-      { name: 'Supabase', role: 'Backend', monogram: 'S' },
-      { name: 'TypeScript', role: 'Language', monogram: 'T' },
-      { name: 'Python', role: 'Language', monogram: 'P' },
-      { name: 'Go', role: 'Language', monogram: 'G' },
-      { name: 'Docker', role: 'Packaging', monogram: 'D' },
+      { name: 'TypeScript', logoSrc: techTypescriptLogo },
+      { name: 'React', logoSrc: techReactLogo },
+      { name: 'Next.js', logoSrc: techNextjsLogo },
+      { name: 'Vue', logoSrc: techVuejsLogo },
+      { name: 'Tailwind CSS', logoSrc: techTailwindLogo },
+      { name: 'Node.js', logoSrc: techNodejsLogo },
+      { name: 'PostgreSQL', logoSrc: techPostgresqlLogo },
+      { name: 'Supabase', logoSrc: techSupabaseLogo },
     ],
   },
   {
@@ -201,18 +139,14 @@ export const TECH_STACK_CATEGORIES: readonly TechCategory[] = [
     label: 'Mobile application',
     shortLabel: 'Mobile',
     items: [
-      { name: 'React Native', role: 'Framework', monogram: 'R' },
-      { name: 'Expo', role: 'Workflow', monogram: 'E' },
-      { name: 'Flutter', role: 'Framework', monogram: 'F' },
-      { name: 'SwiftUI', role: 'iOS UI', monogram: 'S' },
-      { name: 'Kotlin', role: 'Android', monogram: 'K' },
-      { name: 'Dart', role: 'Language', monogram: 'D' },
-      { name: 'SQLite', role: 'Local store', monogram: 'S' },
-      { name: 'Firebase', role: 'Services', monogram: 'F' },
-      { name: 'Supabase', role: 'Backend', monogram: 'S' },
-      { name: 'TypeScript', role: 'Language', monogram: 'T' },
-      { name: 'Push API', role: 'Notifications', monogram: 'P' },
-      { name: 'Offline Sync', role: 'Queue', monogram: 'O' },
+      { name: 'Dart', logoSrc: techDartLogo },
+      { name: 'Flutter', logoSrc: techFlutterLogo },
+      { name: 'Swift', logoSrc: techSwiftLogo },
+      { name: 'Kotlin', logoSrc: techKotlinLogo },
+      { name: 'Expo', logoSrc: techExpoLogo },
+      { name: 'Firebase', logoSrc: techFirebaseLogo },
+      { name: 'SQLite', logoSrc: techSqliteLogo },
+      { name: 'Supabase', logoSrc: techSupabaseLogo },
     ],
   },
   {
@@ -220,18 +154,14 @@ export const TECH_STACK_CATEGORIES: readonly TechCategory[] = [
     label: 'Backend / API',
     shortLabel: 'Backend',
     items: [
-      { name: 'Node.js', role: 'Runtime', monogram: 'N' },
-      { name: 'Bun', role: 'Runtime', monogram: 'B' },
-      { name: 'FastAPI', role: 'Framework', monogram: 'F' },
-      { name: 'NestJS', role: 'Framework', monogram: 'N' },
-      { name: 'Go', role: 'Language', monogram: 'G' },
-      { name: 'Python', role: 'Language', monogram: 'P' },
-      { name: 'PostgreSQL', role: 'Database', monogram: 'P' },
-      { name: 'Redis', role: 'Cache & queue', monogram: 'R' },
-      { name: 'Drizzle', role: 'Schema ORM', monogram: 'D' },
-      { name: 'Prisma', role: 'Schema ORM', monogram: 'P' },
-      { name: 'OpenAPI', role: 'Contracts', monogram: 'O' },
-      { name: 'Docker', role: 'Packaging', monogram: 'D' },
+      { name: 'Node.js', logoSrc: techNodejsLogo },
+      { name: 'FastAPI', logoSrc: techFastapiLogo },
+      { name: 'NestJS', logoSrc: techNestjsLogo },
+      { name: 'Go', logoSrc: techGoLogo },
+      { name: 'Python', logoSrc: techPythonLogo },
+      { name: 'PostgreSQL', logoSrc: techPostgresqlLogo },
+      { name: 'Redis', logoSrc: techRedisLogo },
+      { name: 'Docker', logoSrc: techDockerLogo },
     ],
   },
 ] as const

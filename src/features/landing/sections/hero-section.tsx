@@ -1,11 +1,19 @@
 import { useRef, useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
-import { HERO_SUGGESTIONS } from '@/features/landing/data/landing-content'
+import { PlanningMotif } from '@/features/landing/components/planning-motif'
+import { RotatingHeadline } from '@/features/landing/components/rotating-headline'
+import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
 import { cn } from '@/lib/cn'
 
+const HERO_HEADLINES = [
+  'Plan your app before you write a line of code.',
+  'Turn your idea into a plan your coding agent can follow.',
+  'Define what to build before implementation begins.',
+] as const
+
 /**
- * Hero band (`#F1F0EE` Light / `#141414` Dark): value proposition, prompt composer, and clickable sample suggestions.
+ * Hero band: value proposition, rotating headline, idea composer, and sample ideas.
  */
 export function HeroSection() {
   const [idea, setIdea] = useState('')
@@ -19,25 +27,24 @@ export function HeroSection() {
   return (
     <section
       aria-labelledby="landing-hero-heading"
-      className="bg-background pt-12 pb-10 sm:pt-14 sm:pb-12 md:pt-16 md:pb-14 lg:pt-[72px] lg:pb-14"
+      className="relative overflow-hidden bg-background pt-14 pb-10 sm:pt-16 sm:pb-12 md:pt-20 md:pb-14 lg:pt-[88px] lg:pb-14"
     >
+      <PlanningMotif className="top-[132px] left-[max(24px,calc(50%-660px))] hidden opacity-[0.55] xl:block" />
+      <PlanningMotif
+        orientation="left"
+        className="top-[168px] right-[max(24px,calc(50%-660px))] hidden opacity-[0.35] xl:block"
+      />
       <PublicContainer>
         <div className="mx-auto max-w-[820px] text-center">
-          <p className="inline-flex items-center rounded-full border border-border bg-surface px-3.5 py-1 text-[13px] font-medium leading-[18px] text-foreground-secondary">
-            <span className="sm:hidden">Planning workspace</span>
-            <span className="hidden sm:inline">Planning workspace for AI-assisted builds</span>
-          </p>
-
-          <h1
+          <RotatingHeadline
             id="landing-hero-heading"
-            className="mx-auto mt-6 text-[34px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[42px] md:leading-[1.18] md:tracking-[-0.025em] lg:text-[56px] lg:leading-[1.18] lg:tracking-[-0.03em]"
-          >
-            Plan your app before you write a line of code.
-          </h1>
+            headlines={HERO_HEADLINES}
+            className="text-[34px] leading-[1.2] tracking-[-0.02em] text-foreground md:text-[42px] md:leading-[1.18] md:tracking-[-0.025em] lg:text-[56px] lg:leading-[1.18] lg:tracking-[-0.03em]"
+          />
 
           <p className="mx-auto mt-5 max-w-[650px] text-[16px] leading-[1.55] text-foreground-secondary md:text-[18px] lg:text-[19px]">
-            Specenter turns a rough idea into a structured feature breakdown, a PRD, acceptance
-            criteria, and ordered implementation tasks you can hand to your coding agent.
+            Turn an idea into a feature map, product requirements, acceptance criteria, and
+            implementation tasks for your coding agent.
           </p>
 
           <div className="mt-8 md:mt-10">
@@ -46,6 +53,9 @@ export function HeroSection() {
               onValueChange={setIdea}
               textareaRef={textareaRef}
               testId="hero-idea-composer"
+              typingExamples={HERO_TYPING_EXAMPLES}
+              entrance
+              perimeter
             />
           </div>
 
@@ -65,7 +75,7 @@ export function HeroSection() {
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                     isSelected
                       ? 'border-[var(--accent)] bg-accent-subtle text-accent-text'
-                      : 'border-border bg-surface text-foreground-secondary hover:bg-[var(--surface-hover-solid)] hover:text-foreground',
+                      : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:text-foreground',
                   )}
                 >
                   {suggestion}
