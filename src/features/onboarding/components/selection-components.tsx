@@ -1,6 +1,6 @@
 import { BookOpen, Check, FileText, Layers, MessageSquare, Sparkles, Workflow } from 'lucide-react'
-import claudeCodeLogoUrl from '@/assets/logos/claude-code.svg'
-import codexLogoUrl from '@/assets/logos/codex.svg'
+import claudeLogoUrl from '@/assets/logos/claude.svg'
+import openaiLogoUrl from '@/assets/logos/openai.svg'
 import googleAntigravityLogoUrl from '@/assets/logos/google-antigravity.svg'
 import opencodeLogoUrl from '@/assets/logos/opencode.svg'
 import type {
@@ -303,8 +303,8 @@ function CodingToolLogo({ tool }: { tool: Exclude<CodingTool, 'other' | 'none-ye
     return <GithubCopilotLogo />
   }
   const srcMap = {
-    'claude-code': claudeCodeLogoUrl,
-    codex: codexLogoUrl,
+    'claude-code': claudeLogoUrl,
+    codex: openaiLogoUrl,
     'google-antigravity': googleAntigravityLogoUrl,
     opencode: opencodeLogoUrl,
   } as const
