@@ -35,7 +35,7 @@ export function LegalNavigation({ activeDocumentId }: LegalNavigationProps) {
                     'block rounded-[6px] px-3 py-2 text-[14px] leading-[20px] transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                     isActive
-                      ? 'bg-[#DFF5FD] font-medium text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                      ? 'bg-accent-subtle font-medium text-accent-foreground bg-accent-subtle dark:text-accent-text'
                       : 'text-foreground-secondary hover:bg-[#161616]/[0.05] hover:text-foreground dark:hover:bg-[#161616]',
                   )}
                 >
@@ -144,7 +144,7 @@ export function MobileLegalNavigation({ activeDocument }: MobileLegalNavigationP
                       'block rounded-[6px] px-2.5 py-2 text-[14px] leading-[20px] transition-colors',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                       isActive
-                        ? 'bg-[#DFF5FD] font-medium text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                        ? 'bg-accent-subtle font-medium text-accent-foreground bg-accent-subtle dark:text-accent-text'
                         : 'text-foreground hover:bg-[#F7F6F5] dark:hover:bg-[#1C1C1C]',
                     )}
                   >

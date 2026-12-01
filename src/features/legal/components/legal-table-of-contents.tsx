@@ -142,7 +142,7 @@ export function LegalDesktopTableOfContents({
                   'block border-l-2 py-[5px] pl-3 text-[13px] leading-[18px] transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                   isActive
-                    ? 'border-[var(--accent)] font-medium text-[#088BB2] dark:text-[#67D8F7]'
+                    ? 'border-[var(--accent)] font-medium text-accent-text'
                     : 'border-transparent text-foreground-secondary hover:border-foreground/30 hover:text-foreground',
                 )}
               >
@@ -220,7 +220,7 @@ export function LegalInlineTableOfContents({
                         'block border-l-2 py-[5px] pl-3 text-[13px] leading-[18px] transition-colors',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                         isActive
-                          ? 'border-[var(--accent)] font-medium text-[#088BB2] dark:text-[#67D8F7]'
+                          ? 'border-[var(--accent)] font-medium text-accent-text'
                           : 'border-transparent text-foreground-secondary hover:text-foreground',
                       )}
                     >

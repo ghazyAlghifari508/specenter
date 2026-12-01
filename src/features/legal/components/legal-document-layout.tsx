@@ -156,7 +156,7 @@ function LegalDocumentView({ document }: LegalDocumentLayoutProps) {
                   <Link
                     to="/contact"
                     search={document.contactTopic ? { topic: document.contactTopic } : undefined}
-                    className="inline-flex items-center gap-1.5 rounded-[4px] py-0.5 text-[14px] font-medium leading-[20px] text-[#088BB2] transition-colors hover:text-[#062B36] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7] dark:hover:text-[#67D8F7]"
+                    className="inline-flex items-center gap-1.5 rounded-[4px] py-0.5 text-[14px] font-medium leading-[20px] text-accent-text transition-colors hover:text-accent-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text dark:hover:text-accent-text"
                   >
                     <span>Contact support</span>
                     <ArrowUpRight className="size-4" aria-hidden="true" />

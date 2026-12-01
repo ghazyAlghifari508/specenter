@@ -120,7 +120,7 @@ export function ChangelogPage({
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                     isSelected
                       ? 'border-border-strong bg-surface font-medium text-foreground'
-                      : 'border-border bg-transparent text-foreground-secondary hover:bg-[#F5F4F2] hover:text-foreground dark:hover:bg-[#202020]',
+                      : 'border-border bg-transparent text-foreground-secondary hover:bg-surface-subtle hover:text-foreground hover:bg-surface-subtle',
                   )}
                 >
                   {filter.label}
@@ -186,7 +186,7 @@ export function ChangelogPage({
                         className={cn(
                           'inline-flex rounded-[4px] border px-2.5 py-0.5 text-[12px] font-medium leading-[18px]',
                           isFeature
-                            ? 'border-[var(--accent)] bg-[#DFF5FD] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                            ? 'border-[var(--accent)] bg-accent-subtle text-accent-foreground bg-accent-subtle dark:text-accent-text'
                             : 'border-border bg-surface text-foreground-secondary',
                         )}
                       >
@@ -218,7 +218,7 @@ export function ChangelogPage({
                           <Link
                             to="/help/$slug"
                             params={{ slug: entry.guideSlug }}
-                            className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#088BB2] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7]"
+                            className="inline-flex items-center gap-1.5 text-[14px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text"
                           >
                             <span>Read the guide</span>
                             <ArrowUpRight className="size-4" aria-hidden="true" />

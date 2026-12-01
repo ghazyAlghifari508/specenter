@@ -18,15 +18,15 @@ export function PricingClosingSection({ billingPeriod }: PricingClosingSectionPr
       className="border-t border-border-subtle bg-surface-subtle py-12 md:py-14"
     >
       <PublicContainer>
-        <div className="flex flex-col gap-5 rounded-[12px] border border-border bg-[#DFF5FD] px-6 py-7 dark:bg-[#0D2C36] sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-8">
+        <div className="flex flex-col gap-5 rounded-[12px] border border-border bg-accent-subtle px-6 py-7 bg-accent-subtle sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-8">
           <div>
             <h2
               id="pricing-closing-heading"
-              className="text-[22px] font-normal leading-[1.3] tracking-[-0.02em] text-[#062B36] dark:text-[#67D8F7] md:text-[24px]"
+              className="text-[22px] font-normal leading-[1.3] tracking-[-0.02em] text-accent-text md:text-[24px]"
             >
               Try Specenter for free
             </h2>
-            <p className="mt-1.5 text-[15px] leading-[1.5] text-[#062B36] dark:text-[#67D8F7]">
+            <p className="mt-1.5 text-[15px] leading-[1.5] text-accent-text">
               Start planning your first software project.
             </p>
           </div>

@@ -20,7 +20,7 @@ export function PublicNotFound() {
           <MissingDocumentIllustration />
 
           <div className="mt-8 flex flex-col items-center">
-            <span className="inline-flex h-6 items-center rounded-full bg-[#DFF5FD] px-2.5 font-mono text-[12px] font-medium leading-[16px] text-[#088BB2] dark:bg-[#0D2C36] dark:text-[#67D8F7]">
+            <span className="inline-flex h-6 items-center rounded-full bg-accent-subtle px-2.5 font-mono text-[12px] font-medium leading-[16px] text-accent-text bg-accent-subtle dark:text-accent-text">
               ERROR 404
             </span>
 

@@ -23,7 +23,7 @@ function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: bo
           className={cn(
             'size-4 shrink-0',
             highlightedColumn
-              ? 'text-accent-text dark:text-[#67D8F7]'
+              ? 'text-accent-text dark:text-accent-text'
               : 'text-foreground-secondary',
           )}
           aria-hidden="true"
@@ -38,7 +38,7 @@ function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: bo
       <span
         aria-label="Not decided yet"
         className={cn(
-          highlightedColumn ? 'text-[#062B36] dark:text-[#67D8F7]' : 'text-foreground-secondary',
+          highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary',
         )}
       >
         {cell.text}
@@ -49,7 +49,7 @@ function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: bo
   return (
     <span
       className={cn(
-        highlightedColumn ? 'text-[#062B36] dark:text-[#67D8F7]' : 'text-foreground-secondary',
+        highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary',
       )}
     >
       {cell.text}
@@ -61,7 +61,7 @@ function renderMobileCellContent(cell: ComparisonCell) {
   if (cell.kind === 'included') {
     return (
       <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground">
-        <Check className="size-3.5 text-accent-text dark:text-[#67D8F7]" aria-hidden="true" />
+        <Check className="size-3.5 text-accent-text dark:text-accent-text" aria-hidden="true" />
         <span>Included</span>
       </span>
     )
@@ -161,7 +161,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       className={cn(
                         'border-l border-border p-4 align-top font-normal lg:p-5',
                         isHighlighted
-                          ? 'bg-[#DFF5FD] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#F0F0ED]'
+                          ? 'bg-accent-subtle text-accent-foreground bg-accent-subtle dark:text-[#F0F0ED]'
                           : 'bg-surface text-foreground',
                       )}
                     >
@@ -175,7 +175,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                             className={cn(
                               'text-[12px]',
                               isHighlighted
-                                ? 'text-[#062B36] dark:text-[#67D8F7]'
+                                ? 'text-accent-text'
                                 : 'text-foreground-secondary',
                             )}
                           >
@@ -211,7 +211,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
               const isOpen = Boolean(openGroups[group.id])
               return (
                 <tbody key={group.id} className="divide-y divide-border border-t border-border">
-                  <tr className="bg-surface-subtle dark:bg-[#202020]">
+                  <tr className="bg-surface-subtle">
                     <th colSpan={4} scope="colgroup" className="p-0 font-normal">
                       <button
                         type="button"
@@ -245,7 +245,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                                 key={`${row.id}-${planId}`}
                                 className={cn(
                                   'border-l border-border px-5 py-3.5 text-[14px]',
-                                  isPro ? 'bg-[#DFF5FD] dark:bg-[#0D2C36]' : '',
+                                  isPro ? 'bg-accent-subtle' : '',
                                 )}
                               >
                                 {renderComparisonCellContent(row.values[planId], isPro)}
@@ -281,7 +281,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                   className={cn(
                     'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] border px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                     isSelected
-                      ? 'border-accent bg-[#DFF5FD] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#F0F0ED]'
+                      ? 'border-accent bg-accent-subtle text-accent-foreground bg-accent-subtle dark:text-[#F0F0ED]'
                       : 'border-border bg-surface text-foreground',
                   )}
                 >
@@ -291,7 +291,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       className={cn(
                         'mt-0.5 text-[12px]',
                         isSelected
-                          ? 'text-[#062B36] dark:text-[#67D8F7]'
+                          ? 'text-accent-text'
                           : 'text-foreground-secondary',
                       )}
                     >
@@ -310,7 +310,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                         className={cn(
                           'ml-1 text-[12px]',
                           isSelected
-                            ? 'text-[#062B36] dark:text-[#67D8F7]'
+                            ? 'text-accent-text'
                             : 'text-foreground-secondary',
                         )}
                       >
@@ -345,7 +345,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                     type="button"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen}
-                    className="flex w-full cursor-pointer items-center justify-between bg-surface-subtle px-4 py-3 text-left text-[12px] font-medium uppercase tracking-[0.06em] text-foreground dark:bg-[#202020]"
+                    className="flex w-full cursor-pointer items-center justify-between bg-surface-subtle px-4 py-3 text-left text-[12px] font-medium uppercase tracking-[0.06em] text-foreground bg-surface-subtle"
                   >
                     <span>{group.title}</span>
                     {isOpen ? (

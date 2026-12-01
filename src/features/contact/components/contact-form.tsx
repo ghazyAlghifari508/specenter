@@ -186,7 +186,7 @@ export function ContactForm({
           <button
             type="button"
             onClick={handleSendAnother}
-            className="cursor-pointer text-[14px] font-medium text-[#088BB2] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7]"
+            className="cursor-pointer text-[14px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text"
           >
             Send another message
           </button>
@@ -212,7 +212,7 @@ export function ContactForm({
         <div
           role="alert"
           data-testid="contact-submission-error"
-          className="mt-4 flex items-center gap-2.5 rounded-[8px] border border-border bg-surface-subtle px-4 py-3 text-[14px] text-danger-text dark:bg-[#202020]"
+          className="mt-4 flex items-center gap-2.5 rounded-[8px] border border-border bg-surface-subtle px-4 py-3 text-[14px] text-danger-text bg-surface-subtle"
         >
           <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
           <span>{lifecycle.message}</span>
@@ -263,7 +263,7 @@ export function ContactForm({
         {helperGuidance ? (
           <div
             data-testid="contact-topic-guidance"
-            className="rounded-[8px] border border-border bg-surface-subtle p-3.5 text-[13px] dark:bg-[#202020]"
+            className="rounded-[8px] border border-border bg-surface-subtle p-3.5 text-[13px] bg-surface-subtle"
           >
             <p className="font-medium text-foreground">{helperGuidance.title}</p>
             {helperGuidance.kind === 'bullets' ? (
@@ -307,7 +307,7 @@ export function ContactForm({
               type="submit"
               disabled
               aria-busy="true"
-              className="inline-flex h-[40px] cursor-not-allowed items-center justify-center gap-2 rounded-[6px] bg-[#DFF5FD] px-5 text-[14px] font-medium text-[#062B36] dark:bg-[#0D2C36] dark:text-[#67D8F7]"
+              className="inline-flex h-[40px] cursor-not-allowed items-center justify-center gap-2 rounded-[6px] bg-accent-subtle px-5 text-[14px] font-medium text-accent-foreground bg-accent-subtle dark:text-accent-text"
             >
               <Loader2
                 className="size-4 animate-spin motion-reduce:animate-none"

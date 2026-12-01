@@ -35,7 +35,7 @@ export function SupportOptions({ onSelectBilling, onSelectFeedback }: SupportOpt
           <div className="mt-2.5">
             <Link
               to="/help"
-              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#088BB2] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7]"
+              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text"
             >
               <span>Browse articles</span>
               <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -56,7 +56,7 @@ export function SupportOptions({ onSelectBilling, onSelectFeedback }: SupportOpt
             <button
               type="button"
               onClick={onSelectBilling}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] font-medium text-[#088BB2] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7]"
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text"
             >
               <span>Select billing support</span>
               <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -77,7 +77,7 @@ export function SupportOptions({ onSelectBilling, onSelectFeedback }: SupportOpt
             <button
               type="button"
               onClick={onSelectFeedback}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] font-medium text-[#088BB2] transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-[#67D8F7]"
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text"
             >
               <span>Share feedback</span>
               <ArrowUpRight className="size-4" aria-hidden="true" />
