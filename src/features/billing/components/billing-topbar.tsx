@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { getButtonClassName } from '@/components/ui/button'
+import { SpecenterLogo } from '@/components/brand'
 
 export function BillingTopbar({
   backTo = '/settings/billing',
@@ -11,7 +12,7 @@ export function BillingTopbar({
 }) {
   return (
     <header className="flex h-[52px] shrink-0 items-center justify-between border-b border-border bg-surface px-4 md:px-6">
-      <span className="text-[14px] font-semibold text-foreground">Specenter</span>
+      <SpecenterLogo kind="lockup" size={88} />
       <Link
         to={backTo}
         aria-label={backLabel}
