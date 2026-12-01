@@ -1,5 +1,5 @@
-import { AlertCircle, Loader2, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
-import { SpecenterLogo } from '@/components/brand'
+import { AlertCircle, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
+import { LogoLoader, SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 
@@ -99,7 +99,7 @@ export function PrdGenerationStateView({
             <>
               <PrdGenerationArtwork />
               <div className="mt-5 flex items-center justify-center gap-2 text-[16px] font-medium text-foreground">
-                <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
+              <LogoLoader size={32} variant="processing" label={phase.status === 'cancelling' ? 'Cancelling generation' : 'Generating your PRD'} />
                 <h1>
                   {phase.status === 'cancelling'
                     ? 'Cancelling generation...'
