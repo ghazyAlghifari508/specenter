@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { CORNER_A, CORNER_B, LOCKUP_VIEWBOX, MARK_VIEWBOX, WORDMARK } from './geometry'
-import '../styles/logo-animation.css'
+import './styles/logo-animation.css'
 
 export type LogoTone = 'inherit' | 'light' | 'dark'
 export type LogoMotion = 'assemble' | 'align' | 'focus'
