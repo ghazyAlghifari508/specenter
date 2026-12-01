@@ -12,7 +12,11 @@ import {
   type ReleaseEntry,
   type ReleaseFilter,
 } from '@/features/changelog/release-content'
+import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
+
+const STACK_TOP_BASE = 96
+const STACK_STEP = 14
 
 export type OlderReleasesLoader = (
   loadedCount: number,
@@ -37,6 +41,9 @@ export function ChangelogPage({
   const [releases, setReleases] = useState<readonly ReleaseEntry[]>(initialReleases)
   const [activeFilter, setActiveFilter] = useState<ReleaseFilter>('all')
   const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [stacked, setStacked] = useState(false)
+  const stackRegionRef = useRef<HTMLDivElement | null>(null)
+  const prefersReducedMotion = usePrefersReducedMotion()
   const [hasMoreUpdates, setHasMoreUpdates] = useState(initialReleases.length > 0)
   const isLoadingMoreRef = useRef(false)
   const isMountedRef = useRef(true)
@@ -49,6 +56,39 @@ export function ChangelogPage({
   }, [])
 
   const visibleReleases = filterReleases(releases, activeFilter)
+
+  /**
+   * Stacking is enabled only when it cannot hide content: wide viewport, motion
+   * allowed, and every entry short enough to read while stuck below the navbar.
+   * Otherwise the timeline keeps its natural flow.
+   */
+  useEffect(() => {
+    const region = stackRegionRef.current
+    if (!region) {
+      return
+    }
+
+    const evaluate = () => {
+      const cards = Array.from(region.querySelectorAll<HTMLElement>('[data-release-card]'))
+      if (prefersReducedMotion || cards.length < 2) {
+        setStacked(false)
+        return
+      }
+      const wideEnough = window.matchMedia('(min-width: 1024px)').matches
+      const tallest = Math.max(...cards.map((card) => card.getBoundingClientRect().height))
+      setStacked(wideEnough && tallest + STACK_TOP_BASE + 32 < window.innerHeight)
+    }
+
+    evaluate()
+    window.addEventListener('resize', evaluate)
+    const observer =
+      typeof ResizeObserver === 'function' ? new ResizeObserver(evaluate) : null
+    observer?.observe(region)
+    return () => {
+      window.removeEventListener('resize', evaluate)
+      observer?.disconnect()
+    }
+  }, [prefersReducedMotion, visibleReleases.length, activeFilter])
 
   const handleSelectFilter = (nextFilter: ReleaseFilter) => {
     setActiveFilter(nextFilter)
@@ -163,14 +203,25 @@ export function ChangelogPage({
         ) : (
           <>
             {/* CL03 — Release Timeline */}
-            <div className="divide-y divide-border">
-              {visibleReleases.map((entry) => {
+            <div ref={stackRegionRef} className={cn(stacked ? 'space-y-3' : 'divide-y divide-border')}>
+              {visibleReleases.map((entry, entryIndex) => {
                 const isFeature = entry.category === 'feature'
                 return (
                   <article
                     key={entry.id}
+                    data-release-card=""
                     data-testid={`release-entry-${entry.id}`}
-                    className="grid grid-cols-1 gap-4 py-10 md:grid-cols-[156px_minmax(0,1fr)] md:gap-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12 lg:py-12"
+                    style={
+                      stacked
+                        ? { top: `${STACK_TOP_BASE + entryIndex * STACK_STEP}px`, zIndex: entryIndex + 1 }
+                        : undefined
+                    }
+                    className={cn(
+                      'grid grid-cols-1 gap-4 md:grid-cols-[156px_minmax(0,1fr)] md:gap-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12',
+                      stacked
+                        ? 'changelog-stack-card rounded-[12px] border border-border bg-background px-5 py-8 lg:px-7 lg:py-9'
+                        : 'py-10 lg:py-12',
+                    )}
                   >
                     {/* Date & illustrative version column */}
                     <div className="md:pt-1">
@@ -184,10 +235,10 @@ export function ChangelogPage({
                     <div className="min-w-0 max-w-[942px]">
                       <span
                         className={cn(
-                          'inline-flex rounded-[4px] border px-2.5 py-0.5 text-[12px] font-medium leading-[18px]',
+                          'inline-flex rounded-[4px] px-2.5 py-0.5 text-[12px] font-medium leading-[18px]',
                           isFeature
-                            ? 'border-[var(--accent)] bg-accent-subtle text-accent-foreground bg-accent-subtle dark:text-accent-text'
-                            : 'border-border bg-surface text-foreground-secondary',
+                            ? 'bg-accent-subtle text-accent-text'
+                            : 'bg-surface-subtle text-foreground-secondary',
                         )}
                       >
                         {getReleaseCategoryLabel(entry.category)}
