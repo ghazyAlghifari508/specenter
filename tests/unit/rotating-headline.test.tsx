@@ -79,13 +79,10 @@ describe('RotatingHeadline', () => {
     const activeItem = visual.querySelector('[data-testid="rotating-headline-item"]')!
     expect(activeItem.textContent).toBe(HEADLINES[0])
     expect(activeItem.children).toHaveLength(0)
-
-    expect(
-      app.container.querySelector('button[aria-label="Pause headline rotation"]'),
-    ).not.toBeNull()
+    expect(app.container.querySelector('button')).toBeNull()
   })
 
-  it('advances to the next whole headline and stops while paused', async () => {
+  it('advances to the next whole headline', async () => {
     vi.useFakeTimers()
     const app = await mountHeadline()
     cleanups.push(app.unmount)
@@ -100,27 +97,6 @@ describe('RotatingHeadline', () => {
         (item) => item.textContent === HEADLINES[1],
       ),
     ).toBe(true)
-
-    const pauseButton = app.container.querySelector(
-      'button[aria-label="Pause headline rotation"]',
-    ) as HTMLButtonElement
-    await act(async () => {
-      pauseButton.click()
-    })
-
-    const resumeButton = app.container.querySelector(
-      'button[aria-label="Resume headline rotation"]',
-    )
-    expect(resumeButton).not.toBeNull()
-
-    await act(async () => {
-      vi.advanceTimersByTime(17_100)
-    })
-    expect(
-      Array.from(visual.querySelectorAll('[data-testid="rotating-headline-item"]')).some(
-        (item) => item.textContent === HEADLINES[2],
-      ),
-    ).toBe(false)
   })
 
   it('shows the static primary headline when reduced motion is preferred', async () => {
@@ -132,6 +108,5 @@ describe('RotatingHeadline', () => {
     expect(heading.textContent).toBe(HEADLINES[0])
     expect(heading.querySelector('.sr-only')).toBeNull()
     expect(app.container.querySelector('[data-testid="rotating-headline"]')).toBeNull()
-    expect(app.container.querySelector('button')).toBeNull()
   })
 })
