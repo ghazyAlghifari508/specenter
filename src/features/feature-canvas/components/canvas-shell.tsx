@@ -11,7 +11,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
@@ -107,8 +107,7 @@ export function CanvasShell({
             aria-label="Back to projects"
             className="inline-flex shrink-0 items-center gap-2 font-medium text-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <BrandMark size={22} />
-            <span className="hidden sm:inline">Specenter</span>
+            <SpecenterLogo kind="lockup" size={84} decorative />
           </Link>
           <span className="hidden text-foreground-muted sm:inline" aria-hidden="true">
             /

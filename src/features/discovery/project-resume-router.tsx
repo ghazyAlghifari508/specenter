@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Loader2 } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { getButtonClassName } from '@/components/ui/button'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import type { PlanningStage } from '@/schemas/project'
@@ -130,8 +130,7 @@ function WorkspaceHeader({ projectLabel }: { projectLabel: string }) {
   return (
     <header className="flex h-[52px] items-center justify-between border-b border-border bg-background px-5">
       <div className="flex min-w-0 items-center gap-2.5 text-[14px] font-medium">
-        <BrandMark size={24} />
-        <span className="shrink-0">Specenter</span>
+        <SpecenterLogo kind="lockup" size={96} />
         <span className="shrink-0 text-foreground-muted">/</span>
         <span className="truncate text-foreground-secondary">{projectLabel}</span>
       </div>

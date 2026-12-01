@@ -1,5 +1,5 @@
 import { AlertCircle, Loader2, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
-import { BrandMark } from '@/components/shared/brand-mark'
+import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 
@@ -87,8 +87,7 @@ export function PrdGenerationStateView({
     >
       <header className="flex h-[50px] shrink-0 items-center justify-between border-b border-border bg-surface px-5">
         <div className="flex items-center gap-2 text-[14px] font-medium">
-          <BrandMark size={22} />
-          <span>Specenter</span>
+          <SpecenterLogo kind="lockup" size={84} />
           <span className="text-foreground-muted">/</span>
           <span className="truncate text-foreground-secondary">{projectName}</span>
         </div>
