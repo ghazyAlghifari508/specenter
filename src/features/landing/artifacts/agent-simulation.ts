@@ -653,7 +653,7 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
       target: 'All 11 implementation tasks verified',
       status: 'success',
     },
-    text: 'All 11 implementation tasks verified.'
+    text: 'All 11 implementation tasks verified.',
   })
 
   return events
