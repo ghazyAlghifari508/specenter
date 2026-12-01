@@ -1,131 +1,203 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, RotateCcw } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import { BrandMark } from '@/components/shared/brand-mark'
 import { Button } from '@/components/ui/button'
+import { useInView } from '@/features/landing/lib/use-in-view'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
 
-type RevisionStatus = 'review' | 'applied' | 'discarded' | 'replaying'
+const USER_REQUEST = 'Add recurring expenses to the product scope.'
+const TYPE_INTERVAL_MS = 34
+const SEND_DELAY_MS = 420
+const PROCESSING_MS = 1150
+const RESPONSE_DELAY_MS = 460
+
+type Phase =
+  | 'typing'
+  | 'sending'
+  | 'processing'
+  | 'responded'
+  | 'proposal'
+  | 'applied'
+  | 'discarded'
 
 const REVISION_BULLETS = [
-  'Diff preview before anything is saved',
+  'The assistant proposes a diff before anything is saved',
   'Manual editing for any field or document',
-  'Version history with restore',
+  'Accepted revisions become part of version history',
 ] as const
 
 /**
- * Interactive AI Revision & Diff demonstration (`#ai-editing`).
- * Deterministic client-side state transitions with localized diff highlighting only.
+ * AI revision demonstration.
+ *
+ * Deterministic client-side sequence: the user request types itself, the
+ * assistant states it prepared a proposal, and the diff only becomes applicable
+ * after review. No AI provider is called and no artifact is touched.
  */
 export function RevisionSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
-  const [status, setStatus] = useState<RevisionStatus>('review')
-  const replayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { ref: sectionRef, inView } = useInView<HTMLElement>({
+    threshold: 0.3,
+    triggerOnce: false,
+    fallbackInView: true,
+  })
 
-  useEffect(() => {
-    return () => {
-      if (replayTimerRef.current !== null) {
-        clearTimeout(replayTimerRef.current)
-      }
+  const [phase, setPhase] = useState<Phase>(prefersReducedMotion ? 'proposal' : 'typing')
+  const [typedCharacters, setTypedCharacters] = useState(
+    prefersReducedMotion ? USER_REQUEST.length : 0,
+  )
+  const [hasInteracted, setHasInteracted] = useState(false)
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
+
+  const clearTimers = useCallback(() => {
+    for (const timer of timersRef.current) {
+      clearTimeout(timer)
     }
+    timersRef.current = []
   }, [])
 
-  const clearReplayTimer = () => {
-    if (replayTimerRef.current !== null) {
-      clearTimeout(replayTimerRef.current)
-      replayTimerRef.current = null
-    }
-  }
+  const schedule = useCallback((callback: () => void, delay: number) => {
+    const timer = setTimeout(callback, delay)
+    timersRef.current.push(timer)
+  }, [])
 
-  const handleApply = () => {
-    clearReplayTimer()
-    setStatus('applied')
-  }
-
-  const handleDiscard = () => {
-    clearReplayTimer()
-    setStatus('discarded')
-  }
-
-  const handleReplay = () => {
-    clearReplayTimer()
+  const restartSequence = useCallback(() => {
+    clearTimers()
     if (prefersReducedMotion) {
-      setStatus('review')
+      setTypedCharacters(USER_REQUEST.length)
+      setPhase('proposal')
       return
     }
-    setStatus('replaying')
-    replayTimerRef.current = setTimeout(() => {
-      setStatus('review')
-      replayTimerRef.current = null
-    }, 360)
-  }
+
+    setTypedCharacters(0)
+    setPhase('typing')
+
+    let elapsed = 0
+    for (let index = 1; index <= USER_REQUEST.length; index += 1) {
+      elapsed += TYPE_INTERVAL_MS
+      schedule(() => setTypedCharacters(index), elapsed)
+    }
+
+    elapsed += SEND_DELAY_MS
+    schedule(() => setPhase('sending'), elapsed)
+    elapsed += 320
+    schedule(() => setPhase('processing'), elapsed)
+    elapsed += PROCESSING_MS
+    schedule(() => setPhase('responded'), elapsed)
+    elapsed += RESPONSE_DELAY_MS
+    schedule(() => setPhase('proposal'), elapsed)
+  }, [clearTimers, prefersReducedMotion, schedule])
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setTypedCharacters(USER_REQUEST.length)
+      setPhase('proposal')
+      return
+    }
+    if (!inView || hasInteracted) {
+      return
+    }
+    restartSequence()
+    return clearTimers
+  }, [clearTimers, hasInteracted, inView, prefersReducedMotion, restartSequence])
+
+  useEffect(() => clearTimers, [clearTimers])
+
+  const showUserMessage = typedCharacters > 0
+  const showAssistant = phase === 'responded' || phase === 'proposal'
+  const isReviewing = phase === 'proposal'
 
   const diffCounts =
-    status === 'review'
+    phase === 'proposal'
       ? { add: '+4', remove: '−1' }
-      : status === 'applied'
+      : phase === 'applied'
         ? { add: 'v4 saved', remove: null }
-        : status === 'discarded'
-          ? { add: 'Unchanged', remove: null }
-          : { add: 'Streaming…', remove: null }
+        : { add: 'Unchanged', remove: null }
 
   return (
     <section
+      ref={sectionRef}
       id={LANDING_ANCHOR_IDS.aiEditing}
       aria-labelledby="revision-section-heading"
       className="scroll-mt-20 bg-background py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
-        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
-          {/* Interactive prompt & diff demo */}
-          <div className="rounded-[16px] border border-border bg-surface p-5 sm:p-6">
-            {/* Prompt message */}
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-surface-subtle text-[12px] font-medium text-foreground"
-              >
-                Y
-              </span>
-              <div className="min-w-0 flex-1 rounded-[10px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5">
-                <p className="text-[12px] font-medium text-foreground-secondary">You</p>
-                <p className="mt-0.5 text-[14px] text-foreground">
-                  Add recurring expenses to the product scope.
-                </p>
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16">
+          <div className="rounded-[14px] border border-border bg-surface p-4 sm:p-5">
+            <div className="min-h-[252px]">
+              {/* User message — right aligned */}
+              <div className="flex justify-end">
+                <div
+                  className={cn(
+                    'max-w-[88%] rounded-[12px] rounded-br-[4px] bg-surface-secondary px-3.5 py-2.5 text-[14px] leading-[1.5] text-foreground transition-opacity duration-300 motion-reduce:transition-none',
+                    showUserMessage ? 'opacity-100' : 'opacity-0',
+                  )}
+                >
+                  {USER_REQUEST.slice(0, typedCharacters)}
+                  {phase === 'typing' ? (
+                    <span
+                      aria-hidden="true"
+                      className="ml-0.5 inline-block h-[1.05em] w-px translate-y-[0.16em] bg-foreground-muted"
+                    />
+                  ) : null}
+                </div>
               </div>
-            </div>
 
-            {/* Specenter response */}
-            <div className="mt-4 flex items-start gap-3">
-              <BrandMark size={26} />
-              <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-medium text-foreground">Specenter</p>
-                <p className="mt-1 text-[13px] leading-[1.55] text-foreground-secondary">
-                  Added a Recurring expenses subsection under Product scope and linked it to the
-                  Expense module.
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <span className="rounded-[6px] border border-border bg-surface-subtle px-2 py-0.5 font-mono text-[11px] text-foreground-secondary">
-                    2.1 Recurring expenses
-                  </span>
-                  <span className="rounded-[6px] border border-border bg-surface-subtle px-2 py-0.5 font-mono text-[11px] text-foreground-secondary">
-                    Expense module
-                  </span>
+              {/* Processing state — text only, no animated dots */}
+              <div
+                aria-live="polite"
+                className={cn(
+                  'mt-3 flex items-center gap-2 text-[12px] text-foreground-muted transition-opacity duration-200 motion-reduce:transition-none',
+                  phase === 'sending' || phase === 'processing' ? 'opacity-100' : 'opacity-0',
+                )}
+              >
+                <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                {phase === 'sending' ? 'Sending request' : 'Preparing a revision to prd.md'}
+              </div>
+
+              {/* Assistant — left aligned */}
+              <div
+                className={cn(
+                  'mt-4 flex items-start gap-2.5 transition-[opacity,transform] duration-400 ease-out motion-reduce:transition-none',
+                  showAssistant
+                    ? 'translate-y-0 opacity-100'
+                    : 'translate-y-1 opacity-0',
+                )}
+              >
+                <BrandMark size={24} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-medium text-foreground">Specenter</p>
+                  <p className="mt-1 text-[13px] leading-[1.55] text-foreground-secondary">
+                    I&apos;ve prepared a revision that adds recurring expenses to the product
+                    scope. Review the diff before applying it.
+                  </p>
                 </div>
               </div>
             </div>
 
-            {/* Diff card */}
+            {/* Proposal diff */}
             <div
               data-testid="revision-diff-card"
-              className="mt-5 rounded-[12px] border border-border bg-background p-4"
+              className={cn(
+                'mt-3 rounded-[12px] border border-border bg-background p-3.5 transition-[opacity,transform] duration-400 ease-out motion-reduce:transition-none',
+                phase === 'proposal' || phase === 'applied' || phase === 'discarded'
+                  ? 'translate-y-0 opacity-100'
+                  : 'translate-y-1 opacity-0',
+              )}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
                 <span className="font-mono text-[12px] font-medium text-foreground">prd.md</span>
                 <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                  <span className="rounded bg-[var(--diff-add-bg)] px-1.5 py-0.5 font-medium text-[var(--diff-add-text)]">
+                  <span
+                    className={cn(
+                      'rounded px-1.5 py-0.5 font-medium',
+                      phase === 'applied'
+                        ? 'bg-surface-subtle text-foreground-secondary'
+                        : 'bg-[var(--diff-add-bg)] text-[var(--diff-add-text)]',
+                    )}
+                  >
                     {diffCounts.add}
                   </span>
                   {diffCounts.remove ? (
@@ -136,66 +208,76 @@ export function RevisionSection() {
                 </div>
               </div>
 
-              <div className="mt-3 space-y-2 text-[13px] leading-[1.55]">
+              <div className="mt-2.5 space-y-1.5 text-[13px] leading-[1.55]">
                 <p className="font-medium text-foreground">2. Product scope</p>
                 <p className="text-foreground-secondary">
-                  Habit creation, check-in, and streak tracking for a single user.
+                  Expense creation, categories, and monthly budgets for a single user.
                 </p>
 
-                {status === 'review' || status === 'discarded' ? (
-                  <p
-                    className={cn(
-                      'rounded-[6px] px-2.5 py-1.5 transition-colors duration-150',
-                      status === 'review'
-                        ? 'bg-[var(--diff-remove-bg)] text-[var(--diff-remove-text)] line-through'
-                        : 'bg-surface text-foreground-secondary',
-                    )}
-                  >
+                {isReviewing ? (
+                  <p className="rounded-[6px] bg-[var(--diff-remove-bg)] px-2.5 py-1.5 text-[var(--diff-remove-text)] line-through">
+                    Recurring expenses are out of scope for the first release.
+                  </p>
+                ) : phase === 'discarded' ? (
+                  <p className="rounded-[6px] px-2.5 py-1.5 text-foreground-secondary">
                     Expense tracking is out of scope for the first release.
                   </p>
                 ) : null}
 
-                {status === 'review' || status === 'applied' || status === 'replaying' ? (
+                {isReviewing || phase === 'applied' ? (
                   <div
                     className={cn(
-                      'rounded-[6px] px-2.5 py-2 transition-opacity duration-150',
-                      status === 'review'
+                      'rounded-[6px] px-2.5 py-2',
+                      isReviewing
                         ? 'bg-[var(--diff-add-bg)] text-[var(--diff-add-text)]'
-                        : status === 'applied'
-                          ? 'border border-border-subtle bg-surface text-foreground'
-                          : 'bg-[var(--diff-add-bg)]/60 text-[var(--diff-add-text)] opacity-75',
+                        : 'border border-border-subtle bg-surface text-foreground',
                     )}
                   >
                     <p className="font-medium">2.1 Recurring expenses</p>
                     <p className="mt-0.5 text-[12px] leading-[1.5]">
                       Users can mark an expense as recurring with a weekly, monthly, or yearly
-                      cadence. Each occurrence is recorded automatically at the start of its period.
+                      cadence. Each occurrence is recorded at the start of its period.
                     </p>
                   </div>
                 ) : null}
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={handleApply}
-                    disabled={status === 'applied' || status === 'replaying'}
+                    disabled={phase === 'applied' || phase !== 'proposal'}
+                    onClick={() => {
+                      setHasInteracted(true)
+                      clearTimers()
+                      setPhase('applied')
+                    }}
                   >
-                    {status === 'applied' ? 'Applied' : 'Apply changes'}
+                    {phase === 'applied' ? 'Applied' : 'Apply changes'}
                   </Button>
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={handleDiscard}
-                    disabled={status === 'discarded' || status === 'replaying'}
+                    disabled={phase === 'discarded' || phase !== 'proposal'}
+                    onClick={() => {
+                      setHasInteracted(true)
+                      clearTimers()
+                      setPhase('discarded')
+                    }}
                   >
-                    {status === 'discarded' ? 'Discarded' : 'Discard'}
+                    {phase === 'discarded' ? 'Discarded' : 'Discard'}
                   </Button>
                 </div>
 
-                <Button size="sm" variant="ghost" onClick={handleReplay}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setHasInteracted(true)
+                    restartSequence()
+                  }}
+                >
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   Replay
                 </Button>
@@ -203,18 +285,16 @@ export function RevisionSection() {
             </div>
           </div>
 
-          {/* Right narrative copy */}
           <div>
-            <p className="text-[13px] font-medium text-accent-text">Revision</p>
             <h2
               id="revision-section-heading"
-              className="mt-2.5 text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[38px]"
+              className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[38px]"
             >
               Edit the plan, not just the prompt
             </h2>
             <p className="mt-4 text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-              Ask for a change in plain language and review it as a diff before it lands. Every
-              accepted revision is versioned, so you can compare or roll back.
+              Ask for a change in plain language and review it as a diff before it lands. Accepted
+              revisions are versioned, so you can compare or roll back.
             </p>
 
             <ul className="mt-6 space-y-3">
@@ -223,12 +303,10 @@ export function RevisionSection() {
                   key={bullet}
                   className="flex items-start gap-2.5 text-[15px] leading-[1.5] text-foreground"
                 >
-                  <span
+                  <Check
+                    className="mt-1 size-3.5 shrink-0 text-foreground-secondary"
                     aria-hidden="true"
-                    className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent-text"
-                  >
-                    <Check className="size-3 stroke-[2.25]" />
-                  </span>
+                  />
                   <span>{bullet}</span>
                 </li>
               ))}

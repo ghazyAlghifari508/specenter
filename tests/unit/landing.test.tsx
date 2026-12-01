@@ -295,91 +295,52 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(app.router.state.location.searchStr).toBe('')
   })
 
-  it('controls ProductDemo Play/Pause/Replay, respects manual pause and reduced motion, and cleans up timers', async () => {
-    vi.useFakeTimers()
-
-    const observerCallbacks: IntersectionObserverCallback[] = []
-    class MockIntersectionObserver {
-      constructor(cb: IntersectionObserverCallback) {
-        observerCallbacks.push(cb)
-      }
-      observe() {}
-      disconnect() {}
-      unobserve() {}
-    }
-    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
-
-    const triggerIntersection = (isIntersecting: boolean) => {
-      for (const cb of observerCallbacks) {
-        cb([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver)
-      }
-    }
-
+  it('renders the recorded workspace walkthrough with poster, sources, and working controls', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
     const stage = app.container.querySelector('[data-testid="product-demo-stage"]')!
-    const timecodeEl = stage.querySelector('[data-testid="demo-current-time"]')!
-    expect(timecodeEl.textContent).toBe('00:14')
+    const video = stage.querySelector(
+      '[data-testid="workspace-walkthrough-video"]',
+    ) as HTMLVideoElement
 
-    // Simulate entering viewport -> auto-plays
+    expect(video).not.toBeNull()
+    expect(video.getAttribute('poster')).toBe('/videos/workspace-walkthrough-poster.jpg')
+    expect(video.muted).toBe(true)
+    expect(video.loop).toBe(true)
+    expect(video.getAttribute('playsinline')).not.toBeNull()
+
+    const sources = Array.from(video.querySelectorAll('source')).map((source) =>
+      source.getAttribute('src'),
+    )
+    expect(sources).toEqual([
+      '/videos/workspace-walkthrough.webm',
+      '/videos/workspace-walkthrough.mp4',
+    ])
+
+    // Play/pause and replay are real video controls, not decorative state.
+    const playMock = vi.fn().mockResolvedValue(undefined)
+    const pauseMock = vi.fn()
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => true })
+    video.play = playMock
+    video.pause = pauseMock
+
+    const playButton = stage.querySelector(
+      'button[aria-label="Play walkthrough"]',
+    ) as HTMLButtonElement
+    expect(playButton).not.toBeNull()
     await act(async () => {
-      triggerIntersection(true)
+      playButton.click()
     })
+    expect(playMock).toHaveBeenCalled()
 
-    await act(async () => {
-      vi.advanceTimersByTime(2000)
-    })
-    expect(timecodeEl.textContent).toBe('00:16')
-
-    // Pause stops advancing and stays paused even if observer fires intersecting again
-    const pauseButton = stage.querySelector('button[aria-label="Pause demo"]') as HTMLButtonElement
-    await act(async () => {
-      pauseButton.click()
-    })
-    expect(stage.querySelector('button[aria-label="Play demo"]')).not.toBeNull()
-
-    await act(async () => {
-      triggerIntersection(true)
-      vi.advanceTimersByTime(2000)
-    })
-    expect(timecodeEl.textContent).toBe('00:16')
-
-    // Replay resets to 00:00 and plays
     const replayButton = stage.querySelector(
-      'button[aria-label="Replay demo"]',
+      'button[aria-label="Replay walkthrough"]',
     ) as HTMLButtonElement
     await act(async () => {
       replayButton.click()
     })
-    expect(timecodeEl.textContent).toBe('00:00')
-    await act(async () => {
-      vi.advanceTimersByTime(1000)
-    })
-    expect(timecodeEl.textContent).toBe('00:01')
-
-    // Leaving viewport suspends timer cleanly
-    await act(async () => {
-      triggerIntersection(false)
-    })
-    await act(async () => {
-      vi.advanceTimersByTime(2000)
-    })
-    expect(timecodeEl.textContent).toBe('00:01')
-
-    // Reduced motion suppresses auto-play
-    await app.unmount()
-    cleanups = []
-    vi.stubGlobal('matchMedia', createMatchMediaMock(true))
-    const reducedApp = await mountLanding()
-    cleanups.push(reducedApp.unmount)
-
-    await act(async () => {
-      triggerIntersection(true)
-      vi.advanceTimersByTime(3000)
-    })
-    const reducedTimecode = reducedApp.container.querySelector('[data-testid="demo-current-time"]')!
-    expect(reducedTimecode.textContent).toBe('00:14')
+    expect(video.currentTime).toBe(0)
   })
 
   it('supports Workflow step selection, Revision Apply/Discard/Replay state machine, 6 Coding Agents, and Tech Stack category switching', async () => {
@@ -390,22 +351,27 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     // Workflow step selection
     const workflowSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.howItWorks}`)!
     const step03Btn = Array.from(workflowSection.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Confirm the stack'),
+      b.textContent?.includes('Choose your stack'),
     )!
     await act(async () => {
       step03Btn.click()
     })
     expect(step03Btn.getAttribute('aria-current')).toBe('step')
-    expect(workflowSection.textContent).toContain('Step 03 of 05')
+    expect(workflowSection.textContent).toContain('Step 03 of 06')
 
-    // Revision section Apply / Discard / Replay
+    // Revision section: the request types itself, then the proposal appears
     const revisionSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.aiEditing}`)!
     const diffCard = revisionSection.querySelector('[data-testid="revision-diff-card"]')!
+    await act(async () => {
+      vi.advanceTimersByTime(6000)
+    })
     expect(diffCard.textContent).toContain('+4')
+    expect(revisionSection.textContent).toContain("I've prepared a revision")
 
     const applyBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Apply changes'),
     )!
+    expect((applyBtn as HTMLButtonElement).disabled).toBe(false)
     await act(async () => {
       applyBtn.click()
     })
@@ -417,7 +383,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     )!
     await act(async () => {
       replayBtn.click()
-      vi.advanceTimersByTime(400)
+      vi.advanceTimersByTime(6000)
     })
     expect(diffCard.textContent).toContain('+4')
 
@@ -433,6 +399,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     )
 
     // Coding agents all present
+    const agentSection = app.container.querySelector('[aria-labelledby="agent-handoff-heading"]')!
     for (const agentName of [
       'Claude Code',
       'OpenAI Codex',
@@ -441,7 +408,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       'OpenCode',
       'GitHub Copilot',
     ]) {
-      expect(app.container.textContent).toContain(agentName)
+      expect(String(agentSection.textContent ?? '')).toContain(agentName)
     }
 
     // Tech stack switching
@@ -454,7 +421,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       mobileTab.click()
     })
     expect(techSection.textContent).toContain('Flutter')
-    expect(techSection.textContent).toContain('SwiftUI')
+    expect(techSection.textContent).toContain('Kotlin')
 
     const backendTab = Array.from(techSection.querySelectorAll('[role="tab"], button')).find((b) =>
       b.textContent?.includes('Backend / API'),
@@ -463,24 +430,33 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       backendTab.click()
     })
     expect(techSection.textContent).toContain('FastAPI')
-    expect(techSection.textContent).toContain('Drizzle')
+    expect(techSection.textContent).toContain('Redis')
   })
 
   it('renders Workspace capabilities, Pricing placeholder tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
-    // 6 Workspace capabilities
+    // Workspace capabilities: one preview plus accessible capability switching
+    const workspaceSection = app.container.querySelector(
+      '[aria-labelledby="workspace-section-heading"]',
+    )!
+    expect(workspaceSection.textContent).toContain('Keep your plan organized as your project evolves')
     for (const cap of [
-      'Version history',
-      'Manual editing',
-      'Autosave and drafts',
-      'Artifact export',
-      'Project library',
-      'Traceability',
+      'Resume your plan',
+      'Review your specifications',
+      'Track implementation progress',
     ]) {
-      expect(app.container.textContent).toContain(cap)
+      expect(workspaceSection.textContent).toContain(cap)
     }
+    const progressTab = Array.from(workspaceSection.querySelectorAll('[role="tab"]')).find((tab) =>
+      tab.textContent?.includes('Track implementation progress'),
+    ) as HTMLElement
+    await act(async () => {
+      progressTab.click()
+    })
+    expect(progressTab.getAttribute('aria-selected')).toBe('true')
+    expect(workspaceSection.textContent).toContain('3 / 10 done')
 
     // Pricing preview uses Free/Pro/Max placeholder copy without invented prices or legacy terms
     expect(app.container.textContent).toContain('Placeholder tier')
