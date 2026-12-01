@@ -50,12 +50,14 @@ function createMockMatchMedia(initialMatches: boolean) {
   }
 }
 
-function installViewTransitionMock() {
+function installViewTransitionMock({ failReady = false } = {}) {
   let resolveFinished!: () => void
-  const finished = new Promise<void>((resolve) => {
+  let rejectFinished!: (reason?: unknown) => void
+  const finished = new Promise<void>((resolve, reject) => {
     resolveFinished = resolve
+    rejectFinished = reject
   })
-  const ready = Promise.resolve()
+  const ready = failReady ? Promise.reject(new Error('View Transition failed')) : Promise.resolve()
   const cancel = vi.fn()
   const animate = vi.fn(() => ({ cancel }) as unknown as Animation)
   Object.defineProperty(document.documentElement, 'animate', {
@@ -77,7 +79,7 @@ function installViewTransitionMock() {
     value: startViewTransition,
   })
 
-  return { startViewTransition, animate, cancel, resolveFinished }
+  return { startViewTransition, animate, cancel, resolveFinished, rejectFinished }
 }
 
 function ThemeProbe() {
@@ -421,5 +423,228 @@ describe('theme foundation', () => {
       root.unmount()
     })
     expect(mock.mql.removeEventListener).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips the circular reveal when reduced motion is requested', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion')
+          ? { matches: true, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+          : mock.mql,
+      ),
+    )
+    const { startViewTransition } = installViewTransitionMock()
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      darkBtn.click()
+    })
+
+    expect(startViewTransition).not.toHaveBeenCalled()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+    expect(document.documentElement.dataset.magicuiThemeVt).toBeUndefined()
+    expect(
+      document.documentElement.style.getPropertyValue('--magicui-theme-toggle-vt-duration'),
+    ).toBe('')
+
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('cleans transition state when the View Transition is cancelled', async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const { rejectFinished } = installViewTransitionMock()
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      darkBtn.click()
+    })
+    expect(document.documentElement.dataset.magicuiThemeVt).toBe('active')
+
+    await act(async () => {
+      rejectFinished(new Error('cancelled'))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(document.documentElement.dataset.magicuiThemeVt).toBeUndefined()
+    expect(
+      document.documentElement.style.getPropertyValue('--magicui-theme-toggle-vt-duration'),
+    ).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--magicui-theme-vt-clip-from')).toBe('')
+
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('cleans transition state when the reveal cannot start', async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const { resolveFinished } = installViewTransitionMock({ failReady: true })
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      darkBtn.click()
+    })
+
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(document.documentElement.dataset.magicuiThemeVt).toBeUndefined()
+
+    resolveFinished()
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('applies the theme immediately when starting the View Transition throws', () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const startViewTransition = vi.fn(() => {
+      throw new Error('unsupported')
+    })
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      value: startViewTransition,
+    })
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      darkBtn.click()
+    })
+
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.dataset.magicuiThemeVt).toBeUndefined()
+
+    act(() => {
+      root.unmount()
+    })
+  })
+
+  it('applies rapid repeated clicks without nesting View Transitions', async () => {
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    const mock = createMockMatchMedia(false)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        query.includes('prefers-reduced-motion') ? { matches: false, media: query } : mock.mql,
+      ),
+    )
+    const { startViewTransition, resolveFinished } = installViewTransitionMock()
+
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      )
+    })
+
+    const darkBtn = container.querySelector(
+      'button[aria-label="Switch to dark theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      darkBtn.click()
+    })
+    const lightBtn = container.querySelector(
+      'button[aria-label="Switch to light theme"]',
+    ) as HTMLButtonElement
+    act(() => {
+      lightBtn.click()
+    })
+
+    expect(startViewTransition).toHaveBeenCalledOnce()
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(document.documentElement.dataset.magicuiThemeVt).toBe('active')
+
+    await act(async () => {
+      resolveFinished()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(document.documentElement.dataset.magicuiThemeVt).toBeUndefined()
+
+    act(() => {
+      root.unmount()
+    })
   })
 })

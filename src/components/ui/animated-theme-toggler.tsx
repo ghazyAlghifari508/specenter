@@ -179,8 +179,12 @@ export function startThemeViewTransition({
   }
 
   const root = document.documentElement
+  const prefersReducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (
     typeof document.startViewTransition !== 'function' ||
+    prefersReducedMotion ||
     root.dataset[TRANSITION_MARKER] === 'active'
   ) {
     apply()
@@ -231,9 +235,21 @@ export function startThemeViewTransition({
     activeAnimation = null
   }
 
-  const transition = document.startViewTransition(() => {
+  let applied = false
+  const applyTheme = () => {
+    if (applied) return
+    applied = true
     flushSync(apply)
-  })
+  }
+
+  let transition: ViewTransition | undefined
+  try {
+    transition = document.startViewTransition(applyTheme)
+  } catch {
+    cleanup()
+    applyTheme()
+    return
+  }
 
   const finished = transition?.finished
   if (finished && typeof finished.finally === 'function') {
@@ -258,7 +274,7 @@ export function startThemeViewTransition({
           },
         )
       })
-      .catch(() => {})
+      .catch(() => cleanup())
   }
 }
 
