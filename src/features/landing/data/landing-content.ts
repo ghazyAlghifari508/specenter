@@ -1,3 +1,4 @@
+import { CalendarDays, Headset, ShoppingBag, Wallet, type LucideIcon } from 'lucide-react'
 import claudeLogo from '@/assets/logos/claude.svg'
 import cursorLogo from '@/assets/logos/cursor.svg'
 import githubCopilotLogo from '@/assets/logos/github-copilot.svg'
@@ -26,12 +27,48 @@ import techTypescriptLogo from '@/assets/logos/tech-typescript.svg'
 import techVuejsLogo from '@/assets/logos/tech-vuejs.svg'
 import techExpoLogo from '@/assets/logos/tech-expo.svg'
 
+export interface PromptSuggestion {
+  id: string
+  title: string
+  description: string
+  icon: LucideIcon
+  prompt: string
+}
+
 export const HERO_SUGGESTIONS = [
-  'Booking app for tattoo studios',
-  'Habit tracker with streaks',
-  'Marketplace for camera gear',
-  'Internal tool for support tickets',
-] as const
+  {
+    id: 'personal-finance',
+    title: 'Personal finance app',
+    description: 'Budgets, expenses and recurring payments',
+    icon: Wallet,
+    prompt:
+      'Plan a mobile-first personal finance application for university students who receive irregular allowances and struggle to track daily spending. The goal is to help users understand where their money goes and avoid exceeding monthly budgets. Include income and expense recording, transaction categories, recurring payments, monthly budget limits, and spending reports. Users should be able to edit transactions, filter their history, and export records. Use individual accounts and simple onboarding. Prioritize fast transaction entry, understandable financial summaries, and accessibility on smaller screens. Exclude bank synchronization, investment tracking, and shared household accounts from the first release.',
+  },
+  {
+    id: 'appointment-booking',
+    title: 'Appointment booking',
+    description: 'Services, staff and scheduling',
+    icon: CalendarDays,
+    prompt:
+      'Plan a booking application for independent beauty salons that currently manage appointments through messaging apps. Customers should be able to browse services, view prices and durations, select available time slots, choose a staff member, and reschedule or cancel appointments. Salon owners need a calendar, staff availability settings, service management, customer records, booking reminders, and appointment history. Prevent overlapping appointments and account for service duration and staff working hours. Define customer, staff, and owner permissions. Prioritize a simple mobile booking experience and reliable scheduling. The first release should support single-location businesses without marketplace discovery or multi-branch management.',
+  },
+  {
+    id: 'photography-marketplace',
+    title: 'Photography marketplace',
+    description: 'Listings, purchases and seller management',
+    icon: ShoppingBag,
+    prompt:
+      'Plan a marketplace for second-hand photography equipment where independent sellers can publish cameras, lenses, and accessories. The goal is to help photographers compare used equipment and purchase it with confidence. Buyers need searchable listings, category filters, condition descriptions, seller profiles, shopping carts, checkout, and order tracking. Sellers need listing management, inventory controls, order processing, and sales summaries. Administrators should review reported listings and manage marketplace categories. Define the purchase lifecycle, stock availability, account permissions, and cancellation handling. Prioritize accurate product condition information and a straightforward purchase experience. Exclude auctions, international shipping, and live chat from the first release.',
+  },
+  {
+    id: 'customer-support',
+    title: 'Customer support system',
+    description: 'Ticket queues, assignments and reporting',
+    icon: Headset,
+    prompt:
+      'Plan an internal customer support application for a small software company that currently manages requests through a shared email inbox. The goal is to prevent missed requests and make responsibilities clear. Support agents need a unified ticket queue, assignments, priorities, categories, internal notes, customer conversation history, search, filtering, and ticket status tracking. Managers need workload visibility, unresolved-ticket monitoring, and resolution-time reports. Define agent and administrator permissions, notification behavior, escalation rules, and ticket lifecycle states. Prioritize fast navigation and clear ownership. The first release should exclude AI-generated replies, external CRM integrations, and complex automation builders.',
+  },
+] as const satisfies readonly PromptSuggestion[]
 
 /** Placeholder ideas typed into the empty hero composer. */
 export const HERO_TYPING_EXAMPLES = [

@@ -13,6 +13,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicLayout } from '@/components/layout/public/public-layout'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
+import { HERO_SUGGESTIONS } from '@/features/landing/data/landing-content'
 import { LandingPage } from '@/features/landing/landing-page'
 import {
   clearPendingIdeaDraft,
@@ -226,6 +227,58 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(app.container.textContent).toContain('Start with the idea you already have')
   })
 
+  it('renders four CUI-style prompt suggestion cards and inserts the complete brief without submitting', async () => {
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const group = app.container.querySelector('[aria-label="Example app ideas"]')!
+    expect(group.getAttribute('role')).toBe('group')
+
+    const cards = Array.from(group.querySelectorAll('button'))
+    expect(cards).toHaveLength(4)
+
+    for (const suggestion of HERO_SUGGESTIONS) {
+      const card = cards.find((candidate) => candidate.textContent?.includes(suggestion.title))
+      expect(card, `Missing card ${suggestion.id}`).toBeTruthy()
+      expect(card!.textContent).toContain(suggestion.description)
+      expect(card!.textContent).not.toContain(suggestion.prompt)
+      expect(suggestion.prompt.length).toBeLessThanOrEqual(1200)
+    }
+
+    const heroForm = app.container.querySelector(
+      '[data-testid="hero-idea-composer"]',
+    ) as HTMLFormElement
+    const heroTextarea = heroForm.querySelector('textarea')!
+    const heroSubmit = heroForm.querySelector('button[type="submit"]') as HTMLButtonElement
+    const closingTextarea = app.container.querySelector(
+      '[data-testid="closing-idea-composer"] textarea',
+    ) as HTMLTextAreaElement
+
+    const target = HERO_SUGGESTIONS[0]
+    const targetCard = cards.find((card) => card.textContent?.includes(target.title))!
+    expect(targetCard.getAttribute('aria-pressed')).toBe('false')
+
+    await act(async () => {
+      targetCard.click()
+    })
+
+    expect(heroTextarea.value).toBe(target.prompt)
+    expect(heroTextarea.value.length).toBeLessThanOrEqual(heroTextarea.maxLength)
+    expect(heroTextarea.maxLength).toBe(1200)
+    expect(document.activeElement).toBe(heroTextarea)
+    expect(targetCard.getAttribute('aria-pressed')).toBe('true')
+    expect(heroSubmit.disabled).toBe(false)
+    expect(app.router.state.location.pathname).toBe('/')
+    expect(readPendingIdeaDraft()).toBeNull()
+    expect(closingTextarea.value).toBe('')
+
+    await act(async () => {
+      setReactTextareaValue(heroTextarea, `${target.prompt} Extra constraint.`)
+    })
+    expect(targetCard.getAttribute('aria-pressed')).toBe('false')
+    expect(heroTextarea.value).toContain('Extra constraint.')
+  })
+
   it('prevents empty composer submit, handles Shift+Enter and IME guard, populates suggestions without auto-submit, and stores draft across /register navigation', async () => {
     vi.useFakeTimers()
     const app = await mountLanding()
@@ -255,13 +308,16 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(readPendingIdeaDraft()).toBeNull()
 
     // Clicking suggestion populates Hero without auto-submitting or affecting Closing composer
-    const chip = Array.from(app.container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Habit tracker with streaks'),
+    const selectedSuggestion = HERO_SUGGESTIONS.find(
+      (suggestion) => suggestion.id === 'personal-finance',
+    )!
+    const chip = Array.from(app.container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes(selectedSuggestion.title),
     )!
     await act(async () => {
       chip.click()
     })
-    expect(heroTextarea.value).toBe('Habit tracker with streaks')
+    expect(heroTextarea.value).toBe(selectedSuggestion.prompt)
     expect(closingTextarea.value).toBe('')
     expect(heroSubmit.disabled).toBe(false)
     expect(app.router.state.location.pathname).toBe('/')
@@ -292,9 +348,9 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
 
     const savedDraft = readPendingIdeaDraft()
     expect(savedDraft).not.toBeNull()
-    expect(savedDraft?.idea).toBe('Habit tracker with streaks')
+    expect(savedDraft?.idea).toBe(selectedSuggestion.prompt)
     expect(window.sessionStorage.getItem(PENDING_IDEA_STORAGE_KEY)).toContain(
-      'Habit tracker with streaks',
+      selectedSuggestion.prompt,
     )
     expect(app.router.state.location.pathname).toBe('/register')
     expect(app.router.state.location.searchStr).toBe('')

@@ -19,8 +19,12 @@ export function HeroSection() {
   const [idea, setIdea] = useState('')
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
-  const handleSelectSuggestion = (suggestion: string) => {
-    setIdea(suggestion)
+  const handleSelectSuggestion = (suggestionId: string) => {
+    const suggestion = HERO_SUGGESTIONS.find((item) => item.id === suggestionId)
+    if (!suggestion) {
+      return
+    }
+    setIdea(suggestion.prompt)
     textareaRef.current?.focus()
   }
 
@@ -60,25 +64,47 @@ export function HeroSection() {
           </div>
 
           <div
+            role="group"
             aria-label="Example app ideas"
-            className="mx-auto mt-4 flex max-w-[780px] flex-wrap items-center justify-center gap-2"
+            className="mx-auto mt-3 grid max-w-[780px] grid-cols-1 gap-2.5 sm:grid-cols-2"
           >
             {HERO_SUGGESTIONS.map((suggestion) => {
-              const isSelected = idea.trim() === suggestion
+              const Icon = suggestion.icon
+              const isSelected = idea.trim() === suggestion.prompt
               return (
                 <button
-                  key={suggestion}
+                  key={suggestion.id}
                   type="button"
-                  onClick={() => handleSelectSuggestion(suggestion)}
+                  onClick={() => handleSelectSuggestion(suggestion.id)}
+                  aria-pressed={isSelected}
                   className={cn(
-                    'cursor-pointer rounded-full border px-3.5 py-1.5 text-[13px] leading-[18px] transition-colors duration-150',
+                    'flex h-full w-full cursor-pointer items-start gap-3 rounded-[12px] border px-4 py-3.5 text-left transition-colors duration-150',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                     isSelected
-                      ? 'border-[var(--accent)] bg-accent-subtle text-accent-text'
-                      : 'border-border bg-surface text-foreground-secondary hover:border-border-strong hover:text-foreground',
+                      ? 'border-[var(--accent)] bg-accent-subtle'
+                      : 'border-border bg-surface hover:border-border-strong hover:bg-surface-subtle',
                   )}
                 >
-                  {suggestion}
+                  <Icon
+                    className={cn(
+                      'mt-[3px] size-[18px] shrink-0',
+                      isSelected ? 'text-accent-text' : 'text-foreground-secondary',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span
+                      className={cn(
+                        'block text-[14px] font-medium leading-5',
+                        isSelected ? 'text-accent-text' : 'text-foreground',
+                      )}
+                    >
+                      {suggestion.title}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-[1.4] text-foreground-secondary">
+                      {suggestion.description}
+                    </span>
+                  </span>
                 </button>
               )
             })}
