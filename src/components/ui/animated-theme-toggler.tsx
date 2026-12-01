@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentPropsWithoutRef,
-  type ReactNode,
-} from 'react'
+import { useCallback, useRef, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { flushSync } from 'react-dom'
 import { cn } from '@/lib/cn'
@@ -24,13 +17,10 @@ interface AnimatedThemeTogglerProps extends Omit<ComponentPropsWithoutRef<'butto
   variant?: TransitionVariant
   /** When true, the transition expands from the viewport center instead of the button center. */
   fromCenter?: boolean
-  /**
-   * Controlled theme value. When provided, the parent owns persistence and this
-   * component never writes to localStorage or toggles the document class itself.
-   */
-  theme?: 'light' | 'dark'
-  /** Called synchronously inside the View Transition callback. */
-  onThemeChange?: (theme: 'light' | 'dark') => void
+  /** Canonical resolved theme. Specenter's provider owns persistence. */
+  theme: 'light' | 'dark'
+  /** Applies the canonical preference synchronously inside the View Transition callback. */
+  onThemeChange: (theme: 'light' | 'dark') => void
   children?: ReactNode
 }
 
@@ -280,9 +270,10 @@ export function startThemeViewTransition({
 
 /**
  * Magic UI Animated Theme Toggler, adapted for Specenter's canonical theme
- * provider. Controlled mode delegates persistence to `onThemeChange` and never
- * toggles the document class on its own, so the stored preference, resolved
- * theme, React state, and document color scheme stay in agreement.
+ * provider. It holds no theme state: every mutation delegates to
+ * `onThemeChange` inside the View Transition callback, so the stored
+ * preference, resolved theme, React state, and document color scheme stay in
+ * agreement.
  */
 export function AnimatedThemeToggler({
   className,
@@ -295,28 +286,8 @@ export function AnimatedThemeToggler({
   ...props
 }: AnimatedThemeTogglerProps) {
   const shape = variant ?? 'circle'
-  const isControlled = theme !== undefined
-  const [internalIsDark, setInternalIsDark] = useState(false)
-  const isDark = isControlled ? theme === 'dark' : internalIsDark
+  const isDark = theme === 'dark'
   const buttonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (isControlled) return
-
-    const updateTheme = () => {
-      setInternalIsDark(document.documentElement.classList.contains('dark'))
-    }
-
-    updateTheme()
-
-    const observer = new MutationObserver(updateTheme)
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    })
-
-    return () => observer.disconnect()
-  }, [isControlled])
 
   const toggleTheme = useCallback(() => {
     const button = buttonRef.current
@@ -328,16 +299,9 @@ export function AnimatedThemeToggler({
       duration,
       variant: shape,
       fromCenter,
-      apply: () => {
-        if (isControlled) {
-          onThemeChange?.(nextTheme)
-          return
-        }
-        document.documentElement.classList.toggle('dark')
-        setInternalIsDark(nextTheme === 'dark')
-      },
+      apply: () => onThemeChange(nextTheme),
     })
-  }, [duration, fromCenter, isControlled, isDark, onThemeChange, shape])
+  }, [duration, fromCenter, isDark, onThemeChange, shape])
 
   return (
     <button
