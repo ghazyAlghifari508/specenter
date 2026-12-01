@@ -40,16 +40,16 @@ export function HeroSection() {
         pattern="horizon"
         colors="#168BFF"
         dotSize={1}
-        intensity={0.55}
+        intensity={0.8}
         speed={backgroundPaused ? 0 : 0.6}
         fps={30}
         data-testid="hero-dither"
-        className="z-0 opacity-70 dark:opacity-55"
+        className="z-0 opacity-90 dark:opacity-75"
         style={{
           maskImage:
-            'linear-gradient(to bottom, transparent 0%, transparent 24%, #000 56%, #000 92%, transparent 100%)',
+            'linear-gradient(to bottom, transparent 0%, transparent 18%, #000 46%, #000 96%, transparent 100%)',
           WebkitMaskImage:
-            'linear-gradient(to bottom, transparent 0%, transparent 24%, #000 56%, #000 92%, transparent 100%)',
+            'linear-gradient(to bottom, transparent 0%, transparent 18%, #000 46%, #000 96%, transparent 100%)',
         }}
       />
       {prefersReducedMotion ? null : (
