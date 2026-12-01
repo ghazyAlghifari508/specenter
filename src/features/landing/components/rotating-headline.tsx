@@ -67,7 +67,7 @@ export function RotatingHeadline({
   id?: string
 }) {
   const prefersReducedMotion = usePrefersReducedMotion()
-  const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.4, triggerOnce: false })
+  const { ref, inView } = useInView<HTMLHeadingElement>({ threshold: 0.4, triggerOnce: false })
   const documentVisible = useDocumentVisible()
   const [activeIndex, setActiveIndex] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
@@ -96,54 +96,51 @@ export function RotatingHeadline({
     prefersReducedMotion,
   ])
 
-  if (prefersReducedMotion) {
-    return (
-      <h1 id={id} className={cn('mx-auto', className)}>
-        {primaryHeadline}
-      </h1>
-    )
-  }
-
   return (
     <>
-      <h1 id={id} className={cn('mx-auto', className)}>
-        <span className="sr-only">{primaryHeadline}</span>
-        <span
-          ref={ref}
-          aria-hidden="true"
-          data-testid="rotating-headline"
-          className="relative grid w-full overflow-hidden"
-        >
-          {headlines.map((headline, index) => (
+      <h1 ref={ref} id={id} className={cn('mx-auto', className)}>
+        {prefersReducedMotion ? (
+          primaryHeadline
+        ) : (
+          <>
+            <span className="sr-only">{primaryHeadline}</span>
             <span
-              key={`sizing-${index}`}
-              className="invisible col-start-1 row-start-1 block py-[0.1em] select-none"
+              aria-hidden="true"
+              data-testid="rotating-headline"
+              className="relative grid w-full overflow-hidden"
             >
-              {headline}
+              {headlines.map((headline, index) => (
+                <span
+                  key={`sizing-${index}`}
+                  className="invisible col-start-1 row-start-1 block py-[0.1em] select-none"
+                >
+                  {headline}
+                </span>
+              ))}
+              <span className="col-start-1 row-start-1 block">
+                <AnimatePresence initial={false} mode="sync">
+                  <motion.span
+                    key={activeIndex}
+                    data-testid="rotating-headline-item"
+                    className="absolute inset-0 block py-[0.1em]"
+                    initial={HEADLINE_ENTER}
+                    animate={HEADLINE_REST}
+                    exit={HEADLINE_EXIT}
+                    transition={{
+                      type: 'tween',
+                      duration: HEADLINE_TRANSITION_SECONDS,
+                      ease: HEADLINE_EASE,
+                    }}
+                  >
+                    {activeHeadline}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
             </span>
-          ))}
-          <span className="col-start-1 row-start-1 block">
-            <AnimatePresence initial={false} mode="sync">
-              <motion.span
-                key={activeIndex}
-                data-testid="rotating-headline-item"
-                className="absolute inset-0 block py-[0.1em]"
-                initial={HEADLINE_ENTER}
-                animate={HEADLINE_REST}
-                exit={HEADLINE_EXIT}
-                transition={{
-                  type: 'tween',
-                  duration: HEADLINE_TRANSITION_SECONDS,
-                  ease: HEADLINE_EASE,
-                }}
-              >
-                {activeHeadline}
-              </motion.span>
-            </AnimatePresence>
-          </span>
-        </span>
+          </>
+        )}
       </h1>
-      {canRotate ? (
+      {canRotate && !prefersReducedMotion ? (
         <button
           type="button"
           onClick={() => setIsPaused((current) => !current)}
