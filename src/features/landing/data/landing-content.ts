@@ -91,8 +91,8 @@ export interface AgentHandoffItem {
  * - Google Antigravity from the official site favicon.
  */
 export const CODING_AGENTS: readonly AgentHandoffItem[] = [
-  { id: 'claude-code', name: '[CC]', logoSrc: claudeLogo },
-  { id: 'codex', name: '[OC]', logoSrc: openaiLogo, monochrome: true },
+  { id: 'claude-code', name: 'Claude Code', logoSrc: claudeLogo },
+  { id: 'codex', name: 'OpenAI Codex', logoSrc: openaiLogo, monochrome: true },
   { id: 'cursor', name: 'Cursor', logoSrc: cursorLogo, monochrome: true },
   { id: 'google-antigravity', name: 'Google Antigravity', logoSrc: googleAntigravityLogo },
   { id: 'opencode', name: 'OpenCode', logoSrc: opencodeLogo, monochrome: true },
