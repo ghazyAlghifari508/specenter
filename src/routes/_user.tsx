@@ -1,5 +1,5 @@
 import { Outlet, createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
+import { LogoSplash } from '@/components/brand'
 import { useEffect } from 'react'
 import { AccountRestrictionGate } from '@/features/admin/restriction/account-restriction-gate'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
@@ -43,10 +43,7 @@ function UserProtectedLayoutRoute() {
   if (status === 'initializing') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground-secondary">
-        <div className="flex items-center gap-2.5 text-[14px]">
-          <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-          <span>Loading workspace...</span>
-        </div>
+        <LogoSplash size={240} label="Loading workspace" showLabel />
       </div>
     )
   }
