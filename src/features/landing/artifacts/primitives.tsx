@@ -170,16 +170,19 @@ export function RevealRow({
   visible,
   delay = 0,
   className,
+  style,
   children,
 }: {
   visible: boolean
   delay?: number
   className?: string
+  style?: CSSProperties
   children: ReactNode
 }) {
   return (
     <motion.div
       className={className}
+      style={style}
       initial={false}
       animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : 3 }}
       transition={{ duration: visible ? 0.28 : 0, delay: visible ? delay : 0, ease: EASE_OUT }}
