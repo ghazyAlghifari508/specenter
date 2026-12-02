@@ -604,32 +604,9 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(techSection.textContent).not.toContain('TypeScript')
   })
 
-  it('renders Workspace capabilities, Pricing placeholder tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {
+  it('renders Pricing placeholder tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
-
-    // Workspace capabilities: one preview plus accessible capability switching
-    const workspaceSection = app.container.querySelector(
-      '[aria-labelledby="workspace-section-heading"]',
-    )!
-    expect(workspaceSection.textContent).toContain(
-      'Keep your plan organized as your project evolves',
-    )
-    for (const cap of [
-      'Resume your plan',
-      'Review your specifications',
-      'Track implementation progress',
-    ]) {
-      expect(workspaceSection.textContent).toContain(cap)
-    }
-    const progressTab = Array.from(workspaceSection.querySelectorAll('[role="tab"]')).find((tab) =>
-      tab.textContent?.includes('Track implementation progress'),
-    ) as HTMLElement
-    await act(async () => {
-      progressTab.click()
-    })
-    expect(progressTab.getAttribute('aria-selected')).toBe('true')
-    expect(workspaceSection.textContent).toContain('3 / 10 done')
 
     // Pricing preview uses Free/Pro/Max placeholder copy without invented prices or legacy terms
     expect(app.container.textContent).toContain('Placeholder tier')
