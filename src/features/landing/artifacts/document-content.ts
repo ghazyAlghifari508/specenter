@@ -114,8 +114,3 @@ export const ACCEPTANCE_CRITERIA_DOCUMENT: ShowcaseDocument = {
   title: 'Acceptance Criteria — Expense Tracker',
   blocks: AC_BLOCKS,
 }
-
-export const SHOWCASE_DOCUMENTS = {
-  prd: PRODUCT_REQUIREMENTS_DOCUMENT,
-  acceptance: ACCEPTANCE_CRITERIA_DOCUMENT,
-} as const

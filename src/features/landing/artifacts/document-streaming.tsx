@@ -106,7 +106,6 @@ export function useDocumentStream({
 
   return {
     revealed: visibleWords,
-    complete: visibleWords >= layout.total,
     entries: layout.entries,
     sections,
     activeSectionId: activeSection?.id ?? null,

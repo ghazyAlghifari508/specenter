@@ -44,11 +44,8 @@ export function useAgentSimulation({
   )
 
   return {
-    events,
-    applied: visible,
     state,
     columns: simulationColumns(state),
     progress: simulationProgress(state),
-    complete: visible >= events.length,
   }
 }
