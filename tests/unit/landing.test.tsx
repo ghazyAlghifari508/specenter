@@ -563,7 +563,13 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(problemSolution.textContent).toContain('With Specenter')
     expect(problemSolution.textContent).toContain('I want to build a website.')
     expect(problemSolution.textContent).not.toContain('Choose your stack')
-    expect(problemSolution.querySelectorAll('button')).toHaveLength(0)
+
+    // The only control in the showcase is the focus/hover-revealed pause
+    // toggle required for motion that runs longer than five seconds.
+    expect(problemSolution.querySelectorAll('button')).toHaveLength(1)
+    const pauseControl = problemSolution.querySelector('button')!
+    expect(pauseControl.getAttribute('aria-pressed')).toBe('false')
+    expect(pauseControl.textContent).toContain('Pause comparison animation')
 
     const bento = app.container.querySelector(`#${LANDING_ANCHOR_IDS.taskCanvas}`)!
     expect(

@@ -11,15 +11,17 @@ const LABEL =
 export function DirectPromptingPreview({
   blocks,
   outcome,
+  cycle,
 }: {
   blocks: readonly SimulationBlock[]
   outcome: boolean
+  cycle: number
 }) {
   const followKey = `${blocks.length}:${blocks.reduce(
     (total, block) => total + (block.kind === 'text' ? block.content.length : 0),
     0,
-  )}`
-  const { ref, onScroll } = useAutoFollow<HTMLDivElement>(followKey)
+  )}:${outcome ? 1 : 0}`
+  const { ref, onScroll } = useAutoFollow<HTMLDivElement>(followKey, cycle)
 
   return (
     <WorkflowFrame label={LABEL} meta="Coding agent" scrollerRef={ref} onScroll={onScroll}>

@@ -150,12 +150,13 @@ function PlanningArtifacts() {
 
 /** Right workflow: clarification, structured artifacts, then the agent handoff. */
 export function SpecenterPlanningPreview({
+  cycle,
   idea,
   questions,
   artifacts,
   blocks,
   outcome,
-}: SpecenterWorkflowState) {
+}: SpecenterWorkflowState & { cycle: number }) {
   const followKey = [
     idea ? 1 : 0,
     questions.length,
@@ -165,7 +166,7 @@ export function SpecenterPlanningPreview({
     blocks.length,
     blocks.reduce((total, block) => total + (block.kind === 'text' ? block.content.length : 0), 0),
   ].join(':')
-  const { ref, onScroll } = useAutoFollow<HTMLDivElement>(followKey)
+  const { ref, onScroll } = useAutoFollow<HTMLDivElement>(followKey, cycle)
 
   return (
     <MotionConfig reducedMotion="user">

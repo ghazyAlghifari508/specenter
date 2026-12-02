@@ -68,8 +68,12 @@ const QUESTION_HOLD = 900
 const SELECTION_HOLD = 520
 const ARTIFACTS_HOLD = 1300
 const OUTCOME_HOLD = 900
-/** Both final states hold long enough to be compared side by side. */
-const FINAL_HOLD = 8500
+/**
+ * Final-state hold: both workflows stay complete and readable for this long
+ * before the storyboard restarts. Kept short (2–4 s) so the showcase keeps
+ * moving, and inside the "pause or stop" window WCAG asks for.
+ */
+export const FINAL_STATE_HOLD = 3200
 
 interface TextChunk {
   readonly index: number
@@ -239,7 +243,8 @@ export function createComparisonSteps(): readonly ComparisonStep[] {
     steps.push({ id: step.id, hold: step.hold, specenter: step.specenter })
   }
 
-  steps.push({ id: 'comparison-hold', hold: FINAL_HOLD })
+  // The closing hold is owned by the loop (`FINAL_STATE_HOLD`), so the storyboard
+  // itself stops on the last real event and never carries a no-op hold step.
   return steps
 }
 
@@ -408,9 +413,11 @@ export function applyComparisonStep(state: ComparisonState, step: ComparisonStep
 }
 
 /**
- * Single timer for the comparison. Each beat holds for its own duration, then
- * the next one applies; leaving the viewport freezes the story where it stands
- * and reduced motion jumps straight to the completed comparison.
+ * Single timer for the comparison, looping forever. Each beat holds for its own
+ * duration, then the next one applies; the completed comparison is held for
+ * `FINAL_STATE_HOLD` and then the same coordinated storyboard restarts from the
+ * shared idea. Leaving the viewport (or pausing) freezes the story where it
+ * stands, and reduced motion jumps straight to the completed comparison.
  */
 export function useComparisonSequence({
   active,
@@ -421,14 +428,24 @@ export function useComparisonSequence({
 }) {
   const steps = useMemo<readonly ComparisonStep[]>(() => createComparisonSteps(), [])
   // The shared idea is the starting state, so neither panel is ever blank
-  // before the sequence begins.
+  // before the sequence begins and no empty frame is shown when it restarts.
   const [applied, setApplied] = useState(1)
+  const [cycle, setCycle] = useState(0)
   const visible = reducedMotion ? steps.length : applied
 
   useEffect(() => {
-    if (reducedMotion || !active || applied >= steps.length) {
+    if (reducedMotion || !active) {
       return
     }
+
+    if (applied >= steps.length) {
+      const restart = window.setTimeout(() => {
+        setApplied(1)
+        setCycle((current) => current + 1)
+      }, FINAL_STATE_HOLD)
+      return () => window.clearTimeout(restart)
+    }
+
     const hold = steps[applied]?.hold ?? 700
     const timer = window.setTimeout(
       () => setApplied((current) => Math.min(steps.length, current + 1)),
@@ -442,5 +459,5 @@ export function useComparisonSequence({
     [steps, visible],
   )
 
-  return { state }
+  return { state, cycle }
 }

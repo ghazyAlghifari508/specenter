@@ -2,6 +2,10 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  createComparisonSteps,
+  FINAL_STATE_HOLD,
+} from '@/features/landing/comparison/comparison-sequence'
 import { ProblemSolutionSection } from '@/features/landing/sections/problem-solution-section'
 
 const reactTestGlobal = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -170,6 +174,53 @@ describe('problem–solution showcase', () => {
     )
     expectOrder(handoff, ['prd.md', 'ac.md', 'implementation tasks'])
   })
+
+  it('holds the finished comparison, restarts the same storyboard, and keeps the panel frames', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('matchMedia', createMatchMediaMock(false))
+    const container = mountSection()
+    const section = container.querySelector('section')!
+    const steps = createComparisonSteps()
+    const frames = Array.from(section.querySelectorAll('[role="img"]'))
+    expect(frames).toHaveLength(2)
+
+    for (let index = 1; index < steps.length; index += 1) {
+      act(() => {
+        vi.advanceTimersByTime(steps[index]!.hold)
+      })
+    }
+    expect(section.textContent).toContain('Requirements discovered during coding')
+    expect(section.textContent).toContain('Ready for agent handoff')
+
+    // The only control freezes the finished comparison for as long as needed.
+    const pauseControl = section.querySelector('button')!
+    act(() => {
+      pauseControl.click()
+    })
+    expect(pauseControl.getAttribute('aria-pressed')).toBe('true')
+    expect(pauseControl.textContent).toContain('Resume comparison animation')
+    act(() => {
+      vi.advanceTimersByTime(600_000)
+    })
+    expect(section.textContent).toContain('Requirements discovered during coding')
+
+    // Resuming holds the outcome, then restarts from the shared idea.
+    act(() => {
+      pauseControl.click()
+    })
+    act(() => {
+      vi.advanceTimersByTime(FINAL_STATE_HOLD)
+    })
+    expect(section.textContent).not.toContain('Requirements discovered during coding')
+    expect(section.textContent).not.toContain('Ready for agent handoff')
+    expect(section.textContent).toContain('I want to build a website.')
+
+    const restartedFrames = Array.from(section.querySelectorAll('[role="img"]'))
+    expect(restartedFrames).toHaveLength(frames.length)
+    restartedFrames.forEach((frame, index) => {
+      expect(frame).toBe(frames[index])
+    })
+  }, 20_000)
 
   it('streams progressively instead of jumping to the finished comparison', () => {
     vi.useFakeTimers()

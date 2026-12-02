@@ -9,6 +9,7 @@ import {
 import {
   applyComparisonStep,
   createComparisonSteps,
+  FINAL_STATE_HOLD,
   initialComparisonState,
   type ComparisonState,
 } from '@/features/landing/comparison/comparison-sequence'
@@ -34,14 +35,47 @@ describe('comparison storyboard', () => {
     expect(first?.specenter).toEqual({ kind: 'idea' })
   })
 
-  it('gives every beat a unique id and keeps the run between 20 and 30 seconds', () => {
+  it('gives every beat a unique id, keeps the story between 20 and 30 seconds, and holds the final state for 2-4 seconds', () => {
     const ids = steps.map((step) => step.id)
     expect(new Set(ids).size).toBe(ids.length)
     expect(steps.length).toBeGreaterThan(30)
 
-    const total = steps.reduce((sum, step) => sum + step.hold, 0)
-    expect(total).toBeGreaterThanOrEqual(20_000)
-    expect(total).toBeLessThanOrEqual(30_000)
+    const storyboard = steps.reduce((sum, step) => sum + step.hold, 0)
+    expect(storyboard).toBeGreaterThanOrEqual(20_000)
+    expect(storyboard).toBeLessThanOrEqual(30_000)
+
+    // The completed comparison is held by the loop, not by a no-op step: 2–4 s
+    // is long enough to read the outcome and short enough to keep the loop live.
+    expect(FINAL_STATE_HOLD).toBeGreaterThanOrEqual(2_000)
+    expect(FINAL_STATE_HOLD).toBeLessThanOrEqual(4_000)
+    expect(storyboard + FINAL_STATE_HOLD).toBeLessThanOrEqual(30_000)
+  })
+
+  it('ends on a real beat so the restart never renders an empty hold frame', () => {
+    for (const step of steps) {
+      expect(Boolean(step.direct) || Boolean(step.specenter)).toBe(true)
+    }
+    expect(steps.at(-1)?.id).toBe('specenter-outcome')
+    expect(steps.at(-1)?.specenter).toEqual({ kind: 'outcome' })
+  })
+
+  it('restarts from a complete initial scene and replays identical cycles', () => {
+    const completed = JSON.stringify(runSteps())
+
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      expect(JSON.stringify(runSteps())).toBe(completed)
+    }
+
+    // Both panels keep their own starting content, so a restart is a real scene
+    // (shared prompt plus the idea card) and not a cleared/blank frame.
+    const restarted = steps.slice(0, 1).reduce(applyComparisonStep, initialComparisonState())
+    expect(restarted.direct.blocks.map((block) => block.id)).toEqual(['direct-prompt-1'])
+    expect(restarted.direct.outcome).toBe(false)
+    expect(restarted.specenter.idea).toBe(true)
+    expect(restarted.specenter.questions).toHaveLength(0)
+    expect(restarted.specenter.artifacts).toBe(false)
+    expect(restarted.specenter.blocks).toHaveLength(0)
+    expect(restarted.specenter.outcome).toBe(false)
   })
 
   it('keeps the direct workflow chronological', () => {
