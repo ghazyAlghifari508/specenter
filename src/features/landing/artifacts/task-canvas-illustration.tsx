@@ -80,9 +80,8 @@ export function TaskCanvasIllustration() {
   return (
     <div
       ref={ref}
-      data-artifact-paused={!active ? 'true' : undefined}
-      data-artifact-settled={settled ? 'true' : undefined}
-      className="h-full"
+      data-artifact-paused={!active || paused ? 'true' : undefined}
+      className="h-[340px] sm:h-[380px] lg:h-full"
     >
       <ArtifactPreviewFrame>
         <ArtifactStage label={LABEL} world={TASK_CANVAS_WORLD}>

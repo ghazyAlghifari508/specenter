@@ -14,8 +14,8 @@ export interface DocumentBlock {
 export interface ShowcaseDocument {
   /** File label shown in the document chrome, e.g. `prd.md`. */
   readonly file: string
-  /** Title shown in the document header. */
-  readonly header: string
+  /** Illustrative project the document belongs to. */
+  readonly project: string
   /** Body title, always visible so a reset never leaves an empty frame. */
   readonly title: string
   readonly blocks: readonly DocumentBlock[]
@@ -103,14 +103,14 @@ const AC_BLOCKS: readonly DocumentBlock[] = [
 
 export const PRODUCT_REQUIREMENTS_DOCUMENT: ShowcaseDocument = {
   file: 'prd.md',
-  header: 'Product requirements',
+  project: 'Expense Tracker',
   title: 'Expense Tracker',
   blocks: PRD_BLOCKS,
 }
 
 export const ACCEPTANCE_CRITERIA_DOCUMENT: ShowcaseDocument = {
   file: 'ac.md',
-  header: 'Acceptance criteria',
+  project: 'Expense Tracker',
   title: 'Acceptance Criteria — Expense Tracker',
   blocks: AC_BLOCKS,
 }

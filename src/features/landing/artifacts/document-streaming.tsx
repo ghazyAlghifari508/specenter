@@ -177,15 +177,19 @@ export function DocumentIllustration({
   }, [reducedMotion, revealed])
 
   return (
-    <div className={cn('h-full w-full', DOCUMENT_STAGE_HEIGHT)}>
+    <div className={cn('w-full', DOCUMENT_STAGE_HEIGHT)}>
       <div
         role="img"
         aria-label={label}
         className="flex h-full w-full flex-col overflow-hidden rounded-[10px] border border-border-subtle bg-background"
       >
-        <div className="flex h-[28px] shrink-0 items-center justify-between border-b border-border-subtle px-2.5">
-          <span className="text-[11px] font-medium text-foreground">{document.header}</span>
-          <span className="font-mono text-[10px] text-foreground-muted">{document.file}</span>
+        <div className="flex h-[28px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-2.5">
+          <span dir="ltr" className="font-mono text-[10.5px] font-medium text-foreground">
+            {document.file}
+          </span>
+          <span className="min-w-0 truncate text-[10px] text-foreground-muted">
+            {document.project}
+          </span>
         </div>
 
         <div className="flex min-h-0 flex-1" aria-hidden="true">
