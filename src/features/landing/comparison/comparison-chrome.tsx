@@ -165,9 +165,8 @@ export function WorkflowFrame({
       aria-label={label}
       className="flex h-[360px] flex-col overflow-hidden rounded-[12px] border border-border-subtle bg-background lg:h-[400px]"
     >
-      <div className="flex h-[30px] shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-3">
+      <div className="flex h-[30px] shrink-0 items-center gap-2 border-b border-border-subtle px-3">
         <span className="text-[11px] font-medium text-foreground">{meta}</span>
-        <span className="font-mono text-[9px] text-foreground-muted">Example session</span>
       </div>
       <div
         ref={scrollerRef}
