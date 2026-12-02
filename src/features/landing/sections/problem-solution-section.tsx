@@ -48,7 +48,7 @@ export function ProblemSolutionSection() {
         <div className="mt-10 lg:mt-12">
           <SharedIdeaComposer />
         </div>
-        <BranchConnector active={active} reducedMotion={prefersReducedMotion} />
+        <BranchConnector />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <ComparisonPanel

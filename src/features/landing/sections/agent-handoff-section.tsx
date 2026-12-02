@@ -22,6 +22,8 @@ const TRAVEL_SPEED = 450
 const LIGHT_OVERRUN = 8
 /** Shared start offset; the beams are never staggered against each other. */
 const BEAM_DELAY = 0.2
+/** Rest between two passes; every cable restarts together after it. */
+const LOOP_PAUSE = 0.5
 
 /**
  * Handoff topology: three cables leave the middle of each hub side and reach
@@ -185,6 +187,10 @@ export function AgentHandoffSection() {
   })
 
   const beamsActive = inView && !reducedMotion
+  const cycleDuration = stage.routes.reduce(
+    (longest, route) => Math.max(longest, route.duration),
+    0,
+  )
 
   useEffect(() => {
     const container = artworkRef.current
@@ -286,7 +292,15 @@ export function AgentHandoffSection() {
                     strokeDasharray={route.dashArray}
                     initial={{ strokeDashoffset: route.dashStart }}
                     animate={{ strokeDashoffset: route.dashEnd }}
-                    transition={{ duration: route.duration, ease: 'linear', delay: BEAM_DELAY }}
+                    transition={{
+                      duration: route.duration,
+                      ease: 'linear',
+                      delay: BEAM_DELAY,
+                      repeat: Infinity,
+                      // Each cable keeps its own speed, then waits out the rest of
+                      // the shared cycle so all six restart at the same moment.
+                      repeatDelay: Math.max(0, cycleDuration - route.duration) + LOOP_PAUSE,
+                    }}
                   />
                 ) : null}
               </g>

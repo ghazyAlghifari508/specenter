@@ -50,27 +50,19 @@ function useElementWidth<T extends HTMLElement>() {
 }
 
 /**
- * The shared idea forks into both workflow panels with the same cable language
- * the canvas illustration uses: bezier paths with travelling accent beams.
- * Reduced motion keeps the paths and drops the beams.
+ * The shared idea forks into both workflow panels with the same static cable
+ * language the canvas illustration uses: bezier paths, no travelling beams.
  */
-export function BranchConnector({
-  active,
-  reducedMotion,
-}: {
-  active: boolean
-  reducedMotion: boolean
-}) {
+export function BranchConnector() {
   const { ref, width } = useElementWidth<HTMLDivElement>()
   const viewBoxWidth = Math.max(width, 1)
   const centerX = width / 2
   const columnWidth = Math.max((width - PANEL_GAP) / 2, 0)
   const leftX = columnWidth / 2
   const rightX = width - columnWidth / 2
-  const showBeams = !reducedMotion
 
   return (
-    <div ref={ref} aria-hidden="true" data-artifact-paused={!active ? 'true' : undefined}>
+    <div ref={ref} aria-hidden="true">
       <svg
         width={width}
         height={CONNECTOR_HEIGHT}
@@ -89,14 +81,11 @@ export function BranchConnector({
           from={{ x: centerX, y: FORK_Y }}
           to={{ x: leftX, y: CONNECTOR_HEIGHT }}
           drawn
-          showBeam={showBeams}
         />
         <CanvasCable
           from={{ x: centerX, y: FORK_Y }}
           to={{ x: rightX, y: CONNECTOR_HEIGHT }}
           drawn
-          showBeam={showBeams}
-          beamDelay={0.5}
         />
       </svg>
 
@@ -112,7 +101,6 @@ export function BranchConnector({
           from={{ x: centerX, y: 0 }}
           to={{ x: centerX, y: MOBILE_CONNECTOR_HEIGHT }}
           drawn
-          showBeam={showBeams}
         />
       </svg>
     </div>
