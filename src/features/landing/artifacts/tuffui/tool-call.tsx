@@ -23,8 +23,10 @@ import { EASE_OUT } from '../primitives'
 const TOOL_ICONS: Record<string, LucideIcon> = {
   read: FileText,
   'task.list': ListChecks,
+  load: ListChecks,
   create: FilePlus2,
   edit: PencilLine,
+  update: PencilLine,
   verify: ShieldCheck,
   check: Check,
 }
