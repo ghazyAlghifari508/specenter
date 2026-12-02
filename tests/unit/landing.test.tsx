@@ -550,7 +550,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(video.currentTime).toBe(0)
   })
 
-  it('supports the problem–solution showcase, 6 Coding Agents, and Tech Stack category switching', async () => {
+  it('supports the problem–solution showcase, 6 Coding Agents, and the scattered Tech Stack artwork', async () => {
     vi.useFakeTimers()
     const app = await mountLanding()
     cleanups.push(app.unmount)
@@ -583,26 +583,25 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       expect(String(agentSection.textContent ?? '')).toContain(agentName)
     }
 
-    // Tech stack switching
+    // Tech stack: scattered brand marks around the centred copy, no category control
     const techSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.techStack}`)!
-    expect(techSection.textContent).toContain('React')
-    const mobileTab = Array.from(techSection.querySelectorAll('[role="tab"], button')).find((b) =>
-      b.textContent?.includes('Mobile application'),
-    ) as HTMLElement
-    await act(async () => {
-      mobileTab.click()
-    })
-    expect(techSection.textContent).toContain('Flutter')
-    expect(techSection.textContent).toContain('Kotlin')
+    expect(techSection.textContent).toContain('Plan with your preferred stack.')
+    expect(techSection.textContent).toContain(
+      'Choose your own technologies or start with a suggested stack.',
+    )
+    expect(techSection.querySelectorAll('[role="tab"]')).toHaveLength(0)
+    expect(techSection.querySelectorAll('button')).toHaveLength(0)
 
-    const backendTab = Array.from(techSection.querySelectorAll('[role="tab"], button')).find((b) =>
-      b.textContent?.includes('Backend / API'),
-    ) as HTMLElement
-    await act(async () => {
-      backendTab.click()
-    })
-    expect(techSection.textContent).toContain('FastAPI')
-    expect(techSection.textContent).toContain('Redis')
+    const tiles = Array.from(techSection.querySelectorAll('[data-testid^="tech-scatter-"]'))
+    expect(tiles).toHaveLength(35)
+    expect(techSection.querySelectorAll('[data-testid^="tech-scatter-compact-"]')).toHaveLength(11)
+
+    const accessibleNames = tiles.map((tile) => tile.getAttribute('aria-label'))
+    for (const name of ['React', 'TypeScript', 'Next.js', 'PostgreSQL', 'Flutter']) {
+      expect(accessibleNames).toContain(name)
+    }
+    // Technology names live in the accessibility tree, never as labels under a tile.
+    expect(techSection.textContent).not.toContain('TypeScript')
   })
 
   it('renders Workspace capabilities, Pricing placeholder tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {

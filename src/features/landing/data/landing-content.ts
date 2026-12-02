@@ -5,27 +5,6 @@ import githubCopilotLogo from '@/assets/logos/github-copilot.svg'
 import googleAntigravityLogo from '@/assets/logos/google-antigravity.svg'
 import openaiLogo from '@/assets/logos/openai.svg'
 import opencodeLogo from '@/assets/logos/opencode.svg'
-import techDartLogo from '@/assets/logos/tech-dart.svg'
-import techDockerLogo from '@/assets/logos/tech-docker.svg'
-import techFastapiLogo from '@/assets/logos/tech-fastapi.svg'
-import techFirebaseLogo from '@/assets/logos/tech-firebase.svg'
-import techFlutterLogo from '@/assets/logos/tech-flutter.svg'
-import techGoLogo from '@/assets/logos/tech-go.svg'
-import techKotlinLogo from '@/assets/logos/tech-kotlin.svg'
-import techNestjsLogo from '@/assets/logos/tech-nestjs.svg'
-import techNextjsLogo from '@/assets/logos/tech-nextjs.svg'
-import techNodejsLogo from '@/assets/logos/tech-nodejs.svg'
-import techPostgresqlLogo from '@/assets/logos/tech-postgresql.svg'
-import techPythonLogo from '@/assets/logos/tech-python.svg'
-import techReactLogo from '@/assets/logos/tech-react.svg'
-import techRedisLogo from '@/assets/logos/tech-redis.svg'
-import techSqliteLogo from '@/assets/logos/tech-sqlite.svg'
-import techSupabaseLogo from '@/assets/logos/tech-supabase.svg'
-import techSwiftLogo from '@/assets/logos/tech-swift.svg'
-import techTailwindLogo from '@/assets/logos/tech-tailwindcss.svg'
-import techTypescriptLogo from '@/assets/logos/tech-typescript.svg'
-import techVuejsLogo from '@/assets/logos/tech-vuejs.svg'
-import techExpoLogo from '@/assets/logos/tech-expo.svg'
 
 export interface PromptSuggestion {
   id: string
@@ -99,73 +78,6 @@ export const CODING_AGENTS: readonly AgentHandoffItem[] = [
   { id: 'google-antigravity', name: 'Google Antigravity', logoSrc: googleAntigravityLogo },
   { id: 'opencode', name: 'OpenCode', logoSrc: opencodeLogo, monochrome: true },
   { id: 'github-copilot', name: 'GitHub Copilot', logoSrc: githubCopilotLogo, monochrome: true },
-] as const
-
-export type TechCategoryId = 'web' | 'mobile' | 'backend'
-
-export interface TechStackItem {
-  name: string
-  logoSrc: string
-}
-
-export interface TechCategory {
-  id: TechCategoryId
-  label: string
-  shortLabel: string
-  items: readonly TechStackItem[]
-}
-
-/**
- * Landing marketing showcase only. Logos are genuine brand marks stored locally;
- * the workspace technology catalog (`src/features/tech-stack`) keeps its own
- * categories and is not affected by this composition.
- */
-export const TECH_STACK_CATEGORIES: readonly TechCategory[] = [
-  {
-    id: 'web',
-    label: 'Web application',
-    shortLabel: 'Web',
-    items: [
-      { name: 'TypeScript', logoSrc: techTypescriptLogo },
-      { name: 'React', logoSrc: techReactLogo },
-      { name: 'Next.js', logoSrc: techNextjsLogo },
-      { name: 'Vue', logoSrc: techVuejsLogo },
-      { name: 'Tailwind CSS', logoSrc: techTailwindLogo },
-      { name: 'Node.js', logoSrc: techNodejsLogo },
-      { name: 'PostgreSQL', logoSrc: techPostgresqlLogo },
-      { name: 'Supabase', logoSrc: techSupabaseLogo },
-    ],
-  },
-  {
-    id: 'mobile',
-    label: 'Mobile application',
-    shortLabel: 'Mobile',
-    items: [
-      { name: 'Dart', logoSrc: techDartLogo },
-      { name: 'Flutter', logoSrc: techFlutterLogo },
-      { name: 'Swift', logoSrc: techSwiftLogo },
-      { name: 'Kotlin', logoSrc: techKotlinLogo },
-      { name: 'Expo', logoSrc: techExpoLogo },
-      { name: 'Firebase', logoSrc: techFirebaseLogo },
-      { name: 'SQLite', logoSrc: techSqliteLogo },
-      { name: 'Supabase', logoSrc: techSupabaseLogo },
-    ],
-  },
-  {
-    id: 'backend',
-    label: 'Backend / API',
-    shortLabel: 'Backend',
-    items: [
-      { name: 'Node.js', logoSrc: techNodejsLogo },
-      { name: 'FastAPI', logoSrc: techFastapiLogo },
-      { name: 'NestJS', logoSrc: techNestjsLogo },
-      { name: 'Go', logoSrc: techGoLogo },
-      { name: 'Python', logoSrc: techPythonLogo },
-      { name: 'PostgreSQL', logoSrc: techPostgresqlLogo },
-      { name: 'Redis', logoSrc: techRedisLogo },
-      { name: 'Docker', logoSrc: techDockerLogo },
-    ],
-  },
 ] as const
 
 export interface FaqEntry {

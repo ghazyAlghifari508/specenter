@@ -156,25 +156,25 @@
   }
 }
 
-@keyframes tech-arch-settle {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/*
+ * Technology scatter artwork. Each local brand mark is a single-path SVG used
+ * as an alpha mask, so one asset renders in its official brand colour and swaps
+ * to a light variant in Dark mode without forking the file.
+ */
+.tech-scatter-mark {
+  background-color: var(--tech-brand);
+  -webkit-mask-image: var(--tech-mark);
+  mask-image: var(--tech-mark);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
-.tech-arch-item {
-  animation: tech-arch-settle 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tech-arch-item {
-    animation: none;
-  }
+.dark .tech-scatter-mark {
+  background-color: var(--tech-brand-dark, var(--tech-brand));
 }
 
 /*

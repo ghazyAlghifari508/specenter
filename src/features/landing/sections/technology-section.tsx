@@ -1,111 +1,150 @@
-import { useState } from 'react'
+import { useRef, type CSSProperties } from 'react'
+import {
+  motion,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { TECH_STACK_CATEGORIES, type TechCategoryId } from '@/features/landing/data/landing-content'
+import {
+  TECHNOLOGY_SCATTER_ITEMS,
+  TECHNOLOGY_SCATTER_ITEMS_COMPACT,
+  type TechnologyScatterItem,
+} from '@/features/landing/data/technology-scatter'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
+import { cn } from '@/lib/cn'
 
-const TECH_SEGMENT_OPTIONS: { value: TechCategoryId; label: string }[] = TECH_STACK_CATEGORIES.map(
-  (category) => ({
-    value: category.id,
-    label: category.label,
-  }),
-)
+/**
+ * Critically damped, so the scatter settles shortly after the user stops
+ * scrolling: no bounce, no repeated oscillation, no rubber banding.
+ */
+const SCATTER_SPRING = { stiffness: 100, damping: 20, mass: 1 } as const
 
-/** Arch ("n") offsets: edges sit lowest, the middle is raised. */
-function archOffset(index: number, total: number): number {
-  if (total <= 1) {
-    return 0
-  }
-  const progress = index / (total - 1)
-  return Math.sin(progress * Math.PI) * 62
+/**
+ * Brand marks are single-path masks, so one local SVG renders in its official
+ * brand colour, with a light variant for marks that are black by definition.
+ */
+type TechnologyMarkStyle = CSSProperties & {
+  '--tech-brand': string
+  '--tech-brand-dark': string
+  '--tech-mark': string
+}
+
+interface TechnologyScatterTileProps {
+  item: TechnologyScatterItem
+  progress: MotionValue<number>
+  /** Which composition this tile belongs to at the current breakpoint. */
+  placement: string
+}
+
+function TechnologyScatterTile({ item, progress, placement }: TechnologyScatterTileProps) {
+  const x = useTransform(progress, [0, 1], [0, item.scatterX * item.depth])
+  const y = useTransform(progress, [0, 1], [0, item.scatterY * item.depth])
+  const rotate = useTransform(progress, [0, 1], [0, item.scatterRotation])
+
+  return (
+    <div
+      className={cn('absolute', placement)}
+      style={{
+        left: `${item.x}%`,
+        top: `${item.y}%`,
+        width: item.size,
+        height: item.size,
+        // Static positioning transform: centring plus the curated initial
+        // rotation. Motion only ever writes on the surface below, so the two
+        // never overwrite each other.
+        transform: `translate(-50%, -50%) rotate(${item.rotation}deg)`,
+      }}
+    >
+      <motion.div
+        className="flex h-full w-full items-center justify-center rounded-[12px] border border-border-subtle bg-surface shadow-[0_1px_2px_rgba(23,23,23,0.05)] dark:border-border dark:shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+        style={{ x, y, rotate }}
+      >
+        <span
+          role="img"
+          aria-label={item.name}
+          data-testid={`tech-scatter-${item.id}`}
+          className="tech-scatter-mark h-[52%] w-[52%]"
+          style={
+            {
+              '--tech-brand': item.brandColor,
+              '--tech-brand-dark': item.brandColorDark ?? item.brandColor,
+              '--tech-mark': `url("${item.logoSrc}")`,
+            } as TechnologyMarkStyle
+          }
+        />
+      </motion.div>
+    </div>
+  )
 }
 
 /**
- * Technology showcase as a curved arch of genuine logos with names.
- * Category switching animates opacity/position only; the section height is fixed.
+ * Technology ecosystem: a deterministic asymmetric scatter of genuine brand
+ * marks around the centred copy. Scrolling the section gently pushes every tile
+ * outward along its own vector, with parallax between the size layers and a
+ * restrained spring smoothing the movement. The heading never moves.
  */
 export function TechnologySection() {
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const [selectedCategory, setSelectedCategory] = useState<TechCategoryId>('web')
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const reducedMotion = usePrefersReducedMotion()
+  // Progress runs from the section entering the viewport to it reaching the
+  // middle of the viewport, so the drift happens while the artwork is read.
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'end center'],
+  })
+  const smoothedProgress = useSpring(scrollYProgress, SCATTER_SPRING)
+  const stillProgress = useMotionValue(0)
 
-  const activeCategory =
-    TECH_STACK_CATEGORIES.find((cat) => cat.id === selectedCategory) ?? TECH_STACK_CATEGORIES[0]!
+  // Reduced motion keeps the complete curated artwork and drops every
+  // displacement and animated rotation.
+  const progress = reducedMotion ? stillProgress : smoothedProgress
 
   return (
     <section
+      ref={sectionRef}
       id={LANDING_ANCHOR_IDS.techStack}
       aria-labelledby="tech-stack-heading"
       className="scroll-mt-20 bg-background py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-[560px]">
+        <div className="relative mx-auto flex min-h-[560px] w-full max-w-[1160px] items-center justify-center md:min-h-[600px]">
+          <div>
+            {TECHNOLOGY_SCATTER_ITEMS.map((item) => (
+              <TechnologyScatterTile
+                key={item.id}
+                item={item}
+                progress={progress}
+                placement="hidden md:block"
+              />
+            ))}
+            {TECHNOLOGY_SCATTER_ITEMS_COMPACT.map((item) => (
+              <TechnologyScatterTile
+                key={item.id}
+                item={item}
+                progress={progress}
+                placement="md:hidden"
+              />
+            ))}
+          </div>
+
+          <div className="relative z-10 w-full max-w-[min(520px,58%)] text-center">
             <h2
               id="tech-stack-heading"
               className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[38px]"
             >
-              Plan with the stack you actually ship
+              Plan with your preferred stack.
             </h2>
             <p className="mt-3 text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-              Name your own technologies during discovery, or start from a suggested stack and
-              adjust it before the specifications are written.
+              Choose your own technologies or start with a suggested stack.
             </p>
           </div>
-
-          <div className="overflow-x-auto pb-1 md:pb-0">
-            <SegmentedControl
-              ariaLabel="Technology stack category"
-              options={TECH_SEGMENT_OPTIONS}
-              value={selectedCategory}
-              onValueChange={setSelectedCategory}
-              size="md"
-            />
-          </div>
         </div>
 
-        <div
-          key={activeCategory.id}
-          role="region"
-          aria-label={activeCategory.label}
-          className="mt-12 flex min-h-[200px] items-start justify-center gap-1.5 overflow-visible sm:gap-5 md:mt-16 md:min-h-[240px]"
-        >
-          {activeCategory.items.map((item, index) => {
-            const total = activeCategory.items.length
-            const lift = archOffset(index, total)
-            const tilt = (index / Math.max(total - 1, 1) - 0.5) * 7
-            return (
-              <div
-                key={`${activeCategory.id}-${item.name}`}
-                data-testid={`tech-arch-${activeCategory.id}-${index}`}
-                style={{
-                  animationDelay: prefersReducedMotion ? '0ms' : `${index * 55}ms`,
-                  marginTop: `${lift * 0.55}px`,
-                }}
-                className="tech-arch-item group flex min-w-0 flex-1 flex-col items-center gap-2.5 sm:flex-none"
-              >
-                <span
-                  style={{ transform: prefersReducedMotion ? undefined : `rotate(${tilt}deg)` }}
-                  className="inline-flex size-10 items-center justify-center rounded-[10px] border border-border-subtle bg-surface text-foreground shadow-[0_1px_2px_rgba(23,23,23,0.04)] transition-[transform,box-shadow] duration-200 ease-out group-hover:-translate-y-1 group-hover:shadow-[0_6px_16px_rgba(23,23,23,0.08)] motion-reduce:transition-none md:size-12"
-                >
-                  <img
-                    src={item.logoSrc}
-                    alt=""
-                    aria-hidden="true"
-                    loading="lazy"
-                    decoding="async"
-                    className="size-[18px] object-contain md:size-5"
-                  />
-                </span>
-                <span className="w-full truncate text-center text-[11px] leading-[1.3] text-foreground-secondary md:text-[12px]">
-                  {item.name}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-
-        <p className="mt-8 text-center text-[12px] leading-[1.5] text-foreground-muted">
+        <p className="mt-10 text-center text-[12px] leading-[1.5] text-foreground-muted">
           Technologies are examples of what a project can use. Specenter does not guarantee
           compatibility between them.
         </p>
