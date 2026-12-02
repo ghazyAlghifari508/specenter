@@ -5,9 +5,9 @@ import { FaqSection } from '@/features/landing/sections/faq-section'
 import { HeroSection } from '@/features/landing/sections/hero-section'
 import { PricingPreviewSection } from '@/features/landing/sections/pricing-preview-section'
 import { ProductDemoSection } from '@/features/landing/sections/product-demo-section'
+import { ProblemSolutionSection } from '@/features/landing/sections/problem-solution-section'
 import { RevisionSection } from '@/features/landing/sections/revision-section'
 import { TechnologySection } from '@/features/landing/sections/technology-section'
-import { WorkflowSection } from '@/features/landing/sections/workflow-section'
 import { WorkspaceSection } from '@/features/landing/sections/workspace-section'
 
 /**
@@ -20,7 +20,7 @@ export function LandingPage() {
       <HeroSection />
       <ProductDemoSection />
       <ArtifactsSection />
-      <WorkflowSection />
+      <ProblemSolutionSection />
       <RevisionSection />
       <AgentHandoffSection />
       <TechnologySection />

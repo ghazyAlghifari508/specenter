@@ -78,41 +78,6 @@ export const HERO_TYPING_EXAMPLES = [
   'Plan a learning platform with quizzes…',
 ] as const
 
-export interface WorkflowStep {
-  number: string
-  title: string
-  description: string
-}
-
-export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
-  {
-    number: '01',
-    title: 'Describe the idea',
-    description: 'Start from a plain-language sentence about the product you want to build.',
-  },
-  {
-    number: '02',
-    title: 'Answer a few questions',
-    description: 'Clarify audience, scope boundaries, and edge cases in one short Q&A pass.',
-  },
-  {
-    number: '03',
-    title: 'Confirm the stack',
-    description:
-      'Pick or adjust the frameworks, database, and runtime targets before writing specs.',
-  },
-  {
-    number: '04',
-    title: 'Review the features',
-    description: 'Inspect and refine modules on the canvas before generating downstream artifacts.',
-  },
-  {
-    number: '05',
-    title: 'Generate documents',
-    description: 'Produce versioned PRD, acceptance criteria, and ordered implementation tasks.',
-  },
-] as const
-
 export interface AgentHandoffItem {
   id: string
   name: string

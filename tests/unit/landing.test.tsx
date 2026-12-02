@@ -550,21 +550,25 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(video.currentTime).toBe(0)
   })
 
-  it('supports Workflow step selection, Revision Apply/Discard/Replay state machine, 6 Coding Agents, and Tech Stack category switching', async () => {
+  it('supports the problem–solution showcase, Revision Apply/Discard/Replay state machine, 6 Coding Agents, and Tech Stack category switching', async () => {
     vi.useFakeTimers()
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
-    // Workflow step selection
-    const workflowSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.howItWorks}`)!
-    const step03Btn = Array.from(workflowSection.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Choose your stack'),
-    )!
-    await act(async () => {
-      step03Btn.click()
-    })
-    expect(step03Btn.getAttribute('aria-current')).toBe('step')
-    expect(workflowSection.textContent).toContain('Step 03 of 06')
+    // The problem–solution showcase replaces the old six-step workflow section
+    // and sits immediately after the animated bento showcase.
+    const problemSolution = app.container.querySelector(`#${LANDING_ANCHOR_IDS.howItWorks}`)!
+    expect(problemSolution.textContent).toContain('Your idea is not an implementation plan.')
+    expect(problemSolution.textContent).toContain('Direct prompting')
+    expect(problemSolution.textContent).toContain('With Specenter')
+    expect(problemSolution.textContent).toContain('I want to build a website.')
+    expect(problemSolution.textContent).not.toContain('Choose your stack')
+    expect(problemSolution.querySelectorAll('button')).toHaveLength(0)
+
+    const bento = app.container.querySelector(`#${LANDING_ANCHOR_IDS.taskCanvas}`)!
+    expect(
+      bento.compareDocumentPosition(problemSolution) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
 
     // Revision section: the request types itself, then the proposal appears
     const revisionSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.aiEditing}`)!
