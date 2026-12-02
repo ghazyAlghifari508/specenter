@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import type { SimulationActivity } from '../agent-simulation'
+import type { SimulationToolCall } from '../agent-simulation'
 import { cn } from '@/lib/cn'
 import { EASE_OUT } from '../primitives'
 
@@ -37,35 +37,33 @@ const STATUS_STYLES = {
 } as const
 
 /** One tool call from the shared simulation, adapted from TuffUI's ToolCallBlock. */
-export function AgentToolCall({ activity }: { activity: SimulationActivity }) {
-  const ToolIcon = TOOL_ICONS[activity.tool] ?? FileText
-  const status = STATUS_STYLES[activity.status] ?? STATUS_STYLES.success
+export function AgentToolRow({ call }: { call: SimulationToolCall }) {
+  const ToolIcon = TOOL_ICONS[call.tool] ?? FileText
+  const status = STATUS_STYLES[call.status] ?? STATUS_STYLES.success
   const StatusIcon = status.icon
 
   return (
     <MotionConfig reducedMotion="user">
-      <li className="flex items-center gap-1.5 py-[3px]">
+      <div className="flex items-center gap-1.5 py-[3px]">
         <span className="flex size-3.5 shrink-0 items-center justify-center text-foreground-muted">
           <ToolIcon className="size-3" aria-hidden="true" />
         </span>
         <span dir="ltr" className="shrink-0 font-mono text-[9px] font-medium text-foreground">
-          {activity.tool}
+          {call.tool}
         </span>
         <span
           dir="ltr"
           className="min-w-0 flex-1 truncate font-mono text-[9px] text-foreground-muted"
         >
-          {activity.target}
+          {call.target}
         </span>
-        {activity.detail ? (
-          <span className="shrink-0 font-mono text-[8px] text-foreground-muted">
-            {activity.detail}
-          </span>
+        {call.detail ? (
+          <span className="shrink-0 font-mono text-[8px] text-foreground-muted">{call.detail}</span>
         ) : null}
         <span className="relative flex size-3.5 shrink-0 items-center justify-center">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span
-              key={activity.status}
+              key={call.status}
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
@@ -78,27 +76,14 @@ export function AgentToolCall({ activity }: { activity: SimulationActivity }) {
               <StatusIcon
                 className={cn(
                   'size-2',
-                  activity.status === 'running' && 'animate-spin motion-reduce:animate-none',
+                  call.status === 'running' && 'animate-spin motion-reduce:animate-none',
                 )}
                 aria-hidden="true"
               />
             </motion.span>
           </AnimatePresence>
         </span>
-      </li>
+      </div>
     </MotionConfig>
-  )
-}
-
-export function AgentToolList({ activities }: { activities: readonly SimulationActivity[] }) {
-  if (activities.length === 0) {
-    return null
-  }
-  return (
-    <ul aria-label="Agent tool calls" className="mt-1.5">
-      {activities.map((activity) => (
-        <AgentToolCall key={activity.id} activity={activity} />
-      ))}
-    </ul>
   )
 }

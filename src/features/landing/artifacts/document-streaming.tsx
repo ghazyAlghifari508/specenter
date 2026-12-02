@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
-import { ARTIFACT_STAGE_HEIGHT, ArtifactPreviewFrame } from './primitives'
+import { DOCUMENT_STAGE_HEIGHT } from './primitives'
 import {
   documentWords,
   type DocumentBlock,
@@ -8,12 +8,17 @@ import {
   type ShowcaseDocument,
 } from './document-content'
 
-const HOLD_MS = 5200
+/**
+ * Streaming cadence tuned for the compact excerpts: roughly 8–12 seconds to
+ * write the whole document, then the completed document holds without resetting.
+ * The per-tick delay varies with the revealed position so the text never reads
+ * as a metronome.
+ */
 const BLOCK_PAUSE_MS: Record<DocumentBlockKind, number> = {
   title: 0,
-  h2: 260,
-  h3: 180,
-  paragraph: 70,
+  h2: 320,
+  h3: 220,
+  paragraph: 90,
 }
 
 interface DocumentBlockLayout {
@@ -45,7 +50,7 @@ function nextTick(layout: DocumentLayout, revealed: number, startDelayMs: number
     layout.entries[layout.entries.length - 1]
   const step = Math.min(2 + ((revealed * 13) % 3), layout.total - revealed)
   const atBoundary = entry !== undefined && revealed === entry.start
-  const baseDelay = 46 + ((revealed * 29) % 46)
+  const baseDelay = 145 + ((revealed * 37) % 110)
   return {
     step: Math.max(step, 1),
     delay:
@@ -58,20 +63,18 @@ function nextTick(layout: DocumentLayout, revealed: number, startDelayMs: number
 interface UseDocumentStreamOptions {
   readonly blocks: readonly DocumentBlock[]
   readonly active: boolean
-  readonly paused: boolean
   readonly reducedMotion: boolean
   readonly startDelayMs?: number
 }
 
 /**
  * Natural document streaming: a stable shell, growing text, and a synchronized
- * outline. Pausing or leaving the viewport freezes the current position; a
- * completed document holds before the next deterministic pass.
+ * outline. Leaving the viewport freezes the current position, and the completed
+ * document settles in place instead of resetting to a blank frame.
  */
 export function useDocumentStream({
   blocks,
   active,
-  paused,
   reducedMotion,
   startDelayMs = 700,
 }: UseDocumentStreamOptions) {
@@ -82,12 +85,8 @@ export function useDocumentStream({
   const visibleWords = reducedMotion ? layout.total : revealed
 
   useEffect(() => {
-    if (reducedMotion || !active || paused) {
+    if (reducedMotion || !active || revealed >= layout.total) {
       return
-    }
-    if (revealed >= layout.total) {
-      const hold = window.setTimeout(() => setRevealed(0), HOLD_MS)
-      return () => window.clearTimeout(hold)
     }
     const { step, delay } = nextTick(layout, revealed, startDelayMs)
     const timer = window.setTimeout(
@@ -95,7 +94,7 @@ export function useDocumentStream({
       delay,
     )
     return () => window.clearTimeout(timer)
-  }, [active, layout, paused, reducedMotion, revealed, startDelayMs])
+  }, [active, layout, reducedMotion, revealed, startDelayMs])
 
   const sections = layout.entries
     .filter((entry) => entry.block.kind === 'h2' && visibleWords > entry.start)
@@ -129,15 +128,17 @@ function BlockText({
   const words = documentWords(block.text)
   const text = words.slice(0, Math.min(words.length, revealed - entry.start)).join(' ')
 
+  // The document body is decorative and exposed as a single image, so its
+  // section labels stay plain text instead of joining the heading outline.
   if (block.kind === 'h2') {
     return (
-      <h3 className="mt-2.5 text-[11px] leading-[15px] font-medium text-foreground first:mt-0">
+      <p className="mt-2.5 text-[11px] leading-[15px] font-medium text-foreground first:mt-0">
         {text}
-      </h3>
+      </p>
     )
   }
   if (block.kind === 'h3') {
-    return <h4 className="mt-2 text-[10.5px] leading-[14px] font-medium text-foreground">{text}</h4>
+    return <p className="mt-2 text-[10.5px] leading-[14px] font-medium text-foreground">{text}</p>
   }
   return <p className="mt-1 text-[10px] leading-[14.5px] text-foreground-secondary">{text}</p>
 }
@@ -150,21 +151,18 @@ export function DocumentIllustration({
   document,
   label,
   active,
-  paused,
   reducedMotion,
   startDelayMs,
 }: {
   document: ShowcaseDocument
   label: string
   active: boolean
-  paused: boolean
   reducedMotion: boolean
   startDelayMs?: number
 }) {
   const { revealed, entries, sections, activeSectionId } = useDocumentStream({
     blocks: document.blocks,
     active,
-    paused,
     reducedMotion,
     startDelayMs,
   })
@@ -179,62 +177,60 @@ export function DocumentIllustration({
   }, [reducedMotion, revealed])
 
   return (
-    <ArtifactPreviewFrame surface="panel">
-      <div className={cn('relative', ARTIFACT_STAGE_HEIGHT)}>
-        <div
-          role="img"
-          aria-label={label}
-          className="flex h-full w-full flex-col overflow-hidden rounded-[9px] border border-border-subtle bg-background"
-        >
-          <div className="flex h-[26px] shrink-0 items-center justify-between border-b border-border-subtle px-2.5">
-            <span className="text-[11px] font-medium text-foreground">{document.header}</span>
-            <span className="font-mono text-[10px] text-foreground-muted">{document.file}</span>
-          </div>
+    <div className={cn('h-full w-full', DOCUMENT_STAGE_HEIGHT)}>
+      <div
+        role="img"
+        aria-label={label}
+        className="flex h-full w-full flex-col overflow-hidden rounded-[10px] border border-border-subtle bg-background"
+      >
+        <div className="flex h-[28px] shrink-0 items-center justify-between border-b border-border-subtle px-2.5">
+          <span className="text-[11px] font-medium text-foreground">{document.header}</span>
+          <span className="font-mono text-[10px] text-foreground-muted">{document.file}</span>
+        </div>
 
-          <div className="flex min-h-0 flex-1" aria-hidden="true">
-            <aside className="w-[112px] shrink-0 border-r border-border-subtle p-2 sm:w-[124px]">
-              <p className="text-[8.5px] font-medium tracking-[0.08em] text-foreground-muted uppercase">
-                Contents
-              </p>
-              <ul className="mt-1.5 space-y-0.5">
-                {sections.map((section) => (
-                  <li key={section.id}>
-                    <span
-                      className={cn(
-                        'flex h-[18px] items-center rounded-[5px] px-1.5 text-[9.5px] leading-[18px] transition-colors duration-200',
-                        activeSectionId === section.id
-                          ? 'bg-surface-selected font-medium text-foreground'
-                          : 'text-foreground-secondary',
-                      )}
-                    >
-                      <span className="truncate">{section.label}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </aside>
+        <div className="flex min-h-0 flex-1" aria-hidden="true">
+          <aside className="w-[112px] shrink-0 border-r border-border-subtle p-2 sm:w-[124px]">
+            <p className="text-[8.5px] font-medium tracking-[0.08em] text-foreground-muted uppercase">
+              Contents
+            </p>
+            <ul className="mt-1.5 space-y-0.5">
+              {sections.map((section) => (
+                <li key={section.id}>
+                  <span
+                    className={cn(
+                      'flex h-[18px] items-center rounded-[5px] px-1.5 text-[9.5px] leading-[18px] transition-colors duration-200',
+                      activeSectionId === section.id
+                        ? 'bg-surface-selected font-medium text-foreground'
+                        : 'text-foreground-secondary',
+                    )}
+                  >
+                    <span className="truncate">{section.label}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </aside>
 
-            <div
-              ref={scroller}
-              className="min-w-0 flex-1 overflow-y-auto px-3 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              <p className="text-[12px] leading-[15px] font-medium text-foreground">
-                {document.title}
-              </p>
-              <div className="mt-1.5">
-                {entries.map((entry) => (
-                  <BlockText
-                    key={entry.block.id}
-                    block={entry.block}
-                    entry={entry}
-                    revealed={revealed}
-                  />
-                ))}
-              </div>
+          <div
+            ref={scroller}
+            className="min-w-0 flex-1 overflow-y-auto px-3 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <p className="text-[12px] leading-[15px] font-medium text-foreground">
+              {document.title}
+            </p>
+            <div className="mt-1.5">
+              {entries.map((entry) => (
+                <BlockText
+                  key={entry.block.id}
+                  block={entry.block}
+                  entry={entry}
+                  revealed={revealed}
+                />
+              ))}
             </div>
           </div>
         </div>
       </div>
-    </ArtifactPreviewFrame>
+    </div>
   )
 }

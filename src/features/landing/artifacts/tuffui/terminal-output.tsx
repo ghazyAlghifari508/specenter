@@ -22,7 +22,7 @@ export function AgentTerminal({ verification }: { verification: SimulationVerifi
   return (
     <section
       aria-label="Verification output"
-      className="mt-2 overflow-hidden rounded-[6px] border border-border-subtle bg-surface-subtle"
+      className="overflow-hidden rounded-[6px] border border-border-subtle bg-surface-subtle"
     >
       <div className="flex items-center gap-1.5 border-b border-border-subtle px-2 py-1">
         <Terminal className="size-2.5 shrink-0 text-foreground-muted" aria-hidden="true" />

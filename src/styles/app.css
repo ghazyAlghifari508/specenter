@@ -148,6 +148,15 @@
   animation-play-state: paused;
 }
 
+/*
+ * Once a preview has finished building, the travelling beams stop. The accent
+ * paths stay visible as static flow markers, so the section never leaves
+ * continuous, non-stoppable motion running.
+ */
+[data-artifact-settled='true'] .artifact-beam {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .artifact-beam {
     animation: none;

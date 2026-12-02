@@ -30,6 +30,13 @@ function mount(ui: ReactNode) {
   return container
 }
 
+/** The task canvas build only advances when React flushes between beats. */
+function advance(ms: number) {
+  act(() => {
+    vi.advanceTimersByTime(ms)
+  })
+}
+
 beforeEach(() => {
   vi.stubGlobal(
     'matchMedia',
@@ -74,6 +81,39 @@ describe('planning artifacts showcase', () => {
     expect(container.querySelector('#feature-canvas')).toBeNull()
   })
 
+  it('drops the artifact numbering and the visible pause animations control', () => {
+    const container = mount(<ArtifactsSection />)
+    for (const label of ['01', '02', '03', '04']) {
+      expect(container.textContent).not.toMatch(new RegExp(`(^|\\s)${label}(\\s|$)`))
+    }
+    expect(container.textContent).not.toContain('Pause animations')
+    expect(container.textContent).not.toContain('Play animations')
+  })
+
+  it('lays the cards out as an asymmetric bento with in-card headings', () => {
+    const container = mount(<ArtifactsSection />)
+    const grid = container.querySelector('article[id]')?.parentElement
+    expect(grid?.className).toContain('lg:grid-cols-[42fr_58fr]')
+
+    const prd = container.querySelector('#product-requirements')!
+    const acceptance = container.querySelector('#acceptance-criteria')!
+    const canvas = container.querySelector('#task-canvas')!
+    const handoff = container.querySelector('#agent-handoff')!
+
+    expect(prd.className).toContain('lg:col-start-1')
+    expect(prd.className).toContain('lg:row-start-1')
+    expect(acceptance.className).toContain('lg:row-start-2')
+    expect(canvas.className).toContain('lg:row-span-2')
+    expect(canvas.className).toContain('lg:col-start-2')
+    expect(handoff.className).toContain('lg:col-span-2')
+
+    // Every card owns its heading and description instead of sharing them.
+    for (const card of [prd, acceptance, canvas, handoff]) {
+      expect(card.querySelector('h3')).not.toBeNull()
+      expect(card.querySelector('p')).not.toBeNull()
+    }
+  })
+
   it('keeps public anchors valid with no staggered column offset', () => {
     const container = mount(<ArtifactsSection />)
     for (const card of container.querySelectorAll('article[id]')) {
@@ -93,13 +133,14 @@ describe('planning artifacts showcase', () => {
     const prd = container.querySelector('#product-requirements')
     const acceptance = container.querySelector('#acceptance-criteria')
 
-    expect(prd?.textContent).toContain('Expense Tracker — Product Requirements Document')
-    expect(prd?.textContent).toContain('5. Data requirements and constraints')
-    expect(prd?.textContent).toContain('The first release excludes bank synchronization')
+    expect(prd?.textContent).toContain('Expense Tracker')
+    expect(prd?.textContent).toContain('1. Product overview')
+    expect(prd?.textContent).toContain('3. Budget management')
+    expect(prd?.textContent).toContain('filtered transaction exports')
 
     expect(acceptance?.textContent).toContain('Acceptance Criteria — Expense Tracker')
     expect(acceptance?.textContent).toContain('AC-1.1 — Create expense')
-    expect(acceptance?.textContent).toContain('5. Definition of done')
+    expect(acceptance?.textContent).toContain('AC-3.1 — Spending summary')
     expect(acceptance?.textContent).not.toContain('Save expense')
     expect(acceptance?.textContent).not.toContain('New expense')
   })
@@ -124,53 +165,54 @@ describe('planning artifacts showcase', () => {
 })
 
 describe('task canvas connections', () => {
-  it('keeps all nine permanent cables after construction completes', () => {
-    const container = mount(
-      <ArtifactPlaybackProvider
-        value={{ paused: false, reducedMotion: false, documentVisible: true }}
-      >
+  function mountCanvas() {
+    return mount(
+      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible: true }}>
         <TaskCanvasIllustration />
       </ArtifactPlaybackProvider>,
     )
-    const cables = container.querySelector('[data-artifact-cables]')
-    expect(cables?.querySelectorAll('path.artifact-beam')).toHaveLength(9)
-    expect(cables?.querySelectorAll('path:not(.artifact-beam)')).toHaveLength(9)
-    expect(container.textContent).toContain('Expense Tracker')
-    expect(container.textContent).toContain('Define expense model')
-    expect(container.textContent).toContain('Export handler')
+  }
+
+  it('keeps all nine permanent cables and freezes the beams once the build settles', () => {
+    vi.useFakeTimers()
+    try {
+      const container = mountCanvas()
+      const cables = () => container.querySelector('[data-artifact-cables]')
+      const beams = () => cables()?.querySelectorAll('path.artifact-beam').length ?? 0
+
+      // The hierarchy frame is where the build starts, so no task beams yet.
+      expect(beams()).toBe(6)
+      advance(2100)
+      advance(2600)
+      advance(1500)
+      advance(2000)
+
+      expect(cables()?.querySelectorAll('path:not(.artifact-beam)')).toHaveLength(9)
+      expect(beams()).toBe(9)
+      expect(container.querySelector('[data-artifact-settled="true"]')).not.toBeNull()
+      expect(container.textContent).toContain('Expense Tracker')
+      expect(container.textContent).toContain('Define expense model')
+      expect(container.textContent).toContain('Export handler')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows task-level beams only once the task cables exist', () => {
     vi.useFakeTimers()
     try {
-      const container = mount(
-        <ArtifactPlaybackProvider
-          value={{ paused: false, reducedMotion: false, documentVisible: true }}
-        >
-          <TaskCanvasIllustration />
-        </ArtifactPlaybackProvider>,
-      )
+      const container = mountCanvas()
       const beams = () =>
         container.querySelectorAll('[data-artifact-cables] path.artifact-beam').length
 
-      act(() => {
-        vi.advanceTimersByTime(0)
-      })
-      // Before playback starts the completed illustration is on screen.
-      expect(beams()).toBe(9)
-      act(() => {
-        vi.advanceTimersByTime(2100)
-      })
+      expect(beams()).toBe(6)
+      advance(2100)
       // Hierarchy only: no task level yet, so no task beams.
       expect(beams()).toBe(6)
-      act(() => {
-        vi.advanceTimersByTime(2600)
-      })
+      advance(2600)
       // Cables are extending but the task rows are not populated.
       expect(beams()).toBe(6)
-      act(() => {
-        vi.advanceTimersByTime(1500)
-      })
+      advance(1500)
       expect(beams()).toBe(9)
     } finally {
       vi.useRealTimers()
@@ -184,26 +226,24 @@ describe('showcase playback', () => {
     { scene: 1, hold: 100 },
   ] as const
 
-  function SequenceProbe({ paused }: { paused: boolean }) {
+  function SequenceProbe() {
     const scene = useArtifactSequence({
       steps: PROBE_STEPS,
       finalScene: 1,
       active: true,
-      paused,
       reducedMotion: false,
     })
     return <span data-scene={scene} />
   }
 
-  it('freezes every scene, including the reset frame, while paused', () => {
+  it('advances through the steps and settles on the final scene without restarting', () => {
     vi.useFakeTimers()
     const container = document.createElement('div')
     const root = createRoot(container)
-    const render = (paused: boolean) => act(() => root.render(<SequenceProbe paused={paused} />))
     const scene = () => container.querySelector('[data-scene]')?.getAttribute('data-scene')
 
     try {
-      render(false)
+      act(() => root.render(<SequenceProbe />))
       act(() => {
         vi.advanceTimersByTime(0)
       })
@@ -213,17 +253,10 @@ describe('showcase playback', () => {
       })
       expect(scene()).toBe('1')
 
-      render(true)
       act(() => {
         vi.advanceTimersByTime(5000)
       })
       expect(scene()).toBe('1')
-
-      render(false)
-      act(() => {
-        vi.advanceTimersByTime(100)
-      })
-      expect(scene()).toBe('0')
     } finally {
       act(() => root.unmount())
       container.remove()

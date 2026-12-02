@@ -8,21 +8,18 @@ import {
   type SimulationEvent,
 } from './agent-simulation'
 
-const RESTART_HOLD_MS = 6500
-
 /**
  * Single timer for the whole agent showcase: each event holds for its own
- * duration, then the next one applies. Offscreen, paused, or reduced motion all
- * freeze or jump the same stream, so the transcript, terminal, and board can
- * never disagree.
+ * duration, then the next one applies. Leaving the viewport or preferring
+ * reduced motion jumps the same stream, so the transcript, changed files, and
+ * board can never disagree. The run ends on the completed state and holds there
+ * instead of restarting from an empty transcript.
  */
 export function useAgentSimulation({
   active,
-  paused,
   reducedMotion,
 }: {
   active: boolean
-  paused: boolean
   reducedMotion: boolean
 }) {
   const events = useMemo<readonly SimulationEvent[]>(() => createAgentSimulationEvents(), [])
@@ -30,12 +27,8 @@ export function useAgentSimulation({
   const visible = reducedMotion ? events.length : applied
 
   useEffect(() => {
-    if (reducedMotion || !active || paused) {
+    if (reducedMotion || !active || applied >= events.length) {
       return
-    }
-    if (applied >= events.length) {
-      const restart = window.setTimeout(() => setApplied(0), RESTART_HOLD_MS)
-      return () => window.clearTimeout(restart)
     }
     const hold = events[applied]?.hold ?? 700
     const timer = window.setTimeout(
@@ -43,7 +36,7 @@ export function useAgentSimulation({
       hold,
     )
     return () => window.clearTimeout(timer)
-  }, [active, applied, events, paused, reducedMotion])
+  }, [active, applied, events, reducedMotion])
 
   const state = useMemo(
     () => events.slice(0, visible).reduce(applySimulationEvent, initialSimulationState()),

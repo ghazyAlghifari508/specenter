@@ -9,14 +9,12 @@ export interface SequenceStep {
 }
 
 export interface ArtifactPlayback {
-  readonly paused: boolean
   readonly reducedMotion: boolean
   /** The tab is foregrounded; each preview observes its own visibility. */
   readonly documentVisible: boolean
 }
 
 const ArtifactPlaybackContext = createContext<ArtifactPlayback>({
-  paused: false,
   reducedMotion: false,
   documentVisible: false,
 })
@@ -37,61 +35,57 @@ export function useArtifactPlayback(): ArtifactPlayback {
 
 interface UseArtifactSequenceOptions {
   readonly steps: readonly SequenceStep[]
-  /** Frame shown while idle (offscreen, before first play) and under reduced motion. */
+  /** Frame shown under reduced motion, where the build never plays. */
   readonly finalScene: number
   readonly active: boolean
-  readonly paused: boolean
   readonly reducedMotion: boolean
-  /** Staggers the four previews so they never reset in lockstep. */
+  /** Staggers the four previews so they never start in lockstep. */
   readonly startDelayMs?: number
-  /** First step of the loop; defaults to the first step. */
+  /** First step of the build; defaults to the first step. */
   readonly startIndex?: number
 }
 
 /**
- * Scene timeline shared by the four previews. Each scene holds for a fixed
- * duration, then the next one runs; the loop restarts from the reset frame.
- * Pausing clears the pending advance and freezes the current frame, while the
- * idle state keeps the completed illustration on screen.
+ * Scene timeline shared by the previews. Each scene holds for a fixed duration,
+ * then the next one runs; reaching the final scene settles there instead of
+ * restarting, so a completed illustration is never cleared back to an empty
+ * frame. Leaving the viewport freezes the build where it stands.
  */
 export function useArtifactSequence({
   steps,
   finalScene,
   active,
-  paused,
   reducedMotion,
   startDelayMs = 0,
   startIndex = 0,
 }: UseArtifactSequenceOptions): number {
+  const lastIndex = Math.max(steps.length - 1, 0)
   const [index, setIndex] = useState<number | null>(null)
 
   useEffect(() => {
-    if (reducedMotion || paused || !active || index !== null) {
+    if (reducedMotion || !active || index !== null) {
       return
     }
     const timer = window.setTimeout(() => setIndex(startIndex), startDelayMs)
     return () => window.clearTimeout(timer)
-  }, [active, index, paused, reducedMotion, startDelayMs, startIndex])
+  }, [active, index, reducedMotion, startDelayMs, startIndex])
 
   useEffect(() => {
-    if (reducedMotion || !active || index === null) {
+    if (reducedMotion || !active || index === null || index >= lastIndex) {
       return
     }
     const step = steps[index]
     if (!step) {
       return
     }
-    if (paused) {
-      return
-    }
     const timer = window.setTimeout(() => {
-      setIndex((current) => (current === null ? 0 : (current + 1) % steps.length))
+      setIndex((current) => (current === null ? lastIndex : Math.min(current + 1, lastIndex)))
     }, step.hold)
     return () => window.clearTimeout(timer)
-  }, [active, index, paused, reducedMotion, steps])
+  }, [active, index, lastIndex, reducedMotion, steps])
 
-  if (reducedMotion || index === null) {
+  if (reducedMotion) {
     return finalScene
   }
-  return steps[index]?.scene ?? finalScene
+  return steps[index ?? startIndex]?.scene ?? finalScene
 }

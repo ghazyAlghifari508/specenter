@@ -8,8 +8,8 @@ import { cn } from '@/lib/cn'
 export const EASE_OUT: [number, number, number, number] = [0.23, 1, 0.32, 1]
 export const EASE_IN_OUT: [number, number, number, number] = [0.77, 0, 0.175, 1]
 
-/** Every miniature uses the same stage height so the 2x2 grid rows align. */
-export const ARTIFACT_STAGE_HEIGHT = 'h-[300px] sm:h-[340px] lg:h-[400px]'
+/** Compact document stage used by the stacked PRD and Acceptance Criteria cards. */
+export const DOCUMENT_STAGE_HEIGHT = 'h-[250px]'
 
 export interface CanvasWorld {
   readonly width: number
@@ -35,7 +35,7 @@ function useFitScale(world: CanvasWorld, padding: number) {
       if (!Number.isFinite(fit) || fit <= 0) {
         return
       }
-      setScale(Math.min(Math.max(fit, 0.4), 1.12))
+      setScale(Math.min(Math.max(fit, 0.4), 1.3))
     }
 
     update()
@@ -88,13 +88,11 @@ export function ArtifactStage({
   )
 }
 
-/** Frame that separates a miniature preview from the card text. */
+/** Canvas ground that separates the task graph from the card surface. */
 export function ArtifactPreviewFrame({
-  surface,
   className,
   children,
 }: {
-  surface: 'canvas' | 'panel'
   className?: string
   children: ReactNode
 }) {
@@ -102,8 +100,7 @@ export function ArtifactPreviewFrame({
     <div
       data-artifact-preview=""
       className={cn(
-        'rounded-[10px] border border-border-subtle p-1.5',
-        surface === 'canvas' ? 'bg-[var(--canvas-background)]' : 'bg-surface',
+        'h-full w-full rounded-[10px] border border-border-subtle bg-[var(--canvas-background)] p-1.5',
         className,
       )}
     >

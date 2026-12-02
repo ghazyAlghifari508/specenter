@@ -15,19 +15,15 @@ export interface SimulationTask {
   readonly status: SimulationTaskStatus
 }
 
-export interface SimulationMessage {
-  readonly id: string
-  readonly role: 'user' | 'assistant'
-  readonly text: string
-}
+export type SimulationToolStatus = 'running' | 'success' | 'error'
 
-export interface SimulationActivity {
+export interface SimulationToolCall {
   readonly id: string
-  /** Tool identifier, e.g. `read`, `task.list`, `edit`. */
+  /** Tool identifier, e.g. `read`, `task.list`, `create`, `edit`. */
   readonly tool: string
   readonly target: string
   readonly detail?: string
-  readonly status: 'running' | 'success' | 'error'
+  readonly status: SimulationToolStatus
   readonly taskId?: string
 }
 
@@ -50,6 +46,26 @@ export interface SimulationVerification {
   readonly taskId?: string
 }
 
+/**
+ * One conversation entry. The transcript is a single ordered list of these, so
+ * every tool call, assistant answer, and verification result keeps the order in
+ * which it actually happened instead of being regrouped by kind.
+ */
+export type SimulationBlock =
+  | {
+      readonly id: string
+      readonly kind: 'text'
+      readonly role: 'user' | 'assistant'
+      readonly content: string
+      readonly streaming: boolean
+    }
+  | { readonly id: string; readonly kind: 'tool'; readonly call: SimulationToolCall }
+  | {
+      readonly id: string
+      readonly kind: 'verification'
+      readonly verification: SimulationVerification
+    }
+
 export type SimulationEventKind =
   | 'document-read'
   | 'agent-message'
@@ -66,16 +82,20 @@ export interface SimulationEvent {
   /** Time the event stays on screen before the next one applies, in ms. */
   readonly hold: number
   readonly taskId?: string
-  readonly text?: string
+  /** Status strip after this event applies. */
+  readonly status: SimulationStatus
   readonly message?: {
     readonly id: string
     readonly role: 'user' | 'assistant'
   }
+  readonly text?: string
+  /** Last chunk of a streamed message. */
+  readonly final?: boolean
   readonly activity?: {
     readonly tool: string
     readonly target: string
     readonly detail?: string
-    readonly status: 'running' | 'success' | 'error'
+    readonly status: SimulationToolStatus
   }
   readonly fileChange?: {
     readonly path: string
@@ -98,10 +118,8 @@ export interface SimulationStatus {
 
 export interface SimulationState {
   readonly tasks: readonly SimulationTask[]
-  readonly messages: readonly SimulationMessage[]
-  readonly activities: readonly SimulationActivity[]
+  readonly timeline: readonly SimulationBlock[]
   readonly fileChanges: readonly SimulationFileChange[]
-  readonly verification: SimulationVerification | null
   readonly status: SimulationStatus
 }
 
@@ -130,113 +148,111 @@ function taskList(): SimulationTask[] {
 export function initialSimulationState(): SimulationState {
   return {
     tasks: taskList(),
-    messages: [],
-    activities: [],
+    timeline: [],
     fileChanges: [],
-    verification: null,
     status: { label: 'Waiting for implementation instruction', state: 'working' },
   }
 }
 
-function statusFor(event: SimulationEvent, state: SimulationState): SimulationStatus {
-  const task = event.taskId
-    ? state.tasks.find((candidate) => candidate.id === event.taskId)
-    : undefined
-  switch (event.kind) {
-    case 'document-read':
-      return {
-        label: 'Reading planning documents',
-        detail: event.activity?.target,
-        state: 'working',
-      }
-    case 'task-start':
-      return { label: `Implementing ${task?.title ?? 'task'}`, state: 'working' }
-    case 'file-change':
-      return {
-        label: 'Editing implementation files',
-        detail: event.fileChange?.path ?? event.activity?.target,
-        state: 'working',
-      }
-    case 'verification':
-      return {
-        label: event.verification?.ok ? 'Verifying acceptance criteria' : 'Running verification',
-        detail: event.verification?.label,
-        state: 'working',
-      }
-    case 'task-failed':
-      return { label: `Verification failed for ${task?.title ?? 'task'}`, state: 'error' }
-    case 'task-retry':
-      return { label: `Retrying ${task?.title ?? 'task'}`, detail: 'AC-1.1', state: 'working' }
-    case 'task-completed':
-      return event.activity?.target === 'All 11 implementation tasks verified'
-        ? { label: 'All 11 implementation tasks verified', state: 'done' }
-        : { label: `Completed ${task?.title ?? 'task'}`, state: 'working' }
-    case 'agent-message':
-      return state.status
+/**
+ * Appends one conversation entry. Text chunks merge into their own block,
+ * running tool calls for the same task are closed in place, and nothing already
+ * rendered is ever reordered.
+ */
+function appendBlock(
+  timeline: readonly SimulationBlock[],
+  event: SimulationEvent,
+): readonly SimulationBlock[] {
+  const closesTask = event.taskId !== undefined || event.kind === 'task-completed'
+  const settled: readonly SimulationBlock[] = closesTask
+    ? timeline.map((block) => {
+        if (block.kind !== 'tool' || block.call.status !== 'running') {
+          return block
+        }
+        if (event.taskId !== undefined && block.call.taskId !== event.taskId) {
+          return block
+        }
+        return { ...block, call: { ...block.call, status: 'success' as const } }
+      })
+    : timeline
+
+  if (event.kind === 'agent-message' && event.message && event.text) {
+    const id = event.message.id
+    const existing = settled.some((block) => block.id === id)
+    if (existing) {
+      return settled.map((block) =>
+        block.id === id && block.kind === 'text'
+          ? { ...block, content: block.content + event.text, streaming: !event.final }
+          : block,
+      )
+    }
+    return [
+      ...settled,
+      {
+        id,
+        kind: 'text',
+        role: event.message.role,
+        content: event.text,
+        streaming: !event.final,
+      },
+    ]
   }
+
+  if (event.verification) {
+    return [
+      ...settled,
+      {
+        id: event.id,
+        kind: 'verification',
+        verification: { id: event.id, taskId: event.taskId, ...event.verification },
+      },
+    ]
+  }
+
+  if (event.activity) {
+    return [
+      ...settled,
+      {
+        id: event.id,
+        kind: 'tool',
+        call: { id: event.id, taskId: event.taskId, ...event.activity },
+      },
+    ]
+  }
+
+  return settled
 }
 
 export function applySimulationEvent(
   state: SimulationState,
   event: SimulationEvent,
 ): SimulationState {
-  const tasks = event.taskId
-    ? state.tasks.map((task) => {
-        if (task.id !== event.taskId) {
+  const tasks =
+    event.taskId !== undefined
+      ? state.tasks.map((task) => {
+          if (task.id !== event.taskId) {
+            return task
+          }
+          if (event.kind === 'task-start' || event.kind === 'task-retry') {
+            return { ...task, status: 'in_progress' as const }
+          }
+          if (event.kind === 'task-failed') {
+            return { ...task, status: 'failed' as const }
+          }
+          if (event.kind === 'task-completed') {
+            return { ...task, status: 'completed' as const }
+          }
           return task
-        }
-        if (event.kind === 'task-start' || event.kind === 'task-retry') {
-          return { ...task, status: 'in_progress' as const }
-        }
-        if (event.kind === 'task-failed') {
-          return { ...task, status: 'failed' as const }
-        }
-        if (event.kind === 'task-completed') {
-          return { ...task, status: 'completed' as const }
-        }
-        return task
-      })
-    : state.tasks
-
-  let messages = state.messages
-  if (event.kind === 'agent-message' && event.message && event.text) {
-    const existing = messages.find((message) => message.id === event.message?.id)
-    messages = existing
-      ? messages.map((message) =>
-          message.id === event.message?.id
-            ? { ...message, text: message.text + event.text }
-            : message,
-        )
-      : [...messages, { id: event.message.id, role: event.message.role, text: event.text }]
-  }
-
-  const activities =
-    event.activity && event.kind !== 'agent-message'
-      ? [
-          ...state.activities.map((activity) =>
-            activity.status === 'running' && activity.taskId === event.taskId
-              ? { ...activity, status: 'success' as const }
-              : activity,
-          ),
-          {
-            id: event.id,
-            taskId: event.taskId,
-            ...event.activity,
-          },
-        ]
-      : state.activities
+        })
+      : state.tasks
 
   return {
     tasks,
-    messages,
-    activities,
+    timeline: appendBlock(state.timeline, event),
     fileChanges: event.fileChange
       ? [...state.fileChanges, { id: event.id, taskId: event.taskId, ...event.fileChange }]
       : state.fileChanges,
-    verification: event.verification
-      ? { id: event.id, taskId: event.taskId, ...event.verification }
-      : state.verification,
-    status: statusFor(event, state),
+    status: event.status,
   }
 }
 
@@ -254,48 +270,171 @@ export function simulationProgress(state: SimulationState) {
   }
 }
 
-const ASSISTANT_TEXT =
-  "I've reviewed the product requirements, acceptance criteria, and eleven implementation tasks. I'll begin with the expense data model and category relationships, then implement the expense API and entry interface. Budget calculations and reports will use the same expense records to keep financial totals consistent."
+/** Assistant copy: one short plan, a mid-build note, the failure/retry pair, and the summary. */
+const USER_INSTRUCTION =
+  'Implement Expense Tracker using the Specenter planning documents and implementation tasks. Verify the relevant acceptance criteria and keep the board synchronized.'
 
-const RETRY_TEXT =
-  "AC-1.1 requires a positive amount before an expense can be saved. I'll update the form validation and repeat the affected verification checks before completing this task."
+const PLAN_TEXT =
+  "I've reviewed the product requirements and acceptance criteria. I'll start with the expense model, then the expense API and entry form, before moving on to budgets and reports."
+
+const MODEL_NOTE =
+  'Expense model verified. Category assignment and the expense API can share the same monetary precision.'
+
+const FAILURE_TEXT =
+  "Validation failed: zero amounts are accepted. AC-1.1 requires a positive amount. I'll correct the validation and retry."
+
+const PASS_TEXT = 'Validation passed. The expense form now rejects zero and invalid amounts.'
+
+const BUDGET_NOTE =
+  'Monthly budgets now recalculate the remaining limit whenever an expense is created, edited, or deleted.'
 
 const FINAL_TEXT =
-  'The planned implementation tasks are complete in this example. Expense validation, recurring transactions, budget calculations, report totals, and export behavior have been verified against the associated acceptance criteria.'
-
-const USER_INSTRUCTION =
-  'Implement Expense Tracker using the Specenter planning documents and implementation tasks. Verify the relevant acceptance criteria and keep task progress synchronized.'
+  'All planned implementation tasks are complete in this example. Expense validation, recurring transactions, budget calculations, report totals, and export behavior were verified against the associated acceptance criteria.'
 
 function chunkedMessage(
   startId: number,
   messageId: string,
+  status: SimulationStatus,
   text: string,
-  hold = 78,
+  hold = 84,
 ): SimulationEvent[] {
   const words = text.split(/\s+/).filter(Boolean)
   const events: SimulationEvent[] = []
   let index = 0
   let chunk = 0
   while (index < words.length) {
-    const size = 3 + ((chunk + words.length) % 2)
+    const size = 4 + ((chunk + words.length) % 3)
     const slice = words.slice(index, index + size)
     index += size
-    const last = index >= words.length
+    const final = index >= words.length
     events.push({
       id: `event-${startId + chunk}`,
       kind: 'agent-message',
-      hold: last ? 700 : hold,
+      hold: final ? 720 : hold,
+      status,
       message: { id: messageId, role: 'assistant' },
-      text: slice.join(' ') + (last ? '' : ' '),
+      text: slice.join(' ') + (final ? '' : ' '),
+      final,
     })
     chunk += 1
   }
   return events
 }
 
+interface ScriptedTask {
+  readonly taskId: string
+  readonly file?: {
+    readonly path: string
+    readonly status: SimulationFileStatus
+    readonly additions: number
+    readonly deletions: number
+  }
+  readonly verification?: {
+    readonly label: string
+    readonly ok: boolean
+    readonly lines: readonly string[]
+  }
+  /** Re-edit of the same file after a failed verification attempt. */
+  readonly correction?: {
+    readonly path: string
+    readonly additions: number
+    readonly deletions: number
+  }
+}
+
 /**
- * The full ordered scenario: read the plan, implement the shared tasks, fail
- * and recover the expense form, then report completion.
+ * The condensed build: a handful of meaningful file operations and verification
+ * checks, while every shared implementation task still moves through the board.
+ */
+const SCRIPT: readonly ScriptedTask[] = [
+  {
+    taskId: 'task-expense-model',
+    file: { path: 'src/domain/expense.ts', status: 'added', additions: 38, deletions: 0 },
+    verification: {
+      label: 'Expense model verification',
+      ok: true,
+      lines: [
+        'Expense schema created',
+        'Monetary precision set to two decimals',
+        'Account ownership enforced',
+      ],
+    },
+  },
+  {
+    taskId: 'task-expense-api',
+    file: { path: 'src/server/expenses.ts', status: 'added', additions: 86, deletions: 0 },
+    verification: {
+      label: 'Expense API verification',
+      ok: true,
+      lines: ['Create, update and delete covered', 'Spending totals recalculated'],
+    },
+  },
+  {
+    taskId: 'task-expense-form',
+    file: {
+      path: 'src/features/expenses/expense-form.tsx',
+      status: 'added',
+      additions: 132,
+      deletions: 0,
+    },
+    verification: {
+      label: 'Run amount validation checks',
+      ok: false,
+      lines: [
+        'Expected: zero amounts are rejected',
+        'Actual: zero amount accepted',
+        'Verification failed',
+      ],
+    },
+    correction: {
+      path: 'src/features/expenses/expense-form.tsx',
+      additions: 9,
+      deletions: 3,
+    },
+  },
+  {
+    taskId: 'task-expense-categories',
+    file: {
+      path: 'src/domain/category.ts',
+      status: 'modified',
+      additions: 26,
+      deletions: 4,
+    },
+  },
+  {
+    taskId: 'task-expense-recurrence',
+    file: { path: 'src/server/recurrence.ts', status: 'added', additions: 74, deletions: 0 },
+  },
+  { taskId: 'task-budget-model' },
+  {
+    taskId: 'task-budget-validation',
+    file: { path: 'src/server/budget-limits.ts', status: 'added', additions: 58, deletions: 0 },
+    verification: {
+      label: 'Budget calculation verification',
+      ok: true,
+      lines: ['Remaining budget matches expense totals', 'Expense edits recalculate limits'],
+    },
+  },
+  { taskId: 'task-budget-notifications' },
+  {
+    taskId: 'task-report-queries',
+    file: { path: 'src/server/reports.ts', status: 'added', additions: 91, deletions: 0 },
+  },
+  { taskId: 'task-report-interface' },
+  {
+    taskId: 'task-report-export',
+    file: { path: 'src/server/report-export.ts', status: 'added', additions: 55, deletions: 0 },
+    verification: {
+      label: 'Export verification',
+      ok: true,
+      lines: ['Active filters applied', 'Account ownership enforced'],
+    },
+  },
+]
+
+/**
+ * The full ordered scenario: read the plan, implement the shared tasks, fail and
+ * recover the expense form, then report completion.
  */
 export function createAgentSimulationEvents(): readonly SimulationEvent[] {
   const events: SimulationEvent[] = []
@@ -306,354 +445,219 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
 
   push({
     kind: 'agent-message',
-    hold: 1400,
+    hold: 1500,
+    status: { label: 'Reading the implementation instruction', state: 'working' },
     message: { id: 'user-instruction', role: 'user' },
     text: USER_INSTRUCTION,
+    final: true,
   })
   push({
     kind: 'document-read',
-    hold: 750,
+    hold: 780,
+    status: { label: 'Reading planning documents', detail: 'prd.md', state: 'working' },
     activity: { tool: 'read', target: 'prd.md', status: 'success' },
-    text: 'Read prd.md',
   })
   push({
     kind: 'document-read',
-    hold: 750,
+    hold: 780,
+    status: { label: 'Reading planning documents', detail: 'ac.md', state: 'working' },
     activity: { tool: 'read', target: 'ac.md', status: 'success' },
-    text: 'Read ac.md',
   })
   push({
     kind: 'document-read',
     hold: 900,
+    status: {
+      label: 'Retrieving implementation tasks',
+      detail: '11 implementation tasks',
+      state: 'working',
+    },
     activity: { tool: 'task.list', target: '11 implementation tasks', status: 'success' },
   })
-  events.push(...chunkedMessage(events.length + 1, 'plan', ASSISTANT_TEXT))
 
-  const taskEvents: Array<{
-    taskId: string
-    title: string
-    startHold?: number
-    file: { path: string; status: SimulationFileStatus; additions: number; deletions: number }
-    verify: { label: string; lines: string[] }
-    message?: string
-  }> = [
-    {
-      taskId: 'task-expense-model',
-      title: 'Define expense model',
-      file: { path: 'src/domain/expense.ts', status: 'added', additions: 38, deletions: 0 },
-      verify: {
-        label: 'Expense model verification',
-        lines: [
-          'Expense schema created',
-          'Monetary precision set to two decimals',
-          'Category relationship validated',
-          'Account ownership constraint enforced',
-        ],
-      },
-      message:
-        'Expense model verified. Category assignment and the expense API can now share the same monetary precision.',
-    },
-    {
-      taskId: 'task-expense-categories',
-      title: 'Category assignment',
-      file: {
-        path: 'src/domain/category.ts',
-        status: 'modified',
-        additions: 26,
-        deletions: 4,
-      },
-      verify: {
-        label: 'Category assignment verification',
-        lines: ['Default and custom categories resolved', 'Reassignment rule enforced'],
-      },
-    },
-    {
-      taskId: 'task-expense-api',
-      title: 'Implement expense API',
-      file: {
-        path: 'src/server/expenses.ts',
-        status: 'added',
-        additions: 86,
-        deletions: 0,
-      },
-      verify: {
-        label: 'Expense API verification',
-        lines: ['Create, update and delete covered', 'Spending totals recalculated'],
-      },
-      message: 'The expense API is verified. Beginning the expense entry interface.',
-    },
-    {
-      taskId: 'task-expense-form',
-      title: 'Build expense form',
-      file: {
-        path: 'src/features/expenses/expense-form.tsx',
-        status: 'added',
-        additions: 132,
-        deletions: 0,
-      },
-      verify: {
-        label: 'Expense form validation',
-        lines: [
-          'Expected: zero amounts are rejected',
-          'Actual: zero amount accepted',
-          'Verification failed',
-        ],
-      },
-      startHold: 900,
-    },
-  ]
+  const planStatus: SimulationStatus = {
+    label: 'Planning the implementation order',
+    state: 'working',
+  }
+  events.push(...chunkedMessage(events.length + 1, 'plan', planStatus, PLAN_TEXT))
 
-  const startTask = (task: (typeof taskEvents)[number]) => {
+  const initialTasks = initialSimulationState().tasks
+  for (const task of SCRIPT) {
+    const title =
+      initialTasks.find((candidate) => candidate.id === task.taskId)?.title ?? 'implementation task'
+    const failed = task.verification ? !task.verification.ok : false
+
     push({
       kind: 'task-start',
-      hold: task.startHold ?? 650,
+      hold: 520,
       taskId: task.taskId,
-      activity: { tool: 'edit', target: task.title, status: 'running' },
+      status: { label: `Implementing ${title}`, state: 'working' },
     })
-    push({
-      kind: 'file-change',
-      hold: 900,
-      taskId: task.taskId,
-      fileChange: task.file,
-      activity: {
-        tool: task.file.status === 'added' ? 'create' : 'edit',
-        target: task.file.path,
-        detail: `+${task.file.additions} −${task.file.deletions}`,
-        status: 'success',
-      },
-    })
-  }
 
-  for (const task of taskEvents) {
-    startTask(task)
-    if (task.taskId === 'task-expense-model') {
-      for (const target of [
-        'Define monetary precision',
-        'Define category relationship',
-        'Verify account ownership constraints',
-      ]) {
+    if (task.file) {
+      push({
+        kind: 'file-change',
+        hold: 760,
+        taskId: task.taskId,
+        status: {
+          label:
+            task.file.status === 'added'
+              ? 'Creating implementation file'
+              : 'Editing implementation file',
+          detail: task.file.path,
+          state: 'working',
+        },
+        fileChange: task.file,
+        activity: {
+          tool: task.file.status === 'added' ? 'create' : 'edit',
+          target: task.file.path,
+          detail: `+${task.file.additions} −${task.file.deletions}`,
+          status: 'running',
+        },
+      })
+    }
+
+    if (task.verification) {
+      push({
+        kind: 'verification',
+        hold: failed ? 1100 : 950,
+        taskId: task.taskId,
+        status: {
+          label: failed ? 'Verification failed' : 'Verifying acceptance criteria',
+          detail: task.verification.label,
+          state: failed ? 'error' : 'working',
+        },
+        verification: task.verification,
+      })
+    }
+
+    if (failed && task.verification) {
+      events.push(
+        ...chunkedMessage(
+          events.length + 1,
+          'failure',
+          {
+            label: 'Correcting the failed requirement',
+            detail: 'AC-1.1',
+            state: 'error',
+          },
+          FAILURE_TEXT,
+          72,
+        ),
+      )
+      push({
+        kind: 'task-failed',
+        hold: 1500,
+        taskId: task.taskId,
+        status: { label: `${title} failed verification`, detail: 'AC-1.1', state: 'error' },
+      })
+      push({
+        kind: 'task-retry',
+        hold: 640,
+        taskId: task.taskId,
+        status: { label: `Retrying ${title}`, detail: 'AC-1.1', state: 'working' },
+      })
+      if (task.correction) {
         push({
           kind: 'file-change',
-          hold: 560,
+          hold: 780,
           taskId: task.taskId,
+          status: {
+            label: 'Editing implementation file',
+            detail: task.correction.path,
+            state: 'working',
+          },
+          fileChange: { ...task.correction, status: 'modified' },
           activity: {
-            tool: target.startsWith('Verify') ? 'verify' : 'edit',
-            target,
-            status: 'success',
+            tool: 'edit',
+            target: 'Reject zero and invalid amounts',
+            detail: `+${task.correction.additions} −${task.correction.deletions}`,
+            status: 'running',
           },
         })
       }
-    }
-    push({
-      kind: 'verification',
-      hold: 900,
-      taskId: task.taskId,
-      verification: {
-        label: task.verify.label,
-        ok: task.taskId !== 'task-expense-form',
-        lines: task.verify.lines,
-      },
-      activity: {
-        tool: 'verify',
-        target: task.verify.label,
-        status: task.taskId === 'task-expense-form' ? 'error' : 'success',
-      },
-    })
-    if (task.taskId === 'task-expense-form') {
-      const failureText =
-        'Expense form verification failed. The amount field currently accepts a zero value, which violates AC-1.1.'
-      events.push(...chunkedMessage(events.length + 1, 'failure', failureText, 70))
-      push({
-        kind: 'task-failed',
-        hold: 2200,
-        taskId: task.taskId,
-        verification: {
-          label: task.verify.label,
-          ok: false,
-          lines: task.verify.lines,
-        },
-        activity: { tool: 'verify', target: task.verify.label, status: 'error' },
-      })
-      events.push(...chunkedMessage(events.length + 1, 'retry', RETRY_TEXT, 70))
-      push({
-        kind: 'task-retry',
-        hold: 700,
-        taskId: task.taskId,
-        activity: { tool: 'edit', target: 'Update amount validation', status: 'running' },
-      })
-      push({
-        kind: 'file-change',
-        hold: 900,
-        taskId: task.taskId,
-        fileChange: {
-          path: 'src/features/expenses/expense-form.tsx',
-          status: 'modified',
-          additions: 9,
-          deletions: 3,
-        },
-        activity: {
-          tool: 'edit',
-          target: 'Reject zero and invalid decimal values',
-          detail: '+9 −3',
-          status: 'success',
-        },
-      })
       push({
         kind: 'verification',
-        hold: 900,
+        hold: 950,
         taskId: task.taskId,
+        status: {
+          label: 'Verifying acceptance criteria',
+          detail: task.verification.label,
+          state: 'working',
+        },
         verification: {
           label: 'Expense form validation',
           ok: true,
           lines: ['Zero amounts rejected', 'Decimal precision enforced', 'Verification passed'],
         },
-        activity: { tool: 'verify', target: 'Expense form validation', status: 'success' },
       })
+      events.push(
+        ...chunkedMessage(
+          events.length + 1,
+          'pass',
+          {
+            label: `Completed ${title}`,
+            state: 'working',
+          },
+          PASS_TEXT,
+          72,
+        ),
+      )
     }
+
+    if (task.taskId === 'task-budget-validation') {
+      events.push(
+        ...chunkedMessage(
+          events.length + 1,
+          'note-budgets',
+          {
+            label: `Implementing ${title}`,
+            state: 'working',
+          },
+          BUDGET_NOTE,
+          72,
+        ),
+      )
+    }
+
     push({
       kind: 'task-completed',
-      hold: 800,
+      hold: 640,
       taskId: task.taskId,
-      activity: { tool: 'check', target: `${task.title} completed`, status: 'success' },
+      status: { label: `Completed ${title}`, state: 'working' },
     })
-    if (task.message) {
-      events.push(...chunkedMessage(events.length + 1, `note-${task.taskId}`, task.message, 70))
+
+    if (task.taskId === 'task-expense-model') {
+      events.push(
+        ...chunkedMessage(
+          events.length + 1,
+          'note-model',
+          {
+            label: `Implementing ${title}`,
+            state: 'working',
+          },
+          MODEL_NOTE,
+          72,
+        ),
+      )
     }
   }
 
-  const remaining: Array<{
-    taskId: string
-    title: string
-    file: { path: string; status: SimulationFileStatus; additions: number; deletions: number }
-    verify: { label: string; lines: string[] }
-    note?: string
-  }> = [
-    {
-      taskId: 'task-expense-recurrence',
-      title: 'Recurrence rules',
-      file: { path: 'src/server/recurrence.ts', status: 'added', additions: 74, deletions: 0 },
-      verify: {
-        label: 'Recurrence verification',
-        lines: ['Weekly and monthly intervals scheduled', 'Duplicate occurrences prevented'],
+  events.push(
+    ...chunkedMessage(
+      events.length + 1,
+      'summary',
+      {
+        label: 'Summarizing the implementation',
+        state: 'working',
       },
-      note: 'Implementing recurrence rules and preventing duplicate scheduled expense records.',
-    },
-    {
-      taskId: 'task-budget-model',
-      title: 'Define budget schema',
-      file: { path: 'src/domain/budget.ts', status: 'added', additions: 42, deletions: 0 },
-      verify: {
-        label: 'Budget schema verification',
-        lines: ['Category and month uniqueness enforced', 'Spending limit requires positive value'],
-      },
-    },
-    {
-      taskId: 'task-budget-validation',
-      title: 'Budget validation',
-      file: { path: 'src/server/budget-limits.ts', status: 'added', additions: 58, deletions: 0 },
-      verify: {
-        label: 'Budget calculation verification',
-        lines: ['Remaining budget matches expense totals', 'Expense edits recalculate limits'],
-      },
-      note: 'Updating monthly budget calculations against recorded expense totals.',
-    },
-    {
-      taskId: 'task-budget-notifications',
-      title: 'Notification behavior',
-      file: {
-        path: 'src/server/budget-notifications.ts',
-        status: 'added',
-        additions: 47,
-        deletions: 0,
-      },
-      verify: {
-        label: 'Notification verification',
-        lines: ['Threshold notification sent once', 'Unchanged state does not repeat'],
-      },
-    },
-    {
-      taskId: 'task-report-queries',
-      title: 'Aggregation queries',
-      file: { path: 'src/server/reports.ts', status: 'added', additions: 91, deletions: 0 },
-      verify: {
-        label: 'Spending aggregation verification',
-        lines: ['Summary matches eligible expenses', 'Date range totals reconciled'],
-      },
-      note: 'Verifying category report totals against the overall spending summary.',
-    },
-    {
-      taskId: 'task-report-interface',
-      title: 'Category report UI',
-      file: {
-        path: 'src/features/reports/category-report.tsx',
-        status: 'added',
-        additions: 68,
-        deletions: 0,
-      },
-      verify: {
-        label: 'Category report verification',
-        lines: ['Category subtotals reconcile', 'Empty range shows an empty state'],
-      },
-    },
-    {
-      taskId: 'task-report-export',
-      title: 'Export handler',
-      file: { path: 'src/server/report-export.ts', status: 'added', additions: 55, deletions: 0 },
-      verify: {
-        label: 'Export verification',
-        lines: ['Active filters applied', 'Account ownership enforced'],
-      },
-      note: 'Implementing export behavior using the active date and category filters.',
-    },
-  ]
-
-  for (const task of remaining) {
-    if (task.note) {
-      events.push(...chunkedMessage(events.length + 1, `note-${task.taskId}`, task.note, 70))
-    }
-    push({
-      kind: 'task-start',
-      hold: 620,
-      taskId: task.taskId,
-      activity: { tool: 'edit', target: task.title, status: 'running' },
-    })
-    push({
-      kind: 'file-change',
-      hold: 820,
-      taskId: task.taskId,
-      fileChange: task.file,
-      activity: {
-        tool: task.file.status === 'added' ? 'create' : 'edit',
-        target: task.file.path,
-        detail: `+${task.file.additions} −${task.file.deletions}`,
-        status: 'success',
-      },
-    })
-    push({
-      kind: 'verification',
-      hold: 820,
-      taskId: task.taskId,
-      verification: { ...task.verify, ok: true },
-      activity: { tool: 'verify', target: task.verify.label, status: 'success' },
-    })
-    push({
-      kind: 'task-completed',
-      hold: 760,
-      taskId: task.taskId,
-      activity: { tool: 'check', target: `${task.title} completed`, status: 'success' },
-    })
-  }
-
-  events.push(...chunkedMessage(events.length + 1, 'summary', FINAL_TEXT, 80))
+      FINAL_TEXT,
+      88,
+    ),
+  )
   push({
     kind: 'task-completed',
-    hold: 5200,
-    activity: {
-      tool: 'check',
-      target: 'All 11 implementation tasks verified',
-      status: 'success',
-    },
-    text: 'All 11 implementation tasks verified.',
+    hold: 6000,
+    status: { label: 'All 11 implementation tasks verified', state: 'done' },
   })
 
   return events
