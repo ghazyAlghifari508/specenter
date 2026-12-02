@@ -99,7 +99,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
         {/* Two columns on tablet, four connected columns on desktop, stacked on mobile */}
         <div
           ref={gridRef}
-          className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-border md:overflow-hidden md:rounded-[12px] md:border md:border-border md:bg-surface"
+          className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-border lg:overflow-hidden lg:rounded-[12px] lg:border lg:border-border lg:bg-surface"
         >
           {PLAN_ORDER.map((planId, planIndex) => {
             const tier = PLAN_CATALOG[planId]
@@ -115,7 +115,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                   transitionDelay: prefersReducedMotion ? '0ms' : `${planIndex * 80}ms`,
                 }}
                 className={cn(
-                  'flex flex-col overflow-hidden rounded-[12px] border bg-surface transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none md:rounded-none md:border-0',
+                  'flex h-full flex-col overflow-hidden rounded-[12px] border bg-surface transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none lg:rounded-none lg:border-0',
                   isHighlighted ? 'border-accent' : 'border-border',
                   revealed ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
                 )}
@@ -196,7 +196,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                   {/* Monthly AI usage allocation panel */}
                   <div
                     className={cn(
-                      'rounded-[8px] border p-3.5',
+                      'min-h-[84px] rounded-[8px] border p-3.5',
                       isHighlighted
                         ? 'border-accent bg-surface'
                         : 'border-border-subtle bg-surface-subtle dark:bg-[#202020]',

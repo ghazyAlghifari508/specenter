@@ -61,7 +61,7 @@ export function PricingPreviewSection() {
           </div>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 lg:mt-12 lg:grid-cols-3">
+        <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-12 lg:grid-cols-4">
           {PLAN_ORDER.map((planId) => {
             const tier = PLAN_CATALOG[planId]
             const isHighlighted = tier.highlighted
