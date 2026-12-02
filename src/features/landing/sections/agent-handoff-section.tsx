@@ -14,23 +14,18 @@ const DESKTOP_QUERY = '(min-width: 768px)'
 /** Length of the travelling accent light, in artwork pixels. */
 const LIGHT_LENGTH = 34
 /**
- * Constant speed shared by all six routes. The three routes of a side share the
- * exact same trunk curve, so equal speed keeps that trunk one beam until it has
- * passed the split and fans out into the branches.
+ * Constant speed shared by all six cables, so every beam leaves the hub at the
+ * same moment and travels at the same rate. There is no per-cable stagger.
  */
 const TRAVEL_SPEED = 450
 /** Extra travel so the light enters and leaves the cable completely. */
 const LIGHT_OVERRUN = 8
 /** Shared start offset; the beams are never staggered against each other. */
 const BEAM_DELAY = 0.2
-/** Below `md` the trunks curve down in the page gutters, outside the agent deck. */
-const COMPACT_BUS_INSET = 4
-/** Compact trunk settles this far below the hub before it splits. */
-const COMPACT_TRUNK_DROP = 44
 
 /**
- * Handoff topology: one trunk leaves the hub on each side and splits into three
- * cubic branches, one per destination in that column.
+ * Handoff topology: three cables leave the middle of each hub side and reach
+ * their coding agent directly, one cubic Bézier per cable.
  */
 const ECOSYSTEM_AGENTS = [
   { id: 'claude-code', placement: 'md:col-start-1 md:row-start-1 md:justify-self-start' },
@@ -123,33 +118,16 @@ function cubicLength({ p0, c1, c2, p1 }: Cubic, samples = 24): number {
 }
 
 /**
- * Trunk: leaves the hub flat and, on compact layouts, settles into a downward
- * tangent inside the gutter before it splits.
+ * One cable per destination: it leaves the hub edge flat and lands on the
+ * destination edge flat, spreading the whole horizontal span into one cubic
+ * S-curve. A card directly behind the hub (same y) stays a straight line.
  */
-function trunkCurve(hubEdge: Point, split: Point, isDesktop: boolean): Cubic {
-  const midX = hubEdge.x + (split.x - hubEdge.x) / 2
+function cableCurve(origin: Point, end: Point): Cubic {
+  const midX = origin.x + (end.x - origin.x) / 2
 
   return {
-    p0: hubEdge,
-    c1: { x: midX, y: hubEdge.y },
-    c2: isDesktop
-      ? { x: midX, y: split.y }
-      : { x: split.x, y: hubEdge.y + (split.y - hubEdge.y) / 2 },
-    p1: split,
-  }
-}
-
-/**
- * Branch: inherits the trunk's tangent at the split, then lands flat on the
- * destination edge. One cubic per branch keeps the fork C1-continuous.
- */
-function branchCurve(split: Point, end: Point, isDesktop: boolean): Cubic {
-  const midX = split.x + (end.x - split.x) / 2
-  const midY = split.y + (end.y - split.y) / 2
-
-  return {
-    p0: split,
-    c1: isDesktop ? { x: midX, y: split.y } : { x: split.x, y: midY },
+    p0: origin,
+    c1: { x: midX, y: origin.y },
     c2: { x: midX, y: end.y },
     p1: end,
   }
@@ -159,51 +137,28 @@ function cubicCommand({ c1, c2, p1 }: Cubic): string {
   return `C ${c1.x},${c1.y} ${c2.x},${c2.y} ${p1.x},${p1.y}`
 }
 
-/** Places the two splits, then builds the six full routes that share them. */
+/** Builds the six direct cables that leave the middle of each hub side. */
 function buildRoutes(
   cards: readonly MeasuredCard[],
   hub: HubBounds,
-  width: number,
   isDesktop: boolean,
 ): CableRoute[] {
-  const leftCards = cards.filter((card) => card.centerX < width / 2)
-  const rightCards = cards.filter((card) => card.centerX >= width / 2)
-  if (leftCards.length === 0 || rightCards.length === 0) {
-    return []
-  }
-
-  const leftInner = Math.max(...leftCards.map((card) => card.right))
-  const rightInner = Math.min(...rightCards.map((card) => card.left))
-  const compactSplitY = hub.centerY + COMPACT_TRUNK_DROP
-  const splits = isDesktop
-    ? {
-        left: { x: hub.left - (hub.left - leftInner) / 2, y: hub.centerY },
-        right: { x: hub.right + (rightInner - hub.right) / 2, y: hub.centerY },
-      }
-    : {
-        left: { x: COMPACT_BUS_INSET, y: compactSplitY },
-        right: { x: width - COMPACT_BUS_INSET, y: compactSplitY },
-      }
+  const hubCenterX = (hub.left + hub.right) / 2
 
   return cards.map((card) => {
-    const isLeft = card.centerX < width / 2
-    let endX: number
-    if (isDesktop) {
-      endX = isLeft ? card.right : card.left
-    } else {
-      endX = isLeft ? card.left : card.right
-    }
-
-    const hubEdge = { x: isLeft ? hub.left : hub.right, y: hub.centerY }
-    const split = isLeft ? splits.left : splits.right
-    const end = { x: endX, y: card.centerY }
-    const trunk = trunkCurve(hubEdge, split, isDesktop)
-    const branch = branchCurve(split, end, isDesktop)
-    const length = cubicLength(trunk) + cubicLength(branch)
+    const isLeft = card.centerX < hubCenterX
+    const origin = { x: isLeft ? hub.left : hub.right, y: hub.centerY }
+    // Desktop lands on the card edge facing the hub; compact keeps the cable
+    // outside the deck, so it lands on the card's outer edge instead.
+    const end = isDesktop
+      ? { x: isLeft ? card.right : card.left, y: card.centerY }
+      : { x: isLeft ? card.left : card.right, y: card.centerY }
+    const curve = cableCurve(origin, end)
+    const length = cubicLength(curve)
 
     return {
       id: card.id,
-      d: `M ${hubEdge.x},${hubEdge.y} ${cubicCommand(trunk)} ${cubicCommand(branch)}`,
+      d: `M ${origin.x},${origin.y} ${cubicCommand(curve)}`,
       dashArray: `${LIGHT_LENGTH} ${length + LIGHT_LENGTH}`,
       dashStart: LIGHT_LENGTH + LIGHT_OVERRUN,
       dashEnd: -(length + LIGHT_LENGTH + LIGHT_OVERRUN),
@@ -213,9 +168,9 @@ function buildRoutes(
 }
 
 /**
- * Coding-agent ecosystem: the Specenter mark sits at the hub, two cubic trunks
- * leave it, and each trunk fans into three cubic branches. The nodes never
- * move; only one synchronised accent light runs the cables from the hub out.
+ * Coding-agent ecosystem: the Specenter mark sits at the hub, three cables
+ * leave each side of it and reach the six agents along smooth cubic S-curves.
+ * The nodes never move; only one synchronised accent light runs the cables.
  */
 export function AgentHandoffSection() {
   const reducedMotion = usePrefersReducedMotion()
@@ -272,7 +227,6 @@ export function AgentHandoffSection() {
           right: hubBounds.right - bounds.left,
           centerY: hubBounds.top - bounds.top + hubBounds.height / 2,
         },
-        bounds.width,
         isDesktop,
       )
       setStage({ width: bounds.width, height: bounds.height, routes })
