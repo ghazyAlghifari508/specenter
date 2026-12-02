@@ -20,7 +20,6 @@ export const COMPARISON_COPY = {
     takeaway: 'Implementing with context.',
     supporting: 'Your coding agent receives requirements, expected behavior, and structured tasks.',
   },
-  disclosure: 'Illustrative comparison of two development workflows.',
 } as const
 
 /** The one deliberately vague prompt both workflows start from. */

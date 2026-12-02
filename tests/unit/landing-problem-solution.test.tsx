@@ -74,7 +74,6 @@ describe('problem–solution showcase', () => {
       'Clarify the product before implementation begins.',
       'Implementing with context.',
       'Your coding agent receives requirements, expected behavior, and structured tasks.',
-      'Illustrative comparison of two development workflows.',
     ]) {
       expect(container.textContent).toContain(copy)
     }

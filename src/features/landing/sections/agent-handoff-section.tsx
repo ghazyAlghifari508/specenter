@@ -255,10 +255,8 @@ export function AgentHandoffSection() {
             One plan. Your choice of agent.
           </h2>
           <p className="mt-3 text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-            Take your requirements and implementation tasks into the coding tools you already use.
-          </p>
-          <p className="mt-2.5 text-[13px] leading-[1.5] text-foreground-muted">
-            Export your plan as Markdown. No account linking required.
+            Export your planning documents as Markdown and use them with your preferred coding
+            agent.
           </p>
         </div>
 
@@ -336,8 +334,7 @@ export function AgentHandoffSection() {
         </div>
 
         <p className="mt-8 text-center text-[12px] leading-[1.5] text-foreground-muted">
-          Product names and logos belong to their respective owners. Specenter is not affiliated
-          with these tools.
+          Compatible with your favorite coding agents.
         </p>
       </PublicContainer>
     </section>

@@ -69,10 +69,6 @@ export function ProblemSolutionSection() {
             <SpecenterPlanningPreview {...state.specenter} />
           </ComparisonPanel>
         </div>
-
-        <p className="mt-6 text-center text-[12px] text-foreground-muted">
-          {COMPARISON_COPY.disclosure}
-        </p>
       </PublicContainer>
     </section>
   )
