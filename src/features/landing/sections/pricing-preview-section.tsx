@@ -132,25 +132,6 @@ export function PricingPreviewSection() {
                     ))}
                   </ul>
                 </div>
-
-                <div
-                  className={cn(
-                    'mt-6 flex items-center justify-between border-t pt-4 text-[13px]',
-                    isHighlighted
-                      ? 'border-[#292929] text-[#B9B9B9]'
-                      : 'border-border-subtle text-foreground-secondary',
-                  )}
-                >
-                  <span>Monthly AI usage</span>
-                  <span
-                    className={cn(
-                      'font-mono font-medium',
-                      isHighlighted ? 'text-white' : 'text-foreground',
-                    )}
-                  >
-                    —
-                  </span>
-                </div>
               </article>
             )
           })}
