@@ -62,7 +62,7 @@ const LABEL =
   'Illustration: the Expense Tracker feature canvas. The product root connects to Expenses, Budgets, and Reports; each feature connects to its subfeatures; and each subfeature group builds its own implementation task list.'
 
 export function TaskCanvasIllustration() {
-  const { paused, reducedMotion, documentVisible } = useArtifactPlayback()
+  const { reducedMotion, documentVisible } = useArtifactPlayback()
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
   const active = inView && documentVisible
   const scene = useArtifactSequence({
@@ -80,7 +80,7 @@ export function TaskCanvasIllustration() {
   return (
     <div
       ref={ref}
-      data-artifact-paused={!active || paused ? 'true' : undefined}
+      data-artifact-paused={!active ? 'true' : undefined}
       className="h-[340px] sm:h-[380px] lg:h-full"
     >
       <ArtifactPreviewFrame>
