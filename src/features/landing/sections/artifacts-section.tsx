@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from 'react'
+import { Pause, Play } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import { AcceptanceIllustration } from '@/features/landing/artifacts/acceptance-illustration'
@@ -14,8 +15,10 @@ interface ArtifactCardProps {
   readonly id: string
   readonly title: string
   readonly copy: string
-  /** Acceptance criteria lead with its document, the other cards lead with text. */
+  /** Acceptance criteria lead with their document, the other cards lead with text. */
   readonly illustrationFirst?: boolean
+  /** Optional quiet control aligned with the card heading. */
+  readonly action?: ReactNode
   readonly className?: string
   readonly children: ReactNode
 }
@@ -26,16 +29,20 @@ function ArtifactCard({
   title,
   copy,
   illustrationFirst = false,
+  action,
   className,
   children,
 }: ArtifactCardProps) {
   const heading = (
-    <>
-      <h3 className="text-[15px] leading-[20px] font-medium tracking-[-0.01em] text-foreground">
-        {title}
-      </h3>
-      <p className="mt-1 text-[13px] leading-[19px] text-foreground-secondary">{copy}</p>
-    </>
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h3 className="text-[15px] leading-[20px] font-medium tracking-[-0.01em] text-foreground">
+          {title}
+        </h3>
+        <p className="mt-1 text-[13px] leading-[19px] text-foreground-secondary">{copy}</p>
+      </div>
+      {action}
+    </div>
   )
 
   return (
@@ -71,10 +78,30 @@ function ArtifactCard({
 export function ArtifactsSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
   const documentVisible = useDocumentVisible()
+  const [paused, setPaused] = useState(false)
 
   const playback = useMemo(
-    () => ({ reducedMotion: prefersReducedMotion, documentVisible }),
-    [documentVisible, prefersReducedMotion],
+    () => ({ paused, reducedMotion: prefersReducedMotion, documentVisible }),
+    [documentVisible, paused, prefersReducedMotion],
+  )
+
+  // The canvas keeps a continuous cable animation, so its card carries the one
+  // quiet control that stops it. Reduced motion already removes the motion.
+  const motionToggle = prefersReducedMotion ? undefined : (
+    <button
+      type="button"
+      onClick={() => setPaused((value) => !value)}
+      aria-pressed={paused}
+      aria-label={paused ? 'Resume cable animation' : 'Pause cable animation'}
+      title={paused ? 'Resume cable animation' : 'Pause cable animation'}
+      className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-foreground-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {paused ? (
+        <Play className="size-3" aria-hidden="true" />
+      ) : (
+        <Pause className="size-3" aria-hidden="true" />
+      )}
+    </button>
   )
 
   return (
@@ -122,6 +149,7 @@ export function ArtifactsSection() {
                 id={LANDING_ANCHOR_IDS.taskCanvas}
                 title="Task Canvas"
                 copy="Break the plan into implementation tasks and dependencies."
+                action={motionToggle}
                 className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
               >
                 <TaskCanvasIllustration />

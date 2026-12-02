@@ -90,6 +90,33 @@ describe('planning artifacts showcase', () => {
     expect(container.textContent).not.toContain('Play animations')
   })
 
+  it('keeps the continuous cable motion stoppable from a restrained canvas control', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    )
+    const container = mount(<ArtifactsSection />)
+    const canvas = container.querySelector('#task-canvas')!
+    const control = canvas.querySelector('button[aria-label="Pause cable animation"]')!
+    expect(control.getAttribute('aria-pressed')).toBe('false')
+
+    act(() => {
+      ;(control as HTMLButtonElement).click()
+    })
+    expect(control.getAttribute('aria-pressed')).toBe('true')
+    expect(control.getAttribute('aria-label')).toBe('Resume cable animation')
+    expect(canvas.querySelector('[data-artifact-paused="true"]')).not.toBeNull()
+  })
+
   it('lays the cards out as an asymmetric bento with in-card headings', () => {
     const container = mount(<ArtifactsSection />)
     const grid = container.querySelector('article[id]')?.parentElement
@@ -167,13 +194,15 @@ describe('planning artifacts showcase', () => {
 describe('task canvas connections', () => {
   function mountCanvas() {
     return mount(
-      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible: true }}>
+      <ArtifactPlaybackProvider
+        value={{ paused: false, reducedMotion: false, documentVisible: true }}
+      >
         <TaskCanvasIllustration />
       </ArtifactPlaybackProvider>,
     )
   }
 
-  it('keeps all nine permanent cables and freezes the beams once the build settles', () => {
+  it('keeps all nine permanent cables and the travelling beams after the build', () => {
     vi.useFakeTimers()
     try {
       const container = mountCanvas()
@@ -189,7 +218,7 @@ describe('task canvas connections', () => {
 
       expect(cables()?.querySelectorAll('path:not(.artifact-beam)')).toHaveLength(9)
       expect(beams()).toBe(9)
-      expect(container.querySelector('[data-artifact-settled="true"]')).not.toBeNull()
+      expect(container.querySelector('[data-artifact-paused]')).toBeNull()
       expect(container.textContent).toContain('Expense Tracker')
       expect(container.textContent).toContain('Define expense model')
       expect(container.textContent).toContain('Export handler')

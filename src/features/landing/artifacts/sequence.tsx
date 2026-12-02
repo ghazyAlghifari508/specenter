@@ -9,12 +9,15 @@ export interface SequenceStep {
 }
 
 export interface ArtifactPlayback {
+  /** Continuous illustration motion is stopped while true. */
+  readonly paused: boolean
   readonly reducedMotion: boolean
   /** The tab is foregrounded; each preview observes its own visibility. */
   readonly documentVisible: boolean
 }
 
 const ArtifactPlaybackContext = createContext<ArtifactPlayback>({
+  paused: false,
   reducedMotion: false,
   documentVisible: false,
 })
