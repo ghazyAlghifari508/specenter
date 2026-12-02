@@ -102,12 +102,12 @@ beforeEach(() => {
 })
 
 describe('F20 demonstration quotes', () => {
-  it('uses the F19 intent and shared demo price without inventing unresolved prices', () => {
+  it('derives plan quotes from the shared approved prices for every plan and interval', () => {
     const { billing, intent } = freeIntent()
     const quote = buildCheckoutQuote({ intent, billing, now: FIXED_NOW })
     expect(quote.ok).toBe(true)
     if (quote.ok) {
-      expect(quote.quote.total).toEqual({ amountMinor: 1900, currency: 'USD' })
+      expect(quote.quote.total).toEqual({ amountMinor: 500, currency: 'USD' })
       expect(quote.quote.tax.amountMinor).toBe(0)
       expect(quote.quote.description).toContain('Pro plan')
     }
@@ -123,10 +123,13 @@ describe('F20 demonstration quotes', () => {
         expectedSubscriptionRevision: activePro.subscription.revision,
       },
     })
-    expect(buildCheckoutQuote({ intent: maxIntent, billing: activePro, now: FIXED_NOW })).toEqual({
-      ok: false,
-      reason: 'quote-unavailable',
-    })
+    const maxQuote = buildCheckoutQuote({ intent: maxIntent, billing: activePro, now: FIXED_NOW })
+    expect(maxQuote.ok).toBe(true)
+    if (maxQuote.ok) {
+      expect(maxQuote.quote.total).toEqual({ amountMinor: 1000, currency: 'USD' })
+      expect(maxQuote.quote.description).toContain('Max plan')
+    }
+
     const yearly = createFreeBillingRecord(USER.id)
     const yearlyIntent = createCheckoutIntent({
       billing: yearly,
@@ -138,10 +141,16 @@ describe('F20 demonstration quotes', () => {
         expectedSubscriptionRevision: yearly.subscription.revision,
       },
     })
-    expect(buildCheckoutQuote({ intent: yearlyIntent, billing: yearly, now: FIXED_NOW })).toEqual({
-      ok: false,
-      reason: 'quote-unavailable',
+    const yearlyQuote = buildCheckoutQuote({
+      intent: yearlyIntent,
+      billing: yearly,
+      now: FIXED_NOW,
     })
+    expect(yearlyQuote.ok).toBe(true)
+    if (yearlyQuote.ok) {
+      expect(yearlyQuote.quote.total).toEqual({ amountMinor: 5000, currency: 'USD' })
+      expect(yearlyQuote.quote.description).toContain('Yearly')
+    }
   })
 
   it('derives the extra usage quote from the selected package', () => {
@@ -193,7 +202,7 @@ describe('F20 checkout payments', () => {
 
     expect(created.payment.status).toBe('pending')
     expect(created.payment.fulfillmentStatus).toBe('not-started')
-    expect(created.quote.total.amountMinor).toBe(1900)
+    expect(created.quote.total.amountMinor).toBe(500)
     expect(created.billing.subscription.planId).toBe('free')
     expect(created.billing.transactions[0]?.status).toBe('pending')
     expect(created.billing.transactions[0]?.invoiceAvailable).toBe(false)
@@ -254,7 +263,7 @@ describe('F20 payment lifecycle', () => {
     expect(confirmed.subscription.planId).toBe('free')
     expect(confirmed.transactions[0]?.status).toBe('paid')
     expect(confirmed.invoices).toHaveLength(1)
-    expect(confirmed.invoices[0]?.amount?.amountMinor).toBe(1900)
+    expect(confirmed.invoices[0]?.amount?.amountMinor).toBe(500)
   })
 
   it('keeps repeated pending results pending and never overwrites confirmation', async () => {
@@ -657,7 +666,7 @@ describe('F20 invoices, history, and payment method', () => {
     })
     const invoice = confirmed.invoices[0]!
     expect(invoice.billedToName).toBe('Jordan Lee')
-    expect(invoice.amount).toEqual({ amountMinor: 1900, currency: 'USD' })
+    expect(invoice.amount).toEqual({ amountMinor: 500, currency: 'USD' })
 
     await useMockSessionStore.getState().updateAccountProfile({
       fullName: 'Jordan Renamed',
@@ -745,8 +754,8 @@ describe('F20 invoices, history, and payment method', () => {
     expect(readBillingRecord(USER.id)?.paymentMethod?.maskedDigits).toBe('1881')
   })
 
-  it('keeps plan catalog prices unresolved outside demonstration checkout fixtures', () => {
-    expect(PLAN_CATALOG.pro.price.status).toBe('undecided')
+  it('keeps plan catalog prices resolved and aligned with checkout quotes', () => {
+    expect(PLAN_CATALOG.pro.pricing.monthly).toBe(5)
     const { billing, intent } = extraIntent()
     const quote = buildCheckoutQuote({ intent, billing, now: FIXED_NOW })
     expect(quote.ok).toBe(true)

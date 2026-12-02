@@ -1,8 +1,8 @@
-import { BILLING_DEMO_PRO_PRICE, formatMoney, getExtraUsagePackage } from './billing-catalog'
+import { formatMoney, getExtraUsagePackage, getPlanSubscriptionPrice } from './billing-catalog'
 import type { AccountBillingRecord, CheckoutQuote, Money } from './billing-schema'
 import type { CheckoutIntent } from './checkout-intent'
 
-export type CheckoutQuoteFailure = 'invalid-intent' | 'quote-unavailable'
+export type CheckoutQuoteFailure = 'invalid-intent'
 
 export type CheckoutQuoteResult =
   | { ok: true; quote: CheckoutQuote }
@@ -52,10 +52,14 @@ export function buildCheckoutQuote(input: {
     }
   }
 
-  if (intent.targetPlanId !== 'pro' || intent.billingInterval !== 'monthly') {
-    // Max and yearly demonstration prices are unresolved; do not invent one.
-    return { ok: false, reason: 'quote-unavailable' }
+  const targetPlanId = intent.targetPlanId
+  if (!targetPlanId) {
+    return { ok: false, reason: 'invalid-intent' }
   }
+  const billingInterval = intent.billingInterval ?? 'monthly'
+  const price = getPlanSubscriptionPrice(targetPlanId, billingInterval)
+  const planLabel = targetPlanId === 'max' ? 'Max' : 'Pro'
+  const intervalLabel = billingInterval === 'yearly' ? 'Yearly' : 'Monthly'
 
   return {
     ok: true,
@@ -64,12 +68,12 @@ export function buildCheckoutQuote(input: {
       intentId: intent.id,
       accountId: intent.accountId,
       purpose: intent.purpose,
-      description: 'Pro plan — Monthly subscription',
-      subtotal: BILLING_DEMO_PRO_PRICE,
-      tax: zeroLike(BILLING_DEMO_PRO_PRICE),
-      total: BILLING_DEMO_PRO_PRICE,
-      targetPlanId: 'pro',
-      billingInterval: 'monthly',
+      description: `${planLabel} plan — ${intervalLabel} subscription`,
+      subtotal: price,
+      tax: zeroLike(price),
+      total: price,
+      targetPlanId,
+      billingInterval,
       extraUsageQuantity: null,
       createdAt,
       simulated: true,

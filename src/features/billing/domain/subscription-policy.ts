@@ -1,15 +1,18 @@
-import type { PlanId } from '@/features/pricing/pricing-content'
 import {
   hasActivePaidEntitlement,
+  type BillingPlanId,
   type BillingSubscription,
   type UsageBalance,
 } from './billing-schema'
 
-const PLAN_RANK: Record<PlanId, number> = { free: 0, pro: 1, max: 2 }
+const PLAN_RANK: Record<BillingPlanId, number> = { free: 0, pro: 1, max: 2 }
 
 export type PlanAction = 'current' | 'upgrade' | 'downgrade' | 'renew' | 'unavailable'
 
-export function getPlanAction(subscription: BillingSubscription, targetPlanId: PlanId): PlanAction {
+export function getPlanAction(
+  subscription: BillingSubscription,
+  targetPlanId: BillingPlanId,
+): PlanAction {
   if (subscription.status === 'expired') {
     if (targetPlanId === subscription.planId) {
       return 'renew'
@@ -97,7 +100,7 @@ export function resumeSubscription(
 
 export function scheduleDowngrade(
   subscription: BillingSubscription,
-  targetPlanId: PlanId,
+  targetPlanId: BillingPlanId,
 ): BillingSubscription | null {
   if (subscription.status !== 'active' || subscription.scheduledPlanId !== null) {
     return null

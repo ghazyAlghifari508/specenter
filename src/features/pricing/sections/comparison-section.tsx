@@ -6,7 +6,7 @@ import { getButtonClassName } from '@/components/ui/button'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import {
   COMPARISON_GROUPS,
-  formatPlanPrice,
+  getPlanPriceView,
   PLAN_CATALOG,
   PLAN_ORDER,
   type BillingPeriod,
@@ -122,13 +122,14 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
         <div className="mt-8 hidden overflow-hidden rounded-[12px] border border-border bg-surface md:block">
           <table className="w-full table-fixed border-collapse text-left">
             <caption className="sr-only">
-              Comparison of Free, Pro, and Max plans and entitlements
+              Comparison of Free, Starter, Pro, and Max plans and entitlements
             </caption>
             <colgroup>
-              <col className="w-[34%]" />
-              <col className="w-[22%]" />
-              <col className="w-[22%]" />
-              <col className="w-[22%]" />
+              <col className="w-[28%]" />
+              <col className="w-[18%]" />
+              <col className="w-[18%]" />
+              <col className="w-[18%]" />
+              <col className="w-[18%]" />
             </colgroup>
 
             <thead>
@@ -136,17 +137,14 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                 <th scope="col" className="align-top p-5 font-normal">
                   <p className="text-[13px] font-medium text-foreground-secondary">Plan details</p>
                   <p className="mt-1 text-[13px] text-foreground-secondary">
-                    All prices are placeholders.
+                    Plan prices are final.
                   </p>
                 </th>
 
                 {PLAN_ORDER.map((planId) => {
                   const tier = PLAN_CATALOG[planId]
                   const isHighlighted = tier.highlighted
-                  const compactInterval =
-                    billingPeriod === 'yearly'
-                      ? tier.compactYearlyInterval
-                      : tier.compactMonthlyInterval
+                  const priceView = getPlanPriceView(tier.id, billingPeriod)
 
                   return (
                     <th
@@ -162,19 +160,24 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       <p className="text-[15px] font-medium">{tier.name}</p>
                       <div className="mt-1 flex items-baseline gap-1">
                         <span className="text-[18px] font-medium tabular-nums">
-                          {formatPlanPrice(tier.price)}
+                          {priceView.amountLabel}
                         </span>
-                        {compactInterval ? (
+                        {priceView.compactInterval ? (
                           <span
                             className={cn(
                               'text-[12px]',
                               isHighlighted ? 'text-accent-text' : 'text-foreground-secondary',
                             )}
                           >
-                            {compactInterval}
+                            {priceView.compactInterval}
                           </span>
                         ) : null}
                       </div>
+                      {priceView.annualNote ? (
+                        <p className="mt-1 text-[11px] text-foreground-secondary">
+                          {priceView.annualNote}
+                        </p>
+                      ) : null}
 
                       <div className="mt-3">
                         <Link
@@ -204,7 +207,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
               return (
                 <tbody key={group.id} className="divide-y divide-border border-t border-border">
                   <tr className="bg-surface-subtle">
-                    <th colSpan={4} scope="colgroup" className="p-0 font-normal">
+                    <th colSpan={5} scope="colgroup" className="p-0 font-normal">
                       <button
                         type="button"
                         onClick={() => toggleGroup(group.id)}
@@ -259,10 +262,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
             {PLAN_ORDER.map((planId) => {
               const tier = PLAN_CATALOG[planId]
               const isSelected = selectedMobilePlan === planId
-              const compactInterval =
-                billingPeriod === 'yearly'
-                  ? tier.compactYearlyInterval
-                  : tier.compactMonthlyInterval
+              const priceView = getPlanPriceView(tier.id, billingPeriod)
 
               return (
                 <button
@@ -285,24 +285,22 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                         isSelected ? 'text-accent-text' : 'text-foreground-secondary',
                       )}
                     >
-                      {tier.id === 'free'
-                        ? '— monthly AI usage, 1 project'
-                        : '— monthly AI usage, — projects'}
+                      {tier.description}
                     </p>
                   </div>
 
                   <div className="text-right">
                     <span className="text-[18px] font-medium tabular-nums">
-                      {formatPlanPrice(tier.price)}
+                      {priceView.amountLabel}
                     </span>
-                    {compactInterval ? (
+                    {priceView.compactInterval ? (
                       <span
                         className={cn(
                           'ml-1 text-[12px]',
                           isSelected ? 'text-accent-text' : 'text-foreground-secondary',
                         )}
                       >
-                        {compactInterval}
+                        {priceView.compactInterval}
                       </span>
                     ) : null}
                   </div>

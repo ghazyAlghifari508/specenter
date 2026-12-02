@@ -324,9 +324,7 @@ export function createMockBillingService(options: MockBillingServiceOptions = {}
 
       const quoteResult = buildCheckoutQuote({ intent, billing: current, now: clock() })
       if (!quoteResult.ok) {
-        throw new BillingPaymentError(
-          quoteResult.reason === 'quote-unavailable' ? 'quote-unavailable' : 'ineligible',
-        )
+        throw new BillingPaymentError('ineligible')
       }
       const quote = quoteResult.quote
       const now = clock()

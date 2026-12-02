@@ -59,11 +59,16 @@ function OrderSummaryRows({ intent, quote }: { intent: CheckoutIntent; quote: Ch
             </dd>
           </div>
           <div className="flex items-start justify-between gap-3">
-            <dt className="text-foreground-secondary">Plan price</dt>
+            <dt className="text-foreground-secondary">Monthly AI usage</dt>
             <dd className="text-right font-medium text-foreground">
-              {getDemoMonthlyAllowance(quote.targetPlanId ?? 'pro')} AI usage / mo —{' '}
-              {formatMoney(quote.subtotal)}
+              {getDemoMonthlyAllowance(quote.targetPlanId ?? 'pro')} AI usage / mo
             </dd>
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            <dt className="text-foreground-secondary">
+              {quote.billingInterval === 'yearly' ? 'Yearly total' : 'Monthly price'}
+            </dt>
+            <dd className="font-medium text-foreground">{formatMoney(quote.subtotal)}</dd>
           </div>
         </>
       )}
@@ -183,7 +188,7 @@ function CheckoutContent({
           {createPayment.isPending ? 'Starting simulated payment...' : purposeActionLabel(intent)}
         </Button>
         <p className="text-[11px] leading-4 text-foreground-muted">
-          Prototype demonstration amount. Prices are not finalized commercial offers.
+          Simulated checkout using approved plan prices. No real charge is made.
         </p>
       </section>
     </div>
@@ -247,8 +252,8 @@ export function CheckoutPage({
               Checkout is unavailable for this selection.
             </h2>
             <p className="mt-1 text-[13px] leading-[18px] text-foreground-secondary">
-              A demonstration price is not configured for this plan or billing interval. No amount
-              was invented and no payment was created.
+              This checkout selection is no longer valid. No amount was charged and no payment was
+              created.
             </p>
             <div className="mt-4">
               <Button

@@ -1,7 +1,21 @@
-export type PlanId = 'free' | 'pro' | 'max'
+export type PlanId = 'free' | 'starter' | 'pro' | 'max'
 export type BillingPeriod = 'monthly' | 'yearly'
 
-export type PriceInformation = { status: 'known'; amount: number } | { status: 'undecided' }
+/**
+ * Approved USD pricing for a plan.
+ *
+ * `annual` is the exact yearly payment — the equivalent of ten monthly payments
+ * that grant twelve months of access. `effectiveMonthly` is `annual / 12`
+ * rounded for display only and is never used to reconstruct `annual`.
+ */
+export interface PlanPricing {
+  monthly: number
+  annual: number
+  effectiveMonthly: number
+}
+
+/** Display rounding of the actual yearly discount (2 unpaid months of 12 ≈ 16.7%). */
+export const YEARLY_SAVINGS_LABEL = 'Save 17%'
 
 export interface PlanCatalogEntry {
   id: PlanId
@@ -9,11 +23,7 @@ export interface PlanCatalogEntry {
   badge: string | null
   highlighted: boolean
   description: string
-  price: PriceInformation
-  monthlyInterval: string
-  yearlyInterval: string
-  compactMonthlyInterval: string
-  compactYearlyInterval: string
+  pricing: PlanPricing
   ctaLabel: string
   usageSummary: string
   usageNote: string
@@ -24,7 +34,11 @@ export interface PlanCatalogEntry {
   landingPreviewFeatures: readonly string[]
 }
 
-export const PLAN_ORDER: readonly PlanId[] = ['free', 'pro', 'max']
+export const PLAN_ORDER: readonly PlanId[] = ['free', 'starter', 'pro', 'max']
+
+export function isPlanId(value: unknown): value is PlanId {
+  return typeof value === 'string' && PLAN_ORDER.includes(value as PlanId)
+}
 
 export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
   free: {
@@ -32,14 +46,10 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     name: 'Free',
     badge: null,
     highlighted: false,
-    description: 'Try the whole workflow on one project.',
-    price: { status: 'known', amount: 0 },
-    monthlyInterval: 'forever',
-    yearlyInterval: 'forever',
-    compactMonthlyInterval: '',
-    compactYearlyInterval: '',
+    description: 'For exploring project planning.',
+    pricing: { monthly: 0, annual: 0, effectiveMonthly: 0 },
     ctaLabel: 'Get started',
-    usageSummary: '— Monthly AI usage',
+    usageSummary: 'Monthly AI usage',
     usageNote: 'Resets monthly — no rollover',
     yearlyUsageNote: 'Resets monthly — no rollover',
     extraUsageEligible: false,
@@ -59,74 +69,94 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
       'Markdown export',
     ],
   },
+  starter: {
+    id: 'starter',
+    name: 'Starter',
+    badge: null,
+    highlighted: false,
+    description: 'For personal and side projects.',
+    pricing: { monthly: 1, annual: 10, effectiveMonthly: 0.83 },
+    ctaLabel: 'Get Starter',
+    usageSummary: 'Monthly AI usage',
+    usageNote: 'Resets monthly — no rollover',
+    yearlyUsageNote: 'Resets monthly — unused allowance does not roll over',
+    extraUsageEligible: false,
+    sectionHeading: 'Everything in Free, plus',
+    features: ['AI-assisted revisions', 'Diff preview before changes apply'],
+    landingPreviewFeatures: [
+      'Everything in Free',
+      'AI-assisted revisions and diffs',
+      'Diff preview before changes apply',
+    ],
+  },
   pro: {
     id: 'pro',
     name: 'Pro',
     badge: 'Featured',
     highlighted: true,
-    description: 'For regular planning across several projects.',
-    price: { status: 'undecided' },
-    monthlyInterval: '/ month',
-    yearlyInterval: '/ year',
-    compactMonthlyInterval: '/ mo',
-    compactYearlyInterval: '/ yr',
+    description: 'For developers building regularly.',
+    pricing: { monthly: 5, annual: 50, effectiveMonthly: 4.17 },
     ctaLabel: 'Get Pro',
-    usageSummary: '— Monthly AI usage',
+    usageSummary: 'Monthly AI usage',
     usageNote: 'Resets monthly — extra usage eligible',
     yearlyUsageNote: 'Monthly allowance, resets each month',
     extraUsageEligible: true,
-    sectionHeading: 'Everything in Free, plus',
-    features: [
-      'AI-assisted revisions',
-      'Diff preview before changes apply',
-      'Version history',
-      'Project library',
-      '— active projects',
-      'Email support',
-    ],
-    landingPreviewFeatures: [
-      'Up to — active projects',
-      'AI-assisted revisions and diffs',
-      'Full version history',
-      'Custom tech stack planning',
-    ],
+    sectionHeading: 'Everything in Starter, plus',
+    features: ['Version history', 'Project library'],
+    landingPreviewFeatures: ['Everything in Starter', 'Version history', 'Project library'],
   },
   max: {
     id: 'max',
     name: 'Max',
     badge: null,
     highlighted: false,
-    description: 'For heavy planning and large project libraries.',
-    price: { status: 'undecided' },
-    monthlyInterval: '/ month',
-    yearlyInterval: '/ year',
-    compactMonthlyInterval: '/ mo',
-    compactYearlyInterval: '/ yr',
+    description: 'For high-volume project planning.',
+    pricing: { monthly: 10, annual: 100, effectiveMonthly: 8.33 },
     ctaLabel: 'Get Max',
-    usageSummary: '— Monthly AI usage',
+    usageSummary: 'Monthly AI usage',
     usageNote: 'Higher monthly allowance — resets monthly',
-    yearlyUsageNote: 'Higher monthly allowance — resets monthly',
+    yearlyUsageNote: 'Higher monthly allowance, resets each month',
     extraUsageEligible: true,
     sectionHeading: 'Everything in Pro, plus',
-    features: [
-      'Higher monthly AI usage',
-      '— active projects',
-      'Optional extra usage purchases',
-      'Priority support queue',
-    ],
+    features: ['Higher monthly AI usage', 'Optional extra usage purchases'],
     landingPreviewFeatures: [
+      'Everything in Pro',
       'Higher monthly AI usage',
-      '— active projects',
       'Optional extra usage purchases',
     ],
   },
 }
 
-export function formatPlanPrice(price: PriceInformation): string {
-  if (price.status === 'known') {
-    return `$${price.amount}`
+export interface PlanPriceView {
+  amount: number
+  amountLabel: string
+  interval: string
+  compactInterval: string
+  annualNote: string | null
+}
+
+function formatUsd(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`
+}
+
+/**
+ * Shared display price for a plan and billing cycle. Yearly shows the effective
+ * monthly price plus the exact yearly payment; the yearly amount is never
+ * derived from the rounded effective monthly price.
+ */
+export function getPlanPriceView(planId: PlanId, period: BillingPeriod): PlanPriceView {
+  const { pricing } = PLAN_CATALOG[planId]
+  const isFree = pricing.monthly === 0 && pricing.annual === 0
+  const isYearly = period === 'yearly' && !isFree
+  const amount = isYearly ? pricing.effectiveMonthly : pricing.monthly
+
+  return {
+    amount,
+    amountLabel: formatUsd(amount),
+    interval: isFree ? 'forever' : '/ month',
+    compactInterval: isFree ? '' : '/ mo',
+    annualNote: isYearly ? `Billed ${formatUsd(pricing.annual)} yearly` : null,
   }
-  return '$—'
 }
 
 export interface UsageOperationItem {
@@ -204,6 +234,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Monthly AI usage allowance',
         values: {
           free: { kind: 'undecided', text: '—' },
+          starter: { kind: 'undecided', text: '—' },
           pro: { kind: 'undecided', text: '—' },
           max: { kind: 'undecided', text: '—' },
         },
@@ -213,6 +244,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Active projects',
         values: {
           free: { kind: 'text', text: '1' },
+          starter: { kind: 'undecided', text: '—' },
           pro: { kind: 'undecided', text: '—' },
           max: { kind: 'undecided', text: '—' },
         },
@@ -222,6 +254,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Optional extra usage purchases',
         values: {
           free: { kind: 'text', text: 'Not included' },
+          starter: { kind: 'text', text: 'Not included' },
           pro: { kind: 'text', text: 'Eligible' },
           max: { kind: 'text', text: 'Eligible' },
         },
@@ -238,6 +271,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Project discovery',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -247,6 +281,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Tech stack selection',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -256,6 +291,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Feature Canvas',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -265,6 +301,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Product Requirements Document',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -274,6 +311,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Acceptance criteria',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -283,6 +321,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Implementation tasks',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -299,6 +338,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Manual editing on any artifact',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -308,6 +348,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'AI-assisted revisions & diff preview',
         values: {
           free: { kind: 'undecided', text: '—' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -317,6 +358,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Version history',
         values: {
           free: { kind: 'undecided', text: '—' },
+          starter: { kind: 'undecided', text: '—' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -326,6 +368,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Project library',
         values: {
           free: { kind: 'text', text: '1 project' },
+          starter: { kind: 'undecided', text: '—' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -342,6 +385,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Markdown & tasks/ export',
         values: {
           free: { kind: 'included', label: 'Included' },
+          starter: { kind: 'included', label: 'Included' },
           pro: { kind: 'included', label: 'Included' },
           max: { kind: 'included', label: 'Included' },
         },
@@ -351,6 +395,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Manual editing & export consumption',
         values: {
           free: { kind: 'text', text: 'No AI usage' },
+          starter: { kind: 'text', text: 'No AI usage' },
           pro: { kind: 'text', text: 'No AI usage' },
           max: { kind: 'text', text: 'No AI usage' },
         },
@@ -360,6 +405,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Monthly allowance rollover',
         values: {
           free: { kind: 'text', text: 'No rollover' },
+          starter: { kind: 'text', text: 'No rollover' },
           pro: { kind: 'text', text: 'No rollover' },
           max: { kind: 'text', text: 'No rollover' },
         },
@@ -369,6 +415,7 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
         label: 'Allowance consumption order',
         values: {
           free: { kind: 'text', text: 'Monthly only' },
+          starter: { kind: 'text', text: 'Monthly only' },
           pro: { kind: 'text', text: 'Monthly first, then extra' },
           max: { kind: 'text', text: 'Monthly first, then extra' },
         },
@@ -389,6 +436,12 @@ export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
     question: 'How does AI usage work?',
     answer:
       'Your plan includes a monthly AI usage allowance for AI-powered generation and revisions. Manual editing and document exports do not consume usage.',
+  },
+  {
+    id: 'yearly-billing',
+    question: 'How does yearly billing work?',
+    answer:
+      'Yearly billing charges the full annual amount once for twelve months of access. Plan features are identical to Monthly, and your monthly AI usage allowance still resets every month — a full year of allowance is not granted up front.',
   },
   {
     id: 'when-out-of-usage',
@@ -448,6 +501,6 @@ export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
     id: 'payment-methods',
     question: 'Which payment methods are available?',
     answer:
-      'Supported payment methods, final pricing, and refund settlement terms are still provisional and will be published before paid checkout opens.',
+      'Supported payment methods and refund settlement terms are still provisional and will be published before paid checkout opens.',
   },
 ] as const

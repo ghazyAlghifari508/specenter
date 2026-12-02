@@ -95,11 +95,12 @@ beforeEach(() => {
 })
 
 describe('F19 catalog and canonical subscription model', () => {
-  it('keeps shared plan identities and provisional demo values separate from F05 prices', () => {
-    expect(PLAN_ORDER).toEqual(['free', 'pro', 'max'])
-    expect(PLAN_CATALOG.pro.price.status).toBe('undecided')
-    expect(PLAN_CATALOG.max.price.status).toBe('undecided')
-    expect(PLAN_CATALOG.free.price).toEqual({ status: 'known', amount: 0 })
+  it('keeps shared plan identities and approved prices separate from demo allowances', () => {
+    expect(PLAN_ORDER).toEqual(['free', 'starter', 'pro', 'max'])
+    expect(PLAN_CATALOG.free.pricing).toEqual({ monthly: 0, annual: 0, effectiveMonthly: 0 })
+    expect(PLAN_CATALOG.starter.pricing).toEqual({ monthly: 1, annual: 10, effectiveMonthly: 0.83 })
+    expect(PLAN_CATALOG.pro.pricing).toEqual({ monthly: 5, annual: 50, effectiveMonthly: 4.17 })
+    expect(PLAN_CATALOG.max.pricing).toEqual({ monthly: 10, annual: 100, effectiveMonthly: 8.33 })
     expect(getDemoMonthlyAllowance('free')).toBe(BILLING_DEMO_MONTHLY_ALLOWANCE.free)
     expect(new Set(EXTRA_USAGE_PACKAGES.map((item) => item.id)).size).toBe(3)
     expect(EXTRA_USAGE_PACKAGES.every((item) => item.demo)).toBe(true)

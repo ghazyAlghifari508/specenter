@@ -4,10 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/components/ui/toast'
-import { PLAN_CATALOG, type PlanId } from '@/features/pricing/pricing-content'
+import { PLAN_CATALOG } from '@/features/pricing/pricing-content'
 import type {
   AccountBillingRecord,
   BillingInterval,
+  BillingPlanId,
 } from '@/features/billing/domain/billing-schema'
 import {
   createCheckoutIntent,
@@ -19,7 +20,7 @@ import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
 import { BillingMutationError } from './billing-recovery'
 
-function allowanceLabel(planId: PlanId): string {
+function allowanceLabel(planId: BillingPlanId): string {
   if (planId === 'max') return 'Highest monthly allowance'
   if (planId === 'pro') return 'Pro monthly allowance'
   return 'Free plan'
@@ -35,7 +36,7 @@ export function PlanChangeDialog({
 }: {
   mode: 'upgrade' | 'downgrade'
   billing: AccountBillingRecord
-  targetPlanId: PlanId
+  targetPlanId: BillingPlanId
   billingInterval: BillingInterval | null
   billingService?: BillingService
   onClose: () => void

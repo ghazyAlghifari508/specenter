@@ -134,7 +134,6 @@ export type BillingPaymentFailure =
   | 'not-confirmed'
   | 'status-unavailable'
   | 'ineligible'
-  | 'quote-unavailable'
   | 'fulfillment-failed'
   | 'method-update-failed'
   | 'conflict'

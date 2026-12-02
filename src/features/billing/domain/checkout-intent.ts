@@ -1,9 +1,8 @@
 import { z } from 'zod'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
-import type { PlanId } from '@/features/pricing/pricing-content'
 import { getExtraUsagePackage } from './billing-catalog'
 import type { AccountBillingRecord, BillingInterval } from './billing-schema'
-import { hasActivePaidEntitlement, MoneySchema } from './billing-schema'
+import { hasActivePaidEntitlement, MoneySchema, type BillingPlanId } from './billing-schema'
 import { canUseExtraUsage } from './usage-policy'
 
 export const CHECKOUT_INTENT_STORAGE_KEY = 'specenter.checkout-intent.v1'
@@ -77,7 +76,7 @@ function getCheckoutStorage(): Storage | null {
   }
 }
 
-const PLAN_RANK: Record<PlanId, number> = { free: 0, pro: 1, max: 2 }
+const PLAN_RANK: Record<BillingPlanId, number> = { free: 0, pro: 1, max: 2 }
 let checkoutSequence = 0
 
 function resolveReturnDestination(raw: string | undefined): string {

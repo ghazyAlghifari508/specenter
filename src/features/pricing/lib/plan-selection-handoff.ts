@@ -1,4 +1,4 @@
-import type { BillingPeriod, PlanId } from '@/features/pricing/pricing-content'
+import { isPlanId, type BillingPeriod, type PlanId } from '@/features/pricing/pricing-content'
 
 export const PLAN_SELECTION_STORAGE_KEY = 'specenter.selected-plan'
 
@@ -75,7 +75,7 @@ export function readSelectedPlanDraft(): PlanSelectionDraft | null {
       'billingPeriod' in parsed &&
       'source' in parsed &&
       'selectedAt' in parsed &&
-      (parsed.planId === 'free' || parsed.planId === 'pro' || parsed.planId === 'max') &&
+      isPlanId(parsed.planId) &&
       (parsed.billingPeriod === 'monthly' || parsed.billingPeriod === 'yearly') &&
       typeof parsed.source === 'string' &&
       typeof parsed.selectedAt === 'string'

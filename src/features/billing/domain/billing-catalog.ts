@@ -1,19 +1,28 @@
-import { PLAN_CATALOG, type BillingPeriod, type PlanId } from '@/features/pricing/pricing-content'
-import type { Money } from './billing-schema'
+import { PLAN_CATALOG, type BillingPeriod } from '@/features/pricing/pricing-content'
+import type { BillingPlanId, Money } from './billing-schema'
 
 /**
- * Prototype-only quantities and prices. These are demonstration fixtures from
- * the approved user billing artboards, not finalized commercial configuration.
- * F05 remains the owner of public plan identity, descriptions, and unresolved
- * public prices.
+ * Prototype-only quantities. These are demonstration fixtures from the approved
+ * user billing artboards, not finalized commercial configuration. F05 remains
+ * the owner of public plan identity, descriptions, and prices.
  */
-export const BILLING_DEMO_MONTHLY_ALLOWANCE: Record<PlanId, number> = {
+export const BILLING_DEMO_MONTHLY_ALLOWANCE: Record<BillingPlanId, number> = {
   free: 100,
   pro: 100,
   max: 250,
 }
 
-export const BILLING_DEMO_PRO_PRICE: Money = { amountMinor: 1900, currency: 'USD' }
+/** Plan universe of the mock Plan & Billing prototype (F19). */
+export const BILLING_PLAN_ORDER: readonly BillingPlanId[] = ['free', 'pro', 'max']
+
+/** Subscription amount charged for a plan and interval, from the shared pricing catalog. */
+export function getPlanSubscriptionPrice(planId: BillingPlanId, interval: BillingPeriod): Money {
+  const amount =
+    interval === 'yearly'
+      ? PLAN_CATALOG[planId].pricing.annual
+      : PLAN_CATALOG[planId].pricing.monthly
+  return { amountMinor: Math.round(amount * 100), currency: 'USD' }
+}
 
 export interface ExtraUsagePackage {
   id: string
@@ -40,28 +49,7 @@ export const EXTRA_USAGE_PACKAGES: readonly ExtraUsagePackage[] = [
 
 export const DEFAULT_EXTRA_USAGE_PACKAGE_ID = 'extra-usage-100'
 
-export const PLAN_SELECTION_FEATURES: Record<PlanId, readonly string[]> = {
-  free: [
-    'Guided project discovery',
-    'Tech stack selection',
-    'Feature Canvas & PRD',
-    'Acceptance criteria & Tasks',
-  ],
-  pro: [
-    'Everything in Free',
-    'Multiple active projects',
-    'Project-level AI implementation',
-    'Priority planning workflow',
-  ],
-  max: [
-    'Everything in Pro',
-    'Expanded project library',
-    'Optional extra usage purchases',
-    'Priority support queue',
-  ],
-}
-
-export function getDemoMonthlyAllowance(planId: PlanId): number {
+export function getDemoMonthlyAllowance(planId: BillingPlanId): number {
   return BILLING_DEMO_MONTHLY_ALLOWANCE[planId]
 }
 
@@ -69,7 +57,7 @@ export function getExtraUsagePackage(packageId: string): ExtraUsagePackage | nul
   return EXTRA_USAGE_PACKAGES.find((item) => item.id === packageId) ?? null
 }
 
-export function isExtraUsagePlanEligible(planId: PlanId): boolean {
+export function isExtraUsagePlanEligible(planId: BillingPlanId): boolean {
   return PLAN_CATALOG[planId].extraUsageEligible
 }
 

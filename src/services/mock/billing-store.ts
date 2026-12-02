@@ -2,11 +2,11 @@ import {
   AccountBillingRecordSchema,
   LegacyAccountSubscriptionSchema,
   type AccountBillingRecord,
+  type BillingPlanId,
 } from '@/features/billing/domain/billing-schema'
 import { getDemoMonthlyAllowance } from '@/features/billing/domain/billing-catalog'
 import { createFreeBillingRecord } from '@/features/billing/domain/billing-fixtures'
 import { addUtcMonths } from '@/features/billing/domain/usage-policy'
-import type { PlanId } from '@/features/pricing/pricing-content'
 
 /**
  * F19 reuses the F18 account-subscription storage key as the single canonical
@@ -56,9 +56,9 @@ function parseEnvelope(raw: string | null): BillingEnvelope | null {
 }
 
 function planForLegacyStatus(
-  planId: PlanId,
+  planId: BillingPlanId,
   status: 'active' | 'none' | 'canceled' | 'past_due' | 'free' | 'ending' | 'expired',
-): PlanId {
+): BillingPlanId {
   if (status === 'none' || status === 'free') {
     return 'free'
   }

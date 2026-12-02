@@ -6,9 +6,10 @@ import { getButtonClassName } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import {
-  formatPlanPrice,
+  getPlanPriceView,
   PLAN_CATALOG,
   PLAN_ORDER,
+  YEARLY_SAVINGS_LABEL,
   type BillingPeriod,
 } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
@@ -52,6 +53,11 @@ export function PricingPreviewSection() {
               onValueChange={setBillingPeriod}
               size="md"
             />
+            {billingPeriod === 'yearly' ? (
+              <p className="text-[12px] leading-[1.45] text-foreground-secondary">
+                {YEARLY_SAVINGS_LABEL} with yearly billing
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -59,7 +65,7 @@ export function PricingPreviewSection() {
           {PLAN_ORDER.map((planId) => {
             const tier = PLAN_CATALOG[planId]
             const isHighlighted = tier.highlighted
-            const interval = billingPeriod === 'yearly' ? tier.yearlyInterval : tier.monthlyInterval
+            const priceView = getPlanPriceView(tier.id, billingPeriod)
 
             return (
               <article
@@ -83,18 +89,30 @@ export function PricingPreviewSection() {
                     {tier.description}
                   </p>
 
-                  <div className="mt-6 flex items-baseline gap-1.5">
-                    <span className="text-[36px] font-normal leading-none tracking-[-0.03em] tabular-nums">
-                      {formatPlanPrice(tier.price)}
-                    </span>
-                    <span
-                      className={cn(
-                        'text-[14px]',
-                        isHighlighted ? 'text-[#B9B9B9]' : 'text-foreground-secondary',
-                      )}
-                    >
-                      {interval}
-                    </span>
+                  <div className="mt-6 min-h-[52px]">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[36px] font-normal leading-none tracking-[-0.03em] tabular-nums">
+                        {priceView.amountLabel}
+                      </span>
+                      <span
+                        className={cn(
+                          'text-[14px]',
+                          isHighlighted ? 'text-[#B9B9B9]' : 'text-foreground-secondary',
+                        )}
+                      >
+                        {priceView.interval}
+                      </span>
+                    </div>
+                    {priceView.annualNote ? (
+                      <p
+                        className={cn(
+                          'mt-1.5 text-[12px]',
+                          isHighlighted ? 'text-[#B9B9B9]' : 'text-foreground-secondary',
+                        )}
+                      >
+                        {priceView.annualNote}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="mt-6">

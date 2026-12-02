@@ -37,7 +37,7 @@ test.describe('Billing', () => {
     await expect(page).toHaveURL(/\/settings\/billing\/checkout$/)
     await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible()
     await expect(page.getByText('No real payment will be taken')).toBeVisible()
-    await expect(page.getByText('$19.00').first()).toBeVisible()
+    await expect(page.getByText('$5.00').first()).toBeVisible()
     expect(await page.locator('input[type="password"], input[name*="card" i]').count()).toBe(0)
 
     await page.getByRole('button', { name: 'Subscribe' }).click()
@@ -90,7 +90,7 @@ test.describe('Billing', () => {
     const invoiceHtml = fs.readFileSync((await download.path())!, 'utf8')
     expect(invoiceHtml).toMatch(/demo invoice/i)
     expect(invoiceHtml).toContain('Jordan Lee')
-    expect(invoiceHtml).toContain('19.00')
+    expect(invoiceHtml).toContain('5.00')
 
     expectCleanConsole(consoleLog)
   })

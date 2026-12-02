@@ -244,7 +244,7 @@ describe('F20 simulated checkout lifecycle', () => {
 
     expect(document.body.textContent).toContain('Order summary')
     expect(document.body.textContent).toContain('Hosted checkout')
-    expect(document.body.textContent).toContain('$19.00')
+    expect(document.body.textContent).toContain('$5.00')
     expect(document.body.querySelectorAll('input').length).toBe(0)
     expect(document.body.textContent).not.toContain('Card number')
     expect(readBillingRecord(USER.id)?.payments).toHaveLength(0)
@@ -389,21 +389,23 @@ describe('F20 simulated checkout lifecycle', () => {
     expect(record.subscription.planId).toBe('pro')
   })
 
-  it('surfaces an unavailable quote instead of inventing a price', async () => {
+  it('prices a Max yearly checkout from the shared plan catalog without activating it', async () => {
     const pro = seed('pro-active')
     writeCheckoutIntent(
       intentFor(pro, {
         accountId: USER.id,
         purpose: 'upgrade',
         targetPlanId: 'max',
-        billingInterval: 'monthly',
+        billingInterval: 'yearly',
         expectedSubscriptionRevision: pro.subscription.revision,
       }),
     )
     await mount({ initialEntry: '/settings/billing/checkout' })
-    expect(document.body.textContent).toContain('Checkout is unavailable for this selection.')
-    expect(document.body.textContent).toContain('No amount was invented')
-    expect(findButton('Subscribe')).toBeNull()
+    expect(document.body.textContent).toContain('Max plan (Yearly)')
+    expect(document.body.textContent).toContain('Yearly subscription')
+    expect(document.body.textContent).toContain('$100.00')
+    expect(findButton('Confirm upgrade')).not.toBeNull()
+    expect(readBillingRecord(USER.id)?.subscription.planId).toBe('pro')
   })
 
   it('does not submit or fail a payment merely by opening or leaving its page', async () => {
@@ -483,7 +485,7 @@ describe('F20 invoice and history surfaces', () => {
     Object.assign(URL, { createObjectURL, revokeObjectURL })
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     expect(document.body.textContent).toContain('Demo invoice — no real payment')
-    expect(document.body.textContent).toContain('$19.00')
+    expect(document.body.textContent).toContain('$5.00')
     expect(document.body.textContent).toContain('Jordan Lee')
 
     await click(findButton('Download invoice'))

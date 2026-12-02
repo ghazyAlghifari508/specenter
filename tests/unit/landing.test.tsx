@@ -608,12 +608,14 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
-    // Pricing preview uses Free/Pro/Max copy without invented prices or legacy terms
+    // Pricing preview uses the shared Free/Starter/Pro/Max catalog
     expect(app.container.textContent).toContain('Free')
+    expect(app.container.textContent).toContain('Starter')
     expect(app.container.textContent).toContain('Pro')
     expect(app.container.textContent).toContain('Max')
     expect(app.container.textContent).not.toContain('$19')
     expect(app.container.textContent).not.toContain('AI credits')
+    expect(app.container.textContent).not.toContain('$—')
 
     const yearlyTab = Array.from(app.container.querySelectorAll('[role="tab"], button')).find(
       (b) => b.textContent?.trim() === 'Yearly',
@@ -621,7 +623,8 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     await act(async () => {
       yearlyTab.click()
     })
-    expect(app.container.textContent).toContain('/ year')
+    expect(app.container.textContent).toContain('Billed $10 yearly')
+    expect(app.container.textContent).toContain('Billed $100 yearly')
 
     // FAQ accordion starts with Q1 open and allows opening Q2
     const faqSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.faq}`)!
@@ -642,6 +645,6 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       themeToggle.click()
     })
     expect(document.documentElement.classList.contains('dark')).toBe(true)
-    expect(app.container.textContent).toContain('/ year')
+    expect(app.container.textContent).toContain('Billed $10 yearly')
   })
 })

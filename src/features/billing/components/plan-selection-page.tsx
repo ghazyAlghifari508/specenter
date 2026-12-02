@@ -3,17 +3,18 @@ import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
-import { PLAN_CATALOG, PLAN_ORDER, type PlanId } from '@/features/pricing/pricing-content'
+import { getPlanPriceView, PLAN_CATALOG } from '@/features/pricing/pricing-content'
 import { readSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import type {
   AccountBillingRecord,
   BillingInterval,
+  BillingPlanId,
 } from '@/features/billing/domain/billing-schema'
 import {
   createCheckoutIntent,
   writeCheckoutIntent,
 } from '@/features/billing/domain/checkout-intent'
-import { PLAN_SELECTION_FEATURES } from '@/features/billing/domain/billing-catalog'
+import { BILLING_PLAN_ORDER } from '@/features/billing/domain/billing-catalog'
 import { getPlanAction, type PlanAction } from '@/features/billing/domain/subscription-policy'
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
@@ -24,7 +25,7 @@ import { BillingLoadError } from './billing-recovery'
 import { BillingTopbar } from './billing-topbar'
 import { PlanChangeDialog } from './plan-change-dialog'
 
-function resolveAction(billing: AccountBillingRecord, targetPlanId: PlanId): PlanAction {
+function resolveAction(billing: AccountBillingRecord, targetPlanId: BillingPlanId): PlanAction {
   const subscription = billing.subscription
   if (subscription.scheduledPlanId) {
     if (targetPlanId === subscription.planId) return 'current'
@@ -36,20 +37,12 @@ function resolveAction(billing: AccountBillingRecord, targetPlanId: PlanId): Pla
   return getPlanAction(subscription, targetPlanId)
 }
 
-function actionLabel(action: PlanAction, targetPlanId: PlanId): string {
+function actionLabel(action: PlanAction): string {
   if (action === 'current') return 'Current plan'
   if (action === 'upgrade') return 'Upgrade'
   if (action === 'downgrade') return 'Downgrade'
   if (action === 'renew') return 'Renew'
-  return targetPlanId === 'free' ? 'Unavailable' : 'Unavailable'
-}
-
-function priceMain(planId: PlanId, interval: BillingInterval): string {
-  const plan = PLAN_CATALOG[planId]
-  if (plan.price.status === 'known') {
-    return `$${plan.price.amount}`
-  }
-  return interval === 'yearly' ? 'Yearly plan' : 'Monthly plan'
+  return 'Unavailable'
 }
 
 function PlanSelectionCard({
@@ -58,12 +51,13 @@ function PlanSelectionCard({
   interval,
   onChoose,
 }: {
-  planId: PlanId
+  planId: BillingPlanId
   billing: AccountBillingRecord
   interval: BillingInterval
   onChoose: (action: PlanAction) => void
 }) {
   const plan = PLAN_CATALOG[planId]
+  const priceView = getPlanPriceView(planId, interval)
   const action = resolveAction(billing, planId)
   const scheduled = billing.subscription.scheduledPlanId === planId && action === 'unavailable'
   const disabled = action === 'current' || action === 'unavailable'
@@ -80,17 +74,16 @@ function PlanSelectionCard({
         <p className="text-[13px] leading-[17px] text-foreground-secondary">{plan.description}</p>
       </div>
 
-      <div className="flex flex-wrap items-baseline gap-1.5">
-        <span className="text-[22px] font-semibold leading-[29px] text-foreground">
-          {priceMain(planId, interval)}
-        </span>
-        <span className="text-[12px] text-foreground-muted">
-          {plan.price.status === 'known'
-            ? 'forever'
-            : interval === 'yearly'
-              ? 'yearly billing — price at checkout'
-              : 'price at checkout'}
-        </span>
+      <div className="flex flex-col gap-0.5">
+        <div className="flex flex-wrap items-baseline gap-1.5">
+          <span className="text-[22px] font-semibold leading-[29px] text-foreground">
+            {priceView.amountLabel}
+          </span>
+          <span className="text-[12px] text-foreground-muted">{priceView.interval}</span>
+        </div>
+        {priceView.annualNote ? (
+          <p className="text-[11px] leading-4 text-foreground-muted">{priceView.annualNote}</p>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-0.5 rounded-[8px] border border-border bg-surface-subtle px-3 py-2.5">
@@ -117,12 +110,12 @@ function PlanSelectionCard({
           }
           onClick={() => onChoose(action)}
         >
-          {scheduled ? 'Scheduled' : actionLabel(action, planId)}
+          {scheduled ? 'Scheduled' : actionLabel(action)}
         </Button>
       </div>
 
       <ul className="flex flex-col gap-2">
-        {PLAN_SELECTION_FEATURES[planId].map((feature) => (
+        {plan.features.map((feature) => (
           <li
             key={feature}
             className="flex items-start gap-2 text-[13px] leading-[17px] text-foreground-secondary"
@@ -151,7 +144,7 @@ function PlanSelectionContent({
   const navigate = useNavigate()
   const [dialogTarget, setDialogTarget] = useState<{
     mode: 'upgrade' | 'downgrade'
-    planId: PlanId
+    planId: BillingPlanId
   } | null>(null)
   const [errorVisible, setErrorVisible] = useState(false)
 
@@ -187,8 +180,8 @@ function PlanSelectionContent({
         </p>
         {interval === 'yearly' ? (
           <p className="text-[12px] leading-4 text-foreground-muted">
-            Yearly billing interval preserved from your pricing selection. Price is confirmed at
-            checkout.
+            Yearly billing is charged once for twelve months of access. Monthly AI usage still
+            resets each month.
           </p>
         ) : null}
       </header>
@@ -209,7 +202,7 @@ function PlanSelectionContent({
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-[18px]">
-        {PLAN_ORDER.map((planId) => (
+        {BILLING_PLAN_ORDER.map((planId) => (
           <PlanSelectionCard
             key={planId}
             planId={planId}

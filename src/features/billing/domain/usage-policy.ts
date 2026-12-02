@@ -2,9 +2,9 @@ import { isExtraUsagePlanEligible } from './billing-catalog'
 import {
   hasActivePaidEntitlement,
   type AccountBillingRecord,
+  type BillingPlanId,
   type UsageBalance,
 } from './billing-schema'
-import type { PlanId } from '@/features/pricing/pricing-content'
 
 export interface UsageNumbers {
   monthlyGranted: number
@@ -184,7 +184,7 @@ export function applyMonthlyReset(
   usage: UsageBalance,
   options: {
     now: Date
-    planId: PlanId
+    planId: BillingPlanId
     allowance: number
     entitlementActive: boolean
   },

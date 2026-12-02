@@ -1,7 +1,7 @@
-import type { PlanId } from '@/features/pricing/pricing-content'
 import { getDemoMonthlyAllowance } from './billing-catalog'
 import type {
   AccountBillingRecord,
+  BillingPlanId,
   BillingSubscription,
   PaymentMethod,
   UsageBalance,
@@ -36,13 +36,13 @@ export type BillingFixtureScenario =
   | 'pro-scheduled-max'
 
 function baseSubscription(
-  planId: PlanId,
+  planId: BillingPlanId,
   status: BillingSubscription['status'],
   options: {
     periodStart: string | null
     periodEnd: string | null
     cancelAtPeriodEnd: boolean
-    scheduledPlanId: PlanId | null
+    scheduledPlanId: BillingPlanId | null
   },
 ): BillingSubscription {
   return {
@@ -58,7 +58,7 @@ function baseSubscription(
 }
 
 function baseUsage(
-  planId: PlanId,
+  planId: BillingPlanId,
   options: {
     monthlyUsed: number
     extraGranted: number
@@ -202,7 +202,7 @@ export function createBillingFixture(
     }
   }
 
-  const planId: PlanId = scenario === 'max-active' ? 'max' : 'pro'
+  const planId: BillingPlanId = scenario === 'max-active' ? 'max' : 'pro'
   const status = scenario === 'pro-ending' ? 'ending' : 'active'
   const cancelAtPeriodEnd = status === 'ending'
   const monthlyUsed = scenario === 'max-active' ? 120 : 80

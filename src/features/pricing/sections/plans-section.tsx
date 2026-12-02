@@ -1,13 +1,14 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowDown, Check, Gauge, Layers, Sparkles } from 'lucide-react'
+import { ArrowDown, Check, Gauge, Layers, Rocket, Sparkles } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { getButtonClassName } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import {
-  formatPlanPrice,
+  getPlanPriceView,
   PLAN_CATALOG,
   PLAN_ORDER,
+  YEARLY_SAVINGS_LABEL,
   type BillingPeriod,
   type PlanId,
 } from '@/features/pricing/pricing-content'
@@ -28,6 +29,9 @@ function renderPlanBadgeIcon(planId: PlanId, highlighted: boolean) {
   if (planId === 'free') {
     return <Layers className={iconClass} aria-hidden="true" />
   }
+  if (planId === 'starter') {
+    return <Rocket className={iconClass} aria-hidden="true" />
+  }
   if (planId === 'pro') {
     return <Sparkles className={iconClass} aria-hidden="true" />
   }
@@ -40,7 +44,8 @@ export interface PlansSectionProps {
 }
 
 /**
- * Plans & Pricing hero intro, billing-period selector, and connected 3-column Free/Pro/Max matrix.
+ * Plans & Pricing hero intro, billing-period selector, and connected four-plan
+ * Free/Starter/Pro/Max matrix.
  */
 export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSectionProps) {
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -82,16 +87,16 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
             />
             {billingPeriod === 'yearly' ? (
               <p
-                data-testid="yearly-billing-note"
+                data-testid="billing-savings-note"
                 className="text-[12px] leading-[1.45] text-foreground-secondary"
               >
-                Yearly pricing is not published yet.
+                {YEARLY_SAVINGS_LABEL} with yearly billing
               </p>
             ) : null}
           </div>
         </div>
 
-        {/* Connected 3-column Free / Pro / Max plan layout (stacks cleanly on mobile) */}
+        {/* Two columns on tablet, four connected columns on desktop, stacked on mobile */}
         <div
           ref={gridRef}
           className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-3 md:gap-0 md:divide-x md:divide-border md:overflow-hidden md:rounded-[12px] md:border md:border-border md:bg-surface"
@@ -99,8 +104,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
           {PLAN_ORDER.map((planId, planIndex) => {
             const tier = PLAN_CATALOG[planId]
             const isHighlighted = tier.highlighted
-            const isPaid = tier.price.status === 'undecided'
-            const interval = billingPeriod === 'yearly' ? tier.yearlyInterval : tier.monthlyInterval
+            const priceView = getPlanPriceView(tier.id, billingPeriod)
             const usageSubline = billingPeriod === 'yearly' ? tier.yearlyUsageNote : tier.usageNote
 
             return (
@@ -159,16 +163,18 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
 
                 {/* Plan body */}
                 <div className="flex flex-1 flex-col gap-5 p-5 sm:p-6">
-                  <div>
+                  <div className="min-h-[56px]">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-[32px] font-normal leading-none tracking-[-0.03em] text-foreground tabular-nums">
-                        {formatPlanPrice(tier.price)}
+                        {priceView.amountLabel}
                       </span>
-                      <span className="text-[13px] text-foreground-secondary">{interval}</span>
+                      <span className="text-[13px] text-foreground-secondary">
+                        {priceView.interval}
+                      </span>
                     </div>
-                    {billingPeriod === 'yearly' && isPaid ? (
+                    {priceView.annualNote ? (
                       <p className="mt-1.5 text-[12px] text-foreground-secondary">
-                        Monthly AI usage resets each month
+                        {priceView.annualNote}
                       </p>
                     ) : null}
                   </div>
@@ -240,8 +246,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
         {/* Disclaimer + Compare plans anchor link */}
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[13px] leading-[1.5] text-foreground-secondary">
-            Prices, monthly AI usage allowances, and project limits are placeholders. Final values
-            are not set yet.
+            Plan prices are final. Monthly AI usage allowances and project limits are not set yet.
           </p>
           <a
             href="#compare-plans"

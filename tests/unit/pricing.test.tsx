@@ -18,7 +18,12 @@ import {
   PLAN_SELECTION_STORAGE_KEY,
   readSelectedPlanDraft,
 } from '@/features/pricing/lib/plan-selection-handoff'
-import { formatPlanPrice, PLAN_CATALOG } from '@/features/pricing/pricing-content'
+import {
+  getPlanPriceView,
+  PLAN_CATALOG,
+  PLAN_ORDER,
+  YEARLY_SAVINGS_LABEL,
+} from '@/features/pricing/pricing-content'
 import { PricingPage } from '@/features/pricing/pricing-page'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
 
@@ -226,21 +231,25 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).not.toContain('Large pack')
     expect(text).not.toContain('Most popular')
     expect(text).not.toContain('$19')
+    expect(text).not.toContain('$—')
+    expect(text).not.toContain('— active projects')
+    expect(text).toContain('Starter')
   })
 
-  it('synchronizes Monthly/Yearly state across Plan columns and Comparison headers while keeping undecided prices intact', async () => {
+  it('synchronizes Monthly/Yearly state across Plan columns and Comparison headers with approved prices', async () => {
     const app = await mountApp('/pricing')
     cleanups.push(app.unmount)
 
-    expect(formatPlanPrice(PLAN_CATALOG.free.price)).toBe('$0')
-    expect(formatPlanPrice(PLAN_CATALOG.pro.price)).toBe('$—')
-    expect(formatPlanPrice(PLAN_CATALOG.max.price)).toBe('$—')
-
-    const proCol = app.container.querySelector('[data-testid="plan-column-pro"]')!
     const freeCol = app.container.querySelector('[data-testid="plan-column-free"]')!
-    expect(proCol.textContent).toContain('$—')
-    expect(proCol.textContent).toContain('/ month')
+    const starterCol = app.container.querySelector('[data-testid="plan-column-starter"]')!
+    const proCol = app.container.querySelector('[data-testid="plan-column-pro"]')!
+    const maxCol = app.container.querySelector('[data-testid="plan-column-max"]')!
+
+    expect(freeCol.textContent).toContain('$0')
     expect(freeCol.textContent).toContain('forever')
+    expect(starterCol.textContent).toContain('$1')
+    expect(proCol.textContent).toContain('$5')
+    expect(maxCol.textContent).toContain('$10')
 
     const table = app.container.querySelector('table')!
     expect(table.textContent).toContain('/ mo')
@@ -254,12 +263,18 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     })
 
     expect(
-      app.container.querySelector('[data-testid="yearly-billing-note"]')?.textContent,
-    ).toContain('Yearly pricing is not published yet')
-    expect(proCol.textContent).toContain('/ year')
-    expect(proCol.textContent).toContain('Monthly AI usage resets each month')
+      app.container.querySelector('[data-testid="billing-savings-note"]')?.textContent,
+    ).toContain('Save 17%')
+    expect(starterCol.textContent).toContain('$0.83')
+    expect(starterCol.textContent).toContain('Billed $10 yearly')
+    expect(proCol.textContent).toContain('$4.17')
+    expect(proCol.textContent).toContain('Billed $50 yearly')
+    expect(maxCol.textContent).toContain('$8.33')
+    expect(maxCol.textContent).toContain('Billed $100 yearly')
+    expect(freeCol.textContent).toContain('$0')
     expect(freeCol.textContent).toContain('forever')
-    expect(table.textContent).toContain('/ yr')
+    expect(freeCol.textContent).not.toContain('Billed')
+    expect(table.textContent).toContain('/ mo')
   })
 
   it('accurately represents AI usage policy, non-AI operations, extra usage eligibility, and collapsible comparison groups', async () => {
@@ -336,7 +351,7 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       themeToggle.click()
     })
     expect(document.documentElement.classList.contains('dark')).toBe(true)
-    expect(app.container.textContent).toContain('/ year')
+    expect(app.container.textContent).toContain('Billed $50 yearly')
     expect(app.container.textContent).toContain('never consume AI usage')
 
     // Click Get Pro CTA -> stores selection draft & navigates to /register cleanly
@@ -355,12 +370,93 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(app.router.state.location.pathname).toBe('/register')
   })
 
+  it('routes the Starter CTA through the existing registration handoff', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const starterCol = app.container.querySelector('[data-testid="plan-column-starter"]')!
+    const getStarter = starterCol.querySelector('a')!
+
+    await act(async () => {
+      getStarter.click()
+    })
+
+    const draft = readSelectedPlanDraft()
+    expect(draft?.planId).toBe('starter')
+    expect(draft?.billingPeriod).toBe('monthly')
+    expect(draft?.source).toBe('pricing-cards')
+    expect(app.router.state.location.pathname).toBe('/register')
+  })
+
   it('keeps Landing Page pricing preview synchronized with shared F05 pricing catalog', async () => {
     const app = await mountApp('/')
     cleanups.push(app.unmount)
 
     expect(app.container.textContent).toContain(PLAN_CATALOG.free.description)
+    expect(app.container.textContent).toContain(PLAN_CATALOG.starter.description)
     expect(app.container.textContent).toContain(PLAN_CATALOG.pro.description)
     expect(app.container.textContent).toContain(PLAN_CATALOG.max.description)
+  })
+})
+
+describe('R14 approved pricing data and billing cycles', () => {
+  it('publishes four plans in order with the approved monthly and yearly amounts', () => {
+    expect(PLAN_ORDER).toEqual(['free', 'starter', 'pro', 'max'])
+    expect(PLAN_CATALOG.free.pricing).toEqual({ monthly: 0, annual: 0, effectiveMonthly: 0 })
+    expect(PLAN_CATALOG.starter.pricing).toEqual({ monthly: 1, annual: 10, effectiveMonthly: 0.83 })
+    expect(PLAN_CATALOG.pro.pricing).toEqual({ monthly: 5, annual: 50, effectiveMonthly: 4.17 })
+    expect(PLAN_CATALOG.max.pricing).toEqual({ monthly: 10, annual: 100, effectiveMonthly: 8.33 })
+  })
+
+  it('derives yearly display from the exact annual payment, not the rounded monthly price', () => {
+    for (const planId of ['starter', 'pro', 'max'] as const) {
+      const { pricing } = PLAN_CATALOG[planId]
+      expect(pricing.annual).toBe(pricing.monthly * 10)
+      expect(pricing.effectiveMonthly).toBe(Number((pricing.annual / 12).toFixed(2)))
+
+      const monthly = getPlanPriceView(planId, 'monthly')
+      expect(monthly.amount).toBe(pricing.monthly)
+      expect(monthly.annualNote).toBeNull()
+
+      const yearly = getPlanPriceView(planId, 'yearly')
+      expect(yearly.amount).toBe(pricing.effectiveMonthly)
+      expect(yearly.interval).toBe('/ month')
+      expect(yearly.annualNote).toBe(`Billed $${pricing.annual} yearly`)
+    }
+  })
+
+  it('keeps Free unchanged across billing cycles and leaves no broken placeholders', () => {
+    expect(getPlanPriceView('free', 'yearly')).toEqual(getPlanPriceView('free', 'monthly'))
+    expect(YEARLY_SAVINGS_LABEL).toBe('Save 17%')
+
+    for (const planId of PLAN_ORDER) {
+      const entry = PLAN_CATALOG[planId]
+      const copy = [
+        entry.name,
+        entry.description,
+        entry.usageSummary,
+        entry.usageNote,
+        entry.yearlyUsageNote,
+        entry.sectionHeading,
+        ...entry.features,
+        ...entry.landingPreviewFeatures,
+      ].join(' ')
+
+      expect(copy).not.toContain('$—')
+      expect(copy).not.toContain('— active projects')
+      expect(copy).not.toContain('Up to —')
+      expect(entry.usageSummary.startsWith('—')).toBe(false)
+      expect(entry.features.some((feature) => feature.startsWith('—'))).toBe(false)
+      expect(entry.landingPreviewFeatures.some((feature) => feature.startsWith('—'))).toBe(false)
+    }
+  })
+
+  it('keeps paid allowances monthly and never claims twelve months up front', () => {
+    for (const planId of PLAN_ORDER) {
+      const entry = PLAN_CATALOG[planId]
+      expect(entry.usageSummary).toBe('Monthly AI usage')
+      expect(entry.yearlyUsageNote.toLowerCase()).toContain('month')
+      expect(entry.extraUsageEligible).toBe(planId === 'pro' || planId === 'max')
+    }
   })
 })
