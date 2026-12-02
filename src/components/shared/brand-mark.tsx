@@ -1,7 +1,8 @@
 import { SpecenterLogo } from '@/components/brand'
 
 export interface BrandMarkProps {
-  size?: 28 | 26 | 24 | 22
+  /** Width in pixels. Height follows the mark's aspect ratio. */
+  size?: number
   tone?: 'default' | 'inverse'
   className?: string
 }
