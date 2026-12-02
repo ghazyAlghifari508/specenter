@@ -159,9 +159,11 @@ describe('coding agent simulation', () => {
     )
     expect(kinds.indexOf('task-failed')).toBeLessThan(kinds.indexOf('task-retry'))
     expect(kinds.indexOf('task-retry')).toBeLessThan(kinds.indexOf('task-completed'))
-    const formChanges = state.fileChanges.filter((change) => change.taskId === 'task-expense-form')
-    expect(formChanges).toHaveLength(2)
-    expect(formChanges.at(-1)?.status).toBe('modified')
+    const formToolCalls = state.timeline.filter(
+      (block): block is Extract<SimulationBlock, { kind: 'tool' }> =>
+        block.kind === 'tool' && block.call.taskId === 'task-expense-form',
+    )
+    expect(formToolCalls.map((block) => block.call.tool)).toEqual(['create', 'edit'])
 
     const failure = formEvents.find((event) => event.kind === 'task-failed')
     const failedCheck = formEvents.find((event) => event.verification && !event.verification.ok)
@@ -189,7 +191,11 @@ describe('coding agent simulation', () => {
     expect(
       state.timeline.some((block) => block.kind === 'tool' && block.call.tool === 'read'),
     ).toBe(true)
-    expect(state.fileChanges.length).toBeGreaterThanOrEqual(5)
+    const fileOperations = state.timeline.filter(
+      (block): block is Extract<SimulationBlock, { kind: 'tool' }> =>
+        block.kind === 'tool' && (block.call.tool === 'create' || block.call.tool === 'edit'),
+    )
+    expect(fileOperations.length).toBeGreaterThanOrEqual(8)
 
     const lastVerification = state.timeline.filter((block) => block.kind === 'verification').at(-1)
     expect(lastVerification?.kind === 'verification' && lastVerification.verification.ok).toBe(true)

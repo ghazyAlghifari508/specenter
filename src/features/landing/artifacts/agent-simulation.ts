@@ -27,15 +27,12 @@ export interface SimulationToolCall {
   readonly taskId?: string
 }
 
-export type SimulationFileStatus = 'added' | 'modified' | 'deleted'
-
-export interface SimulationFileChange {
-  readonly id: string
+/** A file operation the scripted agent performs, reported on its tool row. */
+interface ScriptedFileOperation {
   readonly path: string
-  readonly status: SimulationFileStatus
+  readonly status: 'added' | 'modified'
   readonly additions: number
   readonly deletions: number
-  readonly taskId?: string
 }
 
 export interface SimulationVerification {
@@ -97,12 +94,6 @@ export interface SimulationEvent {
     readonly detail?: string
     readonly status: SimulationToolStatus
   }
-  readonly fileChange?: {
-    readonly path: string
-    readonly status: SimulationFileStatus
-    readonly additions: number
-    readonly deletions: number
-  }
   readonly verification?: {
     readonly label: string
     readonly ok: boolean
@@ -119,7 +110,6 @@ export interface SimulationStatus {
 export interface SimulationState {
   readonly tasks: readonly SimulationTask[]
   readonly timeline: readonly SimulationBlock[]
-  readonly fileChanges: readonly SimulationFileChange[]
   readonly status: SimulationStatus
 }
 
@@ -149,7 +139,6 @@ export function initialSimulationState(): SimulationState {
   return {
     tasks: taskList(),
     timeline: [],
-    fileChanges: [],
     status: { label: 'Waiting for implementation instruction', state: 'working' },
   }
 }
@@ -249,9 +238,6 @@ export function applySimulationEvent(
   return {
     tasks,
     timeline: appendBlock(state.timeline, event),
-    fileChanges: event.fileChange
-      ? [...state.fileChanges, { id: event.id, taskId: event.taskId, ...event.fileChange }]
-      : state.fileChanges,
     status: event.status,
   }
 }
@@ -323,20 +309,14 @@ function chunkedMessage(
 
 interface ScriptedTask {
   readonly taskId: string
-  readonly file?: {
-    readonly path: string
-    readonly status: SimulationFileStatus
-    readonly additions: number
-    readonly deletions: number
-  }
+  readonly file?: ScriptedFileOperation
   readonly verification?: {
     readonly label: string
     readonly ok: boolean
     readonly lines: readonly string[]
   }
-  /** Re-edit of the same file after a failed verification attempt. */
+  /** Second edit of the same file after a failed verification attempt. */
   readonly correction?: {
-    readonly path: string
     readonly additions: number
     readonly deletions: number
   }
@@ -387,7 +367,6 @@ const SCRIPT: readonly ScriptedTask[] = [
       ],
     },
     correction: {
-      path: 'src/features/expenses/expense-form.tsx',
       additions: 9,
       deletions: 3,
     },
@@ -506,7 +485,6 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
           detail: task.file.path,
           state: 'working',
         },
-        fileChange: task.file,
         activity: {
           tool: task.file.status === 'added' ? 'create' : 'edit',
           target: task.file.path,
@@ -563,10 +541,9 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
           taskId: task.taskId,
           status: {
             label: 'Editing implementation file',
-            detail: task.correction.path,
+            detail: task.file?.path ?? 'expense form',
             state: 'working',
           },
-          fileChange: { ...task.correction, status: 'modified' },
           activity: {
             tool: 'edit',
             target: 'Reject zero and invalid amounts',

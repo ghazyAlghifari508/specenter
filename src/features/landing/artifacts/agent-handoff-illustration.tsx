@@ -4,7 +4,6 @@ import { ImplementationBoard } from './implementation-board'
 import { useArtifactPlayback } from './sequence'
 import { AgentConversation } from './tuffui/agent-conversation'
 import { AgentStatus } from './tuffui/agent-status'
-import { AgentFileChanges } from './tuffui/file-changes'
 import { useAgentSimulation } from './use-agent-simulation'
 
 const LABEL =
@@ -27,7 +26,7 @@ export function AgentHandoffIllustration() {
     if (node && following.current) {
       node.scrollTop = node.scrollHeight
     }
-  }, [state.timeline.length, state.fileChanges.length])
+  }, [state.timeline.length])
 
   return (
     <div
@@ -55,7 +54,6 @@ export function AgentHandoffIllustration() {
           className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <AgentConversation timeline={state.timeline} />
-          <AgentFileChanges changes={state.fileChanges} />
         </div>
 
         <div className="shrink-0 border-t border-border-subtle">
