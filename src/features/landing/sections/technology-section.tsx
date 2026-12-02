@@ -143,11 +143,6 @@ export function TechnologySection() {
             </p>
           </div>
         </div>
-
-        <p className="mt-10 text-center text-[12px] leading-[1.5] text-foreground-muted">
-          Technologies are examples of what a project can use. Specenter does not guarantee
-          compatibility between them.
-        </p>
       </PublicContainer>
     </section>
   )

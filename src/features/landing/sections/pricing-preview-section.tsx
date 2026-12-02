@@ -52,11 +52,6 @@ export function PricingPreviewSection() {
               onValueChange={setBillingPeriod}
               size="md"
             />
-            {billingPeriod === 'yearly' ? (
-              <p className="font-mono text-[11px] text-foreground-muted">
-                Yearly placeholder billing cycle selected
-              </p>
-            ) : null}
           </div>
         </div>
 
@@ -77,14 +72,7 @@ export function PricingPreviewSection() {
                 )}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-[19px] font-medium leading-[1.3]">{tier.name}</h3>
-                    {tier.landingBadge ? (
-                      <span className="rounded-full border border-[#343434] bg-[#242424] px-2.5 py-0.5 text-[11px] font-medium text-[#D4D4D4]">
-                        {tier.landingBadge}
-                      </span>
-                    ) : null}
-                  </div>
+                  <h3 className="text-[19px] font-medium leading-[1.3]">{tier.name}</h3>
 
                   <p
                     className={cn(
@@ -167,11 +155,6 @@ export function PricingPreviewSection() {
             )
           })}
         </div>
-
-        <p className="mt-6 text-[13px] leading-[1.5] text-foreground-muted">
-          Plan names, prices, and monthly AI usage allowances are placeholders and not final. Manual
-          editing and exports do not consume AI usage.
-        </p>
       </PublicContainer>
     </section>
   )

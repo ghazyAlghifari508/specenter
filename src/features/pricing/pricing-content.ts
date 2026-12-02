@@ -7,7 +7,6 @@ export interface PlanCatalogEntry {
   id: PlanId
   name: string
   badge: string | null
-  landingBadge?: string
   highlighted: boolean
   description: string
   price: PriceInformation
@@ -64,7 +63,6 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     id: 'pro',
     name: 'Pro',
     badge: 'Featured',
-    landingBadge: 'Placeholder tier',
     highlighted: true,
     description: 'For regular planning across several projects.',
     price: { status: 'undecided' },

@@ -604,12 +604,11 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(techSection.textContent).not.toContain('TypeScript')
   })
 
-  it('renders Pricing placeholder tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {
+  it('renders Pricing tiers without invented prices, FAQ accordion toggles, and preserves theme state', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
-    // Pricing preview uses Free/Pro/Max placeholder copy without invented prices or legacy terms
-    expect(app.container.textContent).toContain('Placeholder tier')
+    // Pricing preview uses Free/Pro/Max copy without invented prices or legacy terms
     expect(app.container.textContent).toContain('Free')
     expect(app.container.textContent).toContain('Pro')
     expect(app.container.textContent).toContain('Max')
