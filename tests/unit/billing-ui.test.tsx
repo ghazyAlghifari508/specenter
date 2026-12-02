@@ -26,6 +26,7 @@ import {
 } from '@/features/billing/domain/billing-fixtures'
 import type { AccountBillingRecord } from '@/features/billing/domain/billing-schema'
 import { readCheckoutIntent } from '@/features/billing/domain/checkout-intent'
+import { PLAN_SELECTION_STORAGE_KEY } from '@/features/pricing/lib/plan-selection-handoff'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
 import { createMockBillingService } from '@/services/mock/billing'
 import { readBillingRecord, writeBillingRecord } from '@/services/mock/billing-store'
@@ -490,6 +491,35 @@ describe('F19 extra usage and plan changes', () => {
     expect(intent?.extraUsageQuantity).toBe(50)
     expect(readBillingRecord(USER.id)?.usage).toEqual(before.usage)
     expect(readBillingRecord(USER.id)?.transactions).toEqual(before.transactions)
+  })
+
+  it('shows the approved shared prices on the plan selection page for both billing cycles', async () => {
+    seed('free')
+    await mount({ initialEntry: '/settings/billing/plans' })
+
+    let body = document.body.textContent ?? ''
+    expect(body).toContain('$0')
+    expect(body).toContain('forever')
+    expect(body).toContain('$5')
+    expect(body).toContain('$10')
+    expect(body).not.toContain('price at checkout')
+
+    await mounted?.unmount()
+    window.sessionStorage.setItem(
+      PLAN_SELECTION_STORAGE_KEY,
+      JSON.stringify({
+        planId: 'pro',
+        billingPeriod: 'yearly',
+        source: 'pricing-cards',
+        selectedAt: new Date().toISOString(),
+      }),
+    )
+    await mount({ initialEntry: '/settings/billing/plans' })
+
+    body = document.body.textContent ?? ''
+    expect(body).toContain('$4.17')
+    expect(body).toContain('Billed $50 yearly')
+    expect(body).toContain('Yearly billing is charged once for twelve months of access')
   })
 
   it('derives plan-selection actions and creates an upgrade intent', async () => {
