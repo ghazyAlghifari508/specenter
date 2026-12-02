@@ -6,12 +6,11 @@ import { HeroSection } from '@/features/landing/sections/hero-section'
 import { PricingPreviewSection } from '@/features/landing/sections/pricing-preview-section'
 import { ProductDemoSection } from '@/features/landing/sections/product-demo-section'
 import { ProblemSolutionSection } from '@/features/landing/sections/problem-solution-section'
-import { RevisionSection } from '@/features/landing/sections/revision-section'
 import { TechnologySection } from '@/features/landing/sections/technology-section'
 import { WorkspaceSection } from '@/features/landing/sections/workspace-section'
 
 /**
- * Full 11-section Specenter public landing page (`02 · Landing`).
+ * Full 10-section Specenter public landing page (`02 · Landing`).
  * Rendered inside `_public.tsx` (`PublicLayout`) so PublicNavbar and PublicFooter mount once.
  */
 export function LandingPage() {
@@ -21,7 +20,6 @@ export function LandingPage() {
       <ProductDemoSection />
       <ArtifactsSection />
       <ProblemSolutionSection />
-      <RevisionSection />
       <AgentHandoffSection />
       <TechnologySection />
       <WorkspaceSection />

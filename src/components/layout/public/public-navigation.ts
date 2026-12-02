@@ -45,7 +45,6 @@ export const LANDING_ANCHOR_IDS = {
   acceptanceCriteria: 'acceptance-criteria',
   taskCanvas: 'task-canvas',
   agentHandoff: 'agent-handoff',
-  aiEditing: 'ai-editing',
   techStack: 'tech-stack',
   howItWorks: 'how-it-works',
   faq: 'faq',

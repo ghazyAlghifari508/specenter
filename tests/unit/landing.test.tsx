@@ -212,7 +212,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     clearPendingIdeaDraft()
   })
 
-  it('renders all 11 sections inside PublicLayout once and defines all navbar/footer anchor IDs', async () => {
+  it('renders all 10 sections inside PublicLayout once and defines all navbar/footer anchor IDs', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
@@ -550,7 +550,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(video.currentTime).toBe(0)
   })
 
-  it('supports the problem–solution showcase, Revision Apply/Discard/Replay state machine, 6 Coding Agents, and Tech Stack category switching', async () => {
+  it('supports the problem–solution showcase, 6 Coding Agents, and Tech Stack category switching', async () => {
     vi.useFakeTimers()
     const app = await mountLanding()
     cleanups.push(app.unmount)
@@ -569,45 +569,6 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(
       bento.compareDocumentPosition(problemSolution) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-
-    // Revision section: the request types itself, then the proposal appears
-    const revisionSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.aiEditing}`)!
-    const diffCard = revisionSection.querySelector('[data-testid="revision-diff-card"]')!
-    await act(async () => {
-      vi.advanceTimersByTime(6000)
-    })
-    expect(diffCard.textContent).toContain('+4')
-    expect(revisionSection.textContent).toContain("I've prepared a revision")
-
-    const applyBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Apply changes'),
-    )!
-    expect((applyBtn as HTMLButtonElement).disabled).toBe(false)
-    await act(async () => {
-      applyBtn.click()
-    })
-    expect(diffCard.textContent).toContain('v4 saved')
-    expect(diffCard.textContent).toContain('Applied')
-
-    const replayBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Replay'),
-    )!
-    await act(async () => {
-      replayBtn.click()
-      vi.advanceTimersByTime(6000)
-    })
-    expect(diffCard.textContent).toContain('+4')
-
-    const discardBtn = Array.from(diffCard.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Discard'),
-    )!
-    await act(async () => {
-      discardBtn.click()
-    })
-    expect(diffCard.textContent).toContain('Unchanged')
-    expect(diffCard.textContent).toContain(
-      'Expense tracking is out of scope for the first release.',
-    )
 
     // Coding agents all present
     const agentSection = app.container.querySelector('[aria-labelledby="agent-handoff-heading"]')!
