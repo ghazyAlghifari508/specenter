@@ -1,19 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
-  applySimulationEvent,
+  buildSimulationWindows,
   createAgentSimulationEvents,
-  initialSimulationState,
+  nextSimulationStop,
   simulationColumns,
   simulationProgress,
-  type SimulationEvent,
+  simulationStateAt,
 } from './agent-simulation'
+import { usePlaybackClock } from './playback-clock'
 
 /**
- * Single timer for the whole agent showcase: each event holds for its own
- * duration, then the next one applies. Leaving the viewport or preferring
- * reduced motion jumps the same stream, so the transcript, changed files, and
- * board can never disagree. The run ends on the completed state and holds there
- * instead of restarting from an empty transcript.
+ * One playback clock for the whole agent showcase. Every event holds for its own
+ * duration while the assistant messages reveal their text character by
+ * character, and the transcript, changed files, status strip, and board are all
+ * projected from the same elapsed time — so they can never disagree, and the next
+ * cycle begins from the initial snapshot instead of leaving the previous run's
+ * tasks behind. Leaving the viewport freezes the run; reduced motion shows the
+ * completed run without scheduling anything.
  */
 export function useAgentSimulation({
   active,
@@ -22,30 +25,25 @@ export function useAgentSimulation({
   active: boolean
   reducedMotion: boolean
 }) {
-  const events = useMemo<readonly SimulationEvent[]>(() => createAgentSimulationEvents(), [])
-  const [applied, setApplied] = useState(0)
-  const visible = reducedMotion ? events.length : applied
-
-  useEffect(() => {
-    if (reducedMotion || !active || applied >= events.length) {
-      return
-    }
-    const hold = events[applied]?.hold ?? 700
-    const timer = window.setTimeout(
-      () => setApplied((current) => Math.min(events.length, current + 1)),
-      hold,
-    )
-    return () => window.clearTimeout(timer)
-  }, [active, applied, events, reducedMotion])
-
+  const events = useMemo(() => createAgentSimulationEvents(), [])
+  const windows = useMemo(() => buildSimulationWindows(events), [events])
+  const schedule = useCallback(
+    (elapsedMs: number) => ({
+      nextStopMs: nextSimulationStop(events, windows, elapsedMs),
+      restartAtMs: windows.restartAtMs,
+    }),
+    [events, windows],
+  )
+  const { elapsedMs, cycle } = usePlaybackClock({ active, reducedMotion, schedule })
   const state = useMemo(
-    () => events.slice(0, visible).reduce(applySimulationEvent, initialSimulationState()),
-    [events, visible],
+    () => simulationStateAt(events, windows, elapsedMs),
+    [elapsedMs, events, windows],
   )
 
   return {
     state,
     columns: simulationColumns(state),
     progress: simulationProgress(state),
+    cycle,
   }
 }

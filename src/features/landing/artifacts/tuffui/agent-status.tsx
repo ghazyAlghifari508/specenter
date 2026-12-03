@@ -1,7 +1,7 @@
 // TUFFUI (https://tuffui.com) · MIT License · Copyright (c) 2026 TUFFUI contributors
 // Free to use. If it helps you, you can support it: https://ko-fi.com/yurigokoryan
 // Adapted for Specenter: compact, non-interactive agent status strip.
-import { AlertTriangle, Check, Circle } from 'lucide-react'
+import { AlertTriangle, Check, Circle, LoaderCircle } from 'lucide-react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import type { SimulationStatus } from '../agent-simulation'
 import { EASE_OUT } from '../primitives'
@@ -23,21 +23,11 @@ function Indicator({ state }: { state: SimulationStatus['state'] }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex gap-[2.5px]"
+            className="flex size-4 items-center justify-center"
           >
-            {[0, 1, 2].map((index) => (
-              <motion.span
-                key={index}
-                className="size-[4px] rounded-full bg-accent"
-                animate={{ opacity: [0.25, 1, 0.25] }}
-                transition={{
-                  duration: 1,
-                  repeat: Infinity,
-                  ease: 'easeInOut',
-                  delay: index * 0.16,
-                }}
-              />
-            ))}
+            {/* A functional spinner: it reports that the agent is working right
+                now, instead of a decorative three-dot animation. */}
+            <LoaderCircle className="size-3 animate-spin text-accent motion-reduce:animate-none" />
           </motion.span>
         ) : (
           <motion.span

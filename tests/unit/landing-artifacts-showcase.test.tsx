@@ -37,20 +37,21 @@ function advance(ms: number) {
   })
 }
 
+function matchMediaMock(reducedMotion: boolean) {
+  return vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('prefers-reduced-motion') ? reducedMotion : false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }))
+}
+
 beforeEach(() => {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn().mockImplementation((query: string) => ({
-      matches: query.includes('prefers-reduced-motion'),
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  )
+  vi.stubGlobal('matchMedia', matchMediaMock(true))
 })
 
 afterEach(() => {
@@ -88,6 +89,30 @@ describe('planning artifacts showcase', () => {
     }
     expect(container.textContent).not.toContain('Pause animations')
     expect(container.textContent).not.toContain('Play animations')
+  })
+
+  it('offers the ask-for-it pause control the looping showcase requires', () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('matchMedia', matchMediaMock(false))
+      const container = mount(<ArtifactsSection />)
+      const control = container.querySelector('button')
+
+      expect(control?.getAttribute('aria-pressed')).toBe('false')
+      expect(control?.textContent).toBe('Pause showcase animation')
+      // Revealed on hover or keyboard focus, never a permanent toolbar.
+      expect(control?.className).toContain('opacity-0')
+      expect(control?.className).toContain('group-hover:opacity-100')
+      expect(control?.className).toContain('focus:opacity-100')
+
+      act(() => {
+        control?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      })
+      expect(control?.getAttribute('aria-pressed')).toBe('true')
+      expect(control?.textContent).toBe('Resume showcase animation')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('lays the cards out as an asymmetric bento with in-card headings', () => {
@@ -167,7 +192,7 @@ describe('planning artifacts showcase', () => {
 describe('task canvas connections', () => {
   function mountCanvas() {
     return mount(
-      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible: true }}>
+      <ArtifactPlaybackProvider value={{ reducedMotion: false, playing: true }}>
         <TaskCanvasIllustration />
       </ArtifactPlaybackProvider>,
     )
@@ -227,20 +252,22 @@ describe('showcase playback', () => {
   ] as const
 
   function SequenceProbe() {
-    const scene = useArtifactSequence({
+    const { scene, cycle } = useArtifactSequence({
       steps: PROBE_STEPS,
       finalScene: 1,
       active: true,
       reducedMotion: false,
     })
-    return <span data-scene={scene} />
+    return <span data-scene={scene} data-cycle={cycle} />
   }
 
-  it('advances through the steps and settles on the final scene without restarting', () => {
+  it('repeats the build: the final scene holds, then the first scene returns', () => {
     vi.useFakeTimers()
     const container = document.createElement('div')
     const root = createRoot(container)
     const scene = () => container.querySelector('[data-scene]')?.getAttribute('data-scene')
+    const cycle = () => container.querySelector('[data-cycle]')?.getAttribute('data-cycle')
+    const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 
     try {
       act(() => root.render(<SequenceProbe />))
@@ -248,15 +275,25 @@ describe('showcase playback', () => {
         vi.advanceTimersByTime(0)
       })
       expect(scene()).toBe('0')
-      act(() => {
-        vi.advanceTimersByTime(100)
-      })
+      advance(100)
       expect(scene()).toBe('1')
 
-      act(() => {
-        vi.advanceTimersByTime(5000)
-      })
+      // The completed frame is held for its full duration before the restart.
+      advance(99)
       expect(scene()).toBe('1')
+      expect(cycle()).toBe('0')
+      advance(1)
+      expect(scene()).toBe('0')
+      expect(cycle()).toBe('1')
+
+      // Three more consecutive cycles repeat exactly, from the first scene.
+      for (let round = 0; round < 3; round += 1) {
+        advance(100)
+        expect(scene()).toBe('1')
+        advance(100)
+        expect(scene()).toBe('0')
+      }
+      expect(cycle()).toBe('4')
     } finally {
       act(() => root.unmount())
       container.remove()

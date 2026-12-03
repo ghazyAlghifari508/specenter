@@ -21,16 +21,8 @@ export interface ShowcaseDocument {
   readonly blocks: readonly DocumentBlock[]
 }
 
-export function documentWords(text: string): string[] {
-  return text.split(/\s+/).filter(Boolean)
-}
-
-export function countDocumentWords(document: ShowcaseDocument): number {
-  return document.blocks.reduce((total, block) => total + documentWords(block.text).length, 0)
-}
-
 /**
- * Compact PRD excerpt (~115 words). The streaming illustration demonstrates how
+ * Compact PRD excerpt (~120 words). The streaming illustration demonstrates how
  * Specenter structures a specification, so the excerpt stays representative and
  * structured instead of reproducing a whole document.
  */
@@ -68,7 +60,7 @@ const PRD_BLOCKS: readonly DocumentBlock[] = [
 ]
 
 /**
- * Compact acceptance-criteria excerpt (~95 words) covering one representative
+ * Compact acceptance-criteria excerpt (~115 words) covering one representative
  * criterion per feature area instead of the complete criteria document.
  */
 const AC_BLOCKS: readonly DocumentBlock[] = [

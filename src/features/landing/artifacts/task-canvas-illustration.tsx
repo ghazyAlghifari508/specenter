@@ -48,8 +48,8 @@ const CABLE_STAGGER = 0.16
 const ROOT_BEAM_DELAYS = [0, 0.62, 1.24] as const
 const FEATURE_BEAM_DELAYS = [0.31, 0.93, 1.55] as const
 const TASK_BEAM_DELAYS = [0.15, 0.55, 0.95] as const
-/** Long enough to read the completed board before the illustration settles. */
-const COMPLETE_HOLD_MS = 10000
+/** The completed board holds briefly, then the build repeats from the root node. */
+const COMPLETE_HOLD_MS = 3600
 
 const STEPS: readonly SequenceStep[] = [
   { scene: SCENE.hierarchy, hold: 2600 },
@@ -62,10 +62,10 @@ const LABEL =
   'Illustration: the Expense Tracker feature canvas. The product root connects to Expenses, Budgets, and Reports; each feature connects to its subfeatures; and each subfeature group builds its own implementation task list.'
 
 export function TaskCanvasIllustration() {
-  const { reducedMotion, documentVisible } = useArtifactPlayback()
+  const { reducedMotion, playing } = useArtifactPlayback()
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
-  const active = inView && documentVisible
-  const scene = useArtifactSequence({
+  const active = inView && playing
+  const { scene } = useArtifactSequence({
     steps: STEPS,
     finalScene: SCENE.complete,
     active,

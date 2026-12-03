@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   ACCEPTANCE_CRITERIA_DOCUMENT,
   PRODUCT_REQUIREMENTS_DOCUMENT,
-  countDocumentWords,
-  documentWords,
 } from '@/features/landing/artifacts/document-content'
 import { buildDocumentLayout } from '@/features/landing/artifacts/document-streaming'
 import { SHOWCASE_FEATURES, tasksForFeature } from '@/features/landing/artifacts/hierarchy'
@@ -21,9 +19,9 @@ describe('showcase planning documents', () => {
     const ids = PRODUCT_REQUIREMENTS_DOCUMENT.blocks.map((block) => block.id)
     expect(new Set(ids).size).toBe(ids.length)
 
-    const words = countDocumentWords(PRODUCT_REQUIREMENTS_DOCUMENT)
-    expect(words).toBeGreaterThanOrEqual(100)
-    expect(words).toBeLessThanOrEqual(160)
+    const characters = buildDocumentLayout(PRODUCT_REQUIREMENTS_DOCUMENT.blocks).total
+    expect(characters).toBeGreaterThanOrEqual(850)
+    expect(characters).toBeLessThanOrEqual(1050)
 
     const text = PRODUCT_REQUIREMENTS_DOCUMENT.blocks.map((block) => block.text).join(' ')
     expect(text.toLowerCase()).not.toContain('lorem ipsum')
@@ -38,9 +36,9 @@ describe('showcase planning documents', () => {
 
   it('derives acceptance criteria from the same expense domain at excerpt length', () => {
     const text = ACCEPTANCE_CRITERIA_DOCUMENT.blocks.map((block) => block.text).join(' ')
-    const words = countDocumentWords(ACCEPTANCE_CRITERIA_DOCUMENT)
-    expect(words).toBeGreaterThanOrEqual(90)
-    expect(words).toBeLessThanOrEqual(160)
+    const characters = buildDocumentLayout(ACCEPTANCE_CRITERIA_DOCUMENT.blocks).total
+    expect(characters).toBeGreaterThanOrEqual(740)
+    expect(characters).toBeLessThanOrEqual(900)
 
     expect(text).toContain('AC-1.1 — Create expense')
     expect(text).toContain('AC-1.2 — Recurring expenses')
@@ -49,19 +47,29 @@ describe('showcase planning documents', () => {
     expect(text.toLowerCase()).not.toContain('lorem ipsum')
   })
 
-  it('shares one word stream per document without structural gaps', () => {
-    const total = countDocumentWords(PRODUCT_REQUIREMENTS_DOCUMENT)
-    const words = PRODUCT_REQUIREMENTS_DOCUMENT.blocks.flatMap((block) => documentWords(block.text))
-    const layout = buildDocumentLayout(PRODUCT_REQUIREMENTS_DOCUMENT.blocks)
-    expect(words).toHaveLength(total)
-    expect(layout.total).toBe(total)
-    expect(layout.entries.map((entry) => entry.end - entry.start)).toEqual(
-      PRODUCT_REQUIREMENTS_DOCUMENT.blocks.map((block) => documentWords(block.text).length),
+  it('shares one character stream per document without structural gaps', () => {
+    const blocks = PRODUCT_REQUIREMENTS_DOCUMENT.blocks
+    const layout = buildDocumentLayout(blocks)
+    const characters = blocks.flatMap((block) => [...block.text])
+
+    expect(layout.total).toBe(characters.length)
+    expect(layout.timeline.characters.join('')).toBe(characters.join(''))
+    expect(layout.entries.map((entry) => entry.bound.end - entry.bound.start)).toEqual(
+      blocks.map((block) => [...block.text].length),
     )
-    expect(layout.entries[0]?.start).toBe(0)
-    expect(layout.entries.at(-1)?.end).toBe(total)
-    expect(words.slice(0, 3)).toEqual(['1.', 'Product', 'overview'])
-    expect(words.at(-1)).toBe('exports.')
+    expect(layout.entries[0]?.bound.start).toBe(0)
+    expect(layout.entries.at(-1)?.bound.end).toBe(layout.total)
+    expect(layout.timeline.characters.slice(0, 3).join('')).toBe('1. ')
+    expect(layout.timeline.characters.at(-1)).toBe('.')
+
+    // Every character becomes visible exactly once, in order, and the completed
+    // reveal is the whole document.
+    const times = layout.timeline.revealTimes
+    expect(times).toHaveLength(layout.total)
+    expect(times.every((time, index) => index === 0 || time > (times[index - 1] ?? 0))).toBe(true)
+    expect(times[0]).toBeGreaterThan(0)
+    expect(layout.durationMs).toBe(times.at(-1))
+    expect(layout.restartAtMs).toBe(layout.durationMs + 2400)
   })
 })
 

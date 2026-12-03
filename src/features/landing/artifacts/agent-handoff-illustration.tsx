@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useAutoFollow } from '@/features/landing/lib/use-auto-follow'
 import { useInView } from '@/features/landing/lib/use-in-view'
 import { ImplementationBoard } from './implementation-board'
 import { useArtifactPlayback } from './sequence'
@@ -9,24 +9,29 @@ import { useAgentSimulation } from './use-agent-simulation'
 const LABEL =
   'Illustration: an external coding agent reads the Expense Tracker planning documents, implements the shared implementation tasks, fails a validation check on the expense form, corrects it, and keeps the implementation board synchronized. This is a simulated example, not a live agent connection.'
 
+/**
+ * The transcript grows while a response streams, so it is followed in steps of
+ * roughly one line instead of once per revealed character.
+ */
+const FOLLOW_STEP_CHARACTERS = 24
+
 export function AgentHandoffIllustration() {
-  const { reducedMotion, documentVisible } = useArtifactPlayback()
+  const { reducedMotion, playing } = useArtifactPlayback()
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
-  const active = inView && documentVisible
-  const { state, columns, progress } = useAgentSimulation({ active, reducedMotion })
-  const scroller = useRef<HTMLDivElement | null>(null)
-  const following = useRef(true)
+  const active = inView && playing
+  const { state, columns, progress, cycle } = useAgentSimulation({ active, reducedMotion })
 
-  useEffect(() => {
-    following.current = true
-  }, [progress.completed])
-
-  useEffect(() => {
-    const node = scroller.current
-    if (node && following.current) {
-      node.scrollTop = node.scrollHeight
-    }
-  }, [state.timeline.length])
+  // A new cycle re-arms following and sends the transcript back to the top, so
+  // the restarted run is read from its first entry instead of the previous
+  // cycle's scroll offset.
+  const transcriptLength = state.timeline.reduce(
+    (total, block) => total + (block.kind === 'text' ? block.content.length : 0),
+    0,
+  )
+  const { ref: scroller, onScroll } = useAutoFollow<HTMLDivElement>(
+    Math.floor(transcriptLength / FOLLOW_STEP_CHARACTERS),
+    cycle,
+  )
 
   return (
     <div
@@ -47,10 +52,7 @@ export function AgentHandoffIllustration() {
 
         <div
           ref={scroller}
-          onScroll={(event) => {
-            const node = event.currentTarget
-            following.current = node.scrollHeight - node.scrollTop - node.clientHeight < 28
-          }}
+          onScroll={onScroll}
           className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <AgentConversation timeline={state.timeline} />

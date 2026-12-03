@@ -1,3 +1,10 @@
+import {
+  buildCharacterTimeline,
+  characterSlice,
+  nextRevealTime,
+  revealedCharacterCount,
+  type CharacterTimeline,
+} from './character-stream'
 import { SHOWCASE_FEATURES, tasksForFeature } from './hierarchy'
 
 /**
@@ -86,8 +93,14 @@ export interface SimulationEvent {
     readonly role: 'user' | 'assistant'
   }
   readonly text?: string
-  /** Last chunk of a streamed message. */
+  /** Last chunk of a streamed message; always true for a character stream. */
   readonly final?: boolean
+  /**
+   * Character timeline of a streamed assistant message. The playback clock
+   * reveals `text` through it, so the response accumulates character by
+   * character inside its own content block.
+   */
+  readonly streamTimeline?: CharacterTimeline
   readonly activity?: {
     readonly tool: string
     readonly target: string
@@ -277,34 +290,30 @@ const BUDGET_NOTE =
 const FINAL_TEXT =
   'All planned implementation tasks are complete in this example. Expense validation, recurring transactions, budget calculations, report totals, and export behavior were verified against the associated acceptance criteria.'
 
-function chunkedMessage(
-  startId: number,
+/** Reading pause after a streamed message finishes, before the next event. */
+const MESSAGE_SETTLE_MS = 800
+
+/**
+ * One assistant message that streams into its own content block. The event holds
+ * the full text plus the character timeline for it, so the block grows one
+ * character at a time while the event is the current one — never a block per
+ * character, and never a whole word at a time.
+ */
+function streamingMessage(
   messageId: string,
   status: SimulationStatus,
   text: string,
-  hold = 84,
-): SimulationEvent[] {
-  const words = text.split(/\s+/).filter(Boolean)
-  const events: SimulationEvent[] = []
-  let index = 0
-  let chunk = 0
-  while (index < words.length) {
-    const size = 4 + ((chunk + words.length) % 3)
-    const slice = words.slice(index, index + size)
-    index += size
-    const final = index >= words.length
-    events.push({
-      id: `event-${startId + chunk}`,
-      kind: 'agent-message',
-      hold: final ? 720 : hold,
-      status,
-      message: { id: messageId, role: 'assistant' },
-      text: slice.join(' ') + (final ? '' : ' '),
-      final,
-    })
-    chunk += 1
+): Omit<SimulationEvent, 'id'> {
+  const streamTimeline = buildCharacterTimeline([{ text }])
+  return {
+    kind: 'agent-message',
+    hold: streamTimeline.durationMs + MESSAGE_SETTLE_MS,
+    status,
+    message: { id: messageId, role: 'assistant' },
+    text,
+    final: true,
+    streamTimeline,
   }
-  return events
 }
 
 interface ScriptedTask {
@@ -457,7 +466,7 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
     label: 'Planning the implementation order',
     state: 'working',
   }
-  events.push(...chunkedMessage(events.length + 1, 'plan', planStatus, PLAN_TEXT))
+  push(streamingMessage('plan', planStatus, PLAN_TEXT))
 
   const initialTasks = initialSimulationState().tasks
   for (const task of SCRIPT) {
@@ -509,9 +518,8 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
     }
 
     if (failed && task.verification) {
-      events.push(
-        ...chunkedMessage(
-          events.length + 1,
+      push(
+        streamingMessage(
           'failure',
           {
             label: 'Correcting the failed requirement',
@@ -519,7 +527,6 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
             state: 'error',
           },
           FAILURE_TEXT,
-          72,
         ),
       )
       push({
@@ -567,31 +574,27 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
           lines: ['Zero amounts rejected', 'Decimal precision enforced', 'Verification passed'],
         },
       })
-      events.push(
-        ...chunkedMessage(
-          events.length + 1,
+      push(
+        streamingMessage(
           'pass',
           {
             label: `Completed ${title}`,
             state: 'working',
           },
           PASS_TEXT,
-          72,
         ),
       )
     }
 
     if (task.taskId === 'task-budget-validation') {
-      events.push(
-        ...chunkedMessage(
-          events.length + 1,
+      push(
+        streamingMessage(
           'note-budgets',
           {
             label: `Implementing ${title}`,
             state: 'working',
           },
           BUDGET_NOTE,
-          72,
         ),
       )
     }
@@ -604,38 +607,150 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
     })
 
     if (task.taskId === 'task-expense-model') {
-      events.push(
-        ...chunkedMessage(
-          events.length + 1,
+      push(
+        streamingMessage(
           'note-model',
           {
             label: `Implementing ${title}`,
             state: 'working',
           },
           MODEL_NOTE,
-          72,
         ),
       )
     }
   }
 
-  events.push(
-    ...chunkedMessage(
-      events.length + 1,
+  push(
+    streamingMessage(
       'summary',
       {
         label: 'Summarizing the implementation',
         state: 'working',
       },
       FINAL_TEXT,
-      88,
     ),
   )
   push({
     kind: 'task-completed',
-    hold: 6000,
+    hold: 640,
     status: { label: 'All 11 implementation tasks verified', state: 'done' },
   })
 
   return events
+}
+
+/** The completed run stays readable this long before the loop starts again. */
+export const SIMULATION_FINAL_HOLD_MS = 4200
+
+export interface SimulationWindows {
+  /** Cumulative start time of each event, in ms. */
+  readonly starts: readonly number[]
+  /** Cumulative end time of each event, in ms. */
+  readonly ends: readonly number[]
+  /** Elapsed ms when every event has been applied. */
+  readonly durationMs: number
+  /** Elapsed ms at which the whole run restarts from its initial snapshot. */
+  readonly restartAtMs: number
+}
+
+/**
+ * When each event is on screen. Everything the illustrations show — transcript,
+ * tool calls, changed files, board columns, and the status strip — is derived
+ * from one elapsed time against these windows, so the agent and the board can
+ * never disagree and a reset is exactly "start from zero".
+ */
+export function buildSimulationWindows(events: readonly SimulationEvent[]): SimulationWindows {
+  const starts: number[] = []
+  const ends: number[] = []
+  let elapsed = 0
+  for (const event of events) {
+    starts.push(elapsed)
+    elapsed += event.hold
+    ends.push(elapsed)
+  }
+  return {
+    starts,
+    ends,
+    durationMs: elapsed,
+    restartAtMs: elapsed + SIMULATION_FINAL_HOLD_MS,
+  }
+}
+
+/** Index of the event playing at `elapsedMs`; one past the end once it is over. */
+function eventIndexAt(windows: SimulationWindows, elapsedMs: number): number {
+  if (elapsedMs >= windows.durationMs) {
+    return windows.starts.length
+  }
+  let low = 0
+  let high = windows.starts.length - 1
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    if ((windows.starts[mid] ?? Number.POSITIVE_INFINITY) <= elapsedMs) {
+      low = mid
+    } else {
+      high = mid - 1
+    }
+  }
+  return low
+}
+
+/** The next moment the run changes: an event boundary or a streamed character. */
+export function nextSimulationStop(
+  events: readonly SimulationEvent[],
+  windows: SimulationWindows,
+  elapsedMs: number,
+): number {
+  if (elapsedMs >= windows.durationMs) {
+    return windows.restartAtMs
+  }
+  const index = eventIndexAt(windows, elapsedMs)
+  const start = windows.starts[index] ?? 0
+  const end = windows.ends[index] ?? windows.durationMs
+  const timeline = events[index]?.streamTimeline
+  if (timeline) {
+    const reveal = nextRevealTime(timeline, elapsedMs - start) + start
+    if (reveal > elapsedMs) {
+      return Math.min(reveal, end)
+    }
+  }
+  return end
+}
+
+/**
+ * The simulation frame at `elapsedMs`: every event whose window has started is
+ * applied in order, and the event playing right now reveals only the characters
+ * the clock has already reached. Rebuilding from the initial snapshot is what
+ * makes the reset total — no task, event, or scroll position can survive it.
+ */
+export function simulationStateAt(
+  events: readonly SimulationEvent[],
+  windows: SimulationWindows,
+  elapsedMs: number,
+): SimulationState {
+  let state = initialSimulationState()
+
+  for (let index = 0; index < events.length; index += 1) {
+    const start = windows.starts[index]
+    if (start === undefined || start > elapsedMs) {
+      break
+    }
+    const event = events[index]
+    if (!event) {
+      break
+    }
+    const end = windows.ends[index] ?? start
+    const timeline = event.streamTimeline
+    if (!timeline || elapsedMs >= end) {
+      state = applySimulationEvent(state, event)
+      continue
+    }
+    const visible = revealedCharacterCount(timeline, elapsedMs - start)
+    state = applySimulationEvent(state, {
+      ...event,
+      text: characterSlice(timeline, 0, visible),
+      final: false,
+    })
+  }
+
+  return state
 }

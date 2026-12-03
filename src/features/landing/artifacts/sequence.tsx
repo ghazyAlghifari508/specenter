@@ -10,13 +10,13 @@ export interface SequenceStep {
 
 export interface ArtifactPlayback {
   readonly reducedMotion: boolean
-  /** The tab is foregrounded; each preview observes its own visibility. */
-  readonly documentVisible: boolean
+  /** False while the tab is hidden or the reader paused the showcase. */
+  readonly playing: boolean
 }
 
 const ArtifactPlaybackContext = createContext<ArtifactPlayback>({
   reducedMotion: false,
-  documentVisible: false,
+  playing: false,
 })
 
 export function ArtifactPlaybackProvider({
@@ -45,11 +45,19 @@ interface UseArtifactSequenceOptions {
   readonly startIndex?: number
 }
 
+export interface ArtifactSequence {
+  /** Scene the illustration renders right now. */
+  readonly scene: number
+  /** How many times the build has restarted; used to reset derived state. */
+  readonly cycle: number
+}
+
 /**
  * Scene timeline shared by the previews. Each scene holds for a fixed duration,
- * then the next one runs; reaching the final scene settles there instead of
- * restarting, so a completed illustration is never cleared back to an empty
- * frame. Leaving the viewport freezes the build where it stands.
+ * then the next one runs; the final scene holds while the completed illustration
+ * is read and the build then restarts from its first scene, so the construction
+ * repeats instead of settling. Leaving the viewport freezes the build where it
+ * stands and resuming continues from the same scene.
  */
 export function useArtifactSequence({
   steps,
@@ -58,34 +66,51 @@ export function useArtifactSequence({
   reducedMotion,
   startDelayMs = 0,
   startIndex = 0,
-}: UseArtifactSequenceOptions): number {
+}: UseArtifactSequenceOptions): ArtifactSequence {
   const lastIndex = Math.max(steps.length - 1, 0)
-  const [index, setIndex] = useState<number | null>(null)
+  const [state, setState] = useState<{ index: number | null; cycle: number }>({
+    index: null,
+    cycle: 0,
+  })
 
   useEffect(() => {
-    if (reducedMotion || !active || index !== null) {
+    if (reducedMotion || !active || state.index !== null) {
       return
     }
-    const timer = window.setTimeout(() => setIndex(startIndex), startDelayMs)
+    const timer = window.setTimeout(
+      () =>
+        setState((previous) =>
+          previous.index === null ? { index: startIndex, cycle: previous.cycle } : previous,
+        ),
+      startDelayMs,
+    )
     return () => window.clearTimeout(timer)
-  }, [active, index, reducedMotion, startDelayMs, startIndex])
+  }, [active, reducedMotion, startDelayMs, startIndex, state.index])
 
   useEffect(() => {
-    if (reducedMotion || !active || index === null || index >= lastIndex) {
+    if (reducedMotion || !active || state.index === null) {
       return
     }
-    const step = steps[index]
+    const step = steps[state.index]
     if (!step) {
       return
     }
     const timer = window.setTimeout(() => {
-      setIndex((current) => (current === null ? lastIndex : Math.min(current + 1, lastIndex)))
+      setState((previous) => {
+        if (previous.index === null) {
+          return previous
+        }
+        const next = previous.index + 1
+        return next > lastIndex
+          ? { index: 0, cycle: previous.cycle + 1 }
+          : { index: next, cycle: previous.cycle }
+      })
     }, step.hold)
     return () => window.clearTimeout(timer)
-  }, [active, index, lastIndex, reducedMotion, steps])
+  }, [active, lastIndex, reducedMotion, state.index, steps])
 
   if (reducedMotion) {
-    return finalScene
+    return { scene: finalScene, cycle: state.cycle }
   }
-  return steps[index ?? startIndex]?.scene ?? finalScene
+  return { scene: steps[state.index ?? startIndex]?.scene ?? finalScene, cycle: state.cycle }
 }

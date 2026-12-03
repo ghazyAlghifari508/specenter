@@ -1,62 +1,78 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { cn } from '@/lib/cn'
-import { DOCUMENT_STAGE_HEIGHT } from './primitives'
 import {
-  documentWords,
-  type DocumentBlock,
-  type DocumentBlockKind,
-  type ShowcaseDocument,
-} from './document-content'
+  buildCharacterTimeline,
+  nextCharacterStop,
+  revealedCharacterCount,
+  segmentText,
+  type CharacterBound,
+  type CharacterSegment,
+  type CharacterTimeline,
+} from './character-stream'
+import type { DocumentBlock, DocumentBlockKind, ShowcaseDocument } from './document-content'
+import { usePlaybackClock } from './playback-clock'
+import { DOCUMENT_STAGE_HEIGHT } from './primitives'
 
 /**
- * Streaming cadence tuned for the compact excerpts: roughly 8–12 seconds to
- * write the whole document, then the completed document holds without resetting.
- * The per-tick delay varies with the revealed position so the text never reads
- * as a metronome.
+ * Paragraph boundaries are held a little longer than characters so the document
+ * reads as sections instead of one continuous line. The character cadence itself
+ * lives in the shared character stream.
  */
-const BLOCK_PAUSE_MS: Record<DocumentBlockKind, number> = {
+const BLOCK_LEAD_MS: Record<DocumentBlockKind, number> = {
   title: 0,
-  h2: 320,
-  h3: 220,
+  h2: 240,
+  h3: 170,
   paragraph: 90,
 }
 
-interface DocumentBlockLayout {
+/** The completed document stays readable this long before the next cycle. */
+export const DOCUMENT_READING_HOLD_MS = 2400
+
+/**
+ * The internal scroll follows the newest text in line-sized steps rather than on
+ * every revealed character, so the viewport tracks the stream without calling a
+ * scroll for each one.
+ */
+const SCROLL_STEP_PX = 15
+
+export interface DocumentBlockEntry {
   readonly block: DocumentBlock
-  readonly start: number
-  readonly end: number
+  readonly bound: CharacterBound
 }
 
 export interface DocumentLayout {
-  readonly entries: readonly DocumentBlockLayout[]
+  readonly timeline: CharacterTimeline
+  readonly entries: readonly DocumentBlockEntry[]
+  /** Total visible characters, i.e. the whole document. */
   readonly total: number
+  /** Elapsed ms at which the last character is visible. */
+  readonly durationMs: number
+  /** Elapsed ms at which the generation cycle restarts from the first character. */
+  readonly restartAtMs: number
 }
 
-/** Fixed word offsets so the same document always streams through the same blocks. */
+/**
+ * One character timeline for the whole document, with the block offsets kept so
+ * each paragraph reveals inside its own stable element. The same document always
+ * streams through exactly the same characters in exactly the same order.
+ */
 export function buildDocumentLayout(blocks: readonly DocumentBlock[]): DocumentLayout {
-  let start = 0
-  const entries = blocks.map((block) => {
-    const count = documentWords(block.text).length
-    const entry = { block, start, end: start + count }
-    start += count
-    return entry
+  const segments: CharacterSegment[] = blocks.map((block) => ({
+    text: block.text,
+    leadMs: BLOCK_LEAD_MS[block.kind],
+  }))
+  const timeline = buildCharacterTimeline(segments)
+  const entries = blocks.flatMap((block, index) => {
+    const bound = timeline.bounds[index]
+    return bound ? [{ block, bound }] : []
   })
-  return { entries, total: start }
-}
 
-function nextTick(layout: DocumentLayout, revealed: number, startDelayMs: number) {
-  const entry =
-    layout.entries.find((candidate) => revealed < candidate.end) ??
-    layout.entries[layout.entries.length - 1]
-  const step = Math.min(2 + ((revealed * 13) % 3), layout.total - revealed)
-  const atBoundary = entry !== undefined && revealed === entry.start
-  const baseDelay = 145 + ((revealed * 37) % 110)
   return {
-    step: Math.max(step, 1),
-    delay:
-      (revealed === 0 ? startDelayMs : 0) +
-      baseDelay +
-      (atBoundary && entry ? BLOCK_PAUSE_MS[entry.block.kind] : 0),
+    timeline,
+    entries,
+    total: timeline.total,
+    durationMs: timeline.durationMs,
+    restartAtMs: timeline.durationMs + DOCUMENT_READING_HOLD_MS,
   }
 }
 
@@ -68,9 +84,10 @@ interface UseDocumentStreamOptions {
 }
 
 /**
- * Natural document streaming: a stable shell, growing text, and a synchronized
- * outline. Leaving the viewport freezes the current position, and the completed
- * document settles in place instead of resetting to a blank frame.
+ * Natural document streaming: a stable shell, text that accumulates character by
+ * character, and a synchronized outline. Leaving the viewport freezes the current
+ * position; the completed document holds for a short reading pause and then the
+ * same generation runs again from the first character.
  */
 export function useDocumentStream({
   blocks,
@@ -79,25 +96,27 @@ export function useDocumentStream({
   startDelayMs = 700,
 }: UseDocumentStreamOptions) {
   const layout = useMemo(() => buildDocumentLayout(blocks), [blocks])
-  const [revealed, setRevealed] = useState(0)
-  // Reduced motion shows the whole document without resetting the stream state,
-  // so turning the preference off resumes from the last generated position.
-  const visibleWords = reducedMotion ? layout.total : revealed
+  const schedule = useMemo(
+    () => (elapsedMs: number) => ({
+      nextStopMs: nextCharacterStop(layout.timeline, elapsedMs, layout.restartAtMs),
+      restartAtMs: layout.restartAtMs,
+    }),
+    [layout],
+  )
+  const { elapsedMs, cycle } = usePlaybackClock({
+    active,
+    reducedMotion,
+    schedule,
+    startDelayMs,
+  })
 
-  useEffect(() => {
-    if (reducedMotion || !active || revealed >= layout.total) {
-      return
-    }
-    const { step, delay } = nextTick(layout, revealed, startDelayMs)
-    const timer = window.setTimeout(
-      () => setRevealed((current) => Math.min(layout.total, current + step)),
-      delay,
-    )
-    return () => window.clearTimeout(timer)
-  }, [active, layout, reducedMotion, revealed, startDelayMs])
+  // Reduced motion resolves to Infinity, which reveals the whole document without
+  // touching the stream state, so turning the preference off resumes where the
+  // random-access clock already stands.
+  const revealed = revealedCharacterCount(layout.timeline, elapsedMs)
 
   const sections = layout.entries
-    .filter((entry) => entry.block.kind === 'h2' && visibleWords > entry.start)
+    .filter((entry) => entry.block.kind === 'h2' && revealed > entry.bound.start)
     .map((entry) => ({
       id: entry.block.id,
       label: entry.block.text,
@@ -105,27 +124,19 @@ export function useDocumentStream({
   const activeSection = sections[sections.length - 1]
 
   return {
-    revealed: visibleWords,
+    revealed,
     entries: layout.entries,
+    timeline: layout.timeline,
     sections,
     activeSectionId: activeSection?.id ?? null,
+    cycle,
   }
 }
 
-function BlockText({
-  block,
-  entry,
-  revealed,
-}: {
-  block: DocumentBlock
-  entry: DocumentBlockLayout
-  revealed: number
-}) {
-  if (revealed <= entry.start) {
+function BlockText({ block, text }: { block: DocumentBlock; text: string }) {
+  if (text === '') {
     return null
   }
-  const words = documentWords(block.text)
-  const text = words.slice(0, Math.min(words.length, revealed - entry.start)).join(' ')
 
   // The document body is decorative and exposed as a single image, so its
   // section labels stay plain text instead of joining the heading outline.
@@ -144,7 +155,7 @@ function BlockText({
 
 /**
  * Document artifact preview shared by the PRD and Acceptance Criteria cards.
- * The document chrome is static; only the body text grows.
+ * The document chrome, outline, and frame are static; only the body text grows.
  */
 export function DocumentIllustration({
   document,
@@ -159,7 +170,7 @@ export function DocumentIllustration({
   reducedMotion: boolean
   startDelayMs?: number
 }) {
-  const { revealed, entries, sections, activeSectionId } = useDocumentStream({
+  const { revealed, entries, timeline, sections, activeSectionId } = useDocumentStream({
     blocks: document.blocks,
     active,
     reducedMotion,
@@ -172,7 +183,17 @@ export function DocumentIllustration({
     if (!node || reducedMotion) {
       return
     }
-    node.scrollTop = revealed === 0 ? 0 : node.scrollHeight
+    if (revealed === 0) {
+      node.scrollTop = 0
+      return
+    }
+    // Follow the newest line only once it has actually left the viewport: the
+    // page itself never scrolls, and the document never jitters per character.
+    const target = node.scrollHeight - node.clientHeight
+    if (target - node.scrollTop < SCROLL_STEP_PX) {
+      return
+    }
+    node.scrollTop = target
   }, [reducedMotion, revealed])
 
   return (
@@ -222,12 +243,11 @@ export function DocumentIllustration({
               {document.title}
             </p>
             <div className="mt-1.5">
-              {entries.map((entry) => (
+              {entries.map((entry, index) => (
                 <BlockText
                   key={entry.block.id}
                   block={entry.block}
-                  entry={entry}
-                  revealed={revealed}
+                  text={segmentText(timeline, index, revealed)}
                 />
               ))}
             </div>

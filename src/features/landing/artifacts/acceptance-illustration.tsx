@@ -7,9 +7,9 @@ const LABEL =
   'Illustration: an AI agent streaming the Expense Tracker acceptance criteria document. Criteria AC-1.1 through AC-3.1 are written progressively.'
 
 export function AcceptanceIllustration() {
-  const { reducedMotion, documentVisible } = useArtifactPlayback()
+  const { reducedMotion, playing } = useArtifactPlayback()
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
-  const active = inView && documentVisible
+  const active = inView && playing
 
   return (
     <div ref={ref} data-artifact-paused={!active ? 'true' : undefined}>
