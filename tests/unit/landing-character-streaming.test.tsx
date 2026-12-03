@@ -374,6 +374,66 @@ describe('agent transcript streaming', () => {
   })
 })
 
+describe('playback lifecycle', () => {
+  function LifecycleProbe({ active }: { active: boolean }) {
+    const { revealed, cycle } = useDocumentStream({
+      blocks: PRODUCT_REQUIREMENTS_DOCUMENT.blocks,
+      active,
+      reducedMotion: false,
+      startDelayMs: 0,
+    })
+    return (
+      <div>
+        <span data-testid="revealed">{revealed}</span>
+        <span data-testid="cycle">{cycle}</span>
+      </div>
+    )
+  }
+
+  it('keeps one timer while playing, freezes while inactive, and resumes in place', () => {
+    vi.useFakeTimers()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const render = (active: boolean) => act(() => root.render(<LifecycleProbe active={active} />))
+    const revealed = () => Number(text(container, 'revealed'))
+    let mountedRoot = true
+
+    try {
+      render(true)
+      expect(vi.getTimerCount()).toBe(1)
+
+      // Each stop re-arms exactly one timer; nothing accumulates.
+      advance(60_000)
+      expect(vi.getTimerCount()).toBe(1)
+      const frozen = revealed()
+      expect(frozen).toBeGreaterThan(0)
+
+      // Offscreen or a hidden tab stops the work without losing the position.
+      render(false)
+      expect(vi.getTimerCount()).toBe(0)
+      advance(600_000)
+      expect(revealed()).toBe(frozen)
+
+      render(true)
+      advance(60_000)
+      expect(revealed()).toBe(frozen + 1)
+
+      act(() => {
+        root.unmount()
+        mountedRoot = false
+      })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      if (mountedRoot) {
+        act(() => root.unmount())
+      }
+      container.remove()
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('agent working indicator', () => {
   it('reports a working agent with a functional spinner instead of decorative dots', () => {
     const container = mount(
