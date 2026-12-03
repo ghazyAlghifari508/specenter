@@ -110,7 +110,7 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
           <aside
             aria-labelledby="plan-finder-suggested-heading"
             data-testid="plan-finder-recommendation"
-            className="min-w-0 rounded-[12px] border border-border bg-surface p-5 sm:p-6 lg:self-start"
+            className="flex h-full min-w-0 flex-col rounded-[12px] border border-border bg-surface p-5 sm:p-6"
           >
             <h3
               id="plan-finder-suggested-heading"
@@ -119,7 +119,7 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
               Suggested plan
             </h3>
 
-            <div aria-live="polite" aria-atomic="true">
+            <div aria-live="polite" aria-atomic="true" className="flex-1">
               <div className="mt-4 flex items-center justify-between gap-4">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <PlanIcon planId={selectedPlanId} />
