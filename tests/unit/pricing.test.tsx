@@ -220,9 +220,11 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).toContain('Plans & pricing')
     expect(text).toContain('AI usage')
     expect(text).toContain('Compare plans')
-    expect(text).toContain('Extra AI credits, whenever you need them.')
+    expect(text).toContain('More credits. Same plan.')
+    expect(text).toContain('Add extra AI credits without changing your subscription.')
     expect(text).toContain('Frequently asked questions')
-    expect(text).toContain('Try Specenter for free')
+    expect(text).toContain('Plan your first project for free.')
+    expect(text).toContain('Turn your idea into a structured plan before you start coding.')
 
     // Reject obsolete or fabricated terminology
     expect(text).not.toContain('Small pack')
@@ -280,22 +282,24 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(table.textContent).toContain('/ mo')
   })
 
-  it('presents approved plan differences with every comparison group expanded by default', async () => {
+  it('presents only genuine plan differences in the compact comparison table', async () => {
     const app = await mountApp('/pricing')
     cleanups.push(app.unmount)
 
     const text = app.container.textContent ?? ''
     expect(text).not.toContain('What counts toward your AI usage?')
-    expect(text).toContain('One-time credit purchases')
+    expect(text).toContain('One-time purchases')
     expect(text).toContain('No automatic top-ups')
-    expect(text).toContain('Keep your existing subscription')
+    expect(text).toContain('No recurring charges')
     expect(text).toContain('Available on Pro and Max.')
-    expect(text).toContain('Used after your monthly credits run out.')
-    expect(text).toContain('One-time purchases. No recurring charges.')
+    expect(text).toContain('Used first')
+    expect(text).toContain('Used next')
+    expect(text).toContain('100 available')
     expect(text).toContain('+50')
     expect(text).toContain('+250')
     expect(text).not.toContain('Package pricing is not published yet.')
-    expect(text).toContain('Compare features and find the plan that fits your workflow.')
+    expect(text).toContain('See what you get as you upgrade.')
+    expect(text).toContain('All plans include core planning tools and Markdown export.')
     expect(text).not.toContain('Plan prices are final.')
     expect(text).not.toContain('Entitlements marked with a dash are not decided yet.')
 
@@ -303,17 +307,29 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(table.textContent).toContain('Features')
     expect(table.textContent).not.toContain('Plan details')
     expect(table.textContent).not.toContain('Monthly AI usage allowance')
-    expect(table.textContent).toContain('Manual editing')
-    expect(table.textContent).toContain('Task Canvas')
-    expect(table.textContent).toContain('Implement with AI Agent')
 
-    // All four categories are expanded by default.
-    const groupToggles = Array.from(
-      app.container.querySelectorAll('table tbody th[scope="colgroup"] button'),
-    )
-    expect(groupToggles.length).toBe(4)
-    for (const toggle of groupToggles) {
-      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    // Differences only, by default: no toggle, no accordions, no sticky header,
+    // no separate mobile selector, and none of the identical feature rows.
+    expect(table.textContent).toContain('Projects')
+    expect(table.textContent).toContain('Implement with AI Agent')
+    expect(table.textContent).toContain('Extra credit purchases')
+    for (const removedRow of [
+      'Project discovery',
+      'Tech stack selection',
+      'Feature Canvas',
+      'Product Requirements Document',
+      'Acceptance Criteria',
+      'Task Canvas',
+      'Manual editing',
+      'Markdown export',
+    ]) {
+      expect(table.textContent).not.toContain(removedRow)
+    }
+    expect(app.container.querySelector('#compare-plans [role="switch"]')).toBeNull()
+    expect(app.container.querySelector('[data-testid="mobile-comparison-panel"]')).toBeNull()
+    expect(app.container.querySelectorAll('table tbody th[scope="colgroup"] button').length).toBe(0)
+    for (const headerCell of app.container.querySelectorAll('table thead th')) {
+      expect(headerCell.className).not.toContain('sticky')
     }
 
     const cellText = (rowId: string, planId: string) =>
@@ -324,38 +340,58 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(cellText('projects', 'pro')).toBe('Unlimited')
     expect(cellText('projects', 'max')).toBe('Unlimited')
 
+    expect(cellText('ai-revisions', 'free')).toBe('Not available')
+    expect(cellText('preview-changes', 'free')).toBe('Not available')
+    expect(cellText('version-history', 'starter')).toBe('Not available')
+    for (const planId of ['starter', 'pro', 'max']) {
+      expect(cellText('ai-revisions', planId)).toBe('Available')
+      expect(cellText('preview-changes', planId)).toBe('Available')
+    }
     for (const planId of ['free', 'starter']) {
       expect(cellText('ai-agent-implementation', planId)).toBe('Not available')
+      expect(cellText('extra-credit-purchases', planId)).toBe('Not available')
     }
     for (const planId of ['pro', 'max']) {
       expect(cellText('ai-agent-implementation', planId)).toBe('Available')
+      expect(cellText('extra-credit-purchases', planId)).toBe('Available')
+      expect(cellText('version-history', planId)).toBe('Available')
     }
 
-    // Sticky plan header clears the sticky public navbar on every breakpoint.
+    // Compact plan header: icon, name, price, billing note — and no price row.
     const headerCells = Array.from(app.container.querySelectorAll('table thead th'))
     expect(headerCells.length).toBe(5)
-    for (const headerCell of headerCells) {
-      expect(headerCell.className).toContain('sticky')
-      expect(headerCell.className).toContain('top-16')
-      expect(headerCell.className).toContain('md:top-[68px]')
-      expect(headerCell.className).toContain('lg:top-[72px]')
-    }
+    expect(headerCells[0]?.textContent).toBe('Features')
+    expect(headerCells[0]?.className).toContain('align-middle')
+    expect(headerCells[1]?.textContent).toContain('Free')
+    expect(headerCells[1]?.textContent).toContain('$0')
+    expect(headerCells[2]?.textContent).toContain('$1')
 
-    // Switch mobile plan selector to Free
-    const mobilePanel = app.container.querySelector('[data-testid="mobile-comparison-panel"]')!
-    const freeSelector = Array.from(mobilePanel.querySelectorAll('button')).find((b) =>
-      b.textContent?.startsWith('Free'),
-    )!
+    // The CTAs live in the final table row with their existing destinations.
+    const ctaRow = table.querySelector('tbody tr:last-child')!
+    const ctaLinks = Array.from(ctaRow.querySelectorAll('a'))
+    expect(ctaLinks.map((link) => link.textContent)).toEqual([
+      'Get started',
+      'Get Starter',
+      'Get Pro',
+      'Get Max',
+    ])
+
     await act(async () => {
-      freeSelector.click()
+      ctaLinks[2]!.click()
     })
-    expect(mobilePanel.textContent).toContain('Showing comparison for Free')
-    expect(mobilePanel.textContent).toContain('Not available')
+    expect(readSelectedPlanDraft()?.source).toBe('pricing-comparison')
+    expect(readSelectedPlanDraft()?.planId).toBe('pro')
+
+    // The table scrolls inside its own container instead of the page.
+    expect(table.parentElement?.className).toContain('overflow-x-auto')
   })
 
-  it('filters identical comparison rows while preserving the billing cycle', async () => {
+  it('keeps the compact comparison synchronized with the shared billing cycle', async () => {
     const app = await mountApp('/pricing')
     cleanups.push(app.unmount)
+
+    const table = app.container.querySelector('table')!
+    expect(table.textContent).toContain('/ mo')
 
     const yearlyTab = Array.from(
       app.container.querySelectorAll('[role="radio"], [role="tab"], button'),
@@ -364,29 +400,34 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       yearlyTab.click()
     })
 
-    const table = app.container.querySelector('table')!
-    expect(table.textContent).toContain('Project discovery')
-    expect(table.textContent).toContain('Software planning')
-
-    const differencesSwitch = app.container.querySelector(
-      '#compare-plans [role="switch"]',
-    ) as HTMLButtonElement
-    expect(differencesSwitch.getAttribute('aria-checked')).toBe('false')
-
-    await act(async () => {
-      differencesSwitch.click()
-    })
-
-    expect(differencesSwitch.getAttribute('aria-checked')).toBe('true')
+    expect(table.textContent).toContain('$0.83')
+    expect(table.textContent).toContain('Billed $10 yearly')
+    expect(table.textContent).toContain('Billed $50 yearly')
+    expect(table.textContent).toContain('Billed $100 yearly')
+    // Differences stay visible without any interaction.
     expect(table.textContent).toContain('Projects')
     expect(table.textContent).toContain('Implement with AI Agent')
     expect(table.textContent).not.toContain('Project discovery')
-    expect(table.textContent).not.toContain('Software planning')
-    expect(table.textContent).not.toContain('Manual editing')
-    expect(table.textContent).not.toContain('Markdown export')
-    // Monthly/Yearly selection stays synchronized while filtering.
-    expect(table.textContent).toContain('$0.83')
-    expect(table.textContent).toContain('Billed $10 yearly')
+  })
+
+  it('routes the closing CTA to registration with the free plan draft', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const closingHeading = app.container.querySelector('#pricing-closing-heading')!
+    const cta = closingHeading.closest('section')!.querySelector('a')!
+    expect(closingHeading.textContent).toBe('Plan your first project for free.')
+    expect(cta.textContent).toContain('Get started for free')
+
+    await act(async () => {
+      cta.click()
+    })
+
+    expect(app.router.state.location.pathname).toBe('/register')
+    const draft = readSelectedPlanDraft()
+    expect(draft?.planId).toBe('free')
+    expect(draft?.billingPeriod).toBe('monthly')
+    expect(draft?.source).toBe('pricing-closing')
   })
 
   it('defaults the plan finder to Starter and updates the suggestion on scenario selection without navigating', async () => {
@@ -428,6 +469,9 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     )
     expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe('$1')
     expect(recommendation.textContent).toContain('Plan up to three personal or side projects.')
+    expect(recommendation.textContent).toContain("What's included")
+    expect(recommendation.textContent).toContain('Up to 3 projects')
+    expect(recommendation.textContent).toContain('Preview changes before applying')
     expect(recommendation.querySelector('a')?.textContent).toBe('Get Starter')
 
     const maxInput = app.container.querySelector<HTMLInputElement>(
@@ -448,6 +492,10 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(recommendation.textContent).toContain(
       'For high-volume planning with unlimited projects and AI Agent implementation.',
     )
+    expect(recommendation.textContent).toContain('Unlimited projects')
+    expect(recommendation.textContent).toContain('Implement with AI Agent')
+    expect(recommendation.textContent).toContain('Extra credit purchases')
+    expect(recommendation.textContent).not.toContain('Up to 3 projects')
     expect(recommendation.querySelector('a')?.textContent).toBe('Get Max')
 
     // Selecting a scenario only updates the suggestion — never a plan handoff or navigation.

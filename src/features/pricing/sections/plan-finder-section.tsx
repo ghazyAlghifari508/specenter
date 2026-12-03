@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { getButtonClassName } from '@/components/ui/button'
@@ -7,6 +8,7 @@ import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-han
 import {
   getPlanPriceView,
   PLAN_CATALOG,
+  PLAN_FINDER_BENEFITS,
   PLAN_FINDER_DEFAULT_PLAN_ID,
   PLAN_FINDER_SCENARIOS,
   PLAN_ORDER,
@@ -22,13 +24,15 @@ export interface PlanFinderSectionProps {
 /**
  * Interactive plan finder replacing the former AI-usage explanation.
  * Scenario selection is local UI state; the suggested plan reuses the shared
- * plan catalog and the billing period owned by the Plans & pricing section.
+ * plan catalog, its three verified highlights, and the billing period owned by
+ * the Plans & pricing section.
  */
 export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>(PLAN_FINDER_DEFAULT_PLAN_ID)
   const scenario = PLAN_FINDER_SCENARIOS[selectedPlanId]
   const plan = PLAN_CATALOG[selectedPlanId]
   const priceView = getPlanPriceView(selectedPlanId, billingPeriod)
+  const benefits = PLAN_FINDER_BENEFITS[selectedPlanId]
 
   return (
     <section
@@ -49,7 +53,7 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
             </p>
 
             <fieldset className="mt-9 min-w-0">
-              <legend className="text-[13px] font-medium uppercase tracking-[0.06em] text-foreground">
+              <legend className="text-[13px] font-medium tracking-[0.06em] text-foreground uppercase">
                 What are you working on?
               </legend>
 
@@ -106,51 +110,71 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
           <aside
             aria-labelledby="plan-finder-suggested-heading"
             data-testid="plan-finder-recommendation"
-            className="flex h-full flex-col rounded-[12px] border border-border bg-surface p-5 sm:p-6"
+            className="min-w-0 rounded-[12px] border border-border bg-surface p-5 sm:p-6 lg:self-start"
           >
             <h3
               id="plan-finder-suggested-heading"
-              className="text-[12px] font-medium uppercase tracking-[0.06em] text-foreground-muted"
+              className="text-[12px] font-medium tracking-[0.06em] text-foreground-muted uppercase"
             >
               Suggested plan
             </h3>
 
-            <div aria-live="polite" aria-atomic="true" className="flex-1">
-              <div className="mt-4 flex items-center gap-3">
-                <PlanIcon planId={selectedPlanId} />
-                <p
-                  data-testid="plan-finder-plan-name"
-                  className="text-[20px] font-medium leading-[1.3] text-foreground"
-                >
-                  {plan.name}
-                </p>
-              </div>
-
-              <div className="mt-4">
-                <div className="flex items-baseline gap-1.5">
-                  <span
-                    data-testid="plan-finder-price"
-                    className="text-[32px] font-normal leading-none tracking-[-0.03em] text-foreground tabular-nums"
-                  >
-                    {priceView.amountLabel}
-                  </span>
-                  <span className="text-[13px] text-foreground-secondary">
-                    {priceView.interval}
-                  </span>
-                </div>
-                {priceView.annualNote ? (
+            <div aria-live="polite" aria-atomic="true">
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <PlanIcon planId={selectedPlanId} />
                   <p
-                    data-testid="plan-finder-annual-note"
-                    className="mt-1.5 text-[12px] text-foreground-secondary"
+                    data-testid="plan-finder-plan-name"
+                    className="truncate text-[18px] font-medium leading-[1.3] text-foreground"
                   >
-                    {priceView.annualNote}
+                    {plan.name}
                   </p>
-                ) : null}
+                </div>
+
+                <div className="shrink-0 text-right">
+                  <p className="flex items-baseline justify-end gap-1">
+                    <span
+                      data-testid="plan-finder-price"
+                      className="text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground tabular-nums"
+                    >
+                      {priceView.amountLabel}
+                    </span>
+                    <span className="text-[12px] text-foreground-secondary">
+                      {priceView.compactInterval || priceView.interval}
+                    </span>
+                  </p>
+                  {priceView.annualNote ? (
+                    <p
+                      data-testid="plan-finder-annual-note"
+                      className="mt-1 text-[12px] text-foreground-secondary"
+                    >
+                      {priceView.annualNote}
+                    </p>
+                  ) : null}
+                </div>
               </div>
 
-              <p className="mt-4 text-[14px] leading-[1.55] text-foreground-secondary">
+              <p className="mt-3.5 text-[14px] leading-[1.55] text-foreground-secondary">
                 {scenario.recommendation}
               </p>
+
+              <div className="mt-5 border-t border-border-subtle pt-4">
+                <p className="text-[13px] font-medium text-foreground">What's included</p>
+                <ul className="mt-3 space-y-2">
+                  {benefits.map((benefit) => (
+                    <li
+                      key={benefit}
+                      className="flex items-start gap-2.5 text-[14px] leading-[1.45] text-foreground"
+                    >
+                      <Check
+                        className="mt-[3px] size-3.5 shrink-0 text-foreground-secondary"
+                        aria-hidden="true"
+                      />
+                      <span>{benefit}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
             <Link

@@ -200,6 +200,19 @@ export const PLAN_FINDER_SCENARIOS: Record<PlanId, PlanFinderScenario> = {
   },
 }
 
+/**
+ * Three verified plan highlights shown in the Plan Finder recommendation card.
+ * The wording reuses the plan catalog's approved feature names; Max keeps the
+ * high-volume positioning with the same three entitlements as Pro and no
+ * invented credit quantities.
+ */
+export const PLAN_FINDER_BENEFITS: Record<PlanId, readonly [string, string, string]> = {
+  free: ['1 project', 'Core planning artifacts', 'Markdown export'],
+  starter: ['Up to 3 projects', 'AI-assisted revisions', 'Preview changes before applying'],
+  pro: ['Unlimited projects', 'Implement with AI Agent', 'Extra credit purchases'],
+  max: ['Unlimited projects', 'Implement with AI Agent', 'Extra credit purchases'],
+}
+
 export interface PlanPriceView {
   amount: number
   amountLabel: string
@@ -323,19 +336,8 @@ export interface ComparisonRow {
   cell: (planId: PlanId) => ComparisonCell
 }
 
-export interface ComparisonCategory {
-  id: string
-  title: string
-  defaultOpen: boolean
-  rows: readonly ComparisonRow[]
-}
-
 const INCLUDED_CELL: ComparisonCell = { kind: 'included', label: 'Available' }
 const EXCLUDED_CELL: ComparisonCell = { kind: 'excluded', label: 'Not available' }
-
-function alwaysIncluded(): ComparisonCell {
-  return INCLUDED_CELL
-}
 
 type ComparisonEntitlement =
   | 'extraUsageEligible'
@@ -353,77 +355,38 @@ function projectLimitCell(planId: PlanId): ComparisonCell {
   return { kind: 'text', text: getProjectLimitLabel(planId) }
 }
 
-function comparisonCellKey(cell: ComparisonCell): string {
-  return cell.kind === 'text' ? `text:${cell.text}` : cell.kind
-}
-
-/** True when a row shows a genuine difference between the four plans. */
-export function comparisonRowDiffers(row: ComparisonRow): boolean {
-  return new Set(PLAN_ORDER.map((planId) => comparisonCellKey(row.cell(planId)))).size > 1
-}
-
-export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
+/**
+ * Differences-only rows for the compact Compare plans table, in display order.
+ * Every row separates at least one plan from the others; the core planning
+ * capabilities all four plans share are stated once in the supporting copy
+ * instead of being repeated as identical rows.
+ */
+export const COMPARISON_ROWS: readonly ComparisonRow[] = [
+  { id: 'projects', label: 'Projects', cell: projectLimitCell },
   {
-    id: 'usage-limits',
-    title: 'Usage & limits',
-    defaultOpen: true,
-    rows: [
-      { id: 'projects', label: 'Projects', cell: projectLimitCell },
-      {
-        id: 'extra-usage-purchases',
-        label: 'Extra AI usage purchases',
-        cell: entitlementCell('extraUsageEligible'),
-      },
-    ],
+    id: 'ai-revisions',
+    label: 'AI-assisted revisions',
+    cell: entitlementCell('aiRevisionsIncluded'),
   },
   {
-    id: 'software-planning',
-    title: 'Software planning',
-    defaultOpen: true,
-    rows: [
-      { id: 'project-discovery', label: 'Project discovery', cell: alwaysIncluded },
-      { id: 'tech-stack', label: 'Tech stack selection', cell: alwaysIncluded },
-      { id: 'feature-canvas', label: 'Feature Canvas', cell: alwaysIncluded },
-      { id: 'prd', label: 'Product Requirements Document', cell: alwaysIncluded },
-      { id: 'acceptance-criteria', label: 'Acceptance Criteria', cell: alwaysIncluded },
-      { id: 'task-canvas', label: 'Task Canvas', cell: alwaysIncluded },
-    ],
+    id: 'preview-changes',
+    label: 'Preview changes',
+    cell: entitlementCell('previewChangesIncluded'),
   },
   {
-    id: 'editing-management',
-    title: 'Editing & project management',
-    defaultOpen: true,
-    rows: [
-      { id: 'manual-editing', label: 'Manual editing', cell: alwaysIncluded },
-      {
-        id: 'ai-revisions',
-        label: 'AI-assisted revisions',
-        cell: entitlementCell('aiRevisionsIncluded'),
-      },
-      {
-        id: 'preview-changes',
-        label: 'Preview changes before applying',
-        cell: entitlementCell('previewChangesIncluded'),
-      },
-      {
-        id: 'version-history',
-        label: 'Version history',
-        cell: entitlementCell('versionHistoryIncluded'),
-      },
-    ],
+    id: 'version-history',
+    label: 'Version history',
+    cell: entitlementCell('versionHistoryIncluded'),
   },
   {
-    id: 'implementation-export',
-    title: 'Implementation & export',
-    defaultOpen: true,
-    rows: [
-      {
-        id: 'ai-agent-implementation',
-        label: 'Implement with AI Agent',
-        cell: entitlementCell('aiAgentIncluded'),
-      },
-      { id: 'markdown-export', label: 'Markdown export', cell: alwaysIncluded },
-    ],
+    id: 'ai-agent-implementation',
+    label: 'Implement with AI Agent',
+    cell: entitlementCell('aiAgentIncluded'),
+  },
+  {
+    id: 'extra-credit-purchases',
+    label: 'Extra credit purchases',
+    cell: entitlementCell('extraUsageEligible'),
   },
 ]
 

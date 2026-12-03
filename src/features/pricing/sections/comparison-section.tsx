@@ -1,40 +1,24 @@
 import { Link } from '@tanstack/react-router'
-import { Check, Minus, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, X } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { getButtonClassName } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
 import { PlanIcon } from '@/features/pricing/components/plan-icon'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import {
-  comparisonRowDiffers,
-  COMPARISON_GROUPS,
+  COMPARISON_ROWS,
   getPlanPriceView,
   PLAN_CATALOG,
   PLAN_ORDER,
   type BillingPeriod,
   type ComparisonCell,
-  type PlanId,
 } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
 
-/**
- * Clear the sticky public navbar: 64px mobile / 68px tablet / 72px desktop.
- * `z-30` stays below the navbar's `z-40`.
- */
-const STICKY_HEADER = 'sticky top-16 z-30 md:top-[68px] lg:top-[72px]'
-
-function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: boolean) {
+function renderComparisonCell(cell: ComparisonCell) {
   if (cell.kind === 'included') {
     return (
       <span className="inline-flex items-center justify-center">
-        <Check
-          className={cn(
-            'size-4 shrink-0',
-            highlightedColumn ? 'text-accent-text' : 'text-foreground-secondary',
-          )}
-          aria-hidden="true"
-        />
+        <Check className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
         <span className="sr-only">{cell.label}</span>
       </span>
     )
@@ -49,29 +33,7 @@ function renderComparisonCellContent(cell: ComparisonCell, highlightedColumn: bo
     )
   }
 
-  return <span className="text-foreground">{cell.text}</span>
-}
-
-function renderMobileCellContent(cell: ComparisonCell) {
-  if (cell.kind === 'included') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground">
-        <Check className="size-3.5 text-accent-text dark:text-accent-text" aria-hidden="true" />
-        <span>Available</span>
-      </span>
-    )
-  }
-
-  if (cell.kind === 'excluded') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground-secondary">
-        <X className="size-3.5 text-foreground-muted" aria-hidden="true" />
-        <span>Not available</span>
-      </span>
-    )
-  }
-
-  return <span className="text-[13px] text-foreground">{cell.text}</span>
+  return <span className="text-foreground tabular-nums">{cell.text}</span>
 }
 
 export interface ComparisonSectionProps {
@@ -79,34 +41,13 @@ export interface ComparisonSectionProps {
 }
 
 /**
- * Detailed Plan Comparison (`#compare-plans`): semantic five-column table on Tablet/Desktop
- * and plan-selector + 2-column comparison rows on Mobile without horizontal overflow.
+ * Compact Compare plans table (`#compare-plans`): a five-column table of the
+ * genuine plan differences, with plan headers and CTAs in the last row. The
+ * former differences toggle, category accordions, sticky header, and mobile
+ * plan selector were removed in R23; a narrow viewport scrolls the table itself
+ * so the page never overflows horizontally.
  */
 export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
-  const [selectedMobilePlan, setSelectedMobilePlan] = useState<PlanId>('pro')
-  const [showDifferencesOnly, setShowDifferencesOnly] = useState(false)
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {}
-    for (const group of COMPARISON_GROUPS) {
-      initial[group.id] = group.defaultOpen
-    }
-    return initial
-  })
-
-  const toggleGroup = (groupId: string) => {
-    setOpenGroups((prev) => ({
-      ...prev,
-      [groupId]: !prev[groupId],
-    }))
-  }
-
-  const visibleGroups = COMPARISON_GROUPS.map((group) => ({
-    ...group,
-    rows: showDifferencesOnly ? group.rows.filter(comparisonRowDiffers) : group.rows,
-  })).filter((group) => group.rows.length > 0)
-
-  const activeMobileTier = PLAN_CATALOG[selectedMobilePlan]
-
   return (
     <section
       id="compare-plans"
@@ -114,30 +55,23 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
       className="scroll-mt-20 border-t border-border-subtle bg-background py-14 md:py-16 lg:py-20"
     >
       <PublicContainer>
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-[600px]">
-            <h2
-              id="compare-plans-heading"
-              className="text-[26px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
-            >
-              Compare plans
-            </h2>
-            <p className="mt-2.5 text-[15px] leading-[1.55] text-foreground-secondary">
-              Compare features and find the plan that fits your workflow.
-            </p>
-          </div>
-
-          <Switch
-            label="Show differences only"
-            checked={showDifferencesOnly}
-            onCheckedChange={setShowDifferencesOnly}
-            className="md:pb-0.5"
-          />
+        <div className="max-w-[600px]">
+          <h2
+            id="compare-plans-heading"
+            className="text-[26px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
+          >
+            Compare plans
+          </h2>
+          <p className="mt-2.5 text-[15px] leading-[1.55] text-foreground-secondary">
+            See what you get as you upgrade.
+          </p>
+          <p className="mt-2 text-[13px] leading-[1.5] text-foreground-muted">
+            All plans include core planning tools and Markdown export.
+          </p>
         </div>
 
-        {/* Desktop & Tablet semantic HTML comparison table */}
-        <div className="mt-8 hidden rounded-[12px] border border-border bg-surface md:block">
-          <table className="w-full table-fixed border-separate border-spacing-0 text-left">
+        <div className="mt-8 overflow-x-auto rounded-[12px] border border-border bg-surface">
+          <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-left">
             <caption className="sr-only">
               Comparison of Free, Starter, Pro, and Max plans and entitlements
             </caption>
@@ -153,12 +87,9 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
               <tr>
                 <th
                   scope="col"
-                  className={cn(
-                    STICKY_HEADER,
-                    'border-b border-border bg-surface p-5 align-top font-normal',
-                  )}
+                  className="border-b border-border px-5 py-4 align-middle text-[13px] font-medium text-foreground-secondary"
                 >
-                  <p className="text-[13px] font-medium text-foreground-secondary">Features</p>
+                  Features
                 </th>
 
                 {PLAN_ORDER.map((planId) => {
@@ -171,219 +102,97 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       key={tier.id}
                       scope="col"
                       className={cn(
-                        STICKY_HEADER,
-                        'border-b border-l border-border p-4 align-top font-normal lg:p-5',
+                        'border-b border-l border-border px-4 py-4 text-center align-middle font-normal lg:px-5',
                         isHighlighted
                           ? 'bg-accent-subtle text-accent-foreground dark:text-[#F0F0ED]'
                           : 'bg-surface text-foreground',
                       )}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-center gap-2">
                         <PlanIcon planId={tier.id} />
                         <p className="text-[15px] font-medium">{tier.name}</p>
                       </div>
 
-                      <div className="mt-1 flex items-baseline gap-1">
+                      <div className="mt-1.5 flex items-baseline justify-center gap-1">
                         <span className="text-[18px] font-medium tabular-nums">
                           {priceView.amountLabel}
                         </span>
-                        {priceView.compactInterval ? (
-                          <span
-                            className={cn(
-                              'text-[12px]',
-                              isHighlighted ? 'text-accent-text' : 'text-foreground-secondary',
-                            )}
-                          >
-                            {priceView.compactInterval}
-                          </span>
-                        ) : null}
+                        <span
+                          className={cn(
+                            'text-[12px]',
+                            isHighlighted ? 'text-accent-text' : 'text-foreground-secondary',
+                          )}
+                        >
+                          {priceView.compactInterval || priceView.interval}
+                        </span>
                       </div>
+
                       {priceView.annualNote ? (
                         <p className="mt-1 text-[11px] text-foreground-secondary">
                           {priceView.annualNote}
                         </p>
                       ) : null}
-
-                      <div className="mt-3">
-                        <Link
-                          to="/register"
-                          onClick={() =>
-                            saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-comparison')
-                          }
-                          className={cn(
-                            getButtonClassName({
-                              variant: isHighlighted ? 'primary' : 'secondary',
-                              size: 'sm',
-                            }),
-                            'w-full justify-center',
-                          )}
-                        >
-                          {tier.ctaLabel}
-                        </Link>
-                      </div>
                     </th>
                   )
                 })}
               </tr>
             </thead>
 
-            {visibleGroups.map((group) => {
-              const isOpen = Boolean(openGroups[group.id])
-              return (
-                <tbody key={group.id}>
-                  <tr>
-                    <th
-                      colSpan={5}
-                      scope="colgroup"
-                      className="border-t border-border bg-surface-subtle p-0 font-normal"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(group.id)}
-                        aria-expanded={isOpen}
-                        className="flex w-full cursor-pointer items-center justify-between px-5 py-3 text-left text-[12px] font-medium uppercase tracking-[0.06em] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
-                      >
-                        <span>{group.title}</span>
-                        {isOpen ? (
-                          <Minus className="size-4 text-foreground-secondary" aria-hidden="true" />
-                        ) : (
-                          <Plus className="size-4 text-foreground-secondary" aria-hidden="true" />
-                        )}
-                      </button>
-                    </th>
-                  </tr>
-
-                  {isOpen
-                    ? group.rows.map((row) => (
-                        <tr key={row.id}>
-                          <th
-                            scope="row"
-                            className="border-t border-border px-5 py-3.5 text-[14px] font-normal text-foreground"
-                          >
-                            {row.label}
-                          </th>
-                          {PLAN_ORDER.map((planId) => (
-                            <td
-                              key={`${row.id}-${planId}`}
-                              data-testid={`comparison-${row.id}-${planId}`}
-                              className="border-t border-l border-border px-5 py-3.5 text-center text-[14px]"
-                            >
-                              {renderComparisonCellContent(row.cell(planId), planId === 'pro')}
-                            </td>
-                          ))}
-                        </tr>
-                      ))
-                    : null}
-                </tbody>
-              )
-            })}
-          </table>
-        </div>
-
-        {/* Mobile plan selector + 2-column comparison panel (`pricing Mobile / Light`) */}
-        <div className="mt-7 space-y-4 md:hidden" data-testid="mobile-comparison-panel">
-          <div role="group" aria-label="Select plan to compare" className="space-y-2.5">
-            {PLAN_ORDER.map((planId) => {
-              const tier = PLAN_CATALOG[planId]
-              const isSelected = selectedMobilePlan === planId
-              const priceView = getPlanPriceView(tier.id, billingPeriod)
-
-              return (
-                <button
-                  key={tier.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedMobilePlan(tier.id)}
-                  className={cn(
-                    'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] border px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                    isSelected
-                      ? 'border-accent bg-accent-subtle text-accent-foreground dark:text-[#F0F0ED]'
-                      : 'border-border bg-surface text-foreground',
-                  )}
-                >
-                  <div>
-                    <p className="text-[15px] font-medium">{tier.name}</p>
-                    <p
-                      className={cn(
-                        'mt-0.5 text-[12px]',
-                        isSelected ? 'text-accent-text' : 'text-foreground-secondary',
-                      )}
-                    >
-                      {tier.description}
-                    </p>
-                  </div>
-
-                  <div className="text-right">
-                    <span className="text-[18px] font-medium tabular-nums">
-                      {priceView.amountLabel}
-                    </span>
-                    {priceView.compactInterval ? (
-                      <span
-                        className={cn(
-                          'ml-1 text-[12px]',
-                          isSelected ? 'text-accent-text' : 'text-foreground-secondary',
-                        )}
-                      >
-                        {priceView.compactInterval}
-                      </span>
-                    ) : null}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="flex items-center justify-between px-1 text-[12px] text-foreground-secondary">
-            <span>Showing comparison for {activeMobileTier.name}</span>
-            <Link
-              to="/register"
-              onClick={() =>
-                saveSelectedPlanDraft(activeMobileTier.id, billingPeriod, 'pricing-comparison')
-              }
-              className="font-medium text-accent-text underline underline-offset-4"
-            >
-              {activeMobileTier.ctaLabel}
-            </Link>
-          </div>
-
-          <div className="divide-y divide-border overflow-hidden rounded-[12px] border border-border bg-surface">
-            {visibleGroups.map((group) => {
-              const isOpen = Boolean(openGroups[group.id])
-              return (
-                <div key={`mobile-${group.id}`}>
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.id)}
-                    aria-expanded={isOpen}
-                    className="flex w-full cursor-pointer items-center justify-between bg-surface-subtle px-4 py-3 text-left text-[12px] font-medium uppercase tracking-[0.06em] text-foreground"
+            <tbody>
+              {COMPARISON_ROWS.map((row) => (
+                <tr key={row.id}>
+                  <th
+                    scope="row"
+                    className="border-t border-border px-5 py-3 text-[14px] font-normal text-foreground"
                   >
-                    <span>{group.title}</span>
-                    {isOpen ? (
-                      <Minus className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-                    ) : (
-                      <Plus className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-                    )}
-                  </button>
+                    {row.label}
+                  </th>
+                  {PLAN_ORDER.map((planId) => (
+                    <td
+                      key={`${row.id}-${planId}`}
+                      data-testid={`comparison-${row.id}-${planId}`}
+                      className="border-t border-l border-border px-5 py-3 text-center text-[14px]"
+                    >
+                      {renderComparisonCell(row.cell(planId))}
+                    </td>
+                  ))}
+                </tr>
+              ))}
 
-                  {isOpen ? (
-                    <dl className="divide-y divide-border-subtle">
-                      {group.rows.map((row) => (
-                        <div
-                          key={`mobile-${row.id}`}
-                          className="flex items-center justify-between gap-4 px-4 py-3"
-                        >
-                          <dt className="text-[13px] text-foreground">{row.label}</dt>
-                          <dd className="shrink-0 text-right">
-                            {renderMobileCellContent(row.cell(selectedMobilePlan))}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : null}
-                </div>
-              )
-            })}
-          </div>
+              <tr>
+                <th scope="row" className="border-t border-border px-5 py-5 align-middle">
+                  <span className="sr-only">Get started with each plan</span>
+                </th>
+                {PLAN_ORDER.map((planId) => {
+                  const tier = PLAN_CATALOG[planId]
+                  const isHighlighted = tier.highlighted
+
+                  return (
+                    <td
+                      key={`cta-${planId}`}
+                      className="border-t border-l border-border px-4 py-5 text-center"
+                    >
+                      <Link
+                        to="/register"
+                        onClick={() =>
+                          saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-comparison')
+                        }
+                        className={cn(
+                          getButtonClassName({
+                            variant: isHighlighted ? 'primary' : 'secondary',
+                            size: 'sm',
+                          }),
+                          'w-full justify-center',
+                        )}
+                      >
+                        {tier.ctaLabel}
+                      </Link>
+                    </td>
+                  )
+                })}
+              </tr>
+            </tbody>
+          </table>
         </div>
       </PublicContainer>
     </section>
