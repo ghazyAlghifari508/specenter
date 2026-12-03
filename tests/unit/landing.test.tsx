@@ -365,6 +365,70 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(document.activeElement).toBe(heroTextarea)
   })
 
+  it('gives the closing CTA the hero composer treatment without sharing its input', async () => {
+    vi.useFakeTimers()
+    const app = await mountLanding()
+    cleanups.push(app.unmount)
+
+    const heroForm = app.container.querySelector(
+      '[data-testid="hero-idea-composer"]',
+    ) as HTMLFormElement
+    const closingForm = app.container.querySelector(
+      '[data-testid="closing-idea-composer"]',
+    ) as HTMLFormElement
+    const heroTextarea = heroForm.querySelector('textarea')!
+    const closingTextarea = closingForm.querySelector('textarea')!
+    const closingPlaceholder = () =>
+      closingForm.querySelector('[data-testid="composer-typing-placeholder"]')
+
+    expect(closingForm.closest('section')?.textContent).toContain(
+      'You will get a feature breakdown first. The PRD and tasks follow once you confirm it.',
+    )
+
+    // Same animated typing placeholder and same perimeter light as the hero.
+    expect(closingPlaceholder()).not.toBeNull()
+    expect(closingTextarea.placeholder).toBe('')
+    expect(closingForm.querySelectorAll('[data-testid="composer-perimeter"] canvas')).toHaveLength(
+      1,
+    )
+    expect(closingTextarea.getAttribute('aria-label')).toBe('Describe another app idea')
+
+    // Focusing the empty composer keeps the animation running.
+    await act(async () => {
+      closingTextarea.focus()
+    })
+    expect(closingPlaceholder()).not.toBeNull()
+    expect(closingTextarea.placeholder).toBe('')
+    await act(async () => {
+      vi.advanceTimersByTime(135)
+    })
+    expect((closingPlaceholder()?.textContent ?? '').length).toBeGreaterThan(0)
+
+    // Typing hides it, clearing restores it, and the hero stays independent.
+    await act(async () => {
+      setReactTextareaValue(closingTextarea, 'Meal planner')
+    })
+    expect(closingPlaceholder()).toBeNull()
+    expect(closingTextarea.placeholder).toBe('Describe the app you want to build...')
+    expect(closingTextarea.value).toBe('Meal planner')
+    expect(heroTextarea.value).toBe('')
+    expect(heroForm.querySelector('[data-testid="composer-typing-placeholder"]')).not.toBeNull()
+
+    await act(async () => {
+      setReactTextareaValue(closingTextarea, '')
+    })
+    expect(closingPlaceholder()).not.toBeNull()
+    expect(closingTextarea.placeholder).toBe('')
+
+    // The closing band has no pause, resume, or replay control: only the submit.
+    const closingSection = closingForm.closest('section')!
+    const controls = Array.from(closingSection.querySelectorAll('button'))
+    expect(controls).toHaveLength(1)
+    expect(controls[0]?.getAttribute('aria-label')).toBe('Submit app idea')
+    expect(closingSection.textContent).not.toContain('Pause')
+    expect(closingSection.textContent).not.toContain('Resume')
+  })
+
   it('keeps the typing placeholder running across focus and blur until input exists', async () => {
     vi.useFakeTimers()
     const app = await mountLanding()
@@ -374,8 +438,9 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       '[data-testid="hero-idea-composer"]',
     ) as HTMLFormElement
     const heroTextarea = heroForm.querySelector('textarea')!
+    // Scoped to the hero composer: the closing CTA runs its own placeholder.
     const typingPlaceholder = () =>
-      app.container.querySelector('[data-testid="composer-typing-placeholder"]')
+      heroForm.querySelector('[data-testid="composer-typing-placeholder"]')
 
     expect(typingPlaceholder()).not.toBeNull()
     expect(heroTextarea.placeholder).toBe('')

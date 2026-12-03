@@ -1,8 +1,10 @@
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
+import { HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
 
 /**
- * Closing CTA band (`bg-background`) with an independent IdeaComposer instance.
+ * Closing CTA band with an independent IdeaComposer instance that carries the
+ * same animated typing placeholder and perimeter light as the hero composer.
  */
 export function ClosingSection() {
   return (
@@ -23,7 +25,12 @@ export function ClosingSection() {
           </p>
 
           <div className="mt-8">
-            <IdeaComposer testId="closing-idea-composer" ariaLabel="Describe another app idea" />
+            <IdeaComposer
+              testId="closing-idea-composer"
+              ariaLabel="Describe another app idea"
+              typingExamples={HERO_TYPING_EXAMPLES}
+              perimeter
+            />
           </div>
         </div>
       </PublicContainer>
