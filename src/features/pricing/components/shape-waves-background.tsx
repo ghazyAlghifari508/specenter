@@ -43,6 +43,17 @@ const WAVE_COLORS = {
 } as const
 
 /**
+ * Central scrim: the section background color, strongest behind the heading and
+ * description and fading to transparent at the edges, so the pattern only
+ * frames the copy. Both stops mirror `--background` in their theme.
+ */
+const WAVE_SCRIM = {
+  light:
+    'radial-gradient(58% 68% at 50% 46%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.7) 52%, rgba(255, 255, 255, 0) 100%)',
+  dark: 'radial-gradient(58% 68% at 50% 46%, rgba(20, 20, 20, 0.94) 0%, rgba(20, 20, 20, 0.7) 52%, rgba(20, 20, 20, 0) 100%)',
+} as const
+
+/**
  * A rendering environment without WebGPU would make the upstream engine report
  * a failure and keep only the background color. The CTA keeps its plain section
  * background in that case instead of mounting the canvas at all.
@@ -84,6 +95,11 @@ function useWebgpuSupport(): boolean {
  * pointer on `window` and only measures its own box, so the CTA keeps every
  * click, selection, and keystroke. The component pauses itself while offscreen,
  * in a hidden tab, or when the visitor prefers reduced motion.
+ *
+ * The pattern itself is softened (1.5px blur, 60% opacity) and a theme-colored
+ * central scrim sits above it, so heading, description, and CTA stay sharp and
+ * readable while the shapes remain visible around the copy. Both layers ignore
+ * pointer events.
  */
 export function PricingShapeWavesBackground() {
   const { resolvedTheme } = useTheme()
@@ -99,9 +115,17 @@ export function PricingShapeWavesBackground() {
       data-testid="pricing-shape-waves"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <WaveBoundary>
-        <ShapeWaves {...WAVE_CONFIG} {...WAVE_COLORS[resolvedTheme]} />
-      </WaveBoundary>
+      <div className="absolute inset-0 opacity-60 blur-[1.5px]">
+        <WaveBoundary>
+          <ShapeWaves {...WAVE_CONFIG} {...WAVE_COLORS[resolvedTheme]} />
+        </WaveBoundary>
+      </div>
+
+      <div
+        data-testid="pricing-shape-waves-scrim"
+        className="absolute inset-0"
+        style={{ backgroundImage: WAVE_SCRIM[resolvedTheme] }}
+      />
     </div>
   )
 }

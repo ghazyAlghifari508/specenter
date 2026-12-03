@@ -1,9 +1,12 @@
-import { ArrowRight, Check } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
-import { EXTRA_USAGE_PACKAGES } from '@/features/billing/domain/billing-catalog'
+import {
+  DEFAULT_EXTRA_USAGE_PACKAGE_ID,
+  EXTRA_USAGE_PACKAGES,
+} from '@/features/billing/domain/billing-catalog'
 import { PlanIcon } from '@/features/pricing/components/plan-icon'
-
-const BENEFITS = ['One-time purchases', 'No automatic top-ups', 'No recurring charges'] as const
+import { cn } from '@/lib/cn'
 
 /** Approved illustration geometry: 36×21 modules, stacked +5/−5 from x5,y21. */
 const CREDIT_MODULE = {
@@ -57,11 +60,23 @@ function CreditPackIcon({ modules }: { modules: number }) {
 }
 
 /**
- * AI credit top-up: one unified horizontal credit flow that explains
- * consumption order, eligibility, and the illustrative pack sizes. The panel is
- * a static example and the packs carry no prices or purchase actions.
+ * Illustrative starting point of the balance preview: the monthly allowance is
+ * already spent, so the preview only shows what the selected pack adds.
+ */
+const MONTHLY_CREDITS_LEFT = 0
+
+/**
+ * AI credit top-up configurator: three selectable pack sizes with an
+ * illustrative balance preview. Selection is local UI state and the preview
+ * never touches an account balance, a price, or a purchase.
  */
 export function ExtraUsageSection() {
+  const [selectedPackageId, setSelectedPackageId] = useState(DEFAULT_EXTRA_USAGE_PACKAGE_ID)
+  const selectedPackage =
+    EXTRA_USAGE_PACKAGES.find((item) => item.id === selectedPackageId) ?? EXTRA_USAGE_PACKAGES[0]!
+  const extraCredits = selectedPackage.quantity
+  const availableCredits = MONTHLY_CREDITS_LEFT + extraCredits
+
   return (
     <section
       aria-labelledby="extra-usage-heading"
@@ -87,86 +102,112 @@ export function ExtraUsageSection() {
           </p>
         </div>
 
-        {/* One static horizontal flow: consumption order plus the pack sizes */}
         <div
-          data-testid="extra-credit-flow"
+          data-testid="extra-credit-configurator"
           className="mx-auto mt-10 max-w-[880px] rounded-[12px] border border-border bg-surface p-5 sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[13px] font-medium text-foreground">How extra credits work</h3>
+            <h3 className="text-[13px] font-medium text-foreground">Extra credit packs</h3>
             <span className="text-[10px] font-medium tracking-[0.06em] text-foreground-muted uppercase">
-              Example
+              Preview
             </span>
           </div>
 
-          <div className="mt-5">
-            <div className="flex items-baseline justify-between gap-4 text-[12px] text-foreground">
-              <p>Monthly credits</p>
-              <p>Extra credits</p>
-            </div>
+          <div
+            role="radiogroup"
+            aria-label="Extra credit pack"
+            className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3"
+          >
+            {EXTRA_USAGE_PACKAGES.map((extraPackage) => {
+              const isSelected = extraPackage.id === selectedPackageId
 
-            <div
-              aria-hidden="true"
-              className="mt-2 flex h-9 overflow-hidden rounded-[6px] border border-border-subtle"
-            >
-              <div className="flex w-[55%] items-center justify-center bg-border-subtle text-[11px] text-foreground-muted">
-                Used up
-              </div>
-              <div className="flex w-[45%] items-center justify-center border-l border-border-subtle bg-accent text-[11px] font-medium text-accent-foreground tabular-nums">
-                100 available
-              </div>
-            </div>
+              return (
+                <label
+                  key={extraPackage.id}
+                  data-testid={`credit-pack-${extraPackage.quantity}`}
+                  className={cn(
+                    'flex cursor-pointer flex-col gap-3 rounded-[10px] border bg-surface px-4 py-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+                    isSelected ? 'border-accent' : 'border-border hover:border-border-strong',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="credit-pack"
+                    value={extraPackage.id}
+                    checked={isSelected}
+                    onChange={() => setSelectedPackageId(extraPackage.id)}
+                    className="sr-only"
+                  />
 
-            <div className="mt-3 flex items-center gap-3 text-[11px] tracking-[0.06em] text-foreground-muted uppercase">
-              <span>Used first</span>
-              <span aria-hidden="true" className="h-px flex-1 bg-border" />
-              <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>Used next</span>
-            </div>
+                  <span className="flex items-start justify-between gap-3">
+                    <CreditPackIcon modules={CREDIT_PACK_MODULES[extraPackage.quantity] ?? 2} />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'flex size-4 shrink-0 items-center justify-center rounded-full border',
+                        isSelected
+                          ? 'border-accent bg-accent text-accent-foreground'
+                          : 'border-border-strong',
+                      )}
+                    >
+                      {isSelected ? <Check className="size-3" strokeWidth={3} /> : null}
+                    </span>
+                  </span>
 
-            <p className="sr-only">
-              Your monthly credit allowance is used first. Extra credits are used next, once your
-              monthly allowance runs out.
-            </p>
+                  <span className="block">
+                    <span className="block font-mono text-[24px] font-medium leading-none text-foreground tabular-nums">
+                      {extraPackage.quantity}
+                    </span>
+                    <span className="mt-1 block text-[12px] leading-[1.4] text-foreground-secondary">
+                      AI credits
+                    </span>
+                  </span>
+                </label>
+              )
+            })}
           </div>
 
           <div className="mt-6 border-t border-border-subtle pt-6">
-            <p className="text-[12px] font-medium tracking-[0.06em] text-foreground-muted uppercase">
-              Extra credit packs
-            </p>
+            <p className="text-[13px] font-medium text-foreground">Example balance after top-up</p>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {EXTRA_USAGE_PACKAGES.map((extraPackage) => (
-                <div
-                  key={extraPackage.id}
-                  className="flex items-center gap-3 sm:flex-col sm:gap-2 sm:text-center"
-                >
-                  <CreditPackIcon modules={CREDIT_PACK_MODULES[extraPackage.quantity] ?? 2} />
-                  <div>
-                    <p className="font-mono text-[18px] font-medium text-foreground tabular-nums">
-                      +{extraPackage.quantity}
-                    </p>
-                    <p className="mt-0.5 text-[12px] leading-[1.45] text-foreground-secondary">
-                      AI credits
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div className="mt-4 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-end gap-x-3 gap-y-2">
+              <p className="text-[12px] leading-tight text-foreground-secondary">Monthly credits</p>
+              <span aria-hidden="true" />
+              <p className="text-[12px] leading-tight text-foreground-secondary">Extra credits</p>
+              <span aria-hidden="true" />
+              <p className="text-[12px] leading-tight text-foreground-secondary">Available</p>
+
+              <p
+                data-testid="credit-preview-monthly"
+                className="text-[24px] font-medium leading-none text-foreground tabular-nums"
+              >
+                {MONTHLY_CREDITS_LEFT}
+              </p>
+              <span aria-hidden="true" className="pb-0.5 text-[16px] text-foreground-muted">
+                +
+              </span>
+              <p
+                data-testid="credit-preview-extra"
+                className="text-[24px] font-medium leading-none text-foreground tabular-nums"
+              >
+                {extraCredits}
+              </p>
+              <span aria-hidden="true" className="pb-0.5 text-[16px] text-foreground-muted">
+                =
+              </span>
+              <p
+                data-testid="credit-preview-available"
+                className="text-[24px] font-medium leading-none text-foreground tabular-nums"
+              >
+                {availableCredits}
+              </p>
             </div>
+
+            <p className="mt-5 text-[13px] leading-[1.5] text-foreground-secondary">
+              Monthly credits are used first. Extra credits are used after they run out.
+            </p>
           </div>
         </div>
-
-        <ul className="mx-auto mt-6 flex max-w-[880px] flex-wrap items-center justify-center gap-x-6 gap-y-2">
-          {BENEFITS.map((benefit) => (
-            <li
-              key={benefit}
-              className="flex items-center gap-2 text-[13px] leading-[1.5] text-foreground"
-            >
-              <Check className="size-3.5 shrink-0 text-foreground-secondary" aria-hidden="true" />
-              <span>{benefit}</span>
-            </li>
-          ))}
-        </ul>
       </PublicContainer>
     </section>
   )

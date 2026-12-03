@@ -288,16 +288,6 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
 
     const text = app.container.textContent ?? ''
     expect(text).not.toContain('What counts toward your AI usage?')
-    expect(text).toContain('One-time purchases')
-    expect(text).toContain('No automatic top-ups')
-    expect(text).toContain('No recurring charges')
-    expect(text).toContain('Available on Pro and Max.')
-    expect(text).toContain('Used first')
-    expect(text).toContain('Used next')
-    expect(text).toContain('100 available')
-    expect(text).toContain('+50')
-    expect(text).toContain('+250')
-    expect(text).not.toContain('Package pricing is not published yet.')
     expect(text).toContain('See what you get as you upgrade.')
     expect(text).toContain('All plans include core planning tools and Markdown export.')
     expect(text).not.toContain('Plan prices are final.')
@@ -428,6 +418,67 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(draft?.planId).toBe('free')
     expect(draft?.billingPeriod).toBe('monthly')
     expect(draft?.source).toBe('pricing-closing')
+  })
+
+  it('configures the extra credit packs with an illustrative balance preview', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const text = app.container.textContent ?? ''
+    expect(text).toContain('More credits. Same plan.')
+    expect(text).toContain('Add extra AI credits without changing your subscription.')
+    expect(text).toContain('Available on Pro and Max.')
+    expect(text).toContain('Extra credit packs')
+    expect(text).toContain('Example balance after top-up')
+    expect(text).toContain(
+      'Monthly credits are used first. Extra credits are used after they run out.',
+    )
+    expect(text).not.toContain('Package pricing is not published yet.')
+    // The former policy footer, progress bar, and consumption-order arrow are gone.
+    expect(text).not.toContain('One-time purchases')
+    expect(text).not.toContain('No automatic top-ups')
+    expect(text).not.toContain('No recurring charges')
+    expect(text).not.toContain('Used first')
+    expect(text).not.toContain('Used next')
+    expect(text).not.toContain('100 available')
+
+    const configurator = app.container.querySelector('[data-testid="extra-credit-configurator"]')!
+    const packInputs = configurator.querySelectorAll<HTMLInputElement>('input[name="credit-pack"]')
+    expect(packInputs.length).toBe(3)
+    expect(Array.from(packInputs).map((input) => input.value)).toEqual([
+      'extra-usage-50',
+      'extra-usage-100',
+      'extra-usage-250',
+    ])
+
+    const preview = (part: string) =>
+      configurator.querySelector(`[data-testid="credit-preview-${part}"]`)?.textContent
+    const packInput = (quantity: number) =>
+      configurator.querySelector<HTMLInputElement>(`[data-testid="credit-pack-${quantity}"] input`)!
+
+    // 100 credits is the default selection: 0 + 100 = 100.
+    expect(packInput(100).checked).toBe(true)
+    expect(preview('monthly')).toBe('0')
+    expect(preview('extra')).toBe('100')
+    expect(preview('available')).toBe('100')
+
+    await act(async () => {
+      packInput(250).click()
+    })
+    expect(packInput(250).checked).toBe(true)
+    expect(packInput(100).checked).toBe(false)
+    expect(preview('extra')).toBe('250')
+    expect(preview('available')).toBe('250')
+
+    await act(async () => {
+      packInput(50).click()
+    })
+    expect(preview('extra')).toBe('50')
+    expect(preview('available')).toBe('50')
+
+    // Illustrative only: no purchase, no handoff, no navigation.
+    expect(app.router.state.location.pathname).toBe('/pricing')
+    expect(readSelectedPlanDraft()).toBeNull()
   })
 
   it('defaults the plan finder to Starter and updates the suggestion on scenario selection without navigating', async () => {
