@@ -1,6 +1,7 @@
 import { Component, useSyncExternalStore, type ReactNode } from 'react'
 import ShapeWaves, { type ShapeWavesProps } from '@/components/ui/shape-waves'
 import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/cn'
 
 /**
  * The approved React Bits Shape Waves configuration for the pricing closing CTA.
@@ -44,14 +45,23 @@ const WAVE_COLORS = {
 } as const
 
 /**
- * Central scrim: the section background color, strongest behind the heading and
- * description and fading to transparent at the edges, so the pattern only
- * frames the copy. Both stops mirror `--background` in their theme.
+ * Per-theme treatment of the waves layer. Light mode carries the brand blue at
+ * 70% with a minimal 1px blur under a light scrim: as present as the landing
+ * CTA's field, without glaring or drowning the copy. Dark mode keeps the 1.5px
+ * blur, 60% strength, and the stronger theme-colored scrim that turn the neutral
+ * glyphs into a quiet texture.
  */
-const WAVE_SCRIM = {
-  light:
-    'radial-gradient(58% 68% at 50% 46%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.58) 52%, rgba(255, 255, 255, 0) 100%)',
-  dark: 'radial-gradient(58% 68% at 50% 46%, rgba(20, 20, 20, 0.94) 0%, rgba(20, 20, 20, 0.7) 52%, rgba(20, 20, 20, 0) 100%)',
+const WAVE_LAYER = {
+  light: {
+    className: 'opacity-70 blur-[1px]',
+    scrim:
+      'radial-gradient(58% 68% at 50% 46%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.32) 55%, rgba(255, 255, 255, 0) 100%)',
+  },
+  dark: {
+    className: 'opacity-60 blur-[1.5px]',
+    scrim:
+      'radial-gradient(58% 68% at 50% 46%, rgba(20, 20, 20, 0.94) 0%, rgba(20, 20, 20, 0.7) 52%, rgba(20, 20, 20, 0) 100%)',
+  },
 } as const
 
 /**
@@ -97,10 +107,9 @@ function useWebgpuSupport(): boolean {
  * click, selection, and keystroke. The component pauses itself while offscreen,
  * in a hidden tab, or when the visitor prefers reduced motion.
  *
- * The pattern itself is softened (1.5px blur, 60% opacity) and a theme-colored
- * central scrim sits above it, so heading, description, and CTA stay sharp and
- * readable while the shapes remain visible around the copy. Both layers ignore
- * pointer events.
+ * Light mode shows the field at the landing CTA's strength; dark mode softens it
+ * (1.5px blur, 60% opacity) and lays the theme-colored central scrim above it.
+ * Every layer ignores pointer events, so the CTA stays untouched.
  */
 export function PricingShapeWavesBackground() {
   const { resolvedTheme } = useTheme()
@@ -110,23 +119,27 @@ export function PricingShapeWavesBackground() {
     return null
   }
 
+  const layer = WAVE_LAYER[resolvedTheme]
+
   return (
     <div
       aria-hidden="true"
       data-testid="pricing-shape-waves"
       className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <div className="absolute inset-0 opacity-60 blur-[1.5px]">
+      <div className={cn('absolute inset-0', layer.className)}>
         <WaveBoundary>
           <ShapeWaves {...WAVE_CONFIG} {...WAVE_COLORS[resolvedTheme]} />
         </WaveBoundary>
       </div>
 
-      <div
-        data-testid="pricing-shape-waves-scrim"
-        className="absolute inset-0"
-        style={{ backgroundImage: WAVE_SCRIM[resolvedTheme] }}
-      />
+      {layer.scrim ? (
+        <div
+          data-testid="pricing-shape-waves-scrim"
+          className="absolute inset-0"
+          style={{ backgroundImage: layer.scrim }}
+        />
+      ) : null}
     </div>
   )
 }
