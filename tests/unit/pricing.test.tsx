@@ -233,6 +233,10 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).not.toContain('$19')
     expect(text).not.toContain('$—')
     expect(text).not.toContain('— active projects')
+    expect(text).toContain('Monthly AI usage')
+    expect(text).toContain('Resets monthly — extra usage eligible')
+    expect(text).not.toContain('not set yet')
+    expect(text).toContain('Compare all features')
     expect(text).toContain('Starter')
   })
 
@@ -434,9 +438,7 @@ describe('R14 approved pricing data and billing cycles', () => {
       const copy = [
         entry.name,
         entry.description,
-        entry.usageSummary,
         entry.usageNote,
-        entry.yearlyUsageNote,
         entry.sectionHeading,
         ...entry.features,
         ...entry.landingPreviewFeatures,
@@ -445,18 +447,37 @@ describe('R14 approved pricing data and billing cycles', () => {
       expect(copy).not.toContain('$—')
       expect(copy).not.toContain('— active projects')
       expect(copy).not.toContain('Up to —')
-      expect(entry.usageSummary.startsWith('—')).toBe(false)
       expect(entry.features.some((feature) => feature.startsWith('—'))).toBe(false)
       expect(entry.landingPreviewFeatures.some((feature) => feature.startsWith('—'))).toBe(false)
     }
   })
 
-  it('keeps paid allowances monthly and never claims twelve months up front', () => {
+  it('publishes the refined benefit hierarchy without invented numbers', () => {
+    expect(PLAN_CATALOG.free.features).toEqual([
+      '1 active project',
+      'Core planning artifacts',
+      'Markdown export',
+    ])
+    expect(PLAN_CATALOG.starter.features).toEqual([
+      'Everything in Free',
+      'AI-assisted revisions',
+      'Review changes before applying',
+    ])
+    expect(PLAN_CATALOG.pro.features).toEqual([
+      'Everything in Starter',
+      'Version history',
+      'Project library',
+      'Extra usage purchases',
+    ])
+    expect(PLAN_CATALOG.max.features).toEqual(['Everything in Pro', 'Higher monthly AI usage'])
+
     for (const planId of PLAN_ORDER) {
       const entry = PLAN_CATALOG[planId]
-      expect(entry.usageSummary).toBe('Monthly AI usage')
-      expect(entry.yearlyUsageNote.toLowerCase()).toContain('month')
       expect(entry.extraUsageEligible).toBe(planId === 'pro' || planId === 'max')
+      expect(entry.usageNote.length).toBeGreaterThan(0)
+      expect(entry.usageNote.startsWith('—')).toBe(false)
+      // No invented credit quantities or AI-usage amounts in plan benefit copy.
+      expect(entry.features.join(' ')).not.toMatch(/\d+\s*(AI usage|credits|tokens)/i)
     }
   })
 })

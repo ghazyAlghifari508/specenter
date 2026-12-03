@@ -55,8 +55,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
               Plans &amp; pricing
             </h1>
             <p className="mt-3 max-w-[560px] text-[15px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-              Start on Free. Move to a paid plan when your planning needs more monthly AI usage or a
-              bigger project library.
+              Start free. Upgrade as your projects grow.
             </p>
           </div>
 
@@ -88,7 +87,6 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
             const tier = PLAN_CATALOG[planId]
             const isHighlighted = tier.highlighted
             const priceView = getPlanPriceView(tier.id, billingPeriod)
-            const usageSubline = billingPeriod === 'yearly' ? tier.yearlyUsageNote : tier.usageNote
 
             return (
               <article
@@ -104,15 +102,8 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                 )}
               >
                 {/* Plan top header strip */}
-                <div
-                  className={cn(
-                    'flex min-h-[106px] flex-col justify-between border-b border-border px-5 py-5 sm:px-6',
-                    isHighlighted
-                      ? 'bg-[#DFF5FD] text-[#062B36] dark:bg-[#0D2C36] dark:text-[#F0F0ED]'
-                      : 'bg-surface-secondary text-foreground dark:bg-[#262626]',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
+                <div className="flex min-h-[106px] flex-col justify-between border-b border-border bg-surface-secondary px-5 py-5 text-foreground dark:bg-[#262626] sm:px-6">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <h2 className="text-[18px] font-medium leading-[1.35]">{tier.name}</h2>
                       {tier.badge ? (
@@ -125,14 +116,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                     <PlanIcon planId={tier.id} />
                   </div>
 
-                  <p
-                    className={cn(
-                      'mt-2 text-[13px] leading-[1.45]',
-                      isHighlighted
-                        ? 'text-[#062B36] dark:text-[#67D8F7]'
-                        : 'text-foreground-secondary',
-                    )}
-                  >
+                  <p className="mt-2 text-[13px] leading-[1.45] text-foreground-secondary">
                     {tier.description}
                   </p>
                 </div>
@@ -169,25 +153,13 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                     {tier.ctaLabel}
                   </Link>
 
-                  {/* Monthly AI usage allocation panel */}
-                  <div
-                    className={cn(
-                      'min-h-[84px] rounded-[8px] border p-3.5',
-                      isHighlighted
-                        ? 'border-accent bg-surface'
-                        : 'border-border-subtle bg-surface-subtle dark:bg-[#202020]',
-                    )}
-                  >
-                    <p
-                      className={cn(
-                        'text-[14px] font-medium leading-[1.4]',
-                        isHighlighted ? 'text-accent-text dark:text-[#67D8F7]' : 'text-foreground',
-                      )}
-                    >
-                      {tier.usageSummary}
+                  {/* Monthly AI usage */}
+                  <div className="rounded-[8px] border border-border-subtle bg-surface-subtle p-3.5 dark:bg-[#202020]">
+                    <p className="text-[14px] font-medium leading-[1.4] text-foreground">
+                      Monthly AI usage
                     </p>
                     <p className="mt-0.5 text-[12px] leading-[1.4] text-foreground-secondary">
-                      {usageSubline}
+                      {tier.usageNote}
                     </p>
                   </div>
 
@@ -219,16 +191,13 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
           })}
         </div>
 
-        {/* Disclaimer + Compare plans anchor link */}
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[13px] leading-[1.5] text-foreground-secondary">
-            Plan prices are final. Monthly AI usage allowances and project limits are not set yet.
-          </p>
+        {/* Compare plans anchor link */}
+        <div className="mt-5 flex justify-end">
           <a
             href="#compare-plans"
             className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
-            <span>Compare plans</span>
+            <span>Compare all features</span>
             <ArrowDown className="size-3.5 text-foreground-secondary" aria-hidden="true" />
           </a>
         </div>

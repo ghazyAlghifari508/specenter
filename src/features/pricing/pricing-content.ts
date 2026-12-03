@@ -25,9 +25,7 @@ export interface PlanCatalogEntry {
   description: string
   pricing: PlanPricing
   ctaLabel: string
-  usageSummary: string
   usageNote: string
-  yearlyUsageNote: string
   extraUsageEligible: boolean
   sectionHeading: string
   features: readonly string[]
@@ -46,23 +44,13 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     name: 'Free',
     badge: null,
     highlighted: false,
-    description: 'For exploring project planning.',
+    description: 'Explore your first project.',
     pricing: { monthly: 0, annual: 0, effectiveMonthly: 0 },
     ctaLabel: 'Get started',
-    usageSummary: 'Monthly AI usage',
     usageNote: 'Resets monthly — no rollover',
-    yearlyUsageNote: 'Resets monthly — no rollover',
     extraUsageEligible: false,
-    sectionHeading: 'Planning tools',
-    features: [
-      'Guided project discovery',
-      'Tech stack selection',
-      'Feature Canvas',
-      'Product requirements',
-      'Acceptance criteria',
-      'Task Canvas',
-      'Markdown export',
-    ],
+    sectionHeading: 'Essential planning',
+    features: ['1 active project', 'Core planning artifacts', 'Markdown export'],
     landingPreviewFeatures: [
       '1 active project',
       'Feature Canvas, PRD, AC, and tasks',
@@ -77,12 +65,10 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     description: 'For personal and side projects.',
     pricing: { monthly: 1, annual: 10, effectiveMonthly: 0.83 },
     ctaLabel: 'Get Starter',
-    usageSummary: 'Monthly AI usage',
     usageNote: 'Resets monthly — no rollover',
-    yearlyUsageNote: 'Resets monthly — unused allowance does not roll over',
     extraUsageEligible: false,
-    sectionHeading: 'Everything in Free, plus',
-    features: ['AI-assisted revisions', 'Diff preview before changes apply'],
+    sectionHeading: 'Personal projects',
+    features: ['Everything in Free', 'AI-assisted revisions', 'Review changes before applying'],
     landingPreviewFeatures: [
       'Everything in Free',
       'AI-assisted revisions and diffs',
@@ -97,12 +83,15 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     description: 'For developers building regularly.',
     pricing: { monthly: 5, annual: 50, effectiveMonthly: 4.17 },
     ctaLabel: 'Get Pro',
-    usageSummary: 'Monthly AI usage',
     usageNote: 'Resets monthly — extra usage eligible',
-    yearlyUsageNote: 'Monthly allowance, resets each month',
     extraUsageEligible: true,
-    sectionHeading: 'Everything in Starter, plus',
-    features: ['Version history', 'Project library'],
+    sectionHeading: 'Regular planning',
+    features: [
+      'Everything in Starter',
+      'Version history',
+      'Project library',
+      'Extra usage purchases',
+    ],
     landingPreviewFeatures: ['Everything in Starter', 'Version history', 'Project library'],
   },
   max: {
@@ -113,12 +102,10 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     description: 'For high-volume project planning.',
     pricing: { monthly: 10, annual: 100, effectiveMonthly: 8.33 },
     ctaLabel: 'Get Max',
-    usageSummary: 'Monthly AI usage',
     usageNote: 'Higher monthly allowance — resets monthly',
-    yearlyUsageNote: 'Higher monthly allowance, resets each month',
     extraUsageEligible: true,
-    sectionHeading: 'Everything in Pro, plus',
-    features: ['Higher monthly AI usage', 'Optional extra usage purchases'],
+    sectionHeading: 'High-volume planning',
+    features: ['Everything in Pro', 'Higher monthly AI usage'],
     landingPreviewFeatures: [
       'Everything in Pro',
       'Higher monthly AI usage',
