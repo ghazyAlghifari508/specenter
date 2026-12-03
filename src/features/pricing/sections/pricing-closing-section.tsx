@@ -19,7 +19,7 @@ export function PricingClosingSection({ billingPeriod }: PricingClosingSectionPr
   return (
     <section
       aria-labelledby="pricing-closing-heading"
-      className="relative isolate overflow-hidden border-t border-border-subtle bg-background"
+      className="relative isolate overflow-hidden border-t border-border-subtle"
     >
       <PricingShapeWavesBackground />
 

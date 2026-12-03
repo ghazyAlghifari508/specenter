@@ -30,7 +30,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
 
   if (!article) {
     return (
-      <section aria-labelledby="help-not-found-heading" className="bg-background py-16 md:py-24">
+      <section aria-labelledby="help-not-found-heading" className="py-16 md:py-24">
         <PublicContainer>
           <div className="mx-auto max-w-[540px] rounded-[12px] border border-border bg-surface p-8 text-center">
             <h1
@@ -65,7 +65,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
   const nextArticle = getNextArticle(article.id)
 
   return (
-    <div className="bg-background pt-8 pb-12 md:pt-10 md:pb-14">
+    <div className="pt-8 pb-12 md:pt-10 md:pb-14">
       <PublicContainer>
         <div className="flex flex-col md:flex-row md:items-start md:gap-8 lg:grid lg:grid-cols-[224px_minmax(0,1fr)_184px] lg:gap-10">
           {/* Left Sticky Sidebar (Desktop 236px / Tablet 200px) */}

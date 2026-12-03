@@ -45,7 +45,7 @@ export function ContactPage({ initialTopic = '', submitService }: ContactPagePro
   }
 
   return (
-    <div className="bg-background pt-10 pb-14 sm:pt-12 md:pt-14 md:pb-16 lg:pt-16 lg:pb-20">
+    <div className="pt-10 pb-14 sm:pt-12 md:pt-14 md:pb-16 lg:pt-16 lg:pb-20">
       <PublicContainer>
         <div className="w-full">
           <header className="border-b border-border pb-7">

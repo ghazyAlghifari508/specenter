@@ -5,16 +5,14 @@ import { PublicContainer } from './public-container'
 import { FOOTER_BRAND_COPY, FOOTER_COLUMNS, FOOTER_COPYRIGHT } from './public-navigation'
 
 /**
- * Intentionally dark public footer matching FigCraft `Footer` across
- * `10 · Legal`, `04 · Help Center`, `06 · Changelog`, `07 · Contact`, and `11 · 404 Page`.
- * Keeps `#161616` surface in both Light and Dark themes while adapting the Brand Mark
- * background (`#FFFFFF` Light vs `#1C1C1C` Dark) and icon tones per FigCraft Dark artboards.
+ * Shared public footer. Semantic theme tokens keep its surface and controls aligned
+ * with the public page in Light, Dark, and System themes.
  * Social icons and language indicator remain non-navigational until official external URLs
  * and localization options are established.
  */
 export function PublicFooter() {
   return (
-    <footer className="mt-auto w-full bg-[#161616] text-white">
+    <footer className="mt-auto w-full bg-background text-foreground">
       <PublicContainer className="pt-12 md:pt-16 lg:pt-20">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between md:gap-10 md:pb-12 lg:gap-16 lg:pb-16">
           {/* Brand Column */}
@@ -24,16 +22,31 @@ export function PublicFooter() {
               className="inline-flex w-fit items-center gap-2 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:gap-2.5"
             >
               <span className="inline-flex md:hidden">
-                <SpecenterLogo kind="lockup" size={96} tone="dark" />
+                <SpecenterLogo
+                  kind="lockup"
+                  size={96}
+                  tone="inherit"
+                  style={{ color: 'var(--foreground)' }}
+                />
               </span>
               <span className="hidden md:inline-flex lg:hidden">
-                <SpecenterLogo kind="lockup" size={108} tone="dark" />
+                <SpecenterLogo
+                  kind="lockup"
+                  size={108}
+                  tone="inherit"
+                  style={{ color: 'var(--foreground)' }}
+                />
               </span>
               <span className="hidden lg:inline-flex">
-                <SpecenterLogo kind="lockup" size={118} tone="dark" />
+                <SpecenterLogo
+                  kind="lockup"
+                  size={118}
+                  tone="inherit"
+                  style={{ color: 'var(--foreground)' }}
+                />
               </span>
             </Link>
-            <p className="text-[13px] leading-[21px] text-[#B9B9B9] lg:text-[14px] lg:leading-[22px]">
+            <p className="text-[13px] leading-[21px] text-foreground-secondary lg:text-[14px] lg:leading-[22px]">
               {FOOTER_BRAND_COPY}
             </p>
           </div>
@@ -42,7 +55,7 @@ export function PublicFooter() {
           <div className="grid grid-cols-2 gap-6 pb-6 md:flex md:flex-1 md:justify-between md:gap-8 md:pb-0">
             {FOOTER_COLUMNS.map((column) => (
               <div key={column.id} className="flex flex-col gap-2 lg:gap-3">
-                <h2 className="text-[12px] font-medium leading-[18px] text-white lg:text-[13px] lg:leading-[20px]">
+                <h2 className="text-[12px] font-medium leading-[18px] text-foreground lg:text-[13px] lg:leading-[20px]">
                   {column.title}
                 </h2>
                 <ul className="flex flex-col gap-2 lg:gap-2.5">
@@ -53,7 +66,7 @@ export function PublicFooter() {
                         params={item.params}
                         search={item.search}
                         hash={item.hash}
-                        className="inline-block rounded-[4px] text-[13px] leading-[20px] text-[#B9B9B9] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:text-[14px] lg:leading-[21px]"
+                        className="inline-block rounded-[4px] text-[13px] leading-[20px] text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:text-[14px] lg:leading-[21px]"
                       >
                         {item.label}
                       </Link>
@@ -66,14 +79,14 @@ export function PublicFooter() {
         </div>
 
         {/* Bottom Row */}
-        <div className="flex flex-col items-start gap-3 border-t border-white/20 py-5 md:flex-row md:items-center md:justify-between lg:py-6">
-          <p className="order-2 text-[12px] leading-[18px] text-[#B9B9B9] md:order-1 md:text-[13px] md:leading-[20px]">
+        <div className="flex flex-col items-start gap-3 border-t border-border py-5 md:flex-row md:items-center md:justify-between lg:py-6">
+          <p className="order-2 text-[12px] leading-[18px] text-foreground-secondary md:order-1 md:text-[13px] md:leading-[20px]">
             {FOOTER_COPYRIGHT}
           </p>
 
           <div className="order-1 flex items-center gap-4 md:order-2 lg:gap-5">
             <div
-              className="flex items-center gap-3 text-[#B9B9B9] dark:text-[#8E8E8A]"
+              className="flex items-center gap-3 text-foreground-secondary"
               aria-label="Social channels"
             >
               <span
@@ -137,9 +150,9 @@ export function PublicFooter() {
 
             <div
               aria-label="Language: English"
-              className="hidden h-[34px] items-center gap-2 rounded-[6px] border border-white/20 px-2.5 py-1.5 text-[13px] leading-[20px] text-[#B9B9B9] md:inline-flex"
+              className="hidden h-[34px] items-center gap-2 rounded-[6px] border border-border px-2.5 py-1.5 text-[13px] leading-[20px] text-foreground-secondary md:inline-flex"
             >
-              <Globe className="size-3.5 text-[#B9B9B9] dark:text-[#8E8E8A]" aria-hidden="true" />
+              <Globe className="size-3.5 text-foreground-secondary" aria-hidden="true" />
               <span>English</span>
             </div>
           </div>

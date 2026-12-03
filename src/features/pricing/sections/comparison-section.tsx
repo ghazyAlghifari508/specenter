@@ -52,7 +52,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
     <section
       id="compare-plans"
       aria-labelledby="compare-plans-heading"
-      className="scroll-mt-20 border-t border-border-subtle bg-background py-14 md:py-16 lg:py-20"
+      className="scroll-mt-20 border-t border-border-subtle py-14 md:py-16 lg:py-20"
     >
       <PublicContainer>
         <div className="max-w-[600px]">

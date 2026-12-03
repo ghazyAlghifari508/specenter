@@ -26,10 +26,7 @@ export function PricingPreviewSection() {
   const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>('monthly')
 
   return (
-    <section
-      aria-labelledby="landing-pricing-heading"
-      className="bg-background py-16 md:py-20 lg:py-24"
-    >
+    <section aria-labelledby="landing-pricing-heading" className="py-16 md:py-20 lg:py-24">
       <PublicContainer>
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="max-w-[600px]">

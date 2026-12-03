@@ -131,16 +131,13 @@ export function PublicNavbar() {
                         active ? 'bg-surface-subtle' : 'hover:bg-surface-subtle',
                       )}
                     >
-                      <span
+                      <Icon
                         className={cn(
-                          'flex size-8 shrink-0 items-center justify-center rounded-[7px] border border-border',
-                          active
-                            ? 'bg-surface text-accent-text'
-                            : 'bg-surface-subtle text-foreground-secondary',
+                          'mt-0.5 size-[15px] shrink-0',
+                          active ? 'text-accent-text' : 'text-foreground-secondary',
                         )}
-                      >
-                        <Icon className="size-[15px]" aria-hidden="true" />
-                      </span>
+                        aria-hidden="true"
+                      />
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span
                           className={cn(

@@ -82,7 +82,7 @@ export function ExtraUsageSection() {
   return (
     <section
       aria-labelledby="extra-usage-heading"
-      className="border-t border-border-subtle bg-surface-subtle py-14 md:py-16 lg:py-20"
+      className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
     >
       <PublicContainer>
         <div className="mx-auto max-w-[560px] text-center">
@@ -106,7 +106,7 @@ export function ExtraUsageSection() {
 
         <div
           data-testid="extra-credit-configurator"
-          className="mx-auto mt-10 max-w-[880px] rounded-[12px] border border-border bg-surface p-5 sm:p-6"
+          className="mt-10 rounded-[12px] border border-border bg-surface p-5 sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-[13px] font-medium text-foreground">Extra credit packs</h3>

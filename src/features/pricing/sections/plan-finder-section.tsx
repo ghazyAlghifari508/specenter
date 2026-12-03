@@ -37,7 +37,7 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
   return (
     <section
       aria-labelledby="plan-finder-heading"
-      className="border-t border-border-subtle bg-surface-subtle py-14 md:py-16 lg:py-20"
+      className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
     >
       <PublicContainer>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8">

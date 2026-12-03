@@ -12,7 +12,7 @@ export function ClosingSection() {
   return (
     <section
       aria-labelledby="closing-cta-heading"
-      className="relative isolate overflow-hidden border-t border-border-subtle bg-background py-16 md:py-20 lg:py-24"
+      className="relative isolate overflow-hidden border-t border-border-subtle py-16 md:py-20 lg:py-24"
     >
       <ClosingWaveBackground />
       <PublicContainer className="relative z-10">

@@ -108,7 +108,7 @@ export function TechnologySection() {
       ref={sectionRef}
       id={LANDING_ANCHOR_IDS.techStack}
       aria-labelledby="tech-stack-heading"
-      className="scroll-mt-20 bg-background py-16 md:py-20 lg:py-24"
+      className="scroll-mt-20 py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
         <div className="relative mx-auto flex min-h-[560px] w-full max-w-[1160px] items-center justify-center md:min-h-[600px]">

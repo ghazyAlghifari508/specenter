@@ -80,7 +80,7 @@ export function ArtifactsSection() {
   return (
     <section
       aria-labelledby="artifacts-section-heading"
-      className="border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
+      className="border-t border-border-subtle py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
         <div className="mx-auto max-w-[640px] text-center">

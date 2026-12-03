@@ -35,7 +35,7 @@ function LegalDocumentView({ document }: LegalDocumentLayoutProps) {
   const { activeSectionId, selectSection } = useActiveLegalSection(tocItems)
 
   return (
-    <div className="bg-background py-8 md:py-11 lg:pt-14 lg:pb-22">
+    <div className="py-8 md:py-11 lg:pt-14 lg:pb-22">
       <PublicContainer innerClassName="max-w-[1200px]">
         {/* LG02 — Legal Document Header */}
         <header className="border-b border-border pb-5 md:pb-6">

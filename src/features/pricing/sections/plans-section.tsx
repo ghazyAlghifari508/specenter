@@ -42,7 +42,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
   return (
     <section
       aria-labelledby="pricing-page-heading"
-      className="bg-background pt-10 pb-12 sm:pt-12 md:pt-14 md:pb-16 lg:pt-16"
+      className="pt-10 pb-12 sm:pt-12 md:pt-14 md:pb-16 lg:pt-16"
     >
       <PublicContainer>
         {/* Intro + billing selector */}

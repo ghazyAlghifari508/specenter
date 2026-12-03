@@ -103,10 +103,7 @@ export function ProductDemoSection() {
   const progressPercent = duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0
 
   return (
-    <section
-      aria-labelledby="product-demo-heading"
-      className="bg-background pb-14 md:pb-16 lg:pb-24"
-    >
+    <section aria-labelledby="product-demo-heading" className="pb-14 md:pb-16 lg:pb-24">
       <PublicContainer>
         <h2 id="product-demo-heading" className="sr-only">
           Specenter workspace walkthrough

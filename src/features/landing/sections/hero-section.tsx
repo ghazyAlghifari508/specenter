@@ -31,7 +31,7 @@ export function HeroSection() {
   return (
     <section
       aria-labelledby="landing-hero-heading"
-      className="relative isolate overflow-hidden bg-background pt-14 pb-10 sm:pt-16 sm:pb-12 md:pt-20 md:pb-14 lg:pt-[88px] lg:pb-14"
+      className="relative isolate overflow-hidden pt-14 pb-10 sm:pt-16 sm:pb-12 md:pt-20 md:pb-14 lg:pt-[88px] lg:pb-14"
     >
       <Dither
         pattern="horizon"
