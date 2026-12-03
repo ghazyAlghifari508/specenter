@@ -26,7 +26,13 @@ export interface PlanCatalogEntry {
   pricing: PlanPricing
   ctaLabel: string
   usageNote: string
+  /** Maximum projects stored simultaneously; `null` means unlimited. */
+  projectLimit: number | null
   extraUsageEligible: boolean
+  aiRevisionsIncluded: boolean
+  previewChangesIncluded: boolean
+  versionHistoryIncluded: boolean
+  aiAgentIncluded: boolean
   sectionHeading: string
   features: readonly string[]
   landingPreviewFeatures: readonly string[]
@@ -48,9 +54,14 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     pricing: { monthly: 0, annual: 0, effectiveMonthly: 0 },
     ctaLabel: 'Get started',
     usageNote: 'Resets monthly — no rollover',
+    projectLimit: 1,
     extraUsageEligible: false,
+    aiRevisionsIncluded: false,
+    previewChangesIncluded: false,
+    versionHistoryIncluded: false,
+    aiAgentIncluded: false,
     sectionHeading: 'Essential planning',
-    features: ['1 active project', 'Core planning artifacts', 'Markdown export'],
+    features: ['1 project', 'Core planning artifacts', 'Manual editing', 'Markdown export'],
     landingPreviewFeatures: [
       '1 active project',
       'Feature Canvas, PRD, AC, and tasks',
@@ -66,9 +77,19 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     pricing: { monthly: 1, annual: 10, effectiveMonthly: 0.83 },
     ctaLabel: 'Get Starter',
     usageNote: 'Resets monthly — no rollover',
+    projectLimit: 3,
     extraUsageEligible: false,
+    aiRevisionsIncluded: true,
+    previewChangesIncluded: true,
+    versionHistoryIncluded: false,
+    aiAgentIncluded: false,
     sectionHeading: 'Personal projects',
-    features: ['Everything in Free', 'AI-assisted revisions', 'Review changes before applying'],
+    features: [
+      'Everything in Free',
+      'Up to 3 projects',
+      'AI-assisted revisions',
+      'Preview changes before applying',
+    ],
     landingPreviewFeatures: [
       'Everything in Free',
       'AI-assisted revisions and diffs',
@@ -84,13 +105,19 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     pricing: { monthly: 5, annual: 50, effectiveMonthly: 4.17 },
     ctaLabel: 'Get Pro',
     usageNote: 'Resets monthly — extra usage eligible',
+    projectLimit: null,
     extraUsageEligible: true,
+    aiRevisionsIncluded: true,
+    previewChangesIncluded: true,
+    versionHistoryIncluded: true,
+    aiAgentIncluded: true,
     sectionHeading: 'Regular planning',
     features: [
       'Everything in Starter',
+      'Unlimited projects',
+      'Implement with AI Agent',
       'Version history',
-      'Project library',
-      'Extra usage purchases',
+      'Extra AI usage purchases',
     ],
     landingPreviewFeatures: ['Everything in Starter', 'Version history', 'Project library'],
   },
@@ -103,15 +130,32 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     pricing: { monthly: 10, annual: 100, effectiveMonthly: 8.33 },
     ctaLabel: 'Get Max',
     usageNote: 'Higher monthly allowance — resets monthly',
+    projectLimit: null,
     extraUsageEligible: true,
+    aiRevisionsIncluded: true,
+    previewChangesIncluded: true,
+    versionHistoryIncluded: true,
+    aiAgentIncluded: true,
     sectionHeading: 'High-volume planning',
-    features: ['Everything in Pro', 'Higher monthly AI usage'],
+    features: [
+      'Everything in Pro',
+      'Unlimited projects',
+      'Implement with AI Agent',
+      'Higher monthly AI allowance',
+      'Extra AI usage purchases',
+    ],
     landingPreviewFeatures: [
       'Everything in Pro',
       'Higher monthly AI usage',
       'Optional extra usage purchases',
     ],
   },
+}
+
+/** Display label for the approved simultaneous project limit. */
+export function getProjectLimitLabel(planId: PlanId): string {
+  const limit = PLAN_CATALOG[planId].projectLimit
+  return limit === null ? 'Unlimited' : String(limit)
 }
 
 /** Default plan-finder scenario (Starter / Building a side project). */
@@ -133,26 +177,26 @@ export const PLAN_FINDER_SCENARIOS: Record<PlanId, PlanFinderScenario> = {
     planId: 'free',
     title: 'Exploring an idea',
     description: "I'm planning my first software project.",
-    recommendation: 'Explore the planning workflow before committing to a subscription.',
+    recommendation: 'Explore the complete planning workflow with one project.',
   },
   starter: {
     planId: 'starter',
     title: 'Building a side project',
     description: 'I work on personal projects occasionally.',
-    recommendation:
-      'An affordable starting point for personal projects and occasional AI-assisted planning.',
+    recommendation: 'Plan up to three personal or side projects.',
   },
   pro: {
     planId: 'pro',
     title: 'Building regularly',
     description: 'I plan and develop software on a regular basis.',
-    recommendation: 'A good fit for developers who regularly generate and revise project plans.',
+    recommendation:
+      'Plan unlimited projects and hand them off directly to your preferred AI coding agent.',
   },
   max: {
     planId: 'max',
     title: 'Planning at scale',
     description: 'I frequently work on multiple or complex projects.',
-    recommendation: 'Designed for developers with higher-volume planning needs.',
+    recommendation: 'For high-volume planning with unlimited projects and AI Agent implementation.',
   },
 }
 
@@ -269,13 +313,14 @@ export const AI_USAGE_POLICY_REFERENCE = {
 
 export type ComparisonCell =
   | { kind: 'included'; label: string }
+  | { kind: 'excluded'; label: string }
   | { kind: 'text'; text: string }
-  | { kind: 'undecided'; text: string }
 
 export interface ComparisonRow {
   id: string
   label: string
-  values: Record<PlanId, ComparisonCell>
+  /** Resolves the cell for a plan from the shared plan catalog where applicable. */
+  cell: (planId: PlanId) => ComparisonCell
 }
 
 export interface ComparisonCategory {
@@ -285,41 +330,49 @@ export interface ComparisonCategory {
   rows: readonly ComparisonRow[]
 }
 
+const INCLUDED_CELL: ComparisonCell = { kind: 'included', label: 'Available' }
+const EXCLUDED_CELL: ComparisonCell = { kind: 'excluded', label: 'Not available' }
+
+function alwaysIncluded(): ComparisonCell {
+  return INCLUDED_CELL
+}
+
+type ComparisonEntitlement =
+  | 'extraUsageEligible'
+  | 'aiRevisionsIncluded'
+  | 'previewChangesIncluded'
+  | 'versionHistoryIncluded'
+  | 'aiAgentIncluded'
+
+function entitlementCell(entitlement: ComparisonEntitlement) {
+  return (planId: PlanId): ComparisonCell =>
+    PLAN_CATALOG[planId][entitlement] ? INCLUDED_CELL : EXCLUDED_CELL
+}
+
+function projectLimitCell(planId: PlanId): ComparisonCell {
+  return { kind: 'text', text: getProjectLimitLabel(planId) }
+}
+
+function comparisonCellKey(cell: ComparisonCell): string {
+  return cell.kind === 'text' ? `text:${cell.text}` : cell.kind
+}
+
+/** True when a row shows a genuine difference between the four plans. */
+export function comparisonRowDiffers(row: ComparisonRow): boolean {
+  return new Set(PLAN_ORDER.map((planId) => comparisonCellKey(row.cell(planId)))).size > 1
+}
+
 export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
   {
     id: 'usage-limits',
     title: 'Usage & limits',
     defaultOpen: true,
     rows: [
+      { id: 'projects', label: 'Projects', cell: projectLimitCell },
       {
-        id: 'monthly-ai-usage',
-        label: 'Monthly AI usage allowance',
-        values: {
-          free: { kind: 'undecided', text: '—' },
-          starter: { kind: 'undecided', text: '—' },
-          pro: { kind: 'undecided', text: '—' },
-          max: { kind: 'undecided', text: '—' },
-        },
-      },
-      {
-        id: 'active-projects',
-        label: 'Active projects',
-        values: {
-          free: { kind: 'text', text: '1' },
-          starter: { kind: 'undecided', text: '—' },
-          pro: { kind: 'undecided', text: '—' },
-          max: { kind: 'undecided', text: '—' },
-        },
-      },
-      {
-        id: 'extra-usage',
-        label: 'Optional extra usage purchases',
-        values: {
-          free: { kind: 'text', text: 'Not included' },
-          starter: { kind: 'text', text: 'Not included' },
-          pro: { kind: 'text', text: 'Eligible' },
-          max: { kind: 'text', text: 'Eligible' },
-        },
+        id: 'extra-usage-purchases',
+        label: 'Extra AI usage purchases',
+        cell: entitlementCell('extraUsageEligible'),
       },
     ],
   },
@@ -328,163 +381,51 @@ export const COMPARISON_GROUPS: readonly ComparisonCategory[] = [
     title: 'Software planning',
     defaultOpen: true,
     rows: [
-      {
-        id: 'discovery',
-        label: 'Project discovery',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
-      {
-        id: 'tech-stack',
-        label: 'Tech stack selection',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
-      {
-        id: 'feature-canvas',
-        label: 'Feature Canvas',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
-      {
-        id: 'prd',
-        label: 'Product Requirements Document',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
-      {
-        id: 'acceptance-criteria',
-        label: 'Acceptance criteria',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
-      {
-        id: 'implementation-tasks',
-        label: 'Implementation tasks',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
+      { id: 'project-discovery', label: 'Project discovery', cell: alwaysIncluded },
+      { id: 'tech-stack', label: 'Tech stack selection', cell: alwaysIncluded },
+      { id: 'feature-canvas', label: 'Feature Canvas', cell: alwaysIncluded },
+      { id: 'prd', label: 'Product Requirements Document', cell: alwaysIncluded },
+      { id: 'acceptance-criteria', label: 'Acceptance Criteria', cell: alwaysIncluded },
+      { id: 'task-canvas', label: 'Task Canvas', cell: alwaysIncluded },
     ],
   },
   {
     id: 'editing-management',
     title: 'Editing & project management',
-    defaultOpen: false,
+    defaultOpen: true,
     rows: [
-      {
-        id: 'manual-editing',
-        label: 'Manual editing on any artifact',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
+      { id: 'manual-editing', label: 'Manual editing', cell: alwaysIncluded },
       {
         id: 'ai-revisions',
-        label: 'AI-assisted revisions & diff preview',
-        values: {
-          free: { kind: 'undecided', text: '—' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
+        label: 'AI-assisted revisions',
+        cell: entitlementCell('aiRevisionsIncluded'),
+      },
+      {
+        id: 'preview-changes',
+        label: 'Preview changes before applying',
+        cell: entitlementCell('previewChangesIncluded'),
       },
       {
         id: 'version-history',
         label: 'Version history',
-        values: {
-          free: { kind: 'undecided', text: '—' },
-          starter: { kind: 'undecided', text: '—' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
-      },
-      {
-        id: 'project-library',
-        label: 'Project library',
-        values: {
-          free: { kind: 'text', text: '1 project' },
-          starter: { kind: 'undecided', text: '—' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
+        cell: entitlementCell('versionHistoryIncluded'),
       },
     ],
   },
   {
-    id: 'export-policies',
-    title: 'Export & usage policies',
-    defaultOpen: false,
+    id: 'implementation-export',
+    title: 'Implementation & export',
+    defaultOpen: true,
     rows: [
       {
-        id: 'markdown-export',
-        label: 'Markdown & tasks/ export',
-        values: {
-          free: { kind: 'included', label: 'Included' },
-          starter: { kind: 'included', label: 'Included' },
-          pro: { kind: 'included', label: 'Included' },
-          max: { kind: 'included', label: 'Included' },
-        },
+        id: 'ai-agent-implementation',
+        label: 'Implement with AI Agent',
+        cell: entitlementCell('aiAgentIncluded'),
       },
-      {
-        id: 'manual-no-usage',
-        label: 'Manual editing & export consumption',
-        values: {
-          free: { kind: 'text', text: 'No AI usage' },
-          starter: { kind: 'text', text: 'No AI usage' },
-          pro: { kind: 'text', text: 'No AI usage' },
-          max: { kind: 'text', text: 'No AI usage' },
-        },
-      },
-      {
-        id: 'rollover-policy',
-        label: 'Monthly allowance rollover',
-        values: {
-          free: { kind: 'text', text: 'No rollover' },
-          starter: { kind: 'text', text: 'No rollover' },
-          pro: { kind: 'text', text: 'No rollover' },
-          max: { kind: 'text', text: 'No rollover' },
-        },
-      },
-      {
-        id: 'usage-order',
-        label: 'Allowance consumption order',
-        values: {
-          free: { kind: 'text', text: 'Monthly only' },
-          starter: { kind: 'text', text: 'Monthly only' },
-          pro: { kind: 'text', text: 'Monthly first, then extra' },
-          max: { kind: 'text', text: 'Monthly first, then extra' },
-        },
-      },
+      { id: 'markdown-export', label: 'Markdown export', cell: alwaysIncluded },
     ],
   },
-] as const
+]
 
 export interface PricingFaqItem {
   id: string

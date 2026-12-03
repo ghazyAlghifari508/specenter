@@ -281,7 +281,7 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(table.textContent).toContain('/ mo')
   })
 
-  it('renders extra usage eligibility and collapsible comparison groups without the removed AI usage section', async () => {
+  it('presents approved plan differences with every comparison group expanded by default', async () => {
     const app = await mountApp('/pricing')
     cleanups.push(app.unmount)
 
@@ -292,22 +292,53 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).toContain('No automatic top-up and no pay-as-you-go billing')
     expect(text).toContain('+50')
     expect(text).toContain('+250')
+    expect(text).toContain('Compare features and find the plan that fits your workflow.')
+    expect(text).not.toContain('Plan prices are final.')
+    expect(text).not.toContain('Entitlements marked with a dash are not decided yet.')
 
-    // Expand collapsed "Editing & project management" table group
-    const editingToggle = Array.from(app.container.querySelectorAll('table button')).find((btn) =>
-      btn.textContent?.includes('Editing & project management'),
-    ) as HTMLButtonElement
-    expect(editingToggle.getAttribute('aria-expanded')).toBe('false')
+    const table = app.container.querySelector('table')!
+    expect(table.textContent).toContain('Features')
+    expect(table.textContent).not.toContain('Plan details')
+    expect(table.textContent).not.toContain('Monthly AI usage allowance')
+    expect(table.textContent).toContain('Manual editing')
+    expect(table.textContent).toContain('Task Canvas')
+    expect(table.textContent).toContain('Implement with AI Agent')
 
-    await act(async () => {
-      editingToggle.click()
-    })
-    expect(editingToggle.getAttribute('aria-expanded')).toBe('true')
-    expect(app.container.querySelector('table')?.textContent).toContain(
-      'Manual editing on any artifact',
+    // All four categories are expanded by default.
+    const groupToggles = Array.from(
+      app.container.querySelectorAll('table tbody th[scope="colgroup"] button'),
     )
+    expect(groupToggles.length).toBe(4)
+    for (const toggle of groupToggles) {
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    }
 
-    // Switch mobile plan selector between Free and Max
+    const cellText = (rowId: string, planId: string) =>
+      app.container.querySelector(`[data-testid="comparison-${rowId}-${planId}"]`)?.textContent
+
+    expect(cellText('projects', 'free')).toBe('1')
+    expect(cellText('projects', 'starter')).toBe('3')
+    expect(cellText('projects', 'pro')).toBe('Unlimited')
+    expect(cellText('projects', 'max')).toBe('Unlimited')
+
+    for (const planId of ['free', 'starter']) {
+      expect(cellText('ai-agent-implementation', planId)).toBe('Not available')
+    }
+    for (const planId of ['pro', 'max']) {
+      expect(cellText('ai-agent-implementation', planId)).toBe('Available')
+    }
+
+    // Sticky plan header clears the sticky public navbar on every breakpoint.
+    const headerCells = Array.from(app.container.querySelectorAll('table thead th'))
+    expect(headerCells.length).toBe(5)
+    for (const headerCell of headerCells) {
+      expect(headerCell.className).toContain('sticky')
+      expect(headerCell.className).toContain('top-16')
+      expect(headerCell.className).toContain('md:top-[68px]')
+      expect(headerCell.className).toContain('lg:top-[72px]')
+    }
+
+    // Switch mobile plan selector to Free
     const mobilePanel = app.container.querySelector('[data-testid="mobile-comparison-panel"]')!
     const freeSelector = Array.from(mobilePanel.querySelectorAll('button')).find((b) =>
       b.textContent?.startsWith('Free'),
@@ -316,7 +347,43 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       freeSelector.click()
     })
     expect(mobilePanel.textContent).toContain('Showing comparison for Free')
-    expect(mobilePanel.textContent).toContain('Not included')
+    expect(mobilePanel.textContent).toContain('Not available')
+  })
+
+  it('filters identical comparison rows while preserving the billing cycle', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const yearlyTab = Array.from(
+      app.container.querySelectorAll('[role="radio"], [role="tab"], button'),
+    ).find((el) => el.textContent?.trim() === 'Yearly') as HTMLElement
+    await act(async () => {
+      yearlyTab.click()
+    })
+
+    const table = app.container.querySelector('table')!
+    expect(table.textContent).toContain('Project discovery')
+    expect(table.textContent).toContain('Software planning')
+
+    const differencesSwitch = app.container.querySelector(
+      '#compare-plans [role="switch"]',
+    ) as HTMLButtonElement
+    expect(differencesSwitch.getAttribute('aria-checked')).toBe('false')
+
+    await act(async () => {
+      differencesSwitch.click()
+    })
+
+    expect(differencesSwitch.getAttribute('aria-checked')).toBe('true')
+    expect(table.textContent).toContain('Projects')
+    expect(table.textContent).toContain('Implement with AI Agent')
+    expect(table.textContent).not.toContain('Project discovery')
+    expect(table.textContent).not.toContain('Software planning')
+    expect(table.textContent).not.toContain('Manual editing')
+    expect(table.textContent).not.toContain('Markdown export')
+    // Monthly/Yearly selection stays synchronized while filtering.
+    expect(table.textContent).toContain('$0.83')
+    expect(table.textContent).toContain('Billed $10 yearly')
   })
 
   it('defaults the plan finder to Starter and updates the suggestion on scenario selection without navigating', async () => {
@@ -357,9 +424,7 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       'Starter',
     )
     expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe('$1')
-    expect(recommendation.textContent).toContain(
-      'An affordable starting point for personal projects and occasional AI-assisted planning.',
-    )
+    expect(recommendation.textContent).toContain('Plan up to three personal or side projects.')
     expect(recommendation.querySelector('a')?.textContent).toBe('Get Starter')
 
     const maxInput = app.container.querySelector<HTMLInputElement>(
@@ -378,7 +443,7 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       '$10',
     )
     expect(recommendation.textContent).toContain(
-      'Designed for developers with higher-volume planning needs.',
+      'For high-volume planning with unlimited projects and AI Agent implementation.',
     )
     expect(recommendation.querySelector('a')?.textContent).toBe('Get Max')
 
@@ -586,27 +651,42 @@ describe('R14 approved pricing data and billing cycles', () => {
     }
   })
 
-  it('publishes the refined benefit hierarchy without invented numbers', () => {
+  it('publishes approved plan benefits, project limits, and AI Agent access', () => {
     expect(PLAN_CATALOG.free.features).toEqual([
-      '1 active project',
+      '1 project',
       'Core planning artifacts',
+      'Manual editing',
       'Markdown export',
     ])
     expect(PLAN_CATALOG.starter.features).toEqual([
       'Everything in Free',
+      'Up to 3 projects',
       'AI-assisted revisions',
-      'Review changes before applying',
+      'Preview changes before applying',
     ])
     expect(PLAN_CATALOG.pro.features).toEqual([
       'Everything in Starter',
+      'Unlimited projects',
+      'Implement with AI Agent',
       'Version history',
-      'Project library',
-      'Extra usage purchases',
+      'Extra AI usage purchases',
     ])
-    expect(PLAN_CATALOG.max.features).toEqual(['Everything in Pro', 'Higher monthly AI usage'])
+    expect(PLAN_CATALOG.max.features).toEqual([
+      'Everything in Pro',
+      'Unlimited projects',
+      'Implement with AI Agent',
+      'Higher monthly AI allowance',
+      'Extra AI usage purchases',
+    ])
+
+    expect(PLAN_CATALOG.free.projectLimit).toBe(1)
+    expect(PLAN_CATALOG.starter.projectLimit).toBe(3)
+    expect(PLAN_CATALOG.pro.projectLimit).toBeNull()
+    expect(PLAN_CATALOG.max.projectLimit).toBeNull()
 
     for (const planId of PLAN_ORDER) {
       const entry = PLAN_CATALOG[planId]
+      expect(entry.aiAgentIncluded).toBe(planId === 'pro' || planId === 'max')
       expect(entry.extraUsageEligible).toBe(planId === 'pro' || planId === 'max')
       expect(entry.usageNote.length).toBeGreaterThan(0)
       expect(entry.usageNote.startsWith('—')).toBe(false)
