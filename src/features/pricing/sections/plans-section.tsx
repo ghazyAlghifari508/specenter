@@ -1,8 +1,9 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowDown, Check, Gauge, Layers, Rocket, Sparkles } from 'lucide-react'
+import { ArrowDown, Check } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { getButtonClassName } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { PlanIcon } from '@/features/pricing/components/plan-icon'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import {
   getPlanPriceView,
@@ -10,7 +11,6 @@ import {
   PLAN_ORDER,
   YEARLY_SAVINGS_LABEL,
   type BillingPeriod,
-  type PlanId,
 } from '@/features/pricing/pricing-content'
 import { useInView } from '@/features/landing/lib/use-in-view'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
@@ -20,23 +20,6 @@ const BILLING_OPTIONS: { value: BillingPeriod; label: string }[] = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'yearly', label: 'Yearly' },
 ]
-
-function renderPlanBadgeIcon(planId: PlanId, highlighted: boolean) {
-  const iconClass = cn(
-    'size-3.5',
-    highlighted ? 'text-accent-text dark:text-[#67D8F7]' : 'text-foreground-secondary',
-  )
-  if (planId === 'free') {
-    return <Layers className={iconClass} aria-hidden="true" />
-  }
-  if (planId === 'starter') {
-    return <Rocket className={iconClass} aria-hidden="true" />
-  }
-  if (planId === 'pro') {
-    return <Sparkles className={iconClass} aria-hidden="true" />
-  }
-  return <Gauge className={iconClass} aria-hidden="true" />
-}
 
 export interface PlansSectionProps {
   billingPeriod: BillingPeriod
@@ -139,14 +122,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                       ) : null}
                     </div>
 
-                    <span
-                      className={cn(
-                        'inline-flex size-6 items-center justify-center rounded-[6px] border bg-surface',
-                        isHighlighted ? 'border-accent' : 'border-border',
-                      )}
-                    >
-                      {renderPlanBadgeIcon(tier.id, isHighlighted)}
-                    </span>
+                    <PlanIcon planId={tier.id} />
                   </div>
 
                   <p
