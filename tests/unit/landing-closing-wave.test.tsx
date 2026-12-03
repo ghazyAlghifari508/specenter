@@ -136,7 +136,8 @@ describe('closing CTA Pattern Waves background', () => {
       cursorSize: 50,
       cursorStrength: 0.6,
       intro: true,
-      opacity: 0.5,
+      // The light surface needs the stronger pass to match the dark field.
+      opacity: 0.85,
       backgroundColor: 'rgba(0, 0, 0, 0)',
       paused: false,
     })
@@ -145,6 +146,7 @@ describe('closing CTA Pattern Waves background', () => {
   it('follows the theme without remounting the background', async () => {
     const host = await mount('light')
     expect(lastProps().color).toBe('#168BFF')
+    expect(lastProps().opacity).toBe(0.85)
     const wrapper = host.querySelector('[data-testid="closing-wave-background"]')
 
     await act(async () => {
@@ -152,6 +154,7 @@ describe('closing CTA Pattern Waves background', () => {
     })
 
     expect(lastProps().color).toBe('#00b8ed')
+    expect(lastProps().opacity).toBe(0.5)
     expect(host.querySelector('[data-testid="closing-wave-background"]')).toBe(wrapper)
   })
 

@@ -6,12 +6,13 @@ import { useTheme } from '@/lib/theme'
 /**
  * The approved React Bits Pattern Waves configuration for the closing CTA:
  * DOT marks arranged on the SILK wave with an edge fade, at the upstream preset
- * values. Only the mark color and the paused state are supplied at runtime.
+ * values. Only the mark color, its strength, and the paused state are supplied
+ * at runtime.
  *
  * The canvas background stays transparent, so the section's own theme-aware
  * surface shows through and no background token is duplicated.
  */
-const WAVE_CONFIG: Omit<PatternWavesProps, 'color' | 'paused'> = {
+const WAVE_CONFIG: Omit<PatternWavesProps, 'color' | 'opacity' | 'paused'> = {
   preset: 'silk',
   pattern: 'dot',
   wave: 'silk',
@@ -25,7 +26,6 @@ const WAVE_CONFIG: Omit<PatternWavesProps, 'color' | 'paused'> = {
   speed: 0.35,
   scale: 1,
   direction: 20,
-  opacity: 0.5,
   fadeSize: 0.5,
   characters: '.:-=+*#%@',
   backgroundColor: 'rgba(0, 0, 0, 0)',
@@ -43,6 +43,17 @@ const WAVE_CONFIG: Omit<PatternWavesProps, 'color' | 'paused'> = {
 const WAVE_MARK_COLORS = {
   light: '#168BFF',
   dark: '#00b8ed',
+} as const
+
+/**
+ * Mark strength per theme. The dark surface carries the accent cyan at the
+ * upstream 0.5 and already reads as a bright marked field; the same marks are
+ * half as legible over white, so the light surface gets a stronger pass to stay
+ * as vivid as dark mode instead of dissolving into the background.
+ */
+const WAVE_OPACITY = {
+  light: 0.85,
+  dark: 0.5,
 } as const
 
 /**
@@ -108,6 +119,7 @@ export function ClosingWaveBackground() {
         <PatternWaves
           {...WAVE_CONFIG}
           color={WAVE_MARK_COLORS[resolvedTheme]}
+          opacity={WAVE_OPACITY[resolvedTheme]}
           paused={!documentVisible}
         />
       </WaveBoundary>

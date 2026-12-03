@@ -33,12 +33,13 @@ const WAVE_CONFIG: Omit<ShapeWavesProps, 'color' | 'hoverColor' | 'backgroundCol
 
 /**
  * Resolved theme colors, because Shape Waves parses colors through a canvas and
- * cannot read CSS custom properties. The background matches the section surface
- * (`--background`), the glyphs stay neutral, and a splash lights up in the
- * Specenter cyan accent.
+ * cannot read CSS custom properties. The light surface takes the same brand blue
+ * the landing CTA uses there (pure cyan washes out on white), the dark surface
+ * keeps the neutral glyphs with the accent cyan splash. Both backgrounds match
+ * the section surface (`--background`).
  */
 const WAVE_COLORS = {
-  light: { backgroundColor: '#ffffff', color: '#bdbdbd', hoverColor: '#00b8ed' },
+  light: { backgroundColor: '#ffffff', color: '#168BFF', hoverColor: '#0a6b88' },
   dark: { backgroundColor: '#141414', color: '#8a8a8a', hoverColor: '#00b8ed' },
 } as const
 
@@ -49,7 +50,7 @@ const WAVE_COLORS = {
  */
 const WAVE_SCRIM = {
   light:
-    'radial-gradient(58% 68% at 50% 46%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.7) 52%, rgba(255, 255, 255, 0) 100%)',
+    'radial-gradient(58% 68% at 50% 46%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.58) 52%, rgba(255, 255, 255, 0) 100%)',
   dark: 'radial-gradient(58% 68% at 50% 46%, rgba(20, 20, 20, 0.94) 0%, rgba(20, 20, 20, 0.7) 52%, rgba(20, 20, 20, 0) 100%)',
 } as const
 
