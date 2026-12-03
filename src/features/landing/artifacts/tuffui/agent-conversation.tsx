@@ -3,7 +3,6 @@
 // Adapted for Specenter: one ordered conversation log. Text, tool calls, and
 // verification results render in the exact order they happened, and streamed
 // text grows inside its own block instead of reordering earlier entries.
-import { Sparkles } from 'lucide-react'
 import { MotionConfig, motion } from 'motion/react'
 import claudeLogo from '@/assets/logos/claude.svg'
 import type { SimulationBlock } from '../agent-simulation'
@@ -13,21 +12,8 @@ import { AgentToolRow } from './tool-call'
 
 const enter = { duration: 0.2, ease: EASE_OUT }
 
-/**
- * Who the assistant avatar represents. `claude` uses the vendor's verified brand
- * mark for the illustrated external coding agent; `generic` keeps the neutral
- * Specenter assistant mark used elsewhere on the landing page.
- */
-export type AgentIdentity = 'generic' | 'claude'
-
 /** Ordered agent transcript, adapted from TuffUI's ChatThread. */
-export function AgentConversation({
-  timeline,
-  agentIdentity = 'generic',
-}: {
-  timeline: readonly SimulationBlock[]
-  agentIdentity?: AgentIdentity
-}) {
+export function AgentConversation({ timeline }: { timeline: readonly SimulationBlock[] }) {
   const streaming = timeline.some((block) => block.kind === 'text' && block.streaming)
 
   return (
@@ -58,24 +44,18 @@ export function AgentConversation({
                 transition={enter}
                 className="flex gap-2"
               >
-                {agentIdentity === 'claude' ? (
-                  // Claude brand mark in its own color, sized to the conversation
-                  // avatar. No circular background and no black/white filter.
-                  <img
-                    src={claudeLogo}
-                    alt=""
-                    aria-hidden="true"
-                    decoding="async"
-                    className="mt-0.5 size-4 shrink-0 object-contain"
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"
-                  >
-                    <Sparkles className="size-2.5" />
-                  </span>
-                )}
+                {/*
+                 * The illustrated external coding agent, shown with the vendor's
+                 * verified brand mark in its own colour: the identity of the
+                 * agent that receives the handoff, not the Specenter model.
+                 */}
+                <img
+                  src={claudeLogo}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  className="mt-0.5 size-4 shrink-0 object-contain"
+                />
                 <p className="min-w-0 flex-1 text-[10px] leading-[14.5px] text-foreground-secondary">
                   {block.content}
                 </p>

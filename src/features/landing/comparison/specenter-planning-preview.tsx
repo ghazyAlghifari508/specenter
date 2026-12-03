@@ -207,7 +207,7 @@ export function SpecenterPlanningPreview({
           <section className="mt-3">
             <WorkflowLabel>Agent handoff</WorkflowLabel>
             <div className="mt-1.5">
-              <AgentConversation timeline={blocks} agentIdentity="claude" />
+              <AgentConversation timeline={blocks} />
             </div>
           </section>
         ) : null}

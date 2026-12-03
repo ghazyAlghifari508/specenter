@@ -25,7 +25,7 @@ export function DirectPromptingPreview({
 
   return (
     <WorkflowFrame label={LABEL} meta="Coding agent" scrollerRef={ref} onScroll={onScroll}>
-      <AgentConversation timeline={blocks} agentIdentity="claude" />
+      <AgentConversation timeline={blocks} />
       {outcome ? <WorkflowOutcome title={DIRECT_OUTCOME.title} text={DIRECT_OUTCOME.text} /> : null}
     </WorkflowFrame>
   )

@@ -3,7 +3,8 @@ import { act, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { SimulationBlock } from '@/features/landing/artifacts/agent-simulation'
-import { AgentConversation } from '@/features/landing/artifacts/tuffui/agent-conversation'
+import { AgentHandoffIllustration } from '@/features/landing/artifacts/agent-handoff-illustration'
+import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
 import { DirectPromptingPreview } from '@/features/landing/comparison/direct-prompting-preview'
 import { SpecenterPlanningPreview } from '@/features/landing/comparison/specenter-planning-preview'
 
@@ -79,10 +80,19 @@ describe('coding-agent brand identity', () => {
     expect(host.querySelectorAll('.lucide-sparkles')).toHaveLength(0)
   })
 
-  it('keeps the neutral assistant mark for surfaces that did not request a brand identity', async () => {
-    const host = await render(<AgentConversation timeline={TIMELINE} />)
+  it('uses the Claude brand mark for the agent handoff transcript, without a sparkle badge', async () => {
+    const host = await render(
+      <ArtifactPlaybackProvider value={{ reducedMotion: true, playing: true }}>
+        <AgentHandoffIllustration />
+      </ArtifactPlaybackProvider>,
+    )
 
-    expect(host.querySelectorAll('.lucide-sparkles')).toHaveLength(1)
-    expect(host.querySelectorAll('img')).toHaveLength(0)
+    const marks = Array.from(host.querySelectorAll('img[src*="claude" i]'))
+    expect(marks.length).toBeGreaterThan(0)
+    for (const mark of marks) {
+      expect(mark.getAttribute('alt')).toBe('')
+      expect(mark.className).not.toContain('invert')
+    }
+    expect(host.querySelectorAll('.lucide-sparkles')).toHaveLength(0)
   })
 })
