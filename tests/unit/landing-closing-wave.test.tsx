@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react'
+import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClosingWaveBackground } from '@/features/landing/components/closing-wave-background'
@@ -12,14 +12,14 @@ import { ThemeProvider, useTheme } from '@/lib/theme'
  * no-WebGL2 fallback lives in its own file, because the support probe is cached
  * per module instance.
  */
-const captured = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }))
-
-vi.mock('@/components/ui/pattern-waves', () => ({
-  default: (props: Record<string, unknown>) => {
-    captured.props.push(props)
+const patternWavesMock = vi.hoisted(() =>
+  vi.fn((props: Record<string, unknown>): null => {
+    void props
     return null
-  },
-}))
+  }),
+)
+
+vi.mock('@/components/ui/pattern-waves', () => ({ default: patternWavesMock }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -28,7 +28,12 @@ const themeControl: { setPreference: ((preference: 'light' | 'dark') => void) | 
 }
 
 function ThemeControl() {
-  themeControl.setPreference = useTheme().setPreference
+  const { setPreference } = useTheme()
+
+  useEffect(() => {
+    themeControl.setPreference = setPreference
+  }, [setPreference])
+
   return null
 }
 
@@ -37,7 +42,7 @@ let root: Root | null = null
 let visibility: DocumentVisibilityState = 'visible'
 
 beforeEach(() => {
-  captured.props.length = 0
+  patternWavesMock.mockClear()
   visibility = 'visible'
   vi.stubGlobal(
     'matchMedia',
@@ -92,8 +97,8 @@ async function mount(preference: 'light' | 'dark') {
   return container
 }
 
-function lastProps() {
-  const props = captured.props.at(-1)
+function lastProps(): Record<string, unknown> {
+  const props = patternWavesMock.mock.calls.at(-1)?.[0]
   if (!props) {
     throw new Error('Pattern Waves was never rendered')
   }
