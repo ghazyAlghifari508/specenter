@@ -10,13 +10,13 @@ export interface SequenceStep {
 
 export interface ArtifactPlayback {
   readonly reducedMotion: boolean
-  /** False while the tab is hidden or the reader paused the showcase. */
-  readonly playing: boolean
+  /** The tab is foregrounded; each preview observes its own visibility. */
+  readonly documentVisible: boolean
 }
 
 const ArtifactPlaybackContext = createContext<ArtifactPlayback>({
   reducedMotion: false,
-  playing: false,
+  documentVisible: false,
 })
 
 export function ArtifactPlaybackProvider({

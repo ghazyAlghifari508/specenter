@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import {
@@ -18,14 +17,13 @@ import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-redu
  * Problem–solution showcase: the same vague idea taken through direct prompting
  * and through Specenter. One ordered sequence drives both panels, so the two
  * workflows are always compared at the same point of the story; the sequence
- * restarts on its own until the reader pauses it or it leaves the viewport.
+ * repeats on its own while the section is on screen.
  */
 export function ProblemSolutionSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
-  const [paused, setPaused] = useState(false)
   const documentVisible = useDocumentVisible()
   const { ref, inView } = useInView<HTMLElement>({ threshold: 0.15 })
-  const active = inView && documentVisible && !paused
+  const active = inView && documentVisible
   const { state, cycle } = useComparisonSequence({ active, reducedMotion: prefersReducedMotion })
 
   return (
@@ -33,18 +31,8 @@ export function ProblemSolutionSection() {
       ref={ref}
       id={LANDING_ANCHOR_IDS.howItWorks}
       aria-labelledby="problem-solution-heading"
-      className="group relative isolate scroll-mt-20 border-t border-border-subtle bg-background py-16 md:py-20 lg:py-24"
+      className="relative isolate scroll-mt-20 border-t border-border-subtle bg-background py-16 md:py-20 lg:py-24"
     >
-      {prefersReducedMotion ? null : (
-        <button
-          type="button"
-          onClick={() => setPaused((current) => !current)}
-          aria-pressed={paused}
-          className="pointer-events-none absolute top-4 right-4 z-20 -translate-y-2 rounded-[6px] border border-border bg-surface-elevated px-3 py-2 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-composer)] transition-[opacity,transform] duration-150 focus:pointer-events-auto focus:translate-y-0 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100"
-        >
-          {paused ? 'Resume comparison animation' : 'Pause comparison animation'}
-        </button>
-      )}
       <PublicContainer>
         <div className="mx-auto max-w-[640px] text-center">
           <h2

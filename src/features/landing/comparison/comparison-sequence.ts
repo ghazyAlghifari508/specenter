@@ -70,8 +70,7 @@ const ARTIFACTS_HOLD = 1300
 const OUTCOME_HOLD = 900
 /**
  * Final-state hold: both workflows stay complete and readable for this long
- * before the storyboard restarts. Kept short (2–4 s) so the showcase keeps
- * moving, and inside the "pause or stop" window WCAG asks for.
+ * before the storyboard restarts, so the showcase keeps moving.
  */
 export const FINAL_STATE_HOLD = 3200
 

@@ -183,6 +183,8 @@ describe('problem–solution showcase', () => {
     const steps = createComparisonSteps()
     const frames = Array.from(section.querySelectorAll('[role="img"]'))
     expect(frames).toHaveLength(2)
+    // The showcase loops on its own: no pause, resume, or replay control.
+    expect(section.querySelectorAll('button')).toHaveLength(0)
 
     for (let index = 1; index < steps.length; index += 1) {
       act(() => {
@@ -192,24 +194,16 @@ describe('problem–solution showcase', () => {
     expect(section.textContent).toContain('Requirements discovered during coding')
     expect(section.textContent).toContain('Ready for agent handoff')
 
-    // The only control freezes the finished comparison for as long as needed.
-    const pauseControl = section.querySelector('button')!
+    // The finished comparison stays readable for the whole final-state hold.
     act(() => {
-      pauseControl.click()
-    })
-    expect(pauseControl.getAttribute('aria-pressed')).toBe('true')
-    expect(pauseControl.textContent).toContain('Resume comparison animation')
-    act(() => {
-      vi.advanceTimersByTime(600_000)
+      vi.advanceTimersByTime(FINAL_STATE_HOLD - 1)
     })
     expect(section.textContent).toContain('Requirements discovered during coding')
+    expect(section.textContent).toContain('Ready for agent handoff')
 
-    // Resuming holds the outcome, then restarts from the shared idea.
+    // Then it restarts from the shared idea in the same panel frames.
     act(() => {
-      pauseControl.click()
-    })
-    act(() => {
-      vi.advanceTimersByTime(FINAL_STATE_HOLD)
+      vi.advanceTimersByTime(1)
     })
     expect(section.textContent).not.toContain('Requirements discovered during coding')
     expect(section.textContent).not.toContain('Ready for agent handoff')

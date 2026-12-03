@@ -3,7 +3,6 @@ import { PublicContainer } from '@/components/layout/public/public-container'
 import { Dither } from '@/components/ui/dither'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
 import { RotatingHeadline } from '@/features/landing/components/rotating-headline'
-import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
 import { cn } from '@/lib/cn'
 
@@ -18,9 +17,7 @@ const HERO_HEADLINES = [
  */
 export function HeroSection() {
   const [idea, setIdea] = useState('')
-  const [backgroundPaused, setBackgroundPaused] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const prefersReducedMotion = usePrefersReducedMotion()
 
   const handleSelectSuggestion = (suggestionId: string) => {
     const suggestion = HERO_SUGGESTIONS.find((item) => item.id === suggestionId)
@@ -41,7 +38,7 @@ export function HeroSection() {
         colors="#168BFF"
         dotSize={1}
         intensity={0.68}
-        speed={backgroundPaused ? 0 : 0.6}
+        speed={0.6}
         fps={30}
         data-testid="hero-dither"
         className="z-0 opacity-80 dark:opacity-65"
@@ -52,16 +49,6 @@ export function HeroSection() {
             'linear-gradient(to bottom, transparent 0%, transparent 20%, rgba(0, 0, 0, 0.55) 40%, #000 60%, #000 88%, transparent 100%)',
         }}
       />
-      {prefersReducedMotion ? null : (
-        <button
-          type="button"
-          onClick={() => setBackgroundPaused((current) => !current)}
-          aria-pressed={backgroundPaused}
-          className="pointer-events-none absolute top-4 right-4 z-20 -translate-y-2 rounded-[6px] border border-border bg-surface-elevated px-3 py-2 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-composer)] transition-[opacity,transform] duration-150 focus:pointer-events-auto focus:translate-y-0 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none"
-        >
-          {backgroundPaused ? 'Resume background motion' : 'Pause background motion'}
-        </button>
-      )}
       <PublicContainer className="relative z-10">
         <div className="mx-auto max-w-[820px] text-center">
           <RotatingHeadline

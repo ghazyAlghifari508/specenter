@@ -16,9 +16,9 @@ const LABEL =
 const FOLLOW_STEP_CHARACTERS = 24
 
 export function AgentHandoffIllustration() {
-  const { reducedMotion, playing } = useArtifactPlayback()
+  const { reducedMotion, documentVisible } = useArtifactPlayback()
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
-  const active = inView && playing
+  const active = inView && documentVisible
   const { state, columns, progress, cycle } = useAgentSimulation({ active, reducedMotion })
 
   // A new cycle re-arms following and sends the transcript back to the top, so
@@ -38,7 +38,7 @@ export function AgentHandoffIllustration() {
       ref={ref}
       role="img"
       aria-label={LABEL}
-      data-artifact-paused={!active ? 'true' : undefined}
+      data-artifact-idle={!active ? 'true' : undefined}
       className="flex flex-col gap-2 lg:h-[400px] lg:flex-row"
     >
       <div className="flex h-[300px] min-h-0 flex-col overflow-hidden rounded-[10px] border border-border-subtle bg-background lg:h-full lg:w-[42%]">

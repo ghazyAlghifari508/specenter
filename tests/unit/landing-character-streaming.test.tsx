@@ -178,7 +178,7 @@ describe('document streaming', () => {
     expect(revealed()).toBe(layout.total)
     expect(cycle()).toBe(0)
 
-    // The completed document holds for its reading pause, then restarts.
+    // The completed document holds for its reading beat, then restarts.
     playStops(1)
     expect(cycle()).toBe(1)
     expect(revealed()).toBe(0)
@@ -195,7 +195,7 @@ describe('document streaming', () => {
   it('writes partial words into the rendered document while its outline stays whole', () => {
     vi.useFakeTimers()
     const container = mount(
-      <ArtifactPlaybackProvider value={{ reducedMotion: false, playing: true }}>
+      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible: true }}>
         <PrdIllustration />
       </ArtifactPlaybackProvider>,
     )
@@ -448,7 +448,7 @@ describe('task canvas playback', () => {
   it('repeats the construction without duplicating cables or losing the beams', () => {
     vi.useFakeTimers()
     const container = mount(
-      <ArtifactPlaybackProvider value={{ reducedMotion: false, playing: true }}>
+      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible: true }}>
         <TaskCanvasIllustration />
       </ArtifactPlaybackProvider>,
     )

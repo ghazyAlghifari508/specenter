@@ -144,7 +144,8 @@
   animation: artifact-beam-travel 1.9s linear infinite;
 }
 
-[data-artifact-paused='true'] .artifact-beam {
+/* Offscreen or hidden tab: the illustration is idle, so its light stops too. */
+[data-artifact-idle='true'] .artifact-beam {
   animation-play-state: paused;
 }
 

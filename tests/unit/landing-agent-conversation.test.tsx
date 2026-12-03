@@ -82,7 +82,7 @@ describe('coding-agent brand identity', () => {
 
   it('uses the Claude brand mark for the agent handoff transcript, without a sparkle badge', async () => {
     const host = await render(
-      <ArtifactPlaybackProvider value={{ reducedMotion: true, playing: true }}>
+      <ArtifactPlaybackProvider value={{ reducedMotion: true, documentVisible: true }}>
         <AgentHandoffIllustration />
       </ArtifactPlaybackProvider>,
     )

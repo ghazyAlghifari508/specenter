@@ -89,30 +89,10 @@ describe('planning artifacts showcase', () => {
     }
     expect(container.textContent).not.toContain('Pause animations')
     expect(container.textContent).not.toContain('Play animations')
-  })
-
-  it('offers the ask-for-it pause control the looping showcase requires', () => {
-    vi.useFakeTimers()
-    try {
-      vi.stubGlobal('matchMedia', matchMediaMock(false))
-      const container = mount(<ArtifactsSection />)
-      const control = container.querySelector('button')
-
-      expect(control?.getAttribute('aria-pressed')).toBe('false')
-      expect(control?.textContent).toBe('Pause showcase animation')
-      // Revealed on hover or keyboard focus, never a permanent toolbar.
-      expect(control?.className).toContain('opacity-0')
-      expect(control?.className).toContain('group-hover:opacity-100')
-      expect(control?.className).toContain('focus:opacity-100')
-
-      act(() => {
-        control?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      })
-      expect(control?.getAttribute('aria-pressed')).toBe('true')
-      expect(control?.textContent).toBe('Resume showcase animation')
-    } finally {
-      vi.useRealTimers()
-    }
+    // The showcase loops on its own: no pause, resume, or replay control.
+    expect(container.querySelectorAll('button')).toHaveLength(0)
+    expect(container.textContent).not.toContain('Pause')
+    expect(container.textContent).not.toContain('Resume')
   })
 
   it('lays the cards out as an asymmetric bento with in-card headings', () => {
@@ -192,7 +172,7 @@ describe('planning artifacts showcase', () => {
 describe('task canvas connections', () => {
   function mountCanvas() {
     return mount(
-      <ArtifactPlaybackProvider value={{ reducedMotion: false, playing: true }}>
+      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible: true }}>
         <TaskCanvasIllustration />
       </ArtifactPlaybackProvider>,
     )
@@ -214,7 +194,7 @@ describe('task canvas connections', () => {
 
       expect(cables()?.querySelectorAll('path:not(.artifact-beam)')).toHaveLength(9)
       expect(beams()).toBe(9)
-      expect(container.querySelector('[data-artifact-paused]')).toBeNull()
+      expect(container.querySelector('[data-artifact-idle]')).toBeNull()
       expect(container.textContent).toContain('Expense Tracker')
       expect(container.textContent).toContain('Define expense model')
       expect(container.textContent).toContain('Export handler')

@@ -227,7 +227,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(app.container.textContent).toContain('Start with the idea you already have')
   })
 
-  it('renders one decorative Dither background with an accessible pause control', async () => {
+  it('renders one decorative Dither background with no motion control', async () => {
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
@@ -239,30 +239,23 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(dithers[0]!.getAttribute('aria-hidden')).toBe('true')
     expect(dithers[0]!.className).toContain('pointer-events-none')
 
-    const pauseButton = Array.from(hero.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Pause background motion'),
-    )!
-    expect(pauseButton.getAttribute('aria-pressed')).toBe('false')
-
-    await act(async () => {
-      pauseButton.click()
-    })
-    expect(pauseButton.textContent).toContain('Resume background motion')
-    expect(pauseButton.getAttribute('aria-pressed')).toBe('true')
+    // The background honours reduced motion and hidden tabs itself, so the hero
+    // ships no pause or resume control.
+    expect(hero.textContent).not.toContain('background motion')
+    expect(
+      Array.from(hero.querySelectorAll('button')).some((button) =>
+        (button.textContent ?? '').includes('motion'),
+      ),
+    ).toBe(false)
   })
 
-  it('omits the Dither pause control when reduced motion is preferred', async () => {
+  it('keeps the hero composer intact when reduced motion is preferred', async () => {
     vi.stubGlobal('matchMedia', createMatchMediaMock(true))
     const app = await mountLanding()
     cleanups.push(app.unmount)
 
     const hero = app.container.querySelector('section[aria-labelledby="landing-hero-heading"]')!
     expect(hero.querySelector('[data-testid="hero-dither"]')).not.toBeNull()
-    expect(
-      Array.from(hero.querySelectorAll('button')).some((button) =>
-        button.textContent?.includes('background motion'),
-      ),
-    ).toBe(false)
 
     const heroTextarea = hero.querySelector('textarea')!
     expect(heroTextarea.placeholder).toBe('Describe the app you want to build...')
@@ -564,12 +557,10 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(problemSolution.textContent).toContain('I want to build a website.')
     expect(problemSolution.textContent).not.toContain('Choose your stack')
 
-    // The only control in the showcase is the focus/hover-revealed pause
-    // toggle required for motion that runs longer than five seconds.
-    expect(problemSolution.querySelectorAll('button')).toHaveLength(1)
-    const pauseControl = problemSolution.querySelector('button')!
-    expect(pauseControl.getAttribute('aria-pressed')).toBe('false')
-    expect(pauseControl.textContent).toContain('Pause comparison animation')
+    // The showcase loops on its own: no pause, resume, or replay control.
+    expect(problemSolution.querySelectorAll('button')).toHaveLength(0)
+    expect(problemSolution.textContent).not.toContain('Pause')
+    expect(problemSolution.textContent).not.toContain('Resume')
 
     const bento = app.container.querySelector(`#${LANDING_ANCHOR_IDS.taskCanvas}`)!
     expect(

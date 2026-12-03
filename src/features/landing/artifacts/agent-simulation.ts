@@ -290,7 +290,7 @@ const BUDGET_NOTE =
 const FINAL_TEXT =
   'All planned implementation tasks are complete in this example. Expense validation, recurring transactions, budget calculations, report totals, and export behavior were verified against the associated acceptance criteria.'
 
-/** Reading pause after a streamed message finishes, before the next event. */
+/** Reading beat after a streamed message finishes, before the next event. */
 const MESSAGE_SETTLE_MS = 800
 
 /**

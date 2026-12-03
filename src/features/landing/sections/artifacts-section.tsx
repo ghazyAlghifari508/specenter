@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import { AcceptanceIllustration } from '@/features/landing/artifacts/acceptance-illustration'
@@ -71,34 +71,17 @@ function ArtifactCard({
 export function ArtifactsSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
   const documentVisible = useDocumentVisible()
-  const [paused, setPaused] = useState(false)
 
   const playback = useMemo(
-    () => ({ reducedMotion: prefersReducedMotion, playing: documentVisible && !paused }),
-    [documentVisible, paused, prefersReducedMotion],
+    () => ({ reducedMotion: prefersReducedMotion, documentVisible }),
+    [documentVisible, prefersReducedMotion],
   )
 
   return (
     <section
       aria-labelledby="artifacts-section-heading"
-      className="group relative isolate border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
+      className="border-t border-border-subtle bg-surface-subtle py-16 md:py-20 lg:py-24"
     >
-      {/*
-       * The showcase repeats for as long as it is on screen, so it ships the
-       * pause mechanism that motion over five seconds requires. It stays out of
-       * the way — a focus- or hover-revealed corner control, exactly like the
-       * comparison showcase — instead of a permanent toolbar under the heading.
-       */}
-      {prefersReducedMotion ? null : (
-        <button
-          type="button"
-          onClick={() => setPaused((current) => !current)}
-          aria-pressed={paused}
-          className="pointer-events-none absolute top-4 right-4 z-20 -translate-y-2 rounded-[6px] border border-border bg-surface-elevated px-3 py-2 text-[12px] font-medium text-foreground opacity-0 shadow-[var(--shadow-composer)] transition-[opacity,transform] duration-150 focus:pointer-events-auto focus:translate-y-0 focus:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100"
-        >
-          {paused ? 'Resume showcase animation' : 'Pause showcase animation'}
-        </button>
-      )}
       <PublicContainer>
         <div className="mx-auto max-w-[640px] text-center">
           <h2

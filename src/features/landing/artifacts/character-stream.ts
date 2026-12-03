@@ -19,10 +19,10 @@
 export const CHARACTER_INTERVAL_MS = 12
 
 /** Slightly longer beat after a sentence so the text reads as written language. */
-export const SENTENCE_PAUSE_MS = 100
+export const SENTENCE_BEAT_MS = 100
 
 /** Shorter beat after a comma or a separator inside a sentence. */
-export const CLAUSE_PAUSE_MS = 35
+export const CLAUSE_BEAT_MS = 35
 
 const SENTENCE_END = /[.!?…]/
 const CLAUSE_END = /[,;:—–]/
@@ -85,10 +85,10 @@ export function charactersOf(text: string): readonly string[] {
 
 function intervalAfter(character: string): number {
   if (SENTENCE_END.test(character)) {
-    return CHARACTER_INTERVAL_MS + SENTENCE_PAUSE_MS
+    return CHARACTER_INTERVAL_MS + SENTENCE_BEAT_MS
   }
   if (CLAUSE_END.test(character)) {
-    return CHARACTER_INTERVAL_MS + CLAUSE_PAUSE_MS
+    return CHARACTER_INTERVAL_MS + CLAUSE_BEAT_MS
   }
   return CHARACTER_INTERVAL_MS
 }

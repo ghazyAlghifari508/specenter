@@ -86,7 +86,7 @@ interface UseDocumentStreamOptions {
 /**
  * Natural document streaming: a stable shell, text that accumulates character by
  * character, and a synchronized outline. Leaving the viewport freezes the current
- * position; the completed document holds for a short reading pause and then the
+ * position; the completed document holds for a short reading beat and then the
  * same generation runs again from the first character.
  */
 export function useDocumentStream({

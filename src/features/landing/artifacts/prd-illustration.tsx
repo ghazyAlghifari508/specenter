@@ -7,12 +7,12 @@ const LABEL =
   'Illustration: an AI agent streaming the Expense Tracker product requirements document. The contents list fills in as the product overview, product scope, budget management, and reports sections are written.'
 
 export function PrdIllustration() {
-  const { reducedMotion, playing } = useArtifactPlayback()
+  const { reducedMotion, documentVisible } = useArtifactPlayback()
   const { ref, inView } = useInView<HTMLDivElement>({ threshold: 0.1 })
-  const active = inView && playing
+  const active = inView && documentVisible
 
   return (
-    <div ref={ref} data-artifact-paused={!active ? 'true' : undefined}>
+    <div ref={ref} data-artifact-idle={!active ? 'true' : undefined}>
       <DocumentIllustration
         document={PRODUCT_REQUIREMENTS_DOCUMENT}
         label={LABEL}
