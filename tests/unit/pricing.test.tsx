@@ -281,16 +281,12 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(table.textContent).toContain('/ mo')
   })
 
-  it('accurately represents AI usage policy, non-AI operations, extra usage eligibility, and collapsible comparison groups', async () => {
+  it('renders extra usage eligibility and collapsible comparison groups without the removed AI usage section', async () => {
     const app = await mountApp('/pricing')
     cleanups.push(app.unmount)
 
     const text = app.container.textContent ?? ''
-    expect(text).toContain('What counts toward your AI usage?')
-    expect(text).toContain('Uses your allowance')
-    expect(text).toContain("Doesn't use your allowance")
-    expect(text).toContain('Request AI revisions')
-    expect(text).toContain('Export your artifacts')
+    expect(text).not.toContain('What counts toward your AI usage?')
     expect(text).toContain('Available for active Pro and Max subscribers')
     expect(text).toContain('Monthly allowance is always used first')
     expect(text).toContain('No automatic top-up and no pay-as-you-go billing')
@@ -321,6 +317,144 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     })
     expect(mobilePanel.textContent).toContain('Showing comparison for Free')
     expect(mobilePanel.textContent).toContain('Not included')
+  })
+
+  it('defaults the plan finder to Starter and updates the suggestion on scenario selection without navigating', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const text = app.container.textContent ?? ''
+    expect(text).toContain('Find the right plan for your projects.')
+    expect(text).toContain('Choose how you work. Find a plan that fits.')
+    expect(app.container.querySelector('fieldset legend')?.textContent).toContain(
+      'What are you working on?',
+    )
+    for (const scenario of [
+      'Exploring an idea',
+      'Building a side project',
+      'Building regularly',
+      'Planning at scale',
+    ]) {
+      expect(text).toContain(scenario)
+    }
+
+    const radios = app.container.querySelectorAll<HTMLInputElement>(
+      'input[name="plan-finder-scenario"]',
+    )
+    expect(radios.length).toBe(4)
+    for (const radio of radios) {
+      expect(radio.type).toBe('radio')
+    }
+
+    const starterInput = app.container.querySelector<HTMLInputElement>(
+      '[data-testid="plan-finder-scenario-starter"] input',
+    )!
+    const recommendation = app.container.querySelector(
+      '[data-testid="plan-finder-recommendation"]',
+    )!
+    expect(starterInput.checked).toBe(true)
+    expect(app.container.querySelector('[data-testid="plan-finder-plan-name"]')?.textContent).toBe(
+      'Starter',
+    )
+    expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe('$1')
+    expect(recommendation.textContent).toContain(
+      'An affordable starting point for personal projects and occasional AI-assisted planning.',
+    )
+    expect(recommendation.querySelector('a')?.textContent).toBe('Get Starter')
+
+    const maxInput = app.container.querySelector<HTMLInputElement>(
+      '[data-testid="plan-finder-scenario-max"] input',
+    )!
+    await act(async () => {
+      maxInput.click()
+    })
+
+    expect(maxInput.checked).toBe(true)
+    expect(starterInput.checked).toBe(false)
+    expect(app.container.querySelector('[data-testid="plan-finder-plan-name"]')?.textContent).toBe(
+      'Max',
+    )
+    expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe(
+      '$10',
+    )
+    expect(recommendation.textContent).toContain(
+      'Designed for developers with higher-volume planning needs.',
+    )
+    expect(recommendation.querySelector('a')?.textContent).toBe('Get Max')
+
+    // Selecting a scenario only updates the suggestion — never a plan handoff or navigation.
+    expect(app.router.state.location.pathname).toBe('/pricing')
+    expect(readSelectedPlanDraft()).toBeNull()
+  })
+
+  it('keeps the plan finder suggestion synchronized with the shared billing period', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const yearlyTab = Array.from(
+      app.container.querySelectorAll('[role="radio"], [role="tab"], button'),
+    ).find((el) => el.textContent?.trim() === 'Yearly') as HTMLElement
+    await act(async () => {
+      yearlyTab.click()
+    })
+
+    const recommendation = app.container.querySelector(
+      '[data-testid="plan-finder-recommendation"]',
+    )!
+    expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe(
+      '$0.83',
+    )
+    expect(
+      app.container.querySelector('[data-testid="plan-finder-annual-note"]')?.textContent,
+    ).toBe('Billed $10 yearly')
+
+    const proInput = app.container.querySelector<HTMLInputElement>(
+      '[data-testid="plan-finder-scenario-pro"] input',
+    )!
+    await act(async () => {
+      proInput.click()
+    })
+    expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe(
+      '$4.17',
+    )
+    expect(
+      app.container.querySelector('[data-testid="plan-finder-annual-note"]')?.textContent,
+    ).toBe('Billed $50 yearly')
+
+    const freeInput = app.container.querySelector<HTMLInputElement>(
+      '[data-testid="plan-finder-scenario-free"] input',
+    )!
+    await act(async () => {
+      freeInput.click()
+    })
+    expect(app.container.querySelector('[data-testid="plan-finder-price"]')?.textContent).toBe('$0')
+    expect(recommendation.textContent).toContain('forever')
+    expect(app.container.querySelector('[data-testid="plan-finder-annual-note"]')).toBeNull()
+  })
+
+  it('routes the plan finder CTA through the existing registration handoff', async () => {
+    const app = await mountApp('/pricing')
+    cleanups.push(app.unmount)
+
+    const maxInput = app.container.querySelector<HTMLInputElement>(
+      '[data-testid="plan-finder-scenario-max"] input',
+    )!
+    await act(async () => {
+      maxInput.click()
+    })
+
+    const cta = app.container.querySelector(
+      '[data-testid="plan-finder-recommendation"] a',
+    ) as HTMLAnchorElement
+    await act(async () => {
+      cta.click()
+    })
+
+    const draft = readSelectedPlanDraft()
+    expect(draft?.planId).toBe('max')
+    expect(draft?.billingPeriod).toBe('monthly')
+    expect(draft?.source).toBe('pricing-plan-finder')
+    expect(app.router.state.location.pathname).toBe('/register')
   })
 
   it('persists selected plan & billing period draft when clicking Pro CTA and preserves FAQ/billing state across theme changes', async () => {

@@ -4,6 +4,7 @@ export const PLAN_SELECTION_STORAGE_KEY = 'specenter.selected-plan'
 
 export type PlanSelectionSource =
   | 'pricing-cards'
+  | 'pricing-plan-finder'
   | 'pricing-comparison'
   | 'pricing-closing'
   | 'landing-preview'

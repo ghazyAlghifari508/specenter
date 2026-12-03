@@ -114,6 +114,48 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
   },
 }
 
+/** Default plan-finder scenario (Starter / Building a side project). */
+export const PLAN_FINDER_DEFAULT_PLAN_ID: PlanId = 'starter'
+
+export interface PlanFinderScenario {
+  planId: PlanId
+  title: string
+  description: string
+  recommendation: string
+}
+
+/**
+ * Plan-finder scenarios mapped to intended plan positioning only. No credit
+ * quantities, project limits, or unconfirmed entitlements are introduced.
+ */
+export const PLAN_FINDER_SCENARIOS: Record<PlanId, PlanFinderScenario> = {
+  free: {
+    planId: 'free',
+    title: 'Exploring an idea',
+    description: "I'm planning my first software project.",
+    recommendation: 'Explore the planning workflow before committing to a subscription.',
+  },
+  starter: {
+    planId: 'starter',
+    title: 'Building a side project',
+    description: 'I work on personal projects occasionally.',
+    recommendation:
+      'An affordable starting point for personal projects and occasional AI-assisted planning.',
+  },
+  pro: {
+    planId: 'pro',
+    title: 'Building regularly',
+    description: 'I plan and develop software on a regular basis.',
+    recommendation: 'A good fit for developers who regularly generate and revise project plans.',
+  },
+  max: {
+    planId: 'max',
+    title: 'Planning at scale',
+    description: 'I frequently work on multiple or complex projects.',
+    recommendation: 'Designed for developers with higher-volume planning needs.',
+  },
+}
+
 export interface PlanPriceView {
   amount: number
   amountLabel: string
@@ -191,6 +233,39 @@ export const AI_USAGE_OPERATIONS: readonly UsageOperationItem[] = [
     consumesAiUsage: false,
   },
 ] as const
+
+/**
+ * Copy preserved from the former pricing AI-usage section. The section itself
+ * was replaced by the interactive plan finder; these facts stay available for
+ * a future FAQ update and are intentionally not rendered on the pricing page.
+ */
+export const AI_USAGE_POLICY_REFERENCE = {
+  heading: 'What counts toward your AI usage?',
+  description:
+    'AI generation and revisions use your allowance. Reading, editing, and exporting your plan manually do not.',
+  usesAllowance: {
+    title: 'Uses your allowance',
+    items: [
+      'Generate features',
+      'Generate product requirements',
+      'Generate acceptance criteria',
+      'Generate implementation tasks',
+      'Request AI revisions',
+    ],
+    note: 'Only AI-powered operations count. Your monthly allowance resets each month.',
+  },
+  noAllowance: {
+    title: "Doesn't use your allowance",
+    items: [
+      'Read existing plans',
+      'Edit documents manually',
+      'Manage tasks manually',
+      'Export your artifacts',
+    ],
+    note: 'Running out of AI usage never locks the workspace. Existing projects stay readable and editable.',
+  },
+  helpLinkLabel: 'How AI usage works',
+} as const
 
 export type ComparisonCell =
   | { kind: 'included'; label: string }
