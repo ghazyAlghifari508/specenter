@@ -248,10 +248,7 @@ export function AgentHandoffSection() {
   }, [artworkRef, isDesktop, nodeRefs])
 
   return (
-    <section
-      aria-labelledby="agent-handoff-heading"
-      className="border-t border-border-subtle py-16 md:py-20 lg:py-24"
-    >
+    <section aria-labelledby="agent-handoff-heading" className="py-16 md:py-20 lg:py-24">
       <PublicContainer>
         <div className="mx-auto max-w-[620px] text-center">
           <h2

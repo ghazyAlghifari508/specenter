@@ -35,10 +35,7 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
   const benefits = PLAN_FINDER_BENEFITS[selectedPlanId]
 
   return (
-    <section
-      aria-labelledby="plan-finder-heading"
-      className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
-    >
+    <section aria-labelledby="plan-finder-heading" className="py-14 md:py-16 lg:py-20">
       <PublicContainer>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8">
           <div className="min-w-0">

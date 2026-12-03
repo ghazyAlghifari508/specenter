@@ -102,7 +102,7 @@ export function HelpCenterPage() {
   return (
     <div>
       {/* 01 — Help Center hero */}
-      <section aria-labelledby="help-center-heading" className="border-b border-border-subtle">
+      <section aria-labelledby="help-center-heading">
         <PublicContainer>
           <div className="mx-auto max-w-[640px] py-12 text-center md:py-14 lg:py-16">
             <h1
@@ -156,10 +156,7 @@ export function HelpCenterPage() {
       </section>
 
       {/* 02 — Start with the basics */}
-      <section
-        aria-labelledby="help-basics-heading"
-        className="border-t border-border-subtle py-14 md:py-16"
-      >
+      <section aria-labelledby="help-basics-heading" className="py-14 md:py-16">
         <PublicContainer>
           <div className="max-w-[560px]">
             <h2 id="help-basics-heading" className={SECTION_HEADING_CLASS}>
@@ -206,10 +203,7 @@ export function HelpCenterPage() {
       </section>
 
       {/* 03 — Browse by topic */}
-      <section
-        aria-labelledby="browse-topics-heading"
-        className="border-t border-border-subtle py-14 md:py-16"
-      >
+      <section aria-labelledby="browse-topics-heading" className="py-14 md:py-16">
         <PublicContainer>
           <h2 id="browse-topics-heading" className={SECTION_HEADING_CLASS}>
             Browse by topic
@@ -246,7 +240,7 @@ export function HelpCenterPage() {
           </div>
 
           {/* Complete index the directory's "View all articles" links land on. */}
-          <div id="all-articles" className="mt-14 border-t border-border pt-8">
+          <div id="all-articles" className="mt-14 pt-8">
             <h3 className={SECTION_HEADING_CLASS}>All articles</h3>
             <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {HELP_CENTER_TOPICS.map((topic) => (
@@ -268,7 +262,7 @@ export function HelpCenterPage() {
       {/* 04 — Frequently asked questions */}
       <FaqSectionLayout
         labelledBy="help-faq-heading"
-        className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
+        className="py-14 md:py-16 lg:py-20"
         gridClassName="grid grid-cols-1 gap-10 lg:grid-cols-[380px_1fr] lg:gap-16"
         heading="Frequently asked questions"
         headingClassName="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
@@ -284,7 +278,7 @@ export function HelpCenterPage() {
           </Link>
         }
       >
-        <Accordion defaultValue={[HELP_FAQ_ITEMS[0].id]} className="border-t border-border-subtle">
+        <Accordion defaultValue={[HELP_FAQ_ITEMS[0].id]}>
           {HELP_FAQ_ITEMS.map((item) => (
             <AccordionItem key={item.id} value={item.id}>
               <AccordionTrigger>{item.question}</AccordionTrigger>
@@ -295,10 +289,7 @@ export function HelpCenterPage() {
       </FaqSectionLayout>
 
       {/* 05 — Still need help? */}
-      <section
-        aria-labelledby="help-support-heading"
-        className="border-t border-border-subtle py-14 md:py-16"
-      >
+      <section aria-labelledby="help-support-heading" className="py-14 md:py-16">
         <PublicContainer>
           <div>
             <div className="text-center">
@@ -325,7 +316,7 @@ export function HelpCenterPage() {
                   Contact us <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </article>
-              <article className="flex flex-col items-start border-t border-border p-5 sm:p-6 md:border-t-0">
+              <article className="flex flex-col items-start p-5 sm:p-6">
                 <IssueReportArtwork />
                 <h3 className="mt-4 text-[16px] font-medium text-foreground">Report an issue</h3>
                 <p className="mt-1 text-[13px] leading-[1.5] text-foreground-secondary">

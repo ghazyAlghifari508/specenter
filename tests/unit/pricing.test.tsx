@@ -239,6 +239,9 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).not.toContain('not set yet')
     expect(text).toContain('Compare all features')
     expect(text).toContain('Starter')
+
+    const pageSections = Array.from(app.container.querySelectorAll('main section[aria-labelledby]'))
+    expect(pageSections.every((section) => !/\bborder-[tb]\b/.test(section.className))).toBe(true)
   })
 
   it('synchronizes Monthly/Yearly state across Plan columns and Comparison headers with approved prices', async () => {

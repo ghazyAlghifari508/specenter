@@ -225,6 +225,10 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
 
     expect(app.container.textContent).toContain('Plan your app before you write a line of code.')
     expect(app.container.textContent).toContain('Start with the idea you already have')
+
+    const pageSections = Array.from(app.container.querySelectorAll('main section[aria-labelledby]'))
+    expect(pageSections).toHaveLength(9)
+    expect(pageSections.every((section) => !/\bborder-[tb]\b/.test(section.className))).toBe(true)
   })
 
   it('renders one decorative Dither background with no motion control', async () => {

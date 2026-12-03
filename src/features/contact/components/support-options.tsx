@@ -13,7 +13,7 @@ export interface SupportOptionsProps {
 export function SupportOptions({ onSelectBilling, onSelectFeedback }: SupportOptionsProps) {
   return (
     <aside aria-labelledby="support-options-heading">
-      <div className="border-b border-border pb-4">
+      <div className="pb-4">
         <h2 id="support-options-heading" className="text-[16px] font-medium text-foreground">
           Support options
         </h2>

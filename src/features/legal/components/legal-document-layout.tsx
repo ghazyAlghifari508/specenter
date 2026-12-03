@@ -38,7 +38,7 @@ function LegalDocumentView({ document }: LegalDocumentLayoutProps) {
     <div className="py-8 md:py-11 lg:pt-14 lg:pb-22">
       <PublicContainer innerClassName="max-w-[1200px]">
         {/* LG02 — Legal Document Header */}
-        <header className="border-b border-border pb-5 md:pb-6">
+        <header className="pb-5 md:pb-6">
           <h1 className="text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-foreground md:text-[36px] lg:text-[46px] lg:leading-[52px]">
             {document.title}
           </h1>
@@ -77,7 +77,7 @@ function LegalDocumentView({ document }: LegalDocumentLayoutProps) {
                 <section
                   key={section.id}
                   aria-labelledby={section.id}
-                  className={index > 0 ? 'border-t border-border pt-[21px] md:pt-6' : undefined}
+                  className={index > 0 ? 'pt-[21px] md:pt-6' : undefined}
                 >
                   <h2
                     id={section.id}
@@ -139,10 +139,7 @@ function LegalDocumentView({ document }: LegalDocumentLayoutProps) {
               ))}
 
               {/* LG06 — Unnumbered Document Contact Information */}
-              <section
-                aria-labelledby={LEGAL_CONTACT_SECTION_ID}
-                className="border-t border-border pt-[25px] md:pt-7"
-              >
+              <section aria-labelledby={LEGAL_CONTACT_SECTION_ID} className="pt-[25px] md:pt-7">
                 <h2
                   id={LEGAL_CONTACT_SECTION_ID}
                   className="scroll-mt-24 text-[20px] font-medium leading-[26px] tracking-[-0.01em] text-foreground md:text-[22px] md:leading-[28px]"

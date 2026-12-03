@@ -306,6 +306,8 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     expect(text).toContain('How can we help?')
     expect(text).toContain('Find answers and learn how to use Specenter.')
     expect(searchInput.getAttribute('placeholder')).toBe('Search projects, PRD, credits...')
+    const pageSections = Array.from(app.container.querySelectorAll('main section[aria-labelledby]'))
+    expect(pageSections.every((section) => !/\bborder-[tb]\b/.test(section.className))).toBe(true)
     expect(text).not.toContain('Ctrl K')
     const hero = app.container.querySelector('section[aria-labelledby="help-center-heading"]')
     expect(hero?.querySelector('div[aria-hidden="true"] svg')).toBeNull()

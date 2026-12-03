@@ -57,7 +57,7 @@ export function FaqSection() {
     <FaqSectionLayout
       id={LANDING_ANCHOR_IDS.faq}
       labelledBy="faq-section-heading"
-      className="scroll-mt-20 border-t border-border-subtle py-16 md:py-20 lg:py-24"
+      className="scroll-mt-20 py-16 md:py-20 lg:py-24"
       gridClassName="grid grid-cols-1 gap-10 lg:grid-cols-[360px_1fr] lg:gap-16"
       heading="Frequently asked questions"
       headingClassName="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[36px]"
@@ -74,12 +74,7 @@ export function FaqSection() {
         </>
       }
     >
-      <Accordion
-        multiple={!isMobile}
-        value={openItems}
-        onValueChange={handleValueChange}
-        className="border-t border-border-subtle"
-      >
+      <Accordion multiple={!isMobile} value={openItems} onValueChange={handleValueChange}>
         {LANDING_FAQ_ITEMS.map((item) => (
           <AccordionItem key={item.id} value={item.id}>
             <AccordionTrigger>{item.question}</AccordionTrigger>

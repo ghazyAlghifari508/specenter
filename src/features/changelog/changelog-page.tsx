@@ -139,7 +139,7 @@ export function ChangelogPage({
     <div className="py-12 md:py-14 lg:py-16">
       <PublicContainer>
         {/* CL02 — Changelog Header & Filters */}
-        <header className="flex flex-col gap-6 border-b border-border pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <header className="flex flex-col gap-6 pb-8 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-[32px] font-normal leading-[1.15] tracking-[-0.03em] text-foreground md:text-[42px] lg:text-[48px]">
               Changelog
@@ -297,7 +297,7 @@ export function ChangelogPage({
             </div>
 
             {/* CL07 — Older Updates */}
-            <div className="border-t border-border pt-8 text-center">
+            <div className="pt-8 text-center">
               {hasMoreUpdates ? (
                 <button
                   type="button"

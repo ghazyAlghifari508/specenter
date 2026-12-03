@@ -48,7 +48,7 @@ export function ContactPage({ initialTopic = '', submitService }: ContactPagePro
     <div className="pt-10 pb-14 sm:pt-12 md:pt-14 md:pb-16 lg:pt-16 lg:pb-20">
       <PublicContainer>
         <div className="w-full">
-          <header className="border-b border-border pb-7">
+          <header className="pb-7">
             <h1 className="text-[32px] font-normal leading-[1.15] tracking-[-0.03em] text-foreground md:text-[38px] lg:text-[42px]">
               Contact us
             </h1>

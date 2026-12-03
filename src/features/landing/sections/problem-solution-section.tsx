@@ -31,7 +31,7 @@ export function ProblemSolutionSection() {
       ref={ref}
       id={LANDING_ANCHOR_IDS.howItWorks}
       aria-labelledby="problem-solution-heading"
-      className="relative isolate scroll-mt-20 border-t border-border-subtle py-16 md:py-20 lg:py-24"
+      className="relative isolate scroll-mt-20 py-16 md:py-20 lg:py-24"
     >
       <PublicContainer>
         <div className="mx-auto max-w-[640px] text-center">

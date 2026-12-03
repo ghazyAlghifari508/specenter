@@ -235,6 +235,10 @@ describe('F07 Changelog page and timeline', () => {
     expect(siteHeaders).toHaveLength(1)
 
     expect(app.container.querySelector('h1')?.textContent).toBe('Changelog')
+    const pageHeader = app.container.querySelector('main header.flex')
+    const olderUpdates = findButtonByText(app.container, 'Load older updates').parentElement
+    expect(pageHeader?.className).not.toMatch(/\bborder-[tb]\b/)
+    expect(olderUpdates?.className).not.toMatch(/\bborder-[tb]\b/)
     expect(app.container.textContent).toContain('Product updates and improvements.')
     expect(app.container.querySelectorAll('article')).toHaveLength(4)
 

@@ -66,7 +66,7 @@ export function DesktopTableOfContents({ sections }: TableOfContentsProps) {
       className="hidden lg:sticky lg:top-24 lg:block lg:w-[184px] lg:shrink-0 lg:self-start"
     >
       <p className="text-[12px] font-medium text-foreground">On this page</p>
-      <ul className="mt-3 space-y-1 border-l border-border">
+      <ul className="mt-3 space-y-1">
         {sections.map((section) => {
           const isActive = section.id === resolvedActiveId
           return (
@@ -120,7 +120,7 @@ export function InlineTableOfContents({ sections }: TableOfContentsProps) {
       </button>
 
       {isOpen ? (
-        <ul className="space-y-1 border-t border-border-subtle px-4 py-3">
+        <ul className="space-y-1 px-4 py-3">
           {sections.map((section) => (
             <li key={`inline-${section.id}`}>
               <a

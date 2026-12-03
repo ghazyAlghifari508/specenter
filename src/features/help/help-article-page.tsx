@@ -78,7 +78,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
               <MobileArticleNavigation activeArticle={article} />
 
               {/* HA03 — Article Header */}
-              <header className="border-b border-border pb-6">
+              <header className="pb-6">
                 <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px]">
                   <Link
                     to="/help"

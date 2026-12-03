@@ -80,10 +80,7 @@ export function ExtraUsageSection() {
   const availableCredits = MONTHLY_CREDITS_LEFT + extraCredits
 
   return (
-    <section
-      aria-labelledby="extra-usage-heading"
-      className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
-    >
+    <section aria-labelledby="extra-usage-heading" className="py-14 md:py-16 lg:py-20">
       <PublicContainer>
         <div className="mx-auto max-w-[560px] text-center">
           <h2

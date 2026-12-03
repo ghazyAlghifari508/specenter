@@ -318,6 +318,7 @@ describe('F07 Contact page, schema validation, topic guidance, and mock submissi
     expect(siteHeaders).toHaveLength(1)
 
     expect(app.container.querySelector('h1')?.textContent).toBe('Contact us')
+    expect(app.container.querySelector('main header')?.className).not.toMatch(/\bborder-[tb]\b/)
     expect(app.container.textContent).toContain('Get help with Specenter or share your feedback.')
     expect(app.container.textContent).toContain('Help center')
     expect(app.container.textContent).toContain('Billing questions')

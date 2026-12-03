@@ -129,7 +129,7 @@ export function LegalDesktopTableOfContents({
       className="hidden lg:sticky lg:top-24 lg:block lg:w-[200px] lg:shrink-0 lg:self-start"
     >
       <p className="text-[12px] font-medium leading-[18px] text-foreground-muted">On this page</p>
-      <ul className="mt-2.5 border-l border-border">
+      <ul className="mt-2.5">
         {items.map((item) => {
           const isActive = item.id === activeSectionId
           return (
@@ -203,8 +203,8 @@ export function LegalInlineTableOfContents({
 
       {isOpen ? (
         <nav id={panelId} aria-label="On this page" className="px-[15px] pb-[15px]">
-          <div className="border-t border-border pt-2.5">
-            <ul className="border-l border-border">
+          <div className="pt-2.5">
+            <ul>
               {items.map((item) => {
                 const isActive = item.id === activeSectionId
                 return (

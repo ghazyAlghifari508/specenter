@@ -10,7 +10,7 @@ import {
 import { PRICING_FAQ_ITEMS } from '@/features/pricing/pricing-content'
 
 /**
- * Pricing FAQ section (`bg-background`) reusing F02 Accordion.
+ * Pricing FAQ section reusing the shared F02 Accordion layout.
  * Single-open accordion: the first item ("What's included in the Free plan?")
  * is expanded initially and any open item can be collapsed again.
  */
@@ -18,7 +18,7 @@ export function PricingFaqSection() {
   return (
     <FaqSectionLayout
       labelledBy="pricing-faq-heading"
-      className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
+      className="py-14 md:py-16 lg:py-20"
       gridClassName="grid grid-cols-1 gap-10 lg:grid-cols-[380px_1fr] lg:gap-16"
       heading="Frequently asked questions"
       headingClassName="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
@@ -33,10 +33,7 @@ export function PricingFaqSection() {
         </Link>
       }
     >
-      <Accordion
-        defaultValue={[PRICING_FAQ_ITEMS[0]!.id]}
-        className="border-t border-border-subtle"
-      >
+      <Accordion defaultValue={[PRICING_FAQ_ITEMS[0]!.id]}>
         {PRICING_FAQ_ITEMS.map((item) => (
           <AccordionItem key={item.id} value={item.id}>
             <AccordionTrigger>{item.question}</AccordionTrigger>
