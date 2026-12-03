@@ -306,6 +306,16 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     expect(text).toContain('How can we help?')
     expect(text).toContain('Find answers and learn how to use Specenter.')
     expect(searchInput.getAttribute('placeholder')).toBe('Search projects, PRD, credits...')
+    expect(text).not.toContain('Ctrl K')
+    const hero = app.container.querySelector('section[aria-labelledby="help-center-heading"]')
+    expect(hero?.querySelector('div[aria-hidden="true"] svg')).toBeNull()
+    const pillLinks = Array.from(
+      hero?.querySelectorAll('nav[aria-label="Popular help topics"] a') ?? [],
+    )
+    expect(pillLinks.every((link) => link.className.includes('rounded-full'))).toBe(true)
+    expect(hero?.querySelector('nav[aria-label="Popular help topics"]')?.textContent).not.toContain(
+      '·',
+    )
 
     // Compact hero shortcuts resolve to real articles and the billing contact topic
     const shortcutHrefs = Array.from(
@@ -370,28 +380,79 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     // Every article stays reachable from the page, even outside the featured three.
     expect(text).toContain('Organize features')
     expect(text).toContain('Review document versions')
+    const topicSvgs = Array.from(
+      app.container.querySelectorAll(
+        'section[aria-labelledby="browse-topics-heading"] article svg',
+      ),
+    ).filter((svg) => svg.getAttribute('viewBox') === '0 0 160 120')
+    expect(topicSvgs).toHaveLength(2)
+    const diffSvg = topicSvgs[0]
+    const handoffSvg = topicSvgs[1]
+    expect(diffSvg?.getAttribute('viewBox')).toBe('0 0 160 120')
+    expect(diffSvg?.textContent).toContain('prd.md')
+    expect(diffSvg?.textContent).toContain('Apply')
+    expect(handoffSvg?.getAttribute('viewBox')).toBe('0 0 160 120')
+    expect(handoffSvg?.textContent).toContain('tasks.md')
+    expect(handoffSvg?.querySelector('rect[x="110"][y="35"]')).not.toBeNull()
 
-    // Quick answers are plain rows, never another accordion
-    const quickList = app.container.querySelector('#quick-answers-heading + p')!
-    expect(quickList).not.toBeNull()
-    expect(text).toContain('How many projects can I create?')
-    expect(text).toContain('Does Specenter include Claude Code or Codex?')
-    expect(app.container.querySelectorAll('[role="tablist"]').length).toBe(0)
+    // Help uses the shared FAQ accordion, with its first item expanded by default.
+    expect(text).not.toContain('Quick answers')
+    expect(text).toContain('Frequently asked questions')
+    expect(text).toContain('Common questions about using Specenter.')
+    expect(text).toContain(
+      'Free includes one project, Starter includes up to three, and Pro and Max include unlimited projects. AI generation remains subject to your credit allowance.',
+    )
+    const faqButtons = Array.from(app.container.querySelectorAll('button')).filter((button) =>
+      button.textContent?.includes('?'),
+    )
+    expect(faqButtons).toHaveLength(6)
+    const projectQuestion = faqButtons.find((button) =>
+      button.textContent?.includes('How many projects can I create?'),
+    )
+    expect(projectQuestion?.getAttribute('aria-expanded')).toBe('true')
+
+    for (const [question, answer] of [
+      [
+        'What happens when I run out of AI credits?',
+        'You can still access, edit, and export your existing plans. Pro and Max subscribers can purchase additional credits.',
+      ],
+      [
+        'Which plans include AI Agent implementation?',
+        'Implement with AI Agent is available on Pro and Max. Free and Starter users can still export their plans as Markdown.',
+      ],
+      [
+        'Can I edit my generated documents?',
+        'Yes. You can manually edit your planning documents without consuming AI credits.',
+      ],
+      [
+        'How do I export my project plan?',
+        'Use the existing export option in your project workspace to export your planning documents as Markdown.',
+      ],
+      [
+        'Does Specenter include Claude Code or Codex?',
+        'No. Access to external coding agents is separate and may require its own subscription or API credits.',
+      ],
+    ] as const) {
+      const trigger = faqButtons.find((button) => button.textContent?.includes(question))
+      await act(async () => {
+        trigger?.click()
+      })
+      expect(app.container.textContent).toContain(answer)
+    }
     const faqLink = Array.from(app.container.querySelectorAll('a')).find((link) =>
       link.textContent?.includes('View all FAQs'),
     ) as HTMLAnchorElement
     expect(faqLink.getAttribute('href')).toBe('/#faq')
-    const pricingAnswer = Array.from(app.container.querySelectorAll('a')).find((link) =>
-      link.getAttribute('href')?.includes('/pricing#pricing-faq-heading'),
-    )
-    expect(pricingAnswer?.textContent).toContain('How many projects can I create?')
 
-    // Support rows: contact plus the real technical-issue form
+    // Support panel keeps both actions connected to their working contact routes.
     const supportText = app.container.textContent ?? ''
     expect(supportText).toContain('Still need help?')
-    expect(supportText).toContain('Contact support')
+    expect(supportText).toContain("Can't find the answer you're looking for?")
+    expect(supportText).toContain('Contact us')
     expect(supportText).toContain('Report an issue')
-    const supportHrefs = Array.from(app.container.querySelectorAll('section a')).map((link) =>
+    const supportPanel = app.container.querySelector('[data-testid="help-support-actions"]')
+    expect(supportPanel).not.toBeNull()
+    const supportHrefs = Array.from(supportPanel!.querySelectorAll('a')).map((link) =>
       link.getAttribute('href'),
     )
     expect(supportHrefs).toContain('/contact')

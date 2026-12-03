@@ -443,6 +443,8 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).not.toContain('100 available')
 
     const configurator = app.container.querySelector('[data-testid="extra-credit-configurator"]')!
+    expect(configurator.className).not.toContain('max-w-')
+    expect(configurator.className).not.toContain('mx-auto')
     const packInputs = configurator.querySelectorAll<HTMLInputElement>('input[name="credit-pack"]')
     expect(packInputs.length).toBe(3)
     expect(Array.from(packInputs).map((input) => input.value)).toEqual([

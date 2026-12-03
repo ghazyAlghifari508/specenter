@@ -1,99 +1,97 @@
 import type { HelpTopicArtworkKind } from '@/features/help/content/help-center-content'
 
 /**
- * Editorial Help Center artwork: flat geometry, thin neutral outlines, a single
- * cyan accent, and no enclosing decorative card. Shapes use theme tokens so the
- * same drawing reads in Light and Dark mode.
+ * Editorial Help Center artwork: flat geometry, thin neutral outlines, and
+ * theme-aware semantic colors. Category artwork shares a 160×120 canvas.
  */
 const ARTWORK_CLASS = 'h-16 w-auto'
 
-export function HelpHeroDocumentsArtwork() {
+export function ContactEnvelopeArtwork() {
   return (
-    <svg viewBox="0 0 180 150" fill="none" aria-hidden="true" className="h-auto w-full">
-      <rect x="17" y="16" width="94" height="116" rx="2" fill="var(--surface-secondary)" />
-      <rect
-        x="17.75"
-        y="16.75"
-        width="92.5"
-        height="114.5"
-        rx="1.5"
+    <svg viewBox="0 0 96 72" fill="none" aria-hidden="true" className="h-[72px] w-[96px]">
+      <path
+        d="M27 9H65L75 19V48H27V9Z"
+        fill="var(--surface-secondary)"
         stroke="var(--border-strong)"
         strokeWidth="1.5"
+        strokeLinejoin="round"
       />
       <path
-        d="M32 37H86M32 49H96M32 62H91M32 75H75"
+        d="M65 9V19H75"
         stroke="var(--border-strong)"
         strokeWidth="1.5"
+        strokeLinejoin="round"
       />
-      <rect x="63" y="31" width="101" height="105" rx="2" fill="var(--background)" />
-      <rect
-        x="63.75"
-        y="31.75"
-        width="99.5"
-        height="103.5"
-        rx="1.5"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-      />
-      <path d="M79 49H113" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" />
       <path
-        d="M79 62H148M79 74H142M79 87H145M79 100H127"
+        d="M34 27H62M34 33H57"
         stroke="var(--border-strong)"
         strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 34L48 57L84 34V59H12V34Z"
+        fill="var(--surface)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12 59L37 43M84 59L59 43"
+        stroke="var(--border-strong)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
       />
     </svg>
   )
 }
 
-export function HelpHeroTaskArtwork() {
+export function IssueReportArtwork() {
   return (
-    <svg viewBox="0 0 180 150" fill="none" aria-hidden="true" className="h-auto w-full">
+    <svg viewBox="0 0 96 72" fill="none" aria-hidden="true" className="h-[72px] w-[96px]">
+      <rect
+        x="20"
+        y="7"
+        width="56"
+        height="58"
+        rx="4"
+        fill="var(--surface)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.5"
+      />
       <path
-        d="M90 35V53M42 53H137M42 53V67M137 53V67M137 91V104M122 104H152M122 104V116M152 104V116"
-        stroke="var(--border-strong)"
+        d="M29 19H55"
+        stroke="var(--foreground-secondary)"
         strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <text x="29" y="16" fill="var(--foreground)" fontSize="5.5" fontFamily="inherit">
+        Issue report
+      </text>
+      <rect
+        x="29"
+        y="25"
+        width="38"
+        height="10"
+        rx="2"
+        fill="var(--surface-subtle)"
+        stroke="var(--border)"
+      />
+      <rect
+        x="29"
+        y="39"
+        width="38"
+        height="10"
+        rx="2"
+        fill="var(--surface-subtle)"
+        stroke="var(--border)"
+      />
+      <circle cx="66" cy="55" r="7" fill="var(--accent-subtle)" />
+      <path
+        d="M62.5 55L65 57.5L70 52.5"
+        stroke="var(--accent-text)"
+        strokeWidth="1.75"
+        strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      <rect
-        x="57"
-        y="10"
-        width="66"
-        height="25"
-        rx="2"
-        fill="var(--surface-secondary)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-      />
-      <rect
-        x="15"
-        y="67"
-        width="54"
-        height="24"
-        rx="2"
-        fill="var(--surface-secondary)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-      />
-      <rect x="110" y="67" width="54" height="24" rx="2" fill="var(--accent)" />
-      <rect
-        x="111"
-        y="116"
-        width="23"
-        height="17"
-        rx="2"
-        fill="var(--background)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-      />
-      <rect
-        x="141"
-        y="116"
-        width="23"
-        height="17"
-        rx="2"
-        fill="var(--background)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
       />
     </svg>
   )
@@ -175,77 +173,158 @@ function PrecisionArtwork() {
   )
 }
 
-/** Iteration: a draft, the revised copy, and one highlighted changed line. */
+/** A readable PRD diff preview with restrained semantic removal/addition colors. */
 function IterationArtwork() {
   return (
-    <svg viewBox="0 0 120 100" fill="none" aria-hidden="true" className={ARTWORK_CLASS}>
-      <path
-        d="M43 14H78M72 8L78 14L72 20"
-        stroke="var(--accent)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg viewBox="0 0 160 120" fill="none" aria-hidden="true" className={ARTWORK_CLASS}>
       <rect
-        x="14"
-        y="24"
-        width="40"
-        height="52"
-        rx="2"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-        strokeDasharray="3 3"
-      />
-      <path
-        d="M22 37H45M22 46H45M22 55H40"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <rect x="65" y="24" width="40" height="52" rx="2" fill="var(--foreground)" />
-      <path
-        d="M73 37H96M73 46H96M73 55H88"
-        stroke="var(--background)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        opacity="0.72"
-      />
-      <path d="M73 64H94" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-/** Handoff: the plan leaves the document for a code editor. */
-function HandoffArtwork() {
-  return (
-    <svg viewBox="0 0 120 100" fill="none" aria-hidden="true" className={ARTWORK_CLASS}>
-      <rect
-        x="11"
-        y="18"
-        width="32"
-        height="62"
-        rx="2"
+        x="27"
+        y="12"
+        width="106"
+        height="96"
+        rx="5"
         fill="var(--surface)"
         stroke="var(--border-strong)"
         strokeWidth="1.5"
       />
+      <text
+        x="37"
+        y="28"
+        fill="var(--foreground)"
+        fontSize="8"
+        fontFamily="ui-monospace, monospace"
+      >
+        prd.md
+      </text>
+      <path d="M28 36.5H132" stroke="var(--border)" />
+      <rect x="36" y="44" width="88" height="18" rx="2" fill="var(--diff-remove-bg)" />
+      <text
+        x="40"
+        y="56.5"
+        fill="var(--diff-remove-text)"
+        fontSize="9"
+        fontFamily="ui-monospace, monospace"
+      >
+        −
+      </text>
       <path
-        d="M18 30H36M18 38H36M18 46H31"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
+        d="M51 50H103M51 56H91"
+        stroke="var(--diff-remove-text)"
+        strokeWidth="1.2"
         strokeLinecap="round"
       />
+      <rect x="36" y="67" width="88" height="18" rx="2" fill="var(--diff-add-bg)" />
+      <text x="40" y="79.5" fill="var(--success)" fontSize="9" fontFamily="ui-monospace, monospace">
+        +
+      </text>
       <path
-        d="M48 49H75M68 42L75 49L68 56"
+        d="M51 73H106M51 79H94"
+        stroke="var(--success)"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+      <rect x="92" y="91" width="32" height="10" rx="2" fill="var(--accent)" />
+      <text x="98" y="98.2" fill="var(--accent-foreground)" fontSize="6" fontFamily="inherit">
+        Apply
+      </text>
+    </svg>
+  )
+}
+
+/** Three named planning files meet at a terminal-ready coding handoff. */
+function HandoffArtwork() {
+  return (
+    <svg viewBox="0 0 160 120" fill="none" aria-hidden="true" className={ARTWORK_CLASS}>
+      <path
+        d="M78 26H86V54M82 54H86M86 82V54M86 54H110"
         stroke="var(--accent)"
-        strokeWidth="2.5"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="10"
+        y="15"
+        width="68"
+        height="22"
+        rx="3"
+        fill="var(--surface)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.2"
+      />
+      <path d="M15 20H19V31H15Z" stroke="var(--border-strong)" strokeWidth="1" />
+      <path d="M16 23H18M16 25.5H18" stroke="var(--border-strong)" strokeWidth="0.8" />
+      <text
+        x="23"
+        y="29"
+        fill="var(--foreground)"
+        fontSize="7.5"
+        fontFamily="ui-monospace, monospace"
+      >
+        prd.md
+      </text>
+      <rect
+        x="14"
+        y="43"
+        width="68"
+        height="22"
+        rx="3"
+        fill="var(--surface)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.2"
+      />
+      <path d="M19 48H23V59H19Z" stroke="var(--border-strong)" strokeWidth="1" />
+      <path d="M20 51H22M20 53.5H22" stroke="var(--border-strong)" strokeWidth="0.8" />
+      <text
+        x="27"
+        y="57"
+        fill="var(--foreground)"
+        fontSize="7.5"
+        fontFamily="ui-monospace, monospace"
+      >
+        ac.md
+      </text>
+      <rect
+        x="18"
+        y="71"
+        width="68"
+        height="22"
+        rx="3"
+        fill="var(--surface)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.2"
+      />
+      <path d="M23 76H27V87H23Z" stroke="var(--border-strong)" strokeWidth="1" />
+      <path d="M24 79H26M24 81.5H26" stroke="var(--border-strong)" strokeWidth="0.8" />
+      <text
+        x="31"
+        y="85"
+        fill="var(--foreground)"
+        fontSize="7.5"
+        fontFamily="ui-monospace, monospace"
+      >
+        tasks.md
+      </text>
+      <path
+        d="M104 50L110 54L104 58"
+        stroke="var(--accent)"
+        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <rect
+        x="110"
+        y="35"
+        width="42"
+        height="38"
+        rx="4"
+        fill="var(--surface-secondary)"
+        stroke="var(--border-strong)"
+        strokeWidth="1.5"
+      />
       <path
-        d="M91 34L80 49L91 64M105 34L116 49L105 64"
+        d="M117 49L122 54L117 59M126 59H136"
         stroke="var(--foreground)"
-        strokeWidth="2.5"
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

@@ -159,11 +159,7 @@ export function HelpSearch({
           >
             <X className="size-4" aria-hidden="true" />
           </button>
-        ) : (
-          <kbd className="hidden shrink-0 rounded-[4px] border border-border-subtle bg-surface-subtle px-2 py-0.5 font-mono text-[11px] leading-4 text-foreground-muted lg:inline-flex">
-            Ctrl K
-          </kbd>
-        )}
+        ) : null}
       </div>
 
       {/* Results panel */}

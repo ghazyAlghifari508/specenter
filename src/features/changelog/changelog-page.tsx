@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn'
 
 const STACK_TOP_BASE = 96
 const STACK_STEP = 14
+const STACK_END_GAP = 32
 
 export type OlderReleasesLoader = (
   loadedCount: number,
@@ -42,6 +43,7 @@ export function ChangelogPage({
   const [activeFilter, setActiveFilter] = useState<ReleaseFilter>('all')
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [stacked, setStacked] = useState(false)
+  const [stackEndPadding, setStackEndPadding] = useState(0)
   const stackRegionRef = useRef<HTMLDivElement | null>(null)
   const prefersReducedMotion = usePrefersReducedMotion()
   const [hasMoreUpdates, setHasMoreUpdates] = useState(initialReleases.length > 0)
@@ -72,11 +74,17 @@ export function ChangelogPage({
       const cards = Array.from(region.querySelectorAll<HTMLElement>('[data-release-card]'))
       if (prefersReducedMotion || cards.length < 2) {
         setStacked(false)
+        setStackEndPadding(0)
         return
       }
       const wideEnough = window.matchMedia('(min-width: 1024px)').matches
-      const tallest = Math.max(...cards.map((card) => card.getBoundingClientRect().height))
-      setStacked(wideEnough && tallest + STACK_TOP_BASE + 32 < window.innerHeight)
+      const heights = cards.map((card) => card.getBoundingClientRect().height)
+      const tallest = Math.max(...heights)
+      const canStack = wideEnough && tallest + STACK_TOP_BASE + STACK_END_GAP < window.innerHeight
+      const lastTopOffset = (cards.length - 1) * STACK_STEP
+      const lastCardHeight = heights.at(-1) ?? 0
+      setStacked(canStack)
+      setStackEndPadding(canStack ? lastTopOffset + lastCardHeight + STACK_END_GAP : 0)
     }
 
     evaluate()
@@ -128,7 +136,7 @@ export function ChangelogPage({
   }
 
   return (
-    <div className="bg-background py-12 md:py-14 lg:py-16">
+    <div className="py-12 md:py-14 lg:py-16">
       <PublicContainer>
         {/* CL02 — Changelog Header & Filters */}
         <header className="flex flex-col gap-6 border-b border-border pb-8 lg:flex-row lg:items-end lg:justify-between">
@@ -159,7 +167,7 @@ export function ChangelogPage({
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                     isSelected
                       ? 'border-border-strong bg-surface font-medium text-foreground'
-                      : 'border-border bg-transparent text-foreground-secondary hover:bg-surface-subtle hover:text-foreground hover:bg-surface-subtle',
+                      : 'border-border bg-transparent text-foreground-secondary hover:bg-surface-subtle hover:text-foreground',
                   )}
                 >
                   {filter.label}
@@ -204,6 +212,7 @@ export function ChangelogPage({
             {/* CL03 — Release Timeline */}
             <div
               ref={stackRegionRef}
+              style={stacked ? { paddingBottom: stackEndPadding } : undefined}
               className={cn(stacked ? 'space-y-3' : 'divide-y divide-border')}
             >
               {visibleReleases.map((entry, entryIndex) => {
@@ -224,7 +233,7 @@ export function ChangelogPage({
                     className={cn(
                       'grid grid-cols-1 gap-4 md:grid-cols-[156px_minmax(0,1fr)] md:gap-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12',
                       stacked
-                        ? 'changelog-stack-card rounded-[12px] border border-border bg-background px-5 py-8 lg:px-7 lg:py-9'
+                        ? 'changelog-stack-card rounded-[12px] border border-border bg-surface px-0 py-8'
                         : 'py-10 lg:py-12',
                     )}
                   >

@@ -3,19 +3,24 @@ import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import {
-  HelpHeroDocumentsArtwork,
-  HelpHeroTaskArtwork,
+  ContactEnvelopeArtwork,
   HelpTopicArtwork,
+  IssueReportArtwork,
 } from '@/features/help/components/help-center-artwork'
 import { HelpGuidePreview } from '@/features/help/components/help-guide-previews'
 import { HelpSearch } from '@/features/help/components/help-search'
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion'
+import { FaqSectionLayout } from '@/components/ui/faq-section-layout'
+import {
   HELP_CENTER_GUIDES,
   HELP_CENTER_SHORTCUTS,
   HELP_CENTER_TOPICS,
-  HELP_QUICK_ANSWERS,
   resolveHelpArticles,
-  type HelpAnswerDestination,
 } from '@/features/help/content/help-center-content'
 import { findHelpArticleBySlug } from '@/features/help/content/article-catalog'
 
@@ -23,6 +28,44 @@ const SECTION_HEADING_CLASS =
   'text-[24px] font-normal leading-[1.25] tracking-[-0.02em] text-foreground md:text-[28px]'
 
 const SECTION_LEDE_CLASS = 'mt-2 text-[15px] leading-[1.6] text-foreground-secondary'
+
+const HELP_FAQ_ITEMS = [
+  {
+    id: 'project-limits',
+    question: 'How many projects can I create?',
+    answer:
+      'Free includes one project, Starter includes up to three, and Pro and Max include unlimited projects. AI generation remains subject to your credit allowance.',
+  },
+  {
+    id: 'out-of-ai-credits',
+    question: 'What happens when I run out of AI credits?',
+    answer:
+      'You can still access, edit, and export your existing plans. Pro and Max subscribers can purchase additional credits.',
+  },
+  {
+    id: 'ai-agent-implementation',
+    question: 'Which plans include AI Agent implementation?',
+    answer:
+      'Implement with AI Agent is available on Pro and Max. Free and Starter users can still export their plans as Markdown.',
+  },
+  {
+    id: 'edit-generated-documents',
+    question: 'Can I edit my generated documents?',
+    answer: 'Yes. You can manually edit your planning documents without consuming AI credits.',
+  },
+  {
+    id: 'export-project-plan',
+    question: 'How do I export my project plan?',
+    answer:
+      'Use the existing export option in your project workspace to export your planning documents as Markdown.',
+  },
+  {
+    id: 'external-coding-agents',
+    question: 'Does Specenter include Claude Code or Codex?',
+    answer:
+      'No. Access to external coding agents is separate and may require its own subscription or API credits.',
+  },
+] as const
 
 function ArticleLinkList({ slugs, className }: { slugs: readonly string[]; className?: string }) {
   const articles = resolveHelpArticles(slugs, findHelpArticleBySlug)
@@ -48,43 +91,10 @@ function ArticleLinkList({ slugs, className }: { slugs: readonly string[]; class
   )
 }
 
-function AnswerRow({
-  question,
-  destination,
-}: {
-  question: string
-  destination: HelpAnswerDestination
-}) {
-  const rowClassName =
-    'group flex items-center justify-between gap-4 py-3.5 text-[14.5px] leading-[1.5] text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]'
-  const arrow = (
-    <ArrowRight
-      className="size-4 shrink-0 text-foreground-muted transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
-      aria-hidden="true"
-    />
-  )
-
-  if (destination.kind === 'article') {
-    return (
-      <Link to="/help/$slug" params={{ slug: destination.slug }} className={rowClassName}>
-        <span>{question}</span>
-        {arrow}
-      </Link>
-    )
-  }
-
-  return (
-    <Link to="/pricing" hash="pricing-faq-heading" className={rowClassName}>
-      <span>{question}</span>
-      {arrow}
-    </Link>
-  )
-}
-
 /**
  * Full public Help Center homepage (`04 · Help Center`), R25 editorial layout:
- * search hero, three sequential basics, a topic directory, quick answers, and
- * two support rows. Search query survives theme toggles because it lives here.
+ * search hero, three sequential basics, a topic directory, the shared FAQ
+ * accordion, and a connected support action panel. Search survives theme toggles.
  */
 export function HelpCenterPage() {
   const [searchQuery, setSearchQuery] = useState('')
@@ -92,24 +102,9 @@ export function HelpCenterPage() {
   return (
     <div>
       {/* 01 — Help Center hero */}
-      <section
-        aria-labelledby="help-center-heading"
-        className="relative overflow-hidden border-b border-border-subtle bg-background"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden select-none lg:block"
-        >
-          <div className="absolute top-1/2 left-0 w-[210px] -translate-x-14 -translate-y-1/2 opacity-90 xl:w-[260px] xl:-translate-x-10">
-            <HelpHeroDocumentsArtwork />
-          </div>
-          <div className="absolute top-1/2 right-0 w-[210px] -translate-y-1/2 translate-x-14 opacity-90 xl:w-[260px] xl:translate-x-10">
-            <HelpHeroTaskArtwork />
-          </div>
-        </div>
-
+      <section aria-labelledby="help-center-heading" className="border-b border-border-subtle">
         <PublicContainer>
-          <div className="relative mx-auto max-w-[640px] py-14 text-center md:py-20 lg:py-24">
+          <div className="mx-auto max-w-[640px] py-12 text-center md:py-14 lg:py-16">
             <h1
               id="help-center-heading"
               className="text-[32px] font-normal leading-[1.15] tracking-[-0.03em] text-foreground md:text-[42px] lg:text-[48px]"
@@ -130,34 +125,31 @@ export function HelpCenterPage() {
 
             <nav
               aria-label="Popular help topics"
-              className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[13px] text-foreground-secondary"
+              className="mt-5 flex flex-wrap items-center justify-center gap-2"
             >
-              {HELP_CENTER_SHORTCUTS.map((shortcut, index) => (
-                <span key={shortcut.label} className="inline-flex items-center gap-2.5">
-                  {index > 0 ? (
-                    <span aria-hidden="true" className="text-border-strong">
-                      ·
-                    </span>
-                  ) : null}
-                  {shortcut.destination.kind === 'article' ? (
-                    <Link
-                      to="/help/$slug"
-                      params={{ slug: shortcut.destination.slug }}
-                      className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                    >
-                      {shortcut.label}
-                    </Link>
-                  ) : (
-                    <Link
-                      to="/contact"
-                      search={{ topic: shortcut.destination.topic }}
-                      className="rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                    >
-                      {shortcut.label}
-                    </Link>
-                  )}
-                </span>
-              ))}
+              {HELP_CENTER_SHORTCUTS.map((shortcut) => {
+                const className =
+                  'inline-flex rounded-full border border-border-subtle bg-surface-subtle px-3 py-1.5 text-[12px] leading-[18px] text-foreground-secondary transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]'
+                return shortcut.destination.kind === 'article' ? (
+                  <Link
+                    key={shortcut.label}
+                    to="/help/$slug"
+                    params={{ slug: shortcut.destination.slug }}
+                    className={className}
+                  >
+                    {shortcut.label}
+                  </Link>
+                ) : (
+                  <Link
+                    key={shortcut.label}
+                    to="/contact"
+                    search={{ topic: shortcut.destination.topic }}
+                    className={className}
+                  >
+                    {shortcut.label}
+                  </Link>
+                )
+              })}
             </nav>
           </div>
         </PublicContainer>
@@ -166,7 +158,7 @@ export function HelpCenterPage() {
       {/* 02 — Start with the basics */}
       <section
         aria-labelledby="help-basics-heading"
-        className="border-t border-border-subtle bg-background py-14 md:py-16"
+        className="border-t border-border-subtle py-14 md:py-16"
       >
         <PublicContainer>
           <div className="max-w-[560px]">
@@ -216,7 +208,7 @@ export function HelpCenterPage() {
       {/* 03 — Browse by topic */}
       <section
         aria-labelledby="browse-topics-heading"
-        className="border-t border-border-subtle bg-surface-subtle py-14 md:py-16"
+        className="border-t border-border-subtle py-14 md:py-16"
       >
         <PublicContainer>
           <h2 id="browse-topics-heading" className={SECTION_HEADING_CLASS}>
@@ -273,93 +265,81 @@ export function HelpCenterPage() {
         </PublicContainer>
       </section>
 
-      {/* 04 — Quick answers */}
-      <section
-        aria-labelledby="quick-answers-heading"
-        className="border-t border-border-subtle bg-background py-14 md:py-16"
+      {/* 04 — Frequently asked questions */}
+      <FaqSectionLayout
+        labelledBy="help-faq-heading"
+        className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
+        gridClassName="grid grid-cols-1 gap-10 lg:grid-cols-[380px_1fr] lg:gap-16"
+        heading="Frequently asked questions"
+        headingClassName="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
+        description="Common questions about using Specenter."
+        action={
+          <Link
+            to="/"
+            hash="faq"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          >
+            <span>View all FAQs</span>
+            <ArrowRight className="size-3.5 text-foreground-secondary" aria-hidden="true" />
+          </Link>
+        }
       >
-        <PublicContainer>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 id="quick-answers-heading" className={SECTION_HEADING_CLASS}>
-                Quick answers
-              </h2>
-              <p className={SECTION_LEDE_CLASS}>Short answers to the questions we hear most.</p>
-            </div>
-
-            <Link
-              to="/"
-              hash="faq"
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent-text underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            >
-              View all FAQs
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <ul className="mt-7 max-w-[760px] divide-y divide-border-subtle border-y border-border-subtle">
-            {HELP_QUICK_ANSWERS.map((answer) => (
-              <li key={answer.question}>
-                <AnswerRow question={answer.question} destination={answer.destination} />
-              </li>
-            ))}
-          </ul>
-        </PublicContainer>
-      </section>
+        <Accordion defaultValue={[HELP_FAQ_ITEMS[0].id]} className="border-t border-border-subtle">
+          {HELP_FAQ_ITEMS.map((item) => (
+            <AccordionItem key={item.id} value={item.id}>
+              <AccordionTrigger>{item.question}</AccordionTrigger>
+              <AccordionContent>{item.answer}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </FaqSectionLayout>
 
       {/* 05 — Still need help? */}
       <section
         aria-labelledby="help-support-heading"
-        className="border-t border-border-subtle bg-surface-subtle py-14 md:py-16"
+        className="border-t border-border-subtle py-14 md:py-16"
       >
         <PublicContainer>
-          <div className="max-w-[640px]">
-            <h2 id="help-support-heading" className={SECTION_HEADING_CLASS}>
-              Still need help?
-            </h2>
-            <p className={SECTION_LEDE_CLASS}>Get in touch if you couldn't find the answer.</p>
+          <div>
+            <div className="text-center">
+              <h2 id="help-support-heading" className={SECTION_HEADING_CLASS}>
+                Still need help?
+              </h2>
+              <p className={SECTION_LEDE_CLASS}>Can't find the answer you're looking for?</p>
+            </div>
 
-            <ul className="mt-7 divide-y divide-border-subtle border-y border-border-subtle">
-              <li>
+            <div
+              data-testid="help-support-actions"
+              className="mt-7 grid grid-cols-1 overflow-hidden rounded-[12px] border border-border bg-surface md:grid-cols-2 md:divide-x md:divide-border"
+            >
+              <article className="flex flex-col items-start p-5 sm:p-6">
+                <ContactEnvelopeArtwork />
+                <h3 className="mt-4 text-[16px] font-medium text-foreground">Contact support</h3>
+                <p className="mt-1 text-[13px] leading-[1.5] text-foreground-secondary">
+                  Get help with your account, projects, or billing.
+                </p>
                 <Link
                   to="/contact"
-                  className="group flex items-center justify-between gap-6 py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-border px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-foreground transition-colors group-hover:text-accent-text">
-                      Contact support
-                    </span>
-                    <span className="mt-1 block text-[13px] leading-[1.5] text-foreground-secondary">
-                      Questions about your account, projects, or billing.
-                    </span>
-                  </span>
-                  <ArrowRight
-                    className="size-4 shrink-0 text-foreground-muted transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
-                    aria-hidden="true"
-                  />
+                  Contact us <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
-              </li>
-              <li>
+              </article>
+              <article className="flex flex-col items-start border-t border-border p-5 sm:p-6 md:border-t-0">
+                <IssueReportArtwork />
+                <h3 className="mt-4 text-[16px] font-medium text-foreground">Report an issue</h3>
+                <p className="mt-1 text-[13px] leading-[1.5] text-foreground-secondary">
+                  Tell us if something isn't working as expected.
+                </p>
                 <Link
                   to="/contact"
                   search={{ topic: 'technical' }}
-                  className="group flex items-center justify-between gap-6 py-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-border px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-medium text-foreground transition-colors group-hover:text-accent-text">
-                      Report an issue
-                    </span>
-                    <span className="mt-1 block text-[13px] leading-[1.5] text-foreground-secondary">
-                      Let us know if something isn't working.
-                    </span>
-                  </span>
-                  <ArrowRight
-                    className="size-4 shrink-0 text-foreground-muted transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
-                    aria-hidden="true"
-                  />
+                  Report an issue <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
-              </li>
-            </ul>
+              </article>
+            </div>
           </div>
         </PublicContainer>
       </section>

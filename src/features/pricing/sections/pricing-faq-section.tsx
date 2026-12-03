@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight } from 'lucide-react'
-import { PublicContainer } from '@/components/layout/public/public-container'
+import { FaqSectionLayout } from '@/components/ui/faq-section-layout'
 import {
   Accordion,
   AccordionContent,
@@ -16,48 +16,34 @@ import { PRICING_FAQ_ITEMS } from '@/features/pricing/pricing-content'
  */
 export function PricingFaqSection() {
   return (
-    <section
-      aria-labelledby="pricing-faq-heading"
-      className="border-t border-border-subtle bg-background py-14 md:py-16 lg:py-20"
+    <FaqSectionLayout
+      labelledBy="pricing-faq-heading"
+      className="border-t border-border-subtle py-14 md:py-16 lg:py-20"
+      gridClassName="grid grid-cols-1 gap-10 lg:grid-cols-[380px_1fr] lg:gap-16"
+      heading="Frequently asked questions"
+      headingClassName="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
+      description="Everything you need to know about plans, credits, and billing."
+      action={
+        <Link
+          to="/contact"
+          className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+        >
+          <span>Contact support</span>
+          <ArrowUpRight className="size-3.5 text-foreground-secondary" aria-hidden="true" />
+        </Link>
+      }
     >
-      <PublicContainer>
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[380px_1fr] lg:gap-16">
-          <div className="lg:sticky lg:top-24 lg:self-start">
-            <h2
-              id="pricing-faq-heading"
-              className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[32px]"
-            >
-              Frequently asked questions
-            </h2>
-            <p className="mt-3 text-[15px] leading-[1.6] text-foreground-secondary">
-              Everything you need to know about plans, credits, and billing.
-            </p>
-            <div className="mt-4">
-              <Link
-                to="/contact"
-                className="inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-              >
-                <span>Contact support</span>
-                <ArrowUpRight className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          <div>
-            <Accordion
-              defaultValue={[PRICING_FAQ_ITEMS[0]!.id]}
-              className="border-t border-border-subtle"
-            >
-              {PRICING_FAQ_ITEMS.map((item) => (
-                <AccordionItem key={item.id} value={item.id}>
-                  <AccordionTrigger>{item.question}</AccordionTrigger>
-                  <AccordionContent>{item.answer}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </div>
-        </div>
-      </PublicContainer>
-    </section>
+      <Accordion
+        defaultValue={[PRICING_FAQ_ITEMS[0]!.id]}
+        className="border-t border-border-subtle"
+      >
+        {PRICING_FAQ_ITEMS.map((item) => (
+          <AccordionItem key={item.id} value={item.id}>
+            <AccordionTrigger>{item.question}</AccordionTrigger>
+            <AccordionContent>{item.answer}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    </FaqSectionLayout>
   )
 }

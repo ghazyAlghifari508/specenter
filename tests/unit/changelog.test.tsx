@@ -282,6 +282,67 @@ describe('F07 Changelog page and timeline', () => {
     expect(app.container.querySelectorAll('article')).toHaveLength(4)
   })
 
+  it('reserves measured end runway so the final sticky card can finish stacking before pagination', async () => {
+    window.innerHeight = 900
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }))
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const height = this.hasAttribute('data-release-card') ? 240 : 0
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        right: 0,
+        bottom: height,
+        left: 0,
+        width: 0,
+        height,
+        toJSON: () => ({}),
+      }
+    })
+
+    const olderEntry: ReleaseEntry = {
+      id: 'release-older-stack-test',
+      category: 'improvement',
+      displayDate: 'September 2026',
+      title: 'Older stack test entry',
+    }
+    const app = await mountChangelog({
+      loadOlderReleases: async () => [olderEntry],
+    })
+    cleanups.push(app.unmount)
+
+    const timeline = app.container.querySelector('[data-release-card]')?.parentElement
+    expect(timeline?.style.paddingBottom).toBe('314px')
+    expect(timeline?.nextElementSibling?.textContent).toContain('Load older updates')
+
+    act(() => {
+      findButtonByText(app.container, 'Features').click()
+    })
+    expect(timeline?.style.paddingBottom).toBe('286px')
+    act(() => {
+      findButtonByText(app.container, 'All').click()
+    })
+    expect(timeline?.style.paddingBottom).toBe('314px')
+
+    await act(async () => {
+      findButtonByText(app.container, 'Load older updates').click()
+      await Promise.resolve()
+    })
+    expect(timeline?.style.paddingBottom).toBe('328px')
+    expect(timeline?.nextElementSibling?.textContent).toContain('Load older updates')
+  })
+
   it('displays filtered empty state and restores entries when clicking View all', async () => {
     const onlyFeatureEntries = CHANGELOG_RELEASES.filter((item) => item.category === 'feature')
     const app = await mountChangelog({ initialReleases: onlyFeatureEntries })

@@ -153,40 +153,6 @@ export const HELP_CENTER_GUIDES: readonly HelpGuide[] = [
   },
 ]
 
-export type HelpAnswerDestination = { kind: 'article'; slug: string } | { kind: 'pricing-faq' }
-
-export interface HelpQuickAnswer {
-  question: string
-  destination: HelpAnswerDestination
-}
-
-export const HELP_QUICK_ANSWERS: readonly HelpQuickAnswer[] = [
-  {
-    question: 'How many projects can I create?',
-    destination: { kind: 'pricing-faq' },
-  },
-  {
-    question: 'What happens when I run out of AI credits?',
-    destination: { kind: 'article', slug: 'how-ai-usage-works' },
-  },
-  {
-    question: 'Which plans include AI Agent implementation?',
-    destination: { kind: 'pricing-faq' },
-  },
-  {
-    question: 'Can I edit my generated documents?',
-    destination: { kind: 'article', slug: 'edit-specifications' },
-  },
-  {
-    question: 'How do I export my project plan?',
-    destination: { kind: 'article', slug: 'export-your-plan' },
-  },
-  {
-    question: 'Does Specenter include Claude Code or Codex?',
-    destination: { kind: 'pricing-faq' },
-  },
-]
-
 /**
  * Resolves the curated slugs against the live catalog, dropping anything the
  * catalog no longer contains so the directory can never link to a dead route.
