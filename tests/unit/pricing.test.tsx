@@ -450,6 +450,18 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       'extra-usage-100',
       'extra-usage-250',
     ])
+    for (const quantity of [50, 100, 250]) {
+      const moduleRects = configurator.querySelectorAll(
+        `[data-testid="credit-pack-${quantity}"] svg rect`,
+      )
+      const expectedModules = quantity === 50 ? 2 : quantity === 100 ? 3 : 4
+      expect(moduleRects).toHaveLength(expectedModules)
+      for (const rect of moduleRects) {
+        expect(rect.getAttribute('stroke')).toBe('#0b0b0f')
+        expect(rect.getAttribute('stroke-width')).toBe('1.75')
+        expect(rect.getAttribute('rx')).toBe('3')
+      }
+    }
 
     const preview = (part: string) =>
       configurator.querySelector(`[data-testid="credit-preview-${part}"]`)?.textContent
