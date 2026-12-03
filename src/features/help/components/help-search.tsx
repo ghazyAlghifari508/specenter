@@ -12,13 +12,19 @@ export interface HelpSearchProps {
   query: string
   onQueryChange: (nextQuery: string) => void
   isLoading?: boolean
+  placeholder?: string
 }
 
 /**
  * Interactive local article search bar matching `15245` / `33936` Search & Category States.
  * Supports Ctrl+K / Cmd+K focus, Escape/outside dismiss, Arrow/Enter keyboard selection, and Clear button.
  */
-export function HelpSearch({ query, onQueryChange, isLoading = false }: HelpSearchProps) {
+export function HelpSearch({
+  query,
+  onQueryChange,
+  isLoading = false,
+  placeholder = 'Search articles...',
+}: HelpSearchProps) {
   const navigate = useNavigate()
   const inputId = useId()
   const listboxId = useId()
@@ -140,7 +146,7 @@ export function HelpSearch({ query, onQueryChange, isLoading = false }: HelpSear
             setIsOpen(true)
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Search articles..."
+          placeholder={placeholder}
           className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-foreground placeholder:text-foreground-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
 

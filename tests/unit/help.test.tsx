@@ -300,20 +300,88 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     expect(searchInput.value).toBe('')
     expect(app.container.querySelector('[data-testid="help-search-results"]')).toBeNull()
 
-    // Selecting "Billing & usage" filters list in-place
-    const billingTopicBtn = Array.from(
-      app.container.querySelectorAll('[role="group"][aria-label="Help topics"] button'),
-    ).find((b) => b.textContent?.includes('Billing & usage')) as HTMLButtonElement
-    await act(async () => {
-      billingTopicBtn.click()
-    })
-    expect(billingTopicBtn.getAttribute('aria-pressed')).toBe('true')
-    const filteredList = app.container.querySelector('[data-testid="filtered-topic-articles"]')!
-    expect(filteredList.textContent).toContain('How AI usage works')
-    expect(filteredList.textContent).toContain('Manage your subscription')
-    expect(filteredList.textContent).toContain('Get help with billing')
+    const text = app.container.textContent ?? ''
 
-    // Theme toggle preserves selected category and search query
+    // Hero copy and the approved search placeholder
+    expect(text).toContain('How can we help?')
+    expect(text).toContain('Find answers and learn how to use Specenter.')
+    expect(searchInput.getAttribute('placeholder')).toBe('Search projects, PRD, credits...')
+
+    // Compact hero shortcuts resolve to real articles and the billing contact topic
+    const shortcutHrefs = Array.from(
+      app.container.querySelectorAll('nav[aria-label="Popular help topics"] a'),
+    ).map((link) => link.getAttribute('href'))
+    expect(shortcutHrefs).toEqual([
+      '/help/create-your-first-project',
+      '/help/how-ai-usage-works',
+      '/help/export-your-plan',
+      '/contact?topic=billing',
+    ])
+
+    // Three sequential guides, each with a static preview and its own article
+    const guideLinks = Array.from(
+      app.container.querySelectorAll('section[aria-labelledby="help-basics-heading"] ol > li > a'),
+    ) as HTMLAnchorElement[]
+    expect(guideLinks).toHaveLength(3)
+    expect(guideLinks.map((link) => link.textContent)).toEqual([
+      expect.stringContaining('Create your first project'),
+      expect.stringContaining('Generate your project plan'),
+      expect.stringContaining('Put your plan to work'),
+    ])
+    expect(guideLinks.map((link) => link.getAttribute('href'))).toEqual([
+      '/help/create-your-first-project',
+      '/help/understand-your-prd',
+      '/help/export-your-plan',
+    ])
+    // Product previews are real static compositions, not empty skeletons.
+    expect(text).toContain('An expense tracker for freelancers')
+    expect(text).toContain('Product Requirements Document')
+    expect(text).toContain('acceptance-criteria.md')
+
+    // Six topic categories with genuine articles and a working "View all articles" anchor
+    for (const topic of [
+      'Project planning',
+      'Specifications & tasks',
+      'Editing & revisions',
+      'Implementation & export',
+      'Plans & billing',
+      'Account & workspace',
+    ]) {
+      expect(text).toContain(topic)
+    }
+    const viewAllLinks = Array.from(app.container.querySelectorAll('a[href^="#articles-"]'))
+    expect(viewAllLinks).toHaveLength(6)
+    // Every article stays reachable from the page, even outside the featured three.
+    expect(text).toContain('Organize features')
+    expect(text).toContain('Review document versions')
+
+    // Quick answers are plain rows, never another accordion
+    const quickList = app.container.querySelector('#quick-answers-heading + p')!
+    expect(quickList).not.toBeNull()
+    expect(text).toContain('How many projects can I create?')
+    expect(text).toContain('Does Specenter include Claude Code or Codex?')
+    expect(app.container.querySelectorAll('[role="tablist"]').length).toBe(0)
+    const faqLink = Array.from(app.container.querySelectorAll('a')).find((link) =>
+      link.textContent?.includes('View all FAQs'),
+    ) as HTMLAnchorElement
+    expect(faqLink.getAttribute('href')).toBe('/#faq')
+    const pricingAnswer = Array.from(app.container.querySelectorAll('a')).find((link) =>
+      link.getAttribute('href')?.includes('/pricing#pricing-faq-heading'),
+    )
+    expect(pricingAnswer?.textContent).toContain('How many projects can I create?')
+
+    // Support rows: contact plus the real technical-issue form
+    const supportText = app.container.textContent ?? ''
+    expect(supportText).toContain('Still need help?')
+    expect(supportText).toContain('Contact support')
+    expect(supportText).toContain('Report an issue')
+    const supportHrefs = Array.from(app.container.querySelectorAll('section a')).map((link) =>
+      link.getAttribute('href'),
+    )
+    expect(supportHrefs).toContain('/contact')
+    expect(supportHrefs).toContain('/contact?topic=technical')
+
+    // Theme toggle preserves the search query
     await act(async () => {
       setReactInputValue(searchInput, 'Fintrack')
     })
@@ -325,16 +393,6 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     })
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(searchInput.value).toBe('Fintrack')
-    expect(billingTopicBtn.getAttribute('aria-pressed')).toBe('true')
-
-    // "Show all featured guides" restores default featured list
-    const showAllBtn = Array.from(app.container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Show all featured guides'),
-    ) as HTMLButtonElement
-    await act(async () => {
-      showAllBtn.click()
-    })
-    expect(app.container.querySelector('[data-testid="featured-guides-list"]')).not.toBeNull()
   })
 
   it('renders source-backed Create your first project article with matching TOC headings, PH-01..PH-03 illustrations, sidebar state, feedback isolation, and Next article', async () => {
