@@ -154,7 +154,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
                   </Link>
 
                   {/* Monthly AI usage */}
-                  <div className="rounded-[8px] border border-border-subtle bg-surface-subtle p-3.5 dark:bg-[#202020]">
+                  <div>
                     <p className="text-[14px] font-medium leading-[1.4] text-foreground">
                       Monthly AI usage
                     </p>
