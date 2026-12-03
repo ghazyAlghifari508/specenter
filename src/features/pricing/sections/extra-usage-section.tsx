@@ -47,6 +47,8 @@ function CreditPackIcon({ modules }: { modules: number }) {
           height={CREDIT_MODULE.height}
           rx={CREDIT_MODULE.radius}
           fill={index === topIndex ? 'var(--accent)' : 'currentColor'}
+          stroke="#0b0b0f"
+          strokeWidth="1.75"
         />
       ))}
       <path
