@@ -1,42 +1,49 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { getButtonClassName } from '@/components/ui/button'
+import { PricingShapeWavesBackground } from '@/features/pricing/components/shape-waves-background'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import type { BillingPeriod } from '@/features/pricing/pricing-content'
+import { cn } from '@/lib/cn'
 
 export interface PricingClosingSectionProps {
   billingPeriod: BillingPeriod
 }
 
 /**
- * Closing Free Trial CTA band (`bg-surface`) matching FigCraft `8449` / `32016`.
+ * Closing free-trial CTA: a centered composition on the theme surface with the
+ * React Bits Shape Waves background behind it. The banner was removed in R23.
  */
 export function PricingClosingSection({ billingPeriod }: PricingClosingSectionProps) {
   return (
     <section
       aria-labelledby="pricing-closing-heading"
-      className="border-t border-border-subtle bg-surface-subtle py-12 md:py-14"
+      className="relative isolate overflow-hidden border-t border-border-subtle bg-background"
     >
-      <PublicContainer>
-        <div className="flex flex-col gap-5 rounded-[12px] border border-border bg-accent-subtle px-6 py-7 bg-accent-subtle sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:py-8">
-          <div>
-            <h2
-              id="pricing-closing-heading"
-              className="text-[22px] font-normal leading-[1.3] tracking-[-0.02em] text-accent-text md:text-[24px]"
-            >
-              Try Specenter for free
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-[1.5] text-accent-text">
-              Start planning your first software project.
-            </p>
-          </div>
+      <PricingShapeWavesBackground />
+
+      <PublicContainer className="relative z-10">
+        <div className="flex flex-col items-center py-20 text-center md:py-28 lg:py-32">
+          <h2
+            id="pricing-closing-heading"
+            className="max-w-[560px] text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-foreground md:text-[34px] lg:text-[40px]"
+          >
+            Plan your first project for free.
+          </h2>
+          <p className="mt-4 max-w-[520px] text-[15px] leading-[1.6] text-foreground-secondary md:text-[17px]">
+            Turn your idea into a structured plan before you start coding.
+          </p>
 
           <Link
             to="/register"
             onClick={() => saveSelectedPlanDraft('free', billingPeriod, 'pricing-closing')}
-            className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-[6px] bg-[#161616] px-5 py-2.5 text-[14px] font-medium text-white transition-colors hover:bg-[#292929] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 sm:w-auto dark:bg-accent dark:text-accent-foreground dark:hover:bg-accent-hover"
+            className={cn(
+              getButtonClassName({ variant: 'primary', size: 'md' }),
+              'mt-8 justify-center',
+            )}
           >
-            <span>Get started</span>
+            <span>Get started for free</span>
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
