@@ -435,75 +435,51 @@ export interface PricingFaqItem {
 
 export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
   {
-    id: 'how-ai-usage-works',
-    question: 'How does AI usage work?',
+    id: 'free-plan-included',
+    question: "What's included in the Free plan?",
     answer:
-      'Your plan includes a monthly AI usage allowance for AI-powered generation and revisions. Manual editing and document exports do not consume usage.',
+      'You can plan one project, generate product requirements, acceptance criteria, and implementation tasks, edit your documents manually, and export your plan as Markdown.',
+  },
+  {
+    id: 'project-limits',
+    question: 'How many projects can I create?',
+    answer:
+      'Free includes one project, Starter includes up to three, and Pro and Max include unlimited projects. Each project contains its own planning documents and implementation tasks. AI generation remains subject to your credit allowance.',
+  },
+  {
+    id: 'ai-agent-implementation',
+    question: 'Which plans include AI Agent implementation?',
+    answer:
+      'Implement with AI Agent is available on Pro and Max. Free and Starter users can still export their planning documents as Markdown and use them manually with their preferred coding tools.',
+  },
+  {
+    id: 'ai-credits',
+    question: 'How do AI credits work?',
+    answer:
+      'AI-powered generation and revisions consume credits. Reading, manual editing, task management, and document exports do not. Your monthly credit allowance resets each month, and unused monthly credits do not roll over.',
+  },
+  {
+    id: 'out-of-ai-credits',
+    question: 'What happens when I run out of AI credits?',
+    answer:
+      'You can still access, edit, and export your existing plans. Additional AI generation requires available credits. Pro and Max subscribers can purchase extra credits.',
+  },
+  {
+    id: 'purchase-extra-credits',
+    question: 'Can I purchase additional AI credits?',
+    answer:
+      'Yes, on Pro and Max. Extra credits are a one-time purchase and are consumed after your monthly allowance runs out. There are no automatic top-ups or additional recurring charges.',
   },
   {
     id: 'yearly-billing',
     question: 'How does yearly billing work?',
-    answer:
-      'Yearly billing charges the full annual amount once for twelve months of access. Plan features are identical to Monthly, and your monthly AI usage allowance still resets every month — a full year of allowance is not granted up front.',
+    // Yearly prices are read from the shared plan catalog so they stay in sync.
+    answer: `Pay for 10 months and get 12 months of access. Starter costs ${formatUsd(PLAN_CATALOG.starter.pricing.annual)} per year, Pro costs ${formatUsd(PLAN_CATALOG.pro.pricing.annual)}, and Max costs ${formatUsd(PLAN_CATALOG.max.pricing.annual)}. Your AI credit allowance still resets monthly.`,
   },
   {
-    id: 'when-out-of-usage',
-    question: 'What happens when I run out of AI usage?',
+    id: 'external-coding-agents',
+    question: 'Does Specenter include Claude Code or Codex?',
     answer:
-      'You can still open existing projects, edit artifacts manually, manage tasks, and export Markdown files without consuming AI usage. Active Pro and Max subscribers may also purchase optional extra AI usage.',
-  },
-  {
-    id: 'manual-edits-free',
-    question: 'Can I edit generated specifications manually?',
-    answer:
-      'Yes. Direct edits to your Feature Canvas, PRD, acceptance criteria, and task plans never consume AI usage.',
-  },
-  {
-    id: 'purchase-extra-usage',
-    question: 'Can I purchase additional usage?',
-    answer:
-      'Active Pro and Max subscribers can make a one-time extra AI usage purchase separately from their subscription. The Free plan is not eligible for extra AI usage.',
-  },
-  {
-    id: 'unused-rollover',
-    question: 'Does unused monthly usage roll over?',
-    answer:
-      'No. Monthly AI usage allowances renew on a monthly schedule, and unused monthly allowance does not carry over into the next cycle—even when billed yearly.',
-  },
-  {
-    id: 'extra-usage-renewal',
-    question: 'Does extra usage renew automatically?',
-    answer:
-      'No. Extra AI usage is a one-time purchase only, with no automatic renewal, no automatic top-up, and no pay-as-you-go billing.',
-  },
-  {
-    id: 'consumption-order',
-    question: 'Which usage allowance is consumed first?',
-    answer:
-      'Your available monthly AI usage allowance is always consumed first. Any available extra AI usage balance is only used once your monthly allowance runs out.',
-  },
-  {
-    id: 'change-plan',
-    question: 'Can I change my plan later?',
-    answer:
-      'Plan upgrades and switches will be managed in Plan & Billing when subscriptions launch. Detailed upgrade proration and cancellation rules are still provisional.',
-  },
-  {
-    id: 'external-agents',
-    question: 'Does a Specenter subscription include Claude Code or Codex?',
-    answer:
-      'No. Specenter exports plain Markdown specifications for external coding tools like Claude Code, Codex, Cursor, Google Antigravity, and OpenCode, and does not include subscriptions to those tools.',
-  },
-  {
-    id: 'what-to-export',
-    question: 'What can I export?',
-    answer:
-      'You can export your planning workspace as Markdown artifacts—including prd.md, acceptance-criteria.md, and ordered tasks/ prompt files—at any time without consuming AI usage.',
-  },
-  {
-    id: 'payment-methods',
-    question: 'Which payment methods are available?',
-    answer:
-      'Supported payment methods and refund settlement terms are still provisional and will be published before paid checkout opens.',
+      'No. Specenter provides the planning and agent handoff workflow. Access to external coding agents is separate and may require its own subscription or API credits.',
   },
 ] as const

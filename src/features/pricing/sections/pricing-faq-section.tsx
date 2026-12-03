@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
@@ -10,50 +9,12 @@ import {
 } from '@/components/ui/accordion'
 import { PRICING_FAQ_ITEMS } from '@/features/pricing/pricing-content'
 
-const MOBILE_MEDIA_QUERY = '(max-width: 767px)'
-
 /**
  * Pricing FAQ section (`bg-background`) reusing F02 Accordion.
- * First item ("How does AI usage work?") is expanded initially per `public.figcraft`.
+ * Single-open accordion: the first item ("What's included in the Free plan?")
+ * is expanded initially and any open item can be collapsed again.
  */
 export function PricingFaqSection() {
-  const [isMobile, setIsMobile] = useState(false)
-  const [openItems, setOpenItems] = useState<string[]>([PRICING_FAQ_ITEMS[0]!.id])
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return
-    }
-
-    const mq = window.matchMedia(MOBILE_MEDIA_QUERY)
-    const syncViewport = (matches: boolean) => {
-      setIsMobile(matches)
-      if (matches) {
-        setOpenItems((prev) => (prev.length > 1 ? [prev[prev.length - 1]!] : prev))
-      }
-    }
-
-    syncViewport(mq.matches)
-    const handleChange = (event: MediaQueryListEvent) => syncViewport(event.matches)
-
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', handleChange)
-      return () => mq.removeEventListener('change', handleChange)
-    }
-
-    mq.addListener(handleChange)
-    return () => mq.removeListener(handleChange)
-  }, [])
-
-  const handleValueChange = (nextValue: unknown[]) => {
-    const stringValues = nextValue.filter((entry): entry is string => typeof entry === 'string')
-    if (isMobile && stringValues.length > 1) {
-      setOpenItems([stringValues[stringValues.length - 1]!])
-      return
-    }
-    setOpenItems(stringValues)
-  }
-
   return (
     <section
       aria-labelledby="pricing-faq-heading"
@@ -69,7 +30,7 @@ export function PricingFaqSection() {
               Frequently asked questions
             </h2>
             <p className="mt-3 text-[15px] leading-[1.6] text-foreground-secondary">
-              Answers about plans, monthly AI usage, and optional extra usage.
+              Everything you need to know about plans, credits, and billing.
             </p>
             <div className="mt-4">
               <Link
@@ -84,9 +45,7 @@ export function PricingFaqSection() {
 
           <div>
             <Accordion
-              multiple={!isMobile}
-              value={openItems}
-              onValueChange={handleValueChange}
+              defaultValue={[PRICING_FAQ_ITEMS[0]!.id]}
               className="border-t border-border-subtle"
             >
               {PRICING_FAQ_ITEMS.map((item) => (

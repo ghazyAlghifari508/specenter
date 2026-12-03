@@ -537,17 +537,18 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       yearlyTab.click()
     })
 
-    // First FAQ starts open; open second question
-    expect(app.container.textContent).toContain(
-      'Manual editing and document exports do not consume',
-    )
+    // First FAQ starts open; opening another question collapses it (single-open)
+    expect(app.container.textContent).toContain('export your plan as Markdown')
     const secondFaqTrigger = Array.from(app.container.querySelectorAll('button')).find((btn) =>
-      btn.textContent?.includes('Can I edit generated specifications manually?'),
+      btn.textContent?.includes('How many projects can I create?'),
     )!
     await act(async () => {
       secondFaqTrigger.click()
     })
-    expect(app.container.textContent).toContain('never consume AI usage')
+    expect(app.container.textContent).toContain(
+      'Each project contains its own planning documents and implementation tasks.',
+    )
+    expect(app.container.textContent).not.toContain('edit your documents manually')
 
     // Toggle dark theme and confirm Yearly + expanded FAQ remain intact
     const themeToggle = app.container.querySelector(
@@ -558,7 +559,9 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     })
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(app.container.textContent).toContain('Billed $50 yearly')
-    expect(app.container.textContent).toContain('never consume AI usage')
+    expect(app.container.textContent).toContain(
+      'Each project contains its own planning documents and implementation tasks.',
+    )
 
     // Click Get Pro CTA -> stores selection draft & navigates to /register cleanly
     const proCol = app.container.querySelector('[data-testid="plan-column-pro"]')!
