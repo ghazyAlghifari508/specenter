@@ -351,6 +351,22 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     }
     const viewAllLinks = Array.from(app.container.querySelectorAll('a[href^="#articles-"]'))
     expect(viewAllLinks).toHaveLength(6)
+    // Every visible article link resolves to an existing catalog entry/route.
+    const helpArticleLinks = Array.from(
+      app.container.querySelectorAll<HTMLAnchorElement>('a[href^="/help/"]'),
+    )
+    for (const link of helpArticleLinks) {
+      const slug = link.pathname.split('/').at(-1) ?? ''
+      expect(findHelpArticleBySlug(slug), link.href).not.toBeNull()
+    }
+    // Each "View all articles" anchor points to a complete, matching section.
+    for (const link of viewAllLinks) {
+      const target = app.container.querySelector(link.getAttribute('href')!)
+      expect(target).not.toBeNull()
+      expect(target?.textContent).toContain(
+        link.closest('article')?.querySelector('h3')?.textContent,
+      )
+    }
     // Every article stays reachable from the page, even outside the featured three.
     expect(text).toContain('Organize features')
     expect(text).toContain('Review document versions')
