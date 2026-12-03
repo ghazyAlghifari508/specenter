@@ -220,12 +220,11 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(text).toContain('Plans & pricing')
     expect(text).toContain('AI usage')
     expect(text).toContain('Compare plans')
-    expect(text).toContain('Need more AI usage?')
+    expect(text).toContain('Extra AI credits, whenever you need them.')
     expect(text).toContain('Frequently asked questions')
     expect(text).toContain('Try Specenter for free')
 
     // Reject obsolete or fabricated terminology
-    expect(text).not.toContain('AI credits')
     expect(text).not.toContain('Small pack')
     expect(text).not.toContain('Medium pack')
     expect(text).not.toContain('Large pack')
@@ -287,11 +286,15 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
 
     const text = app.container.textContent ?? ''
     expect(text).not.toContain('What counts toward your AI usage?')
-    expect(text).toContain('Available for active Pro and Max subscribers')
-    expect(text).toContain('Monthly allowance is always used first')
-    expect(text).toContain('No automatic top-up and no pay-as-you-go billing')
+    expect(text).toContain('One-time credit purchases')
+    expect(text).toContain('No automatic top-ups')
+    expect(text).toContain('Keep your existing subscription')
+    expect(text).toContain('Available on Pro and Max.')
+    expect(text).toContain('Used after your monthly credits run out.')
+    expect(text).toContain('One-time purchases. No recurring charges.')
     expect(text).toContain('+50')
     expect(text).toContain('+250')
+    expect(text).not.toContain('Package pricing is not published yet.')
     expect(text).toContain('Compare features and find the plan that fits your workflow.')
     expect(text).not.toContain('Plan prices are final.')
     expect(text).not.toContain('Entitlements marked with a dash are not decided yet.')
