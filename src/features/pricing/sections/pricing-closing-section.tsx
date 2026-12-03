@@ -31,7 +31,7 @@ export function PricingClosingSection({ billingPeriod }: PricingClosingSectionPr
           >
             Plan your first project for free.
           </h2>
-          <p className="mt-4 max-w-[520px] text-[15px] leading-[1.6] text-foreground-secondary md:text-[17px]">
+          <p className="mt-4 max-w-[520px] text-[15px] leading-[1.6] text-foreground md:text-[17px]">
             Turn your idea into a structured plan before you start coding.
           </p>
 

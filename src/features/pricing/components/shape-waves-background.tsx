@@ -38,8 +38,8 @@ const WAVE_CONFIG: Omit<ShapeWavesProps, 'color' | 'hoverColor' | 'backgroundCol
  * Specenter cyan accent.
  */
 const WAVE_COLORS = {
-  light: { backgroundColor: '#ffffff', color: '#8a8a8a', hoverColor: '#00b8ed' },
-  dark: { backgroundColor: '#141414', color: '#929292', hoverColor: '#00b8ed' },
+  light: { backgroundColor: '#ffffff', color: '#bdbdbd', hoverColor: '#00b8ed' },
+  dark: { backgroundColor: '#141414', color: '#8a8a8a', hoverColor: '#00b8ed' },
 } as const
 
 /**

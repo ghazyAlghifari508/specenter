@@ -70,7 +70,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
           </p>
         </div>
 
-        <div className="mt-8 overflow-x-auto rounded-[12px] border border-border bg-surface">
+        <div className="relative mt-8 overflow-x-auto rounded-[12px] border border-border bg-surface">
           <table className="w-full min-w-[680px] table-fixed border-separate border-spacing-0 text-left">
             <caption className="sr-only">
               Comparison of Free, Starter, Pro, and Max plans and entitlements
