@@ -506,13 +506,6 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
  * enough to stay readable while pinned, so long entries never get clipped.
  */
 .changelog-stack-card {
-  position: sticky;
   isolation: isolate;
   box-shadow: 0 -1px 0 var(--border);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .changelog-stack-card {
-    position: static;
-  }
 }

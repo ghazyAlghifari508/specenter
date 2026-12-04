@@ -14,10 +14,16 @@ import {
 } from '@/features/changelog/release-content'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
 import { cn } from '@/lib/cn'
+import {
+  computeStackLayout,
+  getStackProgress,
+  type StackLayoutData,
+} from '@/features/changelog/stack-layout'
 
 const STACK_TOP_BASE = 96
 const STACK_STEP = 14
 const STACK_END_GAP = 32
+const STACK_GAP = 12
 
 export type OlderReleasesLoader = (
   loadedCount: number,
@@ -43,7 +49,8 @@ export function ChangelogPage({
   const [activeFilter, setActiveFilter] = useState<ReleaseFilter>('all')
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const [stacked, setStacked] = useState(false)
-  const [stackEndPadding, setStackEndPadding] = useState(0)
+  const [stackData, setStackData] = useState<StackLayoutData | null>(null)
+  const [stackProgress, setStackProgress] = useState(0)
   const stackRegionRef = useRef<HTMLDivElement | null>(null)
   const prefersReducedMotion = usePrefersReducedMotion()
   const [hasMoreUpdates, setHasMoreUpdates] = useState(initialReleases.length > 0)
@@ -59,43 +66,73 @@ export function ChangelogPage({
 
   const visibleReleases = filterReleases(releases, activeFilter)
 
-  /**
-   * Stacking is enabled only when it cannot hide content: wide viewport, motion
-   * allowed, and every entry short enough to read while stuck below the navbar.
-   * Otherwise the timeline keeps its natural flow.
-   */
+  // Stacking is eligible on wide viewports when motion is allowed and at least
+  // two entries are shown. Transforms additionally require every entry to stay
+  // legible within the viewport, so variable-height stacks never clip content.
+  const stackEligible =
+    !prefersReducedMotion &&
+    visibleReleases.length >= 2 &&
+    (typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches)
+
   useEffect(() => {
+    if (!stackEligible) {
+      setStacked(false)
+      setStackData(null)
+      setStackProgress(0)
+      return
+    }
     const region = stackRegionRef.current
     if (!region) {
       return
     }
 
-    const evaluate = () => {
+    const measure = () => {
       const cards = Array.from(region.querySelectorAll<HTMLElement>('[data-release-card]'))
-      if (prefersReducedMotion || cards.length < 2) {
+      const heights = cards.map((card) => card.getBoundingClientRect().height)
+      if (heights.length < 2 || heights.some((h) => !Number.isFinite(h) || h <= 0)) {
         setStacked(false)
-        setStackEndPadding(0)
+        setStackData(null)
+        setStackProgress(0)
         return
       }
-      const wideEnough = window.matchMedia('(min-width: 1024px)').matches
-      const heights = cards.map((card) => card.getBoundingClientRect().height)
       const tallest = Math.max(...heights)
-      const canStack = wideEnough && tallest + STACK_TOP_BASE + STACK_END_GAP < window.innerHeight
-      const lastTopOffset = (cards.length - 1) * STACK_STEP
-      const lastCardHeight = heights.at(-1) ?? 0
-      setStacked(canStack)
-      setStackEndPadding(canStack ? lastTopOffset + lastCardHeight + STACK_END_GAP : 0)
+      const readable = tallest + STACK_TOP_BASE + STACK_END_GAP < window.innerHeight
+      const layout = computeStackLayout(heights, {
+        step: STACK_STEP,
+        gap: STACK_GAP,
+        base: STACK_TOP_BASE,
+        regionTop: region.getBoundingClientRect().top + window.scrollY,
+      })
+      setStacked(readable)
+      setStackData(layout)
+      setStackProgress(0)
     }
 
-    evaluate()
-    window.addEventListener('resize', evaluate)
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(evaluate) : null
+    measure()
+    window.addEventListener('resize', measure)
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
     observer?.observe(region)
     return () => {
-      window.removeEventListener('resize', evaluate)
+      window.removeEventListener('resize', measure)
       observer?.disconnect()
     }
-  }, [prefersReducedMotion, visibleReleases.length, activeFilter])
+  }, [stackEligible, visibleReleases.length, releases.length])
+
+  useEffect(() => {
+    if (!stacked || !stackData) {
+      return
+    }
+    const updateProgress = () => {
+      setStackProgress(getStackProgress(window.scrollY, stackData))
+    }
+    updateProgress()
+    window.addEventListener('scroll', updateProgress, { passive: true })
+    window.addEventListener('resize', updateProgress)
+    return () => {
+      window.removeEventListener('scroll', updateProgress)
+      window.removeEventListener('resize', updateProgress)
+    }
+  }, [stacked, stackData])
 
   const handleSelectFilter = (nextFilter: ReleaseFilter) => {
     setActiveFilter(nextFilter)
@@ -212,8 +249,15 @@ export function ChangelogPage({
             {/* CL03 — Release Timeline */}
             <div
               ref={stackRegionRef}
-              style={stacked ? { paddingBottom: stackEndPadding } : undefined}
-              className={cn(stacked ? 'space-y-3' : 'divide-y divide-border')}
+              style={
+                stacked && stackData
+                  ? {
+                      height: `${stackData.natural - (stackData.natural - stackData.collapsed) * stackProgress}px`,
+                      overflow: 'hidden',
+                    }
+                  : undefined
+              }
+              className={cn(stackEligible ? 'space-y-3' : 'divide-y divide-border')}
             >
               {visibleReleases.map((entry, entryIndex) => {
                 const isFeature = entry.category === 'feature'
@@ -223,17 +267,18 @@ export function ChangelogPage({
                     data-release-card=""
                     data-testid={`release-entry-${entry.id}`}
                     style={
-                      stacked
+                      stacked && stackData
                         ? {
-                            top: `${STACK_TOP_BASE + entryIndex * STACK_STEP}px`,
+                            position: 'relative',
+                            transform: `translateY(${-(stackData.shift[entryIndex] ?? 0) * stackProgress}px)`,
                             zIndex: entryIndex + 1,
                           }
                         : undefined
                     }
                     className={cn(
                       'grid grid-cols-1 gap-4 md:grid-cols-[156px_minmax(0,1fr)] md:gap-8 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-12',
-                      stacked
-                        ? 'changelog-stack-card rounded-[12px] border border-border bg-surface px-0 py-8'
+                      stackEligible
+                        ? 'changelog-stack-card rounded-[12px] border border-border bg-surface px-6 py-7 md:px-7 md:py-8'
                         : 'py-10 lg:py-12',
                     )}
                   >
