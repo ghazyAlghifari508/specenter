@@ -120,7 +120,6 @@ function DiscoveryWorkspaceSession({
   const [projectName, setProjectName] = useState(project.name)
   const [subPhase, setSubPhase] = useState<DiscoverySubPhase>('active')
   const [direction, setDirection] = useState<'idle' | 'forward' | 'backward'>('idle')
-  const [editingFromReviewIndex, setEditingFromReviewIndex] = useState<number | null>(null)
   const [reconciledChangedIds, setReconciledChangedIds] = useState<string[]>([])
   const [showResumedBanner, setShowResumedBanner] = useState(
     () =>
@@ -218,20 +217,6 @@ function DiscoveryWorkspaceSession({
     const current = draftRef.current
     const total = current.questions.length
 
-    if (editingFromReviewIndex !== null) {
-      const nextDraft: DiscoveryDraft = {
-        ...current,
-        viewMode: 'review',
-        updatedAt: new Date().toISOString(),
-      }
-      const saved = await persistDraft(nextDraft)
-      if (!saved) {
-        return
-      }
-      setDraft(nextDraft)
-      setEditingFromReviewIndex(null)
-      return
-    }
 
     const isLast = current.currentQuestionIndex >= total - 1
     const nextIndex = isLast ? current.currentQuestionIndex : current.currentQuestionIndex + 1
@@ -282,11 +267,6 @@ function DiscoveryWorkspaceSession({
   const handleBackQuestion = () => {
     const current = draftRef.current
 
-    if (editingFromReviewIndex !== null) {
-      setEditingFromReviewIndex(null)
-      setDraft((prev) => ({ ...prev, viewMode: 'review' }))
-      return
-    }
 
     if (current.currentQuestionIndex === 0) {
       setIdeaEditBuffer(current.ideaText)
@@ -632,7 +612,6 @@ function DiscoveryWorkspaceSession({
           totalQuestions={draft.questions.length}
           answer={draft.answers[activeQuestion.id]}
           direction={direction}
-          editingFromReview={editingFromReviewIndex !== null}
           hasSaveError={saveState === 'error' && !isOffline}
           isAdvancing={saveDraftMutation.isPending}
           onChangeAnswer={(nextAnswer) => updateAnswerInDraft(activeQuestion.id, nextAnswer)}
@@ -670,15 +649,6 @@ function DiscoveryWorkspaceSession({
           }}
           onRequestUpdateIdea={(nextIdeaText) => {
             setPendingIdeaUpdate(nextIdeaText)
-          }}
-          onOpenQuestionPicker={(questionIndex) => {
-            setEditingFromReviewIndex(questionIndex)
-            setDirection('backward')
-            setDraft((prev) => ({
-              ...prev,
-              currentQuestionIndex: questionIndex,
-              viewMode: 'questions',
-            }))
           }}
           onBackToQuestions={() => {
             setDirection('backward')

@@ -1,0 +1,262 @@
+import { Check } from 'lucide-react'
+import { cn } from '@/lib/cn'
+import type { DiscoveryAnswer, DiscoveryQuestion } from '@/schemas/discovery'
+import { AddFeatureField, OtherOptionField } from './custom-answer'
+
+export interface AnswerOptionListProps {
+  question: DiscoveryQuestion
+  answer: DiscoveryAnswer
+  onChange: (nextAnswer: DiscoveryAnswer) => void
+}
+
+/**
+ * Renders the answer input for a discovery question with the neutral selection
+ * system from R31: selected rows use a subtle neutral surface, text keeps its
+ * normal foreground, and cyan is reserved for the functional radio/checkbox
+ * indicators. List rows always show the indicator on the right.
+ */
+export function AnswerOptionList({ question, answer, onChange }: AnswerOptionListProps) {
+  const isSingle = question.type === 'single-choice'
+  const isChips = question.type === 'multiple-choice' && question.presentation === 'chips'
+
+  const toggleOption = (optionId: string) => {
+    if (isSingle) {
+      onChange({
+        ...answer,
+        selectedIds: [optionId],
+        otherSelected: false,
+        uncertain: false,
+      })
+      return
+    }
+
+    const exists = answer.selectedIds.includes(optionId)
+    onChange({
+      ...answer,
+      selectedIds: exists
+        ? answer.selectedIds.filter((id) => id !== optionId)
+        : [...answer.selectedIds, optionId],
+      uncertain: false,
+    })
+  }
+
+  const toggleOther = () => {
+    if (isSingle) {
+      const nextExpanded = !answer.otherSelected
+      onChange({
+        ...answer,
+        selectedIds: nextExpanded ? [] : answer.selectedIds,
+        otherSelected: nextExpanded,
+        uncertain: false,
+      })
+      return
+    }
+    onChange({
+      ...answer,
+      otherSelected: !answer.otherSelected,
+      uncertain: false,
+    })
+  }
+
+  if (question.type === 'free-text') {
+    return (
+      <div className="w-full">
+        <textarea
+          id={`question-textarea-${question.id}`}
+          aria-label={question.prompt}
+          rows={5}
+          value={answer.freeText}
+          onChange={(event) =>
+            onChange({
+              ...answer,
+              freeText: event.target.value,
+              optionalDeclined: false,
+              uncertain: false,
+            })
+          }
+          placeholder={question.placeholder ?? 'Share any helpful details...'}
+          className="min-h-[140px] w-full resize-none rounded-[12px] border border-border bg-surface p-3.5 text-[14px] leading-[1.6] text-foreground placeholder:text-foreground-muted transition-colors focus:border-accent focus:outline-none dark:bg-[#1C1C1C]"
+        />
+      </div>
+    )
+  }
+
+  if (isChips) {
+    return (
+      <div className="space-y-3">
+        <div role="group" aria-label={question.prompt} className="flex flex-wrap gap-2.5">
+          {question.options.map((option) => {
+            const selected = answer.selectedIds.includes(option.id)
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleOption(option.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  selected
+                    ? 'border-foreground-muted/60 bg-surface-subtle text-foreground'
+                    : 'border-border bg-surface text-foreground-secondary hover:border-foreground-muted/50 hover:text-foreground dark:bg-[#1C1C1C]',
+                )}
+              >
+                {selected ? (
+                  <Check className="size-3.5 text-accent" strokeWidth={2.6} aria-hidden="true" />
+                ) : null}
+                <span>{option.label}</span>
+              </button>
+            )
+          })}
+
+          {question.allowOther ? (
+            <button
+              type="button"
+              aria-expanded={answer.otherSelected}
+              onClick={toggleOther}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                answer.otherSelected
+                  ? 'border-foreground-muted/60 bg-surface-subtle text-foreground'
+                  : 'border-border bg-surface text-foreground-secondary hover:border-foreground-muted/50 hover:text-foreground dark:bg-[#1C1C1C]',
+              )}
+            >
+              {answer.otherSelected ? (
+                <Check className="size-3.5 text-accent" strokeWidth={2.6} aria-hidden="true" />
+              ) : null}
+              <span>Other</span>
+            </button>
+          ) : null}
+        </div>
+
+        {question.allowOther && answer.otherSelected ? (
+          <OtherOptionField
+            variant="chip"
+            expanded
+            value={answer.otherText}
+            onToggleExpand={toggleOther}
+            onChangeValue={(nextText) =>
+              onChange({
+                ...answer,
+                otherSelected: true,
+                otherText: nextText,
+                uncertain: false,
+              })
+            }
+          />
+        ) : null}
+      </div>
+    )
+  }
+
+  // Single-choice and list-based multi-select: connected selection list.
+  return (
+    <div className="space-y-2.5">
+      <div
+        role={isSingle ? 'radiogroup' : 'group'}
+        aria-label={question.prompt}
+        className="overflow-hidden rounded-[12px] border border-border bg-surface divide-y divide-border"
+      >
+        {question.options.map((option) => {
+          const selected = answer.selectedIds.includes(option.id)
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role={isSingle ? 'radio' : 'checkbox'}
+              aria-checked={selected}
+              onClick={() => toggleOption(option.id)}
+              className={cn(
+                'flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                selected ? 'bg-surface-subtle' : 'hover:bg-surface-subtle/60',
+              )}
+            >
+              <span className="text-[14px] font-medium text-foreground">{option.label}</span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'flex size-4 shrink-0 items-center justify-center border',
+                  isSingle ? 'rounded-full' : 'rounded-[4px]',
+                  selected
+                    ? 'border-accent bg-accent text-white dark:text-[#111111]'
+                    : 'border-border-strong bg-transparent',
+                )}
+              >
+                {selected ? <Check className="size-2.5" strokeWidth={3} /> : null}
+              </span>
+            </button>
+          )
+        })}
+
+        {question.allowOther ? (
+          <div>
+            <button
+              type="button"
+              role={isSingle ? 'radio' : 'checkbox'}
+              aria-checked={answer.otherSelected}
+              onClick={toggleOther}
+              className={cn(
+                'flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                answer.otherSelected ? 'bg-surface-subtle' : 'hover:bg-surface-subtle/60',
+              )}
+            >
+              <span className="text-[14px] font-medium text-foreground">Other</span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'flex size-4 shrink-0 items-center justify-center border',
+                  isSingle ? 'rounded-full' : 'rounded-[4px]',
+                  answer.otherSelected
+                    ? 'border-accent bg-accent text-white dark:text-[#111111]'
+                    : 'border-border-strong bg-transparent',
+                )}
+              >
+                {answer.otherSelected ? (
+                  <Check className="size-2.5" strokeWidth={3} />
+                ) : null}
+              </span>
+            </button>
+
+            {answer.otherSelected ? (
+              <div className="px-4 pb-3">
+                <OtherOptionField
+                  variant="row"
+                  expanded
+                  value={answer.otherText}
+                  onToggleExpand={toggleOther}
+                  onChangeValue={(nextText) =>
+                    onChange({
+                      ...answer,
+                      otherSelected: true,
+                      otherText: nextText,
+                      uncertain: false,
+                    })
+                  }
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {question.allowAddFeature ? (
+        <AddFeatureField
+          customItems={answer.customItems}
+          onAddFeature={(feature) =>
+            onChange({
+              ...answer,
+              customItems: [...answer.customItems, feature],
+              uncertain: false,
+            })
+          }
+          onRemoveFeature={(index) =>
+            onChange({
+              ...answer,
+              customItems: answer.customItems.filter((_, idx) => idx !== index),
+              uncertain: false,
+            })
+          }
+        />
+      ) : null}
+    </div>
+  )
+}

@@ -1,7 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/cn'
 
 export interface OtherOptionFieldProps {
   expanded: boolean
@@ -13,50 +12,29 @@ export interface OtherOptionFieldProps {
   placeholder?: string
 }
 
+/**
+ * Standalone "Other" answer input. The input itself provides its border,
+ * background, padding, and focus state — no outer card wrapper.
+ */
 export function OtherOptionField({
   expanded,
   value,
-  onToggleExpand,
   onChangeValue,
-  variant = 'row',
-  label = '+ Other',
   placeholder = 'Write your own answer...',
 }: OtherOptionFieldProps) {
-  return (
-    <div className={cn(variant === 'row' ? 'w-full' : 'w-full')}>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={onToggleExpand}
-        className={cn(
-          'flex items-center gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-          variant === 'chip'
-            ? 'rounded-full border px-3.5 py-1.5 text-[13px] font-medium'
-            : 'w-full rounded-[10px] border px-3.5 py-2.5 text-[14px] font-medium',
-          expanded
-            ? 'border-accent bg-accent-subtle/60 text-accent-foreground dark:bg-[#0D2C36]/60 dark:text-[#67D8F7]'
-            : 'border-border bg-surface text-foreground-secondary hover:border-foreground-muted/50 hover:text-foreground dark:bg-[#1C1C1C]',
-        )}
-      >
-        <span>{label}</span>
-      </button>
+  if (!expanded) {
+    return null
+  }
 
-      {expanded ? (
-        <div className="mt-2 rounded-[10px] border border-border bg-surface p-3 dark:bg-[#1C1C1C]">
-          <label className="sr-only" htmlFor="discovery-other-input">
-            Custom answer
-          </label>
-          <input
-            id="discovery-other-input"
-            type="text"
-            value={value}
-            onChange={(event) => onChangeValue(event.target.value)}
-            placeholder={placeholder}
-            className="w-full rounded-[8px] border border-border bg-background px-3 py-2 text-[14px] text-foreground placeholder:text-foreground-muted focus:border-accent focus:outline-none"
-          />
-        </div>
-      ) : null}
-    </div>
+  return (
+    <input
+      aria-label="Custom answer"
+      type="text"
+      value={value}
+      onChange={(event) => onChangeValue(event.target.value)}
+      placeholder={placeholder}
+      className="w-full rounded-[10px] border border-border bg-surface px-3.5 py-2.5 text-[14px] text-foreground placeholder:text-foreground-muted transition-colors focus:border-accent focus:outline-none dark:bg-[#1C1C1C]"
+    />
   )
 }
 
@@ -96,13 +74,13 @@ export function AddFeatureField({
   }
 
   return (
-    <div className="mt-3 space-y-2">
+    <div className="space-y-2">
       {customItems.length > 0 ? (
         <ul className="space-y-1.5" aria-label="Custom features">
           {customItems.map((item, index) => (
             <li
               key={`${item}-${index}`}
-              className="flex items-center justify-between gap-2 rounded-[8px] border border-accent/40 bg-accent-subtle/40 px-3 py-2 text-[13px] text-foreground dark:bg-[#0D2C36]/40"
+              className="flex items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-subtle px-3 py-2 text-[13px] text-foreground"
             >
               <span>{item}</span>
               <button
@@ -119,7 +97,7 @@ export function AddFeatureField({
       ) : null}
 
       {adding ? (
-        <div className="space-y-2 rounded-[10px] border border-border bg-surface p-3 dark:bg-[#1C1C1C]">
+        <div>
           <div className="flex items-center gap-2">
             <label htmlFor="add-custom-feature-input" className="sr-only">
               Feature name
@@ -147,7 +125,7 @@ export function AddFeatureField({
                 }
               }}
               placeholder="e.g., Split bills with roommates"
-              className="flex-1 rounded-[8px] border border-border bg-background px-3 py-1.5 text-[14px] text-foreground placeholder:text-foreground-muted focus:border-accent focus:outline-none"
+              className="flex-1 rounded-[8px] border border-border bg-surface px-3 py-2 text-[14px] text-foreground placeholder:text-foreground-muted transition-colors focus:border-accent focus:outline-none dark:bg-[#1C1C1C]"
             />
             <Button type="button" variant="primary" size="sm" onClick={submitFeature}>
               Add
@@ -166,7 +144,7 @@ export function AddFeatureField({
             </Button>
           </div>
           {validationError ? (
-            <p className="text-[12px] text-red-600 dark:text-red-400">{validationError}</p>
+            <p className="mt-1.5 text-[12px] text-red-600 dark:text-red-400">{validationError}</p>
           ) : null}
         </div>
       ) : (
@@ -176,7 +154,7 @@ export function AddFeatureField({
           className="inline-flex items-center gap-1.5 rounded-[8px] border border-dashed border-border px-3 py-2 text-[13px] font-medium text-foreground-secondary transition-colors hover:border-foreground-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Plus className="size-3.5" aria-hidden="true" />
-          <span>+ Add another feature</span>
+          <span>Add another feature</span>
         </button>
       )}
     </div>

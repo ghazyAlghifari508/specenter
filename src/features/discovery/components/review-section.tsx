@@ -1,7 +1,6 @@
 import { AlertCircle, ArrowLeft, ArrowRight, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/cn'
 import {
   createEmptyAnswer,
@@ -11,7 +10,7 @@ import {
   type DiscoveryDraft,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import { AddFeatureField, OtherOptionField } from './custom-answer'
+import { AnswerOptionList } from './answer-option-list'
 
 export interface ReviewSectionProps {
   draft: DiscoveryDraft
@@ -19,7 +18,6 @@ export interface ReviewSectionProps {
   isCompleting?: boolean
   onSaveAnswer: (questionId: string, nextAnswer: DiscoveryAnswer) => void
   onRequestUpdateIdea: (nextIdeaText: string) => void
-  onOpenQuestionPicker: (questionIndex: number) => void
   onBackToQuestions: () => void
   onConfirmDiscovery: () => void
 }
@@ -41,27 +39,6 @@ function InlineAnswerEditor({
     customItems: [...initialAnswer.customItems],
   }))
 
-  const toggleOption = (optionId: string) => {
-    if (question.type === 'single-choice') {
-      setLocalAnswer((prev) => ({
-        ...prev,
-        selectedIds: [optionId],
-        otherSelected: false,
-        uncertain: false,
-      }))
-      return
-    }
-    setLocalAnswer((prev) => {
-      const exists = prev.selectedIds.includes(optionId)
-      return {
-        ...prev,
-        selectedIds: exists
-          ? prev.selectedIds.filter((id) => id !== optionId)
-          : [...prev.selectedIds, optionId],
-        uncertain: false,
-      }
-    })
-  }
 
   return (
     <div className="mt-3 space-y-3 border-t border-border/70 pt-3">
@@ -82,81 +59,8 @@ function InlineAnswerEditor({
           className="w-full rounded-[8px] border border-border bg-background p-2.5 text-[14px] text-foreground placeholder:text-foreground-muted focus:border-accent focus:outline-none"
         />
       ) : (
-        <div className="space-y-2">
-          {question.options.map((option) => {
-            const selected = localAnswer.selectedIds.includes(option.id)
-            return (
-              <label
-                key={option.id}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2.5 rounded-[8px] border px-3 py-2 text-[13px]',
-                  selected
-                    ? 'border-accent bg-accent-subtle/40 text-foreground dark:bg-[#0D2C36]/40'
-                    : 'border-border bg-background text-foreground-secondary',
-                )}
-              >
-                {question.type === 'single-choice' ? (
-                  <input
-                    type="radio"
-                    name={`inline-${question.id}`}
-                    checked={selected}
-                    onChange={() => toggleOption(option.id)}
-                    className="accent-cyan-500"
-                  />
-                ) : (
-                  <Checkbox checked={selected} onCheckedChange={() => toggleOption(option.id)} />
-                )}
-                <span>{option.label}</span>
-              </label>
-            )
-          })}
-
-          {question.allowAddFeature ? (
-            <AddFeatureField
-              customItems={localAnswer.customItems}
-              onAddFeature={(feature) =>
-                setLocalAnswer((prev) => ({
-                  ...prev,
-                  customItems: [...prev.customItems, feature],
-                  uncertain: false,
-                }))
-              }
-              onRemoveFeature={(index) =>
-                setLocalAnswer((prev) => ({
-                  ...prev,
-                  customItems: prev.customItems.filter((_, idx) => idx !== index),
-                  uncertain: false,
-                }))
-              }
-            />
-          ) : null}
-
-          {question.allowOther ? (
-            <OtherOptionField
-              expanded={localAnswer.otherSelected}
-              value={localAnswer.otherText}
-              onToggleExpand={() =>
-                setLocalAnswer((prev) => ({
-                  ...prev,
-                  selectedIds:
-                    question.type === 'single-choice' && !prev.otherSelected
-                      ? []
-                      : prev.selectedIds,
-                  otherSelected: !prev.otherSelected,
-                  uncertain: false,
-                }))
-              }
-              onChangeValue={(nextText) =>
-                setLocalAnswer((prev) => ({
-                  ...prev,
-                  otherSelected: true,
-                  otherText: nextText,
-                  uncertain: false,
-                }))
-              }
-            />
-          ) : null}
-
+        <div className="space-y-3">
+          <AnswerOptionList question={question} answer={localAnswer} onChange={setLocalAnswer} />
           {question.allowNotSureYet ? (
             <button
               type="button"
@@ -203,7 +107,6 @@ export function ReviewSection({
   isCompleting = false,
   onSaveAnswer,
   onRequestUpdateIdea,
-  onOpenQuestionPicker,
   onBackToQuestions,
   onConfirmDiscovery,
 }: ReviewSectionProps) {
@@ -340,7 +243,7 @@ export function ReviewSection({
         </article>
 
         {/* Q&A review cards */}
-        {draft.questions.map((question, index) => {
+        {draft.questions.map((question) => {
           const answer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
           const isMissing = question.required && !isAnswerProvided(question, answer)
           const isEditing = editingSectionId === question.id
@@ -393,17 +296,6 @@ export function ReviewSection({
 
                 {!isEditing ? (
                   <div className="flex shrink-0 items-center gap-1">
-                    {question.presentation === 'illustrated' ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2 text-[12px] text-foreground-muted"
-                        onClick={() => onOpenQuestionPicker(index)}
-                      >
-                        Picker
-                      </Button>
-                    ) : null}
                     <Button
                       type="button"
                       variant="ghost"
