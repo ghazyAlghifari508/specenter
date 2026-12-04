@@ -243,7 +243,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     expect(featured[4]?.featuredTitle).toBe('Export your plan to AI coding tools')
 
     // Search deduplication and whitespace normalization
-    const usageResults = searchHelpArticles('  AI   usage ')
+    const usageResults = searchHelpArticles('  AI   credits ')
     const usageResultIds = usageResults.map((r) => r.id)
     expect(new Set(usageResultIds).size).toBe(usageResults.length)
     expect(usageResultIds).toContain('how-ai-usage-works')
@@ -273,13 +273,13 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
 
     // Type matching query -> deduplicated result
     await act(async () => {
-      setReactInputValue(searchInput, 'AI usage')
+      setReactInputValue(searchInput, 'AI credits')
     })
     const resultsPanel = app.container.querySelector('[data-testid="help-search-results"]')!
-    expect(resultsPanel.textContent).toContain('How AI usage works')
+    expect(resultsPanel.textContent).toContain('How AI credits work')
     expect(resultsPanel.textContent).toContain('Billing & usage')
     const optionMatches = Array.from(resultsPanel.querySelectorAll('[role="option"]')).filter(
-      (el) => el.textContent?.includes('How AI usage works'),
+      (el) => el.textContent?.includes('How AI credits work'),
     )
     expect(optionMatches).toHaveLength(1)
 
@@ -487,7 +487,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
 
     // TOC links match actual DOM headings 1:1
     const doc = getHelpArticleDocument('create-your-first-project')
-    expect(doc.sections).toHaveLength(5)
+    expect(doc.sections).toHaveLength(6)
     for (const section of doc.sections) {
       expect(app.container.querySelector(`#${section.id}`)).not.toBeNull()
       expect(
@@ -550,7 +550,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
       'nav[aria-label="Mobile documentation articles"]',
     )!
     const targetLink = Array.from(mobileNav.querySelectorAll('a')).find((a) =>
-      a.textContent?.includes('How AI usage works'),
+      a.textContent?.includes('How AI credits work'),
     )!
     await act(async () => {
       targetLink.click()

@@ -321,7 +321,7 @@ export const AI_USAGE_POLICY_REFERENCE = {
     ],
     note: 'Running out of AI usage never locks the workspace. Existing projects stay readable and editable.',
   },
-  helpLinkLabel: 'How AI usage works',
+  helpLinkLabel: 'How AI credits work',
 } as const
 
 export type ComparisonCell =
