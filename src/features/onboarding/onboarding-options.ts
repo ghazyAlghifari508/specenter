@@ -70,7 +70,7 @@ export interface ExperienceOptionItem {
 
 export const EXPERIENCE_OPTIONS: readonly ExperienceOptionItem[] = [
   { value: 'just-getting-started', label: 'Just getting started', activeBars: 1 },
-  { value: 'basic-understanding', label: 'Basic understanding', activeBars: 2 },
+  { value: 'basic-understanding', label: 'basic', activeBars: 2 },
   { value: 'intermediate', label: 'Intermediate', activeBars: 3 },
   { value: 'experienced', label: 'Experienced', activeBars: 4 },
 ] as const
