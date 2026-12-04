@@ -114,7 +114,6 @@ function TechStackWorkspaceSession({
   const [usageErrorVisible, setUsageErrorVisible] = useState(false)
   const [networkErrorVisible, setNetworkErrorVisible] = useState(false)
   const [validationMessage, setValidationMessage] = useState<string | null>(null)
-  const [isCheckingCompatibility, setIsCheckingCompatibility] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
 
@@ -124,8 +123,6 @@ function TechStackWorkspaceSession({
 
   const recommendAbortRef = useRef<AbortController | null>(null)
   const recommendTokenRef = useRef(0)
-  const compatAbortRef = useRef<AbortController | null>(null)
-  const compatTokenRef = useRef(0)
   const generateAbortRef = useRef<AbortController | null>(null)
   const generateTokenRef = useRef(0)
 
@@ -146,7 +143,6 @@ function TechStackWorkspaceSession({
       window.removeEventListener('offline', onOffline)
       window.removeEventListener('online', onOnline)
       recommendAbortRef.current?.abort()
-      compatAbortRef.current?.abort()
       generateAbortRef.current?.abort()
     }
   }, [])
@@ -303,14 +299,14 @@ function TechStackWorkspaceSession({
   }
 
   const commitDraftUpdate = (nextDraft: ProjectTechStackDraft) => {
-    // Cancel any stale in-flight compatibility check
-    compatTokenRef.current += 1
-    compatAbortRef.current?.abort()
-    setIsCheckingCompatibility(false)
     setValidationMessage(null)
-    draftRef.current = nextDraft
-    setDraft(nextDraft)
-    void persistDraft(nextDraft)
+    const evaluatedDraft: ProjectTechStackDraft = {
+      ...nextDraft,
+      compatibility: evaluateStackCompatibility(nextDraft),
+    }
+    draftRef.current = evaluatedDraft
+    setDraft(evaluatedDraft)
+    void persistDraft(evaluatedDraft)
   }
 
   const handleApplySelection = ({
@@ -427,51 +423,6 @@ function TechStackWorkspaceSession({
     commitDraftUpdate(resetDraft)
   }
 
-  const handleCheckCompatibility = async (): Promise<ProjectTechStackDraft | null> => {
-    const current = draftRef.current
-    if (!current) {
-      return null
-    }
-
-    compatAbortRef.current?.abort()
-    const controller = new AbortController()
-    compatAbortRef.current = controller
-    const token = ++compatTokenRef.current
-    const targetRevision = current.stackRevision
-
-    setIsCheckingCompatibility(true)
-
-    try {
-      const result = await techStackService.checkCompatibility({
-        draft: current,
-        signal: controller.signal,
-      })
-
-      if (
-        compatTokenRef.current !== token ||
-        controller.signal.aborted ||
-        draftRef.current?.stackRevision !== targetRevision
-      ) {
-        return null
-      }
-
-      const nextDraft: ProjectTechStackDraft = {
-        ...draftRef.current,
-        compatibility: result,
-        updatedAt: new Date().toISOString(),
-      }
-      setIsCheckingCompatibility(false)
-      draftRef.current = nextDraft
-      setDraft(nextDraft)
-      void persistDraft(nextDraft)
-      return nextDraft
-    } catch {
-      if (compatTokenRef.current === token) {
-        setIsCheckingCompatibility(false)
-      }
-      return null
-    }
-  }
 
   const handleApplyResolutionChanges = (
     changes: { categoryId: string; technologyId: string }[],
@@ -676,16 +627,9 @@ function TechStackWorkspaceSession({
       return
     }
 
-    let evaluatedDraft = current
-    if (
-      current.compatibility.status === 'not-checked' ||
-      current.compatibility.stackRevision !== current.stackRevision
-    ) {
-      const checked = await handleCheckCompatibility()
-      if (!checked) {
-        return
-      }
-      evaluatedDraft = checked
+    const evaluatedDraft: ProjectTechStackDraft = {
+      ...current,
+      compatibility: evaluateStackCompatibility(current),
     }
 
     if (evaluatedDraft.compatibility.status === 'conflict') {
@@ -993,11 +937,6 @@ function TechStackWorkspaceSession({
           draft.selections.some((sel) => sel.technologyId !== null) ? (
             <CompatibilityPanel
               compatibility={draft.compatibility}
-              isStale={draft.compatibility.stackRevision !== draft.stackRevision}
-              isChecking={isCheckingCompatibility}
-              onCheckCompatibility={() => {
-                void handleCheckCompatibility()
-              }}
               onReviewChoices={() => setResolutionOpen(true)}
             />
           ) : null}

@@ -318,7 +318,6 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     await flushUi()
 
     expect(container.textContent).toContain('Selected stack (2 modified)')
-    expect(container.textContent).toContain('Technology choices have changed.')
 
     // Add custom category & custom technology, then verify conservative Reset preserves it while restoring framework & DB
     await clickButton(container, 'Add technology')
@@ -356,9 +355,6 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     await clickButton(document.body, 'Apply')
     await flushUi()
 
-    expect(container.textContent).toContain('Technology choices have changed.')
-    await clickButton(container, 'Check compatibility')
-    await flushUi()
 
     expect(container.textContent).toContain('Compatibility issue')
     expect(container.textContent).toContain(
@@ -396,8 +392,6 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     await clickButton(document.body, 'Apply')
     await flushUi()
 
-    await clickButton(container, 'Check compatibility')
-    await flushUi()
 
     expect(container.textContent).toContain('Custom')
     expect(container.textContent).toContain('TimescaleDB')
