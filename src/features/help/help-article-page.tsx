@@ -110,7 +110,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
 
   return (
     <div className="pt-8 pb-12 md:pt-10 md:pb-14">
-      <PublicContainer wide>
+      <div className="mx-auto w-full max-w-[1440px] px-5 md:px-10 lg:px-16">
         <div className="flex flex-col md:flex-row md:items-start md:gap-8 lg:grid lg:grid-cols-[224px_minmax(0,1fr)_184px] lg:gap-10">
           {/* Left Sticky Sidebar (Desktop 236px / Tablet 200px) */}
           <DocumentationSidebar activeArticle={article} />
@@ -300,7 +300,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
           {/* Right Sticky TOC (`On this page`, Desktop only) */}
           <DesktopTableOfContents key={`toc-${article.id}`} sections={document.sections} />
         </div>
-      </PublicContainer>
+      </div>
     </div>
   )
 }
