@@ -21,42 +21,33 @@ import {
   PLANNING_HABIT_OPTIONS,
   ROLE_OPTIONS,
   SOFTWARE_TYPE_TILES,
-  type PlanningHabitItem,
-  type RoleOptionItem,
 } from '../onboarding-options'
 import { SoftwareIllustration } from './software-illustrations'
-import {
-  AiPlanIcon,
-  ExperienceBars,
-  FounderAscendingIcon,
-  ModularOtherIcon,
-  NoneYetIcon,
-  ProductDesignerIcon,
-  ProductManagerIcon,
-  SoftwareDeveloperIcon,
-  StartCodingIcon,
-  StructuredSpecsIcon,
-  StudentBookIcon,
-  VibeCoderIcon,
-  WritePromptsIcon,
-} from './onboarding-icons'
+import { OnboardingAssetIcon, type OnboardingAssetName } from './onboarding-asset-icons'
+const ROLE_ASSET: Record<RoleOption, OnboardingAssetName> = {
+  'vibe-coder': 'role-vibe-coder',
+  'software-developer': 'role-software-developer',
+  'founder-indie-hacker': 'role-founder',
+  student: 'role-student',
+  'product-designer': 'role-product-designer',
+  'product-manager': 'role-product-manager',
+  other: 'role-other',
+}
 
-const ROLE_ICON_COMPONENTS = {
-  terminal: VibeCoderIcon,
-  editor: SoftwareDeveloperIcon,
-  ascending: FounderAscendingIcon,
-  book: StudentBookIcon,
-  frame: ProductDesignerIcon,
-  board: ProductManagerIcon,
-} as const
+const HABIT_ASSET: Record<PlanningHabit, OnboardingAssetName> = {
+  'start-coding-directly': 'habit-start-coding',
+  'write-prompts-or-notes': 'habit-write-notes',
+  'create-structured-specifications': 'habit-structured-specifications',
+  'use-ai-to-generate-a-plan': 'habit-ai-generate-plan',
+  other: 'habit-other',
+}
 
-const HABIT_ICON_COMPONENTS = {
-  run: StartCodingIcon,
-  note: WritePromptsIcon,
-  specs: StructuredSpecsIcon,
-  generate: AiPlanIcon,
-  other: ModularOtherIcon,
-} as const
+const EXPERIENCE_ASSET: Record<ExperienceLevel, OnboardingAssetName> = {
+  'just-getting-started': 'experience-just-getting-started',
+  'basic-understanding': 'experience-basic-understanding',
+  intermediate: 'experience-intermediate',
+  experienced: 'experience-experienced',
+}
 
 function RadioDot({ selected }: { selected: boolean }) {
   return (
@@ -107,12 +98,8 @@ function QuestionHeader({
   )
 }
 
-function RoleIcon({ name }: { name: RoleOptionItem['iconName'] }) {
-  if (!name) {
-    return <ModularOtherIcon className="h-6 w-6 shrink-0 text-foreground-secondary" />
-  }
-  const Icon = ROLE_ICON_COMPONENTS[name]
-  return <Icon className="h-6 w-6 shrink-0 text-foreground-secondary" />
+function RoleIcon({ value }: { value: RoleOption }) {
+  return <OnboardingAssetIcon name={ROLE_ASSET[value]} className="h-7 w-7 shrink-0" />
 }
 
 export function ConnectedRoleGrid({
@@ -160,7 +147,7 @@ export function ConnectedRoleGrid({
               )}
             >
               <span className="flex min-w-0 items-center gap-2.5">
-                <RoleIcon name={option.iconName} />
+                <RoleIcon value={option.value} />
                 <span className="truncate">{option.label}</span>
               </span>
               <RadioDot selected={isSelected} />
@@ -205,15 +192,20 @@ export function ExperienceScaleGrid({
               disabled={disabled}
               onClick={() => onChange(option.value)}
               className={cn(
-                'flex h-[84px] flex-col justify-between rounded-[10px] border p-3.5 text-left transition-colors',
+                'flex h-[92px] flex-col rounded-[10px] border p-3.5 text-left transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                 isSelected
                   ? 'border-[1.5px] border-border-strong bg-surface-selected'
                   : 'border-border bg-surface hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
               )}
             >
-              <ExperienceBars active={option.activeBars} />
-              <span className="text-[13px] leading-[1.3]">{option.label}</span>
+              <span className="flex h-10 w-full items-end">
+                <OnboardingAssetIcon
+                  name={EXPERIENCE_ASSET[option.value]}
+                  className="h-10 w-[60px] shrink-0"
+                />
+              </span>
+              <span className="mt-1 text-[13px] leading-[1.3]">{option.label}</span>
             </button>
           )
         })}
@@ -232,18 +224,14 @@ function CodingToolLogo({ tool }: { tool: Exclude<CodingTool, 'other' | 'none-ye
     opencode: opencodeLogoUrl,
   } as const
 
-  const hasDarkSquareBadge = tool === 'codex' || tool === 'opencode'
+  const isAntigravity = tool === 'google-antigravity'
 
   return (
     <img
       src={srcMap[tool]}
       alt=""
-      width={32}
-      height={32}
-      className={cn(
-        'h-8 w-8 shrink-0',
-        hasDarkSquareBadge ? 'rounded-[8px] ring-1 ring-border-subtle' : '',
-      )}
+      aria-hidden="true"
+      className={cn('shrink-0', isAntigravity ? 'h-9 w-9' : 'h-8 w-8')}
     />
   )
 }
@@ -281,24 +269,24 @@ export function BrandTilesGrid({
               disabled={disabled}
               onClick={() => onToggleTool(tile.value)}
               className={cn(
-                'flex flex-col items-center justify-between gap-2 rounded-[10px] border p-2.5 text-left transition-colors',
+                'flex h-[104px] flex-col gap-1.5 rounded-[10px] border p-2.5 text-left transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                 isSelected
                   ? 'border-[1.5px] border-border-strong bg-surface-selected'
                   : 'border-border bg-surface hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
               )}
             >
-              <span className="flex h-[46px] w-full items-center justify-center">
+              <span className="flex h-12 w-full items-center justify-center">
                 {tile.value === 'other' ? (
-                  <ModularOtherIcon className="h-8 w-8 text-foreground" />
+                  <OnboardingAssetIcon name="tool-other" className="h-9 w-9 shrink-0" />
                 ) : tile.value === 'none-yet' ? (
-                  <NoneYetIcon className="h-8 w-8 text-foreground-muted" />
+                  <OnboardingAssetIcon name="tool-none-yet" className="h-9 w-9 shrink-0" />
                 ) : (
                   <CodingToolLogo tool={tile.value} />
                 )}
               </span>
-              <span className="flex w-full items-center justify-between gap-1.5">
-                <span className="truncate text-[12.5px] leading-[1.3]">{tile.label}</span>
+              <span className="flex min-w-0 flex-1 items-start justify-between gap-1.5">
+                <span className="text-[12.5px] leading-[1.3]">{tile.label}</span>
                 <CheckboxBox checked={isSelected} />
               </span>
             </button>
@@ -309,9 +297,8 @@ export function BrandTilesGrid({
   )
 }
 
-function PlanningHabitIcon({ name }: { name: PlanningHabitItem['iconName'] }) {
-  const Icon = HABIT_ICON_COMPONENTS[name]
-  return <Icon className="h-5 w-5 shrink-0 text-foreground-secondary" />
+function PlanningHabitIcon({ value }: { value: PlanningHabit }) {
+  return <OnboardingAssetIcon name={HABIT_ASSET[value]} className="h-7 w-7 shrink-0" />
 }
 
 export function PlanningHabitRows({
@@ -354,7 +341,7 @@ export function PlanningHabitRows({
               )}
             >
               <span className="flex min-w-0 items-center gap-2.5">
-                <PlanningHabitIcon name={option.iconName} />
+                <PlanningHabitIcon value={option.value} />
                 <span className="truncate">{option.label}</span>
               </span>
               <RadioDot selected={isSelected} />
@@ -431,7 +418,7 @@ export function SoftwareTilesGrid({
           )}
         >
           <span className="flex h-[88px] w-full items-center justify-center rounded-[8px] bg-surface-subtle dark:bg-[#202020]">
-            <ModularOtherIcon className="h-9 w-9 text-foreground" />
+            <OnboardingAssetIcon name="tool-other" className="h-9 w-9 shrink-0" />
           </span>
           <div className="flex w-full items-center justify-between gap-1.5 px-0.5">
             <span className="truncate text-[12px] leading-[1.35]">Other</span>
