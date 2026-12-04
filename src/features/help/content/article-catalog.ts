@@ -57,7 +57,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   {
     id: 'editing-revisions',
     title: 'Editing & revisions',
-    description: 'Edit specifications, review AI changes, and manage versions.',
+    description: 'Request AI revisions, review proposals, and manage versions.',
     icon: 'pencil',
   },
   {
@@ -189,9 +189,9 @@ export const HELP_ARTICLES: readonly HelpArticleSummary[] = [
     id: 'edit-specifications',
     slug: 'edit-specifications',
     topicId: 'editing-revisions',
-    title: 'Edit specifications',
-    description: 'Update requirements, criteria, and tasks manually without consuming AI credits.',
-    keywords: ['manual editing', 'edit', 'free', 'autosave', 'no ai credits'],
+    title: 'Revise planning artifacts with AI',
+    description: 'Request an AI update, review the proposal, then apply or discard it.',
+    keywords: ['read-only artifacts', 'AI revision', 'proposal', 'apply', 'discard'],
     contentStatus: 'provisional',
   },
   {

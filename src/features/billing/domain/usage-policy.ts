@@ -236,7 +236,7 @@ export const AI_OPERATION_CLASSIFICATION: readonly AiOperationClassification[] =
   { id: 'ac-assistant-revision', classification: 'ai-assisted', configuredDemoAmount: null },
   { id: 'task-generation', classification: 'ai-assisted', configuredDemoAmount: null },
   { id: 'task-assistant-revision', classification: 'ai-assisted', configuredDemoAmount: null },
-  { id: 'manual-editing', classification: 'manual', configuredDemoAmount: null },
+  { id: 'proposal-review', classification: 'local-deterministic', configuredDemoAmount: null },
   { id: 'artifact-export', classification: 'local-deterministic', configuredDemoAmount: null },
 ]
 

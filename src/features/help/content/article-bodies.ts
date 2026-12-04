@@ -202,7 +202,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '5. If your answers are vague',
         tocLabel: 'If your answers are vague',
         paragraphs: [
-          'You are not locked in. You can refine your answers, edit the generated requirements manually, or ask for an AI revision later. See [Edit specifications](/help/edit-specifications) and [Revise requirements with AI](/help/revise-requirements-with-ai).',
+          'You are not locked in. You can refine your Discovery answers or ask for an AI revision later. Review the proposal before applying it, or export the plan as Markdown.',
         ],
       },
     ],
@@ -374,7 +374,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '4. Before implementation',
         tocLabel: 'Before implementation',
         paragraphs: [
-          'Review the requirements for unresolved details before implementing. If a requirement is unclear, resolve it in the PRD first — it is cheaper than reworking code later. See [Revise requirements with AI](/help/revise-requirements-with-ai) and [Edit specifications](/help/edit-specifications).',
+          'Review the requirements for unresolved details before implementing. If a requirement is unclear, request an AI revision in the PRD workspace and review the proposal before applying it. See [Revise requirements with AI](/help/revise-requirements-with-ai).',
         ],
       },
     ],
@@ -560,46 +560,43 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
     status: 'provisional',
     sections: [
       {
-        id: 'why-edit-manually',
-        heading: '1. Why edit manually',
-        tocLabel: 'Why edit manually',
+        id: 'read-only-artifacts',
+        heading: '1. Planning artifacts are read-only',
+        tocLabel: 'Read-only artifacts',
         paragraphs: [
-          'Generated plans are a starting point, not a final contract. Manual editing lets you refine wording, correct details, and adapt the plan to decisions you make after generation without waiting on a new AI pass.',
+          'Feature Canvas, PRD, acceptance criteria, and implementation tasks are read-only in Specenter. Describe a requested change to the AI assistant so it can prepare a proposal for review.',
         ],
       },
       {
-        id: 'what-you-can-edit',
-        heading: '2. What you can edit',
-        tocLabel: 'What you can edit',
-        bullets: [
-          'Feature Canvas nodes — modules, features, and subfeatures.',
-          'PRD sections — headings, paragraphs, and requirements.',
-          'Acceptance criteria — individual scenarios.',
-          'Tasks — titles and dependency ordering where the interface allows.',
+        id: 'request-a-change',
+        heading: '2. Request an AI change',
+        tocLabel: 'Request an AI change',
+        paragraphs: [
+          'Describe what should change and where it belongs. Select a feature or criterion when the workspace supports contextual requests. AI-assisted revisions are available on every plan within its usage allowance.',
         ],
       },
       {
-        id: 'when-manual-editing-fits',
-        heading: '3. When manual editing fits',
-        tocLabel: 'When manual editing fits',
+        id: 'review-and-apply',
+        heading: '3. Review and apply the proposal',
+        tocLabel: 'Review and apply',
         paragraphs: [
-          'Manual edits are ideal for small, targeted changes: clarifying a requirement, fixing a typo, adjusting scope, or updating a detail that changed since generation. For larger rewrites, consider an AI revision instead — see [Revise requirements with AI](/help/revise-requirements-with-ai).',
+          'Inspect the proposed changes, then choose Apply or Discard. You can send another instruction to refine a proposal instead of editing its preview. Applied revisions are saved to the artifact and its available version history.',
         ],
       },
       {
-        id: 'edits-affect-related-artifacts',
-        heading: '4. How edits affect related artifacts',
-        tocLabel: 'How edits affect related artifacts',
+        id: 'related-artifacts',
+        heading: '4. Related artifacts',
+        tocLabel: 'Related artifacts',
         paragraphs: [
-          'Documents are linked. Changing a feature’s scope may mean its acceptance criteria or tasks need updating too. Review the related artifacts after an edit to keep the plan consistent.',
+          'A revision can affect linked acceptance criteria or tasks. Review the related-artifact notice and request updates where needed; Specenter does not silently rewrite unrelated artifacts.',
         ],
       },
       {
-        id: 'saving-and-credits',
-        heading: '5. Saving and credits',
-        tocLabel: 'Saving and credits',
+        id: 'markdown-export',
+        heading: '5. Markdown export',
+        tocLabel: 'Markdown export',
         paragraphs: [
-          'Your edits are saved to your workspace. Manual editing never consumes AI credits — only AI-powered generation and revisions do. See [How AI credits work](/help/how-ai-usage-works).',
+          'Export planning artifacts as Markdown. You can edit the exported files with your own tools. Reading, reviewing, or discarding a proposal and exporting do not consume AI usage. See [How AI credits work](/help/how-ai-usage-works).',
         ],
       },
     ],
@@ -613,7 +610,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '1. When to use AI revisions',
         tocLabel: 'When to use AI revisions',
         paragraphs: [
-          'AI revisions are useful when a change touches many parts of a plan, such as adding a new feature or altering a workflow. Instead of editing each document by hand, describe the change once and review the proposed update.',
+          'AI revisions are useful when a change touches many parts of a plan, such as adding a new feature or altering a workflow. Describe the change and review the proposed update before it is applied.',
         ],
       },
       {
@@ -644,7 +641,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '4. Plan eligibility',
         tocLabel: 'Plan eligibility',
         paragraphs: [
-          'AI-assisted revisions are included on Starter, Pro, and Max. Free plans do not include AI revisions.',
+          'AI-assisted revisions are available on Free, Starter, Pro, and Max, subject to each plan’s AI usage allowance.',
         ],
       },
       {
@@ -652,7 +649,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '5. Credit usage',
         tocLabel: 'Credit usage',
         paragraphs: [
-          'Requesting an AI revision consumes AI credits from your monthly allowance (or from purchased extra credits on Pro and Max). Manual edits do not consume credits. See [How AI credits work](/help/how-ai-usage-works).',
+          'Requesting an AI revision consumes AI usage from your monthly allowance (or from purchased extra credits on Pro and Max). Reviewing, applying, or discarding a ready proposal does not use additional AI usage. See [How AI credits work](/help/how-ai-usage-works).',
         ],
       },
     ],
@@ -689,10 +686,10 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
       },
       {
         id: 'editing-vs-accepting-revision',
-        heading: '4. Editing vs. accepting a revision',
-        tocLabel: 'Editing vs. accepting a revision',
+        heading: '4. Proposals and versions',
+        tocLabel: 'Proposals and versions',
         paragraphs: [
-          'Manual edits update the current document only. A revision creates a new version snapshot you can compare against before deciding to keep it. Both contribute to the same plan, but only accepted revisions are captured as distinct versions.',
+          'Review a proposal before applying it. Accepted AI revisions and restored versions are recorded in version history when that feature is available on your plan.',
         ],
       },
       {
@@ -744,8 +741,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         paragraphs: ['These actions stay free and never touch your credit balance:'],
         bullets: [
           'Viewing and reading your plans.',
-          'Editing documents manually.',
-          'Updating tasks manually.',
+          'Reviewing or discarding a ready proposal.',
           'Exporting your plan as Markdown.',
         ],
       },
@@ -754,7 +750,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '5. When credits run out',
         tocLabel: 'When credits run out',
         paragraphs: [
-          'Running out of credits pauses credit-consuming generation and revisions, but your workspace stays fully readable and editable. Wait for your allowance to reset, or on Pro and Max you can purchase extra credits.',
+          'Running out of credits pauses AI generation and revisions. Existing artifacts remain readable and exportable. Wait for your allowance to reset, or on Pro and Max you can purchase extra credits.',
         ],
       },
       {

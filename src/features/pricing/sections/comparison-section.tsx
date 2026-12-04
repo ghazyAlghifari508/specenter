@@ -66,7 +66,8 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
             See what you get as you upgrade.
           </p>
           <p className="mt-2 text-[13px] leading-[1.5] text-foreground-muted">
-            All plans include core planning tools and Markdown export.
+            All plans include core planning tools, AI-assisted revisions within their allowance, and
+            Markdown export.
           </p>
         </div>
 

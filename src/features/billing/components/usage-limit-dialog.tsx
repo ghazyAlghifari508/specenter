@@ -30,12 +30,12 @@ export function UsageLimitDialog({
 
   const description =
     recovery.kind === 'paid'
-      ? `Add extra usage or wait until your monthly allowance resets${resetDate ? ` on ${resetDate}` : ''}. Manual editing remains available.`
+      ? `Add extra usage or wait until your monthly allowance resets${resetDate ? ` on ${resetDate}` : ''}. Your existing artifacts remain readable and exportable.`
       : recovery.kind === 'free'
-        ? 'Upgrade your plan to continue with AI. Manual editing remains available.'
+        ? 'Upgrade your plan to continue with AI generation and revisions. Your existing artifacts remain readable and exportable.'
         : recovery.kind === 'expired'
-          ? 'Renew your plan to restore AI usage. Manual editing remains available.'
-          : "Couldn't load usage. Manual editing remains available."
+          ? 'Renew your plan to restore AI usage. Your existing artifacts remain readable and exportable.'
+          : "Couldn't load usage. Try again to check whether AI generation and revisions are available."
 
   const primaryAction =
     recovery.kind === 'paid'
@@ -61,7 +61,7 @@ export function UsageLimitDialog({
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           <Button variant="secondary" size="sm" className="!h-[35px]" onClick={onClose}>
-            Continue editing manually
+            Return to workspace
           </Button>
           <Button size="sm" className="!h-[33px] px-3.5" onClick={primaryAction.onClick}>
             {primaryAction.label}

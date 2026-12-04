@@ -292,7 +292,7 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     const text = app.container.textContent ?? ''
     expect(text).not.toContain('What counts toward your AI usage?')
     expect(text).toContain('See what you get as you upgrade.')
-    expect(text).toContain('All plans include core planning tools and Markdown export.')
+    expect(text).toContain('All plans include core planning tools, AI-assisted revisions')
     expect(text).not.toContain('Plan prices are final.')
     expect(text).not.toContain('Entitlements marked with a dash are not decided yet.')
 
@@ -333,13 +333,10 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     expect(cellText('projects', 'pro')).toBe('Unlimited')
     expect(cellText('projects', 'max')).toBe('Unlimited')
 
-    expect(cellText('ai-revisions', 'free')).toBe('Not available')
-    expect(cellText('preview-changes', 'free')).toBe('Not available')
+    expect(cellText('ai-revisions', 'free')).toBeUndefined()
+    expect(cellText('preview-changes', 'free')).toBeUndefined()
     expect(cellText('version-history', 'starter')).toBe('Not available')
-    for (const planId of ['starter', 'pro', 'max']) {
-      expect(cellText('ai-revisions', planId)).toBe('Available')
-      expect(cellText('preview-changes', planId)).toBe('Available')
-    }
+    expect(text).toContain('AI-assisted revisions')
     for (const planId of ['free', 'starter']) {
       expect(cellText('ai-agent-implementation', planId)).toBe('Not available')
       expect(cellText('extra-credit-purchases', planId)).toBe('Not available')
@@ -661,7 +658,9 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
     await act(async () => {
       firstFaqTrigger.click()
     })
-    expect(app.container.textContent).toContain('edit your documents manually')
+    expect(app.container.textContent).toContain(
+      'request AI-assisted revisions within your allowance',
+    )
     const secondFaqTrigger = Array.from(app.container.querySelectorAll('button')).find((btn) =>
       btn.textContent?.includes('How many projects can I create?'),
     )!
@@ -784,7 +783,7 @@ describe('R14 approved pricing data and billing cycles', () => {
     expect(PLAN_CATALOG.free.features).toEqual([
       '1 project',
       'Core planning artifacts',
-      'Manual editing',
+      'AI-assisted revisions',
       'Markdown export',
     ])
     expect(PLAN_CATALOG.starter.features).toEqual([
@@ -815,6 +814,8 @@ describe('R14 approved pricing data and billing cycles', () => {
 
     for (const planId of PLAN_ORDER) {
       const entry = PLAN_CATALOG[planId]
+      expect(entry.aiRevisionsIncluded).toBe(true)
+      expect(entry.previewChangesIncluded).toBe(true)
       expect(entry.aiAgentIncluded).toBe(planId === 'pro' || planId === 'max')
       expect(entry.extraUsageEligible).toBe(planId === 'pro' || planId === 'max')
       expect(entry.usageNote.length).toBeGreaterThan(0)

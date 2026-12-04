@@ -367,7 +367,7 @@ export function ImplementPage({
 
             <OpenKanbanBar
               onOpen={goKanban}
-              progressLabel={`${progress.done} of ${progress.total} tasks done. Manual Kanban tracking remains available without CLI connectivity.`}
+              progressLabel={`${progress.done} of ${progress.total} tasks done. Progress updates come from coding-agent or CLI events.`}
             />
           </>
         )}

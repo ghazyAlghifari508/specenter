@@ -40,7 +40,7 @@ const HELP_FAQ_ITEMS = [
     id: 'out-of-ai-credits',
     question: 'What happens when I run out of AI credits?',
     answer:
-      'You can still access, edit, and export your existing plans. Pro and Max subscribers can purchase additional credits.',
+      'You can still read and export your existing plans. AI generation and revisions resume when credits are available. Pro and Max subscribers can purchase additional credits.',
   },
   {
     id: 'ai-agent-implementation',
@@ -51,7 +51,8 @@ const HELP_FAQ_ITEMS = [
   {
     id: 'edit-generated-documents',
     question: 'Can I edit my generated documents?',
-    answer: 'Yes. You can manually edit your planning documents without consuming AI credits.',
+    answer:
+      'Planning artifacts are read-only in Specenter. Describe a change to the AI assistant, review the proposal, and choose Apply or Discard. You can edit exported Markdown files with your own tools.',
   },
   {
     id: 'export-project-plan',

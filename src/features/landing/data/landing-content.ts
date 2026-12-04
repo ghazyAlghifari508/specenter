@@ -115,7 +115,7 @@ export const LANDING_FAQ_ITEMS: readonly FaqEntry[] = [
     id: 'edit-requirements',
     question: 'Can I edit the generated requirements?',
     answer:
-      'Yes. You can edit any field, document, or canvas node manually at any time, or ask the assistant for an AI revision and inspect a line-by-line diff before accepting changes.',
+      'Planning artifacts are read-only in Specenter. Describe a change to the AI assistant, review the proposed update, then apply or discard it. You can export the plan as Markdown and edit those files with your own tools.',
   },
   {
     id: 'export-formats',
@@ -133,6 +133,6 @@ export const LANDING_FAQ_ITEMS: readonly FaqEntry[] = [
     id: 'ai-usage',
     question: 'How does AI usage work?',
     answer:
-      'Plans use a monthly AI usage allowance for generation and AI-assisted revisions. Manual editing, version browsing, and Markdown exports never consume AI usage, and optional extra usage can sit alongside paid tiers.',
+      'Every plan can request AI-assisted revisions within its AI usage allowance. Reviewing or discarding a proposal, browsing available version history, and exporting Markdown do not use AI usage. Pro and Max can also purchase extra usage.',
   },
 ] as const

@@ -92,7 +92,7 @@ export function VersionHistoryPanel({
               </span>
             </div>
             <span className="mt-0.5 text-[11px] text-foreground-secondary">
-              Editable working document
+              Current read-only document
             </span>
           </button>
         </div>

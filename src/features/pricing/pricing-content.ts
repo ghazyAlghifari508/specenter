@@ -56,12 +56,12 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     usageNote: 'Resets monthly — no rollover',
     projectLimit: 1,
     extraUsageEligible: false,
-    aiRevisionsIncluded: false,
-    previewChangesIncluded: false,
+    aiRevisionsIncluded: true,
+    previewChangesIncluded: true,
     versionHistoryIncluded: false,
     aiAgentIncluded: false,
     sectionHeading: 'Essential planning',
-    features: ['1 project', 'Core planning artifacts', 'Manual editing', 'Markdown export'],
+    features: ['1 project', 'Core planning artifacts', 'AI-assisted revisions', 'Markdown export'],
     landingPreviewFeatures: [
       '1 active project',
       'Feature Canvas, PRD, AC, and tasks',
@@ -276,9 +276,9 @@ export const AI_USAGE_OPERATIONS: readonly UsageOperationItem[] = [
     consumesAiUsage: true,
   },
   {
-    id: 'manual-editing',
-    title: 'Manual editing',
-    description: 'Direct edits to any artifact without the assistant',
+    id: 'proposal-review',
+    title: 'Review proposals and export Markdown',
+    description: 'Review, apply, or discard a ready proposal and export planning artifacts',
     usageLabel: 'no AI usage',
     consumesAiUsage: false,
   },
@@ -292,14 +292,12 @@ export const AI_USAGE_OPERATIONS: readonly UsageOperationItem[] = [
 ] as const
 
 /**
- * Copy preserved from the former pricing AI-usage section. The section itself
- * was replaced by the interactive plan finder; these facts stay available for
- * a future FAQ update and are intentionally not rendered on the pricing page.
+ * Shared AI-usage facts for pricing and help content.
  */
 export const AI_USAGE_POLICY_REFERENCE = {
   heading: 'What counts toward your AI usage?',
   description:
-    'AI generation and revisions use your allowance. Reading, editing, and exporting your plan manually do not.',
+    'AI generation and revisions use your allowance. Reading, reviewing proposals, and exporting Markdown do not.',
   usesAllowance: {
     title: 'Uses your allowance',
     items: [
@@ -307,19 +305,14 @@ export const AI_USAGE_POLICY_REFERENCE = {
       'Generate product requirements',
       'Generate acceptance criteria',
       'Generate implementation tasks',
-      'Request AI revisions',
+      'Request AI-assisted revisions on every plan',
     ],
     note: 'Only AI-powered operations count. Your monthly allowance resets each month.',
   },
   noAllowance: {
     title: "Doesn't use your allowance",
-    items: [
-      'Read existing plans',
-      'Edit documents manually',
-      'Manage tasks manually',
-      'Export your artifacts',
-    ],
-    note: 'Running out of AI usage never locks the workspace. Existing projects stay readable and editable.',
+    items: ['Read existing plans', 'Review or discard a ready proposal', 'Export your artifacts'],
+    note: 'Existing artifacts remain readable and exportable when AI usage runs out. AI revisions resume when usage is available.',
   },
   helpLinkLabel: 'How AI credits work',
 } as const
@@ -364,16 +357,6 @@ function projectLimitCell(planId: PlanId): ComparisonCell {
 export const COMPARISON_ROWS: readonly ComparisonRow[] = [
   { id: 'projects', label: 'Projects', cell: projectLimitCell },
   {
-    id: 'ai-revisions',
-    label: 'AI-assisted revisions',
-    cell: entitlementCell('aiRevisionsIncluded'),
-  },
-  {
-    id: 'preview-changes',
-    label: 'Preview changes',
-    cell: entitlementCell('previewChangesIncluded'),
-  },
-  {
     id: 'version-history',
     label: 'Version history',
     cell: entitlementCell('versionHistoryIncluded'),
@@ -401,7 +384,7 @@ export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
     id: 'free-plan-included',
     question: "What's included in the Free plan?",
     answer:
-      'You can plan one project, generate product requirements, acceptance criteria, and implementation tasks, edit your documents manually, and export your plan as Markdown.',
+      'You can plan one project, generate product requirements, acceptance criteria, and implementation tasks, request AI-assisted revisions within your allowance, and export your plan as Markdown.',
   },
   {
     id: 'project-limits',
@@ -419,13 +402,13 @@ export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
     id: 'ai-credits',
     question: 'How do AI credits work?',
     answer:
-      'AI-powered generation and revisions consume credits. Reading, manual editing, task management, and document exports do not. Your monthly credit allowance resets each month, and unused monthly credits do not roll over.',
+      'AI-powered generation and revisions consume credits. Reading, reviewing or discarding proposals, and exporting Markdown do not. Your monthly credit allowance resets each month, and unused monthly credits do not roll over.',
   },
   {
     id: 'out-of-ai-credits',
     question: 'What happens when I run out of AI credits?',
     answer:
-      'You can still access, edit, and export your existing plans. Additional AI generation requires available credits. Pro and Max subscribers can purchase extra credits.',
+      'You can still read and export your existing plans. AI generation and revisions resume when credits are available. Pro and Max subscribers can purchase extra credits.',
   },
   {
     id: 'purchase-extra-credits',

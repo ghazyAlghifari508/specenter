@@ -189,7 +189,7 @@ export function TaskInspector({
         {task.lastStatusUpdate ? (
           <InspectorSection title="Last status update">
             <p className="text-[12px] text-foreground-secondary">
-              {task.lastStatusUpdate.source === 'cli' ? 'CLI' : 'Manual'} —{' '}
+              {task.lastStatusUpdate.source === 'cli' ? 'CLI' : 'Workspace'} —{' '}
               {new Date(task.lastStatusUpdate.updatedAt).toLocaleString()}
               {task.lastStatusUpdate.eventId ? ` — ${task.lastStatusUpdate.eventId}` : ''}
             </p>

@@ -38,12 +38,13 @@ export const CHANGELOG_RELEASES: readonly ReleaseEntry[] = [
     version: 'Version 0.x.x',
     title: 'A dedicated canvas for your project features',
     description:
-      'Feature Canvas lets you review and organize modules, features, and subfeatures in a structured hierarchy before generating product requirements.',
+      'Feature Canvas presents the generated hierarchy and lets you request AI revisions, review the proposal, and apply or discard changes before generating product requirements.',
     artwork: 'feature-canvas',
     highlights: [
       'Review the feature hierarchy.',
-      'Organize features into modules.',
-      'Adjust the proposed project scope.',
+      'Inspect modules, features, and subfeatures.',
+      'Request a change with selected feature context.',
+      'Review the proposal before applying it.',
     ],
     guideSlug: 'organize-features',
   },
@@ -54,7 +55,7 @@ export const CHANGELOG_RELEASES: readonly ReleaseEntry[] = [
     version: 'Version 0.x.x',
     title: 'Implementation tasks with dependencies',
     description:
-      'Task Canvas maps implementation order and prerequisites so tasks can be executed cleanly in sequence or parallel.',
+      'Task Canvas presents read-only implementation tasks and prerequisites. Request AI changes and review the proposal before it updates the plan.',
     artwork: 'task-canvas',
     highlights: [
       'Inspect task prerequisites and parallel paths.',
@@ -78,7 +79,7 @@ export const CHANGELOG_RELEASES: readonly ReleaseEntry[] = [
     displayDate: 'October 2026',
     title: 'Workspace interaction improvements',
     highlights: [
-      'Improved consistency of editor controls.',
+      'Improved consistency of AI proposal review controls.',
       'Refined project navigation states.',
       'Addressed minor layout issues.',
     ],

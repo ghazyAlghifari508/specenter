@@ -134,7 +134,7 @@ export function PrdSaveErrorBanner({ onRetry }: { onRetry: () => void }) {
           Couldn&apos;t save your changes. Try again.
         </span>
         <span className="hidden text-foreground-secondary sm:inline">
-          Your recent edits remain in the editor.
+          Your latest document changes are preserved here until they can be saved.
         </span>
       </div>
       <Button
