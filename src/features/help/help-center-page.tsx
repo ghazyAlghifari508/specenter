@@ -278,7 +278,7 @@ export function HelpCenterPage() {
           </Link>
         }
       >
-        <Accordion defaultValue={[HELP_FAQ_ITEMS[0].id]}>
+        <Accordion>
           {HELP_FAQ_ITEMS.map((item) => (
             <AccordionItem key={item.id} value={item.id}>
               <AccordionTrigger>{item.question}</AccordionTrigger>

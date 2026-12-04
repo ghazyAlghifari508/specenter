@@ -244,11 +244,9 @@ describe('public shell navigation & layout', () => {
     expect(faqLink.getAttribute('aria-current')).toBeNull()
 
     const footer = app.container.querySelector('footer')!
-    expect(footer.textContent).toContain(
-      'Planning and specification for apps you have not started yet.',
-    )
+    expect(footer.textContent).toContain('Plan your software before you start coding.')
     expect(footer.textContent).toContain('© 2026 Specenter. All rights reserved.')
-    expect(footer.textContent).toContain('English')
+    expect(footer.textContent).not.toContain('English')
 
     for (const anchor of document.querySelectorAll('a')) {
       expect(anchor.getAttribute('href')).not.toBe('#')

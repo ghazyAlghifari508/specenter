@@ -115,18 +115,10 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
         to: '/help/$slug',
         params: { slug: 'getting-started' },
       },
-      { label: 'Documentation', to: '/help' },
       { label: 'Help center', to: '/help' },
       { label: 'Changelog', to: '/changelog' },
-    ],
-  },
-  {
-    id: 'company',
-    title: 'Company',
-    links: [
-      { label: 'About', to: '/', hash: LANDING_ANCHOR_IDS.howItWorks },
+      { label: 'FAQ', to: '/', hash: LANDING_ANCHOR_IDS.faq },
       { label: 'Contact', to: '/contact' },
-      { label: 'Feedback', to: '/contact', search: { topic: 'feedback' } },
     ],
   },
   {
@@ -140,7 +132,7 @@ export const FOOTER_COLUMNS: readonly FooterColumn[] = [
   },
 ] as const
 
-export const FOOTER_BRAND_COPY = 'Planning and specification for apps you have not started yet.'
+export const FOOTER_BRAND_COPY = 'Plan your software before you start coding.'
 
 export const FOOTER_COPYRIGHT = '© 2026 Specenter. All rights reserved.'
 

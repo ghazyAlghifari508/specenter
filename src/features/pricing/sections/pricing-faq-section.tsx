@@ -11,8 +11,8 @@ import { PRICING_FAQ_ITEMS } from '@/features/pricing/pricing-content'
 
 /**
  * Pricing FAQ section reusing the shared F02 Accordion layout.
- * Single-open accordion: the first item ("What's included in the Free plan?")
- * is expanded initially and any open item can be collapsed again.
+ * Single-open accordion: all items start collapsed and any open item can be
+ * closed again.
  */
 export function PricingFaqSection() {
   return (
@@ -33,7 +33,7 @@ export function PricingFaqSection() {
         </Link>
       }
     >
-      <Accordion defaultValue={[PRICING_FAQ_ITEMS[0]!.id]}>
+      <Accordion>
         {PRICING_FAQ_ITEMS.map((item) => (
           <AccordionItem key={item.id} value={item.id}>
             <AccordionTrigger>{item.question}</AccordionTrigger>

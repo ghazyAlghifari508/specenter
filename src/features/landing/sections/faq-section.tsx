@@ -14,11 +14,11 @@ const MOBILE_MEDIA_QUERY = '(max-width: 767px)'
 
 /**
  * Landing FAQ section (`#faq`) reusing F02 `Accordion` (`@base-ui/react/accordion`).
- * Q1 ("What is Specenter?") starts expanded; supports multi-expand on tablet/desktop and single-expand on mobile.
+ * All questions start collapsed; supports multi-expand on tablet/desktop and single-expand on mobile.
  */
 export function FaqSection() {
   const [isMobile, setIsMobile] = useState(false)
-  const [openItems, setOpenItems] = useState<string[]>([LANDING_FAQ_ITEMS[0]!.id])
+  const [openItems, setOpenItems] = useState<string[]>([])
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

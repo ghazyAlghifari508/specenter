@@ -653,8 +653,15 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       yearlyTab.click()
     })
 
-    // First FAQ starts open; opening another question collapses it (single-open)
-    expect(app.container.textContent).toContain('export your plan as Markdown')
+    // FAQ accordion starts with all items collapsed; opening one collapses the other
+    expect(app.container.textContent).not.toContain('edit your documents manually')
+    const firstFaqTrigger = Array.from(app.container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes("What's included in the Free plan?"),
+    )!
+    await act(async () => {
+      firstFaqTrigger.click()
+    })
+    expect(app.container.textContent).toContain('edit your documents manually')
     const secondFaqTrigger = Array.from(app.container.querySelectorAll('button')).find((btn) =>
       btn.textContent?.includes('How many projects can I create?'),
     )!

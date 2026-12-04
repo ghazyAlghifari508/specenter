@@ -306,7 +306,7 @@ describe('F07 Contact page, schema validation, topic guidance, and mock submissi
     expect(getTopicHelperGuidance('feedback')?.kind).toBe('note')
   })
 
-  it('renders /contact inside PublicLayout with support options and footer Feedback link preselection', async () => {
+  it('renders /contact inside PublicLayout with support options and a simplified footer', async () => {
     const app = await mountContact({ initialEntry: '/contact' })
     cleanups.push(app.unmount)
 
@@ -332,23 +332,13 @@ describe('F07 Contact page, schema validation, topic guidance, and mock submissi
     )
     expect(browseArticlesLink?.getAttribute('href')).toBe('/help')
 
-    // Footer Feedback link targets /contact?topic=feedback and clicking preselects Product feedback
+    // The simplified footer no longer ships a standalone Feedback deep-link.
     const footer = app.container.querySelector('footer')!
-    const footerFeedbackLink = Array.from(footer.querySelectorAll('a')).find(
-      (link) => link.textContent?.trim() === 'Feedback',
-    )
-    expect(footerFeedbackLink?.getAttribute('href')).toContain('/contact?topic=feedback')
-
-    await act(async () => {
-      footerFeedbackLink?.dispatchEvent(
-        new MouseEvent('click', { bubbles: true, cancelable: true }),
-      )
-      await Promise.resolve()
-    })
-    await flushMicrotasks()
-
-    const guidance = app.container.querySelector('[data-testid="contact-topic-guidance"]')
-    expect(guidance?.textContent).toContain('Product feedback')
+    expect(
+      Array.from(footer.querySelectorAll('a')).some(
+        (link) => link.textContent?.trim() === 'Feedback',
+      ),
+    ).toBe(false)
   })
 
   it('supports /contact?topic=feedback on initial load and Support Options clicks without clearing entered text', async () => {

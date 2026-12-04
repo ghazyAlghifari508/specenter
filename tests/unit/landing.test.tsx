@@ -692,9 +692,16 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
     expect(app.container.textContent).toContain('Billed $10 yearly')
     expect(app.container.textContent).toContain('Billed $100 yearly')
 
-    // FAQ accordion starts with Q1 open and allows opening Q2
+    // FAQ accordion starts with all items collapsed; clicking a question opens it
     const faqSection = app.container.querySelector(`#${LANDING_ANCHOR_IDS.faq}`)!
-    expect(faqSection.textContent).toContain('A planning workspace.')
+    expect(faqSection.textContent).not.toContain('produces a feature breakdown')
+    const q1Trigger = Array.from(faqSection.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('What is Specenter?'),
+    )!
+    await act(async () => {
+      q1Trigger.click()
+    })
+    expect(faqSection.textContent).toContain('produces a feature breakdown')
     const q2Trigger = Array.from(faqSection.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Does Specenter generate source code?'),
     )!

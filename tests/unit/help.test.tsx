@@ -397,13 +397,10 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     expect(handoffSvg?.textContent).toContain('tasks.md')
     expect(handoffSvg?.querySelector('rect[x="110"][y="35"]')).not.toBeNull()
 
-    // Help uses the shared FAQ accordion, with its first item expanded by default.
+    // Help uses the shared FAQ accordion; all items start collapsed.
     expect(text).not.toContain('Quick answers')
     expect(text).toContain('Frequently asked questions')
     expect(text).toContain('Common questions about using Specenter.')
-    expect(text).toContain(
-      'Free includes one project, Starter includes up to three, and Pro and Max include unlimited projects. AI generation remains subject to your credit allowance.',
-    )
     const faqButtons = Array.from(app.container.querySelectorAll('button')).filter((button) =>
       button.textContent?.includes('?'),
     )
@@ -411,7 +408,13 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     const projectQuestion = faqButtons.find((button) =>
       button.textContent?.includes('How many projects can I create?'),
     )
-    expect(projectQuestion?.getAttribute('aria-expanded')).toBe('true')
+    expect(projectQuestion?.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => {
+      projectQuestion?.click()
+    })
+    expect(app.container.textContent).toContain(
+      'AI generation remains subject to your credit allowance',
+    )
 
     for (const [question, answer] of [
       [
