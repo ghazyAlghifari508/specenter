@@ -10,8 +10,6 @@ export interface SubfeatureNodeData extends Record<string, unknown> {
   priority: FeaturePriority | null
   isSelected: boolean
   isSearchMatch: boolean
-  dropTargetState: 'valid' | 'invalid' | null
-  dropTargetReason?: string
   onOpenActions: (nodeId: string, anchor: { x: number; y: number }) => void
 }
 
@@ -25,14 +23,9 @@ export const SubfeatureCanvasNode = memo(function SubfeatureCanvasNode({
       data-testid={`canvas-node-${data.nodeId}`}
       data-node-kind="subfeature"
       className={cn(
-        'group relative flex h-[34px] w-[158px] items-center justify-between gap-1 rounded-[7px] border px-2 transition-[border-color,box-shadow,background-color] duration-150',
-        data.dropTargetState === 'invalid'
-          ? 'border-2 border-dashed border-danger bg-danger-soft/20'
-          : data.isSelected
-            ? 'border-2 border-accent bg-accent-soft/20 shadow-[0_0_0_2px_rgba(0,184,237,0.18)]'
-            : data.isSearchMatch
-              ? 'border-accent/80 bg-canvas-node'
-              : 'border-canvas-node-border bg-canvas-node hover:border-accent/60',
+'group relative flex h-[34px] w-[158px] items-center justify-between gap-1 rounded-[7px] border border-canvas-node-border bg-canvas-node px-2 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
+data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
+data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <Handle
@@ -59,11 +52,6 @@ export const SubfeatureCanvasNode = memo(function SubfeatureCanvasNode({
         <SlidersHorizontal className="size-3" aria-hidden="true" />
       </button>
 
-      {data.dropTargetState === 'invalid' && data.dropTargetReason ? (
-        <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-danger px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
-          {data.dropTargetReason}
-        </span>
-      ) : null}
     </div>
   )
 })

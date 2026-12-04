@@ -6,7 +6,6 @@ import {
   MiniMap,
   type Node,
   type NodeMouseHandler,
-  type OnNodeDrag,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -15,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type FeatureHierarchyNode,
   type FeatureNodeKind,
-  NODE_DIMENSIONS_BY_KIND,
   type NodePosition,
   type ViewportState,
 } from '../domain/hierarchy-schema'
@@ -25,8 +23,7 @@ import {
   getVisibleHierarchyProjection,
   searchHierarchyNodes,
 } from '../domain/hierarchy-selectors'
-import { validateMoveNode } from '../domain/hierarchy-validation'
-import type { CanvasToolMode, DropTargetFeedback } from '../store/feature-canvas-store'
+import type { CanvasToolMode } from '../store/feature-canvas-store'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
 import { FloatingTools } from './floating-tools'
 import { FeatureCanvasNode } from './nodes/feature-node'
@@ -48,7 +45,6 @@ export interface FeatureFlowProps {
   selectedNodeIds: readonly string[]
   searchQuery: string
   toolMode: CanvasToolMode
-  dropTargetHighlight: DropTargetFeedback | null
   focusNodeRequest: { nodeId: string; nonce: number } | null
   fitViewNonce: number
   isModalOpen: boolean
@@ -57,49 +53,11 @@ export interface FeatureFlowProps {
   onChangeToolMode: (mode: CanvasToolMode) => void
   onTriggerAddNode: (kind: Exclude<FeatureNodeKind, 'project'>) => void
   onOpenNodeContextMenu: (nodeId: string, anchor: { x: number; y: number }) => void
-  onCommitDragPositions: (updatedPositions: Record<string, NodePosition>) => void
-  onDropReparentNode: (nodeId: string, targetParentId: string) => void
-  onInvalidDropFeedback: (reason: string) => void
-  onSetDropTargetHighlight: (highlight: DropTargetFeedback | null) => void
   onViewportChange: (viewport: ViewportState) => void
   onUndo: () => void
   onRedo: () => void
   onRequestDeleteSelection: () => void
   onEscapeShortcut: () => void
-}
-
-function findOverlappingTargetNode(
-  draggedNodeId: string,
-  draggedPos: NodePosition,
-  visibleNodes: readonly FeatureHierarchyNode[],
-  allPositions: Record<string, NodePosition>,
-): FeatureHierarchyNode | null {
-  const draggedNode = visibleNodes.find((n) => n.id === draggedNodeId)
-  if (!draggedNode || draggedNode.kind === 'project') {
-    return null
-  }
-
-  const draggedDim = NODE_DIMENSIONS_BY_KIND[draggedNode.kind]
-  const centerX = draggedPos.x + draggedDim.width / 2
-  const centerY = draggedPos.y + draggedDim.height / 2
-
-  for (const candidate of visibleNodes) {
-    if (candidate.id === draggedNodeId || candidate.id === draggedNode.parentId) {
-      continue
-    }
-    const candPos = allPositions[candidate.id]
-    if (!candPos) {
-      continue
-    }
-    const candDim = NODE_DIMENSIONS_BY_KIND[candidate.kind]
-    const withinX = centerX >= candPos.x - 10 && centerX <= candPos.x + candDim.width + 10
-    const withinY = centerY >= candPos.y - 10 && centerY <= candPos.y + candDim.height + 10
-    if (withinX && withinY) {
-      return candidate
-    }
-  }
-
-  return null
 }
 
 function FeatureFlowCanvasInner({
@@ -109,7 +67,6 @@ function FeatureFlowCanvasInner({
   selectedNodeIds,
   searchQuery,
   toolMode,
-  dropTargetHighlight,
   focusNodeRequest,
   fitViewNonce,
   isModalOpen,
@@ -118,10 +75,6 @@ function FeatureFlowCanvasInner({
   onChangeToolMode,
   onTriggerAddNode,
   onOpenNodeContextMenu,
-  onCommitDragPositions,
-  onDropReparentNode,
-  onInvalidDropFeedback,
-  onSetDropTargetHighlight,
   onViewportChange,
   onUndo,
   onRedo,
@@ -131,8 +84,6 @@ function FeatureFlowCanvasInner({
   const reactFlow = useReactFlow()
   const [zoom, setZoom] = useState(1)
   const [spacePressed, setSpacePressed] = useState(false)
-  const [transientPositions, setTransientPositions] = useState<Record<string, NodePosition>>({})
-  const latestDropTargetRef = useRef<DropTargetFeedback | null>(null)
   const didInitialFitRef = useRef(false)
 
   const counts = useMemo(() => computeHierarchyCounts(nodes), [nodes])
@@ -147,27 +98,15 @@ function FeatureFlowCanvasInner({
     return new Set(searchHierarchyNodes(nodes, searchQuery).map((r) => r.node.id))
   }, [nodes, searchQuery])
 
-  const mergedPositions = useMemo(() => {
-    if (Object.keys(transientPositions).length === 0) {
-      return positions
-    }
-    return { ...positions, ...transientPositions }
-  }, [positions, transientPositions])
-
   const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds])
   const collapsedSet = useMemo(() => new Set(collapsedIds), [collapsedIds])
 
   const flowNodes: Node[] = useMemo(() => {
-    const activeDropHighlight = dropTargetHighlight
     return visibleProjection.visibleNodes.map((node) => {
-      const pos = mergedPositions[node.id] ?? { x: 0, y: 0 }
+      const pos = positions[node.id] ?? { x: 0, y: 0 }
       const branchCounts = computeNodeBranchCounts(nodes, node.id)
       const isSelected = selectedSet.has(node.id)
       const isSearchMatch = searchMatchIds.has(node.id)
-      const isDropTarget = activeDropHighlight !== null && activeDropHighlight.nodeId === node.id
-      const dropState = isDropTarget ? (activeDropHighlight.valid ? 'valid' : 'invalid') : null
-      const dropReason =
-        isDropTarget && !activeDropHighlight.valid ? activeDropHighlight.reason : undefined
 
       if (node.kind === 'project') {
         return {
@@ -182,8 +121,6 @@ function FeatureFlowCanvasInner({
             featureCount: counts.featureCount,
             isSelected,
             isSearchMatch,
-            dropTargetState: dropState,
-            dropTargetReason: dropReason,
             onOpenActions: onOpenNodeContextMenu,
           },
         }
@@ -203,8 +140,6 @@ function FeatureFlowCanvasInner({
             isCollapsed: collapsedSet.has(node.id),
             isSelected,
             isSearchMatch,
-            dropTargetState: dropState,
-            dropTargetReason: dropReason,
             onToggleCollapse,
             onOpenActions: onOpenNodeContextMenu,
           },
@@ -225,8 +160,6 @@ function FeatureFlowCanvasInner({
             isCollapsed: collapsedSet.has(node.id),
             isSelected,
             isSearchMatch,
-            dropTargetState: dropState,
-            dropTargetReason: dropReason,
             onToggleCollapse,
             onOpenActions: onOpenNodeContextMenu,
           },
@@ -244,19 +177,16 @@ function FeatureFlowCanvasInner({
           priority: node.priority,
           isSelected,
           isSearchMatch,
-          dropTargetState: dropState,
-          dropTargetReason: dropReason,
           onOpenActions: onOpenNodeContextMenu,
         },
       }
     })
   }, [
     visibleProjection.visibleNodes,
-    mergedPositions,
+    positions,
     nodes,
     selectedSet,
     searchMatchIds,
-    dropTargetHighlight,
     counts.moduleCount,
     counts.featureCount,
     collapsedSet,
@@ -264,20 +194,31 @@ function FeatureFlowCanvasInner({
     onToggleCollapse,
   ])
 
+  const kindById = useMemo(() => {
+    const map = new Map<string, FeatureHierarchyNode['kind']>()
+    for (const node of visibleProjection.visibleNodes) {
+      map.set(node.id, node.kind)
+    }
+    return map
+  }, [visibleProjection.visibleNodes])
+
   const flowEdges: Edge[] = useMemo(() => {
-    return visibleProjection.edges.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      type: 'smoothstep',
-      selectable: false,
-      focusable: false,
-      style: {
-        stroke: 'var(--canvas-edge)',
-        strokeWidth: 1.5,
-      },
-    }))
-  }, [visibleProjection.edges])
+    return visibleProjection.edges.map((edge) => {
+      const isRootEdge = kindById.get(edge.source) === 'project'
+      return {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: isRootEdge ? 'bezier' : 'straight',
+        selectable: false,
+        focusable: false,
+        style: {
+          stroke: 'var(--canvas-edge)',
+          strokeWidth: 1.5,
+        },
+      }
+    })
+  }, [visibleProjection.edges, kindById])
 
   // Trackpad/gesture & Space-pan lifecycle with blur cleanup
   useEffect(() => {
@@ -373,7 +314,7 @@ function FeatureFlowCanvasInner({
     selectedNodeIds.length,
   ])
 
-  // Initial fitView & explicit Auto-layout fit trigger
+  // Initial fitView
   useEffect(() => {
     if (!didInitialFitRef.current && flowNodes.length > 0) {
       didInitialFitRef.current = true
@@ -410,67 +351,6 @@ function FeatureFlowCanvasInner({
     }, 30)
     return () => window.clearTimeout(timer)
   }, [focusNodeRequest, reactFlow])
-
-  const handleNodeDrag: OnNodeDrag = useCallback(
-    (_event, draggedNode, allDraggedNodes) => {
-      const updates: Record<string, NodePosition> = {}
-      for (const item of allDraggedNodes) {
-        updates[item.id] = { x: Math.round(item.position.x), y: Math.round(item.position.y) }
-      }
-      setTransientPositions((prev) => ({ ...prev, ...updates }))
-
-      if (allDraggedNodes.length === 1) {
-        const overlapping = findOverlappingTargetNode(
-          draggedNode.id,
-          draggedNode.position,
-          visibleProjection.visibleNodes,
-          mergedPositions,
-        )
-        if (overlapping) {
-          const check = validateMoveNode(nodes, draggedNode.id, overlapping.id)
-          const feedback: DropTargetFeedback = {
-            nodeId: overlapping.id,
-            valid: check.valid,
-            reason: check.valid ? undefined : (check.reason ?? undefined),
-          }
-          latestDropTargetRef.current = feedback
-          onSetDropTargetHighlight(feedback)
-        } else if (latestDropTargetRef.current) {
-          latestDropTargetRef.current = null
-          onSetDropTargetHighlight(null)
-        }
-      }
-    },
-    [mergedPositions, nodes, onSetDropTargetHighlight, visibleProjection.visibleNodes],
-  )
-
-  const handleNodeDragStop: OnNodeDrag = useCallback(
-    (_event, draggedNode, allDraggedNodes) => {
-      const dropTarget = latestDropTargetRef.current
-      latestDropTargetRef.current = null
-      onSetDropTargetHighlight(null)
-      setTransientPositions({})
-
-      if (allDraggedNodes.length === 1 && dropTarget) {
-        if (dropTarget.valid) {
-          onDropReparentNode(draggedNode.id, dropTarget.nodeId)
-          return
-        }
-        onInvalidDropFeedback(dropTarget.reason ?? 'Invalid drop target')
-        return
-      }
-
-      const committed: Record<string, NodePosition> = {}
-      for (const item of allDraggedNodes) {
-        committed[item.id] = {
-          x: Math.round(item.position.x),
-          y: Math.round(item.position.y),
-        }
-      }
-      onCommitDragPositions(committed)
-    },
-    [onCommitDragPositions, onDropReparentNode, onInvalidDropFeedback, onSetDropTargetHighlight],
-  )
 
   const handleNodeClick: NodeMouseHandler = useCallback(
     (event, node) => {
@@ -557,6 +437,8 @@ function FeatureFlowCanvasInner({
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         deleteKeyCode={null}
         nodesConnectable={false}
+        nodesDraggable={false}
+        proOptions={{ hideAttribution: true }}
         onNodeClick={handleNodeClick}
         onNodeContextMenu={handleNodeContextMenu}
         onPaneClick={() => onSelectNodes([], false)}
@@ -571,8 +453,6 @@ function FeatureFlowCanvasInner({
             }
           }
         }}
-        onNodeDrag={handleNodeDrag}
-        onNodeDragStop={handleNodeDragStop}
         onMoveEnd={(_event, viewport) => {
           setZoom(viewport.zoom)
           onViewportChange(viewport)
@@ -601,7 +481,7 @@ function FeatureFlowCanvasInner({
         />
       </ReactFlow>
 
-      {/* Left Floating Tools (40x115) */}
+      {/* Left Floating Tools */}
       <div className="pointer-events-none absolute top-4 left-4 z-20">
         <div className="pointer-events-auto">
           <FloatingTools

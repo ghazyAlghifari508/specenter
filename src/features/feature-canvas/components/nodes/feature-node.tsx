@@ -12,8 +12,6 @@ export interface FeatureNodeData extends Record<string, unknown> {
   isCollapsed: boolean
   isSelected: boolean
   isSearchMatch: boolean
-  dropTargetState: 'valid' | 'invalid' | null
-  dropTargetReason?: string
   onToggleCollapse: (nodeId: string) => void
   onOpenActions: (nodeId: string, anchor: { x: number; y: number }) => void
 }
@@ -44,16 +42,9 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
       data-testid={`canvas-node-${data.nodeId}`}
       data-node-kind="feature"
       className={cn(
-        'group relative flex h-[56px] w-[176px] flex-col justify-center rounded-[9px] border px-2.5 py-1.5 transition-[border-color,box-shadow,background-color] duration-150',
-        data.dropTargetState === 'valid'
-          ? 'border-2 border-dashed border-accent bg-accent-soft/30 shadow-[0_0_0_2px_rgba(0,184,237,0.18)]'
-          : data.dropTargetState === 'invalid'
-            ? 'border-2 border-dashed border-danger bg-danger-soft/20'
-            : data.isSelected
-              ? 'border-2 border-accent bg-accent-soft/20 shadow-[0_0_0_2px_rgba(0,184,237,0.18)]'
-              : data.isSearchMatch
-                ? 'border-accent/80 bg-canvas-node'
-                : 'border-canvas-node-border bg-canvas-node hover:border-accent/60',
+'group relative flex h-[56px] w-[176px] flex-col justify-center rounded-[9px] border border-canvas-node-border bg-canvas-node px-2.5 py-1.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
+data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
+data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <Handle
@@ -106,14 +97,7 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
       <div className="mt-1 flex items-center justify-between gap-1.5 text-[10px] leading-[13px]">
         {priorityLabel ? (
           <span
-            className={cn(
-              'rounded px-1.5 py-0.5 font-medium',
-              data.priority === 'must-have'
-                ? 'bg-accent-soft text-accent'
-                : data.priority === 'should-have'
-                  ? 'bg-surface-muted text-foreground-secondary'
-                  : 'bg-surface-hover text-foreground-muted',
-            )}
+            className="rounded bg-surface-muted px-1.5 py-0.5 font-medium text-foreground-secondary"
           >
             {priorityLabel}
           </span>
@@ -128,11 +112,6 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
         ) : null}
       </div>
 
-      {data.dropTargetState === 'invalid' && data.dropTargetReason ? (
-        <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-danger px-1.5 py-0.5 text-[10px] font-medium text-white shadow">
-          {data.dropTargetReason}
-        </span>
-      ) : null}
 
       <Handle
         type="source"

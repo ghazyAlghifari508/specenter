@@ -5,7 +5,6 @@ import type { FeatureHierarchyNode } from '../../domain/hierarchy-schema'
 export interface MultiSelectInspectorProps {
   selectedNodes: FeatureHierarchyNode[]
   onDone: () => void
-  onBulkMove: (kind: 'feature' | 'subfeature') => void
   onBulkCollapseToggle: (collapse: boolean) => void
   onRequestDeleteSelected: () => void
 }
@@ -13,14 +12,10 @@ export interface MultiSelectInspectorProps {
 export function MultiSelectInspector({
   selectedNodes,
   onDone,
-  onBulkMove,
   onBulkCollapseToggle,
   onRequestDeleteSelected,
 }: MultiSelectInspectorProps) {
   const includesRoot = selectedNodes.some((node) => node.kind === 'project')
-  const allFeatures = selectedNodes.length > 0 && selectedNodes.every((n) => n.kind === 'feature')
-  const allSubfeatures =
-    selectedNodes.length > 0 && selectedNodes.every((n) => n.kind === 'subfeature')
   const hasCollapsible = selectedNodes.some((n) => n.kind === 'module' || n.kind === 'feature')
 
   return (
@@ -48,27 +43,6 @@ export function MultiSelectInspector({
         </div>
 
         <div className="flex flex-col gap-2">
-          {allFeatures ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onBulkMove('feature')}
-            >
-              Move to module
-            </Button>
-          ) : null}
-
-          {allSubfeatures ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => onBulkMove('subfeature')}
-            >
-              Move to feature
-            </Button>
-          ) : null}
 
           {hasCollapsible ? (
             <div className="flex items-center gap-2">

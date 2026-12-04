@@ -11,7 +11,6 @@ export interface NodeContextMenuProps {
   onRename: (nodeId: string) => void
   onEditDetails: (nodeId: string) => void
   onAddChild: (node: FeatureHierarchyNode) => void
-  onMove: (node: FeatureHierarchyNode) => void
   onDuplicate: (nodeId: string) => void
   onToggleCollapse: (nodeId: string) => void
   onRequestDelete: (nodeId: string) => void
@@ -50,7 +49,6 @@ export function NodeContextMenu({
   onRename,
   onEditDetails,
   onAddChild,
-  onMove,
   onDuplicate,
   onToggleCollapse,
   onRequestDelete,
@@ -145,15 +143,6 @@ export function NodeContextMenu({
         />
       ) : null}
 
-      {node.kind === 'feature' || node.kind === 'subfeature' ? (
-        <MenuButton
-          label={node.kind === 'feature' ? 'Move to module' : 'Move to feature'}
-          onClick={() => {
-            onClose()
-            onMove(node)
-          }}
-        />
-      ) : null}
 
       {node.kind !== 'project' ? (
         <MenuButton

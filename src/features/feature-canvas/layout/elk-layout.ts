@@ -1,4 +1,4 @@
-import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api'
+import type { ELK, ElkNode } from 'elkjs/lib/elk-api'
 import {
   type FeatureHierarchyNode,
   NODE_DIMENSIONS_BY_KIND,
@@ -6,6 +6,12 @@ import {
 } from '../domain/hierarchy-schema'
 
 export type NodeDimensionsMap = Record<string, { width: number; height: number }>
+
+const ROOT_TO_MODULE_Y = 80
+const MODULE_TO_FEATURE_Y = 34
+const FEATURE_STACK_GAP = 14
+const SUBFEATURE_STACK_GAP = 10
+const MODULE_COLUMN_GAP = 48
 
 interface LocalBranchPlacement {
   moduleId: string
@@ -25,6 +31,11 @@ function sortByOrder(a: FeatureHierarchyNode, b: FeatureHierarchyNode): number {
   return a.order - b.order || a.id.localeCompare(b.id)
 }
 
+/**
+ * Places one module and its descendants within a single centered column.
+ * Every node shares the column's horizontal centerline; subfeatures are
+ * narrower but stay center-aligned. No arbitrary indentation is applied.
+ */
 function computeModuleBranchLocalPlacement(
   moduleNode: FeatureHierarchyNode,
   allNodes: readonly FeatureHierarchyNode[],
@@ -35,48 +46,56 @@ function computeModuleBranchLocalPlacement(
     .filter((n) => n.parentId === moduleNode.id && n.kind === 'feature')
     .sort(sortByOrder)
 
-  const offsets: Record<string, NodePosition> = {
-    [moduleNode.id]: { x: 0, y: 0 },
+  const featureEntries = features.map((feature) => ({
+    feature,
+    dim: getDimension(feature, dimensions),
+    subs: allNodes
+      .filter((n) => n.parentId === feature.id && n.kind === 'subfeature')
+      .sort(sortByOrder),
+  }))
+
+  let columnWidth = modDim.width
+  for (const entry of featureEntries) {
+    columnWidth = Math.max(columnWidth, entry.dim.width)
+    for (const sub of entry.subs) {
+      columnWidth = Math.max(columnWidth, getDimension(sub, dimensions).width)
+    }
   }
 
-  let cursorY = modDim.height + 34
-  let maxRight = modDim.width
+  const centerX = (width: number) => Math.round((columnWidth - width) / 2)
+  const offsets: Record<string, NodePosition> = {
+    [moduleNode.id]: { x: centerX(modDim.width), y: 0 },
+  }
 
-  const FEATURE_INDENT = 16
-  const SUBFEATURE_INDENT = 44
+  let cursorY = modDim.height + MODULE_TO_FEATURE_Y
+  for (const entry of featureEntries) {
+    offsets[entry.feature.id] = { x: centerX(entry.dim.width), y: cursorY }
+    cursorY += entry.dim.height + FEATURE_STACK_GAP
 
-  for (const feature of features) {
-    const featDim = getDimension(feature, dimensions)
-    offsets[feature.id] = { x: FEATURE_INDENT, y: cursorY }
-    maxRight = Math.max(maxRight, FEATURE_INDENT + featDim.width)
-    cursorY += featDim.height + 14
-
-    const subfeatures = allNodes
-      .filter((n) => n.parentId === feature.id && n.kind === 'subfeature')
-      .sort(sortByOrder)
-
-    for (const sub of subfeatures) {
+    for (const sub of entry.subs) {
       const subDim = getDimension(sub, dimensions)
-      offsets[sub.id] = { x: SUBFEATURE_INDENT, y: cursorY }
-      maxRight = Math.max(maxRight, SUBFEATURE_INDENT + subDim.width)
-      cursorY += subDim.height + 10
+      offsets[sub.id] = { x: centerX(subDim.width), y: cursorY }
+      cursorY += subDim.height + SUBFEATURE_STACK_GAP
     }
 
-    if (subfeatures.length > 0) {
-      cursorY += 8
-    } else {
+    if (entry.subs.length > 0) {
       cursorY += 6
     }
   }
 
   return {
     moduleId: moduleNode.id,
-    width: Math.max(modDim.width, maxRight),
+    width: columnWidth,
     height: Math.max(modDim.height, cursorY - 12),
     offsets,
   }
 }
 
+/**
+ * Deterministic hierarchy layout: project root centered above the full module
+ * arrangement, modules on one baseline with equal column gaps, and features /
+ * subfeatures stacked vertically and center-aligned.
+ */
 export async function runElkHierarchyLayout(
   elk: ELK,
   nodes: readonly FeatureHierarchyNode[],
@@ -120,66 +139,39 @@ export async function runElkHierarchyLayout(
   const branchPlacements = modules.map((mod) =>
     computeModuleBranchLocalPlacement(mod, nodes, dimensions),
   )
-  const branchById = new Map(branchPlacements.map((b) => [`branch_${b.moduleId}`, b]))
 
-  const elkChildren: ElkNode[] = [
-    {
-      id: root.id,
-      width: rootDim.width,
-      height: rootDim.height,
-    },
-    ...branchPlacements.map((branch) => ({
-      id: `branch_${branch.moduleId}`,
-      width: branch.width,
-      height: branch.height,
-    })),
-  ]
-
-  const elkEdges: ElkExtendedEdge[] = branchPlacements.map((branch) => ({
-    id: `edge_${root.id}_${branch.moduleId}`,
-    sources: [root.id],
-    targets: [`branch_${branch.moduleId}`],
-  }))
-
-  const topGraph: ElkNode = {
-    id: 'specenter-feature-hierarchy',
-    layoutOptions: {
-      'elk.algorithm': 'layered',
-      'elk.direction': 'DOWN',
-      'elk.spacing.nodeNode': '48',
-      'elk.layered.spacing.nodeNodeBetweenLayers': '60',
-      'elk.layered.crossingMinimization.strategy': 'NONE',
-      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-      'elk.padding': '[top=0,left=0,bottom=0,right=0]',
-    },
-    children: elkChildren,
-    edges: elkEdges,
-  }
-
-  const laidOut = await elk.layout(topGraph)
   const positions: Record<string, NodePosition> = {}
 
-  for (const child of laidOut.children ?? []) {
-    const baseX = Math.round(child.x ?? 0)
-    const baseY = Math.round(child.y ?? 0)
-
-    if (child.id === root.id) {
-      positions[root.id] = { x: baseX, y: baseY }
-      continue
-    }
-
-    const branch = branchById.get(child.id)
-    if (branch) {
-      for (const [nodeId, offset] of Object.entries(branch.offsets)) {
-        positions[nodeId] = {
-          x: baseX + offset.x,
-          y: baseY + offset.y,
-        }
-      }
-    }
+  if (branchPlacements.length === 0) {
+    positions[root.id] = { x: 0, y: 0 }
+    return positions
   }
 
-  // Ensure any remaining unattached / invalid-parent nodes also get safe non-overlapping positions
+  // Place module columns left -> right with equal gaps.
+  let cursorX = 0
+  const columnXs: number[] = []
+  for (const branch of branchPlacements) {
+    columnXs.push(cursorX)
+    cursorX += branch.width + MODULE_COLUMN_GAP
+  }
+  const totalWidth = cursorX - MODULE_COLUMN_GAP
+
+  // Root centered above the complete horizontal module arrangement.
+  const rootLeft = Math.round(totalWidth / 2 - rootDim.width / 2)
+  positions[root.id] = { x: rootLeft, y: 0 }
+
+  const moduleBaselineY = rootDim.height + ROOT_TO_MODULE_Y
+  branchPlacements.forEach((branch, index) => {
+    const columnX = columnXs[index] ?? 0
+    for (const [nodeId, offset] of Object.entries(branch.offsets)) {
+      positions[nodeId] = {
+        x: columnX + offset.x,
+        y: moduleBaselineY + offset.y,
+      }
+    }
+  })
+
+  // Ensure any remaining unattached / invalid-parent nodes get safe positions.
   let orphanX = 0
   let maxY = 0
   for (const pos of Object.values(positions)) {

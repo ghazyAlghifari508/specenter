@@ -72,7 +72,7 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
               setOpen(false)
             }
           }}
-          className="h-7 w-[124px] rounded-[7px] border border-border-input bg-input-bg pr-7 pl-7 text-[12px] text-foreground placeholder:text-foreground-muted focus-visible:border-accent focus-visible:outline-none sm:w-[196px]"
+          className="h-7 w-[124px] rounded-[7px] border border-border-input bg-input-bg pr-7 pl-7 text-[12px] text-foreground placeholder:text-foreground-muted focus-visible:border-accent focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none sm:w-[196px]"
         />
         {query.length > 0 ? (
           <button
@@ -93,11 +93,12 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
         <div
           role="listbox"
           aria-label="Matching features"
-          className="absolute right-0 z-50 mt-1.5 max-h-[280px] w-[264px] overflow-y-auto rounded-[10px] border border-border bg-surface-elevated p-1.5 shadow-[var(--shadow-composer)] sm:w-[300px]"
+          className="absolute left-0 z-50 mt-1.5 max-h-[280px] w-[264px] overflow-y-auto rounded-[10px] border border-border bg-surface-elevated p-1.5 shadow-[var(--shadow-composer)] sm:w-[300px]"
         >
           {results.length === 0 ? (
-            <div className="px-2.5 py-3 text-center text-[12px] text-foreground-secondary">
-              No matching features
+            <div className="px-2.5 py-2 text-left">
+              <p className="text-[12px] font-medium text-foreground">No matching features</p>
+              <p className="mt-0.5 text-[11px] text-foreground-muted">Try a different feature name.</p>
             </div>
           ) : (
             results.slice(0, 24).map(({ node, contextLabel }) => (

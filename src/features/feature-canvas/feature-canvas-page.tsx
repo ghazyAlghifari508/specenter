@@ -30,7 +30,6 @@ import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { CanvasShell, type CanvasShellRecoveryBanner } from './components/canvas-shell'
 import { DeleteBranchDialog } from './components/dialogs/delete-branch-dialog'
-import { MoveNodeDialog } from './components/dialogs/move-node-dialog'
 import { NodeContextMenu } from './components/dialogs/node-context-menu'
 import { NodeFormDialog, type NodeFormDialogMode } from './components/dialogs/node-form-dialog'
 import { FeatureFlow } from './components/feature-flow'
@@ -50,7 +49,6 @@ import {
   commandAddNode,
   commandDeleteBranches,
   commandDuplicateBranch,
-  commandMoveNodes,
   commandRepairInvalidParents,
   commandUpdateNode,
 } from './domain/hierarchy-commands'
@@ -69,7 +67,6 @@ import {
 import {
   collectSubtreeWithRoot,
   validateHierarchy,
-  validateMoveNode,
 } from './domain/hierarchy-validation'
 import { runAutoLayoutInWorker } from './layout/layout-worker'
 import { useFeatureCanvasStore } from './store/feature-canvas-store'
@@ -161,12 +158,9 @@ export function FeatureCanvasPage({
   const saveStatus = useFeatureCanvasStore((s) => s.saveStatus)
   const saveErrorMessage = useFeatureCanvasStore((s) => s.saveErrorMessage)
   const searchQuery = useFeatureCanvasStore((s) => s.searchQuery)
-  const layoutStatus = useFeatureCanvasStore((s) => s.layoutStatus)
-  const dropTargetHighlight = useFeatureCanvasStore((s) => s.dropTargetHighlight)
 
   const initializeProjectCanvas = useFeatureCanvasStore((s) => s.initializeProjectCanvas)
   const applyCanvasState = useFeatureCanvasStore((s) => s.applyCanvasState)
-  const commitDragPositions = useFeatureCanvasStore((s) => s.commitDragPositions)
   const beginAutoLayout = useFeatureCanvasStore((s) => s.beginAutoLayout)
   const applyAutoLayoutResult = useFeatureCanvasStore((s) => s.applyAutoLayoutResult)
   const failAutoLayout = useFeatureCanvasStore((s) => s.failAutoLayout)
@@ -181,14 +175,12 @@ export function FeatureCanvasPage({
   const setToolMode = useFeatureCanvasStore((s) => s.setToolMode)
   const setViewport = useFeatureCanvasStore((s) => s.setViewport)
   const setSearchQuery = useFeatureCanvasStore((s) => s.setSearchQuery)
-  const setDropTargetHighlight = useFeatureCanvasStore((s) => s.setDropTargetHighlight)
   const markSaving = useFeatureCanvasStore((s) => s.markSaving)
   const markSaved = useFeatureCanvasStore((s) => s.markSaved)
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
   const [mobileView, setMobileView] = useState<'canvas' | 'outline'>('canvas')
   const [formDialogMode, setFormDialogMode] = useState<NodeFormDialogMode | null>(null)
-  const [moveDialogTargetIds, setMoveDialogTargetIds] = useState<string[] | null>(null)
   const [deleteDialogTargetIds, setDeleteDialogTargetIds] = useState<string[] | null>(null)
   const [repairDialogOpen, setRepairDialogOpen] = useState(false)
   const [contextMenu, setContextMenu] = useState<{
@@ -209,6 +201,8 @@ export function FeatureCanvasPage({
   const [prdPhase, setPrdPhase] = useState<PrdGenerationUiPhase | null>(null)
   const prdAbortRef = useRef<AbortController | null>(null)
   const initialLayoutProjectRef = useRef<string | null>(null)
+  const lastAutoLayoutRevisionRef = useRef<string | null>(null)
+  const lastCollapsedSignatureRef = useRef('')
 
   const project = projectQuery.data ?? null
 
@@ -286,6 +280,40 @@ export function FeatureCanvasPage({
       void runAutoLayout()
     }
   }, [canvasState, runAutoLayout])
+  // Re-run deterministic layout after structural changes (hierarchy revision bump).
+  useEffect(() => {
+    if (!canvasState || canvasState.nodes.length === 0) {
+      return
+    }
+    if (!canvasState.hasInitialLayout) {
+      lastAutoLayoutRevisionRef.current = canvasState.hierarchyRevision
+      return
+    }
+    const rev = canvasState.hierarchyRevision
+    if (lastAutoLayoutRevisionRef.current === rev) {
+      return
+    }
+    lastAutoLayoutRevisionRef.current = rev
+    void runAutoLayout()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvasState?.hierarchyRevision, canvasState?.hasInitialLayout, canvasState?.nodes.length, runAutoLayout])
+  // Re-run deterministic layout on branch expand/collapse so visible spacing stays correct.
+  useEffect(() => {
+    if (!canvasState || canvasState.nodes.length === 0) {
+      return
+    }
+    const sig = canvasState.collapsedIds.join(',')
+    if (!canvasState.hasInitialLayout) {
+      lastCollapsedSignatureRef.current = sig
+      return
+    }
+    if (lastCollapsedSignatureRef.current === sig) {
+      return
+    }
+    lastCollapsedSignatureRef.current = sig
+    void runAutoLayout()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvasState?.hasInitialLayout, canvasState?.collapsedIds?.join(','), runAutoLayout])
 
   // Debounced autosave
   const persistCanvasNow = useCallback(
@@ -515,41 +543,7 @@ export function FeatureCanvasPage({
     [applyCanvasState, canvasState, setSelection],
   )
 
-  const handleDropReparentNode = useCallback(
-    (nodeId: string, targetParentId: string) => {
-      if (!canvasState) {
-        return
-      }
-      const res = commandMoveNodes(canvasState, {
-        nodeIds: [nodeId],
-        targetParentId,
-      })
-      if (!res.ok || !res.nextState) {
-        setInlineToast(res.error ?? 'Invalid drop target')
-        return
-      }
-      applyCanvasState(res.nextState)
-    },
-    [applyCanvasState, canvasState],
-  )
 
-  const handleConfirmMoveDialog = useCallback(
-    (destinationParentId: string): string | null => {
-      if (!canvasState || !moveDialogTargetIds) {
-        return 'Nothing to move.'
-      }
-      const res = commandMoveNodes(canvasState, {
-        nodeIds: moveDialogTargetIds,
-        targetParentId: destinationParentId,
-      })
-      if (!res.ok || !res.nextState) {
-        return res.error ?? 'Invalid move destination.'
-      }
-      applyCanvasState(res.nextState)
-      return null
-    },
-    [applyCanvasState, canvasState, moveDialogTargetIds],
-  )
 
   const handleConfirmDelete = useCallback(() => {
     if (!canvasState || !deleteDialogTargetIds) {
@@ -712,28 +706,6 @@ export function FeatureCanvasPage({
     return []
   }, [canvasState, formDialogMode])
 
-  const moveDestinationOptions: SelectOption[] = useMemo(() => {
-    if (!canvasState || !moveDialogTargetIds || moveDialogTargetIds.length === 0) {
-      return []
-    }
-    const sample = canvasState.nodes.find((n) => n.id === moveDialogTargetIds[0])
-    if (!sample) {
-      return []
-    }
-    const candidateKind = sample.kind === 'feature' ? 'module' : 'feature'
-    return canvasState.nodes
-      .filter((n) => n.kind === candidateKind)
-      .map((candidate) => {
-        const allValid = moveDialogTargetIds.every(
-          (id) => validateMoveNode(canvasState.nodes, id, candidate.id).valid,
-        )
-        return {
-          value: candidate.id,
-          label: candidate.title,
-          disabled: !allValid,
-        }
-      })
-  }, [canvasState, moveDialogTargetIds])
 
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
@@ -873,7 +845,6 @@ export function FeatureCanvasPage({
 
   const isAnyModalOpen = Boolean(
     formDialogMode ||
-    moveDialogTargetIds ||
     deleteDialogTargetIds ||
     repairDialogOpen ||
     unsavedPromptAction,
@@ -914,7 +885,6 @@ export function FeatureCanvasPage({
         <MultiSelectInspector
           selectedNodes={selectedNodes}
           onDone={() => clearSelection()}
-          onBulkMove={() => setMoveDialogTargetIds(selectedNodes.map((n) => n.id))}
           onBulkCollapseToggle={(collapse) => {
             if (!canvasState) return
             const targetSet = new Set(selectedNodes.map((n) => n.id))
@@ -939,7 +909,6 @@ export function FeatureCanvasPage({
   return (
     <>
       <CanvasShell
-        projectId={project.id}
         projectName={displayProjectName}
         moduleCount={counts.moduleCount}
         featureCount={counts.featureCount}
@@ -948,7 +917,6 @@ export function FeatureCanvasPage({
         saveErrorMessage={saveErrorMessage}
         canUndo={history.past.length > 0}
         canRedo={history.future.length > 0}
-        isAutoLayoutRunning={layoutStatus === 'running'}
         searchQuery={searchQuery}
         mobileView={mobileView}
         banner={activeBanner}
@@ -957,7 +925,6 @@ export function FeatureCanvasPage({
         onSelectSearchResult={handleSelectSearchResult}
         onUndo={undo}
         onRedo={redo}
-        onAutoLayout={() => void runAutoLayout()}
         onToggleMobileView={setMobileView}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() =>
@@ -1028,7 +995,6 @@ export function FeatureCanvasPage({
             selectedNodeIds={selectedNodeIds}
             searchQuery={searchQuery}
             toolMode={toolMode}
-            dropTargetHighlight={dropTargetHighlight}
             focusNodeRequest={focusNodeRequest}
             fitViewNonce={fitViewNonce}
             isModalOpen={isAnyModalOpen}
@@ -1042,10 +1008,6 @@ export function FeatureCanvasPage({
             onChangeToolMode={setToolMode}
             onTriggerAddNode={handleTriggerAddByKind}
             onOpenNodeContextMenu={(nodeId, anchor) => setContextMenu({ nodeId, anchor })}
-            onCommitDragPositions={commitDragPositions}
-            onDropReparentNode={handleDropReparentNode}
-            onInvalidDropFeedback={(reason) => setInlineToast(reason)}
-            onSetDropTargetHighlight={setDropTargetHighlight}
             onViewportChange={setViewport}
             onUndo={undo}
             onRedo={redo}
@@ -1090,7 +1052,6 @@ export function FeatureCanvasPage({
           guardInspectorDirty(() => setSelection([nodeId], { openInspector: true }))
         }
         onAddChild={handleTriggerAddChild}
-        onMove={(node) => setMoveDialogTargetIds([node.id])}
         onDuplicate={handleDuplicateNode}
         onToggleCollapse={toggleCollapseNode}
         onRequestDelete={(nodeId) => setDeleteDialogTargetIds([nodeId])}
@@ -1111,28 +1072,6 @@ export function FeatureCanvasPage({
       />
 
       {/* Move Dialog */}
-      <MoveNodeDialog
-        open={Boolean(moveDialogTargetIds && moveDialogTargetIds.length > 0)}
-        targetKindLabel={
-          moveDialogTargetIds &&
-          activeNodes.find((n) => n.id === moveDialogTargetIds[0])?.kind === 'feature'
-            ? 'module'
-            : 'feature'
-        }
-        nodeCount={moveDialogTargetIds?.length ?? 0}
-        currentParentId={
-          moveDialogTargetIds
-            ? (activeNodes.find((n) => n.id === moveDialogTargetIds[0])?.parentId ?? null)
-            : null
-        }
-        destinationOptions={moveDestinationOptions}
-        onOpenChange={(open) => {
-          if (!open) {
-            setMoveDialogTargetIds(null)
-          }
-        }}
-        onConfirmMove={handleConfirmMoveDialog}
-      />
 
       {/* Undoable Delete Subtree Dialog */}
       <DeleteBranchDialog

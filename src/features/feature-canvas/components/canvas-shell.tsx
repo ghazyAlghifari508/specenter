@@ -1,10 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import {
   AlertTriangle,
-  Check,
-  LayoutGrid,
   ListTree,
-  Loader2,
   Redo2,
   RefreshCw,
   Undo2,
@@ -14,6 +11,7 @@ import type { ReactNode } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
+import { PlanningNavSteps } from '@/components/layout/pre-workspace/project-header'
 import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
 import type { CanvasSaveStatus } from '../store/feature-canvas-store'
 import { FeatureSearch } from './feature-search'
@@ -28,7 +26,6 @@ export interface CanvasShellRecoveryBanner {
 }
 
 export interface CanvasShellProps {
-  projectId: string
   projectName: string
   moduleCount: number
   featureCount: number
@@ -37,7 +34,6 @@ export interface CanvasShellProps {
   saveErrorMessage?: string | null
   canUndo: boolean
   canRedo: boolean
-  isAutoLayoutRunning: boolean
   searchQuery: string
   mobileView: 'canvas' | 'outline'
   banner?: CanvasShellRecoveryBanner | null
@@ -46,7 +42,6 @@ export interface CanvasShellProps {
   onSelectSearchResult: (nodeId: string) => void
   onUndo: () => void
   onRedo: () => void
-  onAutoLayout: () => void
   onToggleMobileView: (view: 'canvas' | 'outline') => void
   onSaveAndExit: () => void
   onGeneratePrd: () => void
@@ -70,7 +65,6 @@ function renderSaveLabel(status: CanvasSaveStatus, errorMessage?: string | null)
 }
 
 export function CanvasShell({
-  projectId,
   projectName,
   moduleCount,
   featureCount,
@@ -79,7 +73,6 @@ export function CanvasShell({
   saveErrorMessage,
   canUndo,
   canRedo,
-  isAutoLayoutRunning,
   searchQuery,
   mobileView,
   banner,
@@ -88,7 +81,6 @@ export function CanvasShell({
   onSelectSearchResult,
   onUndo,
   onRedo,
-  onAutoLayout,
   onToggleMobileView,
   onSaveAndExit,
   onGeneratePrd,
@@ -120,66 +112,17 @@ export function CanvasShell({
           </span>
         </div>
 
-        {/* Desktop Stage Indicator (hidden on tablet/mobile matching FigCraft 36865/37171) */}
-        <nav
-          aria-label="Project planning stages"
-          className="hidden items-center gap-2 text-[12px] text-foreground-secondary lg:flex"
-        >
-          <span className="inline-flex items-center gap-1 text-foreground-secondary">
-            <Check className="size-3.5 text-accent" aria-hidden="true" />
-            <span>Idea</span>
-          </span>
-          <span className="text-foreground-muted" aria-hidden="true">
-            /
-          </span>
-          {onNavigateStage ? (
-            <button
-              type="button"
-              onClick={() => onNavigateStage('discovery')}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
-            >
-              <Check className="size-3.5 text-accent" aria-hidden="true" />
-              <span>Discovery</span>
-            </button>
-          ) : (
-            <Link
-              to="/projects/$projectId/discovery"
-              params={{ projectId }}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
-            >
-              <Check className="size-3.5 text-accent" aria-hidden="true" />
-              <span>Discovery</span>
-            </Link>
-          )}
-          <span className="text-foreground-muted" aria-hidden="true">
-            /
-          </span>
-          {onNavigateStage ? (
-            <button
-              type="button"
-              onClick={() => onNavigateStage('tech-stack')}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
-            >
-              <Check className="size-3.5 text-accent" aria-hidden="true" />
-              <span>Tech stack</span>
-            </button>
-          ) : (
-            <Link
-              to="/projects/$projectId/tech-stack"
-              params={{ projectId }}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
-            >
-              <Check className="size-3.5 text-accent" aria-hidden="true" />
-              <span>Tech stack</span>
-            </Link>
-          )}
-          <span className="text-foreground-muted" aria-hidden="true">
-            /
-          </span>
-          <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent">
-            Features
-          </span>
-        </nav>
+        {/* Desktop stage indicator — shared planning navbar */}
+        <PlanningNavSteps
+          activeStage="features"
+          completedStages={['idea', 'discovery', 'tech-stack']}
+          onNavigateStage={(stage) => {
+            if ((stage === 'discovery' || stage === 'tech-stack') && onNavigateStage) {
+              onNavigateStage(stage)
+            }
+          }}
+          className="hidden lg:flex"
+        />
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
           <div className="hidden items-center gap-1.5 text-[12px] md:flex">
@@ -274,19 +217,6 @@ export function CanvasShell({
             <Redo2 className="size-3.5" aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            disabled={isAutoLayoutRunning}
-            onClick={onAutoLayout}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[7px] border border-border bg-surface-elevated px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            {isAutoLayoutRunning ? (
-              <Loader2 className="size-3.5 animate-spin text-accent" aria-hidden="true" />
-            ) : (
-              <LayoutGrid className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-            )}
-            <span className="hidden md:inline">Auto layout</span>
-          </button>
 
           {/* Mobile Outline Switch + Save & Exit compact trigger */}
           <button
