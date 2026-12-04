@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Info } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
@@ -17,6 +18,49 @@ import {
   getNextArticle,
   getPreviousArticle,
 } from '@/features/help/content/article-catalog'
+
+/**
+ * Minimal inline markup renderer for article text. Supports:
+ * - `code` for inline code and interface labels.
+ * - **bold** for inline emphasis.
+ * - [label](/help/slug) for internal article links.
+ */
+const INLINE_PATTERN = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(\/help\/[^)]+\))/g
+
+function renderInline(text: string): ReactNode[] {
+  return text.split(INLINE_PATTERN).map((part, index) => {
+    if (index % 2 === 0) {
+      return part
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+      return (
+        <code
+          key={index}
+          className="rounded-[4px] border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[0.9em]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>
+    }
+    const linkMatch = /^\[([^\]]+)\]\(\/help\/([^)]+)\)$/.exec(part)
+    if (linkMatch) {
+      return (
+        <Link
+          key={index}
+          to="/help/$slug"
+          params={{ slug: linkMatch[2]! }}
+          className="font-medium text-accent-text transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] dark:text-accent-text"
+        >
+          {linkMatch[1]}
+        </Link>
+      )
+    }
+    return part
+  })
+}
 
 export interface HelpArticlePageProps {
   slug: string
@@ -66,7 +110,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
 
   return (
     <div className="pt-8 pb-12 md:pt-10 md:pb-14">
-      <PublicContainer>
+      <PublicContainer wide>
         <div className="flex flex-col md:flex-row md:items-start md:gap-8 lg:grid lg:grid-cols-[224px_minmax(0,1fr)_184px] lg:gap-10">
           {/* Left Sticky Sidebar (Desktop 236px / Tablet 200px) */}
           <DocumentationSidebar activeArticle={article} />
@@ -119,14 +163,14 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
                         key={paragraph}
                         className="mt-3 text-[15px] leading-[1.7] text-foreground-secondary md:text-[16px]"
                       >
-                        {paragraph}
+                        {renderInline(paragraph)}
                       </p>
                     ))}
 
                     {section.bullets && section.bullets.length > 0 ? (
                       <ul className="mt-3 list-disc space-y-2 pl-5 text-[15px] leading-[1.65] text-foreground-secondary md:text-[16px]">
                         {section.bullets.map((item) => (
-                          <li key={item}>{item}</li>
+                          <li key={item}>{renderInline(item)}</li>
                         ))}
                       </ul>
                     ) : null}
@@ -134,9 +178,47 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
                     {section.orderedItems && section.orderedItems.length > 0 ? (
                       <ol className="mt-3 list-decimal space-y-2 pl-5 text-[15px] leading-[1.65] text-foreground-secondary md:text-[16px]">
                         {section.orderedItems.map((item) => (
-                          <li key={item}>{item}</li>
+                          <li key={item}>{renderInline(item)}</li>
                         ))}
                       </ol>
+                    ) : null}
+
+                    {section.table ? (
+                      <div className="mt-4 overflow-x-auto">
+                        <table className="w-full min-w-[480px] border-collapse text-left text-[14px] leading-[1.55]">
+                          {section.table.caption ? (
+                            <caption className="pb-2 text-left text-[13px] text-foreground-secondary">
+                              {section.table.caption}
+                            </caption>
+                          ) : null}
+                          <thead>
+                            <tr>
+                              {section.table.headers.map((header) => (
+                                <th
+                                  key={header}
+                                  className="border-b border-border px-3 py-2 font-medium text-foreground"
+                                >
+                                  {renderInline(header)}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {section.table.rows.map((row, rowIndex) => (
+                              <tr key={rowIndex} className="border-b border-border last:border-0">
+                                {row.map((cell, cellIndex) => (
+                                  <td
+                                    key={cellIndex}
+                                    className="px-3 py-2 align-top text-foreground-secondary"
+                                  >
+                                    {renderInline(cell)}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     ) : null}
 
                     {section.illustration ? (
@@ -146,7 +228,7 @@ export function HelpArticlePage({ slug }: HelpArticlePageProps) {
                     {section.callout ? (
                       <div className="mt-5 flex items-start gap-3 rounded-[8px] border border-[var(--accent)] bg-accent-subtle px-4 py-3.5 text-[14px] leading-[1.5] text-accent-foreground">
                         <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                        <p>{section.callout}</p>
+                        <p>{renderInline(section.callout)}</p>
                       </div>
                     ) : null}
                   </section>

@@ -41,14 +41,14 @@ export function PublicNavbar() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-background">
-      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-5 md:h-[68px] md:px-10 lg:h-[72px] lg:px-16">
+      <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-5 md:h-[68px] md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:justify-normal md:px-10 lg:h-[72px] lg:px-16">
         <Link
           to="/"
           onClick={() => {
             setResourcesOpen(false)
             setMobileOpen(false)
           }}
-          className="inline-flex shrink-0 items-center gap-2 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:gap-2.5"
+          className="inline-flex shrink-0 items-center gap-2 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:justify-self-start lg:gap-2.5"
         >
           <span className="inline-flex md:hidden">
             <SpecenterLogo kind="lockup" size={96} />
@@ -62,7 +62,10 @@ export function PublicNavbar() {
         </Link>
 
         {/* Desktop & Tablet Primary Navigation */}
-        <nav aria-label="Main navigation" className="hidden items-center gap-0.5 md:flex">
+        <nav
+          aria-label="Main navigation"
+          className="hidden items-center gap-0.5 md:flex md:justify-self-center"
+        >
           <Link
             to="/"
             activeOptions={{ exact: true, includeHash: true }}
@@ -173,7 +176,7 @@ export function PublicNavbar() {
         </nav>
 
         {/* Desktop & Tablet Right Actions */}
-        <div className="hidden items-center gap-2 md:flex lg:gap-2.5">
+        <div className="hidden items-center gap-2 md:flex md:justify-end lg:gap-2.5">
           <ThemeIconToggle />
           <Link
             to={TOP_LEVEL_AUTH_ACTIONS.login.to}
