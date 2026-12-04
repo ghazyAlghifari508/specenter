@@ -10,6 +10,8 @@ import { cn } from '@/lib/cn'
 export interface IdeaComposerProps {
   value?: string
   onValueChange?: (nextValue: string) => void
+  /** Alternative submit handler; replaces the built-in landing submit flow. */
+  onSubmit?: (idea: string) => void
   onSubmitDraft?: (idea: string) => void
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>
   placeholder?: string
@@ -71,6 +73,7 @@ function resizeComposerTextarea(textarea: HTMLTextAreaElement | null) {
 export function IdeaComposer({
   value,
   onValueChange,
+  onSubmit,
   onSubmitDraft,
   textareaRef,
   placeholder = DEFAULT_PLACEHOLDER,
@@ -147,7 +150,15 @@ export function IdeaComposer({
       return
     }
 
-    const draft = savePendingIdeaDraft(trimmedValue)
+    const trimmed = trimmedValue
+
+    if (onSubmit) {
+      setIsSubmitting(true)
+      onSubmit(trimmed)
+      return
+    }
+
+    const draft = savePendingIdeaDraft(trimmed)
     if (!draft) {
       return
     }

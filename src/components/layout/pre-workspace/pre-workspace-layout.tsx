@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
-import { ProjectHeader, type PersistenceStatus } from './project-header'
-import { ProjectStageIndicator, type PreWorkspaceStage } from './project-stage-indicator'
+import { ProjectHeader, type PersistenceStatus, type PlanningStage } from './project-header'
 
-export type { PersistenceStatus, PreWorkspaceStage }
+export type { PersistenceStatus }
+export type PreWorkspaceStage = PlanningStage
 
 export interface PreWorkspaceLayoutProps {
   projectLabel: string
@@ -37,15 +37,14 @@ export function PreWorkspaceLayout({
       <ProjectHeader
         projectLabel={projectLabel}
         mode={mode}
+        activeStage={activeStage}
+        completedStages={completedStages}
+        hideStageIndicator={hideStageIndicator}
         persistenceStatus={persistenceStatus}
         onExit={onExit}
         onSaveAndExit={onSaveAndExit}
         isSavingExit={isSavingExit}
       />
-
-      {!hideStageIndicator ? (
-        <ProjectStageIndicator activeStage={activeStage} completedStages={completedStages} />
-      ) : null}
 
       <main
         className={cn(

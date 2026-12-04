@@ -1,6 +1,12 @@
 import { useNavigate } from '@tanstack/react-router'
+import { Info } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PreWorkspaceLayout } from '@/components/layout/pre-workspace/pre-workspace-layout'
+import { IdeaComposer } from '@/features/landing/components/idea-composer'
+import {
+  HERO_SUGGESTIONS,
+  HERO_TYPING_EXAMPLES,
+} from '@/features/landing/data/landing-content'
 import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-projects'
@@ -13,7 +19,7 @@ import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { AnalysisState, type AnalysisViewState } from './components/analysis-state'
 import { ExitConfirmationDialog } from './components/exit-confirmation-dialog'
-import { IdeaComposer } from './components/idea-composer'
+import { cn } from '@/lib/cn'
 
 export interface IdeaComposerPageProps {
   projectService?: ProjectService
@@ -50,6 +56,7 @@ export function IdeaComposerPage({
   const abortControllerRef = useRef<AbortController | null>(null)
   const requestTokenRef = useRef(0)
   const cancelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     return () => {
@@ -180,6 +187,14 @@ export function IdeaComposerPage({
       setPhase('composer')
     }, cancelSettleMs)
   }
+  const handleSelectSuggestion = (suggestionId: string) => {
+    const suggestion = HERO_SUGGESTIONS.find((item) => item.id === suggestionId)
+    if (!suggestion) {
+      return
+    }
+    setIdeaText(suggestion.prompt)
+    textareaRef.current?.focus()
+  }
 
   return (
     <PreWorkspaceLayout
@@ -191,14 +206,80 @@ export function IdeaComposerPage({
       mainClassName={phase === 'composer' ? 'justify-start' : 'justify-center'}
     >
       {phase === 'composer' ? (
-        <IdeaComposer
-          value={ideaText}
-          onChange={setIdeaText}
-          onSubmit={() => {
-            void handleSubmitIdea()
-          }}
-          hasCarriedOverIdea={hasCarriedOverIdea}
-        />
+        <section className="flex w-full max-w-[680px] flex-col items-center">
+          {hasCarriedOverIdea ? (
+            <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-subtle px-3 py-1 text-[12px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
+              <Info className="size-3.5" aria-hidden="true" />
+              <span>Idea carried over from landing page</span>
+            </div>
+          ) : null}
+
+          <h1
+            id="project-idea-heading"
+            className="text-center text-[24px] font-medium tracking-[-0.025em] text-foreground sm:text-[28px]"
+          >
+            What are you building?
+          </h1>
+          <p className="mt-1.5 text-center text-[14px] text-foreground-secondary sm:text-[15px]">
+            Describe your app, its users, and what it should do.
+          </p>
+
+          <div className="mt-6 w-full">
+            <IdeaComposer
+              value={ideaText}
+              onValueChange={setIdeaText}
+              onSubmit={() => {
+                void handleSubmitIdea()
+              }}
+              textareaRef={textareaRef}
+              typingExamples={HERO_TYPING_EXAMPLES}
+              perimeter
+              entrance
+              testId="project-idea-composer"
+              ariaLabel="Describe your project idea"
+            />
+          </div>
+
+          {/* Landing-style prompt shortcuts */}
+          <div
+            role="group"
+            aria-label="Example app ideas"
+            className="mt-3 grid w-full max-w-[780px] grid-cols-1 gap-2.5 sm:grid-cols-2"
+          >
+            {HERO_SUGGESTIONS.map((suggestion) => {
+              const Icon = suggestion.icon
+              const isSelected = ideaText.trim() === suggestion.prompt
+              return (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  onClick={() => handleSelectSuggestion(suggestion.id)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'flex h-full w-full cursor-pointer items-start gap-3 rounded-[12px] border bg-surface px-4 py-3.5 text-left transition-colors duration-150',
+                    'hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                    isSelected
+                      ? 'border-[var(--accent)]'
+                      : 'border-border hover:border-border-strong',
+                  )}
+                >
+                  <Icon
+                    className="mt-[3px] size-[18px] shrink-0 text-foreground-secondary"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-medium leading-5 text-foreground">
+                      {suggestion.title}
+                    </span>
+                    <span className="mt-0.5 block text-[13px] leading-[1.4] text-foreground-secondary">
+                      {suggestion.description}
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
       ) : (
         <AnalysisState
           status={phase}

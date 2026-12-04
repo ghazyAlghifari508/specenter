@@ -155,6 +155,26 @@ async function clickButtonByText(container: HTMLElement, text: string) {
   })
 }
 
+function getComposerTextarea(container: HTMLElement): HTMLTextAreaElement {
+  const el = container.querySelector('[data-testid="project-idea-composer"] textarea')
+  if (!(el instanceof HTMLTextAreaElement)) {
+    throw new Error('Composer textarea not found')
+  }
+  return el
+}
+
+async function clickSubmitButton(container: HTMLElement) {
+  const btn = Array.from(container.querySelectorAll('button')).find(
+    (b) => b.getAttribute('aria-label') === 'Submit app idea',
+  )
+  if (!btn) {
+    throw new Error('Composer submit button not found')
+  }
+  await act(async () => {
+    btn.click()
+  })
+}
+
 describe('F11 Idea Composer & Mock Idea Analysis', () => {
   const mounted: MountedApp[] = []
 
@@ -229,17 +249,17 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
   it('renders Idea Composer shell, enforces non-empty submission, and populates suggestions without premature project creation', async () => {
     const { app, projectService } = await mountComposer()
 
-    expect(app.container.querySelector('[aria-label="Specenter"]')).not.toBeNull()
+    expect(app.container.querySelector('svg[class*="sp-logo"]')).not.toBeNull()
     expect(app.container.textContent).toContain('New project')
     expect(app.container.textContent).toContain('What are you building?')
     expect(app.container.querySelector('nav[aria-label="Project planning stages"]')).not.toBeNull()
 
-    const submitButton = Array.from(app.container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Start planning'),
+    const submitButton = Array.from(app.container.querySelectorAll('button')).find(
+      (b) => b.getAttribute('aria-label') === 'Submit app idea',
     ) as HTMLButtonElement
     expect(submitButton.disabled).toBe(true)
 
-    const textarea = app.container.querySelector('#project-idea-input') as HTMLTextAreaElement
+    const textarea = getComposerTextarea(app.container)
     await setTextareaValue(textarea, '   \n   ')
     expect(submitButton.disabled).toBe(true)
 
@@ -247,8 +267,8 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     expect(await projectService.listProjects({ ownerId: TEST_USER.id })).toHaveLength(0)
 
     // Suggestion pill populates editable text cleanly without auto-submitting
-    await clickButtonByText(app.container, 'Personal finance tracker')
-    expect(textarea.value).toContain('track daily expenses')
+    await clickButtonByText(app.container, 'Personal finance app')
+    expect(textarea.value).toContain('track daily spending')
     expect(submitButton.disabled).toBe(false)
     expect(app.router.state.location.pathname).toBe('/projects/new')
     expect(await projectService.listProjects({ ownerId: TEST_USER.id })).toHaveLength(0)
@@ -264,9 +284,7 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
 
     // Re-mount with edited text triggers confirmation dialog
     const second = await mountComposer()
-    const textarea = second.app.container.querySelector(
-      '#project-idea-input',
-    ) as HTMLTextAreaElement
+    const textarea = getComposerTextarea(second.app.container)
     await setTextareaValue(textarea, 'A collaborative issue tracker for design teams.')
     await clickButtonByText(second.app.container, 'Exit')
     await flushUi()
@@ -306,11 +324,11 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
 
     const { app, projectService } = await mountComposer()
     expect(app.container.textContent).toContain('Idea carried over from landing page')
-    const textarea = app.container.querySelector('#project-idea-input') as HTMLTextAreaElement
+    const textarea = getComposerTextarea(app.container)
     expect(textarea.value).toBe('I want to build a clinic appointment scheduler for dentists.')
     expect(readPendingIdeaDraft()).not.toBeNull()
 
-    await clickButtonByText(app.container, 'Start planning')
+    await clickSubmitButton(app.container)
     await flushUi()
 
     expect(app.router.state.location.pathname).toMatch(/^\/projects\/.+\/discovery$/)
@@ -336,10 +354,10 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     }
 
     const { app, projectService } = await mountComposer({ discoveryService: delayedService })
-    const textarea = app.container.querySelector('#project-idea-input') as HTMLTextAreaElement
+    const textarea = getComposerTextarea(app.container)
     await setTextareaValue(textarea, 'Build an audio bookmarking tool for podcasts.')
 
-    await clickButtonByText(app.container, 'Start planning')
+    await clickSubmitButton(app.container)
     await flushUi(2)
 
     expect(app.container.textContent).toContain('Analyzing your idea')
@@ -363,9 +381,7 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     await flushUi()
 
     expect(app.router.state.location.pathname).toBe('/projects/new')
-    const restoredTextarea = app.container.querySelector(
-      '#project-idea-input',
-    ) as HTMLTextAreaElement
+    const restoredTextarea = getComposerTextarea(app.container)
     expect(restoredTextarea.value).toBe('Build an audio bookmarking tool for podcasts.')
     expect(await projectService.listProjects({ ownerId: TEST_USER.id })).toHaveLength(0)
   })
@@ -383,8 +399,8 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     }
 
     const { app, projectService } = await mountComposer({ discoveryService: controlledDiscovery })
-    await clickButtonByText(app.container, 'Personal finance tracker')
-    await clickButtonByText(app.container, 'Start planning')
+    await clickButtonByText(app.container, 'Personal finance app')
+    await clickSubmitButton(app.container)
     await flushUi()
 
     expect(app.container.textContent).toContain("Couldn't analyze your idea")
@@ -408,8 +424,8 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     })
 
     const freeMount = await mountComposer({ discoveryService: usageErrorService, planTier: 'free' })
-    await clickButtonByText(freeMount.app.container, 'Personal finance tracker')
-    await clickButtonByText(freeMount.app.container, 'Start planning')
+    await clickButtonByText(freeMount.app.container, 'Personal finance app')
+    await clickSubmitButton(freeMount.app.container)
     await flushUi()
 
     expect(freeMount.app.container.textContent).toContain('Not enough AI usage')
@@ -423,8 +439,8 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     ).toBe(true)
 
     const proMount = await mountComposer({ discoveryService: usageErrorService, planTier: 'pro' })
-    await clickButtonByText(proMount.app.container, 'Personal finance tracker')
-    await clickButtonByText(proMount.app.container, 'Start planning')
+    await clickButtonByText(proMount.app.container, 'Personal finance app')
+    await clickSubmitButton(proMount.app.container)
     await flushUi()
 
     expect(proMount.app.container.textContent).toContain(
