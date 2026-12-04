@@ -8,6 +8,7 @@ export interface NodeInspectorProps {
   allNodes: readonly FeatureHierarchyNode[]
   collapsed: boolean
   onClose: () => void
+  onReviseWithAI: (nodeId: string) => void
   onSelectNode: (nodeId: string) => void
   onToggleCollapse: (nodeId: string) => void
 }
@@ -30,6 +31,7 @@ export function NodeInspector({
   allNodes,
   collapsed,
   onClose,
+  onReviseWithAI,
   onSelectNode,
   onToggleCollapse,
 }: NodeInspectorProps) {
@@ -147,9 +149,20 @@ export function NodeInspector({
       </div>
 
       <div className="flex shrink-0 justify-end border-t border-border bg-surface px-4 py-3">
-        <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-          Done
-        </Button>
+        <div className="flex w-full gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="flex-1"
+            onClick={() => onReviseWithAI(node.id)}
+          >
+            Edit with AI
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
       </div>
     </div>
   )

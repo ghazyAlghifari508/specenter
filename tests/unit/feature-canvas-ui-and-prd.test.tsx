@@ -271,6 +271,43 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('#inspector-node-title')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
 
+    const nodesBeforeProposal = useFeatureCanvasStore.getState().canvasState!.nodes
+    await clickElement(findButtonByText(container, 'Edit with AI'))
+    const revisionInput = document.body.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Describe the feature change"]',
+    )!
+    await setInputValue(
+      revisionInput,
+      'Add recurring expenses and organize them under Transactions.',
+    )
+    await clickElement(findButtonByText(document.body, 'Generate proposal'))
+    expect(document.body.textContent).toContain('Add subfeature: Recurring expenses')
+    expect(useFeatureCanvasStore.getState().canvasState!.nodes).toEqual(nodesBeforeProposal)
+    await clickElement(findButtonByText(document.body, 'Discard proposal'))
+    expect(useFeatureCanvasStore.getState().canvasState!.nodes).toEqual(nodesBeforeProposal)
+
+    await clickElement(findButtonByText(container, 'Edit with AI'))
+    await setInputValue(
+      document.body.querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Describe the feature change"]',
+      )!,
+      'Add recurring expenses and organize them under Transactions.',
+    )
+    await clickElement(findButtonByText(document.body, 'Generate proposal'))
+    await clickElement(findButtonByText(document.body, 'Apply proposal'))
+    const appliedNode = useFeatureCanvasStore
+      .getState()
+      .canvasState?.nodes.find((node) => node.title === 'Recurring expenses')
+    expect(appliedNode).toMatchObject({ kind: 'subfeature', parentId: 'feat_sso' })
+    await flushUi(75)
+    const savedProject = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    expect(
+      savedProject?.featureCanvasState?.nodes.some((node) => node.id === appliedNode?.id),
+    ).toBe(true)
+
     // Switch to Outline view cleanly (canonical shared hierarchy)
     const outlineToggle = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Show hierarchy outline"]',

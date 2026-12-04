@@ -21,6 +21,7 @@ import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { CanvasShell, type CanvasShellRecoveryBanner } from './components/canvas-shell'
 import { FeatureFlow } from './components/feature-flow'
+import { FeatureRevisionDialog } from './components/feature-revision-dialog'
 import { HierarchyOutline } from './components/hierarchy-outline'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
@@ -144,6 +145,8 @@ export function FeatureCanvasPage({
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
   const [mobileView, setMobileView] = useState<'canvas' | 'outline'>('canvas')
+  const [featureRevisionOpen, setFeatureRevisionOpen] = useState(false)
+  const [featureRevisionTargetId, setFeatureRevisionTargetId] = useState<string | null>(null)
   const [focusNodeRequest, setFocusNodeRequest] = useState<{
     nodeId: string
     nonce: number
@@ -608,6 +611,11 @@ export function FeatureCanvasPage({
   const singleSelectedNode = selectedNodes.length === 1 ? selectedNodes[0]! : null
   const showInspector = inspectorOpen && selectedNodes.length > 0
 
+  function openFeatureRevision(nodeId: string | null = selectedNodeIds[0] ?? null) {
+    setFeatureRevisionTargetId(nodeId)
+    setFeatureRevisionOpen(true)
+  }
+
   const inspectorPanel = showInspector ? (
     <aside
       aria-label="Node inspector"
@@ -622,6 +630,7 @@ export function FeatureCanvasPage({
           onClose={() => setInspectorOpen(false)}
           onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
           onToggleCollapse={toggleCollapseNode}
+          onReviseWithAI={(nodeId) => openFeatureRevision(nodeId)}
         />
       ) : (
         <MultiSelectInspector
@@ -658,6 +667,7 @@ export function FeatureCanvasPage({
         inspectorAside={inspectorPanel}
         onSearchQueryChange={setSearchQuery}
         onSelectSearchResult={handleSelectSearchResult}
+        onOpenAiRevision={() => openFeatureRevision()}
         onToggleMobileView={setMobileView}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
@@ -725,6 +735,18 @@ export function FeatureCanvasPage({
           />
         )}
       </CanvasShell>
+      <FeatureRevisionDialog
+        open={featureRevisionOpen}
+        canvasState={canvasState}
+        nodes={activeNodes}
+        targetNodeId={featureRevisionTargetId}
+        onOpenChange={setFeatureRevisionOpen}
+        onApply={(nextState, addedNodeId) => {
+          applyCanvasState(nextState)
+          setSelection([addedNodeId], { openInspector: true })
+          setFeatureRevisionOpen(false)
+        }}
+      />
     </>
   )
 }

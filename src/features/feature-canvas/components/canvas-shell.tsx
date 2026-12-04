@@ -31,6 +31,7 @@ export interface CanvasShellProps {
   inspectorAside?: ReactNode
   onSearchQueryChange: (query: string) => void
   onSelectSearchResult: (nodeId: string) => void
+  onOpenAiRevision: () => void
   onToggleMobileView: (view: 'canvas' | 'outline') => void
   onSaveAndExit: () => void
   onGeneratePrd: () => void
@@ -66,6 +67,7 @@ export function CanvasShell({
   inspectorAside,
   onSearchQueryChange,
   onSelectSearchResult,
+  onOpenAiRevision,
   onToggleMobileView,
   onSaveAndExit,
   onGeneratePrd,
@@ -173,6 +175,15 @@ export function CanvasShell({
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-7 px-2 text-[11px]"
+            onClick={onOpenAiRevision}
+          >
+            Revise with AI
+          </Button>
           <FeatureSearch
             nodes={nodes}
             query={searchQuery}
