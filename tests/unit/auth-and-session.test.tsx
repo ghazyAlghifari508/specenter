@@ -251,7 +251,6 @@ describe('F09 Authentication & Mock Session', () => {
     expect(loginApp.container.textContent).toContain('Sign in to Specenter')
     expect(loginApp.container.textContent).toContain('Continue with Google')
     expect(loginApp.container.textContent).toContain('Continue with GitHub')
-    expect(loginApp.container.textContent).toContain('Demo prototype')
     expect(loginApp.container.querySelectorAll('input[type="password"]')).toHaveLength(0)
     expect(loginApp.container.querySelectorAll('input[type="email"]')).toHaveLength(0)
     expect(loginApp.container.querySelector('a[href="/features"]')).toBeNull()

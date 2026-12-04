@@ -175,10 +175,6 @@ function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: Auth
         </Link>
         .
       </p>
-
-      <p className="mt-3 text-[12px] leading-[1.45] text-foreground-muted">
-        Demo prototype — sign-in is simulated locally.
-      </p>
     </section>
   )
 }
