@@ -177,8 +177,7 @@ function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: Auth
       </p>
 
       <p className="mt-3 text-[12px] leading-[1.45] text-foreground-muted">
-        Prototype sign-in uses a local simulated session with no password or external OAuth
-        connection.
+        Demo prototype — sign-in is simulated locally.
       </p>
     </section>
   )
