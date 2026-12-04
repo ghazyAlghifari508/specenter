@@ -1,6 +1,8 @@
-import { BookOpen, Check, FileText, Layers, MessageSquare, Sparkles, Workflow } from 'lucide-react'
+import { Check } from 'lucide-react'
 import claudeLogoUrl from '@/assets/logos/claude.svg'
-import openaiLogoUrl from '@/assets/logos/openai.svg'
+import codexLogoUrl from '@/assets/logos/codex.svg'
+import cursorLogoUrl from '@/assets/logos/cursor.svg'
+import githubCopilotLogoUrl from '@/assets/logos/github-copilot.svg'
 import googleAntigravityLogoUrl from '@/assets/logos/google-antigravity.svg'
 import opencodeLogoUrl from '@/assets/logos/opencode.svg'
 import type {
@@ -13,7 +15,6 @@ import type {
 } from '@/schemas/auth-onboarding'
 import { cn } from '@/lib/cn'
 import {
-  CODING_TOOL_CHIPS,
   CODING_TOOL_TILES,
   EXPERIENCE_OPTIONS,
   PLANNING_GOAL_OPTIONS,
@@ -24,14 +25,37 @@ import {
   type RoleOptionItem,
 } from '../onboarding-options'
 import { SoftwareIllustration } from './software-illustrations'
+import {
+  AiPlanIcon,
+  ExperienceBars,
+  FounderAscendingIcon,
+  ModularOtherIcon,
+  NoneYetIcon,
+  ProductDesignerIcon,
+  ProductManagerIcon,
+  SoftwareDeveloperIcon,
+  StartCodingIcon,
+  StructuredSpecsIcon,
+  StudentBookIcon,
+  VibeCoderIcon,
+  WritePromptsIcon,
+} from './onboarding-icons'
 
-const ROLE_ICONS = {
-  sparkles: Sparkles,
-  layers: Layers,
-  workflow: Workflow,
-  'book-open': BookOpen,
-  'file-text': FileText,
-  'message-square': MessageSquare,
+const ROLE_ICON_COMPONENTS = {
+  terminal: VibeCoderIcon,
+  editor: SoftwareDeveloperIcon,
+  ascending: FounderAscendingIcon,
+  book: StudentBookIcon,
+  frame: ProductDesignerIcon,
+  board: ProductManagerIcon,
+} as const
+
+const HABIT_ICON_COMPONENTS = {
+  run: StartCodingIcon,
+  note: WritePromptsIcon,
+  specs: StructuredSpecsIcon,
+  generate: AiPlanIcon,
+  other: ModularOtherIcon,
 } as const
 
 function RadioDot({ selected }: { selected: boolean }) {
@@ -85,12 +109,10 @@ function QuestionHeader({
 
 function RoleIcon({ name }: { name: RoleOptionItem['iconName'] }) {
   if (!name) {
-    return null
+    return <ModularOtherIcon className="h-6 w-6 shrink-0 text-foreground-secondary" />
   }
-  const Icon = ROLE_ICONS[name]
-  return (
-    <Icon className="h-[15px] w-[15px] shrink-0 text-foreground-secondary" aria-hidden="true" />
-  )
+  const Icon = ROLE_ICON_COMPONENTS[name]
+  return <Icon className="h-6 w-6 shrink-0 text-foreground-secondary" />
 }
 
 export function ConnectedRoleGrid({
@@ -133,7 +155,7 @@ export function ConnectedRoleGrid({
                 isLastFullSpan ? 'md:col-span-2' : '',
                 isRightColDesktop ? 'md:border-l md:border-border' : '',
                 isSelected
-                  ? 'bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                  ? 'bg-surface-selected font-medium text-foreground'
                   : 'bg-surface font-normal text-foreground hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
               )}
             >
@@ -149,8 +171,6 @@ export function ConnectedRoleGrid({
     </div>
   )
 }
-
-const EXPERIENCE_BAR_HEIGHTS = [8, 12, 16, 22] as const
 
 export function ExperienceScaleGrid({
   value,
@@ -188,31 +208,11 @@ export function ExperienceScaleGrid({
                 'flex h-[84px] flex-col justify-between rounded-[10px] border p-3.5 text-left transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                 isSelected
-                  ? 'border-[1.5px] border-accent bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
-                  : 'border-border bg-surface font-normal text-foreground hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
+                  ? 'border-[1.5px] border-border-strong bg-surface-selected'
+                  : 'border-border bg-surface hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
               )}
             >
-              <span aria-hidden="true" className="flex h-[22px] items-end gap-1">
-                {EXPERIENCE_BAR_HEIGHTS.map((heightPx, barIndex) => {
-                  const isFilled = barIndex < option.activeBars
-                  return (
-                    <span
-                      key={heightPx}
-                      style={{ height: `${heightPx}px` }}
-                      className={cn(
-                        'w-1.5 rounded-[2px]',
-                        isSelected
-                          ? isFilled
-                            ? 'bg-accent'
-                            : 'bg-accent/25'
-                          : isFilled
-                            ? 'bg-foreground-secondary'
-                            : 'bg-border-strong dark:bg-surface-secondary',
-                      )}
-                    />
-                  )
-                })}
-              </span>
+              <ExperienceBars active={option.activeBars} />
               <span className="text-[13px] leading-[1.3]">{option.label}</span>
             </button>
           )
@@ -222,89 +222,12 @@ export function ExperienceScaleGrid({
   )
 }
 
-function CursorLogo() {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      width="32"
-      height="32"
-      fill="none"
-      aria-hidden="true"
-      className="h-8 w-8"
-    >
-      <path
-        d="M13 0 L26 7.5 L26 22.5 L13 30 L0 22.5 L0 7.5 L13 0 Z"
-        fill="currentColor"
-        className="text-foreground"
-        transform="translate(3 2)"
-      />
-      <path
-        d="M13 0 L0 7.5 L0 22.5 L13 15 L13 0 Z"
-        fill="currentColor"
-        className="text-foreground-secondary"
-        transform="translate(16 9.5)"
-      />
-      <path d="M0 0 L14 5.5 L7.5 8 L5 15 L0 0 Z" fill="var(--surface)" transform="translate(9 8)" />
-    </svg>
-  )
-}
-
-function GithubCopilotLogo() {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      width="32"
-      height="32"
-      fill="none"
-      aria-hidden="true"
-      className="h-8 w-8"
-    >
-      <path
-        d="M14 0 C7.5 0 3 4 2 9.5 C0.8 10.5 0 12 0 14 C0 16.5 1.5 18.5 3.5 19.2 C5.5 22 9.5 24 14 24 C18.5 24 22.5 22 24.5 19.2 C26.5 18.5 28 16.5 28 14 C28 12 27.2 10.5 26 9.5 C25 4 20.5 0 14 0 Z"
-        fill="currentColor"
-        className="text-foreground"
-        transform="translate(2 4)"
-      />
-      <rect
-        width="20"
-        height="10"
-        rx="4"
-        fill="var(--surface)"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        className="text-foreground"
-        transform="translate(6 12)"
-      />
-      <rect
-        width="2.5"
-        height="4"
-        rx="1"
-        fill="currentColor"
-        className="text-foreground"
-        transform="translate(10 15)"
-      />
-      <rect
-        width="2.5"
-        height="4"
-        rx="1"
-        fill="currentColor"
-        className="text-foreground"
-        transform="translate(19.5 15)"
-      />
-    </svg>
-  )
-}
-
 function CodingToolLogo({ tool }: { tool: Exclude<CodingTool, 'other' | 'none-yet'> }) {
-  if (tool === 'cursor') {
-    return <CursorLogo />
-  }
-  if (tool === 'github-copilot') {
-    return <GithubCopilotLogo />
-  }
   const srcMap = {
     'claude-code': claudeLogoUrl,
-    codex: openaiLogoUrl,
+    codex: codexLogoUrl,
+    cursor: cursorLogoUrl,
+    'github-copilot': githubCopilotLogoUrl,
     'google-antigravity': googleAntigravityLogoUrl,
     opencode: opencodeLogoUrl,
   } as const
@@ -341,72 +264,54 @@ export function BrandTilesGrid({
         title="Which AI coding tools do you use?"
         hint="Select multiple"
       />
-      <div role="group" aria-labelledby="q3-tools-heading" className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-          {CODING_TOOL_TILES.map((tile) => {
-            const isSelected = selectedTools.includes(tile.value)
-            return (
-              <button
-                key={tile.value}
-                type="button"
-                role="checkbox"
-                aria-checked={isSelected}
-                disabled={disabled}
-                onClick={() => onToggleTool(tile.value)}
-                className={cn(
-                  'flex h-[113px] flex-col items-center justify-between rounded-[10px] border p-3 transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
-                  isSelected
-                    ? 'border-[1.5px] border-accent bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
-                    : 'border-border bg-surface font-normal text-foreground hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
-                )}
-              >
-                <div className="flex w-full justify-end">
-                  <CheckboxBox checked={isSelected} />
-                </div>
-                <CodingToolLogo tool={tile.value} />
-                <span className="w-full truncate text-center text-[13px] leading-[1.3]">
-                  {tile.label}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+      <div
+        role="group"
+        aria-labelledby="q3-tools-heading"
+        className="grid grid-cols-2 gap-2.5 md:grid-cols-4"
+      >
+        {CODING_TOOL_TILES.map((tile) => {
+          const isSelected = selectedTools.includes(tile.value)
 
-        <div className="flex flex-wrap items-center gap-2">
-          {CODING_TOOL_CHIPS.map((chip) => {
-            const isSelected = selectedTools.includes(chip.value)
-            return (
-              <button
-                key={chip.value}
-                type="button"
-                role="checkbox"
-                aria-checked={isSelected}
-                disabled={disabled}
-                onClick={() => onToggleTool(chip.value)}
-                className={cn(
-                  'inline-flex h-[34px] items-center rounded-[8px] border px-3 text-[13px] transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                  isSelected
-                    ? 'border-[1.5px] border-accent bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
-                    : 'border-border bg-surface font-normal text-foreground-secondary hover:bg-surface-hover-solid hover:text-foreground dark:hover:bg-surface-hover',
+          return (
+            <button
+              key={tile.value}
+              type="button"
+              role="checkbox"
+              aria-checked={isSelected}
+              disabled={disabled}
+              onClick={() => onToggleTool(tile.value)}
+              className={cn(
+                'flex flex-col items-center justify-between gap-2 rounded-[10px] border p-2.5 text-left transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
+                isSelected
+                  ? 'border-[1.5px] border-border-strong bg-surface-selected'
+                  : 'border-border bg-surface hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
+              )}
+            >
+              <span className="flex h-[46px] w-full items-center justify-center">
+                {tile.value === 'other' ? (
+                  <ModularOtherIcon className="h-8 w-8 text-foreground" />
+                ) : tile.value === 'none-yet' ? (
+                  <NoneYetIcon className="h-8 w-8 text-foreground-muted" />
+                ) : (
+                  <CodingToolLogo tool={tile.value} />
                 )}
-              >
-                {chip.label}
-              </button>
-            )
-          })}
-        </div>
+              </span>
+              <span className="flex w-full items-center justify-between gap-1.5">
+                <span className="truncate text-[12.5px] leading-[1.3]">{tile.label}</span>
+                <CheckboxBox checked={isSelected} />
+              </span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
 }
 
 function PlanningHabitIcon({ name }: { name: PlanningHabitItem['iconName'] }) {
-  const Icon = ROLE_ICONS[name]
-  return (
-    <Icon className="h-[15px] w-[15px] shrink-0 text-foreground-secondary" aria-hidden="true" />
-  )
+  const Icon = HABIT_ICON_COMPONENTS[name]
+  return <Icon className="h-5 w-5 shrink-0 text-foreground-secondary" />
 }
 
 export function PlanningHabitRows({
@@ -444,7 +349,7 @@ export function PlanningHabitRows({
                 'flex min-h-[43px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[14px] transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
                 isSelected
-                  ? 'bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
+                  ? 'bg-surface-selected font-medium text-foreground'
                   : 'bg-surface font-normal text-foreground hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
               )}
             >
@@ -479,35 +384,37 @@ export function SoftwareTilesGrid({
         title="What types of software do you usually build?"
         hint="Select multiple"
       />
-      <div role="group" aria-labelledby="q5-software-heading" className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-          {SOFTWARE_TYPE_TILES.map((tile) => {
-            const isSelected = selectedTypes.includes(tile.value)
-            return (
-              <button
-                key={tile.value}
-                type="button"
-                role="checkbox"
-                aria-checked={isSelected}
-                disabled={disabled}
-                onClick={() => onToggleType(tile.value)}
-                className={cn(
-                  'flex flex-col justify-between gap-2 rounded-[10px] border p-2 md:p-2.5 text-left transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
-                  isSelected
-                    ? 'border-[1.5px] border-accent bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
-                    : 'border-border bg-surface font-normal text-foreground hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
-                )}
-              >
-                <SoftwareIllustration variant={tile.value} />
-                <div className="flex w-full items-center justify-between gap-1.5 px-0.5">
-                  <span className="truncate text-[12px] leading-[1.35]">{tile.label}</span>
-                  <CheckboxBox checked={isSelected} />
-                </div>
-              </button>
-            )
-          })}
-        </div>
+      <div
+        role="group"
+        aria-labelledby="q5-software-heading"
+        className="grid grid-cols-2 gap-2.5 md:grid-cols-3"
+      >
+        {SOFTWARE_TYPE_TILES.map((tile) => {
+          const isSelected = selectedTypes.includes(tile.value)
+          return (
+            <button
+              key={tile.value}
+              type="button"
+              role="checkbox"
+              aria-checked={isSelected}
+              disabled={disabled}
+              onClick={() => onToggleType(tile.value)}
+              className={cn(
+                'flex flex-col justify-between gap-2 rounded-[10px] border p-2 md:p-2.5 text-left transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
+                isSelected
+                  ? 'border-[1.5px] border-border-strong bg-surface-selected'
+                  : 'border-border bg-surface hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
+              )}
+            >
+              <SoftwareIllustration variant={tile.value} />
+              <div className="flex w-full items-center justify-between gap-1.5 px-0.5">
+                <span className="truncate text-[12px] leading-[1.35]">{tile.label}</span>
+                <CheckboxBox checked={isSelected} />
+              </div>
+            </button>
+          )
+        })}
 
         <button
           type="button"
@@ -516,14 +423,20 @@ export function SoftwareTilesGrid({
           disabled={disabled}
           onClick={() => onToggleType('other')}
           className={cn(
-            'inline-flex h-[34px] items-center rounded-[8px] border px-3 text-[13px] transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+            'flex flex-col justify-between gap-2 rounded-[10px] border p-2 md:p-2.5 text-left transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-background',
             isOtherSelected
-              ? 'border-[1.5px] border-accent bg-accent-subtle font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]'
-              : 'border-border bg-surface font-normal text-foreground-secondary hover:bg-surface-hover-solid hover:text-foreground dark:hover:bg-surface-hover',
+              ? 'border-[1.5px] border-border-strong bg-surface-selected'
+              : 'border-border bg-surface hover:bg-surface-hover-solid dark:hover:bg-surface-hover',
           )}
         >
-          Other
+          <span className="flex h-[88px] w-full items-center justify-center rounded-[8px] bg-surface-subtle dark:bg-[#202020]">
+            <ModularOtherIcon className="h-9 w-9 text-foreground" />
+          </span>
+          <div className="flex w-full items-center justify-between gap-1.5 px-0.5">
+            <span className="truncate text-[12px] leading-[1.35]">Other</span>
+            <CheckboxBox checked={isOtherSelected} />
+          </div>
         </button>
       </div>
     </div>
@@ -546,7 +459,11 @@ export function GoalChecklist({
         title="What would you like help with?"
         hint="Select multiple"
       />
-      <div role="group" aria-labelledby="q6-goals-heading" className="flex flex-col gap-1.5">
+      <div
+        role="group"
+        aria-labelledby="q6-goals-heading"
+        className="grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+      >
         {PLANNING_GOAL_OPTIONS.map((goal) => {
           const isChecked = selectedGoals.includes(goal.value)
           return (

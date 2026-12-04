@@ -49,16 +49,16 @@ export function getOnboardingStepMeta(step: OnboardingStep): StepMetadata {
 export interface RoleOptionItem {
   value: RoleOption
   label: string
-  iconName: 'sparkles' | 'layers' | 'workflow' | 'book-open' | 'file-text' | 'message-square' | null
+  iconName: 'terminal' | 'editor' | 'ascending' | 'book' | 'frame' | 'board' | null
 }
 
 export const ROLE_OPTIONS: readonly RoleOptionItem[] = [
-  { value: 'vibe-coder', label: 'Vibe coder', iconName: 'sparkles' },
-  { value: 'software-developer', label: 'Software developer', iconName: 'layers' },
-  { value: 'founder-indie-hacker', label: 'Founder / Indie hacker', iconName: 'workflow' },
-  { value: 'student', label: 'Student', iconName: 'book-open' },
-  { value: 'product-designer', label: 'Product designer', iconName: 'file-text' },
-  { value: 'product-manager', label: 'Product manager', iconName: 'message-square' },
+  { value: 'vibe-coder', label: 'Vibe coder', iconName: 'terminal' },
+  { value: 'software-developer', label: 'Software developer', iconName: 'editor' },
+  { value: 'founder-indie-hacker', label: 'Founder / Indie hacker', iconName: 'ascending' },
+  { value: 'student', label: 'Student', iconName: 'book' },
+  { value: 'product-designer', label: 'Product designer', iconName: 'frame' },
+  { value: 'product-manager', label: 'Product manager', iconName: 'board' },
   { value: 'other', label: 'Other', iconName: null },
 ] as const
 
@@ -76,7 +76,7 @@ export const EXPERIENCE_OPTIONS: readonly ExperienceOptionItem[] = [
 ] as const
 
 export interface CodingToolTileItem {
-  value: Exclude<CodingTool, 'other' | 'none-yet'>
+  value: CodingTool
   label: string
 }
 
@@ -87,14 +87,6 @@ export const CODING_TOOL_TILES: readonly CodingToolTileItem[] = [
   { value: 'google-antigravity', label: 'Google Antigravity' },
   { value: 'opencode', label: 'OpenCode' },
   { value: 'github-copilot', label: 'GitHub Copilot' },
-] as const
-
-export interface AdditionalChipOption<T extends string> {
-  value: T
-  label: string
-}
-
-export const CODING_TOOL_CHIPS: readonly AdditionalChipOption<'other' | 'none-yet'>[] = [
   { value: 'other', label: 'Other' },
   { value: 'none-yet', label: 'None yet' },
 ] as const
@@ -102,19 +94,19 @@ export const CODING_TOOL_CHIPS: readonly AdditionalChipOption<'other' | 'none-ye
 export interface PlanningHabitItem {
   value: PlanningHabit
   label: string
-  iconName: 'layers' | 'file-text' | 'book-open' | 'sparkles' | 'message-square'
+  iconName: 'run' | 'note' | 'specs' | 'generate' | 'other'
 }
 
 export const PLANNING_HABIT_OPTIONS: readonly PlanningHabitItem[] = [
-  { value: 'start-coding-directly', label: 'Start coding directly', iconName: 'layers' },
-  { value: 'write-prompts-or-notes', label: 'Write prompts or notes', iconName: 'file-text' },
+  { value: 'start-coding-directly', label: 'Start coding directly', iconName: 'run' },
+  { value: 'write-prompts-or-notes', label: 'Write prompts or notes', iconName: 'note' },
   {
     value: 'create-structured-specifications',
     label: 'Create structured specifications',
-    iconName: 'book-open',
+    iconName: 'specs',
   },
-  { value: 'use-ai-to-generate-a-plan', label: 'Use AI to generate a plan', iconName: 'sparkles' },
-  { value: 'other', label: 'Other', iconName: 'message-square' },
+  { value: 'use-ai-to-generate-a-plan', label: 'Use AI to generate a plan', iconName: 'generate' },
+  { value: 'other', label: 'Other', iconName: 'other' },
 ] as const
 
 export interface SoftwareTypeTileItem {

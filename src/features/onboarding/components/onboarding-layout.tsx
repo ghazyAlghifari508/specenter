@@ -16,7 +16,7 @@ export function OnboardingLayout({
 }: OnboardingLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="flex h-16 shrink-0 items-center justify-between px-5 md:h-[72px] md:px-8 lg:px-12">
+      <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between bg-background px-5 md:h-[72px] md:px-8 lg:px-12">
         <Link
           to="/"
           className="inline-flex items-center gap-2.5 rounded-sm text-[15px] font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
