@@ -500,12 +500,3 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
     display: none;
   }
 }
-
-/*
- * Changelog stacking. Only applied by the page when every release is short
- * enough to stay readable while pinned, so long entries never get clipped.
- */
-.changelog-stack-card {
-  isolation: isolate;
-  box-shadow: 0 -1px 0 var(--border);
-}

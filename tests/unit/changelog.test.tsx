@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PublicLayout } from '@/components/layout/public/public-layout'
 import { ChangelogPage, type OlderReleasesLoader } from '@/features/changelog/changelog-page'
 import { CHANGELOG_RELEASES, type ReleaseEntry } from '@/features/changelog/release-content'
-import { computeStackLayout, getStackProgress } from '@/features/changelog/stack-layout'
 import { findHelpArticleBySlug } from '@/features/help/content/article-catalog'
 import { HelpArticlePage } from '@/features/help/help-article-page'
 import { THEME_STORAGE_KEY, ThemeProvider, useTheme } from '@/lib/theme'
@@ -287,80 +286,35 @@ describe('F07 Changelog page and timeline', () => {
     expect(app.container.querySelectorAll('article')).toHaveLength(4)
   })
 
-  it('collapses variable-height cards into a deck using measured heights', async () => {
-    window.innerHeight = 900
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === '(min-width: 1024px)',
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }))
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const rect = {
-        x: 0,
-        y: 0,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: 0,
-        height: 0,
-        toJSON: () => ({}),
-      }
-      if (this.hasAttribute('data-release-card')) {
-        return { ...rect, bottom: 240, height: 240 }
-      }
-      if (this.querySelector('[data-release-card]')) {
-        return { ...rect, top: 300, bottom: 300 }
-      }
-      return rect
-    })
-
+  it('renders releases as a clean vertical timeline without cards or stacking', async () => {
     const app = await mountChangelog()
     cleanups.push(app.unmount)
 
-    const timeline = app.container.querySelector('[data-release-card]')?.parentElement
-    expect(timeline).not.toBeNull()
-    // The sticky runway spacer is gone; the timeline is sized from measured heights.
-    expect(timeline?.style.paddingBottom).toBe('')
-    // At the top of the page nothing has collapsed yet, so height equals natural flow.
-    expect(timeline?.style.height).toBe('996px')
-    expect(timeline?.nextElementSibling?.textContent).toContain('Load older updates')
+    const entries = Array.from(app.container.querySelectorAll('[data-testid^="release-entry-"]'))
+    expect(entries).toHaveLength(4)
+    for (const entry of entries) {
+      expect(entry.className).not.toMatch(/\bchangelog-stack-card\b/)
+      expect(entry.className).not.toMatch(/\bborder\b/)
+      expect(entry.className).not.toMatch(/\bbg-surface\b/)
+      expect(entry.hasAttribute('data-release-card')).toBe(false)
+    }
 
-    // Stacking engages only once transforms are applied to each card.
-    const lastCard = app.container.querySelector(
-      '[data-testid="release-entry-release-workspace-fixes"]',
-    ) as HTMLElement | null
-    expect(lastCard?.style.transform).toMatch(/^translateY\(/)
-    expect(lastCard?.style.zIndex).toBe('4')
+    const timelineLines = Array.from(
+      app.container.querySelectorAll('div[aria-hidden="true"]'),
+    ).filter((el) => el.className.includes('bg-border-strong') && el.className.includes('md:block'))
+    expect(timelineLines).toHaveLength(1)
 
-    act(() => {
-      findButtonByText(app.container, 'Features').click()
-    })
-    const filteredTimeline = app.container.querySelector('[data-release-card]')?.parentElement
-    expect(filteredTimeline?.style.height).toBe('492px')
-  })
+    const accents = Array.from(app.container.querySelectorAll('span[aria-hidden="true"]')).filter(
+      (el) => el.className.includes('bg-accent'),
+    )
+    expect(accents).toHaveLength(4)
 
-  it('computes variable-height stack layout and collapses to the deck height', () => {
-    const layout = computeStackLayout([400, 200, 120], {
-      step: 14,
-      gap: 12,
-      base: 96,
-      regionTop: 300,
-    })
-    expect(layout.natural).toBe(744)
-    expect(layout.collapsed).toBe(148)
-    expect(layout.shift).toEqual([0, 398, 596])
-    expect(getStackProgress(0, layout)).toBe(0)
-    expect(getStackProgress(layout.startScroll + layout.span, layout)).toBe(1)
-    expect(getStackProgress(layout.startScroll + layout.span * 2, layout)).toBe(1)
-    expect(getStackProgress(layout.startScroll - 100, layout)).toBe(0)
+    const lastEntry = entries[entries.length - 1]
+    const olderUpdatesParent = findButtonByText(app.container, 'Load older updates').parentElement
+    expect(olderUpdatesParent).not.toBeNull()
+    expect(
+      lastEntry!.compareDocumentPosition(olderUpdatesParent!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('displays filtered empty state and restores entries when clicking View all', async () => {
