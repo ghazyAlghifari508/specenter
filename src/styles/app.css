@@ -500,3 +500,29 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
     display: none;
   }
 }
+
+/* Help documentation sidebar category submenu height/opacity animation. */
+.help-doc-submenu {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 180ms ease-out;
+}
+
+.help-doc-submenu[data-state='open'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.help-doc-submenu-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-doc-submenu {
+    transition-duration: 0ms;
+  }
+}

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronDown } from 'lucide-react'
 import {
   getArticlesByTopic,
   HELP_TOPICS,
@@ -15,16 +15,37 @@ export interface DocumentationSidebarProps {
 
 /**
  * Sticky left documentation sidebar (`16313` Desktop 236px / `16614` Tablet 200px).
- * Hidden below `md` so Mobile renders inline `Browse articles` without duplicate nav trees.
+ * Category expansion is user-controlled. The active article's category opens
+ * automatically on first render and when navigating into a new category, but it
+ * can still be collapsed manually. Expansion state is kept separate from the
+ * active article/category state.
  */
 export function DocumentationSidebar({ activeArticle }: DocumentationSidebarProps) {
-  const [collapsedTopics, setCollapsedTopics] = useState<Partial<Record<HelpTopicId, boolean>>>({})
+  const [expandedTopics, setExpandedTopics] = useState<Set<HelpTopicId>>(
+    () => new Set([activeArticle.topicId]),
+  )
+
+  useEffect(() => {
+    setExpandedTopics((prev) => {
+      if (prev.has(activeArticle.topicId)) {
+        return prev
+      }
+      const next = new Set(prev)
+      next.add(activeArticle.topicId)
+      return next
+    })
+  }, [activeArticle.topicId])
 
   const toggleGroup = (topicId: HelpTopicId) => {
-    setCollapsedTopics((prev) => ({
-      ...prev,
-      [topicId]: !prev[topicId],
-    }))
+    setExpandedTopics((prev) => {
+      const next = new Set(prev)
+      if (next.has(topicId)) {
+        next.delete(topicId)
+      } else {
+        next.add(topicId)
+      }
+      return next
+    })
   }
 
   return (
@@ -44,56 +65,61 @@ export function DocumentationSidebar({ activeArticle }: DocumentationSidebarProp
       <nav className="mt-4 space-y-4">
         {HELP_TOPICS.map((topic) => {
           const articles = getArticlesByTopic(topic.id)
-          const containsActive = activeArticle.topicId === topic.id
-          const isCollapsed = Boolean(collapsedTopics[topic.id]) && !containsActive
+          const isActiveCategory = activeArticle.topicId === topic.id
+          const expanded = expandedTopics.has(topic.id)
 
           return (
             <div key={topic.id}>
               <button
                 type="button"
-                aria-expanded={!isCollapsed}
+                aria-expanded={expanded}
                 onClick={() => toggleGroup(topic.id)}
-                className="flex h-7 w-full cursor-pointer items-center justify-between gap-2 px-2 text-left text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className={cn(
+                  'flex h-7 w-full cursor-pointer items-center justify-between gap-2 px-2 text-left text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                  isActiveCategory && !expanded ? 'text-accent-text' : '',
+                )}
               >
                 <span>{topic.title}</span>
-                {isCollapsed ? (
-                  <ChevronRight
-                    className="size-3.5 shrink-0 text-foreground-secondary"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <ChevronDown
-                    className="size-3.5 shrink-0 text-foreground-secondary"
-                    aria-hidden="true"
-                  />
-                )}
+                <ChevronDown
+                  className={cn(
+                    'size-3.5 shrink-0 text-foreground-secondary transition-transform duration-200 ease-out motion-reduce:transition-none',
+                    !expanded && '-rotate-90',
+                  )}
+                  aria-hidden="true"
+                />
               </button>
 
-              {!isCollapsed ? (
-                <ul className="mt-1 space-y-0.5">
-                  {articles.map((article) => {
-                    const isActive = article.id === activeArticle.id
-                    return (
-                      <li key={article.id}>
-                        <Link
-                          to="/help/$slug"
-                          params={{ slug: article.slug }}
-                          aria-current={isActive ? 'page' : undefined}
-                          className={cn(
-                            'block rounded-[6px] px-2.5 py-1.5 text-[13px] leading-[1.45] transition-colors',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                            isActive
-                              ? 'font-medium text-accent-text'
-                              : 'text-foreground-secondary hover:text-foreground',
-                          )}
-                        >
-                          {article.title}
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : null}
+              <div
+                className="help-doc-submenu"
+                data-state={expanded ? 'open' : 'closed'}
+                inert={!expanded}
+              >
+                <div className="help-doc-submenu-inner">
+                  <ul className="mt-1 space-y-0.5">
+                    {articles.map((article) => {
+                      const isActive = article.id === activeArticle.id
+                      return (
+                        <li key={article.id}>
+                          <Link
+                            to="/help/$slug"
+                            params={{ slug: article.slug }}
+                            aria-current={isActive ? 'page' : undefined}
+                            className={cn(
+                              'block rounded-[6px] px-2.5 py-1.5 text-[13px] leading-[1.45] transition-colors',
+                              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                              isActive
+                                ? 'font-medium text-accent-text'
+                                : 'text-foreground-secondary hover:text-foreground',
+                            )}
+                          >
+                            {article.title}
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              </div>
             </div>
           )
         })}
