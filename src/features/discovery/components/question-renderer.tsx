@@ -1,14 +1,22 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { canAdvanceQuestion, createEmptyAnswer, type DiscoveryAnswer, type DiscoveryQuestion } from '@/schemas/discovery'
+import {
+  canAdvanceQuestion,
+  createEmptyAnswer,
+  type DiscoveryAnswer,
+  type DiscoveryQuestion,
+} from '@/schemas/discovery'
 import { AnswerOptionList } from './answer-option-list'
 import { AnswerSaveErrorBanner } from './discovery-recovery-state'
 
 export interface QuestionRendererProps {
   question: DiscoveryQuestion
+  sectionLabel: string
   questionIndex: number
   totalQuestions: number
+  isFinalSection: boolean
+  canEditIdea: boolean
   answer: DiscoveryAnswer | undefined
   direction: 'idle' | 'forward' | 'backward'
   hasSaveError?: boolean
@@ -23,8 +31,11 @@ export interface QuestionRendererProps {
 
 export function QuestionRenderer({
   question,
+  sectionLabel,
   questionIndex,
   totalQuestions,
+  isFinalSection,
+  canEditIdea,
   answer,
   direction,
   hasSaveError = false,
@@ -37,7 +48,6 @@ export function QuestionRenderer({
   onRetrySave,
 }: QuestionRendererProps) {
   const currentAnswer = answer ?? createEmptyAnswer(question.id)
-  const isFirst = questionIndex === 0
   const isLast = questionIndex === totalQuestions - 1
   const canContinue = canAdvanceQuestion(question, currentAnswer) && !isAdvancing
   const progressPercent = Math.round(((questionIndex + 1) / Math.max(totalQuestions, 1)) * 100)
@@ -54,8 +64,9 @@ export function QuestionRenderer({
     >
       {/* Question progress header */}
       <div className="mb-6">
-        <div className="flex items-center justify-between text-[12px] font-medium text-foreground-muted">
-          <span>
+        <div className="flex items-center justify-between gap-3 text-[12px] font-medium">
+          <span className="text-foreground-secondary">{sectionLabel}</span>
+          <span className="text-foreground-muted">
             Question {questionIndex + 1} of {totalQuestions}
           </span>
           {currentAnswer.uncertain ? (
@@ -64,7 +75,10 @@ export function QuestionRenderer({
             </span>
           ) : null}
         </div>
-        <div aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border/70">
+        <div
+          aria-hidden="true"
+          className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border/70"
+        >
           <div
             className="h-full rounded-full bg-accent transition-[width] duration-200"
             style={{ width: `${progressPercent}%` }}
@@ -96,7 +110,7 @@ export function QuestionRenderer({
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-5">
         <Button type="button" variant="secondary" onClick={onBack}>
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          {isFirst ? (
+          {canEditIdea ? (
             <>
               <span className="hidden sm:inline">Edit idea</span>
               <span className="sm:hidden">Back</span>
@@ -120,11 +134,13 @@ export function QuestionRenderer({
           ) : null}
 
           <Button type="button" variant="primary" disabled={!canContinue} onClick={onNext}>
-            {isLast ? (
+            {isLast && isFinalSection ? (
               <>
                 <span className="hidden sm:inline">Review answers</span>
                 <span className="sm:hidden">Review</span>
               </>
+            ) : isLast ? (
+              <span>Continue</span>
             ) : (
               <span>Next</span>
             )}

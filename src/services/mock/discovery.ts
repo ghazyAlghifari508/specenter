@@ -1,9 +1,13 @@
-import { classifyIdea } from '@/features/discovery/content/discovery-fixtures'
+import {
+  buildAdaptiveQuestionFixtures,
+  classifyIdea,
+} from '@/features/discovery/content/discovery-fixtures'
 import {
   DiscoveryAnalysisError,
   type AnalyzeIdeaRequest,
   type AnalyzeIdeaResult,
   type DiscoveryService,
+  type GenerateAdaptiveQuestionsRequest,
   type PrepareFollowUpRequest,
 } from '@/services/discovery'
 
@@ -41,10 +45,12 @@ export function createMockDiscoveryService(options?: {
   defaultDelayMs?: number
   defaultOutcome?: AnalyzeIdeaRequest['outcome']
   followUpDelayMs?: number
+  adaptiveDelayMs?: number
 }): DiscoveryService {
   const defaultDelayMs = options?.defaultDelayMs ?? DEFAULT_ANALYSIS_DELAY_MS
   const defaultOutcome = options?.defaultOutcome ?? 'success'
   const followUpDelayMs = options?.followUpDelayMs ?? 0
+  const adaptiveDelayMs = options?.adaptiveDelayMs ?? 0
 
   return {
     async analyzeIdea(request: AnalyzeIdeaRequest): Promise<AnalyzeIdeaResult> {
@@ -88,6 +94,20 @@ export function createMockDiscoveryService(options?: {
         return
       }
       await waitWithSignal(delay, request.signal)
+    },
+
+    async generateAdaptiveQuestions(
+      request: GenerateAdaptiveQuestionsRequest,
+    ): Promise<AnalyzeIdeaResult['questions']> {
+      await waitWithSignal(request.delayMs ?? adaptiveDelayMs, request.signal)
+      if (request.signal?.aborted) {
+        throw new DiscoveryAnalysisError('cancelled', 'Question preparation cancelled.')
+      }
+
+      return buildAdaptiveQuestionFixtures({
+        ideaText: request.ideaText,
+        answers: request.baselineAnswers,
+      })
     },
   }
 }

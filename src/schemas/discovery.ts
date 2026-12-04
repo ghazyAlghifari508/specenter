@@ -1,6 +1,13 @@
 import { z } from 'zod'
 
-export const QuestionTypeSchema = z.enum(['single-choice', 'multiple-choice', 'free-text'])
+export const QuestionTypeSchema = z.enum([
+  'single-choice',
+  'multiple-choice',
+  'free-text',
+  'short-text',
+  'long-text',
+  'editable-list',
+])
 export type QuestionType = z.infer<typeof QuestionTypeSchema>
 
 export const ChoicePresentationSchema = z.enum(['illustrated', 'rows', 'checklist', 'chips'])
@@ -43,6 +50,119 @@ export const DiscoveryQuestionSchema = z.object({
 })
 export type DiscoveryQuestion = z.infer<typeof DiscoveryQuestionSchema>
 
+/** System-defined questions shown before project-specific adaptive discovery. */
+export const DEFAULT_DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
+  {
+    id: 'BL01',
+    code: 'BL01',
+    sectionTitle: 'Project basics',
+    prompt: 'Who are you building this for, and what problem do they face?',
+    helperText: '',
+    type: 'long-text',
+    presentation: 'rows',
+    required: true,
+    allowOther: false,
+    allowAddFeature: false,
+    allowNotSureYet: false,
+    allowNothingElse: false,
+    placeholder: 'Describe your intended users and their problem...',
+    options: [],
+  },
+  {
+    id: 'BL02',
+    code: 'BL02',
+    sectionTitle: 'Project basics',
+    prompt: 'How do your users currently solve this problem?',
+    helperText: '',
+    type: 'single-choice',
+    presentation: 'rows',
+    required: true,
+    allowOther: true,
+    allowAddFeature: false,
+    allowNotSureYet: false,
+    allowNothingElse: false,
+    options: [
+      { id: 'existing-application', label: 'Using an existing application' },
+      { id: 'spreadsheets-documents', label: 'Using spreadsheets or documents' },
+      { id: 'manual-process', label: 'Through a manual process' },
+      { id: 'no-solution-yet', label: "They don't have a solution yet" },
+    ],
+  },
+  {
+    id: 'BL03',
+    code: 'BL03',
+    sectionTitle: 'Project basics',
+    prompt: 'What is the main outcome your app should deliver?',
+    helperText: '',
+    type: 'single-choice',
+    presentation: 'rows',
+    required: true,
+    allowOther: true,
+    allowAddFeature: false,
+    allowNotSureYet: false,
+    allowNothingElse: false,
+    options: [
+      { id: 'ease-process', label: 'Make an existing process easier' },
+      { id: 'save-time', label: 'Save users time' },
+      { id: 'reduce-mistakes', label: 'Reduce mistakes' },
+      { id: 'enable-new-capability', label: 'Enable something users cannot do today' },
+    ],
+  },
+  {
+    id: 'BL04',
+    code: 'BL04',
+    sectionTitle: 'Project basics',
+    prompt: 'Which capabilities are essential for your first release?',
+    helperText: '',
+    type: 'editable-list',
+    presentation: 'rows',
+    required: true,
+    allowOther: false,
+    allowAddFeature: false,
+    allowNotSureYet: false,
+    allowNothingElse: false,
+    placeholder: 'Describe an essential capability...',
+    options: [],
+  },
+  {
+    id: 'BL05',
+    code: 'BL05',
+    sectionTitle: 'Project basics',
+    prompt: 'What matters most for your first release?',
+    helperText: '',
+    type: 'multiple-choice',
+    presentation: 'chips',
+    required: true,
+    allowOther: true,
+    allowAddFeature: false,
+    allowNotSureYet: false,
+    allowNothingElse: false,
+    options: [
+      { id: 'ease-of-use', label: 'Ease of use' },
+      { id: 'performance', label: 'Performance' },
+      { id: 'privacy', label: 'Privacy' },
+      { id: 'low-cost', label: 'Low cost' },
+      { id: 'mobile-experience', label: 'Mobile experience' },
+    ],
+  },
+  {
+    id: 'BL06',
+    code: 'BL06',
+    sectionTitle: 'Project basics',
+    prompt: 'Are there any additional requirements or constraints?',
+    helperText: 'Optional',
+    type: 'long-text',
+    presentation: 'rows',
+    required: false,
+    allowOther: false,
+    allowAddFeature: false,
+    allowNotSureYet: false,
+    allowNothingElse: true,
+    placeholder: 'Budget, deadlines, integrations, or other constraints...',
+    options: [],
+  },
+]
+
 export const DiscoveryAnswerSchema = z.object({
   questionId: z.string().min(1),
   selectedIds: z.array(z.string()).default([]),
@@ -58,10 +178,14 @@ export type DiscoveryAnswer = z.infer<typeof DiscoveryAnswerSchema>
 export const DiscoveryViewModeSchema = z.enum(['questions', 'review'])
 export type DiscoveryViewMode = z.infer<typeof DiscoveryViewModeSchema>
 
+export const DiscoverySectionSchema = z.enum(['basics', 'details'])
+export type DiscoverySection = z.infer<typeof DiscoverySectionSchema>
+
 export const DiscoveryCategoryKeySchema = z.enum([
   'finance-fintrack',
   'learning',
   'ecommerce',
+  'appointments',
   'project-management',
   'generic',
 ])
@@ -73,8 +197,9 @@ export const DiscoveryDraftSchema = z.object({
   inferredName: z.string().min(1),
   analysisSummary: z.string(),
   currentQuestionIndex: z.number().int().min(0),
+  currentSection: DiscoverySectionSchema.optional(),
   viewMode: DiscoveryViewModeSchema,
-  questions: z.array(DiscoveryQuestionSchema).min(1),
+  questions: z.array(DiscoveryQuestionSchema),
   answers: z.record(z.string(), DiscoveryAnswerSchema),
   updatedAt: z.string(),
 })
@@ -124,8 +249,15 @@ export function isAnswerProvided(
   if (answer.uncertain) {
     return true
   }
-  if (question.type === 'free-text') {
+  if (
+    question.type === 'free-text' ||
+    question.type === 'short-text' ||
+    question.type === 'long-text'
+  ) {
     return answer.optionalDeclined || answer.freeText.trim().length > 0
+  }
+  if (question.type === 'editable-list') {
+    return answer.customItems.some((item) => item.trim().length > 0)
   }
   if (question.type === 'single-choice') {
     return (
@@ -193,7 +325,11 @@ export function formatDiscoveryAnswerForReview(
     return 'Not decided yet'
   }
 
-  if (question.type === 'free-text') {
+  if (
+    question.type === 'free-text' ||
+    question.type === 'short-text' ||
+    question.type === 'long-text'
+  ) {
     if (answer?.optionalDeclined) {
       return 'Nothing else for now'
     }
@@ -214,13 +350,19 @@ export function buildConfirmedDiscoveryContext(options: {
   draft: DiscoveryDraft
 }): ConfirmedDiscoveryContext {
   const { projectId, projectName, draft } = options
+  const defaultQuestionIds = new Set(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.id))
+  const questions = [
+    ...DEFAULT_DISCOVERY_QUESTIONS,
+    ...draft.questions.filter((question) => !defaultQuestionIds.has(question.id)),
+  ]
+
   return {
     projectId,
     projectName,
     ideaText: draft.ideaText,
     categoryKey: draft.categoryKey,
     analysisSummary: draft.analysisSummary,
-    items: draft.questions.map((question) => {
+    items: questions.map((question) => {
       const rawAnswer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
       return {
         questionId: question.id,
@@ -264,7 +406,11 @@ export function reconcileDiscoveryAnswers(options: {
       continue
     }
 
-    if (nextQuestion.type === 'free-text') {
+    if (
+      nextQuestion.type === 'free-text' ||
+      nextQuestion.type === 'short-text' ||
+      nextQuestion.type === 'long-text'
+    ) {
       answers[nextQuestion.id] = {
         ...createEmptyAnswer(nextQuestion.id),
         freeText: prevAnswer.freeText,
@@ -272,6 +418,20 @@ export function reconcileDiscoveryAnswers(options: {
         uncertain: nextQuestion.allowNotSureYet ? prevAnswer.uncertain : false,
       }
       retainedQuestionIds.push(nextQuestion.id)
+      continue
+    }
+
+    if (nextQuestion.type === 'editable-list') {
+      const customItems = prevAnswer.customItems.filter((item) => item.trim().length > 0)
+      if (customItems.length > 0) {
+        answers[nextQuestion.id] = {
+          ...createEmptyAnswer(nextQuestion.id),
+          customItems,
+        }
+        retainedQuestionIds.push(nextQuestion.id)
+      } else {
+        resetQuestionIds.push(nextQuestion.id)
+      }
       continue
     }
 
@@ -312,5 +472,5 @@ export function findFirstUnansweredQuestionIndex(
   const index = questions.findIndex(
     (question) => question.required && !isAnswerProvided(question, answers[question.id]),
   )
-  return index === -1 ? questions.length - 1 : index
+  return index === -1 ? Math.max(0, questions.length - 1) : index
 }

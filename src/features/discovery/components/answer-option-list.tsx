@@ -9,6 +9,43 @@ export interface AnswerOptionListProps {
   onChange: (nextAnswer: DiscoveryAnswer) => void
 }
 
+function EditableAnswerList({ question, answer, onChange }: AnswerOptionListProps) {
+  return (
+    <div className="w-full">
+      <AddFeatureField
+        customItems={answer.customItems}
+        placeholder={question.placeholder}
+        onAddFeature={(feature) =>
+          onChange({
+            ...answer,
+            customItems: [...answer.customItems, feature],
+            uncertain: false,
+          })
+        }
+        onChangeFeature={(index, feature) =>
+          onChange({
+            ...answer,
+            customItems:
+              answer.customItems.length === 0 && index === 0
+                ? [feature]
+                : answer.customItems.map((item, itemIndex) =>
+                    itemIndex === index ? feature : item,
+                  ),
+            uncertain: false,
+          })
+        }
+        onRemoveFeature={(index) =>
+          onChange({
+            ...answer,
+            customItems: answer.customItems.filter((_, itemIndex) => itemIndex !== index),
+            uncertain: false,
+          })
+        }
+      />
+    </div>
+  )
+}
+
 /**
  * Renders the answer input for a discovery question with the neutral selection
  * system from R31: selected rows use a subtle neutral surface, text keeps its
@@ -58,7 +95,32 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
     })
   }
 
-  if (question.type === 'free-text') {
+  if (question.type === 'editable-list') {
+    return <EditableAnswerList question={question} answer={answer} onChange={onChange} />
+  }
+
+  if (question.type === 'short-text') {
+    return (
+      <input
+        id={`question-input-${question.id}`}
+        type="text"
+        aria-label={question.prompt}
+        value={answer.freeText}
+        onChange={(event) =>
+          onChange({
+            ...answer,
+            freeText: event.target.value,
+            optionalDeclined: false,
+            uncertain: false,
+          })
+        }
+        placeholder={question.placeholder ?? 'Write a short answer...'}
+        className="w-full rounded-[10px] border border-border bg-surface px-3.5 py-2.5 text-[14px] text-foreground placeholder:text-foreground-muted transition-colors focus:border-accent focus:outline-none dark:bg-[#1C1C1C]"
+      />
+    )
+  }
+
+  if (question.type === 'free-text' || question.type === 'long-text') {
     return (
       <div className="w-full">
         <textarea
@@ -210,9 +272,7 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
                     : 'border-border-strong bg-transparent',
                 )}
               >
-                {answer.otherSelected ? (
-                  <Check className="size-2.5" strokeWidth={3} />
-                ) : null}
+                {answer.otherSelected ? <Check className="size-2.5" strokeWidth={3} /> : null}
               </span>
             </button>
 
@@ -237,25 +297,8 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
           </div>
         ) : null}
       </div>
-
       {question.allowAddFeature ? (
-        <AddFeatureField
-          customItems={answer.customItems}
-          onAddFeature={(feature) =>
-            onChange({
-              ...answer,
-              customItems: [...answer.customItems, feature],
-              uncertain: false,
-            })
-          }
-          onRemoveFeature={(index) =>
-            onChange({
-              ...answer,
-              customItems: answer.customItems.filter((_, idx) => idx !== index),
-              uncertain: false,
-            })
-          }
-        />
+        <EditableAnswerList question={question} answer={answer} onChange={onChange} />
       ) : null}
     </div>
   )

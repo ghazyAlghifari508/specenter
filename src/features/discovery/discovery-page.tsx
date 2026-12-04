@@ -6,7 +6,11 @@ import {
   type PersistenceStatus,
 } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import { Button } from '@/components/ui/button'
-import { classifyIdea } from '@/features/discovery/content/discovery-fixtures'
+import {
+  buildAdaptiveQuestionFixtures,
+  classifyIdea,
+} from '@/features/discovery/content/discovery-fixtures'
+import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import {
   useCompleteDiscoveryMutation,
@@ -15,6 +19,8 @@ import {
 } from '@/features/projects/hooks/use-projects'
 import {
   buildConfirmedDiscoveryContext,
+  DEFAULT_DISCOVERY_QUESTIONS,
+  createEmptyAnswer,
   findFirstUnansweredQuestionIndex,
   isAnswerProvided,
   reconcileDiscoveryAnswers,
@@ -66,6 +72,7 @@ function buildFallbackDraftFromProject(project: ProjectRecord): DiscoveryDraft {
     inferredName: project.name || analysis.inferredName,
     analysisSummary: analysis.analysisSummary,
     currentQuestionIndex: 0,
+    currentSection: 'basics',
     viewMode: 'questions',
     questions: analysis.questions,
     answers: {},
@@ -74,10 +81,37 @@ function buildFallbackDraftFromProject(project: ProjectRecord): DiscoveryDraft {
 }
 
 function hasSavedProgress(draft: DiscoveryDraft): boolean {
-  if (draft.viewMode === 'review' || draft.currentQuestionIndex > 0) {
+  if (
+    draft.viewMode === 'review' ||
+    draft.currentQuestionIndex > 0 ||
+    draft.currentSection === 'details'
+  ) {
     return true
   }
-  return draft.questions.some((question) => isAnswerProvided(question, draft.answers[question.id]))
+  return [...DEFAULT_DISCOVERY_QUESTIONS, ...draft.questions].some((question) =>
+    isAnswerProvided(question, draft.answers[question.id]),
+  )
+}
+
+function initializeDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
+  const savedDraft = project.discoveryDraft
+    ? normalizeDiscoveryDraft(project.discoveryDraft)
+    : buildFallbackDraftFromProject(project)
+  const currentSection =
+    savedDraft.currentSection === 'details' && savedDraft.questions.length > 0
+      ? 'details'
+      : 'basics'
+  const activeQuestions =
+    currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : savedDraft.questions
+
+  return {
+    ...savedDraft,
+    currentSection,
+    currentQuestionIndex: Math.min(
+      Math.max(0, savedDraft.currentQuestionIndex),
+      Math.max(0, activeQuestions.length - 1),
+    ),
+  }
 }
 
 interface DiscoverySessionProps {
@@ -105,17 +139,7 @@ function DiscoveryWorkspaceSession({
   const saveDraftMutation = useSaveDiscoveryDraftMutation(ownerId, projectService)
   const completeDiscoveryMutation = useCompleteDiscoveryMutation(ownerId, projectService)
 
-  const [draft, setDraft] = useState<DiscoveryDraft>(() =>
-    project.discoveryDraft
-      ? {
-          ...project.discoveryDraft,
-          currentQuestionIndex: Math.min(
-            Math.max(0, project.discoveryDraft.currentQuestionIndex),
-            Math.max(0, project.discoveryDraft.questions.length - 1),
-          ),
-        }
-      : buildFallbackDraftFromProject(project),
-  )
+  const [draft, setDraft] = useState<DiscoveryDraft>(() => initializeDiscoveryDraft(project))
 
   const [projectName, setProjectName] = useState(project.name)
   const [subPhase, setSubPhase] = useState<DiscoverySubPhase>('active')
@@ -215,10 +239,100 @@ function DiscoveryWorkspaceSession({
 
   const handleNextQuestion = async () => {
     const current = draftRef.current
-    const total = current.questions.length
-
-
+    const activeQuestions =
+      current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
+    const total = activeQuestions.length
     const isLast = current.currentQuestionIndex >= total - 1
+
+    if (current.currentSection === 'basics' && isLast) {
+      abortControllerRef.current?.abort()
+      const controller = new AbortController()
+      abortControllerRef.current = controller
+      const token = ++requestTokenRef.current
+      setSubPhase('followup-loading')
+
+      const baselineAnswers = Object.fromEntries(
+        DEFAULT_DISCOVERY_QUESTIONS.map((question) => [
+          question.id,
+          current.answers[question.id] ?? createEmptyAnswer(question.id),
+        ]),
+      )
+
+      try {
+        const adaptiveQuestions = discoveryService.generateAdaptiveQuestions
+          ? await discoveryService.generateAdaptiveQuestions({
+              projectId: project.id,
+              ideaText: current.ideaText,
+              categoryKey: current.categoryKey,
+              projectName,
+              baselineAnswers,
+              signal: controller.signal,
+            })
+          : buildAdaptiveQuestionFixtures({ ideaText: current.ideaText, answers: baselineAnswers })
+
+        if (requestTokenRef.current !== token || controller.signal.aborted) {
+          return
+        }
+
+        const nextQuestions =
+          adaptiveQuestions.length > 0
+            ? adaptiveQuestions
+            : buildAdaptiveQuestionFixtures({
+                ideaText: current.ideaText,
+                answers: baselineAnswers,
+              })
+        const reconciliation = reconcileDiscoveryAnswers({
+          previousQuestions: current.questions,
+          previousAnswers: current.answers,
+          nextQuestions,
+        })
+        const nextDraft: DiscoveryDraft = {
+          ...current,
+          currentSection: 'details',
+          currentQuestionIndex: findFirstUnansweredQuestionIndex(
+            nextQuestions,
+            reconciliation.answers,
+          ),
+          viewMode: 'questions',
+          questions: nextQuestions,
+          answers: { ...current.answers, ...reconciliation.answers },
+          updatedAt: new Date().toISOString(),
+        }
+
+        const saved = await persistDraft(nextDraft)
+        if (!saved || requestTokenRef.current !== token || controller.signal.aborted) {
+          setSubPhase('active')
+          return
+        }
+
+        setDirection('forward')
+        setDraft(nextDraft)
+        setSubPhase('active')
+      } catch {
+        if (requestTokenRef.current !== token || controller.signal.aborted) {
+          return
+        }
+        // The current app uses deterministic fixtures; keep Discovery usable if
+        // a future adaptive provider is temporarily unavailable.
+        const nextQuestions = buildAdaptiveQuestionFixtures({
+          ideaText: current.ideaText,
+          answers: baselineAnswers,
+        })
+        const nextDraft: DiscoveryDraft = {
+          ...current,
+          currentSection: 'details',
+          currentQuestionIndex: 0,
+          viewMode: 'questions',
+          questions: nextQuestions,
+          updatedAt: new Date().toISOString(),
+        }
+        await persistDraft(nextDraft)
+        setDraft(nextDraft)
+        setSubPhase('active')
+      }
+      return
+    }
+
     const nextIndex = isLast ? current.currentQuestionIndex : current.currentQuestionIndex + 1
     const nextViewMode = isLast ? 'review' : 'questions'
 
@@ -229,7 +343,7 @@ function DiscoveryWorkspaceSession({
       updatedAt: new Date().toISOString(),
     }
 
-    if (!isLast && discoveryService.prepareFollowUp) {
+    if (current.currentSection === 'details' && !isLast && discoveryService.prepareFollowUp) {
       abortControllerRef.current?.abort()
       const controller = new AbortController()
       abortControllerRef.current = controller
@@ -266,9 +380,20 @@ function DiscoveryWorkspaceSession({
 
   const handleBackQuestion = () => {
     const current = draftRef.current
-
-
     if (current.currentQuestionIndex === 0) {
+      if (current.currentSection === 'details') {
+        const nextDraft: DiscoveryDraft = {
+          ...current,
+          currentSection: 'basics',
+          currentQuestionIndex: DEFAULT_DISCOVERY_QUESTIONS.length - 1,
+          viewMode: 'questions',
+          updatedAt: new Date().toISOString(),
+        }
+        setDirection('backward')
+        setDraft(nextDraft)
+        void persistDraft(nextDraft)
+        return
+      }
       setIdeaEditBuffer(current.ideaText)
       setSubPhase('edit-idea')
       return
@@ -278,6 +403,7 @@ function DiscoveryWorkspaceSession({
     const prevIndex = Math.max(0, current.currentQuestionIndex - 1)
     const nextDraft: DiscoveryDraft = {
       ...current,
+      currentSection: current.currentSection ?? 'basics',
       currentQuestionIndex: prevIndex,
       viewMode: 'questions',
       updatedAt: new Date().toISOString(),
@@ -288,7 +414,9 @@ function DiscoveryWorkspaceSession({
 
   const handleNotSureYet = async () => {
     const current = draftRef.current
-    const activeQuestion = current.questions[current.currentQuestionIndex]
+    const activeQuestions =
+      current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
+    const activeQuestion = activeQuestions[current.currentQuestionIndex]
     if (!activeQuestion) {
       return
     }
@@ -319,7 +447,9 @@ function DiscoveryWorkspaceSession({
 
   const handleNothingElse = async () => {
     const current = draftRef.current
-    const activeQuestion = current.questions[current.currentQuestionIndex]
+    const activeQuestions =
+      current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
+    const activeQuestion = activeQuestions[current.currentQuestionIndex]
     if (!activeQuestion) {
       return
     }
@@ -387,22 +517,48 @@ function DiscoveryWorkspaceSession({
         return
       }
 
+      const baselineAnswers = Object.fromEntries(
+        DEFAULT_DISCOVERY_QUESTIONS.map((question) => [
+          question.id,
+          committedSnapshot.answers[question.id] ?? createEmptyAnswer(question.id),
+        ]),
+      )
+      const adaptiveQuestions = discoveryService.generateAdaptiveQuestions
+        ? await discoveryService.generateAdaptiveQuestions({
+            projectId: project.id,
+            ideaText: trimmed,
+            categoryKey: analysis.categoryKey,
+            projectName: analysis.inferredName,
+            baselineAnswers,
+            signal: controller.signal,
+          })
+        : buildAdaptiveQuestionFixtures({ ideaText: trimmed, answers: baselineAnswers })
+
+      if (requestTokenRef.current !== token || controller.signal.aborted) {
+        return
+      }
+
+      const nextQuestions =
+        adaptiveQuestions.length > 0
+          ? adaptiveQuestions
+          : buildAdaptiveQuestionFixtures({ ideaText: trimmed, answers: baselineAnswers })
       const reconciliation = reconcileDiscoveryAnswers({
         previousQuestions: committedSnapshot.questions,
         previousAnswers: committedSnapshot.answers,
-        nextQuestions: analysis.questions,
+        nextQuestions,
       })
 
-      const nextIndex = findFirstUnansweredQuestionIndex(analysis.questions, reconciliation.answers)
+      const nextIndex = findFirstUnansweredQuestionIndex(nextQuestions, reconciliation.answers)
       const nextDraft: DiscoveryDraft = {
         ideaText: trimmed,
         categoryKey: analysis.categoryKey,
         inferredName: analysis.inferredName,
         analysisSummary: analysis.analysisSummary,
         currentQuestionIndex: nextIndex,
+        currentSection: 'details',
         viewMode: 'review',
-        questions: analysis.questions,
-        answers: reconciliation.answers,
+        questions: nextQuestions,
+        answers: { ...committedSnapshot.answers, ...reconciliation.answers },
         updatedAt: new Date().toISOString(),
       }
 
@@ -484,7 +640,9 @@ function DiscoveryWorkspaceSession({
     }
   }
 
-  const activeQuestion = draft.questions[draft.currentQuestionIndex] ?? draft.questions[0]!
+  const activeQuestions =
+    draft.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : draft.questions
+  const activeQuestion = activeQuestions[draft.currentQuestionIndex] ?? activeQuestions[0]!
 
   return (
     <PreWorkspaceLayout
@@ -608,8 +766,11 @@ function DiscoveryWorkspaceSession({
       {subPhase === 'active' && draft.viewMode === 'questions' ? (
         <QuestionRenderer
           question={activeQuestion}
+          sectionLabel={draft.currentSection === 'basics' ? 'Project basics' : 'Project details'}
           questionIndex={draft.currentQuestionIndex}
-          totalQuestions={draft.questions.length}
+          totalQuestions={activeQuestions.length}
+          isFinalSection={draft.currentSection === 'details'}
+          canEditIdea={draft.currentSection === 'basics' && draft.currentQuestionIndex === 0}
           answer={draft.answers[activeQuestion.id]}
           direction={direction}
           hasSaveError={saveState === 'error' && !isOffline}
@@ -654,7 +815,11 @@ function DiscoveryWorkspaceSession({
             setDirection('backward')
             setDraft((prev) => ({
               ...prev,
-              currentQuestionIndex: Math.max(0, prev.questions.length - 1),
+              currentSection: prev.questions.length > 0 ? 'details' : 'basics',
+              currentQuestionIndex:
+                prev.questions.length > 0
+                  ? Math.max(0, prev.questions.length - 1)
+                  : DEFAULT_DISCOVERY_QUESTIONS.length - 1,
               viewMode: 'questions',
             }))
           }}

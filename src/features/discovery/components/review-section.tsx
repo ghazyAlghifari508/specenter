@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
   createEmptyAnswer,
+  DEFAULT_DISCOVERY_QUESTIONS,
   formatDiscoveryAnswerForReview,
   isAnswerProvided,
   type DiscoveryAnswer,
@@ -39,49 +40,30 @@ function InlineAnswerEditor({
     customItems: [...initialAnswer.customItems],
   }))
 
-
   return (
     <div className="mt-3 space-y-3 border-t border-border/70 pt-3">
-      {question.type === 'free-text' ? (
-        <textarea
-          rows={4}
-          aria-label={question.prompt}
-          value={localAnswer.freeText}
-          onChange={(event) =>
-            setLocalAnswer((prev) => ({
-              ...prev,
-              freeText: event.target.value,
-              optionalDeclined: false,
-              uncertain: false,
-            }))
-          }
-          placeholder={question.placeholder ?? 'Add details...'}
-          className="w-full rounded-[8px] border border-border bg-background p-2.5 text-[14px] text-foreground placeholder:text-foreground-muted focus:border-accent focus:outline-none"
-        />
-      ) : (
-        <div className="space-y-3">
-          <AnswerOptionList question={question} answer={localAnswer} onChange={setLocalAnswer} />
-          {question.allowNotSureYet ? (
-            <button
-              type="button"
-              onClick={() =>
-                setLocalAnswer({
-                  ...createEmptyAnswer(question.id),
-                  uncertain: true,
-                })
-              }
-              className={cn(
-                'rounded-[8px] border px-3 py-1.5 text-[12px] font-medium',
-                localAnswer.uncertain
-                  ? 'border-accent bg-accent-subtle text-accent-foreground'
-                  : 'border-border text-foreground-secondary hover:text-foreground',
-              )}
-            >
-              Not sure yet
-            </button>
-          ) : null}
-        </div>
-      )}
+      <div className="space-y-3">
+        <AnswerOptionList question={question} answer={localAnswer} onChange={setLocalAnswer} />
+        {question.allowNotSureYet ? (
+          <button
+            type="button"
+            onClick={() =>
+              setLocalAnswer({
+                ...createEmptyAnswer(question.id),
+                uncertain: true,
+              })
+            }
+            className={cn(
+              'rounded-[8px] border px-3 py-1.5 text-[12px] font-medium',
+              localAnswer.uncertain
+                ? 'border-accent bg-accent-subtle text-accent-foreground'
+                : 'border-border text-foreground-secondary hover:text-foreground',
+            )}
+          >
+            Not sure yet
+          </button>
+        ) : null}
+      </div>
 
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
@@ -115,9 +97,15 @@ export function ReviewSection({
   const [validationError, setValidationError] = useState<string | null>(null)
 
   const changedSet = new Set(reconciledChangedIds)
-  const missingRequiredQuestions = draft.questions.filter(
-    (question) => question.required && !isAnswerProvided(question, draft.answers[question.id]),
-  )
+  const questionGroups = [
+    { id: 'basics', title: 'Project basics', questions: DEFAULT_DISCOVERY_QUESTIONS },
+    { id: 'details', title: 'Project details', questions: draft.questions },
+  ]
+  const missingRequiredQuestions = questionGroups
+    .flatMap((group) => group.questions)
+    .filter(
+      (question) => question.required && !isAnswerProvided(question, draft.answers[question.id]),
+    )
 
   const handleConfirmClick = () => {
     if (missingRequiredQuestions.length > 0) {
@@ -242,90 +230,106 @@ export function ReviewSection({
           ) : null}
         </article>
 
-        {/* Q&A review cards */}
-        {draft.questions.map((question) => {
-          const answer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
-          const isMissing = question.required && !isAnswerProvided(question, answer)
-          const isEditing = editingSectionId === question.id
-          const needsAttention = isMissing || changedSet.has(question.id)
+        {/* Q&A review cards, grouped by the two Discovery parts. */}
+        {questionGroups.map((group) =>
+          group.questions.length > 0 ? (
+            <section key={group.id} aria-labelledby={`review-${group.id}-heading`}>
+              <h2
+                id={`review-${group.id}-heading`}
+                className="mb-2 px-1 text-[13px] font-semibold text-foreground-secondary"
+              >
+                {group.title}
+              </h2>
+              <div className="space-y-3">
+                {group.questions.map((question) => {
+                  const answer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
+                  const isMissing = question.required && !isAnswerProvided(question, answer)
+                  const isEditing = editingSectionId === question.id
+                  const needsAttention = isMissing || changedSet.has(question.id)
 
-          return (
-            <article
-              key={question.id}
-              className={cn(
-                'rounded-[12px] border bg-surface p-4 dark:bg-[#1C1C1C]',
-                isMissing
-                  ? 'border-red-500/45'
-                  : needsAttention
-                    ? 'border-accent/50'
-                    : 'border-border',
-              )}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-foreground-muted">
-                      {question.sectionTitle}
-                    </h2>
-                    {isEditing ? (
-                      <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-[11px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
-                        Editing
-                      </span>
-                    ) : isMissing ? (
-                      <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-300">
-                        Needs answer
-                      </span>
-                    ) : changedSet.has(question.id) ? (
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                        Updated
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-[13px] text-foreground-secondary">{question.prompt}</p>
-                  {!isEditing ? (
-                    <p
+                  return (
+                    <article
+                      key={question.id}
                       className={cn(
-                        'mt-1.5 text-[14px] font-medium',
-                        isMissing ? 'text-red-600 dark:text-red-400' : 'text-foreground',
+                        'rounded-[12px] border bg-surface p-4 dark:bg-[#1C1C1C]',
+                        isMissing
+                          ? 'border-red-500/45'
+                          : needsAttention
+                            ? 'border-accent/50'
+                            : 'border-border',
                       )}
                     >
-                      {formatDiscoveryAnswerForReview(question, answer)}
-                    </p>
-                  ) : null}
-                </div>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-foreground-muted">
+                              {question.sectionTitle}
+                            </h2>
+                            {isEditing ? (
+                              <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-[11px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
+                                Editing
+                              </span>
+                            ) : isMissing ? (
+                              <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-300">
+                                Needs answer
+                              </span>
+                            ) : changedSet.has(question.id) ? (
+                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                Updated
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-[13px] text-foreground-secondary">
+                            {question.prompt}
+                          </p>
+                          {!isEditing ? (
+                            <p
+                              className={cn(
+                                'mt-1.5 text-[14px] font-medium',
+                                isMissing ? 'text-red-600 dark:text-red-400' : 'text-foreground',
+                              )}
+                            >
+                              {formatDiscoveryAnswerForReview(question, answer)}
+                            </p>
+                          ) : null}
+                        </div>
 
-                {!isEditing ? (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 gap-1 px-2 text-[12px]"
-                      aria-label={`Edit ${question.sectionTitle}`}
-                      onClick={() => setEditingSectionId(question.id)}
-                    >
-                      <Pencil className="size-3" aria-hidden="true" />
-                      <span>Edit</span>
-                    </Button>
-                  </div>
-                ) : null}
+                        {!isEditing ? (
+                          <div className="flex shrink-0 items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 gap-1 px-2 text-[12px]"
+                              aria-label={`Edit ${question.prompt}`}
+                              onClick={() => setEditingSectionId(question.id)}
+                            >
+                              <Pencil className="size-3" aria-hidden="true" />
+                              <span>Edit</span>
+                            </Button>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {isEditing ? (
+                        <InlineAnswerEditor
+                          question={question}
+                          initialAnswer={answer}
+                          onCancel={() => setEditingSectionId(null)}
+                          onSave={(nextAnswer) => {
+                            onSaveAnswer(question.id, nextAnswer)
+                            setEditingSectionId(null)
+                            setValidationError(null)
+                          }}
+                        />
+                      ) : null}
+                    </article>
+                  )
+                })}
               </div>
-
-              {isEditing ? (
-                <InlineAnswerEditor
-                  question={question}
-                  initialAnswer={answer}
-                  onCancel={() => setEditingSectionId(null)}
-                  onSave={(nextAnswer) => {
-                    onSaveAnswer(question.id, nextAnswer)
-                    setEditingSectionId(null)
-                    setValidationError(null)
-                  }}
-                />
-              ) : null}
-            </article>
-          )
-        })}
+            </section>
+          ) : null,
+        )}
       </div>
 
       <div className="mt-8 flex items-center justify-between gap-3 border-t border-border/70 pt-5">

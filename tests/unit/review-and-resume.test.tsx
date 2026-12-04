@@ -131,9 +131,70 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
         inferredName: 'Fintrack',
         analysisSummary: analysis.analysisSummary,
         currentQuestionIndex: 5,
+        currentSection: 'details',
         viewMode: 'review',
         questions: analysis.questions,
         answers: {
+          BL01: {
+            questionId: 'BL01',
+            selectedIds: [],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: 'Individuals and families need clear household spending records.',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          BL02: {
+            questionId: 'BL02',
+            selectedIds: ['spreadsheets-documents'],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          BL03: {
+            questionId: 'BL03',
+            selectedIds: ['save-time'],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          BL04: {
+            questionId: 'BL04',
+            selectedIds: [],
+            otherSelected: false,
+            otherText: '',
+            customItems: ['Track expenses', 'Set monthly budgets'],
+            freeText: '',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          BL05: {
+            questionId: 'BL05',
+            selectedIds: ['ease-of-use', 'privacy'],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          BL06: {
+            questionId: 'BL06',
+            selectedIds: [],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: 'Monthly PDF export',
+            uncertain: false,
+            optionalDeclined: false,
+          },
           DQ01: {
             questionId: 'DQ01',
             selectedIds: ['personal-expense-tracking'],
@@ -191,6 +252,26 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
             otherText: '',
             customItems: [],
             freeText: 'Monthly PDF export',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          'FIN-TRANSACTION-TYPES': {
+            questionId: 'FIN-TRANSACTION-TYPES',
+            selectedIds: ['income', 'expenses'],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+          'FIN-RECURRING-TRANSACTIONS': {
+            questionId: 'FIN-RECURRING-TRANSACTIONS',
+            selectedIds: ['no'],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
             uncertain: false,
             optionalDeclined: false,
           },
@@ -296,12 +377,14 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
     )
 
     expect(container.textContent).toContain('Review your project details')
-    expect(container.textContent).toContain('Personal expense tracking')
+    expect(container.textContent).toContain(
+      'Individuals and families need clear household spending records.',
+    )
     expect(container.textContent).toContain('Monthly PDF export')
 
-    // Inline edit Additional notes (DQ06)
+    // Inline edit the optional Project basics constraints (BL06)
     const editNotesBtn = container.querySelector(
-      'button[aria-label="Edit Additional notes"]',
+      'button[aria-label="Edit Are there any additional requirements or constraints?"]',
     ) as HTMLButtonElement
     await act(async () => {
       editNotesBtn.click()
@@ -316,8 +399,10 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
 
     // Updated note present, unrelated answers untouched
     expect(container.textContent).toContain('CSV and PDF export')
-    expect(container.textContent).toContain('Individuals, Families')
-    expect(container.textContent).toContain('Personal expense tracking')
+    expect(container.textContent).toContain(
+      'Individuals and families need clear household spending records.',
+    )
+    expect(container.textContent).toContain('Set monthly budgets')
 
     // Confirm discovery into the implemented tech stack stage
     await clickButton(container, 'Choose tech stack')
@@ -332,7 +417,7 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
       projectId: created.id,
     })
     expect(persisted?.planningStage).toBe('tech-stack')
-    expect(persisted?.confirmedDiscovery?.items).toHaveLength(6)
+    expect(persisted?.confirmedDiscovery?.items).toHaveLength(9)
   })
 
   it('confirms Project idea changes cleanly, reconciles compatible vs changed questions, and supports resuming saved drafts', async () => {

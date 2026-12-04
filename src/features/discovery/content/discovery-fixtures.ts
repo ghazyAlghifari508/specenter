@@ -1,4 +1,9 @@
-import type { DiscoveryCategoryKey, DiscoveryQuestion } from '@/schemas/discovery'
+import {
+  DEFAULT_DISCOVERY_QUESTIONS,
+  type DiscoveryAnswer,
+  type DiscoveryCategoryKey,
+  type DiscoveryQuestion,
+} from '@/schemas/discovery'
 
 export interface IdeaSuggestionPill {
   id: DiscoveryCategoryKey
@@ -32,120 +37,6 @@ export const IDEA_SUGGESTIONS: readonly IdeaSuggestionPill[] = [
       'I want to build a collaborative project management workspace where teams can organize tasks, assign milestones, track sprint status, and share weekly updates.',
   },
 ]
-
-/**
- * Deterministic baseline discovery questions. These apply to any software project
- * type and never require AI generation, so they do not consume AI credits. They
- * are defined separately from project-specific contextual fixtures. Domain
- * fixtures may add contextual questions on top, but must not repeat these.
- */
-export const BASELINE_QUESTIONS: DiscoveryQuestion[] = [
-  {
-    id: 'BL01',
-    code: 'BL01',
-    sectionTitle: 'Target users & problem',
-    prompt: 'Who are you building this for, and what problem do they face?',
-    helperText: 'Free-form response.',
-    type: 'free-text',
-    presentation: 'rows',
-    required: true,
-    allowOther: false,
-    allowAddFeature: false,
-    allowNotSureYet: false,
-    allowNothingElse: false,
-    placeholder: 'Describe the intended users and their current problem...',
-    options: [],
-  },
-  {
-    id: 'BL02',
-    code: 'BL02',
-    sectionTitle: 'Current workflow',
-    prompt: 'How do your users solve this problem today?',
-    helperText: 'Free-form response.',
-    type: 'free-text',
-    presentation: 'rows',
-    required: true,
-    allowOther: false,
-    allowAddFeature: false,
-    allowNotSureYet: false,
-    allowNothingElse: false,
-    placeholder: 'Existing tools, manual processes, or workarounds...',
-    options: [],
-  },
-  {
-    id: 'BL03',
-    code: 'BL03',
-    sectionTitle: 'Desired outcome',
-    prompt: 'What should users be able to accomplish with your app?',
-    helperText: 'Free-form response.',
-    type: 'free-text',
-    presentation: 'rows',
-    required: true,
-    allowOther: false,
-    allowAddFeature: false,
-    allowNotSureYet: false,
-    allowNothingElse: false,
-    placeholder: 'Describe the main outcome users should achieve...',
-    options: [],
-  },
-  {
-    id: 'BL04',
-    code: 'BL04',
-    sectionTitle: 'Essential capabilities',
-    prompt: 'Which capabilities are essential for the first release?',
-    helperText: 'Free-form response.',
-    type: 'free-text',
-    presentation: 'rows',
-    required: true,
-    allowOther: false,
-    allowAddFeature: false,
-    allowNotSureYet: false,
-    allowNothingElse: false,
-    placeholder: 'List the features your first version must include...',
-    options: [],
-  },
-  {
-    id: 'BL05',
-    code: 'BL05',
-    sectionTitle: 'Project priorities',
-    prompt: 'What matters most when building the first version?',
-    helperText: 'Select all that apply.',
-    type: 'multiple-choice',
-    presentation: 'chips',
-    required: true,
-    allowOther: true,
-    allowAddFeature: false,
-    allowNotSureYet: false,
-    allowNothingElse: false,
-    options: [
-      { id: 'ease-of-use', label: 'Ease of use' },
-      { id: 'performance', label: 'Performance' },
-      { id: 'privacy', label: 'Privacy' },
-      { id: 'low-cost', label: 'Low cost' },
-      { id: 'mobile-experience', label: 'Mobile experience' },
-    ],
-  },
-  {
-    id: 'BL06',
-    code: 'BL06',
-    sectionTitle: 'Additional constraints',
-    prompt: 'Are there any constraints or requirements we should know about?',
-    helperText: 'Optional.',
-    type: 'free-text',
-    presentation: 'rows',
-    required: false,
-    allowOther: false,
-    allowAddFeature: false,
-    allowNotSureYet: false,
-    allowNothingElse: true,
-    placeholder: 'Budget, deadlines, integrations, or other requirements...',
-    options: [],
-  },
-]
-
-function cloneBaselineQuestions(): DiscoveryQuestion[] {
-  return BASELINE_QUESTIONS.map((q) => ({ ...q, options: q.options.map((o) => ({ ...o })) }))
-}
 
 export const FINTRACK_QUESTIONS: DiscoveryQuestion[] = [
   {
@@ -541,7 +432,7 @@ function buildGenericQuestions(appName: string, domain: DiscoveryCategoryKey): D
     ]
   }
 
-  return cloneBaselineQuestions()
+  return []
 }
 
 function inferProjectNameFromText(ideaText: string, categoryKey: DiscoveryCategoryKey): string {
@@ -553,6 +444,9 @@ function inferProjectNameFromText(ideaText: string, categoryKey: DiscoveryCatego
   }
   if (categoryKey === 'ecommerce') {
     return 'Cartflow'
+  }
+  if (categoryKey === 'appointments') {
+    return 'Bookwise'
   }
   if (categoryKey === 'project-management') {
     return 'Taskboard'
@@ -598,7 +492,7 @@ function inferProjectNameFromText(ideaText: string, categoryKey: DiscoveryCatego
   return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
 }
 
-export function classifyIdea(ideaText: string): {
+function classifyIdeaBase(ideaText: string): {
   categoryKey: DiscoveryCategoryKey
   inferredName: string
   analysisSummary: string
@@ -646,6 +540,20 @@ export function classifyIdea(ideaText: string): {
     }
   }
 
+  const isAppointment =
+    /\b(appointment|appointments|booking|bookings|reservation|reservations|salon|clinic scheduling)\b/.test(
+      lower,
+    )
+  if (isAppointment) {
+    const name = inferProjectNameFromText(ideaText, 'appointments')
+    return {
+      categoryKey: 'appointments',
+      inferredName: name,
+      analysisSummary: `Focused discovery around appointment availability, booking rules, and cancellations for ${name}.`,
+      questions: [],
+    }
+  }
+
   const isPm =
     /\b(project management|task|tasks|milestone|milestones|sprint|kanban|issue|issues|roadmap)\b/.test(
       lower,
@@ -666,5 +574,328 @@ export function classifyIdea(ideaText: string): {
     inferredName: name,
     analysisSummary: `Focused discovery tailored to scope core users, workflows, and priorities for ${name}.`,
     questions: buildGenericQuestions(name, 'generic'),
+  }
+}
+
+function makeAdaptiveQuestion(options: {
+  id: string
+  sectionTitle: string
+  prompt: string
+  helperText?: string
+  type: DiscoveryQuestion['type']
+  presentation?: DiscoveryQuestion['presentation']
+  required?: boolean
+  allowOther?: boolean
+  placeholder?: string
+  options?: Array<{ id: string; label: string }>
+}): DiscoveryQuestion {
+  return {
+    id: options.id,
+    code: options.id,
+    sectionTitle: options.sectionTitle,
+    prompt: options.prompt,
+    helperText: options.helperText ?? '',
+    type: options.type,
+    presentation: options.presentation ?? 'rows',
+    required: options.required ?? true,
+    allowOther: options.allowOther ?? false,
+    allowAddFeature: false,
+    allowNotSureYet: true,
+    allowNothingElse: !options.required,
+    placeholder: options.placeholder,
+    options: options.options ?? [],
+  }
+}
+
+function getAdaptiveFixtureCandidates(
+  categoryKey: DiscoveryCategoryKey,
+  appName: string,
+): DiscoveryQuestion[] {
+  if (categoryKey === 'finance-fintrack') {
+    const recordManagement = FINTRACK_QUESTIONS.find((question) => question.id === 'DQ04')
+    return [
+      ...(recordManagement
+        ? [{ ...recordManagement, options: [...recordManagement.options] }]
+        : []),
+      makeAdaptiveQuestion({
+        id: 'FIN-TRANSACTION-TYPES',
+        sectionTitle: 'Transaction tracking',
+        prompt: 'Which transaction types should be supported?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'income', label: 'Income' },
+          { id: 'expenses', label: 'Expenses' },
+          { id: 'transfers', label: 'Transfers between accounts' },
+          { id: 'refunds', label: 'Refunds and reimbursements' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-RECURRING-TRANSACTIONS',
+        sectionTitle: 'Recurring activity',
+        prompt: 'Should recurring transactions be supported?',
+        type: 'single-choice',
+        options: [
+          { id: 'yes-all', label: 'Yes, for all transaction types' },
+          { id: 'yes-selected', label: 'Yes, for selected transaction types' },
+          { id: 'no', label: 'No recurring transactions' },
+        ],
+      }),
+    ]
+  }
+
+  if (categoryKey === 'ecommerce') {
+    return [
+      makeAdaptiveQuestion({
+        id: 'SHOP-SELLERS',
+        sectionTitle: 'Seller model',
+        prompt: 'Who will sell products on the platform?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'single-business', label: 'One business' },
+          { id: 'approved-sellers', label: 'Approved independent sellers' },
+          { id: 'open-marketplace', label: 'Any seller can sign up' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-FULFILLMENT',
+        sectionTitle: 'Order fulfillment',
+        prompt: 'Which fulfillment methods should be supported?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'shipping', label: 'Shipping to the customer' },
+          { id: 'local-pickup', label: 'Local pickup' },
+          { id: 'digital-delivery', label: 'Digital delivery' },
+          { id: 'seller-managed', label: 'Fulfillment managed by each seller' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-INVENTORY',
+        sectionTitle: 'Inventory',
+        prompt: 'How should product inventory be managed?',
+        type: 'single-choice',
+        options: [
+          { id: 'manual-stock', label: 'Sellers update stock manually' },
+          { id: 'automatic-stock', label: 'Orders update stock automatically' },
+          { id: 'external-inventory', label: 'Sync stock from another system' },
+        ],
+      }),
+    ]
+  }
+
+  if (categoryKey === 'appointments') {
+    return [
+      makeAdaptiveQuestion({
+        id: 'BOOKING-STAFF',
+        sectionTitle: 'Staff selection',
+        prompt: 'Should customers choose a specific staff member?',
+        type: 'single-choice',
+        options: [
+          { id: 'customer-chooses', label: 'Yes, customers choose while booking' },
+          { id: 'auto-assign', label: 'No, assign an available staff member' },
+          { id: 'either', label: 'Support both options' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-SCHEDULING-RULES',
+        sectionTitle: 'Scheduling rules',
+        prompt: 'Which scheduling rules should be supported?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'service-duration', label: 'Different service durations' },
+          { id: 'buffer-time', label: 'Buffer time between appointments' },
+          { id: 'staff-availability', label: 'Staff availability and working hours' },
+          { id: 'time-zones', label: 'Customer time zones' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-CANCELLATIONS',
+        sectionTitle: 'Cancellations',
+        prompt: 'How should appointment cancellations be handled?',
+        type: 'single-choice',
+        options: [
+          { id: 'self-service', label: 'Customers can cancel or reschedule themselves' },
+          { id: 'staff-approval', label: 'Staff approve cancellation requests' },
+          { id: 'policy-window', label: 'Allow changes only within a set time window' },
+        ],
+      }),
+    ]
+  }
+
+  const legacyQuestions = buildGenericQuestions(appName, categoryKey)
+  const workspaceQuestion = legacyQuestions.find((question) => question.id === 'DQ04')
+  if (categoryKey === 'learning') {
+    return [
+      ...(workspaceQuestion ? [workspaceQuestion] : []),
+      makeAdaptiveQuestion({
+        id: 'LEARN-ASSESSMENTS',
+        sectionTitle: 'Assessments',
+        prompt: 'How should learners demonstrate what they have learned?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'quizzes', label: 'Quizzes and knowledge checks' },
+          { id: 'assignments', label: 'Submitted assignments' },
+          { id: 'projects', label: 'Practical projects' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-PROGRESS',
+        sectionTitle: 'Learner progress',
+        prompt: 'Who should be able to review learner progress?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'learners', label: 'Learners themselves' },
+          { id: 'instructors', label: 'Course instructors' },
+          { id: 'organization-admins', label: 'Organization administrators' },
+        ],
+      }),
+    ]
+  }
+
+  if (categoryKey === 'project-management') {
+    return [
+      ...(workspaceQuestion ? [workspaceQuestion] : []),
+      makeAdaptiveQuestion({
+        id: 'TEAM-TASK-ASSIGNMENT',
+        sectionTitle: 'Task ownership',
+        prompt: 'How should tasks be assigned to team members?',
+        type: 'single-choice',
+        options: [
+          { id: 'one-owner', label: 'One owner per task' },
+          { id: 'multiple-owners', label: 'Multiple owners per task' },
+          { id: 'unassigned-pool', label: 'Tasks can stay in an unassigned team pool' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-WORKFLOW',
+        sectionTitle: 'Team workflow',
+        prompt: 'Which workflow stages should teams use?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'backlog', label: 'Backlog' },
+          { id: 'in-progress', label: 'In progress' },
+          { id: 'review', label: 'Review' },
+          { id: 'blocked', label: 'Blocked' },
+        ],
+      }),
+    ]
+  }
+
+  return [
+    makeAdaptiveQuestion({
+      id: 'GENERIC-WORKFLOW',
+      sectionTitle: 'Core workflow',
+      prompt: `What is the main workflow users should complete in ${appName}?`,
+      type: 'long-text',
+      placeholder: `Describe the main workflow in ${appName}...`,
+    }),
+    makeAdaptiveQuestion({
+      id: 'GENERIC-ACCESS',
+      sectionTitle: 'Access and roles',
+      prompt: `Do different users need different access in ${appName}?`,
+      type: 'single-choice',
+      options: [
+        { id: 'same-access', label: 'All users have the same access' },
+        { id: 'role-based', label: 'Access depends on user role' },
+        { id: 'not-sure', label: 'We have not decided yet' },
+      ],
+    }),
+  ]
+}
+
+const ANSWERED_TOPIC_PATTERNS: Record<string, RegExp> = {
+  'FIN-TRANSACTION-TYPES': /\b(transaction types?|income and expenses|transfers|refunds)\b/i,
+  'FIN-RECURRING-TRANSACTIONS': /\b(recurring|repeat(?:ing)? transactions?)\b/i,
+  'SHOP-SELLERS': /\b(sellers?|vendors?|merchants?)\b/i,
+  'SHOP-FULFILLMENT': /\b(shipping|fulfillment|delivery|local pickup)\b/i,
+  'SHOP-INVENTORY': /\b(inventory|stock levels?)\b/i,
+  'BOOKING-STAFF': /\b(staff member|specific employee|service provider)\b/i,
+  'BOOKING-SCHEDULING-RULES': /\b(scheduling rules?|availability windows?|buffer time)\b/i,
+  'BOOKING-CANCELLATIONS': /\b(cancellations?|reschedul(?:e|ing))\b/i,
+  'LEARN-ASSESSMENTS': /\b(quizzes?|assessments?|assignments?|graded work)\b/i,
+  'LEARN-PROGRESS':
+    /\b(learner|course|lesson) progress\b|\bprogress tracking\b|\bcompletion tracking\b/i,
+  'TEAM-TASK-ASSIGNMENT':
+    /\bassign(?:ed|ing)? tasks?\b|\btask owners?\b|\btask ownership\b|\bmultiple assignees\b/i,
+  'TEAM-WORKFLOW': /\b(backlog|kanban|workflow stages?|sprint stages?)\b/i,
+  'GENERIC-WORKFLOW': /\b(main|core) workflow\b|\bworkflow steps?\b|\bstep-by-step workflow\b/i,
+  'GENERIC-ACCESS': /\b(access roles?|role-based access|user roles?|different permissions?)\b/i,
+}
+
+function isTopicAlreadyCovered(question: DiscoveryQuestion, projectContext: string): boolean {
+  const explicitPattern = ANSWERED_TOPIC_PATTERNS[question.id]
+  if (explicitPattern?.test(projectContext)) {
+    return true
+  }
+
+  if (question.id === 'DQ04') {
+    return /\b(?:shared|private)\s+(?:financial\s+)?(?:records?|accounts?)\b|\b(?:records?|accounts?)\s+(?:are\s+)?(?:shared|private)\b|\bpersonal and shared records\b|\bshared family records\b|\brecord sharing\b|\baccess roles\b|\bcohort workspace\b|\binventory management\b|\border management\b/i.test(
+      projectContext,
+    )
+  }
+
+  return false
+}
+
+function getFixedAnswerContext(answers: Record<string, DiscoveryAnswer>): string {
+  return DEFAULT_DISCOVERY_QUESTIONS.flatMap((question) => {
+    const answer = answers[question.id]
+    if (!answer) {
+      return []
+    }
+    const selectedLabels = question.options
+      .filter((option) => answer.selectedIds.includes(option.id))
+      .map((option) => option.label)
+    return [answer.freeText, answer.otherText, ...answer.customItems, ...selectedLabels]
+  })
+    .join(' ')
+    .toLowerCase()
+}
+
+/**
+ * Deterministic, project-specific fixtures standing in for adaptive AI during
+ * this frontend-only phase. The input contract includes the idea and all fixed
+ * answers so a future AI service can replace this selector without changing
+ * the Discovery flow.
+ */
+export function buildAdaptiveQuestionFixtures(options: {
+  ideaText: string
+  answers: Record<string, DiscoveryAnswer>
+}): DiscoveryQuestion[] {
+  const analysis = classifyIdeaBase(options.ideaText)
+  const candidateQuestions = getAdaptiveFixtureCandidates(
+    analysis.categoryKey,
+    analysis.inferredName,
+  )
+  const projectContext = `${options.ideaText} ${getFixedAnswerContext(options.answers)}`
+
+  const uncoveredQuestions = candidateQuestions.filter(
+    (question) => !isTopicAlreadyCovered(question, projectContext),
+  )
+  const fallbackQuestion = makeAdaptiveQuestion({
+    id: 'ADAPTIVE-ADDITIONAL-CONTEXT',
+    sectionTitle: 'Additional project details',
+    prompt: `What other important detail should we consider for ${analysis.inferredName}?`,
+    type: 'long-text',
+    required: false,
+    placeholder: 'Share a project-specific detail that was not covered above...',
+  })
+  const questions = uncoveredQuestions.length > 0 ? uncoveredQuestions : [fallbackQuestion]
+
+  return questions.map((question) => ({
+    ...question,
+    options: question.options.map((option) => ({ ...option })),
+  }))
+}
+
+export function classifyIdea(ideaText: string): {
+  categoryKey: DiscoveryCategoryKey
+  inferredName: string
+  analysisSummary: string
+  questions: DiscoveryQuestion[]
+} {
+  const analysis = classifyIdeaBase(ideaText)
+  return {
+    ...analysis,
+    questions: buildAdaptiveQuestionFixtures({ ideaText, answers: {} }),
   }
 }

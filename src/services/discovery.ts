@@ -1,4 +1,4 @@
-import type { DiscoveryCategoryKey, DiscoveryQuestion } from '@/schemas/discovery'
+import type { DiscoveryAnswer, DiscoveryCategoryKey, DiscoveryQuestion } from '@/schemas/discovery'
 
 export type AnalysisOutcome = 'success' | 'failed' | 'network-interrupted' | 'insufficient-usage'
 
@@ -23,6 +23,16 @@ export interface PrepareFollowUpRequest {
   delayMs?: number
 }
 
+export interface GenerateAdaptiveQuestionsRequest {
+  projectId: string
+  ideaText: string
+  categoryKey: DiscoveryCategoryKey
+  projectName: string
+  baselineAnswers: Record<string, DiscoveryAnswer>
+  signal?: AbortSignal
+  delayMs?: number
+}
+
 export class DiscoveryAnalysisError extends Error {
   readonly code: Exclude<AnalysisOutcome, 'success'> | 'cancelled'
 
@@ -35,5 +45,8 @@ export class DiscoveryAnalysisError extends Error {
 
 export interface DiscoveryService {
   analyzeIdea: (request: AnalyzeIdeaRequest) => Promise<AnalyzeIdeaResult>
+  generateAdaptiveQuestions?: (
+    request: GenerateAdaptiveQuestionsRequest,
+  ) => Promise<DiscoveryQuestion[]>
   prepareFollowUp?: (request: PrepareFollowUpRequest) => Promise<void>
 }
