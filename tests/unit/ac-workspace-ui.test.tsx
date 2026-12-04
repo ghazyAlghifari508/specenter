@@ -78,23 +78,12 @@ async function clickButton(container: HTMLElement, text: string) {
   await flushUi(4)
 }
 
-async function setField(container: HTMLElement, label: string, value: string) {
-  const field = container.querySelector(`[aria-label="${label}"]`) as
-    | HTMLInputElement
-    | HTMLTextAreaElement
-    | null
-  if (!field) {
-    throw new Error(`Expected field "${label}"`)
-  }
-  const prototype =
-    field instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
-  await act(async () => {
-    setter?.call(field, value)
-    field.dispatchEvent(new Event('input', { bubbles: true }))
-  })
+function findButton(container: HTMLElement, text: string): HTMLButtonElement | null {
+  return (
+    Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes(text),
+    ) ?? null
+  )
 }
 
 describe('F15 AC workspace UI', () => {
@@ -205,29 +194,15 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).toContain('PRD sec_4_2')
   })
 
-  it('edits a new criterion, applies an AI proposal, and opens coverage review', async () => {
+  it('keeps criteria read-only while applying an AI proposal and opening coverage review', async () => {
     await renderWorkspace()
 
-    await clickButton(container, 'Add criterion')
-    expect(container.querySelector('[data-testid="criterion-editor"]')).not.toBeNull()
-    await setField(container, 'Criterion title', 'Reject an invalid amount')
-    await setField(container, 'Given', 'The user is signed in.')
-    await setField(container, 'When', 'A negative amount is submitted.')
-    await setField(container, 'Then', 'The expense is rejected.')
-    await clickButton(container, 'Save criterion')
-    await flushUi()
+    expect(findButton(container, 'Add criterion')).toBeNull()
+    expect(container.querySelector('[data-testid="criterion-editor"]')).toBeNull()
+    expect(container.querySelector('[aria-label="Actions for AC-001"]')).toBeNull()
+    expect(findButton(container, 'Edit with AI')).not.toBeNull()
 
-    expect(container.textContent).toContain('Reject an invalid amount')
-    expect(container.textContent).toContain('AC-002')
-
-    const assistantButton = container.querySelector('[aria-label="AI Assistant"]')
-    if (!assistantButton) {
-      throw new Error('Expected the AI Assistant rail control')
-    }
-    await act(async () => {
-      assistantButton.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await flushUi()
-    })
+    await clickButton(container, 'Edit with AI')
     await clickButton(container, 'Add validation scenarios')
     await flushUi()
     await clickButton(container, 'Review changes')
@@ -235,7 +210,7 @@ describe('F15 AC workspace UI', () => {
     await clickButton(container, 'Apply changes')
     await flushUi()
 
-    expect(container.textContent).toContain('Reject an invalid transaction amount')
+    expect(container.textContent).toContain('Record a valid expense')
     expect(container.textContent).not.toContain('Review proposed changes')
 
     await clickButton(container, 'Review coverage')

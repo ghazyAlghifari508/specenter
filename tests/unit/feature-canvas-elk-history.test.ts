@@ -165,7 +165,7 @@ describe('F13 ELK Layout & Undo/Redo Store', () => {
     store.getState().setViewport({ x: 50, y: 20, zoom: 1.25 })
     expect(store.getState().history.past).toHaveLength(0)
 
-    // Add node creates 1 undo frame
+    // Applying a generated node creates a history frame.
     const added = commandAddNode(store.getState().canvasState!, {
       kind: 'feature',
       parentId: 'mod_a',
@@ -175,14 +175,17 @@ describe('F13 ELK Layout & Undo/Redo Store', () => {
     expect(store.getState().history.past).toHaveLength(1)
     expect(store.getState().canvasState!.nodes.some((n) => n.title === 'Pipeline view')).toBe(true)
 
-    // Drag stop creates 1 undo frame
-    const dragged = store.getState().commitDragPositions({
-      mod_a: { x: 420, y: 180 },
-    })
-    expect(dragged).toBe(true)
+    // Automatic layout creates a history frame without manual positioning.
+    const layoutOperationId = store.getState().beginAutoLayout()
+    const layoutApplied = store
+      .getState()
+      .applyAutoLayoutResult(layoutOperationId, store.getState().canvasState!.hierarchyRevision, {
+        mod_a: { x: 420, y: 180 },
+      })
+    expect(layoutApplied).toBe(true)
     expect(store.getState().history.past).toHaveLength(2)
 
-    // Undo restores drag, then restores add
+    // History can restore generated changes and system layout.
     expect(store.getState().undo()).toBe(true)
     expect(store.getState().canvasState!.positions.mod_a).not.toEqual({ x: 420, y: 180 })
     expect(store.getState().undo()).toBe(true)

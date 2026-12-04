@@ -1,12 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import {
-  AlertTriangle,
-  ListTree,
-  Redo2,
-  RefreshCw,
-  Undo2,
-  WifiOff,
-} from 'lucide-react'
+import { AlertTriangle, ListTree, RefreshCw, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
@@ -32,16 +25,12 @@ export interface CanvasShellProps {
   nodes: readonly FeatureHierarchyNode[]
   saveStatus: CanvasSaveStatus
   saveErrorMessage?: string | null
-  canUndo: boolean
-  canRedo: boolean
   searchQuery: string
   mobileView: 'canvas' | 'outline'
   banner?: CanvasShellRecoveryBanner | null
   inspectorAside?: ReactNode
   onSearchQueryChange: (query: string) => void
   onSelectSearchResult: (nodeId: string) => void
-  onUndo: () => void
-  onRedo: () => void
   onToggleMobileView: (view: 'canvas' | 'outline') => void
   onSaveAndExit: () => void
   onGeneratePrd: () => void
@@ -71,16 +60,12 @@ export function CanvasShell({
   nodes,
   saveStatus,
   saveErrorMessage,
-  canUndo,
-  canRedo,
   searchQuery,
   mobileView,
   banner,
   inspectorAside,
   onSearchQueryChange,
   onSelectSearchResult,
-  onUndo,
-  onRedo,
   onToggleMobileView,
   onSaveAndExit,
   onGeneratePrd,
@@ -194,29 +179,6 @@ export function CanvasShell({
             onQueryChange={onSearchQueryChange}
             onSelectResult={onSelectSearchResult}
           />
-
-          <button
-            type="button"
-            aria-label="Undo"
-            title="Undo (Ctrl/Cmd+Z)"
-            disabled={!canUndo}
-            onClick={onUndo}
-            className="inline-flex size-7 items-center justify-center rounded-[7px] border border-transparent text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <Undo2 className="size-3.5" aria-hidden="true" />
-          </button>
-
-          <button
-            type="button"
-            aria-label="Redo"
-            title="Redo (Ctrl/Cmd+Shift+Z)"
-            disabled={!canRedo}
-            onClick={onRedo}
-            className="inline-flex size-7 items-center justify-center rounded-[7px] border border-transparent text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <Redo2 className="size-3.5" aria-hidden="true" />
-          </button>
-
 
           {/* Mobile Outline Switch + Save & Exit compact trigger */}
           <button

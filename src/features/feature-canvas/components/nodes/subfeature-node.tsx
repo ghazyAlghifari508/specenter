@@ -1,5 +1,4 @@
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { SlidersHorizontal } from 'lucide-react'
 import { memo } from 'react'
 import { cn } from '@/lib/cn'
 import type { FeaturePriority } from '../../domain/hierarchy-schema'
@@ -10,7 +9,6 @@ export interface SubfeatureNodeData extends Record<string, unknown> {
   priority: FeaturePriority | null
   isSelected: boolean
   isSearchMatch: boolean
-  onOpenActions: (nodeId: string, anchor: { x: number; y: number }) => void
 }
 
 export type SubfeatureFlowNode = Node<SubfeatureNodeData, 'subfeature'>
@@ -23,9 +21,9 @@ export const SubfeatureCanvasNode = memo(function SubfeatureCanvasNode({
       data-testid={`canvas-node-${data.nodeId}`}
       data-node-kind="subfeature"
       className={cn(
-'group relative flex h-[34px] w-[158px] items-center justify-between gap-1 rounded-[7px] border border-canvas-node-border bg-canvas-node px-2 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
-data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
-data.isSearchMatch ? 'border-accent/80' : '',
+        'group relative flex h-[34px] w-[158px] items-center justify-between gap-1 rounded-[7px] border border-canvas-node-border bg-canvas-node px-2 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
+        data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
+        data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <Handle
@@ -38,20 +36,6 @@ data.isSearchMatch ? 'border-accent/80' : '',
       <p className="min-w-0 flex-1 truncate text-[11px] font-medium leading-[14px] text-foreground">
         {data.title}
       </p>
-
-      <button
-        type="button"
-        aria-label={`Actions for ${data.title}`}
-        className="nodrag nopan nowheel inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-foreground-muted opacity-80 transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent group-hover:opacity-100"
-        onClick={(e) => {
-          e.stopPropagation()
-          const rect = e.currentTarget.getBoundingClientRect()
-          data.onOpenActions(data.nodeId, { x: rect.left, y: rect.bottom + 4 })
-        }}
-      >
-        <SlidersHorizontal className="size-3" aria-hidden="true" />
-      </button>
-
     </div>
   )
 })

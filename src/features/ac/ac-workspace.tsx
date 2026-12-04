@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronDown, ChevronRight, FileWarning, ListTree, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileWarning, ListTree } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
@@ -18,23 +18,17 @@ import {
   useSaveTaskGenerationResultMutation,
 } from '@/features/projects/hooks/use-projects'
 import {
-  allocateAcIdentity,
   buildHierarchyIndex,
   computeAcRevision,
   computeCoverage,
   createAcWorkspaceFromGeneration,
-  createBlankCriterion,
   createConversation,
-  duplicateCriterion,
   filterCriteria,
   groupCriteriaByModule,
   normalizeAcWorkspace,
-  removeCriterion,
-  resolveCriterionModule,
   resolveFeatureId,
   restoreAcVersion,
   serializeAcToMarkdown,
-  upsertCriterion,
   validateAcWorkspace,
 } from './domain/criteria'
 import {
@@ -76,16 +70,12 @@ import {
 } from './components/ac-recovery-state'
 import {
   CoverageReviewDialog,
-  DeleteCriterionDialog,
   ExportAcDialog,
-  LinkRequirementDialog,
-  MoveCriterionDialog,
   RestoreVersionDialog,
   SourceRequirementDialog,
   TaskGenerationReviewDialog,
 } from './components/ac-dialogs'
 import { CriterionCard, type AcSourceState } from './components/criterion-card'
-import { CriterionEditor } from './components/criterion-editor'
 import { CriteriaFilters } from './components/criteria-filters'
 import { ProposalDiffReview } from './components/proposal-diff-review'
 import { RequirementsOutline, type OutlineModule } from './components/requirements-outline'
@@ -104,8 +94,6 @@ export interface AcWorkspacePageProps {
   onExportComplete?: (filename: string, markdown: string) => void
 }
 
-const CHECKPOINT_INTERVAL_MS = 60_000
-
 interface AcWorkspaceSessionProps {
   project: ProjectRecord
   targetCriterionId?: string
@@ -118,11 +106,6 @@ interface AcWorkspaceSessionProps {
   taskGenerationDelayMs?: number
   planTier?: string
   onExportComplete?: (filename: string, markdown: string) => void
-}
-
-interface DraftCriterion {
-  featureId: string | null
-  moduleTitle: string
 }
 
 interface TaskGenerationState {
@@ -251,9 +234,6 @@ function AcWorkspaceSession({
   const [filters, setFilters] = useState<AcFilterState>(() =>
     targetCriterionId ? { query: targetCriterionId } : {},
   )
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [draft, setDraft] = useState<DraftCriterion | null>(null)
-  const draftCommittingRef = useRef(false)
   const [collapsedModules, setCollapsedModules] = useState<ReadonlySet<string>>(new Set())
   const [collapsedFeatures, setCollapsedFeatures] = useState<ReadonlySet<string>>(new Set())
   const [collapsedCriteria, setCollapsedCriteria] = useState<ReadonlySet<string>>(new Set())
@@ -268,12 +248,8 @@ function AcWorkspaceSession({
 
   const [sourceRequirementId, setSourceRequirementId] = useState<string | null>(null)
   const [coverageOpen, setCoverageOpen] = useState(false)
-  const [moveCriterionId, setMoveCriterionId] = useState<string | null>(null)
-  const [deleteCriterionId, setDeleteCriterionId] = useState<string | null>(null)
-  const [linkCriterionId, setLinkCriterionId] = useState<string | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [undoCriterion, setUndoCriterion] = useState<AcceptanceCriterion | null>(null)
   const [reviewNoticeOpen, setReviewNoticeOpen] = useState(false)
   const [reviewedCriterionIds, setReviewedCriterionIds] = useState<ReadonlySet<string>>(new Set())
   const [historyVersionId, setHistoryVersionId] = useState<string | null>(null)
@@ -338,46 +314,12 @@ function AcWorkspaceSession({
       return undefined
     }
     const timer = window.setTimeout(() => {
-      const state = workspaceRef.current
-      const lastCheckpoint = state.lastManualCheckpointAt
-        ? new Date(state.lastManualCheckpointAt).getTime()
-        : 0
-      let finalState = state
-      if (state.criteria.length > 0 && Date.now() - lastCheckpoint >= CHECKPOINT_INTERVAL_MS) {
-        const nowIso = new Date().toISOString()
-        finalState = {
-          ...state,
-          lastManualCheckpointAt: nowIso,
-          versions: [
-            ...state.versions,
-            {
-              id: `acver_${project.id}_${nowIso}`,
-              projectId: project.id,
-              revision: state.revision,
-              criteria: state.criteria.map((criterion) => ({
-                ...criterion,
-                additionalConditions: criterion.additionalConditions.map((condition) => ({
-                  ...condition,
-                })),
-              })),
-              source: 'manual',
-              title: 'Manual criterion revisions',
-              createdAt: nowIso,
-              sourcePrdRevision: state.source?.sourcePrdRevision ?? null,
-              sourceFeatureRevision: state.source?.sourceFeatureRevision ?? null,
-              nextDisplayNumber: state.nextDisplayNumber,
-            },
-          ],
-        }
-        workspaceRef.current = finalState
-        setWorkspaceState(finalState)
-      }
-      void persistNow(finalState)
+      void persistNow(workspaceRef.current)
     }, 600)
     return () => window.clearTimeout(timer)
-  }, [saveState, persistNow, project.id, workspaceState.revision])
+  }, [saveState, persistNow, workspaceState.revision])
 
-  const applyManualUpdate = useCallback(
+  const applyWorkspaceUpdate = useCallback(
     (updater: (prev: AcWorkspaceState) => AcWorkspaceState) => {
       const changed = updateState(updater)
       updateState((state) => invalidateStaleProposals(state))
@@ -488,15 +430,6 @@ function AcWorkspaceSession({
     applyFailureProposalId && activeConversation
       ? activeConversation.proposals.find((proposal) => proposal.id === applyFailureProposalId)
       : undefined
-  const moveCriterion = workspaceState.criteria.find(
-    (criterion) => criterion.id === moveCriterionId,
-  )
-  const deleteCriterion = workspaceState.criteria.find(
-    (criterion) => criterion.id === deleteCriterionId,
-  )
-  const linkCriterion = workspaceState.criteria.find(
-    (criterion) => criterion.id === linkCriterionId,
-  )
   const historicalVersion = workspaceState.versions.find(
     (version) => version.id === historyVersionId,
   )
@@ -537,102 +470,6 @@ function AcWorkspaceSession({
       return 'valid'
     }
     return 'valid'
-  }
-
-  function handleSaveCriterion(criterion: AcceptanceCriterion) {
-    applyManualUpdate((state) => upsertCriterion(state, criterion))
-    setEditingId(null)
-    setNotice(`${criterion.displayId || criterion.id} saved.`)
-  }
-
-  function handleSaveDraft(criterion: AcceptanceCriterion) {
-    if (draftCommittingRef.current) {
-      return
-    }
-    draftCommittingRef.current = true
-    applyManualUpdate((state) => {
-      const identity = allocateAcIdentity(state)
-      const nowIso = new Date().toISOString()
-      const committed: AcceptanceCriterion = {
-        ...criterion,
-        id: identity.id,
-        displayId: identity.displayId,
-        projectId: project.id,
-        order: state.criteria.length,
-        sourcePrdRevision: sourcePrdRevision || null,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      }
-      const criteria = [...state.criteria, committed]
-      return { ...identity.state, criteria, revision: computeAcRevision(criteria) }
-    })
-    setDraft(null)
-    setFilters({})
-    setNotice('Criterion added.')
-    draftCommittingRef.current = false
-  }
-
-  function handleAddCriterion(featureId: string | null = null) {
-    const resolved = featureId ? resolveFeatureId(featureId, hierarchyIndex) : null
-    const module = resolved
-      ? resolveCriterionModule(
-          { moduleTitle: '', featureId: resolved } as AcceptanceCriterion,
-          hierarchyIndex,
-        )
-      : null
-    const moduleTitle = module?.title ?? allGroups[0]?.title ?? 'General'
-    setEditingId(null)
-    setDraft({ featureId: resolved, moduleTitle })
-    setFilters({})
-  }
-
-  function handleDuplicate(criterionId: string) {
-    applyManualUpdate((state) => duplicateCriterion(state, criterionId))
-    setNotice('Criterion duplicated.')
-  }
-
-  function handleDelete() {
-    if (!deleteCriterion) {
-      return
-    }
-    const target = deleteCriterion
-    applyManualUpdate((state) => removeCriterion(state, target.id))
-    setUndoCriterion(target)
-    setNotice(`${target.displayId || target.id} deleted.`)
-    setDeleteCriterionId(null)
-  }
-
-  function handleUndoDelete() {
-    if (!undoCriterion) {
-      return
-    }
-    applyManualUpdate((state) => upsertCriterion(state, undoCriterion))
-    setUndoCriterion(null)
-    setNotice(null)
-  }
-
-  function handleMove(featureId: string | null) {
-    if (!moveCriterion) {
-      return
-    }
-    applyManualUpdate((state) => upsertCriterion(state, { ...moveCriterion, featureId }))
-    setMoveCriterionId(null)
-    setNotice('Criterion moved.')
-  }
-
-  function handleLink(requirementId: string) {
-    if (!linkCriterion) {
-      return
-    }
-    applyManualUpdate((state) =>
-      upsertCriterion(state, {
-        ...linkCriterion,
-        sourceRequirementIds: [...new Set([...linkCriterion.sourceRequirementIds, requirementId])],
-        sourcePrdRevision: sourcePrdRevision || linkCriterion.sourcePrdRevision,
-      }),
-    )
-    setLinkCriterionId(null)
-    setNotice('Requirement linked.')
   }
 
   function handleEditWithAi(criterion: AcceptanceCriterion) {
@@ -849,7 +686,7 @@ function AcWorkspaceSession({
     if (!version) {
       return
     }
-    applyManualUpdate((state) => {
+    applyWorkspaceUpdate((state) => {
       const restored = restoreAcVersion(state, version)
       return invalidateStaleProposals(normalizeAcWorkspace(restored, state.projectId))
     })
@@ -1072,16 +909,6 @@ function AcWorkspaceSession({
       />
     ) : null
 
-  const draftCriterion = draft
-    ? createBlankCriterion(
-        project.id,
-        draft.moduleTitle,
-        { id: 'draft', displayId: '' },
-        workspaceState.criteria.length,
-        sourcePrdRevision || null,
-      )
-    : null
-
   function renderCriterion(criterion: AcceptanceCriterion, options: { readOnly?: boolean } = {}) {
     const firstRequirementId = criterion.sourceRequirementIds[0] ?? null
     const requirementLabel = firstRequirementId
@@ -1099,65 +926,15 @@ function AcWorkspaceSession({
         }
         requirementLabel={requirementLabel}
         sourceState={sourceStateFor(criterion)}
-        isEditing={editingId === criterion.id && !readOnly}
         collapsed={isCollapsed && !readOnly}
         readOnly={readOnly}
         onToggleCollapse={() =>
           setCollapsedCriteria((current) => toggleInSet(current, criterion.id))
         }
-        onEdit={() => setEditingId(criterion.id)}
         onEditWithAi={() => handleEditWithAi(criterion)}
-        onDuplicate={() => handleDuplicate(criterion.id)}
-        onMoveToFeature={() => setMoveCriterionId(criterion.id)}
-        onLinkRequirement={() => setLinkCriterionId(criterion.id)}
         onCopyMarkdown={() => void handleCopyMarkdown(criterion)}
-        onDelete={() => setDeleteCriterionId(criterion.id)}
         onOpenRequirement={() => firstRequirementId && setSourceRequirementId(firstRequirementId)}
-      >
-        {editingId === criterion.id && !readOnly ? (
-          <CriterionEditor
-            key={`editor-${criterion.id}`}
-            criterion={criterion}
-            featureOptions={featureNodes
-              .filter((node) => node.kind === 'feature')
-              .map((node) => ({ id: node.id, title: node.title }))}
-            requirementOptions={requirementOptions}
-            onSave={handleSaveCriterion}
-            onCancel={() => setEditingId(null)}
-          />
-        ) : undefined}
-      </CriterionCard>
-    )
-  }
-
-  function renderDraft(featureKey: string) {
-    if (!draft || !draftCriterion) {
-      return null
-    }
-    const draftResolved = draft.featureId ? resolveFeatureId(draft.featureId, hierarchyIndex) : null
-    if ((draftResolved ?? 'source') !== featureKey) {
-      return null
-    }
-    return (
-      <div className="rounded-[10px] border border-accent bg-accent-soft/10 p-3">
-        <p className="mb-2 text-[12px] font-medium text-foreground">
-          New criterion - {draft.moduleTitle}
-        </p>
-        <CriterionEditor
-          key={`draft-${draft.featureId ?? 'source'}-${draft.moduleTitle}`}
-          criterion={{ ...draftCriterion, featureId: draft.featureId }}
-          featureOptions={featureNodes
-            .filter((node) => node.kind === 'feature')
-            .map((node) => ({ id: node.id, title: node.title }))}
-          requirementOptions={requirementOptions}
-          onSave={handleSaveDraft}
-          onCancel={() => {
-            draftCommittingRef.current = false
-            setDraft(null)
-          }}
-          isNew
-        />
-      </div>
+      />
     )
   }
 
@@ -1228,7 +1005,6 @@ function AcWorkspaceSession({
           <AcPartialGenerationState
             generated={workspaceState.partialGeneration.generatedModuleTitles}
             missing={workspaceState.partialGeneration.missingModuleTitles}
-            onAddManually={() => handleAddCriterion()}
             onRetryMissing={() => void handleGenerateFromPrd()}
           />
         ) : null}
@@ -1334,10 +1110,6 @@ function AcWorkspaceSession({
                 <ListTree className="size-3.5" aria-hidden="true" />
                 Review coverage
               </Button>
-              <Button size="sm" onClick={() => handleAddCriterion()}>
-                <Plus className="size-3.5" aria-hidden="true" />
-                Add criterion
-              </Button>
             </div>
           ) : null}
         </header>
@@ -1369,12 +1141,9 @@ function AcWorkspaceSession({
               onDiscard={handleDiscardProposal}
               onClose={() => setReviewProposalId(null)}
             />
-          ) : workspaceState.criteria.length === 0 && !historicalVersion && !draft ? (
+          ) : workspaceState.criteria.length === 0 && !historicalVersion ? (
             <>
-              <AcEmptyArtifactState
-                onGenerate={() => void handleGenerateFromPrd()}
-                onAddManually={() => handleAddCriterion()}
-              />
+              <AcEmptyArtifactState onGenerate={() => void handleGenerateFromPrd()} />
               {generationFailureMessage ? (
                 <p className="mt-3 text-center text-[12px] text-danger-text" role="alert">
                   {generationFailureMessage}
@@ -1383,39 +1152,23 @@ function AcWorkspaceSession({
             </>
           ) : groups.length === 0 && !historicalVersion ? (
             <div className="mx-auto max-w-[740px]">
-              {draft
-                ? renderDraft(
-                    draft.featureId
-                      ? (resolveFeatureId(draft.featureId, hierarchyIndex) ?? 'source')
-                      : 'source',
-                  )
-                : null}
-              {!draft ? (
-                <div className="rounded-[10px] border border-dashed border-border p-8 text-center">
-                  <p className="text-[13px] font-medium text-foreground">No matching criteria</p>
-                  <p className="mt-1 text-[12px] text-foreground-secondary">
-                    Try another search or clear your filters.
-                  </p>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="mt-3"
-                    onClick={() => setFilters({})}
-                  >
-                    Clear filters
-                  </Button>
-                </div>
-              ) : null}
+              <div className="rounded-[10px] border border-dashed border-border p-8 text-center">
+                <p className="text-[13px] font-medium text-foreground">No matching criteria</p>
+                <p className="mt-1 text-[12px] text-foreground-secondary">
+                  Try another search or clear your filters.
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => setFilters({})}
+                >
+                  Clear filters
+                </Button>
+              </div>
             </div>
           ) : (
             <>
-              {!historicalVersion && draft
-                ? renderDraft(
-                    draft.featureId
-                      ? (resolveFeatureId(draft.featureId, hierarchyIndex) ?? 'source')
-                      : 'source',
-                  )
-                : null}
               <div className="mx-auto max-w-[740px] space-y-5">
                 {shownGroups.map((group) => {
                   const moduleCollapsed = collapsedModules.has(group.id)
@@ -1505,23 +1258,7 @@ function AcWorkspaceSession({
         {notice ? (
           <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-[9px] border border-border bg-surface-elevated px-3 py-2 text-[12px] text-foreground shadow-[var(--shadow-composer)]">
             <span>{notice}</span>
-            {undoCriterion ? (
-              <button
-                type="button"
-                onClick={handleUndoDelete}
-                className="font-medium text-accent hover:underline"
-              >
-                Undo
-              </button>
-            ) : null}
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              onClick={() => {
-                setNotice(null)
-                setUndoCriterion(null)
-              }}
-            >
+            <button type="button" aria-label="Dismiss notification" onClick={() => setNotice(null)}>
               Close
             </button>
           </div>
@@ -1549,39 +1286,11 @@ function AcWorkspaceSession({
         open={coverageOpen}
         coverage={coverage}
         onOpenChange={setCoverageOpen}
-        onAddManually={(featureId) => {
-          setCoverageOpen(false)
-          handleAddCriterion(featureId)
-        }}
         onGenerateMissing={() => {
           setCoverageOpen(false)
           setActivePanel('ai')
           void sendInstruction('Generate missing criteria for uncovered features.')
         }}
-      />
-      <MoveCriterionDialog
-        key={moveCriterionId ?? 'move-none'}
-        open={Boolean(moveCriterionId)}
-        criterion={moveCriterion ?? null}
-        features={featureNodes
-          .filter((node) => node.kind === 'feature')
-          .map((node) => ({ id: node.id, title: node.title }))}
-        onOpenChange={(open) => !open && setMoveCriterionId(null)}
-        onMove={handleMove}
-      />
-      <DeleteCriterionDialog
-        open={Boolean(deleteCriterionId)}
-        criterion={deleteCriterion ?? null}
-        onOpenChange={(open) => !open && setDeleteCriterionId(null)}
-        onDelete={handleDelete}
-      />
-      <LinkRequirementDialog
-        key={linkCriterionId ?? 'link-none'}
-        open={Boolean(linkCriterionId)}
-        criterion={linkCriterion ?? null}
-        requirements={requirementOptions}
-        onOpenChange={(open) => !open && setLinkCriterionId(null)}
-        onLink={handleLink}
       />
       <ExportAcDialog
         open={exportOpen}
@@ -1651,7 +1360,6 @@ function AcArtifactUnavailableShell({
   planTier?: string
 }) {
   const navigate = useNavigate()
-  const saveMutation = useSaveAcWorkspaceMutation(project.ownerId, projectService)
   const generateAcMutation = useCompletePrdAndGenerateAcMutation(project.ownerId, projectService)
   const [isGenerating, setIsGenerating] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -1730,17 +1438,7 @@ function AcArtifactUnavailableShell({
         {isGenerating ? (
           <AcLoadingSkeleton />
         ) : (
-          <AcEmptyArtifactState
-            onGenerate={() => void handleGenerate()}
-            onAddManually={() => {
-              void saveMutation
-                .mutateAsync({
-                  projectId: project.id,
-                  acWorkspaceState: createEmptyWorkspace(project.id),
-                })
-                .catch(() => setErrorMessage('Could not create an empty artifact. Try again.'))
-            }}
-          />
+          <AcEmptyArtifactState onGenerate={() => void handleGenerate()} />
         )}
         {errorMessage ? (
           <p className="pb-6 text-center text-[12px] text-danger-text" role="alert">

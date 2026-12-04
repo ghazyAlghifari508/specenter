@@ -88,9 +88,7 @@ export interface PrdWorkspacePageProps {
   targetSectionId?: string
 }
 
-const MANUAL_CHECKPOINT_INTERVAL_MS = 60_000
-
-function createManualSnapshotIfNeeded(
+function ensureCurrentRevisionArchived(
   state: ProjectPrdWorkspaceState,
   nowIso: string,
 ): ProjectPrdWorkspaceState {
@@ -116,7 +114,6 @@ function createManualSnapshotIfNeeded(
   return {
     ...state,
     versions: [...state.versions, snapshot],
-    lastManualCheckpointAt: nowIso,
   }
 }
 
@@ -243,20 +240,7 @@ function PrdWorkspaceSession({
 
   // Persist workspace state with strict revision + sequence protection against out-of-order writes
   const persistStateNow = useCallback(
-    async (
-      stateToPersist: ProjectPrdWorkspaceState,
-      options?: { createManualCheckpoint?: boolean },
-    ): Promise<boolean> => {
-      const nowIso = new Date().toISOString()
-      const finalState = options?.createManualCheckpoint
-        ? createManualSnapshotIfNeeded(stateToPersist, nowIso)
-        : stateToPersist
-
-      if (finalState !== stateToPersist) {
-        workspaceRef.current = finalState
-        setWorkspaceState(finalState)
-      }
-
+    async (finalState: ProjectPrdWorkspaceState): Promise<boolean> => {
       if (!isOnline) {
         return false
       }
@@ -288,18 +272,13 @@ function PrdWorkspaceSession({
     [isOnline, project.id, saveMutation],
   )
 
-  // Debounced autosave + coalesced manual Version History checkpointing
+  // Debounced autosave for AI conversation and proposal state.
   useEffect(() => {
     if (saveState !== 'dirty') {
       return undefined
     }
     const timer = window.setTimeout(() => {
-      const current = workspaceRef.current
-      const lastCheckpointMs = current.lastManualCheckpointAt
-        ? new Date(current.lastManualCheckpointAt).getTime()
-        : 0
-      const shouldCheckpoint = Date.now() - lastCheckpointMs >= MANUAL_CHECKPOINT_INTERVAL_MS
-      void persistStateNow(current, { createManualCheckpoint: shouldCheckpoint })
+      void persistStateNow(workspaceRef.current)
     }, 600)
     return () => window.clearTimeout(timer)
   }, [persistStateNow, saveState, workspaceState.document.documentRevision])
@@ -320,47 +299,6 @@ function PrdWorkspaceSession({
   const upstreamDrift = useMemo(
     () => detectUpstreamContextDrift(project, workspaceState.document),
     [project, workspaceState.document],
-  )
-
-  // Handle manual live editor edits
-  const handleDocumentChange = useCallback(
-    (rawContent: PrdJsonNode) => {
-      const normalized = normalizeBlockIdentities(rawContent)
-      const nextRevision = computeContentRevision(normalized)
-      if (nextRevision === workspaceRef.current.document.documentRevision) {
-        return
-      }
-
-      const nextMeaningful = computeMeaningfulRequirementRevision(normalized)
-      const nowIso = new Date().toISOString()
-
-      updateWorkspaceState((prev) => ({
-        ...prev,
-        document: {
-          ...prev.document,
-          content: normalized,
-          documentRevision: nextRevision,
-          meaningfulRevision: nextMeaningful,
-          sectionMappings: reconcileSectionMappings(
-            normalized,
-            prev.document.sectionMappings,
-            project.initialPrdHandoff?.featureTraceability,
-          ),
-          updatedAt: nowIso,
-        },
-        // Unsaved manual edits immediately mark conflicting ready proposals outdated!
-        conversations: prev.conversations.map((conv) => ({
-          ...conv,
-          proposals: conv.proposals.map((prop) =>
-            prop.status === 'ready' && prop.baseRevision !== nextRevision
-              ? { ...prop, status: 'outdated' }
-              : prop,
-          ),
-        })),
-      }))
-      setSaveState('dirty')
-    },
-    [project.initialPrdHandoff?.featureTraceability, updateWorkspaceState],
   )
 
   // AI Assistant execution
@@ -569,7 +507,7 @@ function PrdWorkspaceSession({
       const nowIso = new Date().toISOString()
 
       // Preserve pre-apply state cleanly in Version History before applying AI proposal
-      const withCheckpoint = createManualSnapshotIfNeeded(currentState, nowIso)
+      const withCheckpoint = ensureCurrentRevisionArchived(currentState, nowIso)
       const nextContent = normalizeBlockIdentities(proposal.proposedContent)
       const nextRevision = computeContentRevision(nextContent)
       const nextMeaningful = computeMeaningfulRequirementRevision(nextContent)
@@ -697,7 +635,7 @@ function PrdWorkspaceSession({
     const nowIso = new Date().toISOString()
 
     // Preserve pre-restore current working document in Version History if not yet archived
-    const preserved = createManualSnapshotIfNeeded(workspaceRef.current, nowIso)
+    const preserved = ensureCurrentRevisionArchived(workspaceRef.current, nowIso)
     const restoredContent = normalizeBlockIdentities(targetVersion.content)
     const nextRevision = computeContentRevision(restoredContent)
     const nextMeaningful = computeMeaningfulRequirementRevision(restoredContent)
@@ -768,11 +706,7 @@ function PrdWorkspaceSession({
 
   // Acceptance Criteria Generation Transition (Sections 67-71)
   const executeGenerateAc = useCallback(async () => {
-    const current = createManualSnapshotIfNeeded(workspaceRef.current, new Date().toISOString())
-    if (current !== workspaceRef.current) {
-      workspaceRef.current = current
-      setWorkspaceState(current)
-    }
+    const current = workspaceRef.current
 
     if (saveState === 'dirty') {
       await persistStateNow(current)
@@ -873,7 +807,7 @@ function PrdWorkspaceSession({
   const handleGuardedNavigation = useCallback(
     (destinationAction: () => void) => {
       if (saveState === 'dirty' || saveState === 'error') {
-        void persistStateNow(workspaceRef.current, { createManualCheckpoint: true }).then((ok) => {
+        void persistStateNow(workspaceRef.current).then((ok) => {
           if (ok) {
             destinationAction()
           } else {
@@ -1210,13 +1144,11 @@ function PrdWorkspaceSession({
             documentId={workspaceState.document.id}
             documentRevision={workspaceState.document.documentRevision}
             initialContent={workspaceState.document.content}
-            readOnly={false}
             tocOpen={tocOpen}
             scrollToSectionRequest={scrollToSectionReq}
             onEditorReady={(ed) => {
               editorRef.current = ed
             }}
-            onDocumentChange={handleDocumentChange}
             onActiveSectionChange={setActiveSectionId}
             onOpenOutline={() => setTocOpen(true)}
             onEditWithAi={(ctx) => {

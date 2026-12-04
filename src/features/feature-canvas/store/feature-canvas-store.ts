@@ -17,19 +17,12 @@ export type CanvasToolMode = 'select' | 'pan'
 export type CanvasSaveStatus = 'saved' | 'saving' | 'dirty' | 'error'
 export type CanvasLayoutStatus = 'idle' | 'running' | 'error'
 
-export interface DropTargetFeedback {
-  nodeId: string
-  valid: boolean
-  reason?: string
-}
-
 interface FeatureCanvasStoreState {
   projectId: string | null
   canvasState: ProjectFeatureCanvasState | null
   history: CanvasHistoryState
   selectedNodeIds: string[]
   inspectorOpen: boolean
-  inspectorDirty: boolean
   toolMode: CanvasToolMode
   saveStatus: CanvasSaveStatus
   saveErrorMessage: string | null
@@ -37,14 +30,12 @@ interface FeatureCanvasStoreState {
   searchQuery: string
   layoutStatus: CanvasLayoutStatus
   layoutOperationId: number
-  dropTargetHighlight: DropTargetFeedback | null
 
   initializeProjectCanvas: (projectId: string, state: ProjectFeatureCanvasState) => void
   applyCanvasState: (
     nextState: ProjectFeatureCanvasState,
     options?: { recordHistory?: boolean; markDirty?: boolean },
   ) => void
-  commitDragPositions: (updatedPositions: Record<string, NodePosition>) => boolean
   beginAutoLayout: () => number
   applyAutoLayoutResult: (
     operationId: number,
@@ -59,11 +50,9 @@ interface FeatureCanvasStoreState {
   setSelection: (nodeIds: string[], options?: { openInspector?: boolean }) => void
   clearSelection: () => void
   setInspectorOpen: (open: boolean) => void
-  setInspectorDirty: (dirty: boolean) => void
   setToolMode: (mode: CanvasToolMode) => void
   setViewport: (viewport: ViewportState) => void
   setSearchQuery: (query: string) => void
-  setDropTargetHighlight: (highlight: DropTargetFeedback | null) => void
   markSaving: () => void
   markSaved: (savedAt?: string) => void
   markSaveError: (message: string) => void
@@ -84,7 +73,6 @@ const INITIAL_STORE_STATE = {
   history: createInitialHistory(null),
   selectedNodeIds: [] as string[],
   inspectorOpen: false,
-  inspectorDirty: false,
   toolMode: 'select' as CanvasToolMode,
   saveStatus: 'saved' as CanvasSaveStatus,
   saveErrorMessage: null,
@@ -92,7 +80,6 @@ const INITIAL_STORE_STATE = {
   searchQuery: '',
   layoutStatus: 'idle' as CanvasLayoutStatus,
   layoutOperationId: 0,
-  dropTargetHighlight: null,
 }
 
 export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) => ({
@@ -130,34 +117,6 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
       saveStatus: markDirty ? 'dirty' : current.saveStatus,
       saveErrorMessage: markDirty ? null : current.saveErrorMessage,
     })
-  },
-
-  commitDragPositions(updatedPositions) {
-    const current = get().canvasState
-    if (!current) {
-      return false
-    }
-
-    let moved = false
-    for (const [id, nextPos] of Object.entries(updatedPositions)) {
-      const prevPos = current.positions[id]
-      if (
-        !prevPos ||
-        Math.abs(prevPos.x - nextPos.x) > 0.5 ||
-        Math.abs(prevPos.y - nextPos.y) > 0.5
-      ) {
-        moved = true
-        break
-      }
-    }
-
-    if (!moved) {
-      return false
-    }
-
-    const nextState = commandCommitPositions(current, updatedPositions)
-    get().applyCanvasState(nextState, { recordHistory: true, markDirty: true })
-    return true
   },
 
   beginAutoLayout() {
@@ -225,7 +184,6 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
       history,
       selectedNodeIds: nextSelected,
       inspectorOpen: nextSelected.length > 0 ? current.inspectorOpen : false,
-      inspectorDirty: false,
       saveStatus: 'dirty',
       saveErrorMessage: null,
     })
@@ -260,7 +218,6 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
       history,
       selectedNodeIds: nextSelected,
       inspectorOpen: nextSelected.length > 0 ? current.inspectorOpen : false,
-      inspectorDirty: false,
       saveStatus: 'dirty',
       saveErrorMessage: null,
     })
@@ -327,16 +284,11 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
     set({
       selectedNodeIds: [],
       inspectorOpen: false,
-      inspectorDirty: false,
     })
   },
 
   setInspectorOpen(open) {
     set({ inspectorOpen: open })
-  },
-
-  setInspectorDirty(dirty) {
-    set({ inspectorDirty: dirty })
   },
 
   setToolMode(mode) {
@@ -358,10 +310,6 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
 
   setSearchQuery(query) {
     set({ searchQuery: query })
-  },
-
-  setDropTargetHighlight(highlight) {
-    set({ dropTargetHighlight: highlight })
   },
 
   markSaving() {

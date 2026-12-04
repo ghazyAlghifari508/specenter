@@ -1,17 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle, ListChecks, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   getExportAvailability,
   getImplementationReadiness,
@@ -27,19 +19,12 @@ const TaskCanvas = lazy(() =>
   import('./components/task-canvas').then((module) => ({ default: module.TaskCanvas })),
 )
 import { DependencyWarningDialog } from './components/dependency-warning-dialog'
-import { TaskEditorDialog } from './components/task-editor-dialog'
 import { TaskInspector, type RequirementReference } from './components/task-inspector'
 import { TaskKanbanView } from './components/task-kanban-view'
 import { TaskListView } from './components/task-list-view'
-import { TaskSplitDialog } from './components/task-split-dialog'
-import { PrerequisiteDialog } from './components/prerequisite-dialog'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
-import {
-  deleteTask,
-  markRequirementsChanged,
-  syncTaskSourceRevisions,
-} from './domain/task-commands'
+import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
 import { collectDependencyIssues } from './domain/dependency-validation'
 import { useTaskWorkspaceStore } from './store/task-workspace-store'
 
@@ -79,11 +64,6 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   const cliNotice = workspace?.cli.incomingNotice ?? null
 
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
-  const [editorOpen, setEditorOpen] = useState(false)
-  const [editorTaskId, setEditorTaskId] = useState<string | null>(null)
-  const [prerequisiteTaskId, setPrerequisiteTaskId] = useState<string | null>(null)
-  const [splitTaskId, setSplitTaskId] = useState<string | null>(null)
-  const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null)
   const initializedRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -198,32 +178,6 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
     refetchProject,
   ])
 
-  const openEditor = useCallback((taskId: string | null) => {
-    setEditorTaskId(taskId)
-    setEditorOpen(true)
-  }, [])
-
-  function startManualPlan() {
-    initialize(
-      projectId,
-      initializeTaskWorkspace(projectId, {
-        operationId: `manual_${projectId}_${Date.now()}`,
-        projectId,
-        sourcePrdRevision: '',
-        sourceAcRevision: '',
-        sourceFeatureRevision: '',
-        sourceStackRevision: '',
-        generatedAt: new Date().toISOString(),
-        tasks: [],
-      }),
-    )
-    openEditor(null)
-  }
-
-  function openSplit(taskId: string) {
-    setSplitTaskId(taskId)
-  }
-
   function openEditWithAI(taskId: string) {
     selectTask(taskId)
     setAssistantOpen(true)
@@ -276,11 +230,6 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   const readiness = getImplementationReadiness(project, workspace?.tasks ?? [])
   const exportAvailability = getExportAvailability(project)
   const hasTasks = Boolean(project?.taskWorkspaceState ?? project?.taskGenerationResult)
-  const deleteTarget = workspace?.tasks.find((task) => task.id === deleteTaskId) ?? null
-  const deleteDependents =
-    workspace && deleteTaskId
-      ? workspace.tasks.filter((task) => task.prerequisiteTaskIds.includes(deleteTaskId))
-      : []
   const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
 
   return (
@@ -366,9 +315,6 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
             <Button size="sm" onClick={() => navigateToArtifact('ac')}>
               Go to acceptance criteria
             </Button>
-            <Button variant="secondary" size="sm" onClick={startManualPlan}>
-              Add task manually
-            </Button>
           </div>
         </div>
       ) : !workspace ? (
@@ -378,10 +324,7 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <TaskWorkspaceToolbar
-              onAddTask={() => openEditor(null)}
-              onSimulateCli={(scenario) => void retryCli(scenario)}
-            />
+            <TaskWorkspaceToolbar onSimulateCli={(scenario) => void retryCli(scenario)} />
             {graphIssues.length > 0 ? (
               <div className="border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-[11px] text-warning-text">
                 <p className="font-medium">Dependency repair required</p>
@@ -443,42 +386,20 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
                   </div>
                 }
               >
-                <TaskCanvas
-                  onEditTask={openEditor}
-                  onEditWithAI={openEditWithAI}
-                  onPrerequisites={setPrerequisiteTaskId}
-                  onSplitTask={openSplit}
-                  onDeleteTask={setDeleteTaskId}
-                  onAddTask={() => openEditor(null)}
-                />
+                <TaskCanvas onEditWithAI={openEditWithAI} />
               </Suspense>
             ) : null}
             {workspace.activeView === 'list' ? (
-              <TaskListView
-                onEditTask={openEditor}
-                onPrerequisites={setPrerequisiteTaskId}
-                onSplitTask={openSplit}
-                onDeleteTask={setDeleteTaskId}
-              />
+              <TaskListView onEditWithAI={openEditWithAI} />
             ) : null}
             {workspace.activeView === 'kanban' ? (
-              <TaskKanbanView
-                onEditTask={openEditor}
-                onEditWithAI={openEditWithAI}
-                onPrerequisites={setPrerequisiteTaskId}
-                onSplitTask={openSplit}
-                onDeleteTask={setDeleteTaskId}
-              />
+              <TaskKanbanView onEditWithAI={openEditWithAI} />
             ) : null}
           </div>
 
           {workspace.selectedTaskId ? (
             <TaskInspector
-              onEdit={openEditor}
               onEditWithAI={openEditWithAI}
-              onPrerequisites={setPrerequisiteTaskId}
-              onSplit={openSplit}
-              onDelete={setDeleteTaskId}
               onNavigateRequirement={navigateRequirement}
               onClose={() => selectTask(null)}
             />
@@ -487,75 +408,11 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
         </div>
       )}
 
-      {editorOpen ? (
-        <TaskEditorDialog
-          key={editorTaskId ?? 'new'}
-          open
-          taskId={editorTaskId}
-          onOpenChange={setEditorOpen}
-        />
-      ) : null}
-      {prerequisiteTaskId ? (
-        <PrerequisiteDialog
-          key={prerequisiteTaskId}
-          open
-          taskId={prerequisiteTaskId}
-          onOpenChange={(isOpen) => !isOpen && setPrerequisiteTaskId(null)}
-        />
-      ) : null}
-      {splitTaskId ? (
-        <TaskSplitDialog
-          key={splitTaskId}
-          open
-          taskId={splitTaskId}
-          onOpenChange={(isOpen) => !isOpen && setSplitTaskId(null)}
-        />
-      ) : null}
       <ProposalReviewDialog
         proposalId={proposalReviewId}
         onOpenChange={(open) => !open && reviewProposal(null)}
       />
       <DependencyWarningDialog />
-      <Dialog open={Boolean(deleteTaskId)} onOpenChange={(open) => !open && setDeleteTaskId(null)}>
-        <DialogContent className="w-[420px]">
-          <DialogHeader>
-            <DialogTitle>Delete {deleteTarget?.displayId ?? 'task'}?</DialogTitle>
-            <DialogDescription>
-              This removes {deleteTarget?.displayId ?? 'the task'} and its incident dependency
-              relationships.
-              {deleteTarget && deleteTarget.prerequisiteTaskIds.length > 0
-                ? ` Its prerequisites (${deleteTarget.prerequisiteTaskIds
-                    .map((id) => workspace?.tasks.find((task) => task.id === id)?.displayId ?? id)
-                    .join(', ')}) stay in the plan.`
-                : ''}{' '}
-              {deleteDependents.length} dependent task
-              {deleteDependents.length === 1 ? '' : 's'}
-              {deleteDependents.length > 0
-                ? ` (${deleteDependents.map((task) => task.displayId).join(', ')})`
-                : ''}{' '}
-              will stay in the plan, lose this prerequisite, and be marked for review. Other tasks,
-              source links, and progress are preserved.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="secondary" size="sm" onClick={() => setDeleteTaskId(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                if (deleteTaskId) {
-                  runCommand('Delete task', (current) => deleteTask(current, deleteTaskId))
-                }
-                setDeleteTaskId(null)
-              }}
-            >
-              Delete task
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </WorkspaceLayout>
   )
 }

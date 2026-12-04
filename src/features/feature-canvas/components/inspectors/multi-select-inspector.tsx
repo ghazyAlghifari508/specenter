@@ -1,4 +1,4 @@
-import { Trash2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { FeatureHierarchyNode } from '../../domain/hierarchy-schema'
 
@@ -6,17 +6,16 @@ export interface MultiSelectInspectorProps {
   selectedNodes: FeatureHierarchyNode[]
   onDone: () => void
   onBulkCollapseToggle: (collapse: boolean) => void
-  onRequestDeleteSelected: () => void
 }
 
 export function MultiSelectInspector({
   selectedNodes,
   onDone,
   onBulkCollapseToggle,
-  onRequestDeleteSelected,
 }: MultiSelectInspectorProps) {
-  const includesRoot = selectedNodes.some((node) => node.kind === 'project')
-  const hasCollapsible = selectedNodes.some((n) => n.kind === 'module' || n.kind === 'feature')
+  const hasCollapsible = selectedNodes.some(
+    (node) => node.kind === 'module' || node.kind === 'feature',
+  )
 
   return (
     <div className="nodrag nopan nowheel flex h-full flex-col">
@@ -34,60 +33,39 @@ export function MultiSelectInspector({
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div className="rounded-[9px] border border-border bg-surface-muted/50 p-3">
           <p className="text-[12px] font-medium text-foreground">Selected items</p>
           <p className="mt-1.5 text-[12px] leading-[18px] text-foreground-secondary">
-            {selectedNodes.map((n) => n.title).join(', ')}
+            {selectedNodes.map((node) => node.title).join(', ')}
           </p>
         </div>
-
-        <div className="flex flex-col gap-2">
-
-          {hasCollapsible ? (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="flex-1"
-                onClick={() => onBulkCollapseToggle(true)}
-              >
-                Collapse branch
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="flex-1"
-                onClick={() => onBulkCollapseToggle(false)}
-              >
-                Expand branch
-              </Button>
-            </div>
-          ) : null}
-
-          {includesRoot ? (
-            <p className="text-[12px] text-foreground-secondary">
-              Project root cannot be deleted or moved in bulk selection.
-            </p>
-          ) : (
+        {hasCollapsible ? (
+          <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant="destructive"
+              variant="secondary"
               size="sm"
-              onClick={onRequestDeleteSelected}
-              className="gap-1.5"
+              className="flex-1"
+              onClick={() => onBulkCollapseToggle(true)}
             >
-              <Trash2 className="size-3.5" aria-hidden="true" />
-              <span>Delete selected ({selectedNodes.length})</span>
+              Collapse branches
             </Button>
-          )}
-        </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1"
+              onClick={() => onBulkCollapseToggle(false)}
+            >
+              Expand branches
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center justify-end border-t border-border bg-surface px-4 py-3">
-        <Button type="button" variant="primary" size="sm" onClick={onDone}>
+        <Button type="button" variant="secondary" size="sm" onClick={onDone}>
           Done
         </Button>
       </div>

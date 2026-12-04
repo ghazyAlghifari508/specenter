@@ -1,12 +1,5 @@
-import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import type { AcceptanceCriterion } from '@/schemas/ac'
 
@@ -17,17 +10,11 @@ export interface CriterionCardProps {
   featureTitle?: string
   requirementLabel?: string
   sourceState?: AcSourceState
-  isEditing?: boolean
   collapsed?: boolean
   readOnly?: boolean
   onToggleCollapse?: () => void
-  onEdit: () => void
   onEditWithAi: () => void
-  onDuplicate: () => void
-  onMoveToFeature: () => void
-  onLinkRequirement: () => void
   onCopyMarkdown: () => void
-  onDelete: () => void
   onOpenRequirement: () => void
   children?: ReactNode
 }
@@ -43,52 +30,20 @@ export function CriterionCard({
   featureTitle,
   requirementLabel,
   sourceState = 'valid',
-  isEditing = false,
   collapsed = false,
   readOnly = false,
   onToggleCollapse,
-  onEdit,
   onEditWithAi,
-  onDuplicate,
-  onMoveToFeature,
-  onLinkRequirement,
   onCopyMarkdown,
-  onDelete,
   onOpenRequirement,
   children,
 }: CriterionCardProps) {
   const displayId = criterion.displayId || criterion.id
-  const actions = (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Actions for ${displayId}`}
-        className="inline-flex size-7 shrink-0 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6} className="w-[190px]">
-        <DropdownMenuItem onClick={onEdit}>Edit criterion</DropdownMenuItem>
-        <DropdownMenuItem onClick={onEditWithAi}>Edit with AI</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={onDuplicate}>Duplicate</DropdownMenuItem>
-        <DropdownMenuItem onClick={onMoveToFeature}>Move to feature</DropdownMenuItem>
-        <DropdownMenuItem onClick={onLinkRequirement}>Link requirement</DropdownMenuItem>
-        <DropdownMenuItem onClick={onCopyMarkdown}>Copy as Markdown</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem destructive onClick={onDelete}>
-          Delete criterion
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
 
   return (
     <article
       data-criterion-id={criterion.id}
-      className={cn(
-        'rounded-[10px] border bg-surface-elevated p-3.5',
-        isEditing ? 'border-accent' : 'border-border',
-      )}
+      className={cn('rounded-[10px] border bg-surface-elevated p-3.5', 'border-border')}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-1.5">
@@ -122,7 +77,27 @@ export function CriterionCard({
             <h3 className="mt-1.5 text-[13px] font-medium text-foreground">{criterion.title}</h3>
           </div>
         </div>
-        {readOnly ? null : actions}
+        {readOnly ? null : (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onEditWithAi}
+              aria-label={`Edit ${displayId} with AI`}
+              className="inline-flex h-7 items-center gap-1 rounded-[6px] px-2 text-[11px] font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Edit with AI
+            </button>
+            <button
+              type="button"
+              onClick={onCopyMarkdown}
+              aria-label={`Copy ${displayId} as Markdown`}
+              className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <Copy className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       {collapsed
@@ -165,15 +140,6 @@ export function CriterionCard({
           {sourceState === 'unlinked' ? (
             <>
               <span className="text-[11px] text-foreground-muted">Unlinked requirement</span>
-              {readOnly ? null : (
-                <button
-                  type="button"
-                  onClick={onLinkRequirement}
-                  className="text-[11px] font-medium text-accent hover:underline"
-                >
-                  Link requirement
-                </button>
-              )}
             </>
           ) : requirementLabel ? (
             <button

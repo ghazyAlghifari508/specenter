@@ -432,28 +432,12 @@ describe('F16 persistence, recovery and F17 handoff', () => {
     expect(acknowledged.downstreamArtifactStatus?.tasksNeedsReview).toBe(false)
   })
 
-  it('presentation-only moves do not trigger review or change progress', async () => {
+  it('does not expose a manual task positioning action', async () => {
     const store = useTaskWorkspaceStore.getState()
     store.initializeProjectTasks(PROJECT, makeWorkspace())
-    expect(store.moveTasks({ task_001: { x: 120, y: 240 } })).toBe(true)
-
     const workspace = useTaskWorkspaceStore.getState().workspace!
-    expect(useTaskWorkspaceStore.getState().history.entries[0]?.kind).toBe('presentation')
-    expect(workspace.positions.task_001).toEqual({ x: 120, y: 240 })
-    expect(workspace.tasks.every((task) => !task.reviewState.required)).toBe(true)
+    expect('moveTasks' in store).toBe(false)
     expect(workspace.tasks.map((task) => task.status)).toEqual(['To do', 'To do', 'To do'])
-    const project = projectFixture()
-    expect(getImplementationReadiness(project, workspace.tasks)).toEqual(
-      getImplementationReadiness(project, makeWorkspace().tasks),
-    )
-
-    const service = createMockProjectService()
-    const saved = await service.saveTaskWorkspace({
-      ownerId: OWNER,
-      projectId: PROJECT,
-      taskWorkspaceState: workspace,
-    })
-    expect(saved.taskWorkspaceState?.positions.task_001).toEqual({ x: 120, y: 240 })
   })
 
   it('planning undo removes the new task but keeps newer progress', async () => {

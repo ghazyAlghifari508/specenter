@@ -363,7 +363,6 @@ export function initializePrdWorkspaceFromProject(project: ProjectRecord): PrdIn
       versions: [initialVersion],
       conversations: [initialConversation],
       activeConversationId: initialConversation.id,
-      lastManualCheckpointAt: null,
     },
   }
 }

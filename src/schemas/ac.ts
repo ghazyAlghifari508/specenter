@@ -157,7 +157,6 @@ export const AcWorkspaceStateSchema = z.object({
   conversations: z.array(AcConversationSchema),
   activeConversationId: z.string().min(1),
   source: AcWorkspaceSourceSchema.nullable(),
-  lastManualCheckpointAt: z.string().nullable().optional(),
   nextDisplayNumber: z.number().int().min(1).default(1),
   partialGeneration: AcPartialGenerationSchema.nullable().optional(),
 })

@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
+import { type Node, type NodeProps } from '@xyflow/react'
 import { AlertTriangle, GitBranch } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { ImplementationTask } from '@/schemas/task'
@@ -39,12 +39,6 @@ export const TaskNode = memo(function TaskNode({ data }: NodeProps<TaskFlowNode>
       )}
       data-task-id={task.id}
     >
-      <Handle
-        type="target"
-        position={Position.Left}
-        className="!size-2.5 !border-2 !border-surface !bg-accent opacity-0 transition-opacity group-hover:opacity-100"
-        aria-label={`Prerequisites for ${task.displayId}`}
-      />
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[10px] tracking-[0.06em] text-foreground-muted">
           {task.displayId}
@@ -90,12 +84,6 @@ export const TaskNode = memo(function TaskNode({ data }: NodeProps<TaskFlowNode>
           </span>
         ) : null}
       </div>
-      <Handle
-        type="source"
-        position={Position.Right}
-        className="!size-2.5 !border-2 !border-surface !bg-accent opacity-0 transition-opacity group-hover:opacity-100"
-        aria-label={`Dependents of ${task.displayId}`}
-      />
     </div>
   )
 })

@@ -1,26 +1,16 @@
-import { FileWarning, Plus, RotateCcw } from 'lucide-react'
+import { FileWarning, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export function AcEmptyArtifactState({
-  onGenerate,
-  onAddManually,
-}: {
-  onGenerate: () => void
-  onAddManually: () => void
-}) {
+export function AcEmptyArtifactState({ onGenerate }: { onGenerate: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
       <p className="text-[15px] font-medium text-foreground">No acceptance criteria yet</p>
       <p className="mt-1.5 max-w-[380px] text-[12px] leading-[19px] text-foreground-secondary">
-        Generate criteria from your PRD or add them manually.
+        Generate acceptance criteria from your confirmed PRD.
       </p>
-      <div className="mt-4 flex items-center gap-2">
-        <Button onClick={onGenerate}>Generate acceptance criteria</Button>
-        <Button variant="secondary" onClick={onAddManually}>
-          <Plus className="size-3.5" aria-hidden="true" />
-          Add criterion
-        </Button>
-      </div>
+      <Button className="mt-4" onClick={onGenerate}>
+        Generate acceptance criteria
+      </Button>
     </div>
   )
 }
@@ -76,12 +66,10 @@ export function AcPartialGenerationState({
   generated,
   missing,
   onRetryMissing,
-  onAddManually,
 }: {
   generated: string[]
   missing: string[]
   onRetryMissing: () => void
-  onAddManually: () => void
 }) {
   return (
     <div className="mx-auto mt-6 w-full max-w-[740px] rounded-[10px] border border-amber-500/35 bg-amber-500/10 p-4">
@@ -92,16 +80,11 @@ export function AcPartialGenerationState({
       <p className="mt-0.5 text-[12px] text-foreground-secondary">
         {missing.length > 0 ? `${missing.join(', ')} pending.` : 'No modules pending.'}
       </p>
-      <div className="mt-3 flex gap-2">
-        <Button size="sm" variant="secondary" onClick={onAddManually}>
-          Add criterion
+      {missing.length > 0 ? (
+        <Button className="mt-3" size="sm" onClick={onRetryMissing}>
+          Retry missing groups
         </Button>
-        {missing.length > 0 ? (
-          <Button size="sm" onClick={onRetryMissing}>
-            Retry missing groups
-          </Button>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   )
 }

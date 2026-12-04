@@ -234,7 +234,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders custom canvas nodes without Fintrack fallback, edits in Inspector, and toggles Mobile Outline', async () => {
+  it('renders custom canvas nodes read-only and toggles Mobile Outline', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -246,6 +246,14 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('[data-testid="canvas-hierarchy-counts"]')?.textContent).toBe(
       '2 modules - 2 features',
     )
+    expect(container.querySelector('[contenteditable="true"]')).toBeNull()
+    expect(container.querySelector('#inspector-node-title')).toBeNull()
+    expect(findButtonByText(container, 'Add module')).toBeNull()
+    expect(findButtonByText(container, 'Add feature')).toBeNull()
+    expect(findButtonByText(container, 'Add subfeature')).toBeNull()
+    expect(findButtonByText(container, 'Undo')).toBeNull()
+    expect(findButtonByText(container, 'Redo')).toBeNull()
+    expect(findButtonByText(container, 'Save changes')).toBeNull()
 
     // Search for a subfeature and open its inspector
     const searchInput = container.querySelector<HTMLInputElement>(
@@ -258,19 +266,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(searchOption)
     await flushUi(4)
 
-    expect(container.textContent).toContain('Subfeature details')
-    const titleInput = container.querySelector<HTMLInputElement>('#inspector-node-title')!
-    await setInputValue(titleInput, 'Passkey WebAuthn login')
-    const saveBtn = findButtonByText(container, 'Save changes')
-    expect(saveBtn?.disabled).toBe(false)
-    await clickElement(saveBtn)
-    await flushUi(4)
-
-    expect(
-      useFeatureCanvasStore
-        .getState()
-        .canvasState?.nodes.some((n) => n.title === 'Passkey WebAuthn login'),
-    ).toBe(true)
+    expect(container.textContent).toContain('subfeature details')
+    expect(container.textContent).toContain('Passkey check')
+    expect(container.querySelector('#inspector-node-title')).toBeNull()
+    expect(findButtonByText(container, 'Save changes')).toBeNull()
 
     // Switch to Outline view cleanly (canonical shared hierarchy)
     const outlineToggle = container.querySelector<HTMLButtonElement>(
@@ -279,10 +278,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(outlineToggle)
     await flushUi(3)
     const outlineView = container.querySelector('[data-testid="hierarchy-outline-view"]')
-    expect(outlineView?.textContent).toContain('Passkey WebAuthn login')
+    expect(outlineView?.textContent).toContain('Passkey check')
   })
 
-  it('repairs invalid parent recovery state before allowing PRD generation and lands in the PRD workspace', async () => {
+  it('blocks PRD generation for invalid hierarchy without exposing manual repair controls', async () => {
     const base = seedFeatureCanvasProject()
     const corruptedState: ProjectRecord['featureCanvasState'] = {
       projectId: base.id,
@@ -338,22 +337,13 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     expect(container.textContent).toContain('Some features need a valid parent')
 
-    // Trying to Generate PRD opens repair dialog rather than passing broken graph
+    // Invalid generated structure must not pass to PRD generation or expose manual repair.
     await clickElement(findButtonByText(container, 'Generate PRD'))
     await flushUi(4)
-    expect(document.body.textContent).toContain('Repair hierarchy connections')
-
-    await clickElement(findButtonByText(document.body, 'Apply fixes'))
-    await flushUi(6)
-    expect(container.textContent).not.toContain('Some features need a valid parent')
-
-    // Now Generate PRD succeeds cleanly and lands on PRD handoff route
-    await clickElement(findButtonByText(container, 'Generate PRD'))
-    await flushUi(14)
-
-    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
-    expect(container.textContent).toContain('How can I help with your PRD?')
-    expect(container.textContent).toContain('On this page')
+    expect(container.textContent).toContain('generated hierarchy needs AI repair')
+    expect(findButtonByText(container, 'Apply fixes')).toBeNull()
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
+    expect(container.textContent).toContain('Some features need a valid parent')
   })
 
   it('handles Free vs Pro insufficient AI usage and PRD cancellation cleanly', async () => {

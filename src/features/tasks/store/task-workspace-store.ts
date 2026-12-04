@@ -56,7 +56,6 @@ export interface TaskWorkspaceStoreState {
     value: TaskWorkspaceState['filters'][K],
   ) => void
   setViewport: (viewport: TaskWorkspaceState['viewport']) => void
-  moveTasks: (positions: TaskWorkspaceState['positions']) => boolean
   autoLayout: () => boolean
   undo: () => boolean
   redo: () => boolean
@@ -263,10 +262,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
           }
         : {},
     )
-  },
-
-  moveTasks(positions) {
-    return get().runCommand('Move task', (current) => commitTaskPositions(current, positions))
   },
 
   autoLayout() {

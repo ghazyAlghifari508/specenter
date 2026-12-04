@@ -7,20 +7,12 @@ import {
   MarkerType,
   MiniMap,
   ReactFlow,
-  type Connection,
   type Edge,
 } from '@xyflow/react'
-import { AlertTriangle, Hand, MousePointer2, Plus } from 'lucide-react'
+import { AlertTriangle, Hand, MousePointer2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
-import type { TaskImplementationStatus } from '@/schemas/task'
-import {
-  duplicateTask,
-  addDependency,
-  removeDependency,
-  setTaskStatus,
-} from '../domain/task-commands'
 import { computePhaseAnchors, measureTaskNode } from '../canvas/dagre-layout'
 import {
   getDependencyWarnings,
@@ -32,12 +24,7 @@ import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskNode, type TaskFlowNode } from './task-node'
 
 export interface TaskCanvasProps {
-  onEditTask: (taskId: string) => void
   onEditWithAI: (taskId: string) => void
-  onPrerequisites: (taskId: string) => void
-  onSplitTask: (taskId: string) => void
-  onDeleteTask: (taskId: string) => void
-  onAddTask: () => void
 }
 
 interface ContextMenuState {
@@ -46,23 +33,13 @@ interface ContextMenuState {
   y: number
 }
 
-const STATUSES: TaskImplementationStatus[] = ['To do', 'In progress', 'In review', 'Done']
-
-export function TaskCanvas({
-  onEditTask,
-  onEditWithAI,
-  onPrerequisites,
-  onSplitTask,
-  onDeleteTask,
-  onAddTask,
-}: TaskCanvasProps) {
+export function TaskCanvas({ onEditWithAI }: TaskCanvasProps) {
   const { resolvedTheme } = useTheme()
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
-  const moveTasks = useTaskWorkspaceStore((state) => state.moveTasks)
-  const runCommand = useTaskWorkspaceStore((state) => state.runCommand)
   const setViewport = useTaskWorkspaceStore((state) => state.setViewport)
   const autoLayout = useTaskWorkspaceStore((state) => state.autoLayout)
+  const setAssistantOpen = useTaskWorkspaceStore((state) => state.setAssistantOpen)
   const layoutError = useTaskWorkspaceStore((state) => state.layoutError)
   const [menu, setMenu] = useState<ContextMenuState | null>(null)
   const [interactionMode, setInteractionMode] = useState<'select' | 'pan'>('select')
@@ -145,26 +122,6 @@ export function TaskCanvas({
     ]),
   ]
 
-  function handleConnect(connection: Connection) {
-    if (!connection.source || !connection.target) {
-      return
-    }
-    runCommand('Add dependency', (current) =>
-      addDependency(current, connection.target!, connection.source!),
-    )
-  }
-
-  function handleEdgesDelete(deleted: Edge[]) {
-    for (const edge of deleted) {
-      const [prerequisiteId, taskId] = edge.id.split('->')
-      if (prerequisiteId && taskId) {
-        runCommand('Remove dependency', (current) =>
-          removeDependency(current, taskId, prerequisiteId),
-        )
-      }
-    }
-  }
-
   return (
     <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden bg-surface">
       <ReactFlow
@@ -177,11 +134,6 @@ export function TaskCanvas({
           setMenu(null)
           selectTask(null)
         }}
-        onNodeDragStop={(_, node) =>
-          moveTasks({ ...workspace.positions, [node.id]: node.position })
-        }
-        onConnect={handleConnect}
-        onEdgesDelete={handleEdgesDelete}
         onNodeContextMenu={(event, node) => {
           event.preventDefault()
           openActionsMenu(node.id, event.clientX, event.clientY)
@@ -192,7 +144,9 @@ export function TaskCanvas({
         fitView={!workspace.viewportInitialized}
         defaultViewport={workspace.viewportInitialized ? workspace.viewport : undefined}
         fitViewOptions={{ padding: 0.18 }}
-        nodesDraggable={interactionMode === 'select'}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        edgesFocusable={false}
         selectionOnDrag={interactionMode === 'select'}
         panOnDrag={interactionMode === 'pan'}
         panOnScroll
@@ -268,15 +222,6 @@ export function TaskCanvas({
             <Hand className="size-3.5" aria-hidden="true" />
             Pan
           </button>
-          <button
-            type="button"
-            aria-label="Add task"
-            onClick={onAddTask}
-            className="inline-flex h-7 items-center gap-1 rounded-[5px] px-1.5 text-[10px] text-foreground-secondary hover:bg-surface-hover"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            Add
-          </button>
         </div>
       </div>
 
@@ -286,10 +231,10 @@ export function TaskCanvas({
 
       {workspace.tasks.length === 0 ? (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-center">
-          <p className="text-[13px] text-foreground-secondary">No tasks yet.</p>
-          <Button size="sm" className="pointer-events-auto" onClick={onAddTask}>
-            <Plus className="size-3.5" aria-hidden="true" />
-            Add first task
+          <p className="text-[13px] text-foreground-secondary">No generated tasks yet.</p>
+          <Button size="sm" className="pointer-events-auto" onClick={() => setAssistantOpen(true)}>
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            Ask AI to plan tasks
           </Button>
         </div>
       ) : null}
@@ -319,48 +264,6 @@ export function TaskCanvas({
             >
               View task details
             </button>
-            <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-foreground-muted">
-              Change status
-            </div>
-            {STATUSES.map((status) => (
-              <button
-                key={status}
-                type="button"
-                role="menuitem"
-                className={MENU_ITEM}
-                onClick={() => {
-                  runCommand('Change status', (current) =>
-                    setTaskStatus(current, menu.taskId, status),
-                  )
-                  setMenu(null)
-                }}
-              >
-                {status}
-              </button>
-            ))}
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                selectTask(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              Show in canvas
-            </button>
-            <div className="my-1 h-px bg-border-subtle" />
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                onEditTask(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              Edit task
-            </button>
             <button
               type="button"
               role="menuitem"
@@ -371,51 +274,6 @@ export function TaskCanvas({
               }}
             >
               Edit with AI
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                onPrerequisites(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              Add dependency
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                runCommand('Duplicate task', (current) => duplicateTask(current, menu.taskId))
-                setMenu(null)
-              }}
-            >
-              Duplicate task
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                onSplitTask(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              Split task
-            </button>
-            <div className="my-1 h-px bg-border-subtle" />
-            <button
-              type="button"
-              role="menuitem"
-              className={cn(MENU_ITEM, 'text-danger-text')}
-              onClick={() => {
-                onDeleteTask(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              Delete task
             </button>
           </div>
         </>

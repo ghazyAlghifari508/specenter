@@ -1,5 +1,5 @@
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { ChevronDown, ChevronRight, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { memo } from 'react'
 import { cn } from '@/lib/cn'
 import type { FeaturePriority } from '../../domain/hierarchy-schema'
@@ -13,7 +13,6 @@ export interface FeatureNodeData extends Record<string, unknown> {
   isSelected: boolean
   isSearchMatch: boolean
   onToggleCollapse: (nodeId: string) => void
-  onOpenActions: (nodeId: string, anchor: { x: number; y: number }) => void
 }
 
 export type FeatureFlowNode = Node<FeatureNodeData, 'feature'>
@@ -42,9 +41,9 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
       data-testid={`canvas-node-${data.nodeId}`}
       data-node-kind="feature"
       className={cn(
-'group relative flex h-[56px] w-[176px] flex-col justify-center rounded-[9px] border border-canvas-node-border bg-canvas-node px-2.5 py-1.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
-data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
-data.isSearchMatch ? 'border-accent/80' : '',
+        'group relative flex h-[56px] w-[176px] flex-col justify-center rounded-[9px] border border-canvas-node-border bg-canvas-node px-2.5 py-1.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
+        data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
+        data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <Handle
@@ -78,27 +77,12 @@ data.isSearchMatch ? 'border-accent/80' : '',
               )}
             </button>
           ) : null}
-
-          <button
-            type="button"
-            aria-label={`Actions for ${data.title}`}
-            className="nodrag nopan nowheel inline-flex size-5 items-center justify-center rounded-[5px] text-foreground-muted opacity-80 transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent group-hover:opacity-100"
-            onClick={(e) => {
-              e.stopPropagation()
-              const rect = e.currentTarget.getBoundingClientRect()
-              data.onOpenActions(data.nodeId, { x: rect.left, y: rect.bottom + 4 })
-            }}
-          >
-            <SlidersHorizontal className="size-3" aria-hidden="true" />
-          </button>
         </div>
       </div>
 
       <div className="mt-1 flex items-center justify-between gap-1.5 text-[10px] leading-[13px]">
         {priorityLabel ? (
-          <span
-            className="rounded bg-surface-muted px-1.5 py-0.5 font-medium text-foreground-secondary"
-          >
+          <span className="rounded bg-surface-muted px-1.5 py-0.5 font-medium text-foreground-secondary">
             {priorityLabel}
           </span>
         ) : (
@@ -111,7 +95,6 @@ data.isSearchMatch ? 'border-accent/80' : '',
           </span>
         ) : null}
       </div>
-
 
       <Handle
         type="source"

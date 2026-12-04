@@ -1,18 +1,16 @@
 import {
   Bot,
   ChevronDown,
-  CirclePlus,
   Filter,
   LayoutGrid,
   ListOrdered,
-  RotateCcw,
   Search,
   Sparkles,
   Terminal,
   Waypoints,
   X,
 } from 'lucide-react'
-import { Button, getButtonClassName, IconButton } from '@/components/ui/button'
+import { Button, getButtonClassName } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -28,7 +26,6 @@ import { getGroupOptions, getGroupLabel, getProgressSummary } from '../domain/ta
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 
 export interface TaskWorkspaceToolbarProps {
-  onAddTask: () => void
   onSimulateCli: (scenario?: 'failure' | 'warning' | 'duplicate' | 'obsolete') => void
 }
 
@@ -40,13 +37,11 @@ const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof LayoutGrid 
 
 const STATUSES: TaskImplementationStatus[] = ['To do', 'In progress', 'In review', 'Done']
 
-export function TaskWorkspaceToolbar({ onAddTask, onSimulateCli }: TaskWorkspaceToolbarProps) {
+export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
-  const history = useTaskWorkspaceStore((state) => state.history)
   const setActiveView = useTaskWorkspaceStore((state) => state.setActiveView)
   const setSearch = useTaskWorkspaceStore((state) => state.setSearch)
   const setFilter = useTaskWorkspaceStore((state) => state.setFilter)
-  const undo = useTaskWorkspaceStore((state) => state.undo)
   const autoLayout = useTaskWorkspaceStore((state) => state.autoLayout)
   const assistantOpen = useTaskWorkspaceStore((state) => state.assistantOpen)
   const setAssistantOpen = useTaskWorkspaceStore((state) => state.setAssistantOpen)
@@ -209,26 +204,11 @@ export function TaskWorkspaceToolbar({ onAddTask, onSimulateCli }: TaskWorkspace
         </div>
         <div className="flex items-center gap-1">
           {workspace.activeView === 'canvas' ? (
-            <>
-              <IconButton
-                label="Undo"
-                size={34}
-                tone="ghost"
-                disabled={history.cursor === 0}
-                onClick={undo}
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-              </IconButton>
-              <Button variant="secondary" size="sm" className="gap-1.5" onClick={autoLayout}>
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                Auto layout
-              </Button>
-            </>
+            <Button variant="secondary" size="sm" className="gap-1.5" onClick={autoLayout}>
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Auto layout
+            </Button>
           ) : null}
-          <Button variant="secondary" size="sm" className="gap-1.5" onClick={onAddTask}>
-            <CirclePlus className="size-3.5" aria-hidden="true" />
-            Add task
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
               className={getButtonClassName({

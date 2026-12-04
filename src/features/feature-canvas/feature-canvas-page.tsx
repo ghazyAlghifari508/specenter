@@ -1,16 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, getButtonClassName } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import type { SelectOption } from '@/components/ui/select'
+import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
   useCompleteFeaturesGeneratePrdMutation,
@@ -29,45 +20,23 @@ import {
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { CanvasShell, type CanvasShellRecoveryBanner } from './components/canvas-shell'
-import { DeleteBranchDialog } from './components/dialogs/delete-branch-dialog'
-import { NodeContextMenu } from './components/dialogs/node-context-menu'
-import { NodeFormDialog, type NodeFormDialogMode } from './components/dialogs/node-form-dialog'
 import { FeatureFlow } from './components/feature-flow'
 import { HierarchyOutline } from './components/hierarchy-outline'
-import {
-  EmptyHierarchyState,
-  FeatureLoadFailureState,
-  InvalidParentRepairDialog,
-} from './components/hierarchy-recovery'
+import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
 import {
   PrdGenerationStateView,
   type PrdGenerationUiPhase,
 } from './components/prd-generation-state'
-import {
-  commandAddNode,
-  commandDeleteBranches,
-  commandDuplicateBranch,
-  commandRepairInvalidParents,
-  commandUpdateNode,
-} from './domain/hierarchy-commands'
-import type {
-  FeatureHierarchyNode,
-  FeatureNodeKind,
-  FeaturePriority,
-  ProjectFeatureCanvasState,
-} from './domain/hierarchy-schema'
+import type { FeatureHierarchyNode, ProjectFeatureCanvasState } from './domain/hierarchy-schema'
 import { computeHierarchyRevision } from './domain/hierarchy-schema'
 import {
   buildInitialCanvasStateFromHandoff,
   computeHierarchyCounts,
   getAncestorIds,
 } from './domain/hierarchy-selectors'
-import {
-  collectSubtreeWithRoot,
-  validateHierarchy,
-} from './domain/hierarchy-validation'
+import { validateHierarchy } from './domain/hierarchy-validation'
 import { runAutoLayoutInWorker } from './layout/layout-worker'
 import { useFeatureCanvasStore } from './store/feature-canvas-store'
 
@@ -150,10 +119,8 @@ export function FeatureCanvasPage({
 
   const storeProjectId = useFeatureCanvasStore((s) => s.projectId)
   const canvasState = useFeatureCanvasStore((s) => s.canvasState)
-  const history = useFeatureCanvasStore((s) => s.history)
   const selectedNodeIds = useFeatureCanvasStore((s) => s.selectedNodeIds)
   const inspectorOpen = useFeatureCanvasStore((s) => s.inspectorOpen)
-  const inspectorDirty = useFeatureCanvasStore((s) => s.inspectorDirty)
   const toolMode = useFeatureCanvasStore((s) => s.toolMode)
   const saveStatus = useFeatureCanvasStore((s) => s.saveStatus)
   const saveErrorMessage = useFeatureCanvasStore((s) => s.saveErrorMessage)
@@ -164,14 +131,11 @@ export function FeatureCanvasPage({
   const beginAutoLayout = useFeatureCanvasStore((s) => s.beginAutoLayout)
   const applyAutoLayoutResult = useFeatureCanvasStore((s) => s.applyAutoLayoutResult)
   const failAutoLayout = useFeatureCanvasStore((s) => s.failAutoLayout)
-  const undo = useFeatureCanvasStore((s) => s.undo)
-  const redo = useFeatureCanvasStore((s) => s.redo)
   const toggleCollapseNode = useFeatureCanvasStore((s) => s.toggleCollapseNode)
   const expandNodes = useFeatureCanvasStore((s) => s.expandNodes)
   const setSelection = useFeatureCanvasStore((s) => s.setSelection)
   const clearSelection = useFeatureCanvasStore((s) => s.clearSelection)
   const setInspectorOpen = useFeatureCanvasStore((s) => s.setInspectorOpen)
-  const setInspectorDirty = useFeatureCanvasStore((s) => s.setInspectorDirty)
   const setToolMode = useFeatureCanvasStore((s) => s.setToolMode)
   const setViewport = useFeatureCanvasStore((s) => s.setViewport)
   const setSearchQuery = useFeatureCanvasStore((s) => s.setSearchQuery)
@@ -180,13 +144,6 @@ export function FeatureCanvasPage({
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
   const [mobileView, setMobileView] = useState<'canvas' | 'outline'>('canvas')
-  const [formDialogMode, setFormDialogMode] = useState<NodeFormDialogMode | null>(null)
-  const [deleteDialogTargetIds, setDeleteDialogTargetIds] = useState<string[] | null>(null)
-  const [repairDialogOpen, setRepairDialogOpen] = useState(false)
-  const [contextMenu, setContextMenu] = useState<{
-    nodeId: string
-    anchor: { x: number; y: number }
-  } | null>(null)
   const [focusNodeRequest, setFocusNodeRequest] = useState<{
     nodeId: string
     nonce: number
@@ -196,7 +153,6 @@ export function FeatureCanvasPage({
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
-  const [unsavedPromptAction, setUnsavedPromptAction] = useState<(() => void) | null>(null)
   const [isSavingAndExiting, setIsSavingAndExiting] = useState(false)
   const [prdPhase, setPrdPhase] = useState<PrdGenerationUiPhase | null>(null)
   const prdAbortRef = useRef<AbortController | null>(null)
@@ -295,8 +251,13 @@ export function FeatureCanvasPage({
     }
     lastAutoLayoutRevisionRef.current = rev
     void runAutoLayout()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canvasState?.hierarchyRevision, canvasState?.hasInitialLayout, canvasState?.nodes.length, runAutoLayout])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    canvasState?.hierarchyRevision,
+    canvasState?.hasInitialLayout,
+    canvasState?.nodes.length,
+    runAutoLayout,
+  ])
   // Re-run deterministic layout on branch expand/collapse so visible spacing stays correct.
   useEffect(() => {
     if (!canvasState || canvasState.nodes.length === 0) {
@@ -396,168 +357,6 @@ export function FeatureCanvasPage({
 
   const displayProjectName = rootNode?.title ?? project?.name ?? 'Untitled project'
 
-  // Guarded navigation / selection when inspector buffer has unsaved edits
-  const guardInspectorDirty = useCallback(
-    (action: () => void) => {
-      if (inspectorDirty) {
-        setUnsavedPromptAction(() => action)
-        return
-      }
-      action()
-    },
-    [inspectorDirty],
-  )
-
-  // Command executors
-  const handleAddNodeSubmit = useCallback(
-    (payload: {
-      kind: Exclude<FeatureNodeKind, 'project'>
-      parentId: string
-      title: string
-      description: string
-      priority: FeaturePriority | null
-    }): string | null => {
-      if (!canvasState) {
-        return 'Canvas is not ready.'
-      }
-      const res = commandAddNode(canvasState, payload)
-      if (!res.ok || !res.nextState) {
-        return res.error ?? 'Could not add item.'
-      }
-      applyCanvasState(res.nextState)
-      return null
-    },
-    [applyCanvasState, canvasState],
-  )
-
-  const handleRenameSubmit = useCallback(
-    (nodeId: string, newTitle: string): string | null => {
-      if (!canvasState) {
-        return 'Canvas is not ready.'
-      }
-      const target = canvasState.nodes.find((n) => n.id === nodeId)
-      if (!target) {
-        return 'Selected node no longer exists.'
-      }
-      const res = commandUpdateNode(canvasState, {
-        nodeId,
-        title: newTitle,
-        description: target.description,
-        parentId: target.parentId,
-        priority: target.priority,
-      })
-      if (!res.ok || !res.nextState) {
-        return res.error ?? 'Could not rename item.'
-      }
-      applyCanvasState(res.nextState)
-      return null
-    },
-    [applyCanvasState, canvasState],
-  )
-
-  const handleSaveInspectorNode = useCallback(
-    (payload: {
-      nodeId: string
-      title: string
-      description: string
-      parentId?: string | null
-      priority?: FeaturePriority | null
-    }): string | null => {
-      if (!canvasState) {
-        return 'Canvas is not ready.'
-      }
-      const res = commandUpdateNode(canvasState, payload)
-      if (!res.ok || !res.nextState) {
-        return res.error ?? 'Could not update details.'
-      }
-      applyCanvasState(res.nextState)
-      setInspectorDirty(false)
-      return null
-    },
-    [applyCanvasState, canvasState, setInspectorDirty],
-  )
-
-  const handleTriggerAddChild = useCallback(
-    (parent: FeatureHierarchyNode) => {
-      if (!canvasState) {
-        return
-      }
-      if (parent.kind === 'project') {
-        setFormDialogMode({ type: 'add', kind: 'module', defaultParentId: parent.id })
-      } else if (parent.kind === 'module') {
-        setFormDialogMode({ type: 'add', kind: 'feature', defaultParentId: parent.id })
-      } else if (parent.kind === 'feature') {
-        setFormDialogMode({ type: 'add', kind: 'subfeature', defaultParentId: parent.id })
-      }
-    },
-    [canvasState],
-  )
-
-  const handleTriggerAddByKind = useCallback(
-    (kind: Exclude<FeatureNodeKind, 'project'>) => {
-      if (!canvasState) {
-        return
-      }
-      if (kind === 'module' && rootNode) {
-        setFormDialogMode({ type: 'add', kind: 'module', defaultParentId: rootNode.id })
-        return
-      }
-      if (kind === 'feature') {
-        const preferredMod =
-          selectedNodes.find((n) => n.kind === 'module') ??
-          canvasState.nodes.find((n) => n.kind === 'module')
-        if (preferredMod) {
-          setFormDialogMode({ type: 'add', kind: 'feature', defaultParentId: preferredMod.id })
-        }
-        return
-      }
-      const preferredFeat =
-        selectedNodes.find((n) => n.kind === 'feature') ??
-        canvasState.nodes.find((n) => n.kind === 'feature')
-      if (preferredFeat) {
-        setFormDialogMode({
-          type: 'add',
-          kind: 'subfeature',
-          defaultParentId: preferredFeat.id,
-        })
-      }
-    },
-    [canvasState, rootNode, selectedNodes],
-  )
-
-  const handleDuplicateNode = useCallback(
-    (nodeId: string) => {
-      if (!canvasState) {
-        return
-      }
-      const res = commandDuplicateBranch(canvasState, nodeId)
-      if (!res.ok || !res.nextState) {
-        setInlineToast(res.error ?? 'Could not duplicate item.')
-        return
-      }
-      applyCanvasState(res.nextState)
-      if (res.duplicatedRootId) {
-        setSelection([res.duplicatedRootId], { openInspector: true })
-      }
-    },
-    [applyCanvasState, canvasState, setSelection],
-  )
-
-
-
-  const handleConfirmDelete = useCallback(() => {
-    if (!canvasState || !deleteDialogTargetIds) {
-      return
-    }
-    const res = commandDeleteBranches(canvasState, deleteDialogTargetIds)
-    if (!res.ok || !res.nextState) {
-      setInlineToast(res.error ?? 'Could not delete item.')
-      return
-    }
-    applyCanvasState(res.nextState)
-    clearSelection()
-  }, [applyCanvasState, canvasState, clearSelection, deleteDialogTargetIds])
-
   const handleSelectSearchResult = useCallback(
     (nodeId: string) => {
       if (!canvasState) {
@@ -565,13 +364,11 @@ export function FeatureCanvasPage({
       }
       const ancestors = getAncestorIds(canvasState.nodes, nodeId)
       expandNodes(ancestors)
-      guardInspectorDirty(() => {
-        setSelection([nodeId], { openInspector: true })
-        setMobileView('canvas')
-        setFocusNodeRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
-      })
+      setSelection([nodeId], { openInspector: true })
+      setMobileView('canvas')
+      setFocusNodeRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
     },
-    [canvasState, expandNodes, guardInspectorDirty, setSelection],
+    [canvasState, expandNodes, setSelection],
   )
 
   const handleUpdateFeaturesFromRequirements = useCallback(() => {
@@ -590,11 +387,13 @@ export function FeatureCanvasPage({
       return
     }
     if (!validation.valid) {
-      setRepairDialogOpen(true)
+      setInlineToast('The generated hierarchy needs AI repair before the PRD can be generated.')
       return
     }
     if (counts.moduleCount === 0) {
-      setInlineToast('Add at least one module before generating your PRD.')
+      setInlineToast(
+        'No generated modules are available yet. Ask AI to create the feature hierarchy.',
+      )
       return
     }
 
@@ -677,35 +476,14 @@ export function FeatureCanvasPage({
     validation.valid,
   ])
 
-  const handleSaveAndExit = useCallback(() => {
-    guardInspectorDirty(async () => {
-      if (canvasState) {
-        setIsSavingAndExiting(true)
-        await persistCanvasNow(canvasState)
-        setIsSavingAndExiting(false)
-      }
-      await navigate({ to: '/app' })
-    })
-  }, [canvasState, guardInspectorDirty, navigate, persistCanvasNow])
-
-  // Derived parent options for dialogs
-  const formParentOptions: SelectOption[] = useMemo(() => {
-    if (!canvasState || !formDialogMode || formDialogMode.type !== 'add') {
-      return []
+  const handleSaveAndExit = useCallback(async () => {
+    if (canvasState) {
+      setIsSavingAndExiting(true)
+      await persistCanvasNow(canvasState)
+      setIsSavingAndExiting(false)
     }
-    if (formDialogMode.kind === 'feature') {
-      return canvasState.nodes
-        .filter((n) => n.kind === 'module')
-        .map((m) => ({ value: m.id, label: m.title }))
-    }
-    if (formDialogMode.kind === 'subfeature') {
-      return canvasState.nodes
-        .filter((n) => n.kind === 'feature')
-        .map((f) => ({ value: f.id, label: f.title }))
-    }
-    return []
-  }, [canvasState, formDialogMode])
-
+    await navigate({ to: '/app' })
+  }, [canvasState, navigate, persistCanvasNow])
 
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
@@ -791,9 +569,7 @@ export function FeatureCanvasPage({
     activeBanner = {
       kind: 'invalid-parent',
       title: 'Some features need a valid parent',
-      description: `${validation.invalidParentNodeIds.length} disconnected ${validation.invalidParentNodeIds.length === 1 ? 'item' : 'items'} must be repaired before generating your PRD.`,
-      actionLabel: 'Review issues',
-      onAction: () => setRepairDialogOpen(true),
+      description: `${validation.invalidParentNodeIds.length} generated ${validation.invalidParentNodeIds.length === 1 ? 'item needs' : 'items need'} an AI repair before generating your PRD.`,
     }
   } else if (!isOnline) {
     activeBanner = {
@@ -829,27 +605,6 @@ export function FeatureCanvasPage({
     }
   }
 
-  const contextMenuNode = contextMenu
-    ? (activeNodes.find((n) => n.id === contextMenu.nodeId) ?? null)
-    : null
-  const contextMenuHasChildren = contextMenuNode
-    ? activeNodes.some((n) => n.parentId === contextMenuNode.id)
-    : false
-
-  const deleteTargetNodes = deleteDialogTargetIds
-    ? activeNodes.filter((n) => deleteDialogTargetIds.includes(n.id))
-    : []
-  const totalDeleteAffected = deleteDialogTargetIds
-    ? collectSubtreeWithRoot(activeNodes, deleteDialogTargetIds).length
-    : 0
-
-  const isAnyModalOpen = Boolean(
-    formDialogMode ||
-    deleteDialogTargetIds ||
-    repairDialogOpen ||
-    unsavedPromptAction,
-  )
-
   const singleSelectedNode = selectedNodes.length === 1 ? selectedNodes[0]! : null
   const showInspector = inspectorOpen && selectedNodes.length > 0
 
@@ -863,23 +618,10 @@ export function FeatureCanvasPage({
           key={`${singleSelectedNode.id}:${singleSelectedNode.title}:${singleSelectedNode.description}:${singleSelectedNode.parentId ?? ''}:${singleSelectedNode.priority ?? ''}`}
           node={singleSelectedNode}
           allNodes={activeNodes}
-          onDirtyChange={setInspectorDirty}
-          onSaveNode={handleSaveInspectorNode}
-          onClose={() =>
-            guardInspectorDirty(() => {
-              setInspectorDirty(false)
-              setInspectorOpen(false)
-            })
-          }
-          onSelectNode={(targetId) =>
-            guardInspectorDirty(() => {
-              setInspectorDirty(false)
-              setSelection([targetId], { openInspector: true })
-            })
-          }
-          onAddChild={handleTriggerAddChild}
-          onDuplicateNode={handleDuplicateNode}
-          onRequestDeleteNode={(nodeId) => setDeleteDialogTargetIds([nodeId])}
+          collapsed={collapsedIds.includes(singleSelectedNode.id)}
+          onClose={() => setInspectorOpen(false)}
+          onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
+          onToggleCollapse={toggleCollapseNode}
         />
       ) : (
         <MultiSelectInspector
@@ -896,11 +638,6 @@ export function FeatureCanvasPage({
               { recordHistory: false },
             )
           }}
-          onRequestDeleteSelected={() =>
-            setDeleteDialogTargetIds(
-              selectedNodes.filter((n) => n.kind !== 'project').map((n) => n.id),
-            )
-          }
         />
       )}
     </aside>
@@ -915,38 +652,28 @@ export function FeatureCanvasPage({
         nodes={activeNodes}
         saveStatus={saveStatus}
         saveErrorMessage={saveErrorMessage}
-        canUndo={history.past.length > 0}
-        canRedo={history.future.length > 0}
         searchQuery={searchQuery}
         mobileView={mobileView}
         banner={activeBanner}
         inspectorAside={inspectorPanel}
         onSearchQueryChange={setSearchQuery}
         onSelectSearchResult={handleSelectSearchResult}
-        onUndo={undo}
-        onRedo={redo}
         onToggleMobileView={setMobileView}
         onSaveAndExit={handleSaveAndExit}
-        onGeneratePrd={() =>
-          guardInspectorDirty(() => {
-            void executePrdGeneration()
-          })
-        }
+        onGeneratePrd={() => void executePrdGeneration()}
         onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
-        onNavigateStage={(stage) =>
-          guardInspectorDirty(async () => {
-            if (canvasState && saveStatus === 'dirty') {
-              await persistCanvasNow(canvasState)
-            }
-            await navigate({
-              to:
-                stage === 'discovery'
-                  ? '/projects/$projectId/discovery'
-                  : '/projects/$projectId/tech-stack',
-              params: { projectId: project.id },
-            })
+        onNavigateStage={async (stage) => {
+          if (canvasState && saveStatus === 'dirty') {
+            await persistCanvasNow(canvasState)
+          }
+          await navigate({
+            to:
+              stage === 'discovery'
+                ? '/projects/$projectId/discovery'
+                : '/projects/$projectId/tech-stack',
+            params: { projectId: project.id },
           })
-        }
+        }}
         isSavingAndExiting={isSavingAndExiting}
       >
         {/* Transient toast inside canvas */}
@@ -967,25 +694,14 @@ export function FeatureCanvasPage({
         ) : null}
 
         {counts.moduleCount === 0 && rootNode ? (
-          <EmptyHierarchyState
-            projectName={displayProjectName}
-            onAddFirstModule={() =>
-              setFormDialogMode({ type: 'add', kind: 'module', defaultParentId: rootNode.id })
-            }
-          />
+          <EmptyHierarchyState projectName={displayProjectName} />
         ) : mobileView === 'outline' ? (
           <HierarchyOutline
             nodes={activeNodes}
             collapsedIds={collapsedIds}
             selectedNodeIds={selectedNodeIds}
-            onSelectNode={(nodeId) =>
-              guardInspectorDirty(() => {
-                setSelection([nodeId], { openInspector: true })
-              })
-            }
+            onSelectNode={(nodeId) => setSelection([nodeId], { openInspector: true })}
             onToggleCollapse={toggleCollapseNode}
-            onAddChild={handleTriggerAddChild}
-            onOpenActions={(nodeId, anchor) => setContextMenu({ nodeId, anchor })}
           />
         ) : (
           <FeatureFlow
@@ -997,148 +713,18 @@ export function FeatureCanvasPage({
             toolMode={toolMode}
             focusNodeRequest={focusNodeRequest}
             fitViewNonce={fitViewNonce}
-            isModalOpen={isAnyModalOpen}
-            onSelectNodes={(nodeIds, openInspector) =>
-              guardInspectorDirty(() => {
-                setInspectorDirty(false)
-                setSelection(nodeIds, { openInspector })
-              })
-            }
+            onSelectNodes={(nodeIds, openInspector) => setSelection(nodeIds, { openInspector })}
             onToggleCollapse={toggleCollapseNode}
             onChangeToolMode={setToolMode}
-            onTriggerAddNode={handleTriggerAddByKind}
-            onOpenNodeContextMenu={(nodeId, anchor) => setContextMenu({ nodeId, anchor })}
             onViewportChange={setViewport}
-            onUndo={undo}
-            onRedo={redo}
-            onRequestDeleteSelection={() => {
-              const deletable = selectedNodeIds.filter((id) => id !== rootNode?.id)
-              if (deletable.length > 0) {
-                setDeleteDialogTargetIds(deletable)
-              }
-            }}
             onEscapeShortcut={() => {
-              setContextMenu(null)
               if (selectedNodeIds.length > 0) {
-                guardInspectorDirty(() => {
-                  setInspectorDirty(false)
-                  clearSelection()
-                })
+                clearSelection()
               }
             }}
           />
         )}
       </CanvasShell>
-
-      {/* Node Context Menu */}
-      <NodeContextMenu
-        node={contextMenuNode}
-        hasChildren={contextMenuHasChildren}
-        isCollapsed={contextMenuNode ? collapsedIds.includes(contextMenuNode.id) : false}
-        anchor={contextMenu?.anchor ?? null}
-        onClose={() => setContextMenu(null)}
-        onRename={(nodeId) => {
-          const target = activeNodes.find((n) => n.id === nodeId)
-          if (target) {
-            setFormDialogMode({
-              type: 'rename',
-              nodeId: target.id,
-              kind: target.kind,
-              initialTitle: target.title,
-            })
-          }
-        }}
-        onEditDetails={(nodeId) =>
-          guardInspectorDirty(() => setSelection([nodeId], { openInspector: true }))
-        }
-        onAddChild={handleTriggerAddChild}
-        onDuplicate={handleDuplicateNode}
-        onToggleCollapse={toggleCollapseNode}
-        onRequestDelete={(nodeId) => setDeleteDialogTargetIds([nodeId])}
-      />
-
-      {/* Add / Rename Dialog */}
-      <NodeFormDialog
-        open={Boolean(formDialogMode)}
-        mode={formDialogMode}
-        parentOptions={formParentOptions}
-        onOpenChange={(open) => {
-          if (!open) {
-            setFormDialogMode(null)
-          }
-        }}
-        onSubmitAdd={handleAddNodeSubmit}
-        onSubmitRename={handleRenameSubmit}
-      />
-
-      {/* Move Dialog */}
-
-      {/* Undoable Delete Subtree Dialog */}
-      <DeleteBranchDialog
-        open={Boolean(deleteDialogTargetIds && deleteDialogTargetIds.length > 0)}
-        targetNames={deleteTargetNodes.map((n) => n.title)}
-        totalAffectedCount={totalDeleteAffected}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDeleteDialogTargetIds(null)
-          }
-        }}
-        onConfirmDelete={handleConfirmDelete}
-      />
-
-      {/* Invalid Parent Repair Dialog */}
-      <InvalidParentRepairDialog
-        open={repairDialogOpen}
-        nodes={activeNodes}
-        invalidNodeIds={validation.invalidParentNodeIds}
-        onOpenChange={setRepairDialogOpen}
-        onCommitRepairs={(repairs) => {
-          if (!canvasState) return 'Canvas unavailable.'
-          const res = commandRepairInvalidParents(canvasState, repairs)
-          if (!res.ok || !res.nextState) {
-            return res.error ?? 'Could not apply parent fixes.'
-          }
-          applyCanvasState(res.nextState)
-          return null
-        }}
-      />
-
-      {/* Unsaved Inspector Edits Prompt */}
-      <Dialog
-        open={Boolean(unsavedPromptAction)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setUnsavedPromptAction(null)
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Discard unsaved inspector edits?</DialogTitle>
-            <DialogDescription>
-              You have unsaved edits in the details panel. Discard them to continue, or go back and
-              click Save changes.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="secondary" onClick={() => setUnsavedPromptAction(null)}>
-              Keep editing
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => {
-                const pending = unsavedPromptAction
-                setUnsavedPromptAction(null)
-                setInspectorDirty(false)
-                pending?.()
-              }}
-            >
-              Discard edits
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

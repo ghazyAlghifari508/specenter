@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureFlow } from '@/features/feature-canvas/components/feature-flow'
 import { TaskCanvas } from '@/features/tasks/components/task-canvas'
+import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
+import { TaskListView } from '@/features/tasks/components/task-list-view'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { ThemeProvider, useTheme } from '@/lib/theme'
@@ -108,6 +110,7 @@ describe('planning canvas theme resolution', () => {
   })
 
   it('keeps both mounted React Flow canvases in the resolved Light, Dark, and System theme', () => {
+    const onEditWithAI = vi.fn()
     act(() => {
       root.render(
         <ThemeProvider defaultPreference="system">
@@ -122,28 +125,21 @@ describe('planning canvas theme resolution', () => {
               toolMode="select"
               focusNodeRequest={null}
               fitViewNonce={0}
-              isModalOpen={false}
               onSelectNodes={() => {}}
               onToggleCollapse={() => {}}
               onChangeToolMode={() => {}}
-              onTriggerAddNode={() => {}}
-              onOpenNodeContextMenu={() => {}}
               onViewportChange={() => {}}
-              onUndo={() => {}}
-              onRedo={() => {}}
-              onRequestDeleteSelection={() => {}}
               onEscapeShortcut={() => {}}
             />
           </div>
           <div className="flex h-[400px] w-full">
-            <TaskCanvas
-              onEditTask={() => {}}
-              onEditWithAI={() => {}}
-              onPrerequisites={() => {}}
-              onSplitTask={() => {}}
-              onDeleteTask={() => {}}
-              onAddTask={() => {}}
-            />
+            <TaskCanvas onEditWithAI={onEditWithAI} />
+          </div>
+          <div data-testid="task-list">
+            <TaskListView onEditWithAI={onEditWithAI} />
+          </div>
+          <div data-testid="task-kanban">
+            <TaskKanbanView onEditWithAI={onEditWithAI} />
           </div>
         </ThemeProvider>,
       )
@@ -159,6 +155,18 @@ describe('planning canvas theme resolution', () => {
     }
 
     expectTheme('light')
+    expect(container.querySelector('button[aria-label="Add task"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="Edit T-001 with AI"]')).not.toBeNull()
+    expect(container.textContent).not.toContain('Change status')
+    expect(container.querySelector('[aria-label="Delete task"]')).toBeNull()
+    const taskActions = container.querySelector<HTMLButtonElement>('.react-flow__node button')
+    act(() => taskActions?.click())
+    expect(container.textContent).toContain('Edit with AI')
+    const listAiAction = container.querySelector<HTMLButtonElement>(
+      '[data-testid="task-list"] button[aria-label="Edit T-001 with AI"]',
+    )
+    act(() => listAiAction?.click())
+    expect(onEditWithAI).toHaveBeenCalledWith('task_theme_1')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.click())
     expectTheme('dark')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(3)')?.click())

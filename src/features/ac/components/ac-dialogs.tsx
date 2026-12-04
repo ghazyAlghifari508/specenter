@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { PrdDocument } from '@/schemas/prd'
-import type { AcCoverage, AcVersion, AcWorkspaceState, AcceptanceCriterion } from '@/schemas/ac'
+import type { AcCoverage, AcVersion, AcWorkspaceState } from '@/schemas/ac'
 import { createAcFilename, serializeAcToMarkdown } from '../domain/criteria'
 export interface SourceRequirementDialogProps {
   open: boolean
@@ -66,7 +65,6 @@ export interface CoverageReviewDialogProps {
   open: boolean
   coverage: AcCoverage
   onOpenChange: (open: boolean) => void
-  onAddManually: (featureId: string | null) => void
   onGenerateMissing: () => void
 }
 
@@ -74,10 +72,8 @@ export function CoverageReviewDialog({
   open,
   coverage,
   onOpenChange,
-  onAddManually,
   onGenerateMissing,
 }: CoverageReviewDialogProps) {
-  const [featureId, setFeatureId] = useState('')
   const covered = coverage.totalFeatures - coverage.uncovered.length
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,26 +99,6 @@ export function CoverageReviewDialog({
                 </li>
               ))}
             </ul>
-            <label
-              className="mt-3 block text-[11px] text-foreground-secondary"
-              htmlFor="coverage-feature"
-            >
-              Add criteria for
-            </label>
-            <select
-              id="coverage-feature"
-              aria-label="Uncovered feature"
-              className="mt-1 h-9 w-full rounded-[7px] border border-border-input bg-input-bg px-2 text-[12px] text-foreground"
-              value={featureId}
-              onChange={(event) => setFeatureId(event.target.value)}
-            >
-              <option value="">Choose an uncovered feature</option>
-              {coverage.uncovered.map((item) => (
-                <option key={item.featureId} value={item.featureId}>
-                  {item.moduleTitle} / {item.title}
-                </option>
-              ))}
-            </select>
           </div>
         ) : (
           <p className="text-[12px] text-foreground-secondary">
@@ -132,143 +108,8 @@ export function CoverageReviewDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="secondary" onClick={() => onAddManually(featureId || null)}>
-            Add criteria manually
-          </Button>
           <Button disabled={coverage.uncovered.length === 0} onClick={onGenerateMissing}>
             Generate missing criteria
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export interface MoveCriterionDialogProps {
-  open: boolean
-  criterion: AcceptanceCriterion | null
-  features: Array<{ id: string; title: string }>
-  onOpenChange: (open: boolean) => void
-  onMove: (featureId: string | null) => void
-}
-
-export function MoveCriterionDialog({
-  open,
-  criterion,
-  features,
-  onOpenChange,
-  onMove,
-}: MoveCriterionDialogProps) {
-  const [featureId, setFeatureId] = useState('')
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[380px]">
-        <DialogHeader>
-          <DialogTitle>Move {criterion?.id ?? 'criterion'} to feature</DialogTitle>
-          <DialogDescription>Review PRD requirement references after moving.</DialogDescription>
-        </DialogHeader>
-        <select
-          aria-label="Target feature"
-          value={featureId}
-          onChange={(event) => setFeatureId(event.target.value)}
-          className="h-10 w-full rounded-[8px] border border-border-input bg-input-bg px-3 text-[13px] text-foreground"
-        >
-          <option value="">Unlinked</option>
-          {features.map((feature) => (
-            <option key={feature.id} value={feature.id}>
-              {feature.title}
-            </option>
-          ))}
-        </select>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={() => onMove(featureId || null)}>Move criterion</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export interface DeleteCriterionDialogProps {
-  open: boolean
-  criterion: AcceptanceCriterion | null
-  onOpenChange: (open: boolean) => void
-  onDelete: () => void
-}
-
-export function DeleteCriterionDialog({
-  open,
-  criterion,
-  onOpenChange,
-  onDelete,
-}: DeleteCriterionDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[380px]">
-        <DialogHeader>
-          <DialogTitle>Delete {criterion?.id ?? 'criterion'}?</DialogTitle>
-          <DialogDescription>
-            This criterion will be removed from {criterion?.moduleTitle ?? 'its module'}. You can
-            undo this action.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={onDelete}>
-            Delete
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export interface LinkRequirementDialogProps {
-  open: boolean
-  criterion: AcceptanceCriterion | null
-  requirements: Array<{ id: string; label: string }>
-  onOpenChange: (open: boolean) => void
-  onLink: (requirementId: string) => void
-}
-
-export function LinkRequirementDialog({
-  open,
-  criterion,
-  requirements,
-  onOpenChange,
-  onLink,
-}: LinkRequirementDialogProps) {
-  const [requirementId, setRequirementId] = useState('')
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[380px]">
-        <DialogHeader>
-          <DialogTitle>Link requirement to {criterion?.id ?? 'criterion'}</DialogTitle>
-          <DialogDescription>Select a PRD requirement for traceability.</DialogDescription>
-        </DialogHeader>
-        <select
-          aria-label="PRD requirement"
-          value={requirementId}
-          onChange={(event) => setRequirementId(event.target.value)}
-          className="h-10 w-full rounded-[8px] border border-border-input bg-input-bg px-3 text-[13px] text-foreground"
-        >
-          <option value="">Select a requirement</option>
-          {requirements.map((requirement) => (
-            <option key={requirement.id} value={requirement.id}>
-              {requirement.label}
-            </option>
-          ))}
-        </select>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button disabled={!requirementId} onClick={() => onLink(requirementId)}>
-            Link requirement
           </Button>
         </DialogFooter>
       </DialogContent>

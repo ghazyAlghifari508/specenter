@@ -141,7 +141,6 @@ export const ProjectPrdWorkspaceStateSchema = z.object({
   versions: z.array(PrdVersionSchema),
   conversations: z.array(PrdConversationSchema),
   activeConversationId: z.string().min(1),
-  lastManualCheckpointAt: z.string().nullable().optional(),
 })
 export type ProjectPrdWorkspaceState = z.infer<typeof ProjectPrdWorkspaceStateSchema>
 

@@ -94,7 +94,6 @@ function project(): ProjectRecord {
       versions: [],
       conversations: [],
       activeConversationId: 'conv_prd',
-      lastManualCheckpointAt: null,
     },
     featureCanvasState: {
       projectId: 'proj_fintrack',

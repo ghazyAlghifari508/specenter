@@ -1,23 +1,6 @@
-import {
-  AlertTriangle,
-  Copy,
-  ExternalLink,
-  GitBranch,
-  Pencil,
-  Split,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { AlertTriangle, ExternalLink, Sparkles, X } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/cn'
-import type { TaskImplementationStatus } from '@/schemas/task'
-import { acknowledgeTaskReview, duplicateTask, setTaskStatus } from '../domain/task-commands'
+import { acknowledgeTaskReview } from '../domain/task-commands'
 import { getGroupLabel, getUnfinishedPrerequisiteIds } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 
@@ -27,23 +10,13 @@ export interface RequirementReference {
 }
 
 export interface TaskInspectorProps {
-  onEdit: (taskId: string) => void
   onEditWithAI: (taskId: string) => void
-  onPrerequisites: (taskId: string) => void
-  onSplit: (taskId: string) => void
-  onDelete: (taskId: string) => void
   onNavigateRequirement: (reference: RequirementReference) => void
   onClose: () => void
 }
 
-const STATUSES: TaskImplementationStatus[] = ['To do', 'In progress', 'In review', 'Done']
-
 export function TaskInspector({
-  onEdit,
   onEditWithAI,
-  onPrerequisites,
-  onSplit,
-  onDelete,
   onNavigateRequirement,
   onClose,
 }: TaskInspectorProps) {
@@ -86,29 +59,9 @@ export function TaskInspector({
         <div>
           <h3 className="text-[13px] leading-[19px] font-medium text-foreground">{task.title}</h3>
           <div className="mt-2 flex items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className={cn(
-                  'inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border border-border-strong px-2 text-[11px] text-foreground-secondary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent',
-                )}
-              >
-                {task.status}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {STATUSES.map((status) => (
-                  <DropdownMenuItem
-                    key={status}
-                    onClick={() =>
-                      runCommand('Change status', (current) =>
-                        setTaskStatus(current, task.id, status),
-                      )
-                    }
-                  >
-                    {status}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <span className="inline-flex h-[28px] items-center rounded-[6px] border border-border-strong px-2 text-[11px] text-foreground-secondary">
+              {task.status}
+            </span>
             <span className="rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-muted">
               {getGroupLabel(task.groupId)}
             </span>
@@ -129,9 +82,6 @@ export function TaskInspector({
                 {task.reviewState.reasons.join('; ') || 'Source requirements changed.'}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <button type="button" className="underline" onClick={() => onEdit(task.id)}>
-                  Review task
-                </button>
                 <button type="button" className="underline" onClick={() => onEditWithAI(task.id)}>
                   Ask AI
                 </button>
@@ -167,18 +117,7 @@ export function TaskInspector({
           )}
         </InspectorSection>
 
-        <InspectorSection
-          title="Prerequisites"
-          action={
-            <button
-              type="button"
-              className="text-[11px] text-accent-text hover:underline"
-              onClick={() => onPrerequisites(task.id)}
-            >
-              Edit
-            </button>
-          }
-        >
+        <InspectorSection title="Prerequisites">
           {task.prerequisiteTaskIds.length === 0 ? (
             <p className="text-[12px] text-foreground-muted">No prerequisites</p>
           ) : (
@@ -259,58 +198,22 @@ export function TaskInspector({
       </div>
 
       <footer className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-3">
-        <Button size="sm" className="gap-1.5" onClick={() => onEdit(task.id)}>
-          <Pencil className="size-3.5" aria-hidden="true" />
-          Edit task
+        <Button size="sm" className="gap-1.5" onClick={() => onEditWithAI(task.id)}>
+          <Sparkles className="size-3.5" aria-hidden="true" />
+          Edit with AI
         </Button>
-        <IconButton
-          label="Edit prerequisites"
-          size={34}
-          tone="surface"
-          onClick={() => onPrerequisites(task.id)}
-        >
-          <GitBranch className="size-4" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Split task with AI"
-          size={34}
-          tone="surface"
-          onClick={() => onSplit(task.id)}
-        >
-          <Split className="size-4" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Duplicate task"
-          size={34}
-          tone="surface"
-          onClick={() => runCommand('Duplicate task', (current) => duplicateTask(current, task.id))}
-        >
-          <Copy className="size-4" aria-hidden="true" />
-        </IconButton>
-        <IconButton label="Delete task" size={34} tone="surface" onClick={() => onDelete(task.id)}>
-          <Trash2 className="size-4 text-danger-text" aria-hidden="true" />
-        </IconButton>
       </footer>
     </aside>
   )
 }
 
-function InspectorSection({
-  title,
-  action,
-  children,
-}: {
-  title: string
-  action?: React.ReactNode
-  children: React.ReactNode
-}) {
+function InspectorSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
       <div className="mb-1.5 flex items-center justify-between">
         <h4 className="text-[11px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
           {title}
         </h4>
-        {action}
       </div>
       {children}
     </section>

@@ -190,6 +190,9 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     expect(container.textContent).toContain('Fintrack')
     expect(container.textContent).toContain('How can I help with your PRD?')
     expect(container.textContent).toContain('On this page')
+    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
+    expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
+    expect(container.querySelector('[role="listbox"]')).toBeNull()
 
     // Send recurring-transaction instruction
     const composer = container.querySelector<HTMLTextAreaElement>(

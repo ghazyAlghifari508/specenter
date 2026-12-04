@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTheme } from '@/lib/theme'
 import {
   type FeatureHierarchyNode,
-  type FeatureNodeKind,
   type NodePosition,
   type ViewportState,
 } from '../domain/hierarchy-schema'
@@ -48,16 +47,10 @@ export interface FeatureFlowProps {
   toolMode: CanvasToolMode
   focusNodeRequest: { nodeId: string; nonce: number } | null
   fitViewNonce: number
-  isModalOpen: boolean
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
   onChangeToolMode: (mode: CanvasToolMode) => void
-  onTriggerAddNode: (kind: Exclude<FeatureNodeKind, 'project'>) => void
-  onOpenNodeContextMenu: (nodeId: string, anchor: { x: number; y: number }) => void
   onViewportChange: (viewport: ViewportState) => void
-  onUndo: () => void
-  onRedo: () => void
-  onRequestDeleteSelection: () => void
   onEscapeShortcut: () => void
 }
 
@@ -70,16 +63,10 @@ function FeatureFlowCanvasInner({
   toolMode,
   focusNodeRequest,
   fitViewNonce,
-  isModalOpen,
   onSelectNodes,
   onToggleCollapse,
   onChangeToolMode,
-  onTriggerAddNode,
-  onOpenNodeContextMenu,
   onViewportChange,
-  onUndo,
-  onRedo,
-  onRequestDeleteSelection,
   onEscapeShortcut,
 }: FeatureFlowProps) {
   const reactFlow = useReactFlow()
@@ -123,7 +110,6 @@ function FeatureFlowCanvasInner({
             featureCount: counts.featureCount,
             isSelected,
             isSearchMatch,
-            onOpenActions: onOpenNodeContextMenu,
           },
         }
       }
@@ -143,7 +129,6 @@ function FeatureFlowCanvasInner({
             isSelected,
             isSearchMatch,
             onToggleCollapse,
-            onOpenActions: onOpenNodeContextMenu,
           },
         }
       }
@@ -163,7 +148,6 @@ function FeatureFlowCanvasInner({
             isSelected,
             isSearchMatch,
             onToggleCollapse,
-            onOpenActions: onOpenNodeContextMenu,
           },
         }
       }
@@ -179,7 +163,6 @@ function FeatureFlowCanvasInner({
           priority: node.priority,
           isSelected,
           isSearchMatch,
-          onOpenActions: onOpenNodeContextMenu,
         },
       }
     })
@@ -192,7 +175,6 @@ function FeatureFlowCanvasInner({
     counts.moduleCount,
     counts.featureCount,
     collapsedSet,
-    onOpenNodeContextMenu,
     onToggleCollapse,
   ])
 
@@ -239,26 +221,11 @@ function FeatureFlowCanvasInner({
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (isModalOpen || isEditableTarget(event.target)) {
+      if (isEditableTarget(event.target)) {
         return
       }
 
       const isMod = event.metaKey || event.ctrlKey
-      if (isMod && event.key.toLowerCase() === 'z') {
-        event.preventDefault()
-        if (event.shiftKey) {
-          onRedo()
-        } else {
-          onUndo()
-        }
-        return
-      }
-
-      if (isMod && event.key.toLowerCase() === 'y') {
-        event.preventDefault()
-        onRedo()
-        return
-      }
 
       if (event.code === 'Space' && !event.repeat) {
         setSpacePressed(true)
@@ -272,14 +239,6 @@ function FeatureFlowCanvasInner({
 
       if (!isMod && event.key.toLowerCase() === 'h') {
         onChangeToolMode('pan')
-        return
-      }
-
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (selectedNodeIds.length > 0) {
-          event.preventDefault()
-          onRequestDeleteSelection()
-        }
         return
       }
 
@@ -306,15 +265,7 @@ function FeatureFlowCanvasInner({
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleWindowBlur)
     }
-  }, [
-    isModalOpen,
-    onChangeToolMode,
-    onEscapeShortcut,
-    onRedo,
-    onRequestDeleteSelection,
-    onUndo,
-    selectedNodeIds.length,
-  ])
+  }, [onChangeToolMode, onEscapeShortcut])
 
   // Initial fitView
   useEffect(() => {
@@ -367,15 +318,6 @@ function FeatureFlowCanvasInner({
       }
     },
     [onSelectNodes, selectedNodeIds, selectedSet],
-  )
-
-  const handleNodeContextMenu: NodeMouseHandler = useCallback(
-    (event, node) => {
-      event.preventDefault()
-      onSelectNodes([node.id], false)
-      onOpenNodeContextMenu(node.id, { x: event.clientX, y: event.clientY })
-    },
-    [onOpenNodeContextMenu, onSelectNodes],
   )
 
   const handleZoomIn = useCallback(() => {
@@ -444,7 +386,6 @@ function FeatureFlowCanvasInner({
         className="feature-flow"
         proOptions={{ hideAttribution: true }}
         onNodeClick={handleNodeClick}
-        onNodeContextMenu={handleNodeContextMenu}
         onPaneClick={() => onSelectNodes([], false)}
         onSelectionChange={({ nodes: rfSelected }) => {
           const nextIds = rfSelected.map((n) => n.id)
@@ -490,10 +431,7 @@ function FeatureFlowCanvasInner({
         <div className="pointer-events-auto">
           <FloatingTools
             toolMode={isPanMode ? 'pan' : 'select'}
-            hasModules={counts.moduleCount > 0}
-            hasFeatures={counts.featureCount > 0}
             onChangeToolMode={onChangeToolMode}
-            onTriggerAddNode={onTriggerAddNode}
           />
         </div>
       </div>

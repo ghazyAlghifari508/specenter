@@ -1,5 +1,5 @@
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { ChevronDown, ChevronRight, Layers, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, Layers } from 'lucide-react'
 import { memo } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -12,7 +12,6 @@ export interface ModuleNodeData extends Record<string, unknown> {
   isSelected: boolean
   isSearchMatch: boolean
   onToggleCollapse: (nodeId: string) => void
-  onOpenActions: (nodeId: string, anchor: { x: number; y: number }) => void
 }
 
 export type ModuleFlowNode = Node<ModuleNodeData, 'module'>
@@ -27,9 +26,9 @@ export const ModuleCanvasNode = memo(function ModuleCanvasNode({
       data-testid={`canvas-node-${data.nodeId}`}
       data-node-kind="module"
       className={cn(
-'group relative flex h-[60px] w-[200px] items-center justify-between gap-1.5 rounded-[10px] border border-canvas-node-border bg-canvas-node px-2.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
-data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
-data.isSearchMatch ? 'border-accent/80' : '',
+        'group relative flex h-[60px] w-[200px] items-center justify-between gap-1.5 rounded-[10px] border border-canvas-node-border bg-canvas-node px-2.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
+        data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
+        data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <Handle
@@ -73,21 +72,7 @@ data.isSearchMatch ? 'border-accent/80' : '',
             )}
           </button>
         ) : null}
-
-        <button
-          type="button"
-          aria-label={`Actions for ${data.title}`}
-          className="nodrag nopan nowheel inline-flex size-6 items-center justify-center rounded-[6px] text-foreground-muted opacity-80 transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent group-hover:opacity-100"
-          onClick={(e) => {
-            e.stopPropagation()
-            const rect = e.currentTarget.getBoundingClientRect()
-            data.onOpenActions(data.nodeId, { x: rect.left, y: rect.bottom + 4 })
-          }}
-        >
-          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-        </button>
       </div>
-
 
       <Handle
         type="source"
