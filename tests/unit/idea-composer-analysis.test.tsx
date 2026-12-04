@@ -253,6 +253,8 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     expect(app.container.textContent).toContain('New project')
     expect(app.container.textContent).toContain('What are you building?')
     expect(app.container.querySelector('nav[aria-label="Project planning stages"]')).not.toBeNull()
+    expect(app.container.querySelector('main')?.classList.contains('justify-center')).toBe(true)
+    expect(app.container.querySelector('[data-testid="composer-perimeter"]')).toBeNull()
 
     const submitButton = Array.from(app.container.querySelectorAll('button')).find(
       (b) => b.getAttribute('aria-label') === 'Submit app idea',

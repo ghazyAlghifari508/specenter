@@ -13,6 +13,7 @@ import {
 import { AlertTriangle, Hand, MousePointer2, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
+import { useTheme } from '@/lib/theme'
 import type { TaskImplementationStatus } from '@/schemas/task'
 import {
   duplicateTask,
@@ -55,6 +56,7 @@ export function TaskCanvas({
   onDeleteTask,
   onAddTask,
 }: TaskCanvasProps) {
+  const { resolvedTheme } = useTheme()
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const moveTasks = useTaskWorkspaceStore((state) => state.moveTasks)
@@ -124,7 +126,7 @@ export function TaskCanvas({
         source: prerequisiteId,
         target: task.id,
         type: 'smoothstep',
-        style: { stroke: 'var(--border-strong)', strokeWidth: 1.5 },
+        style: { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 },
         markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' },
       })),
     )
@@ -169,6 +171,7 @@ export function TaskCanvas({
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        forceColorMode={resolvedTheme}
         onNodeClick={(_, node) => selectTask(node.id)}
         onPaneClick={() => {
           setMenu(null)
@@ -201,18 +204,13 @@ export function TaskCanvas({
         deleteKeyCode={null}
         className="task-flow"
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={18}
-          size={1}
-          color="var(--border-strong)"
-        />
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--canvas-grid)" />
         <Controls showInteractive={false} className="task-flow-controls" />
         <MiniMap
           pannable
           zoomable
           className="task-flow-minimap"
-          nodeColor={(node) => (node.selected ? 'var(--accent)' : 'var(--border-strong)')}
+          nodeColor={(node) => (node.selected ? 'var(--accent)' : 'var(--canvas-node-border)')}
         />
       </ReactFlow>
 

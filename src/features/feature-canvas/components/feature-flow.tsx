@@ -11,6 +11,7 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useTheme } from '@/lib/theme'
 import {
   type FeatureHierarchyNode,
   type FeatureNodeKind,
@@ -82,6 +83,7 @@ function FeatureFlowCanvasInner({
   onEscapeShortcut,
 }: FeatureFlowProps) {
   const reactFlow = useReactFlow()
+  const { resolvedTheme } = useTheme()
   const [zoom, setZoom] = useState(1)
   const [spacePressed, setSpacePressed] = useState(false)
   const didInitialFitRef = useRef(false)
@@ -425,6 +427,7 @@ function FeatureFlowCanvasInner({
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
+        forceColorMode={resolvedTheme}
         minZoom={MIN_CANVAS_ZOOM}
         maxZoom={MAX_CANVAS_ZOOM}
         panOnScroll={true}
@@ -438,6 +441,7 @@ function FeatureFlowCanvasInner({
         deleteKeyCode={null}
         nodesConnectable={false}
         nodesDraggable={false}
+        className="feature-flow"
         proOptions={{ hideAttribution: true }}
         onNodeClick={handleNodeClick}
         onNodeContextMenu={handleNodeContextMenu}

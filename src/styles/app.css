@@ -448,20 +448,24 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   font-weight: 600;
 }
 
-/* F16 — Task dependency canvas */
+/* Shared React Flow appearance for planning canvases */
+.feature-flow.react-flow,
 .task-flow.react-flow {
-  background: var(--surface);
+  background: var(--canvas-background);
   color: var(--foreground);
 }
 
+.feature-flow .react-flow__node,
 .task-flow .react-flow__node {
   font-family: var(--font-sans);
 }
 
+.feature-flow .react-flow__edge-path,
 .task-flow .react-flow__edge-path {
-  stroke: var(--border-strong);
+  stroke: var(--canvas-edge);
 }
 
+.feature-flow .react-flow__edge.selected .react-flow__edge-path,
 .task-flow .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--accent);
 }

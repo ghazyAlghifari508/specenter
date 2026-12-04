@@ -3,10 +3,7 @@ import { Info } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { PreWorkspaceLayout } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
-import {
-  HERO_SUGGESTIONS,
-  HERO_TYPING_EXAMPLES,
-} from '@/features/landing/data/landing-content'
+import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
 import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-projects'
@@ -203,7 +200,7 @@ export function IdeaComposerPage({
       activeStage="idea"
       completedStages={[]}
       onExit={handleExitClick}
-      mainClassName={phase === 'composer' ? 'justify-start' : 'justify-center'}
+      mainClassName="justify-center"
     >
       {phase === 'composer' ? (
         <section className="flex w-full max-w-[680px] flex-col items-center">
@@ -233,7 +230,6 @@ export function IdeaComposerPage({
               }}
               textareaRef={textareaRef}
               typingExamples={HERO_TYPING_EXAMPLES}
-              perimeter
               entrance
               testId="project-idea-composer"
               ariaLabel="Describe your project idea"
