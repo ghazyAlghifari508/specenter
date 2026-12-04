@@ -8,37 +8,41 @@ const ARTWORK_CLASS = 'h-16 w-auto'
 
 export function ContactEnvelopeArtwork() {
   return (
-    <svg viewBox="0 0 96 72" fill="none" aria-hidden="true" className="h-[72px] w-[96px]">
+    <svg viewBox="0 0 120 100" fill="none" aria-hidden="true" className="h-20 w-24">
       <path
-        d="M27 9H65L75 19V48H27V9Z"
+        d="M15 43L60 10L105 43V85H15Z"
         fill="var(--surface-secondary)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
+        stroke="var(--foreground)"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
-      <path
-        d="M65 9V19H75"
-        stroke="var(--border-strong)"
+      <rect
+        x="34"
+        y="15"
+        width="52"
+        height="53"
+        rx="3"
+        fill="var(--foreground)"
+        stroke="var(--foreground)"
         strokeWidth="1.5"
-        strokeLinejoin="round"
       />
       <path
-        d="M34 27H62M34 33H57"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
+        d="M44 28H75M44 37H75M44 46H64"
+        stroke="var(--background)"
+        strokeWidth="2"
         strokeLinecap="round"
       />
       <path
-        d="M12 34L48 57L84 34V59H12V34Z"
+        d="M15 43L60 69L105 43V85H15Z"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
+        stroke="var(--foreground)"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
       <path
-        d="M12 59L37 43M84 59L59 43"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
+        d="M16 84L48 62M104 84L72 62"
+        stroke="var(--foreground)"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
     </svg>
@@ -47,52 +51,36 @@ export function ContactEnvelopeArtwork() {
 
 export function IssueReportArtwork() {
   return (
-    <svg viewBox="0 0 96 72" fill="none" aria-hidden="true" className="h-[72px] w-[96px]">
+    <svg viewBox="0 0 120 100" fill="none" aria-hidden="true" className="h-20 w-24">
       <rect
-        x="20"
-        y="7"
-        width="56"
-        height="58"
-        rx="4"
+        x="24"
+        y="10"
+        width="66"
+        height="80"
+        rx="5"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M29 19H55"
-        stroke="var(--foreground-secondary)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <text x="29" y="16" fill="var(--foreground)" fontSize="5.5" fontFamily="inherit">
-        Issue report
-      </text>
-      <rect
-        x="29"
-        y="25"
-        width="38"
-        height="10"
-        rx="2"
-        fill="var(--surface-subtle)"
-        stroke="var(--border)"
+        stroke="var(--foreground)"
+        strokeWidth="2"
       />
       <rect
-        x="29"
-        y="39"
-        width="38"
-        height="10"
-        rx="2"
-        fill="var(--surface-subtle)"
-        stroke="var(--border)"
+        x="44"
+        y="5"
+        width="26"
+        height="14"
+        rx="3"
+        fill="var(--surface-secondary)"
+        stroke="var(--foreground)"
+        strokeWidth="2"
       />
-      <circle cx="66" cy="55" r="7" fill="var(--accent-subtle)" />
       <path
-        d="M62.5 55L65 57.5L70 52.5"
-        stroke="var(--accent-text)"
-        strokeWidth="1.75"
+        d="M37 33H76M37 45H76M37 57H63M37 69H57"
+        stroke="var(--foreground-muted)"
+        strokeWidth="2"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
+      <rect x="73" y="59" width="32" height="31" rx="4" fill="var(--accent)" />
+      <path d="M89 66V78" stroke="var(--accent-foreground)" strokeWidth="3" strokeLinecap="round" />
+      <rect x="87.5" y="82" width="3" height="3" rx="1.5" fill="var(--accent-foreground)" />
     </svg>
   )
 }
@@ -184,7 +172,7 @@ function IterationArtwork() {
         height="96"
         rx="5"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="1.5"
       />
       <text
@@ -248,11 +236,11 @@ function HandoffArtwork() {
         height="22"
         rx="3"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="1.2"
       />
-      <path d="M15 20H19V31H15Z" stroke="var(--border-strong)" strokeWidth="1" />
-      <path d="M16 23H18M16 25.5H18" stroke="var(--border-strong)" strokeWidth="0.8" />
+      <path d="M15 20H19V31H15Z" stroke="var(--foreground)" strokeWidth="1" />
+      <path d="M16 23H18M16 25.5H18" stroke="var(--foreground)" strokeWidth="0.8" />
       <text
         x="23"
         y="29"
@@ -269,11 +257,11 @@ function HandoffArtwork() {
         height="22"
         rx="3"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="1.2"
       />
-      <path d="M19 48H23V59H19Z" stroke="var(--border-strong)" strokeWidth="1" />
-      <path d="M20 51H22M20 53.5H22" stroke="var(--border-strong)" strokeWidth="0.8" />
+      <path d="M19 48H23V59H19Z" stroke="var(--foreground)" strokeWidth="1" />
+      <path d="M20 51H22M20 53.5H22" stroke="var(--foreground)" strokeWidth="0.8" />
       <text
         x="27"
         y="57"
@@ -290,11 +278,11 @@ function HandoffArtwork() {
         height="22"
         rx="3"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="1.2"
       />
-      <path d="M23 76H27V87H23Z" stroke="var(--border-strong)" strokeWidth="1" />
-      <path d="M24 79H26M24 81.5H26" stroke="var(--border-strong)" strokeWidth="0.8" />
+      <path d="M23 76H27V87H23Z" stroke="var(--foreground)" strokeWidth="1" />
+      <path d="M24 79H26M24 81.5H26" stroke="var(--foreground)" strokeWidth="0.8" />
       <text
         x="31"
         y="85"
@@ -318,7 +306,7 @@ function HandoffArtwork() {
         height="38"
         rx="4"
         fill="var(--surface-secondary)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="1.5"
       />
       <path
@@ -383,7 +371,7 @@ function OrganizationArtwork() {
       <path
         d="M10 15H43V27H110V86H10Z"
         fill="var(--surface)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="2"
         strokeLinejoin="round"
       />
@@ -396,7 +384,7 @@ function OrganizationArtwork() {
         height="14"
         rx="2"
         fill="var(--surface-secondary)"
-        stroke="var(--border-strong)"
+        stroke="var(--foreground)"
         strokeWidth="1"
       />
     </svg>
