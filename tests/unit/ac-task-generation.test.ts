@@ -6,7 +6,7 @@ import type { AcProposal, AcWorkspaceState, AcceptanceCriterion } from '@/schema
 import type { PrdDocument } from '@/schemas/prd'
 import type { AcceptanceCriteriaGenerationResult, AcceptanceCriterionSeed } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
-import type { TaskGenerationResult, TaskSeed } from '@/schemas/task'
+import { TaskPrioritySchema, type TaskGenerationResult, type TaskSeed } from '@/schemas/task'
 import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { createMockProjectService, seedMockProjectLibrary } from '@/services/mock/projects'
@@ -59,12 +59,30 @@ function nodes(): FeatureHierarchyNode[] {
       order: 0,
     },
     {
+      id: 'module_reports',
+      kind: 'module',
+      parentId: 'project_root',
+      title: 'Reports',
+      description: '',
+      priority: null,
+      order: 1,
+    },
+    {
       id: 'feat_add_transaction',
       kind: 'feature',
       parentId: 'module_transactions',
       title: 'Add transaction',
       description: '',
-      priority: null,
+      priority: 'must-have',
+      order: 0,
+    },
+    {
+      id: 'feat_monthly_report',
+      kind: 'feature',
+      parentId: 'module_reports',
+      title: 'Monthly spending report',
+      description: '',
+      priority: 'optional',
       order: 0,
     },
   ]
@@ -127,6 +145,20 @@ function criteria(): AcceptanceCriterionSeed[] {
       additionalConditions: [],
       scenarioType: 'happy-path',
       order: 0,
+    },
+    {
+      id: 'AC-002',
+      displayId: 'AC-002',
+      featureId: 'feat_monthly_report',
+      moduleTitle: 'Reports',
+      sourceRequirementIds: ['sec_5_1'],
+      title: 'Review monthly spending',
+      givenText: 'The user has recorded expenses.',
+      whenText: 'A monthly report is opened.',
+      thenText: 'The spending total is displayed.',
+      additionalConditions: [],
+      scenarioType: 'happy-path',
+      order: 1,
     },
   ]
 }
@@ -203,6 +235,12 @@ describe('F15 task generation transition', () => {
     expect(generated.sourcePrdRevision).toBe(currentRequest.sourcePrdRevision)
     expect(generated.sourceAcRevision).toBe(currentRequest.workspace.revision)
     expect(generated.tasks.every((task) => task.status === 'To do')).toBe(true)
+    expect(
+      generated.tasks.every((task) => TaskPrioritySchema.safeParse(task.priority).success),
+    ).toBe(true)
+    expect(new Set(generated.tasks.map((task) => task.priority))).toEqual(
+      new Set(['high', 'medium', 'low']),
+    )
     expect(validateTaskGenerationResult(generated, 'proj_fintrack')).toEqual([])
 
     const featureTask = generated.tasks.find((task) =>
@@ -211,6 +249,12 @@ describe('F15 task generation transition', () => {
     expect(featureTask?.sourceCriterionIds).toEqual(['AC-001'])
     expect(featureTask?.sourceRequirementIds).toEqual(['sec_4_2'])
     expect(featureTask?.prerequisiteTaskIds).toEqual(['task_03', 'task_05'])
+    expect(featureTask?.priority).toBe('high')
+    const optionalFeatureTask = generated.tasks.find((task) =>
+      task.featureIds.includes('feat_monthly_report'),
+    )
+    expect(optionalFeatureTask?.sourceCriterionIds).toEqual(['AC-002'])
+    expect(optionalFeatureTask?.priority).toBe('low')
   })
 
   it('excludes unaccepted AI proposals from the generation input', async () => {

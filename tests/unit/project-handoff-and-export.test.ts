@@ -276,12 +276,21 @@ describe('F17 implementation handoff', () => {
 
   it('serializes tasks with stable IDs, dependency order, status and references', () => {
     const project = projectFixture()
-    const markdown = serializeTasksToMarkdown(project.name, project.taskWorkspaceState!)
+    const workspace = project.taskWorkspaceState!
+    const markdown = serializeTasksToMarkdown(project.name, {
+      ...workspace,
+      tasks: workspace.tasks.map((task, index) => ({
+        ...task,
+        priority: index === 0 ? 'high' : undefined,
+      })),
+    })
     expect(markdown).toContain('T-001')
     expect(markdown).toContain('T-002')
     expect(markdown.indexOf('T-001')).toBeLessThan(markdown.indexOf('T-002'))
     expect(markdown).toContain('Prerequisites: T-001')
     expect(markdown).toContain('Status: To do')
+    expect(markdown).toContain('Priority: High')
+    expect(markdown).toContain('Priority: Medium')
     expect(markdown).toContain('Acceptance criteria: AC-001')
     expect(markdown).not.toContain('viewport')
   })

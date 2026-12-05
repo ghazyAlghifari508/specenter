@@ -219,17 +219,26 @@ describe('F16 persistence, recovery and F17 handoff', () => {
     const service = createMockProjectService()
     const edited = updateTask(makeWorkspace(), 'task_002', { title: 'Persisted store v2' }, NOW)
     expect(edited.changed).toBe(true)
+    const editedWithPriority = {
+      ...edited.state,
+      tasks: edited.state.tasks.map((task) =>
+        task.id === 'task_002' ? { ...task, priority: 'high' as const } : task,
+      ),
+    }
 
     const saved = await service.saveTaskWorkspace({
       ownerId: OWNER,
       projectId: PROJECT,
-      taskWorkspaceState: edited.state,
+      taskWorkspaceState: editedWithPriority,
       expectedUpdatedAt: NOW,
     })
     expect(saved.taskWorkspaceState?.artifactId).toBe(`tasks:${PROJECT}`)
     const stored = await service.getProject({ ownerId: OWNER, projectId: PROJECT })
     expect(stored?.taskWorkspaceState?.tasks.find((task) => task.id === 'task_002')?.title).toBe(
       'Persisted store v2',
+    )
+    expect(stored?.taskWorkspaceState?.tasks.find((task) => task.id === 'task_002')?.priority).toBe(
+      'high',
     )
     expect(stored?.taskWorkspaceState?.tasks).toHaveLength(3)
     const other = await service.getProject({ ownerId: OWNER, projectId: OTHER_PROJECT })
@@ -239,7 +248,7 @@ describe('F16 persistence, recovery and F17 handoff', () => {
       service.saveTaskWorkspace({
         ownerId: OWNER,
         projectId: OTHER_PROJECT,
-        taskWorkspaceState: edited.state,
+        taskWorkspaceState: editedWithPriority,
       }),
     ).rejects.toThrow(/another project/)
   })

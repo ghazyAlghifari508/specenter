@@ -117,6 +117,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         displayId: 'T-001',
         title: `Initialize ${request.project.name}`,
         description: `Establish the project structure and baseline configuration for ${request.project.name}.${techContext}`,
+        priority: 'medium',
         groupId: 'foundation',
         featureIds: [],
         sourceRequirementIds: [],
@@ -128,6 +129,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         displayId: 'T-002',
         title: 'Set up design system',
         description: 'Prepare the shared visual foundation and reusable interface primitives.',
+        priority: 'medium',
         groupId: 'foundation',
         featureIds: [],
         sourceRequirementIds: [],
@@ -140,6 +142,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         title: 'Create project data models',
         description:
           'Define the data structures needed by the confirmed PRD and acceptance criteria.',
+        priority: 'high',
         groupId: 'core-services',
         featureIds: [],
         sourceRequirementIds: [],
@@ -151,6 +154,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         displayId: 'T-004',
         title: 'Configure access and isolation',
         description: 'Establish the planned boundary between users and their project data.',
+        priority: 'high',
         groupId: 'core-services',
         featureIds: [],
         sourceRequirementIds: [],
@@ -162,6 +166,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         displayId: 'T-005',
         title: 'Build application shell',
         description: 'Compose the navigation and workspace shell that hosts product features.',
+        priority: 'medium',
         groupId: 'core-services',
         featureIds: [],
         sourceRequirementIds: [],
@@ -182,6 +187,12 @@ export function createMockTaskGenerationService(): TaskGenerationService {
           displayId,
           title: `Implement ${feature.title}`,
           description: `Implement the ${feature.title} behaviour described by the accepted criteria.${techContext}`,
+          priority:
+            feature.priority === 'must-have'
+              ? 'high'
+              : feature.priority === 'optional'
+                ? 'low'
+                : 'medium',
           groupId: 'product-features',
           featureIds: [feature.id],
           sourceRequirementIds: [
@@ -199,6 +210,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         displayId: `T-${String(counter).padStart(3, '0')}`,
         title: 'Verify acceptance criteria',
         description: `Check that the planned implementation satisfies the ${request.workspace.criteria.length} accepted criteria.`,
+        priority: 'medium',
         groupId: 'verification',
         featureIds: features.map((feature) => feature.id),
         sourceRequirementIds: [

@@ -163,6 +163,7 @@ const DIFF_FIELDS = [
   'title',
   'description',
   'groupId',
+  'priority',
   'implementationScope',
   'verificationRequirements',
   'sourceRequirementIds',

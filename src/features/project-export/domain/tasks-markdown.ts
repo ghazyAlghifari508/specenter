@@ -58,6 +58,9 @@ export function serializeTasksToMarkdown(
     lines.push(`- Task ID: ${task.id}`)
     lines.push(`- Phase: ${getGroupLabel(task.groupId)}`)
     lines.push(`- Status: ${task.status}`)
+    lines.push(
+      `- Priority: ${(task.priority ?? 'medium').replace(/^./, (letter) => letter.toUpperCase())}`,
+    )
     lines.push(`- Objective: ${task.description || 'Not specified'}`)
     lines.push(
       `- Prerequisites: ${
