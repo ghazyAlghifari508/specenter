@@ -100,7 +100,7 @@ export function PrdEditor({
       if (!container) return
       const headings = Array.from(
         container.querySelectorAll<HTMLElement>(
-          '.ProseMirror h1, .ProseMirror h2, .ProseMirror h3',
+          '.ProseMirror h1, .ProseMirror h2, .ProseMirror h3, .ProseMirror h4',
         ),
       )
       if (headings.length === 0) return

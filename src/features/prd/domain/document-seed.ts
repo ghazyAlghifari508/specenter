@@ -1,3 +1,4 @@
+import { MarkdownManager } from '@tiptap/markdown'
 import {
   type PrdConversation,
   type PrdDocument,
@@ -15,6 +16,7 @@ import {
   normalizeBlockIdentities,
   reconcileSectionMappings,
 } from './document-identity'
+import { buildPrdEditorExtensions } from '../editor/editor-extensions'
 
 function textNode(text: string, bold = false): PrdJsonNode {
   return bold ? { type: 'text', text, marks: [{ type: 'bold' }] } : { type: 'text', text }
@@ -87,42 +89,11 @@ function tableBlock(headers: readonly string[], rows: readonly (readonly string[
 }
 
 function parsePlainBlocksFromMarkdownText(text: string): PrdJsonNode[] {
-  const lines = text.split(/\r?\n/)
-  const blocks: PrdJsonNode[] = []
-  let bulletBuffer: string[] = []
-
-  function flushBullets() {
-    if (bulletBuffer.length > 0) {
-      blocks.push(bulletList(bulletBuffer))
-      bulletBuffer = []
-    }
-  }
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim()
-    if (!line) {
-      flushBullets()
-      continue
-    }
-    if (line.startsWith('### ')) {
-      flushBullets()
-      blocks.push({
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [textNode(line.slice(4).trim())],
-      })
-      continue
-    }
-    if (line.startsWith('- ') || line.startsWith('* ')) {
-      bulletBuffer.push(line.slice(2).trim())
-      continue
-    }
-    flushBullets()
-    blocks.push(paragraph(line))
-  }
-  flushBullets()
-
-  return blocks.length > 0 ? blocks : [paragraph('')]
+  const manager = new MarkdownManager({ extensions: buildPrdEditorExtensions() })
+  const parsed = manager.parse(text)
+  return ((parsed.content ?? []) as PrdJsonNode[]).length > 0
+    ? (parsed.content as PrdJsonNode[])
+    : [paragraph('')]
 }
 
 export function buildFintrackSourcePrdContent(): {

@@ -4,6 +4,7 @@ import { Markdown, MarkdownManager } from '@tiptap/markdown'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import type { PrdJsonNode } from '@/schemas/prd'
+import { PrdCodeBlock } from './mermaid-code-block'
 
 export function isSafeLinkUrl(rawUrl: string): boolean {
   const trimmed = rawUrl.trim()
@@ -117,8 +118,9 @@ export function buildPrdEditorExtensions(): Extensions {
   return [
     StarterKit.configure({
       heading: {
-        levels: [1, 2, 3],
+        levels: [1, 2, 3, 4],
       },
+      codeBlock: false,
       link: {
         openOnClick: false,
         autolink: true,
@@ -129,6 +131,7 @@ export function buildPrdEditorExtensions(): Extensions {
         isAllowedUri: (url) => isSafeLinkUrl(url),
       },
     }),
+    PrdCodeBlock,
     TableKit.configure({
       table: {
         resizable: false,

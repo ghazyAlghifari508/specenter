@@ -31,9 +31,9 @@ export function PrdTableOfContents({
             onClick={() => onSelectSection(item.sectionId)}
             className={cn(
               'flex w-full items-center rounded-[6px] py-1.5 pr-2 text-left text-[12px] leading-[17px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
-              item.level >= 3 ? 'pl-5' : 'pl-2.5',
+              item.level === 3 ? 'pl-5' : item.level >= 4 ? 'pl-8' : 'pl-2.5',
               isActive
-                ? 'border-l-2 border-accent bg-surface-selected font-medium text-foreground'
+                ? 'bg-surface-hover font-medium text-foreground'
                 : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
             )}
           >

@@ -32,7 +32,7 @@ export const PrdJsonNodeSchema: z.ZodType<PrdJsonNode> = z.lazy(() =>
 export const PrdSectionMappingSchema = z.object({
   sectionId: z.string().min(1),
   headingText: z.string().min(1),
-  level: z.number().int().min(1).max(3),
+  level: z.number().int().min(1).max(4),
   sourceFeatureIds: z.array(z.string()),
 })
 export type PrdSectionMapping = z.infer<typeof PrdSectionMappingSchema>

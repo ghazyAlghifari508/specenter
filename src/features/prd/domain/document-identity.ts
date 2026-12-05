@@ -144,7 +144,7 @@ export function extractTocHeadings(doc: PrdJsonNode): ExtractedTocHeading[] {
     }
     const levelRaw = node.attrs?.level
     const level = typeof levelRaw === 'number' ? levelRaw : 2
-    if (level > 3) {
+    if (level > 4) {
       continue
     }
     const text = extractPlainText(node).trim()
