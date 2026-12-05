@@ -250,9 +250,80 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
   }, 20_000)
 
   it('generates Acceptance Criteria into the AC workspace and handles AC cancellation cleanly', async () => {
-    const fixtures: ProjectRecord[] = createSourceProjectFixtures(TEST_USER.id).map((p) =>
-      p.id === 'proj_fintrack' ? { ...p, acceptancePreview: null } : p,
-    )
+    const fixtures: ProjectRecord[] = createSourceProjectFixtures(TEST_USER.id).map((p) => {
+      if (p.id !== 'proj_fintrack') return p
+      return {
+        ...p,
+        acceptancePreview: null,
+        featureCanvasState: {
+          projectId: p.id,
+          hierarchyRevision: 'features_ac_integration_r1',
+          discoveryRevision: 'discovery_ac_integration_r1',
+          stackRevision: 'stack_ac_integration_r1',
+          nodes: [
+            {
+              id: 'project_fintrack',
+              kind: 'project',
+              parentId: null,
+              title: p.name,
+              description: p.description,
+              priority: null,
+              order: 0,
+            },
+            {
+              id: 'module_transactions',
+              kind: 'module',
+              parentId: 'project_fintrack',
+              title: 'Transactions',
+              description: 'Record and review personal finance transactions.',
+              priority: null,
+              order: 0,
+            },
+            {
+              id: 'feature_record_expense',
+              kind: 'feature',
+              parentId: 'module_transactions',
+              title: 'Record an expense',
+              description: 'Enter a confirmed expense transaction.',
+              priority: 'must-have',
+              order: 0,
+            },
+          ],
+          positions: {},
+          hasInitialLayout: true,
+          collapsedIds: [],
+          updatedAt: '2026-11-29T10:00:00.000Z',
+        },
+        initialPrdHandoff: {
+          operationId: 'op_ac_integration',
+          projectId: p.id,
+          projectName: p.name,
+          hierarchyRevision: 'features_ac_integration_r1',
+          discoveryRevision: 'discovery_ac_integration_r1',
+          stackRevision: 'stack_ac_integration_r1',
+          status: 'ready',
+          summary: 'Finance requirements linked to a confirmed transaction feature.',
+          sections: [
+            {
+              id: 'sec_requirements',
+              heading: '3. Requirements',
+              content:
+                '### 3.1 Functional Requirements\n\n#### Record an expense\n\nThe user enters an amount, transaction type, category, and date before saving an expense.',
+              featureIds: ['feature_record_expense'],
+            },
+          ],
+          featureTraceability: [
+            {
+              featureId: 'feature_record_expense',
+              moduleId: 'module_transactions',
+              title: 'Record an expense',
+              priority: 'must-have',
+            },
+          ],
+          generatedAt: '2026-11-29T10:00:00.000Z',
+        },
+      }
+    })
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: fixtures })
     const projectService = createMockProjectService()
 
@@ -262,7 +333,8 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     await flushUi(14)
 
     expect(router.state.location.pathname).toBe('/projects/proj_fintrack/ac')
-    expect(container.textContent).toContain('Acceptance criteria')
-    expect(container.textContent).toContain('AC-01')
+    expect(container.textContent).toContain('Record an expense')
+    expect(container.textContent).toContain('AC-1.1')
+    expect(container.textContent).toContain('transaction type, category, and date')
   })
 })

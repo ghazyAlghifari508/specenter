@@ -1,8 +1,4 @@
-import {
-  allocateAcIdentity,
-  computeCoverage,
-  createBlankCriterion,
-} from '@/features/ac/domain/criteria'
+import { allocateAcIdentity, createBlankCriterion } from '@/features/ac/domain/criteria'
 import { createAcProposal } from '@/features/ac/domain/diff'
 import type { AcceptanceCriterion, AcWorkspaceState } from '@/schemas/ac'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
@@ -212,82 +208,8 @@ function buildValidationProposal(request: AcAssistantRequest, nowIso: string): A
   }
 }
 
-function buildCoverageProposal(request: AcAssistantRequest, nowIso: string): AcAssistantResponse {
-  const { project, workspace } = request
-  const nodes = project.featureCanvasState?.nodes ?? []
-  const coverage = computeCoverage(workspace.criteria, nodes)
-  const missing = coverage.uncovered.filter((item) =>
-    request.selectedFeatureIds ? request.selectedFeatureIds.includes(item.featureId) : true,
-  )
-  if (missing.length === 0) {
-    return {
-      kind: 'informational',
-      assistantMessage:
-        'Coverage review: all eligible features already have at least one committed criterion.',
-    }
-  }
-
-  const moduleTitles = new Map(
-    nodes.filter((node) => node.kind === 'module').map((node) => [node.id, node.title]),
-  )
-  let draftState = workspace
-  const proposed: AcceptanceCriterion[] = []
-  for (const item of missing.slice(0, 4)) {
-    const next = createProposedCriterion(
-      draftState,
-      {
-        projectId: project.id,
-        featureId: item.featureId,
-        moduleTitle: item.moduleTitle || (moduleTitles.get(item.featureId) ?? 'General'),
-        title: `Verify ${item.title}`,
-        givenText: `The user is working in ${project.name} and opens ${item.title}.`,
-        whenText: `The ${item.title} workflow is used with valid input.`,
-        thenText: `The expected ${item.title} result is shown and persisted.`,
-        requirementIds: [],
-        sourcePrdRevision: request.sourcePrdRevision,
-      },
-      nowIso,
-    )
-    draftState = next.state
-    proposed.push(next.criterion)
-  }
-
-  const proposal = createAcProposal({
-    projectId: project.id,
-    artifactId: request.artifactId,
-    baseRevision: request.baseAcRevision,
-    sourcePrdRevision: request.sourcePrdRevision,
-    sourceFeatureRevision: request.sourceFeatureRevision,
-    instruction: request.instruction,
-    assistantSummary: `${proposed.length} ${
-      proposed.length === 1 ? 'criterion' : 'criteria'
-    } proposed for uncovered features.`,
-    changes: proposed.map((criterion) => ({
-      kind: 'add' as const,
-      criterionId: criterion.id,
-      before: null,
-      after: criterion,
-      fieldChanges: [],
-    })),
-    createdAt: nowIso,
-  })
-  return {
-    kind: 'proposal',
-    assistantMessage: `I found ${coverage.uncovered.length} features without criteria and prepared ${proposed.length} suggestions for review.`,
-    proposal,
-  }
-}
-
 function informationalResponse(request: AcAssistantRequest): AcAssistantResponse {
-  const { workspace, project } = request
-  const coverage = computeCoverage(workspace.criteria, project.featureCanvasState?.nodes ?? [])
   const context = request.selectedContext
-  if (/coverage|missing|uncovered/i.test(request.instruction)) {
-    return {
-      kind: 'informational',
-      assistantMessage: `${coverage.coveredFeatureIds.length} of ${coverage.totalFeatures} eligible features have at least one committed criterion. ${coverage.uncovered.length} still need criteria.`,
-    }
-  }
   if (context?.criterionId) {
     return {
       kind: 'informational',
@@ -297,7 +219,7 @@ function informationalResponse(request: AcAssistantRequest): AcAssistantResponse
   return {
     kind: 'informational',
     assistantMessage:
-      'I can explain this artifact or prepare a structured proposal for validation scenarios and uncovered features. I cannot verify real product behaviour.',
+      'I can explain this artifact or prepare a structured proposal for validation scenarios grounded in linked PRD requirements. I cannot verify real product behaviour.',
   }
 }
 
@@ -339,15 +261,8 @@ export function createMockAcAssistantService(): AcAssistantService {
         /valid|invalid|edge case|reject|missing required/i.test(request.instruction) ||
         request.quickAction === 'edge-cases' ||
         request.quickAction === 'validation'
-      const wantsCoverage =
-        /missing criteria|uncovered|coverage gap|generate missing/i.test(request.instruction) &&
-        !wantsValidation
-
       if (wantsValidation) {
         return buildValidationProposal(request, nowIso)
-      }
-      if (wantsCoverage) {
-        return buildCoverageProposal(request, nowIso)
       }
       return informationalResponse(request)
     },

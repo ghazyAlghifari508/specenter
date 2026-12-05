@@ -187,22 +187,22 @@ describe('F15 AC workspace UI', () => {
   it('renders seeded Given/When/Then criteria and traceability reference', async () => {
     await renderWorkspace()
 
-    expect(container.textContent).toContain('Acceptance criteria')
-    expect(container.textContent).toContain('AC-001')
+    expect(container.textContent).toContain('Acceptance Criteria — Fintrack')
+    expect(container.textContent).toContain('AC-1.1')
     expect(container.textContent).toContain('Record a valid expense')
     expect(container.textContent).toContain('The user is signed in.')
-    expect(container.textContent).toContain('PRD sec_4_2')
+    expect(container.textContent).toContain('sec_4_2')
+    expect(container.textContent).toContain('source needs review')
   })
 
-  it('keeps criteria read-only while applying an AI proposal and opening coverage review', async () => {
+  it('keeps criteria read-only and applies an AI proposal without a coverage review feature', async () => {
     await renderWorkspace()
 
     expect(findButton(container, 'Add criterion')).toBeNull()
     expect(container.querySelector('[data-testid="criterion-editor"]')).toBeNull()
     expect(container.querySelector('[aria-label="Actions for AC-001"]')).toBeNull()
-    expect(findButton(container, 'Edit with AI')).not.toBeNull()
+    expect(container.querySelector('[data-testid="ac-assistant-panel"]')).not.toBeNull()
 
-    await clickButton(container, 'Edit with AI')
     await clickButton(container, 'Add validation scenarios')
     await flushUi()
     await clickButton(container, 'Review changes')
@@ -213,7 +213,7 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).toContain('Record a valid expense')
     expect(container.textContent).not.toContain('Review proposed changes')
 
-    await clickButton(container, 'Review coverage')
-    expect(document.body.textContent).toContain('Requirement coverage')
+    expect(findButton(container, 'Review coverage')).toBeNull()
+    expect(document.body.textContent).not.toContain('Requirement coverage')
   })
 })

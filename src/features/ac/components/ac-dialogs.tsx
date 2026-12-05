@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { PrdDocument } from '@/schemas/prd'
-import type { AcCoverage, AcVersion, AcWorkspaceState } from '@/schemas/ac'
+import type { AcVersion, AcWorkspaceState } from '@/schemas/ac'
 import { createAcFilename, serializeAcToMarkdown } from '../domain/criteria'
 export interface SourceRequirementDialogProps {
   open: boolean
@@ -54,62 +54,6 @@ export function SourceRequirementDialog({
           </Button>
           <Button onClick={onOpenInPrd}>
             {state === 'missing' ? 'Open PRD' : 'Open in PRD →'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export interface CoverageReviewDialogProps {
-  open: boolean
-  coverage: AcCoverage
-  onOpenChange: (open: boolean) => void
-  onGenerateMissing: () => void
-}
-
-export function CoverageReviewDialog({
-  open,
-  coverage,
-  onOpenChange,
-  onGenerateMissing,
-}: CoverageReviewDialogProps) {
-  const covered = coverage.totalFeatures - coverage.uncovered.length
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[440px]">
-        <DialogHeader>
-          <DialogTitle>Requirement coverage</DialogTitle>
-          <DialogDescription>
-            {coverage.totalFeatures === 0
-              ? 'This project has no eligible features yet.'
-              : `${covered} of ${coverage.totalFeatures} features have acceptance criteria.`}
-          </DialogDescription>
-        </DialogHeader>
-        {coverage.uncovered.length > 0 ? (
-          <div className="rounded-[9px] border border-amber-500/35 bg-amber-500/10 p-3">
-            <p className="text-[12px] font-medium text-foreground">
-              {coverage.uncovered.length} feature
-              {coverage.uncovered.length === 1 ? '' : 's'} need criteria:
-            </p>
-            <ul className="mt-1.5 space-y-1 text-[12px] text-foreground-secondary">
-              {coverage.uncovered.map((item) => (
-                <li key={item.featureId}>
-                  - {item.moduleTitle} / {item.title}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <p className="text-[12px] text-foreground-secondary">
-            {coverage.totalFeatures === 0
-              ? 'Add features in Feature Canvas before reviewing coverage.'
-              : 'Every feature has at least one acceptance criterion.'}
-          </p>
-        )}
-        <DialogFooter>
-          <Button disabled={coverage.uncovered.length === 0} onClick={onGenerateMissing}>
-            Generate missing criteria
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -22,7 +22,7 @@ export class AcAssistantError extends Error {
   }
 }
 
-export type AcQuickAction = 'coverage' | 'edge-cases' | 'clarity' | 'validation'
+export type AcQuickAction = 'edge-cases' | 'clarity' | 'validation'
 export type AcContextualAction = 'clarity' | 'concise' | 'expand' | 'rewrite' | 'custom'
 
 export interface SelectedAcContext {

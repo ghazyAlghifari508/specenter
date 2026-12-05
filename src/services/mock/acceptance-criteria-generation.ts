@@ -1,5 +1,9 @@
-import { extractTocHeadings } from '@/features/prd/domain/document-identity'
-import type { AcceptanceCriteriaGenerationResult, AcceptanceCriterionSeed } from '@/schemas/prd'
+import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
+import type {
+  AcceptanceCriteriaGenerationResult,
+  AcceptanceCriterionSeed,
+  PrdJsonNode,
+} from '@/schemas/prd'
 import {
   AcGenerationError,
   type AcceptanceCriteriaGenerationService,
@@ -70,74 +74,74 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
       }
 
       const headings = extractTocHeadings(request.document.content)
-      const mappingBySection = new Map(
-        request.document.sectionMappings.map((m) => [m.sectionId, m]),
+      const headingBySection = new Map(headings.map((heading) => [heading.sectionId, heading]))
+      const mappedSections = request.document.sectionMappings.filter(
+        (mapping) => mapping.sourceFeatureIds.length > 0,
       )
-
+      const deepestMappingByFeature = new Map<string, number>()
+      for (const mapping of mappedSections) {
+        for (const featureId of mapping.sourceFeatureIds) {
+          deepestMappingByFeature.set(
+            featureId,
+            Math.max(deepestMappingByFeature.get(featureId) ?? 0, mapping.level),
+          )
+        }
+      }
       const hierarchyNodes = request.project.featureCanvasState?.nodes ?? []
       const nodeById = new Map(hierarchyNodes.map((n) => [n.id, n]))
 
       const criteria: AcceptanceCriterionSeed[] = []
       let acCounter = 1
+      const seenPairs = new Set<string>()
 
-      for (const h of headings) {
-        // Focus concrete criteria generation on requirement headings (level 3 or non-overview headings)
-        if (h.level === 1) {
-          continue
-        }
-        const mapping = mappingBySection.get(h.sectionId)
-        const featureIds = mapping?.sourceFeatureIds ?? []
+      for (const mapping of mappedSections) {
+        const heading = headingBySection.get(mapping.sectionId)
+        if (!heading || heading.level < 2) continue
+        const sectionText = readSectionText(
+          request.document.content.content ?? [],
+          mapping.sectionId,
+        )
+        const requirementText = sectionText || heading.text
+        if (!requirementText.trim()) continue
 
-        if (featureIds.length > 0) {
-          for (const fid of featureIds) {
-            const featureNode = nodeById.get(fid)
-            const moduleNode = featureNode?.parentId ? nodeById.get(featureNode.parentId) : null
-            const code = `AC-${String(acCounter).padStart(2, '0')}`
-            acCounter += 1
-            criteria.push({
-              id: code,
-              featureId: fid,
-              moduleTitle: moduleNode?.title ?? h.text,
-              sourceRequirementIds: [h.sectionId],
-              title: featureNode ? `Verify ${featureNode.title}` : `Verify ${h.text}`,
-              givenText: `the user has access to ${request.project.name} and opens ${h.text}`,
-              whenText: `valid input is submitted for ${featureNode?.title ?? h.text}`,
-              thenText: 'the action persists cleanly and displays accurate confirmation',
-              additionalConditions: [],
-              scenarioType: null,
-            })
+        for (const featureId of mapping.sourceFeatureIds) {
+          if (mapping.level < (deepestMappingByFeature.get(featureId) ?? mapping.level)) continue
+          const featureNode = nodeById.get(featureId)
+          if (!featureNode || featureNode.kind !== 'feature') continue
+          if (
+            /not confirmed yet|details require confirmation|no feature behavior/i.test(
+              requirementText,
+            )
+          ) {
+            continue
           }
-        } else if (!h.text.toLowerCase().includes('functional requirements')) {
+          const pair = `${featureId}:${mapping.sectionId}`
+          if (seenPairs.has(pair)) continue
+          seenPairs.add(pair)
+          const moduleNode = featureNode.parentId ? nodeById.get(featureNode.parentId) : null
           const code = `AC-${String(acCounter).padStart(2, '0')}`
           acCounter += 1
           criteria.push({
             id: code,
-            featureId: null,
-            moduleTitle: h.text,
-            sourceRequirementIds: [h.sectionId],
-            title: `Verify ${h.text}`,
-            givenText: `the user is in ${request.project.name}`,
-            whenText: `requirements under "${h.text}" are exercised`,
-            thenText: 'expected behavior matches the committed PRD specification',
+            featureId,
+            moduleTitle: moduleNode?.kind === 'module' ? moduleNode.title : heading.text,
+            sourceRequirementIds: [mapping.sectionId],
+            title: featureNode.title,
+            givenText: `The user is working in the ${moduleNode?.kind === 'module' ? moduleNode.title : 'confirmed'} area.`,
+            whenText: `The user uses ${featureNode.title.toLocaleLowerCase()}.`,
+            thenText: requirementText,
             additionalConditions: [],
             scenarioType: null,
+            order: criteria.length,
           })
         }
       }
 
       if (criteria.length === 0) {
-        criteria.push({
-          id: 'AC-01',
-          featureId: null,
-          moduleTitle: request.project.name,
-          sourceRequirementIds: [],
-          title: `Core workflow for ${request.project.name}`,
-          givenText: 'an authenticated user opens the workspace',
-          whenText: 'the primary capability is invoked',
-          thenText: 'state persists reliably across sessions',
-          additionalConditions: [],
-          scenarioType: null,
-        })
+        throw new AcGenerationError(
+          'failed',
+          'The confirmed PRD has no specific, feature-linked requirement details to turn into testable acceptance criteria. Add concrete behavior to a feature requirement and try again.',
+        )
       }
 
       return {
@@ -152,6 +156,22 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
       }
     },
   }
+}
+
+function readSectionText(content: readonly PrdJsonNode[], sectionId: string): string {
+  const start = content.findIndex(
+    (node) => node.type === 'heading' && node.attrs?.blockId === sectionId,
+  )
+  if (start < 0) return ''
+  const startLevel = Number(content[start]?.attrs?.level ?? 2)
+  const blocks: string[] = []
+  for (let index = start + 1; index < content.length; index += 1) {
+    const node = content[index]!
+    if (node.type === 'heading' && Number(node.attrs?.level ?? 2) <= startLevel) break
+    const text = extractPlainText(node).trim()
+    if (text) blocks.push(text)
+  }
+  return blocks.join('\n')
 }
 
 export const mockAcceptanceCriteriaGenerationService: AcceptanceCriteriaGenerationService =

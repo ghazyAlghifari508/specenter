@@ -74,7 +74,7 @@ describe('F15 AC services', () => {
     expect(updated.downstreamArtifactStatus?.tasksNeedsReview).toBe(true)
   })
 
-  it('answers coverage questions without proposing document changes', async () => {
+  it('does not create generic criteria for uncovered features', async () => {
     const service = createMockAcAssistantService()
     const [fixture] = createSourceProjectFixtures(OWNER)
     const workspace = createAcWorkspaceFromGeneration('proj_fintrack', generation(), NOW)
@@ -87,13 +87,14 @@ describe('F15 AC services', () => {
       baseAcRevision: workspace.revision,
       sourcePrdRevision: 'rev_prd_1',
       sourceFeatureRevision: 'rev_features_1',
-      instruction: 'Where are the coverage gaps?',
+      instruction: 'Generate criteria for missing features.',
       delayMs: 0,
     }
     const response = await service.sendInstruction(request)
 
     expect(response.kind).toBe('informational')
-    expect(response.assistantMessage.toLowerCase()).toContain('coverage')
+    expect(response).not.toHaveProperty('proposal')
+    expect(response.assistantMessage).not.toContain('Verify ')
   })
 
   it('proposes structured validation scenarios tied to the current revision', async () => {
