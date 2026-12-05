@@ -25,6 +25,10 @@ export interface IdeaComposerProps {
   entrance?: boolean
   /** Draws the animated perimeter trace. */
   perimeter?: boolean
+  /** Hides the internal submit button when a parent provides its own actions. */
+  showSubmitButton?: boolean
+  /** Prevents submitting while a parent-owned operation is pending. */
+  submitDisabled?: boolean
 }
 
 const DEFAULT_PLACEHOLDER = 'Describe the app you want to build...'
@@ -84,6 +88,8 @@ export function IdeaComposer({
   typingExamples,
   entrance = false,
   perimeter = false,
+  showSubmitButton = true,
+  submitDisabled = false,
 }: IdeaComposerProps) {
   const navigate = useNavigate()
   const fallbackId = useId()
@@ -99,7 +105,7 @@ export function IdeaComposer({
 
   const currentValue = value !== undefined ? value : uncontrolledValue
   const trimmedValue = currentValue.trim()
-  const canSubmit = trimmedValue.length > 0 && !isSubmitting
+  const canSubmit = trimmedValue.length > 0 && !isSubmitting && !submitDisabled
   const showTypingPlaceholder =
     Boolean(typingExamples?.length) && currentValue.length === 0 && !prefersReducedMotion
 
@@ -153,7 +159,9 @@ export function IdeaComposer({
     const trimmed = trimmedValue
 
     if (onSubmit) {
-      setIsSubmitting(true)
+      if (showSubmitButton) {
+        setIsSubmitting(true)
+      }
       onSubmit(trimmed)
       return
     }
@@ -226,26 +234,28 @@ export function IdeaComposer({
         {showTypingPlaceholder ? <TypingPlaceholder examples={typingExamples!} active /> : null}
       </div>
 
-      <div className="mt-3 flex items-center justify-end gap-3">
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          aria-label={isSubmitting ? 'Preparing workspace' : 'Submit app idea'}
-          className={cn(
-            'inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
-            canSubmit
-              ? 'cursor-pointer bg-accent text-accent-foreground hover:bg-accent-hover'
-              : 'cursor-not-allowed bg-surface-secondary text-foreground-muted opacity-65',
-          )}
-        >
-          {isSubmitting ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : (
-            <ArrowUp className="size-4 stroke-[2.25]" aria-hidden="true" />
-          )}
-        </button>
-      </div>
+      {showSubmitButton ? (
+        <div className="mt-3 flex items-center justify-end gap-3">
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            aria-label={isSubmitting ? 'Preparing workspace' : 'Submit app idea'}
+            className={cn(
+              'inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+              canSubmit
+                ? 'cursor-pointer bg-accent text-accent-foreground hover:bg-accent-hover'
+                : 'cursor-not-allowed bg-surface-secondary text-foreground-muted opacity-65',
+            )}
+          >
+            {isSubmitting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ArrowUp className="size-4 stroke-[2.25]" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      ) : null}
     </form>
   )
 }

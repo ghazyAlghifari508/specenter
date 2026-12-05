@@ -402,6 +402,12 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
 
     await clickButton(cancelMount.container, 'Generate features')
     await flushUi(2)
+    expect(
+      cancelMount.container.querySelector('[data-testid="shared-generation-state"]'),
+    ).toBeNull()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 420))
+    })
     expect(cancelMount.container.textContent).toContain('Generating your features')
     await clickButton(cancelMount.container, 'Cancel')
     await flushUi()

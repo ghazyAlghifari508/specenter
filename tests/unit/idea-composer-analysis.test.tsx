@@ -252,6 +252,15 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     expect(app.container.querySelector('svg[class*="sp-logo"]')).not.toBeNull()
     expect(app.container.textContent).toContain('New project')
     expect(app.container.textContent).toContain('What are you building?')
+    const ideaIllustration = app.container.querySelector<SVGSVGElement>(
+      '[data-testid="project-idea-illustration"] svg',
+    )
+    expect(ideaIllustration?.getAttribute('viewBox')).toBe('0 0 180 142')
+    expect(
+      (ideaIllustration?.compareDocumentPosition(
+        app.container.querySelector('#project-idea-heading')!,
+      ) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
     expect(app.container.querySelector('nav[aria-label="Project planning stages"]')).not.toBeNull()
     expect(app.container.querySelector('main')?.classList.contains('justify-center')).toBe(true)
     expect(app.container.querySelector('[data-testid="composer-perimeter"]')).toBeNull()
@@ -362,7 +371,14 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     await clickSubmitButton(app.container)
     await flushUi(2)
 
-    expect(app.container.textContent).toContain('Analyzing your idea')
+    expect(getComposerTextarea(app.container)).not.toBeNull()
+    expect(app.container.querySelector('[data-testid="shared-generation-state"]')).toBeNull()
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 420))
+    })
+
+    expect(app.container.textContent).toContain('Understanding your project')
     expect(app.container.textContent).toContain('Identifying core requirements')
 
     // Cancel in-flight analysis

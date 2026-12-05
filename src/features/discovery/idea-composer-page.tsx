@@ -16,6 +16,7 @@ import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { AnalysisState, type AnalysisViewState } from './components/analysis-state'
 import { ExitConfirmationDialog } from './components/exit-confirmation-dialog'
+import { ProjectIdeaIllustration } from './components/project-idea-illustration'
 import { cn } from '@/lib/cn'
 
 export interface IdeaComposerPageProps {
@@ -45,6 +46,7 @@ export function IdeaComposerPage({
   const [ideaText, setIdeaText] = useState(() => initialPending?.idea ?? '')
   const [hasCarriedOverIdea, setHasCarriedOverIdea] = useState(() => Boolean(initialPending?.idea))
   const [phase, setPhase] = useState<ComposerPhase>('composer')
+  const [isAnalysisPending, setIsAnalysisPending] = useState(false)
   const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
 
@@ -53,11 +55,16 @@ export function IdeaComposerPage({
   const abortControllerRef = useRef<AbortController | null>(null)
   const requestTokenRef = useRef(0)
   const cancelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const analysisPendingRef = useRef(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort()
+      if (loadingTimerRef.current) {
+        clearTimeout(loadingTimerRef.current)
+      }
       if (cancelTimerRef.current) {
         clearTimeout(cancelTimerRef.current)
       }
@@ -86,7 +93,12 @@ export function IdeaComposerPage({
 
   const handleSubmitIdea = async () => {
     const trimmed = ideaText.trim()
-    if (trimmed.length === 0 || phase === 'loading' || phase === 'cancelling') {
+    if (
+      trimmed.length === 0 ||
+      analysisPendingRef.current ||
+      phase === 'loading' ||
+      phase === 'cancelling'
+    ) {
       return
     }
 
@@ -99,8 +111,15 @@ export function IdeaComposerPage({
     const controller = new AbortController()
     abortControllerRef.current = controller
     const token = ++requestTokenRef.current
-
-    setPhase('loading')
+    analysisPendingRef.current = true
+    setIsAnalysisPending(true)
+    setPhase('composer')
+    loadingTimerRef.current = setTimeout(() => {
+      loadingTimerRef.current = null
+      if (!controller.signal.aborted && requestTokenRef.current === token) {
+        setPhase('loading')
+      }
+    }, 400)
 
     try {
       const analysis = await discoveryService.analyzeIdea({
@@ -163,6 +182,13 @@ export function IdeaComposerPage({
       }
 
       setPhase('failed')
+    } finally {
+      if (loadingTimerRef.current) {
+        clearTimeout(loadingTimerRef.current)
+        loadingTimerRef.current = null
+      }
+      analysisPendingRef.current = false
+      setIsAnalysisPending(false)
     }
   }
 
@@ -172,6 +198,12 @@ export function IdeaComposerPage({
     }
     requestTokenRef.current += 1
     abortControllerRef.current?.abort()
+    if (loadingTimerRef.current) {
+      clearTimeout(loadingTimerRef.current)
+      loadingTimerRef.current = null
+    }
+    analysisPendingRef.current = false
+    setIsAnalysisPending(false)
     setPhase('cancelling')
 
     if (cancelSettleMs <= 0) {
@@ -203,13 +235,15 @@ export function IdeaComposerPage({
       mainClassName="justify-center"
     >
       {phase === 'composer' ? (
-        <section className="flex w-full max-w-[680px] flex-col items-center">
+        <section className="my-auto flex w-full max-w-[780px] flex-col items-center">
           {hasCarriedOverIdea ? (
             <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent-subtle px-3 py-1 text-[12px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
               <Info className="size-3.5" aria-hidden="true" />
               <span>Idea carried over from landing page</span>
             </div>
           ) : null}
+
+          <ProjectIdeaIllustration />
 
           <h1
             id="project-idea-heading"
@@ -228,6 +262,7 @@ export function IdeaComposerPage({
               onSubmit={() => {
                 void handleSubmitIdea()
               }}
+              submitDisabled={isAnalysisPending}
               textareaRef={textareaRef}
               typingExamples={HERO_TYPING_EXAMPLES}
               entrance

@@ -381,6 +381,10 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
       techStackService: delayedService,
     })
 
+    expect(container.querySelector('[data-testid="shared-generation-state"]')).toBeNull()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 420))
+    })
     expect(container.textContent).toContain('Preparing your tech stack')
     await clickButton(container, 'Cancel')
     await flushUi()

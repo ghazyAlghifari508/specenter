@@ -116,6 +116,7 @@ function TechStackWorkspaceSession({
   const [validationMessage, setValidationMessage] = useState<string | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
+  const [isGenerationStateVisible, setIsGenerationStateVisible] = useState(false)
 
   const [activeSelectorCategoryId, setActiveSelectorCategoryId] = useState<string | null>(null)
   const [addCategoryOpen, setAddCategoryOpen] = useState(false)
@@ -125,6 +126,26 @@ function TechStackWorkspaceSession({
   const recommendTokenRef = useRef(0)
   const generateAbortRef = useRef<AbortController | null>(null)
   const generateTokenRef = useRef(0)
+  const generationVisibilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const startDelayedGenerationVisibility = () => {
+    if (generationVisibilityTimerRef.current) {
+      clearTimeout(generationVisibilityTimerRef.current)
+    }
+    setIsGenerationStateVisible(false)
+    generationVisibilityTimerRef.current = setTimeout(() => {
+      generationVisibilityTimerRef.current = null
+      setIsGenerationStateVisible(true)
+    }, 400)
+  }
+
+  const clearDelayedGenerationVisibility = () => {
+    if (generationVisibilityTimerRef.current) {
+      clearTimeout(generationVisibilityTimerRef.current)
+      generationVisibilityTimerRef.current = null
+    }
+    setIsGenerationStateVisible(false)
+  }
 
   const draftRef = useRef(draft)
   useEffect(() => {
@@ -144,6 +165,9 @@ function TechStackWorkspaceSession({
       window.removeEventListener('online', onOnline)
       recommendAbortRef.current?.abort()
       generateAbortRef.current?.abort()
+      if (generationVisibilityTimerRef.current) {
+        clearTimeout(generationVisibilityTimerRef.current)
+      }
     }
   }, [])
 
@@ -175,6 +199,7 @@ function TechStackWorkspaceSession({
   }
 
   const executeRecommendationAsync = async () => {
+    startDelayedGenerationVisibility()
     recommendAbortRef.current?.abort()
     const controller = new AbortController()
     recommendAbortRef.current = controller
@@ -232,6 +257,8 @@ function TechStackWorkspaceSession({
         }
       }
       setPhase('recommend-failed')
+    } finally {
+      clearDelayedGenerationVisibility()
     }
   }
 
@@ -243,6 +270,7 @@ function TechStackWorkspaceSession({
       return
     }
     setPhase('preparing')
+    startDelayedGenerationVisibility()
     setUsageErrorVisible(false)
     setNetworkErrorVisible(false)
     void executeRecommendationAsync()
@@ -422,7 +450,6 @@ function TechStackWorkspaceSession({
     const resetDraft = applyResetToRecommended(current)
     commitDraftUpdate(resetDraft)
   }
-
 
   const handleApplyResolutionChanges = (
     changes: { categoryId: string; technologyId: string }[],
@@ -655,6 +682,7 @@ function TechStackWorkspaceSession({
     const operationId = `gen_${project.id}_${Date.now()}`
 
     setPhase('generating-features')
+    startDelayedGenerationVisibility()
     setUsageErrorVisible(false)
     setNetworkErrorVisible(false)
 
@@ -716,16 +744,24 @@ function TechStackWorkspaceSession({
         }
       }
       setPhase('feature-gen-failed')
+    } finally {
+      clearDelayedGenerationVisibility()
     }
   }
 
   const persistenceStatus: PersistenceStatus = isOffline ? 'offline' : saveState
 
+  const isShowingGenerationState =
+    isGenerationStateVisible && (phase === 'preparing' || phase === 'generating-features')
+  const isHoldingWorkspaceDuringGeneration =
+    Boolean(draft) &&
+    (phase === 'preparing' || phase === 'generating-features') &&
+    !isShowingGenerationState
   const layoutMode =
-    phase === 'preparing' ||
     phase === 'recommend-failed' ||
-    phase === 'generating-features' ||
-    phase === 'feature-gen-failed'
+    phase === 'feature-gen-failed' ||
+    isShowingGenerationState ||
+    (phase === 'preparing' && !draft)
       ? 'generation'
       : 'tech-stack'
 
@@ -786,11 +822,12 @@ function TechStackWorkspaceSession({
       isSavingExit={isSavingExit}
       mainClassName={isCenteredPhase ? 'justify-center' : 'justify-start'}
     >
-      {phase === 'preparing' ? (
+      {phase === 'preparing' && isGenerationStateVisible ? (
         <PreparingTechStackCard
           onCancel={() => {
             recommendTokenRef.current += 1
             recommendAbortRef.current?.abort()
+            clearDelayedGenerationVisibility()
             if (draft) {
               setPhase('workspace')
             } else {
@@ -810,11 +847,12 @@ function TechStackWorkspaceSession({
         />
       ) : null}
 
-      {phase === 'generating-features' ? (
+      {phase === 'generating-features' && isGenerationStateVisible ? (
         <GeneratingFeaturesCard
           onCancel={() => {
             generateTokenRef.current += 1
             generateAbortRef.current?.abort()
+            clearDelayedGenerationVisibility()
             setPhase('workspace')
           }}
         />
@@ -829,7 +867,7 @@ function TechStackWorkspaceSession({
         />
       ) : null}
 
-      {phase === 'workspace' && draft ? (
+      {(phase === 'workspace' || isHoldingWorkspaceDuringGeneration) && draft ? (
         <div className="w-full max-w-[1060px] space-y-5">
           {/* Page title */}
           <div>

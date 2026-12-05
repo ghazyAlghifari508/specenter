@@ -455,6 +455,47 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   color: var(--foreground);
 }
 
+.feature-canvas-surface {
+  --feature-canvas-dot: #d4d7dd;
+  --feature-minimap-bg: #f8f9fb;
+  --feature-minimap-border: #c7cdd5;
+  --feature-minimap-mask: rgb(31 41 55 / 13%);
+  --feature-minimap-mask-stroke: #74808d;
+  --feature-minimap-node: #677384;
+  --feature-minimap-node-stroke: #374151;
+  background-color: var(--canvas-background);
+}
+
+.dark .feature-canvas-surface {
+  --feature-canvas-dot: #3b3b3b;
+  --feature-minimap-bg: #24272b;
+  --feature-minimap-border: #555b63;
+  --feature-minimap-mask: rgb(226 232 240 / 13%);
+  --feature-minimap-mask-stroke: #a1a8b0;
+  --feature-minimap-node: #969faa;
+  --feature-minimap-node-stroke: #d1d5db;
+}
+
+.feature-canvas-dot-grid {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle,
+    var(--feature-canvas-dot) 0.9px,
+    transparent 1.1px
+  );
+  background-position: 0 0;
+  background-size: 20px 20px;
+}
+
+.feature-flow.react-flow {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
 .feature-flow .react-flow__node,
 .task-flow .react-flow__node {
   font-family: var(--font-sans);
@@ -468,6 +509,49 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 .feature-flow .react-flow__edge.selected .react-flow__edge-path,
 .task-flow .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--accent);
+}
+
+.generation-progress-indicator {
+  transform: translateX(-110%);
+  animation: specenter-generation-progress 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.project-idea-illustration {
+  --spec-illustration-rear: #f3f4f6;
+  --spec-illustration-front: #ffffff;
+  --spec-illustration-border: #c9cdd3;
+  --spec-illustration-muted: #b0b5bd;
+  --spec-illustration-line: #9299a3;
+  --spec-illustration-check: #9ba2ab;
+  --spec-illustration-accent-surface: #e2f4f8;
+  --spec-illustration-accent: #009bbc;
+}
+
+.dark .project-idea-illustration {
+  --spec-illustration-rear: #222222;
+  --spec-illustration-front: #202020;
+  --spec-illustration-border: #626262;
+  --spec-illustration-muted: #626262;
+  --spec-illustration-line: #818181;
+  --spec-illustration-check: #7a7a7a;
+  --spec-illustration-accent-surface: #16404a;
+  --spec-illustration-accent: #00b8dd;
+}
+
+@keyframes specenter-generation-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(310%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .generation-progress-indicator {
+    animation: none;
+    transform: translateX(0);
+  }
 }
 
 .task-flow .react-flow__controls {
