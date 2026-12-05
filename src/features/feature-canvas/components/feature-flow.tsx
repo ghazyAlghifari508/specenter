@@ -1,7 +1,5 @@
 import '@xyflow/react/dist/style.css'
 import {
-  Background,
-  BackgroundVariant,
   type Edge,
   MiniMap,
   type Node,
@@ -363,8 +361,9 @@ function FeatureFlowCanvasInner({
     <div
       data-testid="feature-flow-container"
       data-tool-mode={isPanMode ? 'pan' : 'select'}
-      className="relative h-full w-full"
+      className="feature-canvas-surface relative h-full w-full overflow-hidden"
     >
+      <div className="feature-canvas-dot-grid" aria-hidden="true" />
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
@@ -403,24 +402,27 @@ function FeatureFlowCanvasInner({
           onViewportChange(viewport)
         }}
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={18}
-          size={1.25}
-          color="var(--canvas-grid)"
-        />
         <MiniMap
           pannable
           zoomable
+          bgColor="var(--feature-minimap-bg)"
+          maskColor="var(--feature-minimap-mask)"
+          maskStrokeColor="var(--feature-minimap-mask-stroke)"
+          maskStrokeWidth={1}
+          nodeStrokeColor={(node) =>
+            selectedSet.has(node.id) ? 'var(--accent)' : 'var(--feature-minimap-node-stroke)'
+          }
+          nodeBorderRadius={4}
           style={{
             width: 180,
             height: 110,
-            backgroundColor: 'var(--canvas-surface)',
-            border: '1px solid var(--border)',
+            backgroundColor: 'var(--feature-minimap-bg)',
+            border: '1px solid var(--feature-minimap-border)',
             borderRadius: '10px',
+            overflow: 'hidden',
           }}
           nodeColor={(node) =>
-            selectedSet.has(node.id) ? 'var(--accent)' : 'var(--canvas-node-border)'
+            selectedSet.has(node.id) ? 'var(--accent)' : 'var(--feature-minimap-node)'
           }
           className="hidden sm:block"
         />

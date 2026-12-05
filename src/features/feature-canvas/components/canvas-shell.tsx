@@ -1,10 +1,8 @@
-import { Link } from '@tanstack/react-router'
-import { AlertTriangle, ListTree, RefreshCw, WifiOff } from 'lucide-react'
+import { AlertTriangle, FileText, ListTree, RefreshCw, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import { PlanningNavSteps } from '@/components/layout/pre-workspace/project-header'
+import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
 import type { CanvasSaveStatus } from '../store/feature-canvas-store'
 import { FeatureSearch } from './feature-search'
@@ -20,18 +18,14 @@ export interface CanvasShellRecoveryBanner {
 
 export interface CanvasShellProps {
   projectName: string
-  moduleCount: number
-  featureCount: number
   nodes: readonly FeatureHierarchyNode[]
   saveStatus: CanvasSaveStatus
-  saveErrorMessage?: string | null
   searchQuery: string
   mobileView: 'canvas' | 'outline'
   banner?: CanvasShellRecoveryBanner | null
   inspectorAside?: ReactNode
   onSearchQueryChange: (query: string) => void
   onSelectSearchResult: (nodeId: string) => void
-  onOpenAiRevision: () => void
   onToggleMobileView: (view: 'canvas' | 'outline') => void
   onSaveAndExit: () => void
   onGeneratePrd: () => void
@@ -41,33 +35,16 @@ export interface CanvasShellProps {
   children: ReactNode
 }
 
-function renderSaveLabel(status: CanvasSaveStatus, errorMessage?: string | null): string {
-  switch (status) {
-    case 'saving':
-      return 'Saving...'
-    case 'dirty':
-      return 'Unsaved changes'
-    case 'error':
-      return errorMessage || "Couldn't save"
-    default:
-      return 'Saved.'
-  }
-}
-
 export function CanvasShell({
   projectName,
-  moduleCount,
-  featureCount,
   nodes,
   saveStatus,
-  saveErrorMessage,
   searchQuery,
   mobileView,
   banner,
   inspectorAside,
   onSearchQueryChange,
   onSelectSearchResult,
-  onOpenAiRevision,
   onToggleMobileView,
   onSaveAndExit,
   onGeneratePrd,
@@ -78,147 +55,23 @@ export function CanvasShell({
 }: CanvasShellProps) {
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
-      {/* Topbar (50px) */}
-      <header className="flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2 text-[14px]">
-          <Link
-            to="/app"
-            aria-label="Back to projects"
-            className="inline-flex shrink-0 items-center gap-2 font-medium text-foreground hover:opacity-85 focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <SpecenterLogo kind="lockup" size={84} decorative />
-          </Link>
-          <span className="hidden text-foreground-muted sm:inline" aria-hidden="true">
-            /
-          </span>
-          <span
-            title={projectName}
-            className="max-w-[140px] truncate font-medium text-foreground-secondary sm:max-w-[240px]"
-          >
-            {projectName}
-          </span>
-        </div>
-
-        {/* Desktop stage indicator — shared planning navbar */}
-        <PlanningNavSteps
-          activeStage="features"
-          completedStages={['idea', 'discovery', 'tech-stack']}
-          onNavigateStage={(stage) => {
-            if ((stage === 'discovery' || stage === 'tech-stack') && onNavigateStage) {
-              onNavigateStage(stage)
-            }
-          }}
-          className="hidden lg:flex"
-        />
-
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-          <div className="hidden items-center gap-1.5 text-[12px] md:flex">
-            <span
-              className={cn(
-                saveStatus === 'error'
-                  ? 'text-danger-text font-medium'
-                  : 'text-foreground-secondary',
-              )}
-            >
-              {renderSaveLabel(saveStatus, saveErrorMessage)}
-            </span>
-            {saveStatus === 'error' && onRetrySave ? (
-              <button
-                type="button"
-                onClick={onRetrySave}
-                className="text-[12px] font-medium text-accent underline underline-offset-2"
-              >
-                Retry
-              </button>
-            ) : null}
-          </div>
-
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={isSavingAndExiting}
-            onClick={onSaveAndExit}
-            className="hidden h-8 px-2.5 text-[12px] sm:inline-flex"
-          >
-            {isSavingAndExiting ? 'Saving...' : 'Save & exit'}
-          </Button>
-
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={onGeneratePrd}
-            className="h-8 px-3 text-[12px]"
-          >
-            Generate PRD
-          </Button>
-        </div>
-      </header>
-
-      {/* Canvas Toolbar (42px) */}
-      <div className="flex h-[42px] shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="hidden text-[13px] font-medium text-foreground sm:inline">
-            Feature Canvas
-          </h1>
-          <span className="hidden text-foreground-muted sm:inline" aria-hidden="true">
-            |
-          </span>
-          <span
-            data-testid="canvas-hierarchy-counts"
-            className="truncate text-[12px] text-foreground-secondary"
-          >
-            {moduleCount} {moduleCount === 1 ? 'module' : 'modules'} - {featureCount}{' '}
-            {featureCount === 1 ? 'feature' : 'features'}
-          </span>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7 px-2 text-[11px]"
-            onClick={onOpenAiRevision}
-          >
-            Revise with AI
-          </Button>
-          <FeatureSearch
-            nodes={nodes}
-            query={searchQuery}
-            onQueryChange={onSearchQueryChange}
-            onSelectResult={onSelectSearchResult}
-          />
-
-          {/* Mobile Outline Switch + Save & Exit compact trigger */}
-          <button
-            type="button"
-            aria-label={mobileView === 'outline' ? 'Show canvas' : 'Show hierarchy outline'}
-            aria-pressed={mobileView === 'outline'}
-            onClick={() => onToggleMobileView(mobileView === 'outline' ? 'canvas' : 'outline')}
-            className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-[7px] border px-2 text-[12px] font-medium transition-colors md:hidden',
-              mobileView === 'outline'
-                ? 'border-accent bg-accent-soft text-accent'
-                : 'border-border bg-surface-elevated text-foreground',
-            )}
-          >
-            <ListTree className="size-3.5" aria-hidden="true" />
-            <span>Outline</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isSavingAndExiting}
-            onClick={onSaveAndExit}
-            className="inline-flex h-7 items-center rounded-[7px] border border-border px-2 text-[11px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground sm:hidden"
-          >
-            Exit
-          </button>
-        </div>
-      </div>
-
+      <ProjectHeader
+        projectLabel={projectName}
+        mode="features"
+        activeStage="features"
+        completedStages={['idea', 'discovery', 'tech-stack']}
+        persistenceStatus={saveStatus}
+        persistenceNearProject
+        onRetrySave={onRetrySave}
+        onSaveAndExit={onSaveAndExit}
+        isSavingExit={isSavingAndExiting}
+        stageClassName="hidden lg:flex"
+        onNavigateStage={(stage) => {
+          if ((stage === 'discovery' || stage === 'tech-stack') && onNavigateStage) {
+            onNavigateStage(stage)
+          }
+        }}
+      />
       {/* Inline Recovery Banner when present */}
       {banner ? (
         <div
@@ -269,7 +122,50 @@ export function CanvasShell({
 
       {/* Main Workspace Area: Canvas + Right Inspector */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-canvas-bg">
-        <main className="relative min-w-0 flex-1 overflow-hidden">{children}</main>
+        <main className="relative min-w-0 flex-1 overflow-hidden">
+          <div className="relative h-full w-full">
+            {children}
+            <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-start gap-2">
+              <div className="pointer-events-auto">
+                <FeatureSearch
+                  nodes={nodes}
+                  query={searchQuery}
+                  onQueryChange={onSearchQueryChange}
+                  onSelectResult={onSelectSearchResult}
+                />
+              </div>
+              <div className="pointer-events-auto flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={onGeneratePrd}
+                  className="h-8 gap-1.5 px-2.5 text-[12px]"
+                >
+                  <FileText className="size-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Generate PRD</span>
+                </Button>
+                <button
+                  type="button"
+                  aria-label={mobileView === 'outline' ? 'Show canvas' : 'Show hierarchy outline'}
+                  aria-pressed={mobileView === 'outline'}
+                  onClick={() =>
+                    onToggleMobileView(mobileView === 'outline' ? 'canvas' : 'outline')
+                  }
+                  className={cn(
+                    'inline-flex h-8 items-center gap-1 rounded-[7px] border px-2 text-[12px] font-medium transition-colors md:hidden',
+                    mobileView === 'outline'
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-border bg-surface-elevated text-foreground',
+                  )}
+                >
+                  <ListTree className="size-3.5" aria-hidden="true" />
+                  <span>Outline</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
         {inspectorAside}
       </div>
     </div>

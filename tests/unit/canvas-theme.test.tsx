@@ -155,6 +155,11 @@ describe('planning canvas theme resolution', () => {
     }
 
     expectTheme('light')
+    const featureGrid = container.querySelector('.feature-canvas-dot-grid')
+    expect(featureGrid).not.toBeNull()
+    expect(featureGrid?.nextElementSibling).toBe(container.querySelector('.feature-flow'))
+    expect(container.querySelector('.feature-flow .react-flow__background')).toBeNull()
+    expect(container.querySelector('.feature-flow .react-flow__minimap')).not.toBeNull()
     expect(container.querySelector('button[aria-label="Add task"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Edit T-001 with AI"]')).not.toBeNull()
     expect(container.textContent).not.toContain('Change status')

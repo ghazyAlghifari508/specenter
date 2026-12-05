@@ -12,6 +12,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
+import { validateHierarchy } from '@/features/feature-canvas/domain/hierarchy-validation'
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
@@ -24,6 +25,8 @@ import {
 } from '@/services/mock/projects'
 import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
+import { createMockTechStackService } from '@/services/mock/tech-stack'
+import type { TechStackService } from '@/services/tech-stack'
 import { useMockSessionStore } from '@/stores/mock-session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -176,6 +179,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
   async function renderFeatureCanvasRoute(options: {
     projectService: ProjectService
     prdService?: PrdGenerationService
+    techStackService?: TechStackService
     prdDelayMs?: number
     simulatePrdOutcome?: PrdGenerationOutcome
     planTier?: 'free' | 'pro' | 'max'
@@ -194,6 +198,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
           <FeatureCanvasPage
             projectId={projectId}
             projectService={options.projectService}
+            techStackService={options.techStackService}
             prdGenerationService={options.prdService}
             prdDelayMs={options.prdDelayMs ?? 0}
             simulatePrdOutcome={options.simulatePrdOutcome}
@@ -241,11 +246,19 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await renderFeatureCanvasRoute({ projectService })
 
+    const logoHosts = Array.from(container.querySelectorAll('header [aria-hidden="true"]')).filter(
+      (element) => element.querySelector('svg[class*="sp-logo"]'),
+    )
+    expect(logoHosts).toHaveLength(2)
+    expect(logoHosts[0]?.className).toContain('hidden')
+    expect(logoHosts[0]?.className).toContain('sm:inline-flex')
+    expect(logoHosts[1]?.className).toContain('sm:hidden')
+
     expect(container.textContent).toContain('InvoiceFlow')
     expect(container.textContent).not.toContain('Fintrack')
-    expect(container.querySelector('[data-testid="canvas-hierarchy-counts"]')?.textContent).toBe(
-      '2 modules - 2 features',
-    )
+    expect(container.querySelector('[data-testid="canvas-hierarchy-counts"]')).toBeNull()
+    expect(container.textContent).not.toContain('Revise with AI')
+    expect(container.textContent).toContain('Generate PRD')
     expect(container.querySelector('[contenteditable="true"]')).toBeNull()
     expect(container.querySelector('#inspector-node-title')).toBeNull()
     expect(findButtonByText(container, 'Add module')).toBeNull()
@@ -262,6 +275,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await setInputValue(searchInput, 'Passkey')
     await flushUi(4)
     const searchOption = container.querySelector<HTMLButtonElement>('[role="option"]')
+    expect(container.querySelector('[role="listbox"]')?.classList.contains('right-0')).toBe(true)
     expect(searchOption?.textContent).toContain('Passkey check')
     await clickElement(searchOption)
     await flushUi(4)
@@ -271,42 +285,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('#inspector-node-title')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
 
-    const nodesBeforeProposal = useFeatureCanvasStore.getState().canvasState!.nodes
-    await clickElement(findButtonByText(container, 'Edit with AI'))
-    const revisionInput = document.body.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Describe the feature change"]',
-    )!
-    await setInputValue(
-      revisionInput,
-      'Add recurring expenses and organize them under Transactions.',
-    )
-    await clickElement(findButtonByText(document.body, 'Generate proposal'))
-    expect(document.body.textContent).toContain('Add subfeature: Recurring expenses')
-    expect(useFeatureCanvasStore.getState().canvasState!.nodes).toEqual(nodesBeforeProposal)
-    await clickElement(findButtonByText(document.body, 'Discard proposal'))
-    expect(useFeatureCanvasStore.getState().canvasState!.nodes).toEqual(nodesBeforeProposal)
-
-    await clickElement(findButtonByText(container, 'Edit with AI'))
-    await setInputValue(
-      document.body.querySelector<HTMLTextAreaElement>(
-        'textarea[aria-label="Describe the feature change"]',
-      )!,
-      'Add recurring expenses and organize them under Transactions.',
-    )
-    await clickElement(findButtonByText(document.body, 'Generate proposal'))
-    await clickElement(findButtonByText(document.body, 'Apply proposal'))
-    const appliedNode = useFeatureCanvasStore
-      .getState()
-      .canvasState?.nodes.find((node) => node.title === 'Recurring expenses')
-    expect(appliedNode).toMatchObject({ kind: 'subfeature', parentId: 'feat_sso' })
-    await flushUi(75)
-    const savedProject = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: 'proj_f13_demo',
-    })
+    expect(findButtonByText(container, 'Edit with AI')).toBeNull()
     expect(
-      savedProject?.featureCanvasState?.nodes.some((node) => node.id === appliedNode?.id),
-    ).toBe(true)
+      document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
+    ).toBeNull()
 
     // Switch to Outline view cleanly (canonical shared hierarchy)
     const outlineToggle = container.querySelector<HTMLButtonElement>(
@@ -318,7 +300,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(outlineView?.textContent).toContain('Passkey check')
   })
 
-  it('blocks PRD generation for invalid hierarchy without exposing manual repair controls', async () => {
+  it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
     const base = seedFeatureCanvasProject()
     const corruptedState: ProjectRecord['featureCanvasState'] = {
       projectId: base.id,
@@ -369,18 +351,41 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
     const projectService = createMockProjectService()
     const prdService = createMockPrdGenerationService()
+    const techStackService = createMockTechStackService({ defaultDelayMs: 0 })
+    const generateFeatures = vi.spyOn(techStackService, 'generateFeatures')
 
-    const { router } = await renderFeatureCanvasRoute({ projectService, prdService })
+    const { router } = await renderFeatureCanvasRoute({
+      projectService,
+      prdService,
+      techStackService,
+    })
 
     expect(container.textContent).toContain('Some features need a valid parent')
 
-    // Invalid generated structure must not pass to PRD generation or expose manual repair.
+    // Invalid hierarchy cannot pass to PRD generation. Recovery uses the feature generator.
     await clickElement(findButtonByText(container, 'Generate PRD'))
     await flushUi(4)
-    expect(container.textContent).toContain('generated hierarchy needs AI repair')
+    expect(container.textContent).toContain('Fix the invalid hierarchy')
     expect(findButtonByText(container, 'Apply fixes')).toBeNull()
     expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
     expect(container.textContent).toContain('Some features need a valid parent')
+
+    await clickElement(findButtonByText(container, 'Regenerate hierarchy'))
+    expect(generateFeatures).toHaveBeenCalledOnce()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300))
+    })
+    await flushUi(8)
+    const regenerated = useFeatureCanvasStore.getState().canvasState!
+    expect(regenerated.nodes.some((node) => node.id === 'feat_orphan')).toBe(false)
+    expect(regenerated.nodes.some((node) => node.kind === 'module')).toBe(true)
+    expect(validateHierarchy(regenerated.nodes).valid).toBe(true)
+    expect(container.textContent).not.toContain('Some features need a valid parent')
+    const savedProject = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    expect(savedProject?.featureCanvasState?.hierarchyRevision).toBe(regenerated.hierarchyRevision)
   })
 
   it('handles Free vs Pro insufficient AI usage and PRD cancellation cleanly', async () => {
@@ -404,7 +409,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
     await flushUi(4)
-    expect(container.textContent).toContain('Feature Canvas')
+    expect(container.textContent).toContain('Generate PRD')
   })
 
   it('shows View plans on Free plan insufficient AI usage', async () => {
@@ -426,7 +431,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
     await flushUi(4)
-    expect(container.textContent).toContain('Feature Canvas')
+    expect(container.textContent).toContain('Generate PRD')
   })
 
   it('aborts PRD generation cleanly on Cancel without advancing planningStage', async () => {
@@ -437,15 +442,17 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await renderFeatureCanvasRoute({
       projectService,
       prdService,
-      prdDelayMs: 400,
+      prdDelayMs: 1200,
     })
     await clickElement(findButtonByText(container, 'Generate PRD'))
-    await flushUi(3)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 420))
+    })
     expect(container.textContent).toContain('Generating your PRD')
 
     await clickElement(findButtonByText(container, 'Cancel'))
     await flushUi(8)
-    expect(container.textContent).toContain('Feature Canvas')
+    expect(container.textContent).toContain('Generate PRD')
     const saved = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',

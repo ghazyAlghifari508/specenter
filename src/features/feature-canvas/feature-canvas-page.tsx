@@ -1,6 +1,8 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { GenerationState } from '@/components/brand'
+import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
@@ -9,19 +11,21 @@ import {
   useSaveFeatureCanvasMutation,
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectRecord } from '@/schemas/project'
+import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import { mockPrdGenerationService } from '@/services/mock/prd-generation'
 import { mockProjectService } from '@/services/mock/projects'
+import { mockTechStackService } from '@/services/mock/tech-stack'
 import {
   PrdGenerationError,
   type PrdGenerationOutcome,
   type PrdGenerationService,
 } from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
+import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { CanvasShell, type CanvasShellRecoveryBanner } from './components/canvas-shell'
 import { FeatureFlow } from './components/feature-flow'
-import { FeatureRevisionDialog } from './components/feature-revision-dialog'
 import { HierarchyOutline } from './components/hierarchy-outline'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
@@ -44,6 +48,7 @@ import { useFeatureCanvasStore } from './store/feature-canvas-store'
 export interface FeatureCanvasPageProps {
   projectId: string
   projectService?: ProjectService
+  techStackService?: TechStackService
   prdGenerationService?: PrdGenerationService
   prdDelayMs?: number
   simulatePrdOutcome?: PrdGenerationOutcome
@@ -101,9 +106,37 @@ function mergeUpdatedRequirements(
   }
 }
 
+function getTechStackDraftForRegeneration(project: ProjectRecord): ProjectTechStackDraft | null {
+  if (project.techStackDraft) {
+    return project.techStackDraft
+  }
+
+  const handoff = project.featureGenerationHandoff
+  if (!handoff) {
+    return null
+  }
+
+  return {
+    projectId: project.id,
+    discoveryRevision: handoff.discoveryRevision,
+    stackRevision: handoff.stackRevision,
+    categories: handoff.categories,
+    baseline: null,
+    selections: handoff.selections,
+    customTechnologies: handoff.customTechnologies,
+    compatibility: {
+      stackRevision: handoff.stackRevision,
+      status: 'unverified',
+      issues: [],
+    },
+    updatedAt: handoff.generatedAt,
+  }
+}
+
 export function FeatureCanvasPage({
   projectId,
   projectService = mockProjectService,
+  techStackService = mockTechStackService,
   prdGenerationService = mockPrdGenerationService,
   prdDelayMs,
   simulatePrdOutcome,
@@ -145,8 +178,8 @@ export function FeatureCanvasPage({
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
   const [mobileView, setMobileView] = useState<'canvas' | 'outline'>('canvas')
-  const [featureRevisionOpen, setFeatureRevisionOpen] = useState(false)
-  const [featureRevisionTargetId, setFeatureRevisionTargetId] = useState<string | null>(null)
+  const [isRegeneratingFeatures, setIsRegeneratingFeatures] = useState(false)
+  const [isFeatureGenerationVisible, setIsFeatureGenerationVisible] = useState(false)
   const [focusNodeRequest, setFocusNodeRequest] = useState<{
     nodeId: string
     nonce: number
@@ -158,10 +191,17 @@ export function FeatureCanvasPage({
   )
   const [isSavingAndExiting, setIsSavingAndExiting] = useState(false)
   const [prdPhase, setPrdPhase] = useState<PrdGenerationUiPhase | null>(null)
+  const [isPrdLoadingVisible, setIsPrdLoadingVisible] = useState(false)
   const prdAbortRef = useRef<AbortController | null>(null)
+  const prdVisibilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prdGenerationInFlightRef = useRef(false)
   const initialLayoutProjectRef = useRef<string | null>(null)
   const lastAutoLayoutRevisionRef = useRef<string | null>(null)
   const lastCollapsedSignatureRef = useRef('')
+  const featureGenerationAbortRef = useRef<AbortController | null>(null)
+  const featureGenerationTokenRef = useRef(0)
+  const featureGenerationInFlightRef = useRef(false)
+  const featureGenerationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const project = projectQuery.data ?? null
 
@@ -198,6 +238,14 @@ export function FeatureCanvasPage({
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      if (prdVisibilityTimerRef.current) {
+        clearTimeout(prdVisibilityTimerRef.current)
+      }
+      if (featureGenerationTimerRef.current) {
+        clearTimeout(featureGenerationTimerRef.current)
+      }
+      prdAbortRef.current?.abort()
+      featureGenerationAbortRef.current?.abort()
     }
   }, [])
 
@@ -385,30 +433,159 @@ export function FeatureCanvasPage({
     void runAutoLayout()
   }, [applyCanvasState, canvasState, project, runAutoLayout])
 
-  const executePrdGeneration = useCallback(async () => {
-    if (!project || !canvasState) {
+  const cancelFeatureRegeneration = useCallback(() => {
+    featureGenerationTokenRef.current += 1
+    featureGenerationAbortRef.current?.abort()
+    featureGenerationAbortRef.current = null
+    featureGenerationInFlightRef.current = false
+    if (featureGenerationTimerRef.current) {
+      clearTimeout(featureGenerationTimerRef.current)
+      featureGenerationTimerRef.current = null
+    }
+    setIsRegeneratingFeatures(false)
+    setIsFeatureGenerationVisible(false)
+  }, [])
+
+  const handleRegenerateHierarchy = useCallback(async () => {
+    if (featureGenerationInFlightRef.current) {
       return
     }
-    if (!validation.valid) {
-      setInlineToast('The generated hierarchy needs AI repair before the PRD can be generated.')
+    const confirmedDiscovery =
+      project?.confirmedDiscovery ?? project?.featureGenerationHandoff?.confirmedDiscovery
+    const techStackDraft = project ? getTechStackDraftForRegeneration(project) : null
+    if (!project || !confirmedDiscovery || !techStackDraft) {
+      setInlineToast('Complete Discovery and Tech Stack before regenerating the hierarchy.')
       return
     }
-    if (counts.moduleCount === 0) {
-      setInlineToast(
-        'No generated modules are available yet. Ask AI to create the feature hierarchy.',
-      )
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setInlineToast('Reconnect to regenerate the feature hierarchy.')
       return
     }
 
-    if (saveStatus === 'dirty') {
-      await persistCanvasNow(canvasState)
+    const current = useFeatureCanvasStore.getState().canvasState
+    if (!current) {
+      setInlineToast('The feature hierarchy is still loading. Try again in a moment.')
+      return
+    }
+    const currentCounts = computeHierarchyCounts(current.nodes)
+    if (validateHierarchy(current.nodes).valid && currentCounts.moduleCount > 0) {
+      setInlineToast('This hierarchy is valid, so it was left unchanged.')
+      return
+    }
+
+    const controller = new AbortController()
+    featureGenerationAbortRef.current = controller
+    featureGenerationInFlightRef.current = true
+    const token = ++featureGenerationTokenRef.current
+    const expectedRevision = current.hierarchyRevision
+    setInlineToast(null)
+    setIsRegeneratingFeatures(true)
+    setIsFeatureGenerationVisible(false)
+    if (featureGenerationTimerRef.current) {
+      clearTimeout(featureGenerationTimerRef.current)
+    }
+    featureGenerationTimerRef.current = setTimeout(() => {
+      featureGenerationTimerRef.current = null
+      setIsFeatureGenerationVisible(true)
+    }, 400)
+
+    try {
+      const handoff = await techStackService.generateFeatures({
+        projectId: project.id,
+        projectName: project.name,
+        confirmedDiscovery,
+        draft: techStackDraft,
+        operationId: `recovery_${project.id}_${Date.now()}`,
+        signal: controller.signal,
+      })
+
+      if (controller.signal.aborted || featureGenerationTokenRef.current !== token) {
+        return
+      }
+
+      const latest = useFeatureCanvasStore.getState().canvasState
+      if (!latest || latest.hierarchyRevision !== expectedRevision) {
+        setInlineToast('The hierarchy changed during regeneration. Your latest changes were kept.')
+        return
+      }
+
+      const regenerated = buildInitialCanvasStateFromHandoff({
+        ...project,
+        featureGenerationHandoff: handoff,
+      })
+      if (
+        !regenerated ||
+        !validateHierarchy(regenerated.nodes).valid ||
+        computeHierarchyCounts(regenerated.nodes).moduleCount === 0
+      ) {
+        throw new Error('The feature generator returned an incomplete hierarchy.')
+      }
+
+      applyCanvasState(regenerated)
+      const didSave = await persistCanvasNow(regenerated)
+      if (!didSave) {
+        setInlineToast('The new hierarchy is ready, but it could not be saved yet.')
+      }
+    } catch (error) {
+      if (controller.signal.aborted || featureGenerationTokenRef.current !== token) {
+        return
+      }
+      setInlineToast(
+        error instanceof TechStackOperationError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'Could not regenerate the feature hierarchy. Try again.',
+      )
+    } finally {
+      if (featureGenerationTokenRef.current === token) {
+        featureGenerationInFlightRef.current = false
+        featureGenerationAbortRef.current = null
+        if (featureGenerationTimerRef.current) {
+          clearTimeout(featureGenerationTimerRef.current)
+          featureGenerationTimerRef.current = null
+        }
+        setIsRegeneratingFeatures(false)
+        setIsFeatureGenerationVisible(false)
+      }
+    }
+  }, [applyCanvasState, persistCanvasNow, project, techStackService])
+
+  const executePrdGeneration = useCallback(async () => {
+    if (!project || !canvasState || prdGenerationInFlightRef.current) {
+      return
+    }
+    if (!validation.valid) {
+      setInlineToast('Fix the invalid hierarchy before generating the PRD.')
+      return
+    }
+    if (counts.moduleCount === 0) {
+      setInlineToast('Regenerate the feature hierarchy before generating the PRD.')
+      return
     }
 
     const controller = new AbortController()
     prdAbortRef.current = controller
+    prdGenerationInFlightRef.current = true
+    setIsPrdLoadingVisible(false)
+    if (prdVisibilityTimerRef.current) {
+      clearTimeout(prdVisibilityTimerRef.current)
+    }
+    prdVisibilityTimerRef.current = setTimeout(() => {
+      prdVisibilityTimerRef.current = null
+      setIsPrdLoadingVisible(true)
+    }, 400)
     setPrdPhase({ status: 'generating' })
 
     try {
+      if (saveStatus === 'dirty') {
+        await persistCanvasNow(canvasState)
+      }
+      if (controller.signal.aborted) {
+        setPrdPhase(null)
+        return
+      }
+
       const handoff = await prdGenerationService.generateInitialPrd({
         project,
         canvasState,
@@ -461,7 +638,13 @@ export function FeatureCanvasPage({
         message: err instanceof Error ? err.message : "Couldn't generate your PRD.",
       })
     } finally {
+      prdGenerationInFlightRef.current = false
       prdAbortRef.current = null
+      if (prdVisibilityTimerRef.current) {
+        clearTimeout(prdVisibilityTimerRef.current)
+        prdVisibilityTimerRef.current = null
+      }
+      setIsPrdLoadingVisible(false)
     }
   }, [
     canvasState,
@@ -548,12 +731,40 @@ export function FeatureCanvasPage({
     )
   }
 
-  if (prdPhase) {
+  if (isRegeneratingFeatures && isFeatureGenerationVisible) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
+        <ProjectHeader
+          projectLabel={displayProjectName}
+          mode="features"
+          activeStage="features"
+          completedStages={['idea', 'discovery', 'tech-stack']}
+          persistenceStatus={saveStatus}
+          persistenceNearProject
+          onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
+          onSaveAndExit={() => void handleSaveAndExit()}
+          isSavingExit={isSavingAndExiting || isRegeneratingFeatures}
+          stageClassName="hidden lg:flex"
+        />
+        <main className="flex flex-1 items-center justify-center">
+          <GenerationState
+            heading="Regenerating your feature hierarchy"
+            description="Rebuilding the hierarchy from your confirmed Discovery answers and selected tech stack."
+            progressLabel="Organizing project features"
+            onCancel={cancelFeatureRegeneration}
+          />
+        </main>
+      </div>
+    )
+  }
+
+  if (prdPhase && (prdPhase.status !== 'generating' || isPrdLoadingVisible)) {
     return (
       <PrdGenerationStateView
         projectName={displayProjectName}
         phase={prdPhase}
         onCancelGeneration={() => {
+          setIsPrdLoadingVisible(true)
           setPrdPhase({ status: 'cancelling' })
           prdAbortRef.current?.abort()
         }}
@@ -568,11 +779,18 @@ export function FeatureCanvasPage({
 
   // Prioritize active recovery banner
   let activeBanner: CanvasShellRecoveryBanner | null = null
-  if (!validation.valid) {
+  if (!validation.valid || counts.moduleCount === 0) {
     activeBanner = {
       kind: 'invalid-parent',
-      title: 'Some features need a valid parent',
-      description: `${validation.invalidParentNodeIds.length} generated ${validation.invalidParentNodeIds.length === 1 ? 'item needs' : 'items need'} an AI repair before generating your PRD.`,
+      title: validation.valid
+        ? 'Feature hierarchy is incomplete'
+        : 'Some features need a valid parent',
+      description: validation.valid
+        ? 'Generate a complete hierarchy from the project requirements before creating a PRD.'
+        : 'Regenerate the hierarchy from confirmed requirements before creating a PRD.',
+      actionLabel: 'Regenerate hierarchy',
+      onAction: () => void handleRegenerateHierarchy(),
+      actionBusy: isRegeneratingFeatures,
     }
   } else if (!isOnline) {
     activeBanner = {
@@ -611,11 +829,6 @@ export function FeatureCanvasPage({
   const singleSelectedNode = selectedNodes.length === 1 ? selectedNodes[0]! : null
   const showInspector = inspectorOpen && selectedNodes.length > 0
 
-  function openFeatureRevision(nodeId: string | null = selectedNodeIds[0] ?? null) {
-    setFeatureRevisionTargetId(nodeId)
-    setFeatureRevisionOpen(true)
-  }
-
   const inspectorPanel = showInspector ? (
     <aside
       aria-label="Node inspector"
@@ -630,7 +843,6 @@ export function FeatureCanvasPage({
           onClose={() => setInspectorOpen(false)}
           onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
           onToggleCollapse={toggleCollapseNode}
-          onReviseWithAI={(nodeId) => openFeatureRevision(nodeId)}
         />
       ) : (
         <MultiSelectInspector
@@ -656,18 +868,14 @@ export function FeatureCanvasPage({
     <>
       <CanvasShell
         projectName={displayProjectName}
-        moduleCount={counts.moduleCount}
-        featureCount={counts.featureCount}
         nodes={activeNodes}
         saveStatus={saveStatus}
-        saveErrorMessage={saveErrorMessage}
         searchQuery={searchQuery}
         mobileView={mobileView}
         banner={activeBanner}
         inspectorAside={inspectorPanel}
         onSearchQueryChange={setSearchQuery}
         onSelectSearchResult={handleSelectSearchResult}
-        onOpenAiRevision={() => openFeatureRevision()}
         onToggleMobileView={setMobileView}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
@@ -735,18 +943,6 @@ export function FeatureCanvasPage({
           />
         )}
       </CanvasShell>
-      <FeatureRevisionDialog
-        open={featureRevisionOpen}
-        canvasState={canvasState}
-        nodes={activeNodes}
-        targetNodeId={featureRevisionTargetId}
-        onOpenChange={setFeatureRevisionOpen}
-        onApply={(nextState, addedNodeId) => {
-          applyCanvasState(nextState)
-          setSelection([addedNodeId], { openInspector: true })
-          setFeatureRevisionOpen(false)
-        }}
-      />
     </>
   )
 }
