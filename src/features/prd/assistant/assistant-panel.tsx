@@ -1,7 +1,11 @@
-import { Plus, RefreshCw, Square, X } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { BrandMark } from '@/components/shared/brand-mark'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
+import {
+  WorkspaceAssistantHeader,
+  WorkspaceAssistantMessage,
+} from '@/components/layout/main-workspace/workspace-assistant'
 import type { PrdConversation, PrdProposal, SelectedPrdContext } from '@/schemas/prd'
 import type { PrdContextualAction, PrdQuickAction } from '@/services/prd-assistant'
 import { AssistantComposer } from './assistant-composer'
@@ -70,28 +74,7 @@ export function AssistantPanel({
   return (
     <div className="flex h-full flex-col overflow-hidden bg-surface text-foreground">
       {/* Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3.5">
-        <h2 className="text-[13px] font-medium text-foreground">AI assistant</h2>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="New conversation"
-            title="New conversation"
-            onClick={onNewConversation}
-            className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Close AI assistant"
-            onClick={onClose}
-            className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <WorkspaceAssistantHeader onNewConversation={onNewConversation} onClose={onClose} />
 
       {/* Scrollable Conversation Area */}
       <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
@@ -117,28 +100,24 @@ export function AssistantPanel({
               const linkedProposal = msg.proposalId ? proposalById.get(msg.proposalId) : null
               if (msg.role === 'user') {
                 return (
-                  <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[88%] rounded-[10px] bg-surface-selected px-3 py-2 text-[12px] leading-[18px] text-foreground">
-                      {msg.selectedContext ? (
-                        <p className="mb-1 text-[10px] font-medium text-foreground-secondary">
-                          Context: {msg.selectedContext.sectionTitle}
-                        </p>
-                      ) : null}
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
-                    </div>
-                  </div>
+                  <WorkspaceAssistantMessage key={msg.id} role="user">
+                    {msg.selectedContext ? (
+                      <p className="mb-1 text-[10px] font-medium text-foreground-secondary">
+                        Context: {msg.selectedContext.sectionTitle}
+                      </p>
+                    ) : null}
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  </WorkspaceAssistantMessage>
                 )
               }
 
               return (
-                <div key={msg.id} className="space-y-2">
+                <WorkspaceAssistantMessage key={msg.id} role="assistant">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground-secondary">
                     <BrandMark size={22} />
                     <span>Specenter</span>
                   </div>
-                  <p className="text-[12px] leading-[19px] text-foreground whitespace-pre-wrap">
-                    {msg.content}
-                  </p>
+                  <p className="whitespace-pre-wrap text-foreground">{msg.content}</p>
                   {linkedProposal ? (
                     <ProposalCard
                       proposal={linkedProposal}
@@ -148,27 +127,14 @@ export function AssistantPanel({
                       onRetryApply={onRetryApplyProposal}
                     />
                   ) : null}
-                </div>
+                </WorkspaceAssistantMessage>
               )
             })}
 
             {isGenerating ? (
-              <div
-                aria-live="polite"
-                className="flex items-center justify-between gap-2 rounded-[9px] border border-border bg-surface-subtle px-3 py-2 text-[12px]"
-              >
-                <span className="text-foreground-secondary">Generating...</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={onStopGenerating}
-                  className="h-7 gap-1 px-2 text-[11px]"
-                >
-                  <Square className="size-3 fill-current" aria-hidden="true" />
-                  <span>Stop</span>
-                </Button>
-              </div>
+              <p aria-live="polite" className="text-[12px] text-foreground-muted">
+                Generating response...
+              </p>
             ) : null}
           </div>
         )}
@@ -220,6 +186,7 @@ export function AssistantPanel({
         onChange={onComposerChange}
         onSubmit={onSendInstruction}
         onClearContext={onClearContext}
+        onStopGenerating={onStopGenerating}
         onRunContextualAction={onRunContextualAction}
       />
     </div>

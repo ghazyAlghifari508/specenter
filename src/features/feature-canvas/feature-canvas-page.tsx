@@ -47,6 +47,8 @@ import { useFeatureCanvasStore } from './store/feature-canvas-store'
 
 export interface FeatureCanvasPageProps {
   projectId: string
+  returnTo?: 'prd' | 'ac' | 'tasks'
+  returnTaskView?: 'canvas' | 'list' | 'kanban'
   projectService?: ProjectService
   techStackService?: TechStackService
   prdGenerationService?: PrdGenerationService
@@ -135,6 +137,8 @@ function getTechStackDraftForRegeneration(project: ProjectRecord): ProjectTechSt
 
 export function FeatureCanvasPage({
   projectId,
+  returnTo,
+  returnTaskView,
   projectService = mockProjectService,
   techStackService = mockTechStackService,
   prdGenerationService = mockPrdGenerationService,
@@ -671,6 +675,28 @@ export function FeatureCanvasPage({
     await navigate({ to: '/app' })
   }, [canvasState, navigate, persistCanvasNow])
 
+  const handleBackToWorkspace = useCallback(async () => {
+    if (canvasState && saveStatus === 'dirty') {
+      await persistCanvasNow(canvasState)
+    }
+    if (!returnTo) {
+      await navigate({ to: '/app' })
+      return
+    }
+    if (returnTo === 'tasks') {
+      await navigate({
+        to: '/projects/$projectId/tasks',
+        params: { projectId },
+        search: { view: returnTaskView },
+      })
+      return
+    }
+    await navigate({
+      to: returnTo === 'ac' ? '/projects/$projectId/ac' : '/projects/$projectId/prd',
+      params: { projectId },
+    })
+  }, [canvasState, navigate, persistCanvasNow, projectId, returnTaskView, returnTo, saveStatus])
+
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
     return (
@@ -741,6 +767,12 @@ export function FeatureCanvasPage({
           completedStages={['idea', 'discovery', 'tech-stack']}
           persistenceStatus={saveStatus}
           persistenceNearProject
+          workspaceNavigation={
+            returnTo
+              ? { label: 'Back to workspace', onBack: () => void handleBackToWorkspace() }
+              : undefined
+          }
+          hideStageIndicator={Boolean(returnTo)}
           onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
           onSaveAndExit={() => void handleSaveAndExit()}
           isSavingExit={isSavingAndExiting || isRegeneratingFeatures}
@@ -893,6 +925,11 @@ export function FeatureCanvasPage({
           })
         }}
         isSavingAndExiting={isSavingAndExiting}
+        workspaceNavigation={
+          returnTo
+            ? { label: 'Back to workspace', onBack: () => void handleBackToWorkspace() }
+            : undefined
+        }
       >
         {/* Transient toast inside canvas */}
         {inlineToast ? (

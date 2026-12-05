@@ -22,6 +22,8 @@ export interface WorkspaceLayoutProps {
   saveState: WorkspaceSaveState
   implementationAvailable?: boolean
   implementationReasons?: string[]
+  implementationExtra?: ReactNode
+  showProjectContext?: boolean
   activePanel: WorkspacePanelId
   tocOpen: boolean
   primaryActionLabel?: string
@@ -54,6 +56,8 @@ export function WorkspaceLayout({
   saveState,
   implementationAvailable,
   implementationReasons,
+  implementationExtra,
+  showProjectContext = true,
   activePanel,
   tocOpen,
   primaryActionLabel,
@@ -87,6 +91,8 @@ export function WorkspaceLayout({
         saveState={saveState}
         implementationAvailable={implementationAvailable}
         implementationReasons={implementationReasons}
+        implementationExtra={implementationExtra}
+        showProjectContext={showProjectContext}
         primaryActionLabel={primaryActionLabel}
         primaryActionDisabled={primaryActionDisabled}
         onSelectArtifact={onSelectArtifact}
@@ -107,6 +113,7 @@ export function WorkspaceLayout({
           activePanel={activePanel}
           onTogglePanel={onTogglePanel}
           onBackToProjects={onBackToProjects}
+          showProjectContext={showProjectContext}
         />
 
         {/* Secondary Panel: Desktop docked 300px, Tablet/Mobile responsive drawer/full-height */}

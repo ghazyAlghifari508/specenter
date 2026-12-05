@@ -1,4 +1,6 @@
-import { ChevronDown, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ChevronDown, SlidersHorizontal, Terminal } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +26,8 @@ export interface WorkspaceTopbarProps {
   saveState: WorkspaceSaveState
   implementationAvailable?: boolean
   implementationReasons?: string[]
+  implementationExtra?: ReactNode
+  showProjectContext?: boolean
   primaryActionLabel?: string
   primaryActionDisabled?: boolean
   onSelectArtifact: (artifact: WorkspaceArtifactId) => void
@@ -62,6 +66,8 @@ export function WorkspaceTopbar({
   saveState,
   implementationAvailable = false,
   implementationReasons = [],
+  implementationExtra,
+  showProjectContext = true,
   primaryActionLabel = 'Generate AC',
   primaryActionDisabled = false,
   onSelectArtifact,
@@ -76,6 +82,24 @@ export function WorkspaceTopbar({
   onRetrySave,
   onOpenHistory,
 }: WorkspaceTopbarProps) {
+  const [saveIndicatorState, setSaveIndicatorState] = useState<{
+    state: WorkspaceSaveState
+    prolonged: boolean
+  }>({ state: saveState, prolonged: false })
+
+  useEffect(() => {
+    const prolonged = saveState === 'saving'
+    const timer = window.setTimeout(
+      () => setSaveIndicatorState({ state: saveState, prolonged }),
+      prolonged ? 1200 : 0,
+    )
+    return () => window.clearTimeout(timer)
+  }, [saveState])
+
+  const showProlongedSaving =
+    saveState === 'saving' && saveIndicatorState.state === 'saving' && saveIndicatorState.prolonged
+  const showSaveStatus = saveState === 'error' || saveState === 'offline' || showProlongedSaving
+
   return (
     <header className="shrink-0 border-b border-border bg-surface">
       <div className="flex h-[50px] items-center justify-between gap-2 px-3 sm:px-4">
@@ -103,7 +127,9 @@ export function WorkspaceTopbar({
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-[216px]">
-              <DropdownMenuItem onClick={onOpenProjectContext}>Project context</DropdownMenuItem>
+              {showProjectContext ? (
+                <DropdownMenuItem onClick={onOpenProjectContext}>Project context</DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onClick={onNavigateFeatureCanvas}>
                 Open Feature Canvas
               </DropdownMenuItem>
@@ -129,19 +155,21 @@ export function WorkspaceTopbar({
 
         {/* Right: Save Indicator + Export + Generate AC + Compact Mobile Menu */}
         <div className="flex shrink-0 items-center gap-2">
-          <span
-            data-testid="workspace-save-indicator"
-            className={cn(
-              'hidden text-[12px] sm:inline',
-              saveState === 'error'
-                ? 'font-medium text-danger-text'
-                : saveState === 'offline'
-                  ? 'font-medium text-amber-600 dark:text-amber-300'
-                  : 'text-foreground-secondary',
-            )}
-          >
-            {getSaveIndicatorText(saveState)}
-          </span>
+          {showSaveStatus ? (
+            <span
+              data-testid="workspace-save-indicator"
+              className={cn(
+                'hidden text-[12px] sm:inline',
+                saveState === 'error'
+                  ? 'font-medium text-danger-text'
+                  : saveState === 'offline'
+                    ? 'font-medium text-amber-600 dark:text-amber-300'
+                    : 'text-foreground-secondary',
+              )}
+            >
+              {getSaveIndicatorText(saveState)}
+            </span>
+          ) : null}
 
           {saveState === 'error' && onRetrySave ? (
             <button
@@ -159,7 +187,7 @@ export function WorkspaceTopbar({
                 aria-label="Implementation actions"
                 className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <Sparkles className="size-3.5" aria-hidden="true" />
+                <Terminal className="size-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Implementation</span>
                 <ChevronDown className="size-3 text-foreground-muted" aria-hidden="true" />
               </DropdownMenuTrigger>
@@ -181,6 +209,7 @@ export function WorkspaceTopbar({
                     </span>
                   </span>
                 </DropdownMenuItem>
+                {implementationExtra}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onOpenExport} className="h-auto py-1.5">
                   <span className="flex flex-col">
@@ -194,15 +223,17 @@ export function WorkspaceTopbar({
             </DropdownMenu>
           ) : null}
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={onOpenExport}
-            className="hidden h-8 px-2.5 text-[12px] md:inline-flex"
-          >
-            Export
-          </Button>
+          {activeArtifact !== 'tasks' ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onOpenExport}
+              className="hidden h-8 px-2.5 text-[12px] md:inline-flex"
+            >
+              Export
+            </Button>
+          ) : null}
 
           {onPrimaryAction ? (
             <Button
@@ -226,13 +257,8 @@ export function WorkspaceTopbar({
               <SlidersHorizontal className="size-4" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" sideOffset={6} className="w-[208px]">
-              <DropdownMenuItem onClick={onOpenExport}>
-                {activeArtifact === 'tasks' ? 'Export project' : 'Export PRD (.md)'}
-              </DropdownMenuItem>
-              {onImplementWithAI ? (
-                <DropdownMenuItem disabled={!implementationAvailable} onClick={onImplementWithAI}>
-                  Implement with AI
-                </DropdownMenuItem>
+              {activeArtifact !== 'tasks' ? (
+                <DropdownMenuItem onClick={onOpenExport}>Export PRD (.md)</DropdownMenuItem>
               ) : null}
               {onPrimaryAction ? (
                 <DropdownMenuItem disabled={primaryActionDisabled} onClick={onPrimaryAction}>
@@ -243,7 +269,12 @@ export function WorkspaceTopbar({
               {onOpenHistory ? (
                 <DropdownMenuItem onClick={onOpenHistory}>Version History</DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem onClick={onOpenProjectContext}>Project context</DropdownMenuItem>
+              {saveState === 'error' && onRetrySave ? (
+                <DropdownMenuItem onClick={onRetrySave}>Retry save</DropdownMenuItem>
+              ) : null}
+              {showProjectContext ? (
+                <DropdownMenuItem onClick={onOpenProjectContext}>Project context</DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onClick={onNavigateFeatureCanvas}>
                 Open Feature Canvas
               </DropdownMenuItem>
@@ -265,18 +296,20 @@ export function WorkspaceTopbar({
           onSelectArtifact={onSelectArtifact}
           compact
         />
-        <span
-          className={cn(
-            'text-[11px]',
-            saveState === 'error'
-              ? 'font-medium text-danger-text'
-              : saveState === 'offline'
-                ? 'font-medium text-amber-600 dark:text-amber-300'
-                : 'text-foreground-secondary',
-          )}
-        >
-          {getSaveIndicatorText(saveState)}
-        </span>
+        {showSaveStatus ? (
+          <span
+            className={cn(
+              'text-[11px]',
+              saveState === 'error'
+                ? 'font-medium text-danger-text'
+                : saveState === 'offline'
+                  ? 'font-medium text-amber-600 dark:text-amber-300'
+                  : 'text-foreground-secondary',
+            )}
+          >
+            {getSaveIndicatorText(saveState)}
+          </span>
+        ) : null}
       </div>
     </header>
   )

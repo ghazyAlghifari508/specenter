@@ -931,6 +931,7 @@ function PrdWorkspaceSession({
               void navigate({
                 to: '/projects/$projectId/features',
                 params: { projectId: project.id },
+                search: { returnTo: 'prd' },
               }),
           )
         }
@@ -1015,6 +1016,7 @@ function PrdWorkspaceSession({
               void navigate({
                 to: '/projects/$projectId/features',
                 params: { projectId: project.id },
+                search: { returnTo: 'prd' },
               }),
           )
         }

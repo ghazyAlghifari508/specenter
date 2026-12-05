@@ -106,6 +106,7 @@ export interface ProjectHeaderProps {
   stageClassName?: string
   persistenceNearProject?: boolean
   onRetrySave?: () => void
+  workspaceNavigation?: { label: string; onBack: () => void }
   rightExtra?: ReactNode
   className?: string
 }
@@ -124,10 +125,12 @@ export function ProjectHeader({
   stageClassName,
   persistenceNearProject = false,
   onRetrySave,
+  workspaceNavigation,
   rightExtra,
   className,
 }: ProjectHeaderProps) {
-  const showSaveAndExit = mode === 'discovery' || mode === 'tech-stack' || mode === 'features'
+  const showSaveAndExit =
+    !workspaceNavigation && (mode === 'discovery' || mode === 'tech-stack' || mode === 'features')
   const showPersistenceStatus =
     (showSaveAndExit || mode === 'generation') && persistenceStatus !== 'idle'
   const showExit = !showSaveAndExit && mode !== 'handoff'
@@ -142,15 +145,30 @@ export function ProjectHeader({
       <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         {/* Left: brand + project label */}
         <div className="flex min-w-0 items-center gap-2 text-[14px] font-medium">
-          <span className="hidden shrink-0 items-center sm:inline-flex" aria-hidden="true">
-            <SpecenterLogo kind="lockup" size={96} decorative />
-          </span>
-          <span className="inline-flex shrink-0 items-center sm:hidden" aria-hidden="true">
-            <SpecenterLogo kind="mark" size={28} decorative />
-          </span>
-          <span aria-hidden="true" className="hidden text-foreground-muted sm:inline">
-            /
-          </span>
+          {workspaceNavigation ? (
+            <button
+              type="button"
+              onClick={workspaceNavigation.onBack}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <span aria-hidden="true">←</span>
+              {workspaceNavigation.label}
+            </button>
+          ) : (
+            <>
+              <span className="hidden shrink-0 items-center sm:inline-flex" aria-hidden="true">
+                <SpecenterLogo kind="lockup" size={96} decorative />
+              </span>
+              <span className="inline-flex shrink-0 items-center sm:hidden" aria-hidden="true">
+                <SpecenterLogo kind="mark" size={28} decorative />
+              </span>
+            </>
+          )}
+          {!workspaceNavigation ? (
+            <span aria-hidden="true" className="hidden text-foreground-muted sm:inline">
+              /
+            </span>
+          ) : null}
           <span className="min-w-0 truncate text-foreground-secondary">{projectLabel}</span>
           {showPersistenceStatus && persistenceNearProject ? (
             <PersistenceIndicator

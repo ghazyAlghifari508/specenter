@@ -8,12 +8,14 @@ export interface WorkspaceRailProps {
   activePanel: WorkspacePanelId
   onTogglePanel: (panel: Exclude<WorkspacePanelId, null>) => void
   onBackToProjects: () => void
+  showProjectContext?: boolean
 }
 
 export function WorkspaceRail({
   activePanel,
   onTogglePanel,
   onBackToProjects,
+  showProjectContext = true,
 }: WorkspaceRailProps) {
   const navItems: Array<{
     id: Exclude<WorkspacePanelId, null>
@@ -21,7 +23,9 @@ export function WorkspaceRail({
     icon: typeof MessageSquare
   }> = [
     { id: 'ai', label: 'AI Assistant', icon: MessageSquare },
-    { id: 'context', label: 'Project Context', icon: FolderKanban },
+    ...(showProjectContext
+      ? [{ id: 'context' as const, label: 'Project Context', icon: FolderKanban }]
+      : []),
     { id: 'history', label: 'Version History', icon: History },
   ]
 
