@@ -3,6 +3,7 @@ import type {
   TaskImplementationStatus,
   TaskPlanProposal,
   TaskProgressEvent,
+  TaskPriority,
   TaskWorkspaceState,
 } from '@/schemas/task'
 import { collectDependencyIssues, isValidDependencyGraph } from './dependency-validation'
@@ -122,6 +123,7 @@ type ImportTaskSeed = {
   sourceCriterionIds: string[]
   prerequisiteTaskIds: string[]
   status: TaskImplementationStatus
+  priority?: TaskPriority
 }
 
 function fromSeed(
@@ -132,6 +134,7 @@ function fromSeed(
 ): ImplementationTask {
   return {
     ...seed,
+    priority: seed.priority ?? 'medium',
     projectId,
     title: seed.title,
     description: seed.description,
@@ -171,6 +174,7 @@ export function initializeTaskWorkspace(
     projectId,
     artifactId: `tasks:${projectId}`,
     planRevision: 'plan-1',
+    layoutVersion: 2,
     progressRevision: 'progress-1',
     nextDisplayNumber: maxDisplay + 1,
     tasks,
@@ -183,6 +187,7 @@ export function initializeTaskWorkspace(
     search: '',
     filters: {
       status: null,
+      priority: null,
       groupId: null,
       needsReview: false,
       unfinishedPrerequisites: false,
@@ -241,6 +246,7 @@ export function normalizeTaskWorkspace(
     .map((task) => {
       const clone = cloneTask(task, nowIso)
       clone.status = STATUS_ORDER.includes(clone.status) ? clone.status : 'To do'
+      clone.priority = clone.priority ?? 'medium'
       clone.prerequisiteTaskIds = clone.prerequisiteTaskIds.filter(
         (id, index, all) => id !== clone.id && all.indexOf(id) === index,
       )
@@ -255,13 +261,17 @@ export function normalizeTaskWorkspace(
     Object.entries(state.positions).filter(([id]) => ids.has(id)),
   )
   const missingInitialLayout = tasks.length > 0 && Object.keys(savedPositions).length === 0
-  const recoveredLayout = missingInitialLayout ? runTaskDagreLayout(tasks, projectId) : null
+  const needsLayoutRefresh = tasks.length > 0 && (state.layoutVersion ?? 0) < 2
+  const recoveredLayout =
+    missingInitialLayout || needsLayoutRefresh ? runTaskDagreLayout(tasks, projectId) : null
   return {
     ...state,
     projectId,
     artifactId: state.artifactId || `tasks:${projectId}`,
+    layoutVersion: 2,
     tasks,
-    viewportInitialized: missingInitialLayout ? false : (state.viewportInitialized ?? false),
+    viewportInitialized:
+      missingInitialLayout || needsLayoutRefresh ? false : (state.viewportInitialized ?? false),
     positions: recoveredLayout?.ok ? recoveredLayout.positions : savedPositions,
     kanbanOrder: rebuildKanbanOrder(state, tasks),
     selectedTaskId:
@@ -274,6 +284,14 @@ export function normalizeTaskWorkspace(
       ) + (displayIds.size === 0 ? 1 : 0),
     updatedAt: state.updatedAt || nowIso,
   }
+}
+
+export function needsTaskWorkspaceNormalization(state: TaskWorkspaceState): boolean {
+  return (
+    state.layoutVersion !== 2 ||
+    (state.tasks.length > 0 && Object.keys(state.positions).length === 0) ||
+    state.tasks.some((task) => !task.priority)
+  )
 }
 
 function commitSemantic(
@@ -319,6 +337,7 @@ export function addTask(
     sourceRequirementIds: [...draft.sourceRequirementIds],
     sourceCriterionIds: [...draft.sourceCriterionIds],
     prerequisiteTaskIds: [...new Set(draft.prerequisiteTaskIds)],
+    priority: 'medium',
     implementationScope: [...draft.implementationScope],
     verificationRequirements: [...draft.verificationRequirements],
     status: 'To do',
@@ -508,6 +527,7 @@ export function splitTask(
     featureIds: [...original.featureIds],
     sourceRequirementIds: [...original.sourceRequirementIds],
     sourceCriterionIds: [...original.sourceCriterionIds],
+    priority: original.priority ?? 'medium',
     implementationScope: [...(item.implementationScope ?? [])],
     verificationRequirements: [...(item.verificationRequirements ?? [])],
     // Sequential default: original prerequisites -> first -> ... -> last ->

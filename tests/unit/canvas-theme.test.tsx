@@ -110,7 +110,6 @@ describe('planning canvas theme resolution', () => {
   })
 
   it('keeps both mounted React Flow canvases in the resolved Light, Dark, and System theme', () => {
-    const onEditWithAI = vi.fn()
     act(() => {
       root.render(
         <ThemeProvider defaultPreference="system">
@@ -133,13 +132,13 @@ describe('planning canvas theme resolution', () => {
             />
           </div>
           <div className="flex h-[400px] w-full">
-            <TaskCanvas onEditWithAI={onEditWithAI} />
+            <TaskCanvas />
           </div>
           <div data-testid="task-list">
-            <TaskListView onEditWithAI={onEditWithAI} />
+            <TaskListView />
           </div>
           <div data-testid="task-kanban">
-            <TaskKanbanView onEditWithAI={onEditWithAI} />
+            <TaskKanbanView />
           </div>
         </ThemeProvider>,
       )
@@ -161,17 +160,12 @@ describe('planning canvas theme resolution', () => {
     expect(container.querySelector('.feature-flow .react-flow__background')).toBeNull()
     expect(container.querySelector('.feature-flow .react-flow__minimap')).not.toBeNull()
     expect(container.querySelector('button[aria-label="Add task"]')).toBeNull()
-    expect(container.querySelector('button[aria-label="Edit T-001 with AI"]')).not.toBeNull()
     expect(container.textContent).not.toContain('Change status')
     expect(container.querySelector('[aria-label="Delete task"]')).toBeNull()
-    const taskActions = container.querySelector<HTMLButtonElement>('.react-flow__node button')
-    act(() => taskActions?.click())
-    expect(container.textContent).toContain('Edit with AI')
-    const listAiAction = container.querySelector<HTMLButtonElement>(
-      '[data-testid="task-list"] button[aria-label="Edit T-001 with AI"]',
-    )
-    act(() => listAiAction?.click())
-    expect(onEditWithAI).toHaveBeenCalledWith('task_theme_1')
+    expect(
+      container.querySelector('.react-flow__node [role="img"][aria-label="Priority: Medium"]'),
+    ).not.toBeNull()
+    expect(container.querySelector('[data-testid="task-list"]')?.textContent).toContain('T-001')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.click())
     expectTheme('dark')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(3)')?.click())

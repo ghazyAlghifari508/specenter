@@ -32,6 +32,7 @@ export interface CanvasShellProps {
   onRetrySave?: () => void
   onNavigateStage?: (stage: 'discovery' | 'tech-stack') => void
   isSavingAndExiting?: boolean
+  workspaceNavigation?: { label: string; onBack: () => void }
   children: ReactNode
 }
 
@@ -51,6 +52,7 @@ export function CanvasShell({
   onRetrySave,
   onNavigateStage,
   isSavingAndExiting = false,
+  workspaceNavigation,
   children,
 }: CanvasShellProps) {
   return (
@@ -62,6 +64,8 @@ export function CanvasShell({
         completedStages={['idea', 'discovery', 'tech-stack']}
         persistenceStatus={saveStatus}
         persistenceNearProject
+        hideStageIndicator={Boolean(workspaceNavigation)}
+        workspaceNavigation={workspaceNavigation}
         onRetrySave={onRetrySave}
         onSaveAndExit={onSaveAndExit}
         isSavingExit={isSavingAndExiting}
@@ -135,16 +139,18 @@ export function CanvasShell({
                 />
               </div>
               <div className="pointer-events-auto flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={onGeneratePrd}
-                  className="h-8 gap-1.5 px-2.5 text-[12px]"
-                >
-                  <FileText className="size-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Generate PRD</span>
-                </Button>
+                {!workspaceNavigation ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={onGeneratePrd}
+                    className="h-8 gap-1.5 px-2.5 text-[12px]"
+                  >
+                    <FileText className="size-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Generate PRD</span>
+                  </Button>
+                ) : null}
                 <button
                   type="button"
                   aria-label={mobileView === 'outline' ? 'Show canvas' : 'Show hierarchy outline'}

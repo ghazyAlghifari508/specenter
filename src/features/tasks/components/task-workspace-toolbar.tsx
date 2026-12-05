@@ -1,77 +1,48 @@
-import {
-  Bot,
-  ChevronDown,
-  Filter,
-  LayoutGrid,
-  ListOrdered,
-  Search,
-  Sparkles,
-  Terminal,
-  Waypoints,
-  X,
-} from 'lucide-react'
-import { Button, getButtonClassName } from '@/components/ui/button'
+import { Filter, LayoutGrid, ListOrdered, Search, Waypoints, X } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { getButtonClassName } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
-import type { TaskImplementationStatus, TaskViewId } from '@/schemas/task'
-import { getGroupOptions, getGroupLabel, getProgressSummary } from '../domain/task-selectors'
+import type { TaskImplementationStatus, TaskPriority, TaskViewId } from '@/schemas/task'
+import { getGroupOptions, getGroupLabel } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
-
-export interface TaskWorkspaceToolbarProps {
-  onSimulateCli: (scenario?: 'failure' | 'warning' | 'duplicate' | 'obsolete') => void
-}
 
 const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof LayoutGrid }> = [
   { id: 'canvas', label: 'Canvas', icon: Waypoints },
   { id: 'list', label: 'List', icon: ListOrdered },
   { id: 'kanban', label: 'Kanban', icon: LayoutGrid },
 ]
-
 const STATUSES: TaskImplementationStatus[] = ['To do', 'In progress', 'In review', 'Done']
+const PRIORITIES: TaskPriority[] = ['high', 'medium', 'low']
 
-export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProps) {
+export function TaskWorkspaceToolbar() {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const setActiveView = useTaskWorkspaceStore((state) => state.setActiveView)
   const setSearch = useTaskWorkspaceStore((state) => state.setSearch)
   const setFilter = useTaskWorkspaceStore((state) => state.setFilter)
-  const autoLayout = useTaskWorkspaceStore((state) => state.autoLayout)
-  const assistantOpen = useTaskWorkspaceStore((state) => state.assistantOpen)
-  const setAssistantOpen = useTaskWorkspaceStore((state) => state.setAssistantOpen)
-  const cliBusy = useTaskWorkspaceStore((state) => state.cliBusy)
-  const cliStatus = workspace?.cli.status ?? 'disconnected'
 
-  if (!workspace) {
-    return null
-  }
-  const progress = getProgressSummary(workspace.tasks)
+  if (!workspace) return null
   const groups = getGroupOptions(workspace.tasks)
   const hasFilter =
     workspace.filters.status !== null ||
+    Boolean(workspace.filters.priority) ||
     workspace.filters.groupId !== null ||
     workspace.filters.needsReview ||
     workspace.filters.unfinishedPrerequisites
 
   return (
-    <div className="flex shrink-0 flex-col gap-2 border-b border-border bg-surface px-3 py-2 lg:flex-row lg:items-center lg:gap-3 lg:px-4">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 lg:px-4">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="hidden items-center gap-1 text-[12px] font-medium text-foreground sm:inline-flex">
-          Tasks
-          <span className="font-mono text-[10px] text-foreground-muted">
-            {workspace.tasks.length}
-          </span>
-        </span>
         <div
           role="tablist"
           aria-label="Task views"
-          className="flex rounded-[8px] border border-border bg-surface-hover p-0.5"
+          className="flex shrink-0 rounded-[8px] border border-border bg-surface-hover p-0.5"
         >
           {VIEW_TABS.map((tab) => {
             const Icon = tab.icon
@@ -84,7 +55,7 @@ export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProp
                 aria-selected={active}
                 onClick={() => setActiveView(tab.id)}
                 className={cn(
-                  'inline-flex h-[30px] items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] transition-colors',
+                  'inline-flex h-[29px] items-center gap-1.5 rounded-[6px] px-2 text-[11px] transition-colors sm:px-2.5 sm:text-[12px]',
                   active
                     ? 'bg-surface-elevated text-foreground shadow-sm'
                     : 'text-foreground-secondary hover:text-foreground',
@@ -96,7 +67,13 @@ export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProp
             )
           })}
         </div>
-        <div className="relative min-w-0 flex-1 lg:w-[220px] lg:flex-none">
+        <span className="hidden whitespace-nowrap text-[11px] tabular-nums text-foreground-muted sm:inline">
+          {workspace.tasks.length} tasks
+        </span>
+      </div>
+
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+        <div className="relative min-w-[120px] max-w-[230px] flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-foreground-muted"
             aria-hidden="true"
@@ -107,7 +84,7 @@ export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProp
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search tasks"
             aria-label="Search tasks"
-            className="h-[34px] w-full rounded-[6px] border border-border bg-surface-elevated pr-7 pl-8 text-[12px] text-foreground outline-none placeholder:text-foreground-muted focus:border-accent"
+            className="h-[32px] w-full rounded-[6px] border border-border bg-surface-elevated pr-7 pl-8 text-[11px] text-foreground outline-none placeholder:text-foreground-muted focus:border-accent sm:text-[12px]"
           />
           {workspace.search ? (
             <button
@@ -125,18 +102,17 @@ export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProp
             className={getButtonClassName({
               variant: 'secondary',
               size: 'sm',
-              className: cn('gap-1.5', hasFilter && 'border-accent text-accent-text'),
+              className: cn(
+                'h-8 shrink-0 gap-1.5 px-2 text-[11px]',
+                hasFilter && 'border-foreground-muted',
+              ),
             })}
           >
             <Filter className="size-3.5" aria-hidden="true" />
-            Filter
-            {hasFilter ? (
-              <span className="rounded-full border border-accent/40 px-1 text-[9px] text-accent-text">
-                On
-              </span>
-            ) : null}
+            <span className="hidden sm:inline">Filter</span>
+            {hasFilter ? <span className="text-[10px] font-medium">On</span> : null}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
+          <DropdownMenuContent align="end" className="w-[220px]">
             <DropdownMenuLabel>Status</DropdownMenuLabel>
             {STATUSES.map((status) => (
               <DropdownMenuCheckboxItem
@@ -145,6 +121,17 @@ export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProp
                 onCheckedChange={(checked) => setFilter('status', checked ? status : null)}
               >
                 {status}
+              </DropdownMenuCheckboxItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Priority</DropdownMenuLabel>
+            {PRIORITIES.map((priority) => (
+              <DropdownMenuCheckboxItem
+                key={priority}
+                checked={workspace.filters.priority === priority}
+                onCheckedChange={(checked) => setFilter('priority', checked ? priority : null)}
+              >
+                {priority.replace(/^./, (letter) => letter.toUpperCase())}
               </DropdownMenuCheckboxItem>
             ))}
             <DropdownMenuSeparator />
@@ -179,77 +166,6 @@ export function TaskWorkspaceToolbar({ onSimulateCli }: TaskWorkspaceToolbarProp
             </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-
-      <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5" aria-label="Implementation progress">
-          <span className="text-[11px] text-foreground-muted">Progress</span>
-          <div className="h-1.5 w-[90px] overflow-hidden rounded-full bg-surface-hover">
-            <div
-              className="h-full rounded-full bg-success transition-[width] duration-200"
-              style={{ width: `${progress.percent}%` }}
-            />
-          </div>
-          <span className="font-mono text-[11px] text-foreground-secondary">
-            {progress.percent}%
-          </span>
-          <span className="font-mono text-[10px] text-foreground-muted">
-            {progress.done}/{progress.total} done
-          </span>
-          {progress.needsReview > 0 ? (
-            <span className="rounded-full border border-warning/30 bg-warning-subtle px-1.5 py-0.5 text-[10px] text-warning-text">
-              {progress.needsReview} to review
-            </span>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1">
-          {workspace.activeView === 'canvas' ? (
-            <Button variant="secondary" size="sm" className="gap-1.5" onClick={autoLayout}>
-              <Sparkles className="size-3.5" aria-hidden="true" />
-              Auto layout
-            </Button>
-          ) : null}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={getButtonClassName({
-                variant: 'secondary',
-                size: 'sm',
-                className: 'gap-1.5',
-              })}
-            >
-              <Terminal className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Implementation</span>
-              <ChevronDown className="size-3" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>CLI status — {cliStatus}</DropdownMenuLabel>
-              <DropdownMenuItem disabled={cliBusy} onClick={() => onSimulateCli()}>
-                Check for status updates
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={cliBusy} onClick={() => onSimulateCli('warning')}>
-                Simulate Done with unfinished prerequisites
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={cliBusy} onClick={() => onSimulateCli('duplicate')}>
-                Simulate duplicate event
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={cliBusy} onClick={() => onSimulateCli('obsolete')}>
-                Simulate obsolete event
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={cliBusy} onClick={() => onSimulateCli('failure')}>
-                Simulate stream failure
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            variant={assistantOpen ? 'primary' : 'secondary'}
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setAssistantOpen(!assistantOpen)}
-          >
-            <Bot className="size-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Task assistant</span>
-          </Button>
-        </div>
       </div>
     </div>
   )

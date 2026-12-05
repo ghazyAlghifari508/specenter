@@ -54,9 +54,9 @@ export function runTaskDagreLayout(
 
   const graph = new dagre.graphlib.Graph()
   graph.setGraph({
-    rankdir: options.rankdir ?? 'LR',
-    nodesep: options.nodesep ?? 40,
-    ranksep: options.ranksep ?? 76,
+    rankdir: options.rankdir ?? 'TB',
+    nodesep: options.nodesep ?? 64,
+    ranksep: options.ranksep ?? 92,
     marginx: 40,
     marginy: 40,
   })

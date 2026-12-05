@@ -9,6 +9,7 @@ import {
   applyProposalChanges,
   commitTaskPositions,
   normalizeTaskWorkspace,
+  needsTaskWorkspaceNormalization,
   setTaskStatus,
   type DependencyWarning,
   type TaskCommandResult,
@@ -33,7 +34,6 @@ export interface TaskWorkspaceStoreState {
   lastSavedAt: string | null
   errorMessage: string | null
   pendingWarning: DependencyWarning | null
-  assistantOpen: boolean
   assistantLoading: boolean
   assistantError: string | null
   assistantCanTopUp: boolean
@@ -49,7 +49,7 @@ export interface TaskWorkspaceStoreState {
     command: (current: TaskWorkspaceState) => TaskCommandResult,
   ) => boolean
   setActiveView: (view: TaskViewId) => void
-  selectTask: (taskId: string | null, openInspector?: boolean) => void
+  selectTask: (taskId: string | null) => void
   setSearch: (search: string) => void
   setFilter: <K extends keyof TaskWorkspaceState['filters']>(
     key: K,
@@ -61,7 +61,7 @@ export interface TaskWorkspaceStoreState {
   redo: () => boolean
   acknowledgeWarning: () => void
   cancelWarning: () => void
-  setAssistantOpen: (open: boolean) => void
+  createNewConversation: () => void
   askAssistant: (instruction: string) => Promise<void>
   cancelAssistant: () => void
   reviewProposal: (proposalId: string | null) => void
@@ -84,7 +84,6 @@ const INITIAL = {
   lastSavedAt: null,
   errorMessage: null,
   pendingWarning: null,
-  assistantOpen: false,
   assistantLoading: false,
   assistantError: null,
   assistantCanTopUp: false,
@@ -142,12 +141,13 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
 
   initializeProjectTasks(projectId, state) {
     const normalized = normalizeTaskWorkspace(state, projectId)
+    const needsSave = needsTaskWorkspaceNormalization(state)
     set({
       ...INITIAL,
       projectId,
       workspace: normalized,
       history: createEmptyTaskHistory(),
-      saveStatus: state.updatedAt ? 'saved' : 'dirty',
+      saveStatus: state.updatedAt && !needsSave ? 'saved' : 'dirty',
       lastSavedAt: state.updatedAt || null,
     })
   },
@@ -206,7 +206,7 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     )
   },
 
-  selectTask(taskId, openInspector = true) {
+  selectTask(taskId) {
     set((store) =>
       store.workspace
         ? {
@@ -215,7 +215,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
               selectedTaskId: taskId,
               updatedAt: new Date().toISOString(),
             },
-            assistantOpen: openInspector && taskId ? store.assistantOpen : store.assistantOpen,
             saveStatus: 'dirty',
           }
         : {},
@@ -337,8 +336,25 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     set({ pendingWarning: null })
   },
 
-  setAssistantOpen(open) {
-    set({ assistantOpen: open })
+  createNewConversation() {
+    set((store) => {
+      const workspace = store.workspace
+      if (!workspace) return {}
+      const createdAt = new Date().toISOString()
+      const id = `taskconv_${workspace.projectId}_${createdAt}_${workspace.conversations.length + 1}`
+      return {
+        workspace: {
+          ...workspace,
+          conversations: [
+            ...workspace.conversations,
+            { id, projectId: workspace.projectId, createdAt, updatedAt: createdAt, messages: [] },
+          ],
+          activeConversationId: id,
+          updatedAt: createdAt,
+        },
+        saveStatus: 'dirty',
+      }
+    })
   },
 
   cancelAssistant() {

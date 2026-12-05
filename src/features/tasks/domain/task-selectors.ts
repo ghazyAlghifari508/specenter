@@ -75,6 +75,9 @@ export function getVisibleTasks(state: TaskWorkspaceState): ImplementationTask[]
     if (state.filters.status && task.status !== state.filters.status) {
       return false
     }
+    if (state.filters.priority && (task.priority ?? 'medium') !== state.filters.priority) {
+      return false
+    }
     if (state.filters.groupId && task.groupId !== state.filters.groupId) {
       return false
     }
@@ -106,6 +109,55 @@ export function getVisibleTasks(state: TaskWorkspaceState): ImplementationTask[]
       .join(' ')
       .toLowerCase()
     return haystack.includes(query)
+  })
+}
+
+export type TaskKanbanGroupBy = 'status' | 'priority'
+
+export interface TaskKanbanGroup {
+  id: string
+  label: string
+  tasks: ImplementationTask[]
+}
+
+/** Builds a unique view over canonical tasks, repairing stale ordering entries in presentation only. */
+export function getKanbanGroups(
+  tasks: readonly ImplementationTask[],
+  kanbanOrder: TaskWorkspaceState['kanbanOrder'],
+  groupBy: TaskKanbanGroupBy,
+): TaskKanbanGroup[] {
+  const taskById = new Map(tasks.map((task) => [task.id, task]))
+  const seen = new Set<string>()
+  const addOnce = (group: ImplementationTask[], task: ImplementationTask) => {
+    if (seen.has(task.id)) return
+    seen.add(task.id)
+    group.push(task)
+  }
+
+  if (groupBy === 'priority') {
+    const groups = [
+      { id: 'high', label: 'High', tasks: [] as ImplementationTask[] },
+      { id: 'medium', label: 'Medium', tasks: [] as ImplementationTask[] },
+      { id: 'low', label: 'Low', tasks: [] as ImplementationTask[] },
+    ]
+    const groupById = new Map(groups.map((group) => [group.id, group]))
+    for (const task of [...tasks].sort((a, b) => a.order - b.order)) {
+      const group = groupById.get(task.priority ?? 'medium')
+      if (group) addOnce(group.tasks, task)
+    }
+    return groups
+  }
+
+  return TASK_STATUSES.map((status) => {
+    const group: ImplementationTask[] = []
+    for (const id of kanbanOrder[status] ?? []) {
+      const task = taskById.get(id)
+      if (task?.status === status) addOnce(group, task)
+    }
+    for (const task of [...tasks].sort((a, b) => a.order - b.order)) {
+      if (task.status === status) addOnce(group, task)
+    }
+    return { id: status, label: status, tasks: group }
   })
 }
 

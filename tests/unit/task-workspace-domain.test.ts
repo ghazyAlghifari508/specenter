@@ -52,6 +52,7 @@ import {
 } from '@/features/tasks/domain/task-proposal'
 import {
   getDependencyWarnings,
+  getKanbanGroups,
   getProgressSummary,
   getPrerequisiteOptions,
   getRecommendedOrder,
@@ -61,9 +62,12 @@ import { computeRecommendedOrder } from '@/features/tasks/domain/topological-ord
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import {
   TaskImplementationStatusSchema,
+  TaskPrioritySchema,
   TaskProgressEventSchema,
+  TaskWorkspaceStateSchema,
   type ImplementationTask,
   type TaskGenerationResult,
+  type TaskPlanProposal,
   type TaskSeed,
   type TaskWorkspaceState,
 } from '@/schemas/task'
@@ -193,11 +197,132 @@ describe('F16 dependency invariants and canonical seed', () => {
     expect(restored.versions).toBe(initial.versions)
   })
 
+  it('accepts legacy task records and normalizes missing priority to Medium', () => {
+    const current = makeWorkspace()
+    const withoutPriority = (task: ImplementationTask) => {
+      const legacyTask = { ...task }
+      delete legacyTask.priority
+      return legacyTask
+    }
+    const legacy = {
+      ...current,
+      layoutVersion: undefined,
+      tasks: current.tasks.map(withoutPriority),
+      versions: current.versions.map((version) => ({
+        ...version,
+        tasks: version.tasks.map(withoutPriority),
+      })),
+    }
+
+    expect(TaskPrioritySchema.options).toEqual(['high', 'medium', 'low'])
+    expect(TaskPrioritySchema.safeParse('urgent').success).toBe(false)
+    expect(TaskWorkspaceStateSchema.safeParse(legacy).success).toBe(true)
+
+    const normalized = normalizeTaskWorkspace(legacy, PROJECT, NOW)
+    expect(normalized.tasks.every((task) => task.priority === 'medium')).toBe(true)
+    expect(normalized.layoutVersion).toBe(2)
+
+    const store = useTaskWorkspaceStore.getState()
+    store.resetTaskStore()
+    store.initializeProjectTasks(PROJECT, { ...legacy, layoutVersion: 2 })
+    expect(
+      useTaskWorkspaceStore.getState().workspace?.tasks.every((task) => task.priority === 'medium'),
+    ).toBe(true)
+    expect(useTaskWorkspaceStore.getState().saveStatus).toBe('dirty')
+    useTaskWorkspaceStore.getState().resetTaskStore()
+  })
+
+  it('keeps priority through task edits, AI proposal review, and unique Kanban groupings', () => {
+    const state = makeWorkspace(
+      defaultSeeds().map((task, index) => ({
+        ...task,
+        priority: (['high', 'medium', 'low', 'medium'] as const)[index],
+      })),
+    )
+    expect(state.versions[0]?.tasks.map((task) => task.priority)).toEqual([
+      'high',
+      'medium',
+      'low',
+      'medium',
+    ])
+    const updated = updateTask(
+      state,
+      'task_002',
+      { description: 'Persist and validate transactions.' },
+      NOW,
+    )
+    expect(updated.state.tasks.find((task) => task.id === 'task_002')?.priority).toBe('medium')
+    expect(duplicateTask(state, 'task_003', NOW).state.tasks.at(-1)?.priority).toBe('low')
+    expect(
+      splitTask(
+        state,
+        'task_003',
+        [
+          { title: 'Persist budget records', description: 'Store records.' },
+          { title: 'Validate budget records', description: 'Check records.' },
+        ],
+        NOW,
+      )
+        .state.tasks.filter((task) => task.title.includes('budget records'))
+        .every((task) => task.priority === 'low'),
+    ).toBe(true)
+
+    const target = state.tasks.find((task) => task.id === 'task_002')!
+    const proposal: TaskPlanProposal = {
+      id: 'priority_proposal',
+      projectId: state.projectId,
+      artifactId: state.artifactId,
+      basePlanRevision: state.planRevision,
+      sourceRevisionFingerprint: `${state.source.prdRevision}|${state.source.acRevision}|${state.source.featureRevision}|${state.source.stackRevision}`,
+      instruction: 'Raise the repository task priority.',
+      changes: [
+        {
+          id: 'priority_change',
+          kind: 'modify',
+          targetTaskId: target.id,
+          task: { ...target, priority: 'high' },
+          description: 'Raise the implementation priority.',
+        },
+      ],
+      summary: { added: 0, modified: 1, removed: 0, replaced: 0, dependencyChanges: 0 },
+      status: 'ready',
+      createdAt: NOW,
+    }
+    expect(computeTaskDetailsDiff(state, proposal)[0]?.fields).toContainEqual({
+      field: 'priority',
+      before: 'medium',
+      after: 'high',
+    })
+    expect(validateTaskPlanProposal(state, proposal).valid).toBe(true)
+    const applied = applyProposalChanges(state, proposal, NOW)
+    expect(applied.state.tasks.find((task) => task.id === target.id)?.priority).toBe('high')
+
+    const mixedStatus = setTaskStatus(
+      setTaskStatus(state, 'task_002', 'In progress', {}, NOW).state,
+      'task_004',
+      'Done',
+      {},
+      NOW,
+    ).state
+    for (const grouping of ['status', 'priority'] as const) {
+      const groups = getKanbanGroups(mixedStatus.tasks, mixedStatus.kanbanOrder, grouping)
+      const groupedIds = groups.flatMap((group) => group.tasks.map((task) => task.id))
+      expect(groupedIds.sort()).toEqual(mixedStatus.tasks.map((task) => task.id).sort())
+      expect(new Set(groupedIds).size).toBe(groupedIds.length)
+    }
+    const lowPriority = getVisibleTasks({
+      ...state,
+      filters: { ...state.filters, priority: 'low' },
+    })
+    expect(lowPriority.map((task) => task.id)).toEqual(['task_003'])
+  })
+
   it('allocates stable unique identities and never reuses taken IDs or display IDs', () => {
     const state = makeWorkspace()
     const added = addTask(state, draft(), NOW)
     expect(added.changed).toBe(true)
     const created = added.state.tasks.at(-1)!
+    expect(created.priority).toBe('medium')
     expect(created.id).not.toBe('task_001')
     expect(created.displayId).not.toBe('T-001')
     expect(new Set(added.state.tasks.map((task) => task.id)).size).toBe(added.state.tasks.length)
@@ -396,6 +521,7 @@ describe('F16 task management transactions', () => {
     expect(copy.status).toBe('To do')
     expect(copy.lastStatusUpdate).toBeNull()
     expect(copy.reviewState.required).toBe(false)
+    expect(copy.priority).toBe(original.priority)
     expect(copy.prerequisiteTaskIds).toEqual(original.prerequisiteTaskIds)
     expect(copied.state.tasks.find((task) => task.id === 'task_003')?.prerequisiteTaskIds).toEqual([
       'task_002',
@@ -517,8 +643,8 @@ describe('F16 canvas projection and Dagre layout', () => {
     const result = runTaskDagreLayout(state.tasks, PROJECT)
     expect(result.ok).toBe(true)
     expect(Object.keys(result.positions)).toEqual(state.tasks.map((task) => task.id))
-    expect(result.positions['task_001']!.x).toBeLessThan(result.positions['task_002']!.x)
-    expect(result.positions['task_002']!.x).toBeLessThan(result.positions['task_003']!.x)
+    expect(result.positions['task_001']!.y).toBeLessThan(result.positions['task_002']!.y)
+    expect(result.positions['task_002']!.y).toBeLessThan(result.positions['task_003']!.y)
     expect(runTaskDagreLayout(state.tasks, PROJECT).positions).toEqual(result.positions)
 
     const wrapped = state.tasks[0]!

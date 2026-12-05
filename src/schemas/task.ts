@@ -4,6 +4,9 @@ export const TaskImplementationStatusSchema = z.enum(['To do', 'In progress', 'I
 export type TaskImplementationStatus = z.infer<typeof TaskImplementationStatusSchema>
 export type ImplementationStatusCounts = Record<TaskImplementationStatus, number>
 
+export const TaskPrioritySchema = z.enum(['high', 'medium', 'low'])
+export type TaskPriority = z.infer<typeof TaskPrioritySchema>
+
 export const TaskSeedSchema = z.object({
   id: z.string().min(1),
   displayId: z.string().min(1),
@@ -15,6 +18,7 @@ export const TaskSeedSchema = z.object({
   sourceCriterionIds: z.array(z.string()),
   prerequisiteTaskIds: z.array(z.string()),
   status: TaskImplementationStatusSchema.default('To do'),
+  priority: TaskPrioritySchema.optional(),
 })
 export type TaskSeed = z.infer<typeof TaskSeedSchema>
 
@@ -75,6 +79,7 @@ export type TaskViewId = z.infer<typeof TaskViewIdSchema>
 
 export const TaskFilterStateSchema = z.object({
   status: TaskImplementationStatusSchema.nullable().default(null),
+  priority: TaskPrioritySchema.nullable().optional(),
   groupId: z.string().nullable().default(null),
   needsReview: z.boolean().default(false),
   unfinishedPrerequisites: z.boolean().default(false),
@@ -214,6 +219,8 @@ export const TaskWorkspaceStateSchema = z.object({
   projectId: z.string().min(1),
   artifactId: z.string().min(1),
   planRevision: z.string().min(1),
+  /** Increment when persisted graph coordinates need a one-time layout refresh. */
+  layoutVersion: z.number().int().nonnegative().optional(),
   progressRevision: z.string().min(1),
   nextDisplayNumber: z.number().int(),
   tasks: z.array(ImplementationTaskSchema),

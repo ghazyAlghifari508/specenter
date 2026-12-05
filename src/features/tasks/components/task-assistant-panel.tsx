@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Bot, Loader2, Square, WandSparkles, X } from 'lucide-react'
-import { Button, IconButton } from '@/components/ui/button'
+import { Loader2, WandSparkles } from 'lucide-react'
+import {
+  WorkspaceAssistantComposer,
+  WorkspaceAssistantHeader,
+  WorkspaceAssistantMessage,
+} from '@/components/layout/main-workspace/workspace-assistant'
+import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
-import { cn } from '@/lib/cn'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 
 export interface TaskAssistantPanelProps {
   onReviewProposal: (proposalId: string) => void
+  onClose: () => void
 }
 
-export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps) {
+export function TaskAssistantPanel({ onReviewProposal, onClose }: TaskAssistantPanelProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
-  const open = useTaskWorkspaceStore((state) => state.assistantOpen)
-  const setOpen = useTaskWorkspaceStore((state) => state.setAssistantOpen)
+  const createNewConversation = useTaskWorkspaceStore((state) => state.createNewConversation)
   const loading = useTaskWorkspaceStore((state) => state.assistantLoading)
   const error = useTaskWorkspaceStore((state) => state.assistantError)
   const canTopUp = useTaskWorkspaceStore((state) => state.assistantCanTopUp)
@@ -31,16 +35,13 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
     bottomRef.current?.scrollIntoView({ block: 'end' })
   }, [messages.length, loading])
 
-  if (!open || !workspace) {
+  if (!workspace) {
     return null
   }
   const selected = workspace.tasks.find((task) => task.id === workspace.selectedTaskId)
 
-  function send() {
-    const value = instruction.trim()
-    if (!value || loading) {
-      return
-    }
+  function send(value: string) {
+    if (!value || loading) return
     setInstruction('')
     setLastAttempt(value)
     void ask(value)
@@ -48,28 +49,10 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
 
   return (
     <aside
-      aria-label="Task assistant"
-      className="fixed inset-0 z-40 flex h-full w-full flex-col border-l border-border bg-surface-elevated sm:inset-y-[50px] sm:left-auto sm:right-0 sm:w-[320px] lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[296px] lg:shrink-0"
+      aria-label="AI assistant"
+      className="flex h-full min-h-0 flex-col bg-surface text-foreground"
     >
-      <header className="flex items-center justify-between border-b border-border px-3 py-3">
-        <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-[7px] bg-accent-subtle text-accent-text">
-            <Bot className="size-4" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="text-[12px] font-semibold text-foreground">Task assistant</h2>
-            <p className="text-[10px] text-foreground-muted">Planning changes only</p>
-          </div>
-        </div>
-        <IconButton
-          label="Close task assistant"
-          size={26}
-          tone="ghost"
-          onClick={() => setOpen(false)}
-        >
-          <X className="size-3.5" aria-hidden="true" />
-        </IconButton>
-      </header>
+      <WorkspaceAssistantHeader onNewConversation={createNewConversation} onClose={onClose} />
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
         {messages.length === 0 ? (
@@ -85,19 +68,8 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
           </div>
         ) : null}
         {messages.map((message) => (
-          <div
-            key={message.id}
-            className={cn(
-              'rounded-[8px] border px-2.5 py-2 text-[12px] leading-[18px]',
-              message.role === 'user'
-                ? 'border-accent/30 bg-accent-subtle text-foreground'
-                : 'border-border bg-surface text-foreground-secondary',
-            )}
-          >
-            <p className="mb-1 text-[10px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
-              {message.role === 'user' ? 'You' : 'Assistant'}
-            </p>
-            <p className="whitespace-pre-wrap">{message.content}</p>
+          <WorkspaceAssistantMessage key={message.id} role={message.role}>
+            <p className="whitespace-pre-wrap text-foreground">{message.content}</p>
             {message.limited ? (
               <p className="mt-1 text-[10px] text-foreground-muted">
                 Limited response — no plan changes applied.
@@ -113,7 +85,7 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
                 Review changes →
               </Button>
             ) : null}
-          </div>
+          </WorkspaceAssistantMessage>
         ))}
         {loading ? (
           <div className="flex items-center gap-2 text-[11px] text-foreground-muted">
@@ -148,7 +120,15 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
         <div ref={bottomRef} />
       </div>
 
-      <div className="border-t border-border px-3 py-3">
+      <WorkspaceAssistantComposer
+        value={instruction}
+        ariaLabel="Ask anything about these tasks"
+        placeholder="Ask anything about these tasks..."
+        isGenerating={loading}
+        onChange={setInstruction}
+        onSubmit={send}
+        onStop={cancel}
+      >
         {selected ? (
           <p className="mb-2 truncate text-[10px] text-foreground-muted">
             Context: {selected.displayId} — {selected.title}
@@ -156,38 +136,7 @@ export function TaskAssistantPanel({ onReviewProposal }: TaskAssistantPanelProps
         ) : (
           <p className="mb-2 text-[10px] text-foreground-muted">Context: whole task plan</p>
         )}
-        <div className="flex items-end gap-1.5 rounded-[8px] border border-border-strong bg-surface p-1.5 focus-within:border-accent">
-          <textarea
-            value={instruction}
-            onChange={(event) => setInstruction(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault()
-                send()
-              }
-            }}
-            rows={2}
-            aria-label="Ask anything about these tasks"
-            placeholder="Ask anything about these tasks..."
-            className="max-h-24 min-h-[40px] flex-1 resize-none bg-transparent px-1 py-1 text-[12px] text-foreground outline-none placeholder:text-foreground-muted"
-          />
-          {loading ? (
-            <IconButton label="Cancel request" size={26} tone="ghost" onClick={cancel}>
-              <Square className="size-3.5" aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <IconButton
-              label="Send request"
-              size={26}
-              tone="accent"
-              disabled={!instruction.trim()}
-              onClick={send}
-            >
-              <ArrowUp className="size-3.5" aria-hidden="true" />
-            </IconButton>
-          )}
-        </div>
-      </div>
+      </WorkspaceAssistantComposer>
     </aside>
   )
 }

@@ -1,8 +1,9 @@
-import { AlertTriangle, ExternalLink, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, ExternalLink, MessageSquareText, X } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/button'
 import { acknowledgeTaskReview } from '../domain/task-commands'
 import { getGroupLabel, getUnfinishedPrerequisiteIds } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
+import { TaskPriorityIndicator } from './task-priority-indicator'
 
 export interface RequirementReference {
   id: string
@@ -64,6 +65,10 @@ export function TaskInspector({
             </span>
             <span className="rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-muted">
               {getGroupLabel(task.groupId)}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground-secondary">
+              <TaskPriorityIndicator priority={task.priority} />
+              {task.priority ?? 'medium'} priority
             </span>
           </div>
           {unfinished.length > 0 ? (
@@ -199,8 +204,8 @@ export function TaskInspector({
 
       <footer className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-3">
         <Button size="sm" className="gap-1.5" onClick={() => onEditWithAI(task.id)}>
-          <Sparkles className="size-3.5" aria-hidden="true" />
-          Edit with AI
+          <MessageSquareText className="size-3.5" aria-hidden="true" />
+          Revise with AI
         </Button>
       </footer>
     </aside>

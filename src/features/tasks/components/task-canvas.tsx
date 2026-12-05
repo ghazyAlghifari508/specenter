@@ -1,82 +1,68 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 import {
-  Background,
-  BackgroundVariant,
-  Controls,
+  Handle,
   MarkerType,
   MiniMap,
+  Position,
   ReactFlow,
+  ReactFlowProvider,
   type Edge,
+  type Node,
+  type NodeProps,
+  useReactFlow,
 } from '@xyflow/react'
-import { AlertTriangle, Hand, MousePointer2, Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/cn'
-import { useTheme } from '@/lib/theme'
-import { computePhaseAnchors, measureTaskNode } from '../canvas/dagre-layout'
+import { AlertTriangle } from 'lucide-react'
 import {
-  getDependencyWarnings,
-  getGroupLabel,
-  getGroupOptions,
-  getVisibleTasks,
-} from '../domain/task-selectors'
+  CanvasZoomControls,
+  MAX_CANVAS_ZOOM,
+  MIN_CANVAS_ZOOM,
+} from '@/features/feature-canvas/components/canvas-zoom-controls'
+import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import type { CanvasToolMode } from '@/features/feature-canvas/store/feature-canvas-store'
+import { cn } from '@/lib/cn'
+import type { ImplementationTask } from '@/schemas/task'
+import { useTheme } from '@/lib/theme'
+import { measureTaskNode } from '../canvas/dagre-layout'
+import { getDependencyWarnings, getVisibleTasks } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
-import { TaskNode, type TaskFlowNode } from './task-node'
+import { TaskPriorityIndicator } from './task-priority-indicator'
 
-export interface TaskCanvasProps {
-  onEditWithAI: (taskId: string) => void
+interface TaskNodeData extends Record<string, unknown> {
+  task: ImplementationTask
+  dimmed: boolean
+  warning: boolean
 }
 
-interface ContextMenuState {
-  taskId: string
-  left: number
-  y: number
+type TaskFlowNode = Node<TaskNodeData, 'task'>
+
+const TASK_NODE_TYPES = { task: TaskNode }
+
+export function TaskCanvas() {
+  return (
+    <ReactFlowProvider>
+      <TaskCanvasInner />
+    </ReactFlowProvider>
+  )
 }
 
-export function TaskCanvas({ onEditWithAI }: TaskCanvasProps) {
+function TaskCanvasInner() {
   const { resolvedTheme } = useTheme()
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const setViewport = useTaskWorkspaceStore((state) => state.setViewport)
   const autoLayout = useTaskWorkspaceStore((state) => state.autoLayout)
-  const setAssistantOpen = useTaskWorkspaceStore((state) => state.setAssistantOpen)
   const layoutError = useTaskWorkspaceStore((state) => state.layoutError)
-  const [menu, setMenu] = useState<ContextMenuState | null>(null)
-  const [interactionMode, setInteractionMode] = useState<'select' | 'pan'>('select')
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  const openActionsMenu = useCallback(
-    (taskId: string, clientX: number, clientY: number) => {
-      const bounds = containerRef.current?.getBoundingClientRect()
-      setMenu({
-        taskId,
-        left: Math.max(
-          4,
-          Math.min(clientX - (bounds?.left ?? 0), (containerRef.current?.clientWidth ?? 600) - 210),
-        ),
-        y: clientY - (bounds?.top ?? 0),
-      })
-      selectTask(taskId)
-    },
-    [selectTask],
-  )
-
-  const nodeTypes = useMemo(() => ({ task: TaskNode }), [])
+  const [toolMode, setToolMode] = useState<CanvasToolMode>('select')
+  const reactFlow = useReactFlow<TaskFlowNode>()
 
   const { nodes, edges } = useMemo(() => {
-    if (!workspace) {
-      return { nodes: [] as TaskFlowNode[], edges: [] as Edge[] }
-    }
+    if (!workspace) return { nodes: [] as TaskFlowNode[], edges: [] as Edge[] }
     const visible = new Set(getVisibleTasks(workspace).map((task) => task.id))
     const warnings = new Set(
       getDependencyWarnings(workspace.tasks).flatMap((warning) => warning.prerequisiteIds),
     )
-    const dependents = new Map<string, number>()
-    for (const task of workspace.tasks) {
-      for (const prerequisiteId of task.prerequisiteTaskIds) {
-        dependents.set(prerequisiteId, (dependents.get(prerequisiteId) ?? 0) + 1)
-      }
-    }
+    const taskIds = new Set(workspace.tasks.map((task) => task.id))
     const flowNodes: TaskFlowNode[] = workspace.tasks.map((task) => {
       const dimension = measureTaskNode(task)
       return {
@@ -90,197 +76,169 @@ export function TaskCanvas({ onEditWithAI }: TaskCanvasProps) {
           task,
           dimmed: !visible.has(task.id),
           warning: warnings.has(task.id) || task.reviewState.required,
-          prerequisiteCount: task.prerequisiteTaskIds.length,
-          dependentCount: dependents.get(task.id) ?? 0,
-          selected: workspace.selectedTaskId === task.id,
-          onOpenMenu: openActionsMenu,
         },
       }
     })
+    const edgeIds = new Set<string>()
     const flowEdges: Edge[] = workspace.tasks.flatMap((task) =>
-      task.prerequisiteTaskIds.map((prerequisiteId) => ({
-        id: `${prerequisiteId}->${task.id}`,
-        source: prerequisiteId,
-        target: task.id,
-        type: 'smoothstep',
-        style: { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' },
-      })),
+      task.prerequisiteTaskIds.flatMap((prerequisiteId) => {
+        const id = `${prerequisiteId}->${task.id}`
+        if (!taskIds.has(prerequisiteId) || edgeIds.has(id)) return []
+        edgeIds.add(id)
+        return [
+          {
+            id,
+            source: prerequisiteId,
+            target: task.id,
+            type: 'smoothstep',
+            style: { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 },
+            markerEnd: {
+              type: MarkerType.ArrowClosed,
+              width: 14,
+              height: 14,
+              color: 'var(--canvas-edge)',
+            },
+          },
+        ]
+      }),
     )
     return { nodes: flowNodes, edges: flowEdges }
-  }, [workspace, openActionsMenu])
+  }, [workspace])
 
-  if (!workspace) {
-    return null
+  if (!workspace) return null
+
+  const selectedNodeIds = nodes.filter((node) => node.selected).map((node) => node.id)
+  const panMode = toolMode === 'pan'
+
+  function zoomToSelection() {
+    const selected = reactFlow.getNodes().filter((node) => node.selected)
+    if (selected.length > 0) {
+      void reactFlow.fitView({ nodes: selected, padding: 0.35, maxZoom: 1.25, duration: 220 })
+    }
   }
 
-  const phaseAnchors = computePhaseAnchors(workspace.tasks, workspace.positions)
-  const phases = [
-    ...new Set([
-      ...phaseAnchors.map((anchor) => anchor.groupId),
-      ...getGroupOptions(workspace.tasks),
-    ]),
-  ]
-
   return (
-    <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden bg-surface">
+    <div className="feature-canvas-surface relative min-h-0 flex-1 overflow-hidden">
+      <div className="feature-canvas-dot-grid" aria-hidden="true" />
       <ReactFlow
         nodes={nodes}
         edges={edges}
-        nodeTypes={nodeTypes}
+        nodeTypes={TASK_NODE_TYPES}
         forceColorMode={resolvedTheme}
-        onNodeClick={(_, node) => selectTask(node.id)}
-        onPaneClick={() => {
-          setMenu(null)
-          selectTask(null)
-        }}
-        onNodeContextMenu={(event, node) => {
-          event.preventDefault()
-          openActionsMenu(node.id, event.clientX, event.clientY)
-        }}
-        onMoveEnd={(_, viewport) =>
-          setViewport({ x: viewport.x, y: viewport.y, zoom: viewport.zoom })
-        }
+        minZoom={MIN_CANVAS_ZOOM}
+        maxZoom={MAX_CANVAS_ZOOM}
+        panOnScroll
+        zoomOnScroll={false}
+        zoomOnPinch
+        panActivationKeyCode="Space"
+        panOnDrag={panMode ? true : [1, 2]}
+        selectionOnDrag={!panMode}
+        multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
+        deleteKeyCode={null}
+        nodesConnectable={false}
+        nodesDraggable={false}
         fitView={!workspace.viewportInitialized}
         defaultViewport={workspace.viewportInitialized ? workspace.viewport : undefined}
         fitViewOptions={{ padding: 0.18 }}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        edgesFocusable={false}
-        selectionOnDrag={interactionMode === 'select'}
-        panOnDrag={interactionMode === 'pan'}
-        panOnScroll
-        panOnScrollSpeed={0.8}
-        zoomOnScroll={false}
-        zoomOnPinch
-        minZoom={0.3}
-        maxZoom={1.8}
-        deleteKeyCode={null}
         className="task-flow"
+        proOptions={{ hideAttribution: true }}
+        onNodeClick={(_, node) => selectTask(node.id)}
+        onPaneClick={() => selectTask(null)}
+        onMoveEnd={(_, viewport) => setViewport(viewport)}
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="var(--canvas-grid)" />
-        <Controls showInteractive={false} className="task-flow-controls" />
         <MiniMap
           pannable
           zoomable
-          className="task-flow-minimap"
-          nodeColor={(node) => (node.selected ? 'var(--accent)' : 'var(--canvas-node-border)')}
+          bgColor="var(--feature-minimap-bg)"
+          maskColor="var(--feature-minimap-mask)"
+          maskStrokeColor="var(--feature-minimap-mask-stroke)"
+          maskStrokeWidth={1}
+          nodeStrokeColor={(node) =>
+            node.selected ? 'var(--accent)' : 'var(--feature-minimap-node-stroke)'
+          }
+          nodeBorderRadius={4}
+          style={{
+            width: 180,
+            height: 110,
+            backgroundColor: 'var(--feature-minimap-bg)',
+            border: '1px solid var(--feature-minimap-border)',
+            borderRadius: '10px',
+            overflow: 'hidden',
+          }}
+          nodeColor={(node) => (node.selected ? 'var(--accent)' : 'var(--feature-minimap-node)')}
+          className="hidden sm:block"
         />
       </ReactFlow>
 
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col gap-1.5">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-[8px] border border-border bg-surface-elevated/95 px-2 py-1.5 shadow-sm">
-          <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-foreground-muted">
-            Phases
-          </span>
-          {phases.map((phase) => (
-            <span
-              key={phase}
-              className="rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-secondary"
-            >
-              {getGroupLabel(phase)}
-            </span>
-          ))}
-        </div>
-        {layoutError ? (
-          <div className="pointer-events-auto flex items-center gap-1.5 rounded-[8px] border border-warning/40 bg-warning-subtle px-2 py-1.5 text-[11px] text-warning-text">
-            <AlertTriangle className="size-3" aria-hidden="true" />
-            {layoutError}
-            <button type="button" className="underline" onClick={autoLayout}>
-              Retry
-            </button>
-          </div>
-        ) : null}
-        <div className="pointer-events-auto flex items-center gap-0.5 rounded-[8px] border border-border bg-surface-elevated/95 p-0.5 shadow-sm">
-          <button
-            type="button"
-            aria-pressed={interactionMode === 'select'}
-            aria-label="Select tool"
-            onClick={() => setInteractionMode('select')}
-            className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-[5px] px-1.5 text-[10px]',
-              interactionMode === 'select'
-                ? 'bg-accent-subtle text-accent-text'
-                : 'text-foreground-secondary hover:bg-surface-hover',
-            )}
-          >
-            <MousePointer2 className="size-3.5" aria-hidden="true" />
-            Select
-          </button>
-          <button
-            type="button"
-            aria-pressed={interactionMode === 'pan'}
-            aria-label="Pan tool"
-            onClick={() => setInteractionMode('pan')}
-            className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-[5px] px-1.5 text-[10px]',
-              interactionMode === 'pan'
-                ? 'bg-accent-subtle text-accent-text'
-                : 'text-foreground-secondary hover:bg-surface-hover',
-            )}
-          >
-            <Hand className="size-3.5" aria-hidden="true" />
-            Pan
-          </button>
+      <div className="pointer-events-none absolute top-4 left-4 z-20">
+        <div className="pointer-events-auto">
+          <FloatingTools toolMode={toolMode} onChangeToolMode={setToolMode} />
         </div>
       </div>
-
-      <div className="pointer-events-none absolute top-3 right-3 z-10 rounded-[6px] border border-border bg-surface-elevated/95 px-2 py-1 font-mono text-[10px] text-foreground-secondary">
-        {Math.round(workspace.viewport.zoom * 100)}%
-      </div>
-
-      {workspace.tasks.length === 0 ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-center">
-          <p className="text-[13px] text-foreground-secondary">No generated tasks yet.</p>
-          <Button size="sm" className="pointer-events-auto" onClick={() => setAssistantOpen(true)}>
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            Ask AI to plan tasks
-          </Button>
-        </div>
-      ) : null}
-
-      {menu ? (
-        <>
-          <button
-            type="button"
-            aria-label="Close task menu"
-            className="fixed inset-0 z-20 cursor-default"
-            onClick={() => setMenu(null)}
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-auto">
+          <CanvasZoomControls
+            zoom={workspace.viewport.zoom}
+            hasSelection={selectedNodeIds.length > 0}
+            onZoomIn={() => void reactFlow.zoomIn({ duration: 160 })}
+            onZoomOut={() => void reactFlow.zoomOut({ duration: 160 })}
+            onSelectZoomPreset={(zoom) => void reactFlow.zoomTo(zoom, { duration: 160 })}
+            onFitToView={() => void reactFlow.fitView({ padding: 0.18, duration: 220 })}
+            onZoomToSelection={zoomToSelection}
           />
-          <div
-            role="menu"
-            aria-label={`Actions for ${menu.taskId}`}
-            className="absolute z-30 w-[196px] rounded-[8px] border border-border bg-surface-elevated p-1.5 shadow-[var(--shadow-composer)]"
-            style={{ left: menu.left, top: menu.y }}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                selectTask(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              View task details
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className={MENU_ITEM}
-              onClick={() => {
-                onEditWithAI(menu.taskId)
-                setMenu(null)
-              }}
-            >
-              Edit with AI
-            </button>
-          </div>
-        </>
+        </div>
+      </div>
+      {layoutError ? (
+        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-[8px] border border-warning/40 bg-surface-elevated px-2.5 py-2 text-[11px] text-warning-text">
+          <AlertTriangle className="size-3.5" aria-hidden="true" />
+          <span>{layoutError}</span>
+          <button type="button" className="underline" onClick={autoLayout}>
+            Retry layout
+          </button>
+        </div>
       ) : null}
     </div>
   )
 }
 
-const MENU_ITEM =
-  'flex h-8 w-full items-center rounded-[6px] px-2 text-left text-[13px] text-foreground hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent'
+function TaskNode({ data, selected }: NodeProps<TaskFlowNode>) {
+  const { task, dimmed, warning } = data
+  return (
+    <div
+      role="group"
+      aria-label={`${task.displayId} — ${task.title}. Priority: ${task.priority ?? 'medium'}. ${task.status}${task.reviewState.required ? '. Needs review' : ''}`}
+      className={cn(
+        'group w-[224px] rounded-[10px] border bg-surface-elevated px-3 py-2.5 text-foreground transition-opacity',
+        selected
+          ? 'border-foreground-muted ring-1 ring-foreground-muted/20'
+          : 'border-border-strong',
+        dimmed && 'opacity-35',
+      )}
+      data-task-id={task.id}
+    >
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="!size-2 !border !border-canvas-edge !bg-canvas-surface"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] tracking-[0.04em] text-foreground-muted">
+          {task.displayId}
+        </span>
+        <TaskPriorityIndicator priority={task.priority} />
+      </div>
+      <p className="mt-1.5 line-clamp-2 text-[12px] leading-[17px] font-medium text-foreground">
+        {task.title}
+      </p>
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[10px] text-foreground-secondary">
+        <span>{task.status}</span>
+        {warning ? <span className="text-warning-text">Needs review</span> : null}
+      </div>
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!size-2 !border !border-canvas-edge !bg-canvas-surface"
+      />
+    </div>
+  )
+}

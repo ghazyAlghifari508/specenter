@@ -5,6 +5,11 @@ import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-la
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
 import {
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu'
+import {
   getExportAvailability,
   getImplementationReadiness,
 } from './domain/implementation-readiness'
@@ -24,6 +29,7 @@ import { TaskKanbanView } from './components/task-kanban-view'
 import { TaskListView } from './components/task-list-view'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
+import { TaskProgressSummary } from './components/task-progress-summary'
 import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
 import { collectDependencyIssues } from './domain/dependency-validation'
 import { useTaskWorkspaceStore } from './store/task-workspace-store'
@@ -56,14 +62,12 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   const clearError = useTaskWorkspaceStore((state) => state.clearError)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const setActiveView = useTaskWorkspaceStore((state) => state.setActiveView)
-  const setAssistantOpen = useTaskWorkspaceStore((state) => state.setAssistantOpen)
   const reviewProposal = useTaskWorkspaceStore((state) => state.reviewProposal)
   const proposalReviewId = useTaskWorkspaceStore((state) => state.proposalReviewId)
-  const retryCli = useTaskWorkspaceStore((state) => state.retryCli)
   const dismissCliNotice = useTaskWorkspaceStore((state) => state.dismissCliNotice)
   const cliNotice = workspace?.cli.incomingNotice ?? null
 
-  const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
+  const [activePanel, setActivePanel] = useState<WorkspacePanelId>('ai')
   const initializedRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -180,7 +184,7 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
 
   function openEditWithAI(taskId: string) {
     selectTask(taskId)
-    setAssistantOpen(true)
+    setActivePanel('ai')
   }
 
   function navigateToArtifact(artifact: 'prd' | 'ac' | 'tasks') {
@@ -208,6 +212,7 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       void navigate({
         to: '/projects/$projectId/features',
         params: { projectId },
+        search: { returnTo: 'tasks', view: workspace?.activeView },
       })
       return
     }
@@ -219,11 +224,6 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   }
 
   function togglePanel(panel: Exclude<WorkspacePanelId, null>) {
-    if (panel === 'ai') {
-      setActivePanel(null)
-      setAssistantOpen(true)
-      return
-    }
     setActivePanel((current) => (current === panel ? null : panel))
   }
 
@@ -248,15 +248,20 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       tocOpen={false}
       implementationAvailable={readiness.available}
       implementationReasons={readiness.reasons}
+      implementationExtra={<TaskCliImplementationActions />}
+      showProjectContext={false}
       onImplementWithAI={() =>
         void navigate({ to: '/projects/$projectId/implement', params: { projectId } })
       }
       primaryActionDisabled={true}
       secondaryPanelContent={
-        activePanel === 'history' ? (
+        activePanel === 'ai' ? (
+          <TaskAssistantPanel
+            onReviewProposal={reviewProposal}
+            onClose={() => setActivePanel(null)}
+          />
+        ) : activePanel === 'history' ? (
           <HistoryPanel />
-        ) : activePanel === 'context' ? (
-          <ContextPanel />
         ) : null
       }
       onTogglePanel={togglePanel}
@@ -264,7 +269,13 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       onToggleToc={() => undefined}
       onCloseToc={() => undefined}
       onSelectArtifact={navigateToArtifact}
-      onNavigateFeatureCanvas={() => navigateToArtifact('prd')}
+      onNavigateFeatureCanvas={() =>
+        void navigate({
+          to: '/projects/$projectId/features',
+          params: { projectId },
+          search: { returnTo: 'tasks', view: workspace?.activeView },
+        })
+      }
       onNavigateTechStack={() =>
         void navigate({ to: '/projects/$projectId/tech-stack', params: { projectId } })
       }
@@ -324,7 +335,8 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <TaskWorkspaceToolbar onSimulateCli={(scenario) => void retryCli(scenario)} />
+            <TaskWorkspaceToolbar />
+            <TaskProgressSummary />
             {graphIssues.length > 0 ? (
               <div className="border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-[11px] text-warning-text">
                 <p className="font-medium">Dependency repair required</p>
@@ -386,15 +398,11 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
                   </div>
                 }
               >
-                <TaskCanvas onEditWithAI={openEditWithAI} />
+                <TaskCanvas />
               </Suspense>
             ) : null}
-            {workspace.activeView === 'list' ? (
-              <TaskListView onEditWithAI={openEditWithAI} />
-            ) : null}
-            {workspace.activeView === 'kanban' ? (
-              <TaskKanbanView onEditWithAI={openEditWithAI} />
-            ) : null}
+            {workspace.activeView === 'list' ? <TaskListView /> : null}
+            {workspace.activeView === 'kanban' ? <TaskKanbanView /> : null}
           </div>
 
           {workspace.selectedTaskId ? (
@@ -404,7 +412,6 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
               onClose={() => selectTask(null)}
             />
           ) : null}
-          <TaskAssistantPanel onReviewProposal={reviewProposal} />
         </div>
       )}
 
@@ -446,33 +453,18 @@ function HistoryPanel() {
   )
 }
 
-function ContextPanel() {
+function TaskCliImplementationActions() {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
-  const source = workspace?.source
+  const cliBusy = useTaskWorkspaceStore((state) => state.cliBusy)
+  const retryCli = useTaskWorkspaceStore((state) => state.retryCli)
+  if (!workspace) return null
   return (
-    <div className="flex h-full flex-col">
-      <header className="border-b border-border px-3 py-3">
-        <h2 className="text-[12px] font-semibold text-foreground">Project context</h2>
-        <p className="text-[10px] text-foreground-muted">Source revisions for this task plan</p>
-      </header>
-      <dl className="space-y-2 p-3 text-[11px]">
-        <ContextRow label="PRD revision" value={source?.prdRevision ?? '—'} />
-        <ContextRow label="AC revision" value={source?.acRevision ?? '—'} />
-        <ContextRow label="Feature revision" value={source?.featureRevision ?? '—'} />
-        <ContextRow label="Stack revision" value={source?.stackRevision ?? '—'} />
-        <ContextRow label="Plan revision" value={workspace?.planRevision ?? '—'} />
-        <ContextRow label="Progress revision" value={workspace?.progressRevision ?? '—'} />
-        <ContextRow label="CLI status" value={workspace?.cli.status ?? 'disconnected'} />
-      </dl>
-    </div>
-  )
-}
-
-function ContextRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-1.5">
-      <dt className="text-foreground-secondary">{label}</dt>
-      <dd className="truncate font-mono text-[10px] text-foreground-muted">{value}</dd>
-    </div>
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>CLI status — {workspace.cli.status}</DropdownMenuLabel>
+      <DropdownMenuItem disabled={cliBusy} onClick={() => void retryCli()}>
+        Check for status updates
+      </DropdownMenuItem>
+    </>
   )
 }
