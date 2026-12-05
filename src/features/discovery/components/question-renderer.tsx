@@ -7,7 +7,7 @@ import {
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import { AnswerOptionList } from './answer-option-list'
+import { AnswerOptionList, UncertaintyAnswerControl } from './answer-option-list'
 import { AnswerSaveErrorBanner } from './discovery-recovery-state'
 
 export interface QuestionRendererProps {
@@ -24,8 +24,6 @@ export interface QuestionRendererProps {
   onChangeAnswer: (nextAnswer: DiscoveryAnswer) => void
   onBack: () => void
   onNext: () => void
-  onNotSureYet?: () => void
-  onNothingElse?: () => void
   onRetrySave?: () => void
 }
 
@@ -43,8 +41,6 @@ export function QuestionRenderer({
   onChangeAnswer,
   onBack,
   onNext,
-  onNotSureYet,
-  onNothingElse,
   onRetrySave,
 }: QuestionRendererProps) {
   const currentAnswer = answer ?? createEmptyAnswer(question.id)
@@ -102,13 +98,18 @@ export function QuestionRenderer({
       {/* Answer input */}
       <div className="mt-6">
         <AnswerOptionList question={question} answer={currentAnswer} onChange={onChangeAnswer} />
+        <UncertaintyAnswerControl
+          question={question}
+          answer={currentAnswer}
+          onChange={onChangeAnswer}
+        />
       </div>
 
       {hasSaveError && onRetrySave ? <AnswerSaveErrorBanner onRetry={onRetrySave} /> : null}
 
       {/* Footer navigation */}
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-5">
-        <Button type="button" variant="secondary" onClick={onBack}>
+      <div className="mt-8 flex items-center justify-between gap-3 border-t border-border/70 pt-5">
+        <Button type="button" variant="secondary" onClick={onBack} disabled={isAdvancing}>
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           {canEditIdea ? (
             <>
@@ -120,33 +121,19 @@ export function QuestionRenderer({
           )}
         </Button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {question.allowNotSureYet && onNotSureYet ? (
-            <Button type="button" variant="ghost" onClick={onNotSureYet} disabled={isAdvancing}>
-              Not sure yet
-            </Button>
-          ) : null}
-
-          {question.allowNothingElse && onNothingElse ? (
-            <Button type="button" variant="ghost" onClick={onNothingElse} disabled={isAdvancing}>
-              Nothing else for now
-            </Button>
-          ) : null}
-
-          <Button type="button" variant="primary" disabled={!canContinue} onClick={onNext}>
-            {isLast && isFinalSection ? (
-              <>
-                <span className="hidden sm:inline">Review answers</span>
-                <span className="sm:hidden">Review</span>
-              </>
-            ) : isLast ? (
-              <span>Continue</span>
-            ) : (
-              <span>Next</span>
-            )}
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Button>
-        </div>
+        <Button type="button" variant="primary" disabled={!canContinue} onClick={onNext}>
+          {isLast && isFinalSection ? (
+            <>
+              <span className="hidden sm:inline">Review answers</span>
+              <span className="sm:hidden">Review</span>
+            </>
+          ) : isLast ? (
+            <span>Continue</span>
+          ) : (
+            <span>Next</span>
+          )}
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Button>
       </div>
     </section>
   )

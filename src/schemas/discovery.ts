@@ -334,12 +334,18 @@ export function formatDiscoveryAnswerForReview(
       return 'Nothing else for now'
     }
     const trimmed = answer?.freeText.trim() ?? ''
-    return trimmed.length > 0 ? trimmed : 'Nothing else for now'
+    if (trimmed.length > 0) {
+      return trimmed
+    }
+    return question.required ? 'No answer provided yet' : 'No additional details provided'
   }
 
   const labels = resolveAnswerLabels(question, answer)
   if (labels.length === 0) {
-    return question.required ? 'No answer selected yet' : 'Nothing else for now'
+    if (question.required) {
+      return 'No answer selected yet'
+    }
+    return answer?.optionalDeclined ? 'Nothing else for now' : 'Not provided'
   }
   return labels.join(', ')
 }

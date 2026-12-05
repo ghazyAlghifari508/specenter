@@ -1,12 +1,15 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { GenerationState } from '@/components/brand'
 import {
   PreWorkspaceLayout,
   type PersistenceStatus,
 } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import { Button } from '@/components/ui/button'
+import { IdeaComposer } from '@/features/landing/components/idea-composer'
 import {
+  buildAdaptiveFollowUpQuestionFixtures,
   buildAdaptiveQuestionFixtures,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
@@ -35,7 +38,6 @@ import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { AnalysisState } from './components/analysis-state'
 import {
-  FollowUpQuestionLoadingCard,
   MissingDraftRecoveryCard,
   NetworkInterruptionBanner,
   ResumedDraftBanner,
@@ -156,6 +158,7 @@ function DiscoveryWorkspaceSession({
   )
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [isSavingExit, setIsSavingExit] = useState(false)
+  const [isPreparingQuestion, setIsPreparingQuestion] = useState(false)
 
   const [ideaEditBuffer, setIdeaEditBuffer] = useState(draft.ideaText)
   const [pendingIdeaUpdate, setPendingIdeaUpdate] = useState<string | null>(null)
@@ -177,7 +180,31 @@ function DiscoveryWorkspaceSession({
   }
 
   const abortControllerRef = useRef<AbortController | null>(null)
+  const adaptiveFollowUpControllerRef = useRef<AbortController | null>(null)
+  const adaptiveFollowUpPromiseRef = useRef<Promise<void> | null>(null)
+  const adaptiveFollowUpTokenRef = useRef(0)
   const requestTokenRef = useRef(0)
+  const questionActionInFlightRef = useRef(false)
+  const delayedSubPhaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const scheduleDelayedSubPhase = (nextPhase: DiscoverySubPhase, signal?: AbortSignal) => {
+    if (delayedSubPhaseTimerRef.current) {
+      clearTimeout(delayedSubPhaseTimerRef.current)
+    }
+    delayedSubPhaseTimerRef.current = setTimeout(() => {
+      delayedSubPhaseTimerRef.current = null
+      if (!signal?.aborted) {
+        setSubPhase(nextPhase)
+      }
+    }, 400)
+  }
+
+  const clearDelayedSubPhase = () => {
+    if (delayedSubPhaseTimerRef.current) {
+      clearTimeout(delayedSubPhaseTimerRef.current)
+      delayedSubPhaseTimerRef.current = null
+    }
+  }
 
   useEffect(() => {
     const handleOffline = () => {
@@ -193,7 +220,9 @@ function DiscoveryWorkspaceSession({
     return () => {
       window.removeEventListener('offline', handleOffline)
       window.removeEventListener('online', handleOnline)
+      clearDelayedSubPhase()
       abortControllerRef.current?.abort()
+      adaptiveFollowUpControllerRef.current?.abort()
     }
   }, [])
 
@@ -223,6 +252,96 @@ function DiscoveryWorkspaceSession({
     }
   }
 
+  const requestAdaptiveFollowUps = async (
+    snapshot: DiscoveryDraft,
+    signal: AbortSignal,
+  ): Promise<DiscoveryDraft['questions']> => {
+    try {
+      const followUps = discoveryService.generateAdaptiveFollowUpQuestions
+        ? await discoveryService.generateAdaptiveFollowUpQuestions({
+            projectId: project.id,
+            ideaText: snapshot.ideaText,
+            questions: snapshot.questions,
+            answers: snapshot.answers,
+            signal,
+          })
+        : buildAdaptiveFollowUpQuestionFixtures({
+            questions: snapshot.questions,
+            answers: snapshot.answers,
+          })
+
+      return signal.aborted ? [] : followUps
+    } catch {
+      return signal.aborted
+        ? []
+        : buildAdaptiveFollowUpQuestionFixtures({
+            questions: snapshot.questions,
+            answers: snapshot.answers,
+          })
+    }
+  }
+
+  const prepareAdaptiveFollowUpsInBackground = (
+    snapshot: DiscoveryDraft,
+    sourceQuestionId: string,
+  ) => {
+    adaptiveFollowUpControllerRef.current?.abort()
+    const controller = new AbortController()
+    adaptiveFollowUpControllerRef.current = controller
+    const token = ++adaptiveFollowUpTokenRef.current
+
+    const preparation = requestAdaptiveFollowUps(snapshot, controller.signal).then(
+      async (followUps) => {
+        if (controller.signal.aborted || adaptiveFollowUpTokenRef.current !== token) {
+          return
+        }
+
+        const latest = draftRef.current
+        if (
+          latest.ideaText !== snapshot.ideaText ||
+          JSON.stringify(latest.answers[sourceQuestionId]) !==
+            JSON.stringify(snapshot.answers[sourceQuestionId])
+        ) {
+          return
+        }
+
+        const existingIds = new Set(latest.questions.map((question) => question.id))
+        const newFollowUps = followUps.filter((question) => !existingIds.has(question.id))
+        if (newFollowUps.length === 0) {
+          return
+        }
+
+        const reviewing = latest.viewMode === 'review'
+        const activeDetailsQuestion = latest.currentSection === 'details' && !reviewing
+        const insertionIndex = activeDetailsQuestion
+          ? Math.min(latest.currentQuestionIndex + 1, latest.questions.length)
+          : latest.questions.length
+        const nextDraft: DiscoveryDraft = {
+          ...latest,
+          questions: [
+            ...latest.questions.slice(0, insertionIndex),
+            ...newFollowUps,
+            ...latest.questions.slice(insertionIndex),
+          ],
+          currentSection: reviewing ? 'details' : latest.currentSection,
+          currentQuestionIndex: reviewing ? insertionIndex : latest.currentQuestionIndex,
+          viewMode: reviewing ? 'questions' : latest.viewMode,
+          updatedAt: new Date().toISOString(),
+        }
+
+        draftRef.current = nextDraft
+        setDraft(nextDraft)
+        await persistDraft(nextDraft)
+      },
+    )
+    adaptiveFollowUpPromiseRef.current = preparation
+    void preparation.finally(() => {
+      if (adaptiveFollowUpPromiseRef.current === preparation) {
+        adaptiveFollowUpPromiseRef.current = null
+      }
+    })
+  }
+
   const updateAnswerInDraft = (questionId: string, nextAnswer: DiscoveryAnswer) => {
     commitDraftState((prev) => ({
       ...prev,
@@ -238,37 +357,57 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleNextQuestion = async () => {
+    if (questionActionInFlightRef.current || isSavingExit) {
+      return
+    }
+
+    questionActionInFlightRef.current = true
     const current = draftRef.current
     const activeQuestions =
       current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
     const total = activeQuestions.length
     const isLast = current.currentQuestionIndex >= total - 1
 
-    if (current.currentSection === 'basics' && isLast) {
-      abortControllerRef.current?.abort()
-      const controller = new AbortController()
-      abortControllerRef.current = controller
-      const token = ++requestTokenRef.current
-      setSubPhase('followup-loading')
+    try {
+      if (current.currentSection === 'basics' && isLast) {
+        abortControllerRef.current?.abort()
+        const controller = new AbortController()
+        abortControllerRef.current = controller
+        const token = ++requestTokenRef.current
+        setIsPreparingQuestion(true)
+        scheduleDelayedSubPhase('followup-loading', controller.signal)
 
-      const baselineAnswers = Object.fromEntries(
-        DEFAULT_DISCOVERY_QUESTIONS.map((question) => [
-          question.id,
-          current.answers[question.id] ?? createEmptyAnswer(question.id),
-        ]),
-      )
+        const baselineAnswers = Object.fromEntries(
+          DEFAULT_DISCOVERY_QUESTIONS.map((question) => [
+            question.id,
+            current.answers[question.id] ?? createEmptyAnswer(question.id),
+          ]),
+        )
 
-      try {
-        const adaptiveQuestions = discoveryService.generateAdaptiveQuestions
-          ? await discoveryService.generateAdaptiveQuestions({
-              projectId: project.id,
-              ideaText: current.ideaText,
-              categoryKey: current.categoryKey,
-              projectName,
-              baselineAnswers,
-              signal: controller.signal,
-            })
-          : buildAdaptiveQuestionFixtures({ ideaText: current.ideaText, answers: baselineAnswers })
+        let adaptiveQuestions: DiscoveryDraft['questions']
+        try {
+          adaptiveQuestions = discoveryService.generateAdaptiveQuestions
+            ? await discoveryService.generateAdaptiveQuestions({
+                projectId: project.id,
+                ideaText: current.ideaText,
+                categoryKey: current.categoryKey,
+                projectName,
+                baselineAnswers,
+                signal: controller.signal,
+              })
+            : buildAdaptiveQuestionFixtures({
+                ideaText: current.ideaText,
+                answers: baselineAnswers,
+              })
+        } catch {
+          if (requestTokenRef.current !== token || controller.signal.aborted) {
+            return
+          }
+          adaptiveQuestions = buildAdaptiveQuestionFixtures({
+            ideaText: current.ideaText,
+            answers: baselineAnswers,
+          })
+        }
 
         if (requestTokenRef.current !== token || controller.signal.aborted) {
           return
@@ -301,81 +440,99 @@ function DiscoveryWorkspaceSession({
 
         const saved = await persistDraft(nextDraft)
         if (!saved || requestTokenRef.current !== token || controller.signal.aborted) {
-          setSubPhase('active')
           return
         }
 
         setDirection('forward')
+        draftRef.current = nextDraft
         setDraft(nextDraft)
-        setSubPhase('active')
-      } catch {
+        return
+      }
+
+      if (current.currentSection === 'details' && isLast) {
+        adaptiveFollowUpControllerRef.current?.abort()
+        adaptiveFollowUpPromiseRef.current = null
+        adaptiveFollowUpTokenRef.current += 1
+        abortControllerRef.current?.abort()
+        const controller = new AbortController()
+        abortControllerRef.current = controller
+        const token = ++requestTokenRef.current
+        setIsPreparingQuestion(true)
+        scheduleDelayedSubPhase('followup-loading', controller.signal)
+
+        const followUps = await requestAdaptiveFollowUps(current, controller.signal)
         if (requestTokenRef.current !== token || controller.signal.aborted) {
           return
         }
-        // The current app uses deterministic fixtures; keep Discovery usable if
-        // a future adaptive provider is temporarily unavailable.
-        const nextQuestions = buildAdaptiveQuestionFixtures({
-          ideaText: current.ideaText,
-          answers: baselineAnswers,
-        })
+
+        const existingIds = new Set(current.questions.map((question) => question.id))
+        const newFollowUps = followUps.filter((question) => !existingIds.has(question.id))
+        const nextQuestions = [...current.questions, ...newFollowUps]
         const nextDraft: DiscoveryDraft = {
           ...current,
-          currentSection: 'details',
-          currentQuestionIndex: 0,
-          viewMode: 'questions',
+          currentQuestionIndex:
+            newFollowUps.length > 0 ? current.questions.length : current.currentQuestionIndex,
+          viewMode: newFollowUps.length > 0 ? 'questions' : 'review',
           questions: nextQuestions,
           updatedAt: new Date().toISOString(),
         }
-        await persistDraft(nextDraft)
+
+        const saved = await persistDraft(nextDraft)
+        if (!saved || requestTokenRef.current !== token || controller.signal.aborted) {
+          return
+        }
+
+        setDirection('forward')
+        draftRef.current = nextDraft
         setDraft(nextDraft)
-        setSubPhase('active')
-      }
-      return
-    }
-
-    const nextIndex = isLast ? current.currentQuestionIndex : current.currentQuestionIndex + 1
-    const nextViewMode = isLast ? 'review' : 'questions'
-
-    const nextDraft: DiscoveryDraft = {
-      ...current,
-      currentQuestionIndex: nextIndex,
-      viewMode: nextViewMode,
-      updatedAt: new Date().toISOString(),
-    }
-
-    if (current.currentSection === 'details' && !isLast && discoveryService.prepareFollowUp) {
-      abortControllerRef.current?.abort()
-      const controller = new AbortController()
-      abortControllerRef.current = controller
-      const token = ++requestTokenRef.current
-
-      setSubPhase('followup-loading')
-      try {
-        await discoveryService.prepareFollowUp({
-          projectId: project.id,
-          questionIndex: nextIndex,
-          signal: controller.signal,
-        })
-        if (requestTokenRef.current !== token || controller.signal.aborted) {
-          return
-        }
-      } catch {
-        if (requestTokenRef.current !== token || controller.signal.aborted) {
-          return
-        }
-        setSubPhase('active')
         return
       }
-      setSubPhase('active')
-    }
 
-    const saved = await persistDraft(nextDraft)
-    if (!saved) {
-      return
-    }
+      if (current.currentSection === 'details' && !isLast) {
+        const nextDraft: DiscoveryDraft = {
+          ...current,
+          currentQuestionIndex: current.currentQuestionIndex + 1,
+          viewMode: 'questions',
+          updatedAt: new Date().toISOString(),
+        }
+        const saved = await persistDraft(nextDraft)
+        if (!saved) {
+          return
+        }
 
-    setDirection('forward')
-    setDraft(nextDraft)
+        setDirection('forward')
+        draftRef.current = nextDraft
+        setDraft(nextDraft)
+
+        const sourceQuestionId = activeQuestions[current.currentQuestionIndex]?.id
+        if (sourceQuestionId) {
+          prepareAdaptiveFollowUpsInBackground(current, sourceQuestionId)
+        }
+        return
+      }
+
+      const nextIndex = isLast ? current.currentQuestionIndex : current.currentQuestionIndex + 1
+      const nextDraft: DiscoveryDraft = {
+        ...current,
+        currentQuestionIndex: nextIndex,
+        viewMode: isLast ? 'review' : 'questions',
+        updatedAt: new Date().toISOString(),
+      }
+
+      const saved = await persistDraft(nextDraft)
+      if (!saved) {
+        return
+      }
+
+      setDirection('forward')
+      draftRef.current = nextDraft
+      setDraft(nextDraft)
+    } finally {
+      questionActionInFlightRef.current = false
+      clearDelayedSubPhase()
+      setIsPreparingQuestion(false)
+      setSubPhase((currentPhase) => (currentPhase === 'followup-loading' ? 'active' : currentPhase))
+    }
   }
 
   const handleBackQuestion = () => {
@@ -390,6 +547,7 @@ function DiscoveryWorkspaceSession({
           updatedAt: new Date().toISOString(),
         }
         setDirection('backward')
+        draftRef.current = nextDraft
         setDraft(nextDraft)
         void persistDraft(nextDraft)
         return
@@ -408,75 +566,9 @@ function DiscoveryWorkspaceSession({
       viewMode: 'questions',
       updatedAt: new Date().toISOString(),
     }
+    draftRef.current = nextDraft
     setDraft(nextDraft)
     void persistDraft(nextDraft)
-  }
-
-  const handleNotSureYet = async () => {
-    const current = draftRef.current
-    const activeQuestions =
-      current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
-    const activeQuestion = activeQuestions[current.currentQuestionIndex]
-    if (!activeQuestion) {
-      return
-    }
-
-    const updatedAnswer: DiscoveryAnswer = {
-      questionId: activeQuestion.id,
-      selectedIds: [],
-      otherSelected: false,
-      otherText: '',
-      customItems: [],
-      freeText: '',
-      uncertain: true,
-      optionalDeclined: false,
-    }
-
-    const nextDraft: DiscoveryDraft = {
-      ...current,
-      answers: {
-        ...current.answers,
-        [activeQuestion.id]: updatedAnswer,
-      },
-      updatedAt: new Date().toISOString(),
-    }
-    draftRef.current = nextDraft
-    setDraft(nextDraft)
-    await handleNextQuestion()
-  }
-
-  const handleNothingElse = async () => {
-    const current = draftRef.current
-    const activeQuestions =
-      current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
-    const activeQuestion = activeQuestions[current.currentQuestionIndex]
-    if (!activeQuestion) {
-      return
-    }
-
-    const existing = current.answers[activeQuestion.id]
-    const updatedAnswer: DiscoveryAnswer = {
-      questionId: activeQuestion.id,
-      selectedIds: existing?.selectedIds ?? [],
-      otherSelected: existing?.otherSelected ?? false,
-      otherText: existing?.otherText ?? '',
-      customItems: existing?.customItems ?? [],
-      freeText: existing?.freeText ?? '',
-      uncertain: false,
-      optionalDeclined: true,
-    }
-
-    const nextDraft: DiscoveryDraft = {
-      ...current,
-      answers: {
-        ...current.answers,
-        [activeQuestion.id]: updatedAnswer,
-      },
-      updatedAt: new Date().toISOString(),
-    }
-    draftRef.current = nextDraft
-    setDraft(nextDraft)
-    await handleNextQuestion()
   }
 
   const handleSaveReviewAnswer = async (questionId: string, nextAnswer: DiscoveryAnswer) => {
@@ -488,6 +580,7 @@ function DiscoveryWorkspaceSession({
       },
       updatedAt: new Date().toISOString(),
     }
+    draftRef.current = nextDraft
     setDraft(nextDraft)
     setReconciledChangedIds((prev) => prev.filter((id) => id !== questionId))
     await persistDraft(nextDraft)
@@ -500,12 +593,15 @@ function DiscoveryWorkspaceSession({
     }
 
     const committedSnapshot = draftRef.current
+    adaptiveFollowUpControllerRef.current?.abort()
+    adaptiveFollowUpPromiseRef.current = null
+    adaptiveFollowUpTokenRef.current += 1
     abortControllerRef.current?.abort()
     const controller = new AbortController()
     abortControllerRef.current = controller
     const token = ++requestTokenRef.current
 
-    setSubPhase('reanalyzing')
+    scheduleDelayedSubPhase('reanalyzing', controller.signal)
 
     try {
       const analysis = await discoveryService.analyzeIdea({
@@ -563,12 +659,15 @@ function DiscoveryWorkspaceSession({
       }
 
       setProjectName(analysis.inferredName)
+      draftRef.current = nextDraft
       setDraft(nextDraft)
       setReconciledChangedIds(reconciliation.resetQuestionIds)
       setPendingIdeaUpdate(null)
+      clearDelayedSubPhase()
       setSubPhase('active')
       await persistDraft(nextDraft, analysis.inferredName)
     } catch (error) {
+      clearDelayedSubPhase()
       if (requestTokenRef.current !== token || controller.signal.aborted) {
         return
       }
@@ -589,8 +688,30 @@ function DiscoveryWorkspaceSession({
     }
   }
 
+  const requestIdeaUpdate = (candidateIdea: string) => {
+    const trimmed = candidateIdea.trim()
+    if (trimmed.length === 0) {
+      return
+    }
+    if (trimmed === draftRef.current.ideaText.trim()) {
+      setSubPhase('active')
+      return
+    }
+    setPendingIdeaUpdate(trimmed)
+  }
+
+  const cancelFollowUpPreparation = () => {
+    requestTokenRef.current += 1
+    abortControllerRef.current?.abort()
+    clearDelayedSubPhase()
+    questionActionInFlightRef.current = false
+    setIsPreparingQuestion(false)
+    setSubPhase('active')
+  }
+
   const handleSaveAndExit = async () => {
     setIsSavingExit(true)
+    await adaptiveFollowUpPromiseRef.current
     const saved = await persistDraft(draftRef.current)
     setIsSavingExit(false)
     if (!saved) {
@@ -656,14 +777,7 @@ function DiscoveryWorkspaceSession({
       }}
       isSavingExit={isSavingExit}
       mainClassName={
-        subPhase === 'followup-loading' ||
-        subPhase === 'reanalyzing' ||
-        subPhase === 'reanalyze-cancelling' ||
-        subPhase === 'reanalyze-failed' ||
-        subPhase === 'reanalyze-network' ||
-        subPhase === 'reanalyze-insufficient-usage'
-          ? 'justify-center'
-          : 'justify-start'
+        subPhase === 'active' && draft.viewMode === 'review' ? 'justify-start' : 'justify-center'
       }
     >
       {showResumedBanner && subPhase === 'active' ? (
@@ -685,7 +799,14 @@ function DiscoveryWorkspaceSession({
         </div>
       ) : null}
 
-      {subPhase === 'followup-loading' ? <FollowUpQuestionLoadingCard /> : null}
+      {subPhase === 'followup-loading' ? (
+        <GenerationState
+          heading="Preparing your questions"
+          description="Identifying project details that still need clarification."
+          progressLabel="Reviewing your project requirements"
+          onCancel={cancelFollowUpPreparation}
+        />
+      ) : null}
 
       {subPhase === 'reanalyzing' ||
       subPhase === 'reanalyze-cancelling' ||
@@ -708,6 +829,7 @@ function DiscoveryWorkspaceSession({
           onCancel={() => {
             requestTokenRef.current += 1
             abortControllerRef.current?.abort()
+            clearDelayedSubPhase()
             setPendingIdeaUpdate(null)
             setSubPhase('active')
           }}
@@ -720,42 +842,38 @@ function DiscoveryWorkspaceSession({
           }}
           onBackToProject={() => {
             setPendingIdeaUpdate(null)
+            clearDelayedSubPhase()
             setSubPhase('active')
           }}
         />
       ) : null}
 
       {subPhase === 'edit-idea' ? (
-        <section className="w-full max-w-[640px] rounded-[12px] border border-border bg-surface p-5 dark:bg-[#1C1C1C]">
-          <h1 className="text-[20px] font-medium tracking-[-0.02em] text-foreground">
-            Update project idea
+        <section className="flex w-full max-w-[780px] flex-col items-center">
+          <h1 className="text-center text-[24px] font-medium tracking-[-0.025em] text-foreground sm:text-[28px]">
+            Refine your project idea
           </h1>
-          <p className="mt-1 text-[14px] text-foreground-secondary">
-            Refine your description. Existing compatible answers will be preserved.
+          <p className="mt-1.5 max-w-[520px] text-center text-[14px] text-foreground-secondary sm:text-[15px]">
+            We&apos;ll keep answers that still match your updated idea.
           </p>
-          <textarea
-            rows={5}
-            aria-label="Updated project idea description"
+          <IdeaComposer
             value={ideaEditBuffer}
-            onChange={(event) => setIdeaEditBuffer(event.target.value)}
-            className="mt-4 w-full rounded-[8px] border border-border bg-background p-3 text-[14px] leading-[1.6] text-foreground focus:border-accent focus:outline-none"
+            onValueChange={setIdeaEditBuffer}
+            onSubmit={requestIdeaUpdate}
+            placeholder="Describe your project, its users, and what it should do..."
+            ariaLabel="Updated project idea description"
+            showSubmitButton={false}
+            className="mt-6 max-w-[780px] shadow-none"
           />
-          <div className="mt-4 flex items-center justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setSubPhase('active')}>
-              Cancel
+          <div className="mt-6 flex w-full max-w-[780px] items-center justify-between gap-3 border-t border-border/70 pt-5">
+            <Button type="button" variant="secondary" onClick={() => setSubPhase('active')}>
+              Go back
             </Button>
             <Button
               type="button"
               variant="primary"
               disabled={ideaEditBuffer.trim().length === 0}
-              onClick={() => {
-                const trimmed = ideaEditBuffer.trim()
-                if (trimmed === draft.ideaText.trim()) {
-                  setSubPhase('active')
-                  return
-                }
-                setPendingIdeaUpdate(trimmed)
-              }}
+              onClick={() => requestIdeaUpdate(ideaEditBuffer)}
             >
               Update idea
             </Button>
@@ -774,26 +892,12 @@ function DiscoveryWorkspaceSession({
           answer={draft.answers[activeQuestion.id]}
           direction={direction}
           hasSaveError={saveState === 'error' && !isOffline}
-          isAdvancing={saveDraftMutation.isPending}
+          isAdvancing={saveDraftMutation.isPending || isPreparingQuestion}
           onChangeAnswer={(nextAnswer) => updateAnswerInDraft(activeQuestion.id, nextAnswer)}
           onBack={handleBackQuestion}
           onNext={() => {
             void handleNextQuestion()
           }}
-          onNotSureYet={
-            activeQuestion.allowNotSureYet
-              ? () => {
-                  void handleNotSureYet()
-                }
-              : undefined
-          }
-          onNothingElse={
-            activeQuestion.allowNothingElse
-              ? () => {
-                  void handleNothingElse()
-                }
-              : undefined
-          }
           onRetrySave={() => {
             void handleNextQuestion()
           }}
@@ -813,15 +917,18 @@ function DiscoveryWorkspaceSession({
           }}
           onBackToQuestions={() => {
             setDirection('backward')
-            setDraft((prev) => ({
-              ...prev,
-              currentSection: prev.questions.length > 0 ? 'details' : 'basics',
+            const nextDraft = {
+              ...draftRef.current,
+              currentSection:
+                draftRef.current.questions.length > 0 ? ('details' as const) : ('basics' as const),
               currentQuestionIndex:
-                prev.questions.length > 0
-                  ? Math.max(0, prev.questions.length - 1)
+                draftRef.current.questions.length > 0
+                  ? Math.max(0, draftRef.current.questions.length - 1)
                   : DEFAULT_DISCOVERY_QUESTIONS.length - 1,
-              viewMode: 'questions',
-            }))
+              viewMode: 'questions' as const,
+            }
+            draftRef.current = nextDraft
+            setDraft(nextDraft)
           }}
           onConfirmDiscovery={() => {
             void handleConfirmDiscovery()
@@ -839,6 +946,7 @@ function DiscoveryWorkspaceSession({
         onConfirmUpdate={() => {
           if (pendingIdeaUpdate) {
             const candidate = pendingIdeaUpdate
+            setPendingIdeaUpdate(null)
             void runIdeaReanalysis(candidate)
           }
         }}

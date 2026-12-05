@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, CheckCircle2, Loader2, WifiOff, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, WifiOff, X } from 'lucide-react'
 import { Button, getButtonClassName } from '@/components/ui/button'
 
 export function ResumedDraftBanner({ onDismiss }: { onDismiss?: () => void }) {
@@ -23,23 +23,6 @@ export function ResumedDraftBanner({ onDismiss }: { onDismiss?: () => void }) {
         </button>
       ) : null}
     </div>
-  )
-}
-
-export function FollowUpQuestionLoadingCard() {
-  return (
-    <section
-      aria-live="polite"
-      className="flex w-full max-w-[480px] flex-col items-center rounded-[12px] border border-border bg-surface px-6 py-8 text-center dark:bg-[#1C1C1C]"
-    >
-      <Loader2 className="size-6 animate-spin text-accent" aria-hidden="true" />
-      <h2 className="mt-4 text-[18px] font-medium tracking-[-0.02em] text-foreground">
-        Preparing project details...
-      </h2>
-      <p className="mt-1.5 text-[14px] text-foreground-secondary">
-        Shaping project-specific questions from your idea and Project basics answers...
-      </p>
-    </section>
   )
 }
 

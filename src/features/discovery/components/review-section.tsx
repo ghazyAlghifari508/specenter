@@ -11,7 +11,7 @@ import {
   type DiscoveryDraft,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import { AnswerOptionList } from './answer-option-list'
+import { AnswerOptionList, UncertaintyAnswerControl } from './answer-option-list'
 
 export interface ReviewSectionProps {
   draft: DiscoveryDraft
@@ -44,25 +44,11 @@ function InlineAnswerEditor({
     <div className="mt-3 space-y-3 border-t border-border/70 pt-3">
       <div className="space-y-3">
         <AnswerOptionList question={question} answer={localAnswer} onChange={setLocalAnswer} />
-        {question.allowNotSureYet ? (
-          <button
-            type="button"
-            onClick={() =>
-              setLocalAnswer({
-                ...createEmptyAnswer(question.id),
-                uncertain: true,
-              })
-            }
-            className={cn(
-              'rounded-[8px] border px-3 py-1.5 text-[12px] font-medium',
-              localAnswer.uncertain
-                ? 'border-accent bg-accent-subtle text-accent-foreground'
-                : 'border-border text-foreground-secondary hover:text-foreground',
-            )}
-          >
-            Not sure yet
-          </button>
-        ) : null}
+        <UncertaintyAnswerControl
+          question={question}
+          answer={localAnswer}
+          onChange={setLocalAnswer}
+        />
       </div>
 
       <div className="flex items-center justify-end gap-2">
@@ -163,11 +149,6 @@ export function ReviewSection({
                 <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-foreground-muted">
                   Project idea
                 </h2>
-                {editingSectionId === 'idea' ? (
-                  <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-[11px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
-                    Editing
-                  </span>
-                ) : null}
               </div>
               {editingSectionId !== 'idea' ? (
                 <p className="mt-1.5 text-[14px] leading-[1.6] text-foreground">{draft.ideaText}</p>
@@ -265,11 +246,7 @@ export function ReviewSection({
                             <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-foreground-muted">
                               {question.sectionTitle}
                             </h2>
-                            {isEditing ? (
-                              <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-[11px] font-medium text-accent-foreground dark:bg-[#0D2C36] dark:text-[#67D8F7]">
-                                Editing
-                              </span>
-                            ) : isMissing ? (
+                            {isMissing ? (
                               <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-300">
                                 Needs answer
                               </span>

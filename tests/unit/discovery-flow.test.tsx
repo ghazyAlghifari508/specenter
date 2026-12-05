@@ -13,7 +13,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiscoveryPage } from '@/features/discovery/discovery-page'
-import { classifyIdea } from '@/features/discovery/content/discovery-fixtures'
+import {
+  buildAdaptiveFollowUpQuestionFixtures,
+  classifyIdea,
+} from '@/features/discovery/content/discovery-fixtures'
 import { ThemeProvider } from '@/lib/theme'
 import type { DiscoveryService } from '@/services/discovery'
 import { createMockDiscoveryService } from '@/services/mock/discovery'
@@ -72,6 +75,25 @@ async function clickButtonContaining(container: HTMLElement, text: string) {
     throw new Error(`Button containing "${text}" not found`)
   }
   await clickElement(match)
+}
+
+async function finishDetailsWithUncertainty(container: HTMLElement) {
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    if (container.textContent?.includes('Review your project details')) {
+      return
+    }
+    await clickButtonContaining(container, 'Not sure yet')
+    const forwardButton = Array.from(container.querySelectorAll('button')).find((button) => {
+      const label = button.textContent?.trim() ?? ''
+      return label.includes('Next') || label.includes('Review answers')
+    })
+    if (!forwardButton) {
+      throw new Error('Discovery forward action not found')
+    }
+    await clickElement(forwardButton)
+    await flushUi(3)
+  }
+  throw new Error('Discovery details did not reach review')
 }
 
 async function setInputValue(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
@@ -137,6 +159,50 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
       },
     })
   }
+
+  it('keeps an uncertain answer on the current question until Next is selected', async () => {
+    const projectService = createMockProjectService()
+    const ideaText = 'An appointment booking app for independent salons.'
+    const analysis = classifyIdea(ideaText)
+    const created = await projectService.createDraftProject({
+      ownerId: TEST_USER.id,
+      name: analysis.inferredName,
+      description: ideaText,
+      discoveryDraft: {
+        ideaText,
+        categoryKey: analysis.categoryKey,
+        inferredName: analysis.inferredName,
+        analysisSummary: analysis.analysisSummary,
+        currentQuestionIndex: 0,
+        currentSection: 'details',
+        viewMode: 'questions',
+        questions: analysis.questions,
+        answers: {},
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    const { container } = await mountDiscovery({ projectId: created.id, projectService })
+    const firstQuestion = analysis.questions[0]!
+
+    expect(container.textContent).toContain('Question 1 of')
+    expect(container.textContent).toContain(firstQuestion.prompt)
+    await clickButtonContaining(container, 'Not sure yet')
+
+    expect(container.textContent).toContain('Question 1 of')
+    expect(container.textContent).toContain(firstQuestion.prompt)
+    expect(container.textContent).toContain('Not decided yet')
+
+    await clickButtonContaining(container, firstQuestion.options[0]!.label)
+    expect(container.textContent).not.toContain('Not decided yet')
+    expect(container.textContent).toContain('Question 1 of')
+
+    await clickButtonContaining(container, 'Not sure yet')
+    expect(container.textContent).toContain('Not decided yet')
+
+    await clickButtonContaining(container, 'Next')
+    expect(container.textContent).toContain('Question 2 of')
+    expect(container.textContent).not.toContain(firstQuestion.prompt)
+  })
 
   async function mountDiscovery({
     projectId,
@@ -291,10 +357,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await flushUi()
 
     expect(container.textContent).toContain('Project details')
-    await clickButtonContaining(container, 'Not sure yet')
-    await clickButtonContaining(container, 'Not sure yet')
-    await clickButtonContaining(container, 'Not sure yet')
-    await flushUi()
+    await finishDetailsWithUncertainty(container)
 
     expect(container.textContent).toContain('Review your project details')
     expect(container.textContent).toContain('Project basics')
@@ -350,7 +413,13 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
 
     await clickButtonContaining(container, 'Privacy')
     await clickButtonContaining(container, 'Next')
-    await clickButtonContaining(container, 'Nothing else for now')
+    expect(container.textContent).toContain('Question 6 of 6')
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Nothing else for now'),
+      ),
+    ).toBe(false)
+    await clickButtonContaining(container, 'Continue')
     await flushUi()
 
     expect(generateAdaptiveQuestions).toHaveBeenCalledOnce()
@@ -362,19 +431,16 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
       'Import bank transactions',
     ])
     expect(container.textContent).toContain('Project details')
-    expect(container.textContent).toContain('Question 1 of 3')
+    expect(container.textContent).toContain('Question 1 of')
     expect(container.textContent).toContain('How should users manage their financial records?')
 
-    await clickButtonContaining(container, 'Not sure yet')
-    await clickButtonContaining(container, 'Not sure yet')
-    expect(container.textContent).toContain('Should recurring transactions be supported?')
-    await clickButtonContaining(container, 'Not sure yet')
-    await flushUi()
+    await finishDetailsWithUncertainty(container)
 
     expect(container.textContent).toContain('Review your project details')
     expect(container.textContent).toContain('Project basics')
     expect(container.textContent).toContain('Project details')
     expect(container.textContent).toContain('Export monthly reports, Import bank transactions')
+    expect(container.textContent).toContain('No additional details provided')
     expect(container.textContent).toContain(
       'Freelancers need a simpler view of their monthly budget.',
     )
@@ -390,7 +456,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(learning.questions.map((q) => q.prompt).join(' ')).toContain('course')
   })
 
-  it('shows Follow-up Question Loading state while preparing subsequent question', async () => {
+  it('shows the shared loader only after adaptive question preparation remains pending', async () => {
     const projectService = createMockProjectService()
     const created = await seedFintrackProject(projectService)
 
@@ -435,20 +501,133 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await clickButtonContaining(container, 'Ease of use')
     await clickButtonContaining(container, 'Next')
     await clickButtonContaining(container, 'Continue')
-    await flushUi(2)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 420))
+    })
 
-    expect(container.textContent).toContain('Preparing project details...')
-    expect(container.textContent).toContain('Shaping project-specific questions')
+    expect(container.querySelector('[data-testid="shared-generation-state"]')).not.toBeNull()
+    expect(container.textContent).toContain('Preparing your questions')
 
     if (releaseFollowUp) {
+      const adaptiveQuestions = classifyIdea('A personal finance app').questions
       await act(async () => {
-        releaseFollowUp!(classifyIdea('A personal finance app').questions)
+        releaseFollowUp!(adaptiveQuestions)
       })
+      await flushUi()
+      expect(container.textContent).toContain(`Question 1 of ${adaptiveQuestions.length}`)
     }
     await flushUi()
 
     expect(container.textContent).toContain('Project details')
-    expect(container.textContent).toContain('Question 1 of 3')
+    expect(container.textContent).toMatch(/Question 1 of \d+/)
+  })
+
+  it('keeps ordinary detail navigation available while adaptive follow-ups are prepared', async () => {
+    const projectService = createMockProjectService()
+    const ideaText = 'An appointment booking app for independent salons.'
+    const analysis = classifyIdea(ideaText)
+    const paymentIndex = analysis.questions.findIndex(
+      (question) => question.id === 'BOOKING-PAYMENTS',
+    )
+    expect(paymentIndex).toBeGreaterThan(0)
+
+    const currentQuestion = analysis.questions[paymentIndex - 1]!
+    const created = await projectService.createDraftProject({
+      ownerId: TEST_USER.id,
+      name: analysis.inferredName,
+      description: ideaText,
+      discoveryDraft: {
+        ideaText,
+        categoryKey: analysis.categoryKey,
+        inferredName: analysis.inferredName,
+        analysisSummary: analysis.analysisSummary,
+        currentQuestionIndex: paymentIndex - 1,
+        currentSection: 'details',
+        viewMode: 'questions',
+        questions: analysis.questions,
+        answers: {
+          [currentQuestion.id]: {
+            questionId: currentQuestion.id,
+            selectedIds: [],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
+            uncertain: true,
+            optionalDeclined: false,
+          },
+          'BOOKING-PAYMENTS': {
+            questionId: 'BOOKING-PAYMENTS',
+            selectedIds: ['deposit'],
+            otherSelected: false,
+            otherText: '',
+            customItems: [],
+            freeText: '',
+            uncertain: false,
+            optionalDeclined: false,
+          },
+        },
+        updatedAt: new Date().toISOString(),
+      },
+    })
+
+    let releaseFollowUps:
+      | ((
+          questions: Awaited<
+            ReturnType<NonNullable<DiscoveryService['generateAdaptiveFollowUpQuestions']>>
+          >,
+        ) => void)
+      | null = null
+    const discoveryService: DiscoveryService = {
+      ...createMockDiscoveryService({ defaultDelayMs: 0 }),
+      generateAdaptiveFollowUpQuestions: () =>
+        new Promise((resolve) => {
+          releaseFollowUps = resolve
+        }),
+    }
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Next')
+    await flushUi()
+    expect(container.textContent).toContain(analysis.questions[paymentIndex]!.prompt)
+    expect(container.querySelector('[data-testid="shared-generation-state"]')).toBeNull()
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 420))
+    })
+    expect(container.textContent).toContain(analysis.questions[paymentIndex]!.prompt)
+    expect(container.querySelector('[data-testid="shared-generation-state"]')).toBeNull()
+
+    const followUps = buildAdaptiveFollowUpQuestionFixtures({
+      questions: analysis.questions,
+      answers: {
+        'BOOKING-PAYMENTS': {
+          questionId: 'BOOKING-PAYMENTS',
+          selectedIds: ['deposit'],
+          otherSelected: false,
+          otherText: '',
+          customItems: [],
+          freeText: '',
+          uncertain: false,
+          optionalDeclined: false,
+        },
+      },
+    })
+    expect(followUps.map((question) => question.id)).toContain('BOOKING-DEPOSIT-CANCELLATION')
+    await act(async () => {
+      releaseFollowUps?.(followUps)
+    })
+    await flushUi()
+
+    await clickButtonContaining(container, 'Next')
+    await flushUi()
+    expect(container.textContent).toContain(
+      'What should happen to an appointment deposit when a booking is cancelled?',
+    )
   })
 
   it('handles save errors, offline interruption, Save & exit persistence, and deleted draft recovery', async () => {

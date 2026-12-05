@@ -1,12 +1,63 @@
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import type { DiscoveryAnswer, DiscoveryQuestion } from '@/schemas/discovery'
+import {
+  createEmptyAnswer,
+  type DiscoveryAnswer,
+  type DiscoveryQuestion,
+} from '@/schemas/discovery'
 import { AddFeatureField, OtherOptionField } from './custom-answer'
 
 export interface AnswerOptionListProps {
   question: DiscoveryQuestion
   answer: DiscoveryAnswer
   onChange: (nextAnswer: DiscoveryAnswer) => void
+}
+
+export function UncertaintyAnswerControl({ question, answer, onChange }: AnswerOptionListProps) {
+  if (!question.allowNotSureYet) {
+    return null
+  }
+
+  const isSingle = question.type === 'single-choice'
+
+  return (
+    <div
+      role={isSingle ? 'radiogroup' : 'group'}
+      aria-label="Answer certainty"
+      className="mt-2 overflow-hidden rounded-[10px] border border-border bg-surface divide-y divide-border"
+    >
+      <button
+        type="button"
+        role={isSingle ? 'radio' : 'checkbox'}
+        aria-checked={answer.uncertain}
+        onClick={() =>
+          onChange(
+            answer.uncertain
+              ? createEmptyAnswer(question.id)
+              : { ...createEmptyAnswer(question.id), uncertain: true },
+          )
+        }
+        className={cn(
+          'flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+          answer.uncertain ? 'bg-surface-subtle' : 'hover:bg-surface-subtle/60',
+        )}
+      >
+        <span className="text-[14px] font-medium text-foreground">Not sure yet</span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-4 shrink-0 items-center justify-center border',
+            isSingle ? 'rounded-full' : 'rounded-[4px]',
+            answer.uncertain
+              ? 'border-accent bg-accent text-white dark:text-[#111111]'
+              : 'border-border-strong bg-transparent',
+          )}
+        >
+          {answer.uncertain ? <span className="size-1.5 rounded-full bg-current" /> : null}
+        </span>
+      </button>
+    </div>
+  )
 }
 
 function EditableAnswerList({ question, answer, onChange }: AnswerOptionListProps) {

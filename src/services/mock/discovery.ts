@@ -1,4 +1,5 @@
 import {
+  buildAdaptiveFollowUpQuestionFixtures,
   buildAdaptiveQuestionFixtures,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
@@ -7,6 +8,7 @@ import {
   type AnalyzeIdeaRequest,
   type AnalyzeIdeaResult,
   type DiscoveryService,
+  type GenerateAdaptiveFollowUpQuestionsRequest,
   type GenerateAdaptiveQuestionsRequest,
   type PrepareFollowUpRequest,
 } from '@/services/discovery'
@@ -46,11 +48,13 @@ export function createMockDiscoveryService(options?: {
   defaultOutcome?: AnalyzeIdeaRequest['outcome']
   followUpDelayMs?: number
   adaptiveDelayMs?: number
+  followUpQuestionDelayMs?: number
 }): DiscoveryService {
   const defaultDelayMs = options?.defaultDelayMs ?? DEFAULT_ANALYSIS_DELAY_MS
   const defaultOutcome = options?.defaultOutcome ?? 'success'
   const followUpDelayMs = options?.followUpDelayMs ?? 0
   const adaptiveDelayMs = options?.adaptiveDelayMs ?? 0
+  const followUpQuestionDelayMs = options?.followUpQuestionDelayMs ?? 0
 
   return {
     async analyzeIdea(request: AnalyzeIdeaRequest): Promise<AnalyzeIdeaResult> {
@@ -107,6 +111,20 @@ export function createMockDiscoveryService(options?: {
       return buildAdaptiveQuestionFixtures({
         ideaText: request.ideaText,
         answers: request.baselineAnswers,
+      })
+    },
+
+    async generateAdaptiveFollowUpQuestions(
+      request: GenerateAdaptiveFollowUpQuestionsRequest,
+    ): Promise<AnalyzeIdeaResult['questions']> {
+      await waitWithSignal(request.delayMs ?? followUpQuestionDelayMs, request.signal)
+      if (request.signal?.aborted) {
+        throw new DiscoveryAnalysisError('cancelled', 'Follow-up preparation cancelled.')
+      }
+
+      return buildAdaptiveFollowUpQuestionFixtures({
+        questions: request.questions,
+        answers: request.answers,
       })
     },
   }

@@ -33,6 +33,15 @@ export interface GenerateAdaptiveQuestionsRequest {
   delayMs?: number
 }
 
+export interface GenerateAdaptiveFollowUpQuestionsRequest {
+  projectId: string
+  ideaText: string
+  questions: DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+  signal?: AbortSignal
+  delayMs?: number
+}
+
 export class DiscoveryAnalysisError extends Error {
   readonly code: Exclude<AnalysisOutcome, 'success'> | 'cancelled'
 
@@ -47,6 +56,9 @@ export interface DiscoveryService {
   analyzeIdea: (request: AnalyzeIdeaRequest) => Promise<AnalyzeIdeaResult>
   generateAdaptiveQuestions?: (
     request: GenerateAdaptiveQuestionsRequest,
+  ) => Promise<DiscoveryQuestion[]>
+  generateAdaptiveFollowUpQuestions?: (
+    request: GenerateAdaptiveFollowUpQuestionsRequest,
   ) => Promise<DiscoveryQuestion[]>
   prepareFollowUp?: (request: PrepareFollowUpRequest) => Promise<void>
 }

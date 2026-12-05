@@ -4,12 +4,15 @@ import {
   DiscoveryDraftSchema,
   buildConfirmedDiscoveryContext,
   createEmptyAnswer,
+  canAdvanceQuestion,
+  formatDiscoveryAnswerForReview,
   isAnswerProvided,
   type DiscoveryAnswer,
 } from '@/schemas/discovery'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
 import {
   buildAdaptiveQuestionFixtures,
+  buildAdaptiveFollowUpQuestionFixtures,
   classifyIdea,
   FINTRACK_QUESTIONS,
 } from '@/features/discovery/content/discovery-fixtures'
@@ -67,7 +70,7 @@ describe('Discovery question definitions and draft context', () => {
     expect(new Set(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.id)).size).toBe(6)
   })
 
-  it('provides distinct contextual fixtures and omits topics already covered by Project basics', () => {
+  it('provides distinct contextual fixtures and keeps mentioned topics unresolved', () => {
     const finance = buildAdaptiveQuestionFixtures({
       ideaText: 'A personal finance app',
       answers: {},
@@ -99,6 +102,9 @@ describe('Discovery question definitions and draft context', () => {
         'Should customers choose a specific staff member?',
         'Which scheduling rules should be supported?',
         'How should appointment cancellations be handled?',
+        'How should customers pay for appointments?',
+        'Which appointment notifications should be sent?',
+        'How should missed appointments or late arrivals be handled?',
       ]),
     )
     expect(new Set(finance.map((question) => question.id)).size).toBe(finance.length)
@@ -111,10 +117,90 @@ describe('Discovery question definitions and draft context', () => {
         BL04: answer('BL04', { customItems: ['Recurring transactions'] }),
       },
     })
-    expect(coveredRecurring.map((question) => question.prompt)).not.toContain(
+    expect(coveredRecurring.map((question) => question.prompt)).toContain(
       'Should recurring transactions be supported?',
     )
-    expect(coveredRecurring.length).toBeLessThan(finance.length)
+  })
+
+  it('asks for policy details when a capability is only mentioned and accepts an explicit resolution', () => {
+    const mentionedCancellation = buildAdaptiveQuestionFixtures({
+      ideaText: 'Customers can cancel appointments in the booking application.',
+      answers: {},
+    })
+    expect(mentionedCancellation.map((question) => question.id)).toContain('BOOKING-CANCELLATIONS')
+
+    const resolvedCancellation = buildAdaptiveQuestionFixtures({
+      ideaText:
+        'Customers can cancel or reschedule appointments up to 24 hours before the booking.',
+      answers: {},
+    })
+    expect(resolvedCancellation.map((question) => question.id)).not.toContain(
+      'BOOKING-CANCELLATIONS',
+    )
+  })
+
+  it('combines adaptive candidates from every relevant project domain', () => {
+    const marketplaceBooking = buildAdaptiveQuestionFixtures({
+      ideaText:
+        'A marketplace for booking independent salon appointments with multiple service providers.',
+      answers: {},
+    })
+    const ids = marketplaceBooking.map((question) => question.id)
+
+    expect(ids).toContain('SHOP-SELLERS')
+    expect(ids).toContain('BOOKING-CANCELLATIONS')
+    expect(ids).toContain('BOOKING-STAFF')
+  })
+
+  it('adds only finite, unanswered follow-ups for material decisions', () => {
+    const bookingQuestions = buildAdaptiveQuestionFixtures({
+      ideaText: 'An appointment booking app',
+      answers: {},
+    })
+    const bookingFollowUps = buildAdaptiveFollowUpQuestionFixtures({
+      questions: bookingQuestions,
+      answers: {
+        'BOOKING-PAYMENTS': answer('BOOKING-PAYMENTS', { selectedIds: ['deposit'] }),
+      },
+    })
+    expect(bookingFollowUps.map((question) => question.id)).toEqual([
+      'BOOKING-DEPOSIT-CANCELLATION',
+    ])
+    expect(
+      buildAdaptiveFollowUpQuestionFixtures({
+        questions: [...bookingQuestions, ...bookingFollowUps],
+        answers: {
+          'BOOKING-PAYMENTS': answer('BOOKING-PAYMENTS', { selectedIds: ['deposit'] }),
+        },
+      }),
+    ).toEqual([])
+    expect(
+      buildAdaptiveFollowUpQuestionFixtures({
+        questions: bookingQuestions,
+        answers: {
+          'BOOKING-PAYMENTS': answer('BOOKING-PAYMENTS', {
+            selectedIds: ['deposit'],
+            uncertain: true,
+          }),
+        },
+      }),
+    ).toEqual([])
+  })
+
+  it('lets optional details stay empty and keeps legacy optional-decline review text', () => {
+    const optionalQuestion = DEFAULT_DISCOVERY_QUESTIONS[5]!
+    const empty = createEmptyAnswer(optionalQuestion.id)
+    expect(canAdvanceQuestion(optionalQuestion, empty)).toBe(true)
+    expect(isAnswerProvided(optionalQuestion, empty)).toBe(false)
+    expect(formatDiscoveryAnswerForReview(optionalQuestion, empty)).toBe(
+      'No additional details provided',
+    )
+    expect(
+      formatDiscoveryAnswerForReview(optionalQuestion, {
+        ...empty,
+        optionalDeclined: true,
+      }),
+    ).toBe('Nothing else for now')
   })
 
   it('keeps idea classification questions adaptive and supports variable question counts', () => {

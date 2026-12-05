@@ -607,9 +607,10 @@ function makeAdaptiveQuestion(options: {
   }
 }
 
-function getAdaptiveFixtureCandidates(
+function getAdaptiveFixtureCandidatesForDomain(
   categoryKey: DiscoveryCategoryKey,
   appName: string,
+  ideaText: string,
 ): DiscoveryQuestion[] {
   if (categoryKey === 'finance-fintrack') {
     const recordManagement = FINTRACK_QUESTIONS.find((question) => question.id === 'DQ04')
@@ -639,6 +640,80 @@ function getAdaptiveFixtureCandidates(
           { id: 'yes-selected', label: 'Yes, for selected transaction types' },
           { id: 'no', label: 'No recurring transactions' },
         ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-BUDGET-RULES',
+        sectionTitle: 'Budget rules',
+        prompt: 'How should budgets track spending and roll over between periods?',
+        type: 'single-choice',
+        options: [
+          { id: 'fixed-monthly', label: 'Fixed monthly limits that reset each month' },
+          { id: 'custom-periods', label: 'User-defined periods and rollover rules' },
+          { id: 'category-budgets', label: 'Separate limits for selected categories' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-CATEGORIZATION',
+        sectionTitle: 'Transaction categories',
+        prompt: 'How should transactions be categorized?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'manual-categories', label: 'Users choose categories manually' },
+          { id: 'suggested-categories', label: 'Suggest categories from transaction details' },
+          { id: 'custom-categories', label: 'Users create their own categories' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-IMPORTS',
+        sectionTitle: 'Data import',
+        prompt: 'How should existing financial records enter the application?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'manual-entry', label: 'Manual entry only' },
+          { id: 'file-import', label: 'Import CSV or spreadsheet files' },
+          { id: 'bank-sync', label: 'Connect to financial institutions' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-REPORTS',
+        sectionTitle: 'Reports',
+        prompt: 'Which spending reports should users be able to review or export?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'period-summary', label: 'Summaries by day, month, or year' },
+          { id: 'category-summary', label: 'Totals by category or account' },
+          { id: 'exportable-reports', label: 'Downloadable reports' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-NOTIFICATIONS',
+        sectionTitle: 'Alerts',
+        prompt: 'Which financial activity should trigger an alert?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'budget-alerts', label: 'Approaching or exceeded budget limits' },
+          { id: 'large-transaction-alerts', label: 'Unusually large transactions' },
+          { id: 'recurring-reminders', label: 'Upcoming recurring transactions' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-PRIVACY',
+        sectionTitle: 'Privacy and access',
+        prompt: 'Who may view or change a person’s financial records?',
+        type: 'single-choice',
+        options: [
+          { id: 'owner-only', label: 'Only the record owner' },
+          { id: 'invited-viewers', label: 'The owner can invite specific people' },
+          { id: 'shared-workspace', label: 'People in a shared household workspace' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'FIN-EDGE-CASES',
+        sectionTitle: 'Additional finance rules',
+        prompt: 'Are there other financial rules or exceptions the first version must handle?',
+        type: 'long-text',
+        required: false,
+        placeholder: 'For example, currencies, refunds, or account corrections...',
       }),
     ]
   }
@@ -679,6 +754,85 @@ function getAdaptiveFixtureCandidates(
           { id: 'external-inventory', label: 'Sync stock from another system' },
         ],
       }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-ORDER-STATUS',
+        sectionTitle: 'Order lifecycle',
+        prompt: 'Which order states should customers and staff be able to track?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'placed', label: 'Placed and awaiting confirmation' },
+          { id: 'fulfillment', label: 'Being prepared or fulfilled' },
+          { id: 'completed', label: 'Delivered or completed' },
+          { id: 'cancelled-refunded', label: 'Cancelled and refunded' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-PAYMENTS',
+        sectionTitle: 'Payments',
+        prompt: 'How should customers pay for orders?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'card-wallet', label: 'Cards and digital wallets' },
+          { id: 'bank-transfer', label: 'Bank transfer' },
+          { id: 'cash-on-delivery', label: 'Cash on delivery or pickup' },
+          { id: 'seller-payment', label: 'Payment handled directly by each seller' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-RETURNS',
+        sectionTitle: 'Returns and refunds',
+        prompt: 'How should customers request returns or refunds?',
+        type: 'single-choice',
+        options: [
+          { id: 'policy-window', label: 'Self-service requests within a return window' },
+          { id: 'staff-review', label: 'Staff review each request' },
+          { id: 'seller-policy', label: 'Each seller sets a separate policy' },
+          { id: 'no-returns', label: 'Orders are not returnable' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-DISCOUNTS',
+        sectionTitle: 'Promotions',
+        prompt: 'Which promotion rules should be available at checkout?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'coupon-codes', label: 'Coupon codes' },
+          { id: 'automatic-discounts', label: 'Automatic discounts' },
+          { id: 'seller-promotions', label: 'Seller-specific promotions' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-STAFF-ACCESS',
+        sectionTitle: 'Staff access',
+        prompt: 'Which tasks should store staff and sellers be allowed to manage?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'catalog-access', label: 'Products and inventory' },
+          { id: 'order-access', label: 'Orders and fulfillment' },
+          { id: 'finance-access', label: 'Payout and sales reports' },
+          { id: 'admin-access', label: 'Store settings and staff access' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-NOTIFICATIONS',
+        sectionTitle: 'Order notifications',
+        prompt: 'Which order events should notify customers or sellers?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'order-confirmation', label: 'Order confirmation' },
+          { id: 'shipping-updates', label: 'Fulfillment and delivery updates' },
+          { id: 'stock-issues', label: 'Unavailable or delayed items' },
+          { id: 'refund-updates', label: 'Cancellation and refund updates' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'SHOP-EDGE-CASES',
+        sectionTitle: 'Additional commerce rules',
+        prompt: 'Are there other catalog, order, or fulfillment rules to account for?',
+        type: 'long-text',
+        required: false,
+        placeholder: 'For example, delivery regions, taxes, or product restrictions...',
+      }),
     ]
   }
 
@@ -718,6 +872,105 @@ function getAdaptiveFixtureCandidates(
           { id: 'policy-window', label: 'Allow changes only within a set time window' },
         ],
       }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-AVAILABILITY',
+        sectionTitle: 'Staff availability',
+        prompt: 'How should staff availability and time off be managed?',
+        type: 'single-choice',
+        options: [
+          { id: 'staff-managed', label: 'Each staff member manages their own schedule' },
+          { id: 'manager-managed', label: 'A manager maintains staff schedules' },
+          { id: 'calendar-sync', label: 'Sync availability from an external calendar' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-OVERLAP',
+        sectionTitle: 'Booking conflicts',
+        prompt: 'How should the application prevent overlapping appointments?',
+        type: 'single-choice',
+        options: [
+          { id: 'reserve-while-checkout', label: 'Temporarily reserve a slot during booking' },
+          { id: 'confirm-immediately', label: 'Confirm the first completed booking' },
+          { id: 'staff-confirmation', label: 'Require staff confirmation before finalizing' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-PAYMENTS',
+        sectionTitle: 'Payments',
+        prompt: 'How should customers pay for appointments?',
+        type: 'single-choice',
+        options: [
+          { id: 'no-online-payment', label: 'Pay in person; no online payment' },
+          { id: 'full-payment', label: 'Pay the full amount when booking' },
+          { id: 'deposit', label: 'Pay a deposit when booking' },
+          { id: 'full-or-deposit', label: 'Let each business choose full payment or a deposit' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-NOTIFICATIONS',
+        sectionTitle: 'Appointment notifications',
+        prompt: 'Which appointment notifications should be sent?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'booking-confirmation', label: 'Booking confirmation' },
+          { id: 'reminders', label: 'Reminders before an appointment' },
+          { id: 'changes', label: 'Cancellation or rescheduling updates' },
+          { id: 'staff-alerts', label: 'New booking alerts for staff' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-NOSHOWS',
+        sectionTitle: 'Missed appointments',
+        prompt: 'How should missed appointments or late arrivals be handled?',
+        type: 'single-choice',
+        options: [
+          { id: 'record-only', label: 'Record the event for staff' },
+          { id: 'charge-policy', label: 'Apply a business-defined fee or deposit rule' },
+          { id: 'staff-follow-up', label: 'Ask staff to decide how to follow up' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-CUSTOMER-DATA',
+        sectionTitle: 'Customer records',
+        prompt: 'What information should customer records contain?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'contact-details', label: 'Contact details and communication preferences' },
+          { id: 'appointment-history', label: 'Appointment history' },
+          { id: 'service-notes', label: 'Notes about requested services' },
+          { id: 'sensitive-details', label: 'Sensitive health or accessibility details' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-LOCATIONS',
+        sectionTitle: 'Business locations',
+        prompt: 'Should one business manage appointments across multiple locations?',
+        type: 'single-choice',
+        options: [
+          { id: 'single-location', label: 'One location per business' },
+          { id: 'multiple-locations', label: 'Multiple locations with separate schedules' },
+          { id: 'shared-staff', label: 'Staff can work across locations' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-ACCESS-ROLES',
+        sectionTitle: 'Business access',
+        prompt: 'Which appointment and customer details should each business role access?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'owner-settings', label: 'Owners manage settings and staff access' },
+          { id: 'staff-schedule', label: 'Staff manage their own schedule and appointments' },
+          { id: 'front-desk', label: 'Front desk staff manage bookings for the team' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'BOOKING-EXCEPTIONS',
+        sectionTitle: 'Additional scheduling rules',
+        prompt: 'Are there other scheduling exceptions or business rules to consider?',
+        type: 'long-text',
+        required: false,
+        placeholder: 'For example, holidays, deposits, or special service requirements...',
+      }),
     ]
   }
 
@@ -748,6 +1001,93 @@ function getAdaptiveFixtureCandidates(
           { id: 'organization-admins', label: 'Organization administrators' },
         ],
       }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-ENROLLMENT',
+        sectionTitle: 'Enrollment',
+        prompt: 'How should learners get access to a course?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'open-enrollment', label: 'Enroll themselves in available courses' },
+          { id: 'instructor-invites', label: 'Join through an instructor invitation' },
+          { id: 'organization-assignment', label: 'Receive courses assigned by an organization' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-COURSE-ACCESS',
+        sectionTitle: 'Course access',
+        prompt: 'When should learners be able to access course materials?',
+        type: 'single-choice',
+        options: [
+          { id: 'all-at-once', label: 'All lessons are available after enrollment' },
+          { id: 'scheduled-release', label: 'Lessons unlock on a schedule' },
+          { id: 'instructor-controlled', label: 'Instructors release lessons manually' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-CERTIFICATES',
+        sectionTitle: 'Completion',
+        prompt: 'What should learners need to complete before earning a certificate?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'all-lessons', label: 'Complete all required lessons' },
+          { id: 'pass-assessments', label: 'Pass required assessments' },
+          { id: 'instructor-approval', label: 'Receive instructor approval' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-SUBSCRIPTIONS',
+        sectionTitle: 'Course pricing',
+        prompt: 'How should learners or organizations pay for course access?',
+        type: 'single-choice',
+        options: [
+          { id: 'free-access', label: 'Courses are free' },
+          { id: 'one-time-purchase', label: 'One-time course purchases' },
+          { id: 'subscription', label: 'Recurring learner or organization subscriptions' },
+          { id: 'mixed-pricing', label: 'Support more than one pricing model' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-CONTENT-OPERATIONS',
+        sectionTitle: 'Course publishing',
+        prompt: 'Who can create, review, and publish course content?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'instructor-publishing', label: 'Instructors publish their own courses' },
+          { id: 'admin-review', label: 'An administrator reviews courses before publishing' },
+          { id: 'shared-authoring', label: 'Several instructors can author a course together' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-NOTIFICATIONS',
+        sectionTitle: 'Learner notifications',
+        prompt: 'Which course events should notify learners or instructors?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'lesson-reminders', label: 'Upcoming lessons or study reminders' },
+          { id: 'assessment-results', label: 'Assessment results and feedback' },
+          { id: 'course-updates', label: 'Course announcements and changes' },
+          { id: 'completion-updates', label: 'Progress and completion milestones' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-PRIVACY',
+        sectionTitle: 'Learner privacy',
+        prompt: 'Who should be able to view an individual learner’s progress?',
+        type: 'single-choice',
+        options: [
+          { id: 'learner-only', label: 'Only the learner' },
+          { id: 'learner-instructor', label: 'The learner and course instructors' },
+          { id: 'organization-managers', label: 'Instructors and organization managers' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'LEARN-EDGE-CASES',
+        sectionTitle: 'Additional learning rules',
+        prompt: 'Are there other course, accessibility, or assessment rules to consider?',
+        type: 'long-text',
+        required: false,
+        placeholder: 'For example, captions, retakes, or course transfer rules...',
+      }),
     ]
   }
 
@@ -777,10 +1117,87 @@ function getAdaptiveFixtureCandidates(
           { id: 'blocked', label: 'Blocked' },
         ],
       }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-PERMISSIONS',
+        sectionTitle: 'Team permissions',
+        prompt: 'Which project information should team members be allowed to change?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'tasks', label: 'Tasks and task status' },
+          { id: 'project-settings', label: 'Project settings and workflow' },
+          { id: 'team-members', label: 'Team membership and access' },
+          { id: 'reports', label: 'Project reports and exports' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-APPROVALS',
+        sectionTitle: 'Approvals',
+        prompt: 'Which project changes should require approval?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'task-review', label: 'Tasks before they are marked complete' },
+          { id: 'budget-change', label: 'Budget or scope changes' },
+          { id: 'release-review', label: 'Work before a release' },
+          { id: 'no-approval', label: 'No approval workflow is needed' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-DEPENDENCIES',
+        sectionTitle: 'Task dependencies',
+        prompt: 'How should teams track work that depends on other tasks?',
+        type: 'single-choice',
+        options: [
+          { id: 'no-dependencies', label: 'Tasks are independent' },
+          { id: 'blocking-links', label: 'Show blocking and blocked tasks' },
+          { id: 'milestone-dependencies', label: 'Link tasks to milestones and releases' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-NOTIFICATIONS',
+        sectionTitle: 'Team notifications',
+        prompt: 'Which project events should notify team members?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'assignment-changes', label: 'Task assignments and mentions' },
+          { id: 'due-date-reminders', label: 'Approaching or missed due dates' },
+          { id: 'approval-requests', label: 'Review and approval requests' },
+          { id: 'status-changes', label: 'Important status changes' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-REPORTING',
+        sectionTitle: 'Project reporting',
+        prompt: 'What should project leads be able to review about team progress?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'workload', label: 'Team workload and ownership' },
+          { id: 'milestone-progress', label: 'Milestone progress and delays' },
+          { id: 'completed-work', label: 'Completed work over time' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-AUDIT',
+        sectionTitle: 'Change history',
+        prompt: 'Should the application keep a history of important project changes?',
+        type: 'single-choice',
+        options: [
+          { id: 'no-history', label: 'No change history is needed' },
+          { id: 'recent-history', label: 'Show recent changes to project members' },
+          { id: 'admin-audit', label: 'Keep an audit history for administrators' },
+        ],
+      }),
+      makeAdaptiveQuestion({
+        id: 'TEAM-EDGE-CASES',
+        sectionTitle: 'Additional team rules',
+        prompt: 'Are there other team, approval, or reporting rules to consider?',
+        type: 'long-text',
+        required: false,
+        placeholder: 'Describe any project-specific exceptions or constraints...',
+      }),
     ]
   }
 
-  return [
+  const genericQuestions = [
     makeAdaptiveQuestion({
       id: 'GENERIC-WORKFLOW',
       sectionTitle: 'Core workflow',
@@ -796,44 +1213,246 @@ function getAdaptiveFixtureCandidates(
       options: [
         { id: 'same-access', label: 'All users have the same access' },
         { id: 'role-based', label: 'Access depends on user role' },
-        { id: 'not-sure', label: 'We have not decided yet' },
       ],
     }),
+    makeAdaptiveQuestion({
+      id: 'GENERIC-RECORDS',
+      sectionTitle: 'Data requirements',
+      prompt: `What information should ${appName} keep for its main records?`,
+      type: 'multiple-choice',
+      options: [
+        { id: 'core-details', label: 'The details needed to complete the main workflow' },
+        { id: 'history', label: 'A history of important changes' },
+        { id: 'attachments', label: 'Files or supporting documents' },
+        { id: 'user-preferences', label: 'User-specific preferences' },
+      ],
+    }),
+    makeAdaptiveQuestion({
+      id: 'GENERIC-STATE',
+      sectionTitle: 'Workflow states',
+      prompt: `How should ${appName} represent work that is waiting, active, or complete?`,
+      type: 'single-choice',
+      options: [
+        { id: 'simple-status', label: 'A small set of fixed statuses' },
+        { id: 'custom-status', label: 'Users configure their own statuses' },
+        { id: 'approval-status', label: 'Statuses include review or approval steps' },
+      ],
+    }),
+    makeAdaptiveQuestion({
+      id: 'GENERIC-INTEGRATIONS',
+      sectionTitle: 'Integrations',
+      prompt: `Which external services should connect to ${appName}?`,
+      type: 'multiple-choice',
+      required: false,
+      options: [
+        { id: 'calendar', label: 'Calendar services' },
+        { id: 'payments', label: 'Payment services' },
+        { id: 'email', label: 'Email or messaging services' },
+        { id: 'none', label: 'No external integrations' },
+      ],
+    }),
+    makeAdaptiveQuestion({
+      id: 'GENERIC-NOTIFICATIONS',
+      sectionTitle: 'Notifications',
+      prompt: `Which changes should notify users of ${appName}?`,
+      type: 'multiple-choice',
+      options: [
+        { id: 'assignments', label: 'New assignments or requests' },
+        { id: 'status-updates', label: 'Status changes' },
+        { id: 'reminders', label: 'Upcoming deadlines or scheduled events' },
+      ],
+    }),
+    makeAdaptiveQuestion({
+      id: 'GENERIC-EDGE-CASES',
+      sectionTitle: 'Exceptions and constraints',
+      prompt: `What should ${appName} do when its main workflow cannot be completed?`,
+      type: 'long-text',
+      required: false,
+      placeholder: 'Describe important errors, exceptions, or recovery behavior...',
+    }),
   ]
-}
 
-const ANSWERED_TOPIC_PATTERNS: Record<string, RegExp> = {
-  'FIN-TRANSACTION-TYPES': /\b(transaction types?|income and expenses|transfers|refunds)\b/i,
-  'FIN-RECURRING-TRANSACTIONS': /\b(recurring|repeat(?:ing)? transactions?)\b/i,
-  'SHOP-SELLERS': /\b(sellers?|vendors?|merchants?)\b/i,
-  'SHOP-FULFILLMENT': /\b(shipping|fulfillment|delivery|local pickup)\b/i,
-  'SHOP-INVENTORY': /\b(inventory|stock levels?)\b/i,
-  'BOOKING-STAFF': /\b(staff member|specific employee|service provider)\b/i,
-  'BOOKING-SCHEDULING-RULES': /\b(scheduling rules?|availability windows?|buffer time)\b/i,
-  'BOOKING-CANCELLATIONS': /\b(cancellations?|reschedul(?:e|ing))\b/i,
-  'LEARN-ASSESSMENTS': /\b(quizzes?|assessments?|assignments?|graded work)\b/i,
-  'LEARN-PROGRESS':
-    /\b(learner|course|lesson) progress\b|\bprogress tracking\b|\bcompletion tracking\b/i,
-  'TEAM-TASK-ASSIGNMENT':
-    /\bassign(?:ed|ing)? tasks?\b|\btask owners?\b|\btask ownership\b|\bmultiple assignees\b/i,
-  'TEAM-WORKFLOW': /\b(backlog|kanban|workflow stages?|sprint stages?)\b/i,
-  'GENERIC-WORKFLOW': /\b(main|core) workflow\b|\bworkflow steps?\b|\bstep-by-step workflow\b/i,
-  'GENERIC-ACCESS': /\b(access roles?|role-based access|user roles?|different permissions?)\b/i,
-}
-
-function isTopicAlreadyCovered(question: DiscoveryQuestion, projectContext: string): boolean {
-  const explicitPattern = ANSWERED_TOPIC_PATTERNS[question.id]
-  if (explicitPattern?.test(projectContext)) {
-    return true
-  }
-
-  if (question.id === 'DQ04') {
-    return /\b(?:shared|private)\s+(?:financial\s+)?(?:records?|accounts?)\b|\b(?:records?|accounts?)\s+(?:are\s+)?(?:shared|private)\b|\bpersonal and shared records\b|\bshared family records\b|\brecord sharing\b|\baccess roles\b|\bcohort workspace\b|\binventory management\b|\border management\b/i.test(
-      projectContext,
+  if (/\b(inventory|stock|warehouse|supplies)\b/i.test(ideaText)) {
+    genericQuestions.push(
+      makeAdaptiveQuestion({
+        id: 'GENERIC-INVENTORY',
+        sectionTitle: 'Inventory',
+        prompt: 'How should available inventory and stock changes be tracked?',
+        type: 'single-choice',
+        options: [
+          { id: 'manual-counts', label: 'Staff update quantities manually' },
+          { id: 'automatic-movements', label: 'Record stock movements as work is completed' },
+          { id: 'multiple-locations', label: 'Track quantities at multiple locations' },
+        ],
+      }),
     )
   }
 
-  return false
+  return genericQuestions
+}
+
+const EXPLICITLY_RESOLVED_PATTERNS: Record<string, RegExp> = {
+  'FIN-TRANSACTION-TYPES':
+    /\b(?:track|support|include|record)\b.{0,35}\b(?:income|expenses?|transfers?|refunds?)\b/i,
+  'FIN-RECURRING-TRANSACTIONS':
+    /\b(?:recurring|repeat(?:ing)?)\s+transactions?\b.{0,45}\b(?:daily|weekly|monthly|custom|pause|edit|interval|rule|automatically|will|must|can)\b|\b(?:will|must|supports?|support|allow)\b.{0,45}\b(?:recurring|repeat(?:ing)?)\s+transactions?\b/i,
+  'FIN-BUDGET-RULES':
+    /\b(?:monthly|weekly|custom)\s+(?:budget|spending limit)\b.{0,45}\b(?:reset|roll|category|period|carry)\b/i,
+  'FIN-CATEGORIZATION':
+    /\btransactions?\s+(?:are|will be|must be)\s+(?:categorized|classified)\s+(?:automatically|manually|by users)\b/i,
+  'FIN-IMPORTS':
+    /\b(?:import|sync|connect)\b.{0,45}\b(?:bank|financial institution|csv|spreadsheet|account)\b/i,
+  'FIN-REPORTS':
+    /\b(?:export|download|generate)\b.{0,35}\b(?:spending|financial|transaction)\s+reports?\b/i,
+  'FIN-NOTIFICATIONS':
+    /\b(?:send|notify|alert)\b.{0,40}\b(?:when|if|about)\b.{0,35}\b(?:budget|transaction|spending|recurring)\b/i,
+  'FIN-PRIVACY':
+    /\b(?:only|restricted to|visible to)\b.{0,35}\b(?:record owner|account owner|invited people|household members)\b/i,
+  'SHOP-SELLERS':
+    /\b(?:single[- ]vendor|one business is the only seller|approved sellers only|open seller registration|any seller may register)\b/i,
+  'SHOP-FULFILLMENT':
+    /\b(?:orders? are fulfilled by|fulfillment is limited to|support only)\b.{0,35}\b(?:shipping|pickup|digital delivery|seller)\b/i,
+  'SHOP-INVENTORY':
+    /\b(?:inventory|stock)\b.{0,45}\b(?:updated manually|adjusted automatically|synced|reserved at checkout)\b/i,
+  'SHOP-ORDER-STATUS':
+    /\borders?\b.{0,45}\b(?:move|transition|progress)\b.{0,30}\b(?:placed|fulfillment|delivered|cancelled|refunded)\b/i,
+  'SHOP-PAYMENTS':
+    /\b(?:pay|payment)\b.{0,35}\b(?:by card|with cards?|bank transfer|cash on delivery|digital wallet)\b/i,
+  'SHOP-RETURNS':
+    /\b(?:returns?|refunds?)\b.{0,45}\b(?:within|require|reviewed|not accepted|seller policy|approval)\b/i,
+  'SHOP-DISCOUNTS':
+    /\b(?:coupon codes?|automatic discounts?|seller promotions?)\b.{0,30}\b(?:only|will|must|support|available)\b/i,
+  'SHOP-STAFF-ACCESS':
+    /\b(?:sellers?|staff)\b.{0,35}\b(?:can|may|cannot|only)\b.{0,35}\b(?:manage|edit|view|access)\b/i,
+  'SHOP-NOTIFICATIONS':
+    /\b(?:order|shipping|refund)\s+(?:confirmation|updates?|notifications?)\b.{0,35}\b(?:email|sms|push|sent|notify)\b/i,
+  'BOOKING-STAFF':
+    /\b(?:customers? (?:can|must|may) choose (?:a )?(?:specific )?(?:staff|provider)|staff (?:is|are) assigned automatically|no staff selection)\b/i,
+  'BOOKING-SCHEDULING-RULES':
+    /\b(?:appointments?|bookings?)\b.{0,45}\b(?:buffer time|time zones?|service durations?|working hours)\b.{0,35}\b(?:use|include|are|must|will|of)\b/i,
+  'BOOKING-CANCELLATIONS':
+    /\b(?:cancel|cancellation|reschedule)\b.{0,55}\b(?:\d+\s*(?:hours?|days?)|before the appointment|non-refundable|full refund|staff approval|approval required)\b|\b(?:\d+\s*(?:hours?|days?) before|free cancellation until|non-refundable deposit)\b/i,
+  'BOOKING-AVAILABILITY':
+    /\b(?:staff|providers?)\b.{0,35}\b(?:manage|set|update)\b.{0,30}\b(?:their own|working hours|availability)\b/i,
+  'BOOKING-OVERLAP':
+    /\b(?:reserve|lock|confirm)\b.{0,35}\b(?:time slot|appointment slot|booking slot)\b.{0,30}\b(?:during|when|immediately|before)\b/i,
+  'BOOKING-PAYMENTS':
+    /\b(?:no online payments?|pay in person|full payment at booking|deposit at booking|deposit when booking|pay a deposit)\b/i,
+  'BOOKING-NOTIFICATIONS':
+    /\b(?:booking confirmation|appointment reminders?|staff booking alerts?)\b.{0,30}\b(?:email|sms|push|sent|enabled)\b/i,
+  'BOOKING-NOSHOWS':
+    /\b(?:no[- ]show|missed appointment|late arrival)\b.{0,40}\b(?:fee|charge|record|staff decides|follow[- ]up)\b/i,
+  'BOOKING-CUSTOMER-DATA':
+    /\b(?:customer records?|customer profiles?)\b.{0,50}\b(?:store|include|contain|limited to)\b.{0,35}\b(?:contact|appointment|service|health|accessibility)\b/i,
+  'BOOKING-LOCATIONS':
+    /\b(?:one|single) location per business\b|\bmultiple locations\b.{0,40}\b(?:separate schedules|shared staff|manage)\b/i,
+  'BOOKING-ACCESS-ROLES':
+    /\b(?:owners?|managers?|front desk|staff)\b.{0,35}\b(?:can|may|only)\b.{0,35}\b(?:manage|access|edit|view)\b.{0,35}\b(?:appointments?|schedules?|customers?)\b/i,
+  'LEARN-ASSESSMENTS':
+    /\b(?:quizzes?|assignments?|projects?)\b.{0,35}\b(?:required|graded|optional|used to assess|must be completed)\b/i,
+  'LEARN-PROGRESS':
+    /\b(?:only learners|instructors|organization administrators)\b.{0,35}\b(?:review|view|access)\b.{0,25}\bprogress\b/i,
+  'LEARN-ENROLLMENT': /\b(?:self-enroll|instructor invitation|assigned by an organization)\b/i,
+  'LEARN-COURSE-ACCESS':
+    /\b(?:lessons?|course materials?)\b.{0,35}\b(?:unlock|available)\b.{0,35}\b(?:all at once|on a schedule|when instructors release)\b/i,
+  'LEARN-CERTIFICATES':
+    /\bcertificates?\b.{0,40}\b(?:after|when|require|only if)\b.{0,35}\b(?:lessons?|assessments?|instructor approval)\b/i,
+  'LEARN-SUBSCRIPTIONS':
+    /\b(?:free courses?|one-time course purchases?|course subscriptions?|recurring subscriptions?)\b/i,
+  'LEARN-CONTENT-OPERATIONS':
+    /\b(?:instructors?|administrators?)\b.{0,35}\b(?:publish|review|approve)\b.{0,35}\bcourses?\b/i,
+  'LEARN-NOTIFICATIONS':
+    /\b(?:lesson reminders?|assessment results?|course announcements?)\b.{0,30}\b(?:email|sms|push|sent|notify)\b/i,
+  'LEARN-PRIVACY':
+    /\b(?:only the learner|learner and course instructors|organization managers)\b.{0,30}\b(?:view|access)\b.{0,30}\bprogress\b/i,
+  'TEAM-TASK-ASSIGNMENT':
+    /\b(?:one owner per task|multiple owners per task|unassigned task pool)\b/i,
+  'TEAM-WORKFLOW':
+    /\b(?:workflow stages?|statuses?)\b.{0,45}\b(?:backlog|in progress|review|blocked)\b.{0,30}\b(?:are|include|must|will)\b/i,
+  'TEAM-PERMISSIONS':
+    /\bteam members?\b.{0,30}\b(?:can|may|cannot|only)\b.{0,35}\b(?:change|manage|edit)\b.{0,35}\b(?:tasks?|project settings?|team access)\b/i,
+  'TEAM-APPROVALS':
+    /\b(?:approval|review)\b.{0,45}\b(?:required|before|for)\b.{0,30}\b(?:complete|budget|scope|release|task)\b/i,
+  'TEAM-DEPENDENCIES':
+    /\b(?:tasks? (?:are|will be) independent|blocking and blocked tasks|milestone dependencies)\b/i,
+  'TEAM-NOTIFICATIONS':
+    /\b(?:assignment|due date|approval|status)\s+(?:notifications?|reminders?)\b.{0,30}\b(?:email|sms|push|sent|enabled)\b/i,
+  'TEAM-REPORTING':
+    /\b(?:report|dashboard)\b.{0,40}\b(?:workload|milestone progress|completed work)\b/i,
+  'TEAM-AUDIT':
+    /\b(?:audit history|change history)\b.{0,40}\b(?:kept|visible|available|retained)\b/i,
+  'GENERIC-WORKFLOW':
+    /\b(?:users? (?:will|must|can) complete|workflow consists of|steps are)\b.{0,70}\b(?:then|after|before|finally|next)\b/i,
+  'GENERIC-ACCESS':
+    /\b(?:all users have the same access|only [a-z -]+ can access|role[- ]based permissions? define)\b/i,
+  'GENERIC-RECORDS':
+    /\b(?:records?|profiles?)\b.{0,40}\b(?:store|include|contain)\b.{0,50}\b(?:history|attachments?|preferences|details)\b/i,
+  'GENERIC-STATE': /\b(?:fixed statuses?|custom statuses?|review and approval statuses?)\b/i,
+  'GENERIC-INTEGRATIONS':
+    /\b(?:no external integrations|connects? to|integrates? with)\b.{0,45}\b(?:calendar|payment|email|messaging|service)\b/i,
+  'GENERIC-NOTIFICATIONS':
+    /\b(?:notify|send notifications?)\b.{0,40}\b(?:assignments?|status changes|deadlines?|scheduled events?)\b/i,
+}
+
+function isRequirementExplicitlyResolved(
+  question: DiscoveryQuestion,
+  projectContext: string,
+): boolean {
+  return EXPLICITLY_RESOLVED_PATTERNS[question.id]?.test(projectContext) ?? false
+}
+
+function getApplicableDomains(
+  ideaText: string,
+  primaryDomain: DiscoveryCategoryKey,
+): DiscoveryCategoryKey[] {
+  const domainSignals: Array<{ domain: DiscoveryCategoryKey; pattern: RegExp }> = [
+    {
+      domain: 'finance-fintrack',
+      pattern: /\b(finance|financial|budget(?:ing)?|expense|ledger|cash flow|transactions?)\b/i,
+    },
+    {
+      domain: 'learning',
+      pattern: /\b(learning|education|course|lesson|quiz|instructor|student|training)\b/i,
+    },
+    {
+      domain: 'ecommerce',
+      pattern:
+        /\b(e-?commerce|marketplace|storefront|shopping cart|checkout|catalog|seller|vendor|merchant|online store)\b/i,
+    },
+    {
+      domain: 'appointments',
+      pattern: /\b(appointment|booking|reservation|salon|clinic scheduling|service provider)\b/i,
+    },
+    {
+      domain: 'project-management',
+      pattern:
+        /\b(project management|task manager|kanban|sprint|milestone|issue tracker|team workflow)\b/i,
+    },
+  ]
+  const detected = domainSignals
+    .filter(({ pattern }) => pattern.test(ideaText))
+    .map(({ domain }) => domain)
+  const domains = [primaryDomain, ...detected].filter(
+    (domain, index, all) => all.indexOf(domain) === index,
+  )
+  return domains.length > 0 ? domains : ['generic']
+}
+
+function getAdaptiveFixtureCandidates(
+  ideaText: string,
+  primaryDomain: DiscoveryCategoryKey,
+  appName: string,
+): DiscoveryQuestion[] {
+  const seenIds = new Set<string>()
+  return getApplicableDomains(ideaText, primaryDomain).flatMap((domain) =>
+    getAdaptiveFixtureCandidatesForDomain(domain, appName, ideaText).filter((question) => {
+      if (seenIds.has(question.id)) {
+        return false
+      }
+      seenIds.add(question.id)
+      return true
+    }),
+  )
 }
 
 function getFixedAnswerContext(answers: Record<string, DiscoveryAnswer>): string {
@@ -863,13 +1482,14 @@ export function buildAdaptiveQuestionFixtures(options: {
 }): DiscoveryQuestion[] {
   const analysis = classifyIdeaBase(options.ideaText)
   const candidateQuestions = getAdaptiveFixtureCandidates(
+    options.ideaText,
     analysis.categoryKey,
     analysis.inferredName,
   )
   const projectContext = `${options.ideaText} ${getFixedAnswerContext(options.answers)}`
 
   const uncoveredQuestions = candidateQuestions.filter(
-    (question) => !isTopicAlreadyCovered(question, projectContext),
+    (question) => !isRequirementExplicitlyResolved(question, projectContext),
   )
   const fallbackQuestion = makeAdaptiveQuestion({
     id: 'ADAPTIVE-ADDITIONAL-CONTEXT',
@@ -885,6 +1505,104 @@ export function buildAdaptiveQuestionFixtures(options: {
     ...question,
     options: question.options.map((option) => ({ ...option })),
   }))
+}
+
+/**
+ * Finite deterministic follow-ups for answers that reveal another material
+ * decision. Follow-up IDs are stable and every trigger is limited to one
+ * parent decision, so generated questions cannot recursively create loops.
+ */
+export function buildAdaptiveFollowUpQuestionFixtures(options: {
+  questions: DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+}): DiscoveryQuestion[] {
+  const existingIds = new Set(options.questions.map((question) => question.id))
+  const selected = (questionId: string, optionId: string) => {
+    const answer = options.answers[questionId]
+    return Boolean(answer && !answer.uncertain && answer.selectedIds.includes(optionId))
+  }
+
+  const candidates: DiscoveryQuestion[] = []
+
+  if (selected('BOOKING-PAYMENTS', 'deposit') || selected('BOOKING-PAYMENTS', 'full-or-deposit')) {
+    candidates.push(
+      makeAdaptiveQuestion({
+        id: 'BOOKING-DEPOSIT-CANCELLATION',
+        sectionTitle: 'Deposit policy',
+        prompt: 'What should happen to an appointment deposit when a booking is cancelled?',
+        type: 'single-choice',
+        options: [
+          {
+            id: 'refund-before-window',
+            label: 'Refund it when cancelled before the policy window',
+          },
+          { id: 'always-retain', label: 'Keep the deposit for any cancellation' },
+          { id: 'business-policy', label: 'Let each business set its own refund policy' },
+        ],
+      }),
+    )
+  }
+
+  if (
+    selected('SHOP-SELLERS', 'approved-sellers') ||
+    selected('SHOP-SELLERS', 'open-marketplace')
+  ) {
+    candidates.push(
+      makeAdaptiveQuestion({
+        id: 'SHOP-SELLER-ONBOARDING',
+        sectionTitle: 'Seller onboarding',
+        prompt: 'When may a seller publish products in the marketplace?',
+        type: 'single-choice',
+        options: [
+          { id: 'after-review', label: 'After the marketplace team approves the seller' },
+          { id: 'after-verification', label: 'After the seller completes account verification' },
+          { id: 'immediately', label: 'Immediately after registration' },
+        ],
+      }),
+    )
+  }
+
+  if (selected('SHOP-INVENTORY', 'external-inventory')) {
+    candidates.push(
+      makeAdaptiveQuestion({
+        id: 'SHOP-INVENTORY-CONFLICTS',
+        sectionTitle: 'Inventory conflicts',
+        prompt: 'What should happen when an external inventory system reports an unavailable item?',
+        type: 'single-choice',
+        options: [
+          { id: 'block-checkout', label: 'Block checkout until stock is available' },
+          { id: 'notify-seller', label: 'Ask the seller to resolve the stock conflict' },
+          { id: 'backorder', label: 'Allow the customer to place a backorder' },
+        ],
+      }),
+    )
+  }
+
+  if (
+    selected('FIN-RECURRING-TRANSACTIONS', 'yes-all') ||
+    selected('FIN-RECURRING-TRANSACTIONS', 'yes-selected')
+  ) {
+    candidates.push(
+      makeAdaptiveQuestion({
+        id: 'FIN-RECURRING-CONTROL',
+        sectionTitle: 'Recurring transaction controls',
+        prompt: 'What should users be able to do with a recurring transaction rule?',
+        type: 'multiple-choice',
+        options: [
+          { id: 'edit-next-occurrence', label: 'Edit the next occurrence' },
+          { id: 'pause-resume', label: 'Pause and resume the rule' },
+          { id: 'end-date', label: 'Set an end date or number of occurrences' },
+        ],
+      }),
+    )
+  }
+
+  return candidates
+    .filter((question) => !existingIds.has(question.id))
+    .map((question) => ({
+      ...question,
+      options: question.options.map((option) => ({ ...option })),
+    }))
 }
 
 export function classifyIdea(ideaText: string): {
