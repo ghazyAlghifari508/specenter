@@ -12,6 +12,11 @@ import {
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  buildFeatureSeedNodes,
+  classifyProjectContext,
+  detectRecommendationTemplate,
+} from '@/features/tech-stack/content/recommendation-fixtures'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { ThemeProvider } from '@/lib/theme'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
@@ -85,6 +90,141 @@ function makeConfirmedDiscovery(options: {
     confirmedAt: '2026-11-29T10:00:00.000Z',
   }
 }
+
+describe('product domain and platform classification', () => {
+  it('leaves mobile-first platform unresolved while retaining finance features', () => {
+    const context = makeConfirmedDiscovery({
+      projectId: 'finance-mobile',
+      projectName: 'Fintrack',
+      ideaText: 'A mobile-first personal finance app for university students.',
+      categoryKey: 'finance-fintrack',
+    })
+
+    expect(classifyProjectContext(context)).toEqual({
+      productDomains: ['finance'],
+      platform: 'unspecified',
+    })
+    expect(detectRecommendationTemplate(context)).toBe('fintrack-web')
+    const titles = buildFeatureSeedNodes({
+      projectName: context.projectName,
+      confirmedDiscovery: context,
+    })
+      .map((node) => node.title)
+      .join(' ')
+    expect(titles).toContain('Transactions')
+    expect(titles).toContain('Budgets')
+    expect(titles).not.toContain('Campus event')
+    expect(titles).not.toContain('Student preferences')
+  })
+
+  it('does not let a Campus Hub project name override confirmed finance workflows', () => {
+    const context = makeConfirmedDiscovery({
+      projectId: 'campus-hub-finance',
+      projectName: 'Campus Hub',
+      ideaText: 'A personal finance app for students to track expenses and monthly budgets.',
+      categoryKey: 'finance-fintrack',
+    })
+    const classification = classifyProjectContext(context)
+    const generatedTitles = buildFeatureSeedNodes({
+      projectName: context.projectName,
+      confirmedDiscovery: context,
+    })
+      .map((node) => node.title)
+      .join(' ')
+
+    expect(classification.productDomains).toEqual(['finance'])
+    expect(generatedTitles).toContain('Transactions')
+    expect(generatedTitles).not.toContain('Campus event')
+  })
+
+  it('respects a confirmed responsive web platform and keeps booking and marketplace domains separate', () => {
+    const webFinance = makeConfirmedDiscovery({
+      projectId: 'finance-web',
+      projectName: 'Fintrack',
+      ideaText: 'A mobile-first personal finance application.',
+      categoryKey: 'finance-fintrack',
+    })
+    webFinance.items.push({
+      questionId: 'platform',
+      code: 'PLATFORM',
+      sectionTitle: 'Application platform',
+      prompt: 'Which platform should the application support?',
+      displayValue: 'Responsive web application',
+      rawAnswer: {
+        questionId: 'platform',
+        selectedIds: [],
+        otherSelected: false,
+        otherText: '',
+        customItems: [],
+        freeText: 'Responsive web application',
+        uncertain: false,
+        optionalDeclined: false,
+      },
+    })
+    expect(classifyProjectContext(webFinance).platform).toBe('web')
+
+    const booking = makeConfirmedDiscovery({
+      projectId: 'booking-mobile',
+      projectName: 'Appointment App',
+      ideaText: 'A mobile application for appointment booking and rescheduling.',
+      categoryKey: 'appointments',
+    })
+    expect(classifyProjectContext(booking)).toMatchObject({
+      productDomains: ['booking'],
+      platform: 'mobile',
+    })
+    const bookingTitles = buildFeatureSeedNodes({
+      projectName: booking.projectName,
+      confirmedDiscovery: booking,
+    })
+      .map((node) => node.title)
+      .join(' ')
+    expect(bookingTitles).toContain('Create an appointment booking')
+    expect(bookingTitles).not.toContain('Campus event')
+
+    const marketplace = makeConfirmedDiscovery({
+      projectId: 'market-web',
+      projectName: 'Market',
+      ideaText: 'A web marketplace for sellers to manage product listings and orders.',
+      categoryKey: 'ecommerce',
+    })
+    const marketplaceTitles = buildFeatureSeedNodes({
+      projectName: marketplace.projectName,
+      confirmedDiscovery: marketplace,
+    })
+      .map((node) => node.title)
+      .join(' ')
+    expect(marketplaceTitles).toContain('Browse the product catalog')
+    expect(marketplaceTitles).not.toContain('Record journal entries')
+  })
+
+  it('supports backend-only and multi-domain projects without using platform terms as product features', () => {
+    const backend = makeConfirmedDiscovery({
+      projectId: 'backend-service',
+      projectName: 'Sync API',
+      ideaText: 'A backend-only service for synchronizing records.',
+    })
+    expect(classifyProjectContext(backend).platform).toBe('backend-api')
+    expect(detectRecommendationTemplate(backend)).toBe('backend-api')
+
+    const combined = makeConfirmedDiscovery({
+      projectId: 'finance-booking',
+      projectName: 'Financial Booking',
+      ideaText: 'Personal finance tools with appointment booking for advisors.',
+      categoryKey: 'finance-fintrack',
+    })
+    expect(classifyProjectContext(combined).productDomains).toEqual(['finance', 'booking'])
+    const titles = buildFeatureSeedNodes({
+      projectName: combined.projectName,
+      confirmedDiscovery: combined,
+    })
+      .map((node) => node.title)
+      .join(' ')
+    expect(titles).toContain('Transactions')
+    expect(titles).toContain('Create an appointment booking')
+    expect(titles).not.toContain('Campus event')
+  })
+})
 
 describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () => {
   const cleanups: Array<() => Promise<void>> = []

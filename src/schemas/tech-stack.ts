@@ -70,6 +70,8 @@ export const RecommendationTemplateKeySchema = z.enum([
   'campus-hub-mobile',
   'ledger-api-backend',
   'generic-web',
+  'generic-mobile',
+  'backend-api',
   'manual-web',
 ])
 export type RecommendationTemplateKey = z.infer<typeof RecommendationTemplateKeySchema>

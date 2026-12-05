@@ -14,6 +14,122 @@ import { CORE_CATEGORY_DEFINITIONS } from './technology-catalog'
 
 export type RecommendationMode = 'complete' | 'partial' | 'manual-only'
 
+export type ProductDomain =
+  | 'finance'
+  | 'booking'
+  | 'marketplace'
+  | 'education'
+  | 'content'
+  | 'internal-tool'
+  | 'generic'
+
+export type ApplicationPlatform =
+  | 'web'
+  | 'mobile'
+  | 'desktop'
+  | 'backend-api'
+  | 'multi-platform'
+  | 'unspecified'
+
+export interface ProjectContextClassification {
+  productDomains: ProductDomain[]
+  platform: ApplicationPlatform
+}
+
+function getConfirmedDiscoveryText(confirmed: ConfirmedDiscoveryContext): string {
+  return `${confirmed.projectName} ${confirmed.ideaText} ${confirmed.items
+    .map((item) => `${item.prompt} ${item.displayValue}`)
+    .join(' ')}`.toLowerCase()
+}
+
+export function classifyProjectContext(
+  confirmed: ConfirmedDiscoveryContext,
+): ProjectContextClassification {
+  const combined = getConfirmedDiscoveryText(confirmed)
+  const domainContext = `${confirmed.ideaText} ${confirmed.items
+    .map((item) => item.displayValue)
+    .join(' ')}`.toLowerCase()
+  const productDomains: ProductDomain[] = []
+
+  if (
+    confirmed.categoryKey === 'finance-fintrack' ||
+    /\b(fintrack|personal finance|finance|financial|expense tracking|monthly budget|ledger)\b/.test(
+      domainContext,
+    )
+  ) {
+    productDomains.push('finance')
+  }
+  if (
+    confirmed.categoryKey === 'appointments' ||
+    /\b(appointment|booking|reservation|salon|clinic scheduling|service provider)\b/.test(
+      domainContext,
+    )
+  ) {
+    productDomains.push('booking')
+  }
+  if (
+    confirmed.categoryKey === 'ecommerce' ||
+    /\b(e-?commerce|marketplace|storefront|shopping cart|checkout|catalog|seller|vendor|merchant)\b/.test(
+      domainContext,
+    )
+  ) {
+    productDomains.push('marketplace')
+  }
+  if (
+    confirmed.categoryKey === 'learning' ||
+    /\b(learning|education|course|lesson|quiz|instructor|curriculum|training|campus events?|student events?)\b/.test(
+      domainContext,
+    )
+  ) {
+    productDomains.push('education')
+  }
+  if (
+    /\b(publishing|article|blog|newsletter|media library|content management)\b/.test(domainContext)
+  ) {
+    productDomains.push('content')
+  }
+  if (
+    /\b(internal tool|staff portal|operations dashboard|internal workflow)\b/.test(domainContext)
+  ) {
+    productDomains.push('internal-tool')
+  }
+  if (productDomains.length === 0) {
+    productDomains.push('generic')
+  }
+
+  const platformQuestion = confirmed.items.find((item) =>
+    /\b(platform|application type|app type|where should .* run|target device)\b/i.test(item.prompt),
+  )
+  const explicitPlatform = platformQuestion?.displayValue.toLowerCase() ?? ''
+  const text = platformQuestion ? explicitPlatform : combined
+  let platform: ApplicationPlatform = 'unspecified'
+
+  if (
+    /\b(web and mobile|mobile and web|web,? mobile|mobile,? web|multiple platforms)\b/.test(text)
+  ) {
+    platform = 'multi-platform'
+  } else if (
+    /\b(backend-only|backend only|backend api|rest api service|api service)\b/.test(text)
+  ) {
+    platform = 'backend-api'
+  } else if (/\b(desktop application|desktop app|desktop software)\b/.test(text)) {
+    platform = 'desktop'
+  } else if (/\b(responsive web|web application|web app|browser-based|web platform)\b/.test(text)) {
+    platform = 'web'
+  } else if (
+    /\b(native mobile|mobile application|mobile app|flutter|dart|ios app|android app)\b/.test(text)
+  ) {
+    platform = 'mobile'
+  } else if (
+    !platformQuestion &&
+    /\b(fastapi|backend-only|microservice|rest service)\b/.test(combined)
+  ) {
+    platform = 'backend-api'
+  }
+
+  return { productDomains, platform }
+}
+
 function pickCategories(ids: readonly string[]): StackCategoryDefinition[] {
   return ids.map((id) => {
     const def = CORE_CATEGORY_DEFINITIONS[id]
@@ -33,34 +149,34 @@ function pickCategories(ids: readonly string[]): StackCategoryDefinition[] {
 export function detectRecommendationTemplate(
   confirmed: ConfirmedDiscoveryContext,
 ): Exclude<RecommendationTemplateKey, 'manual-web'> {
-  const combined = `${confirmed.projectName} ${confirmed.ideaText} ${confirmed.items
-    .map((i) => `${i.prompt} ${i.displayValue}`)
+  const combined = getConfirmedDiscoveryText(confirmed)
+  const { productDomains, platform } = classifyProjectContext(confirmed)
+  const domainContext = `${confirmed.ideaText} ${confirmed.items
+    .map((item) => item.displayValue)
     .join(' ')}`.toLowerCase()
-
-  const isMobile =
-    /\b(mobile|flutter|dart|ios|android|campus hub|student event)\b/.test(combined) &&
-    !/\bweb application\b/.test(combined)
-  if (isMobile) {
-    return 'campus-hub-mobile'
-  }
-
-  const isBackendApi =
-    (/\b(ledger api|fastapi|backend api|rest service|backend service|backend-only|microservice)\b/.test(
-      combined,
-    ) ||
-      (/\bapi\b/.test(combined) && /\bdocker|python\b/.test(combined))) &&
-    !/\bweb application\b/.test(combined)
-  if (isBackendApi) {
-    return 'ledger-api-backend'
-  }
+  const hasCampusEvents =
+    productDomains.includes('education') &&
+    /\b(campus events?|student events?|rsvp|event feed)\b/.test(domainContext)
+  const isFinance = productDomains.includes('finance')
 
   if (
-    confirmed.categoryKey === 'finance-fintrack' ||
-    /\bfintrack|personal finance|daily expenses|monthly budgets\b/.test(combined)
+    platform === 'backend-api' ||
+    /\b(ledger api|fastapi|backend service|microservice)\b/.test(combined)
   ) {
+    return isFinance ? 'ledger-api-backend' : 'backend-api'
+  }
+  if (
+    hasCampusEvents &&
+    (platform === 'mobile' || /\b(flutter|dart|ios|android)\b/.test(combined))
+  ) {
+    return 'campus-hub-mobile'
+  }
+  if (platform === 'mobile') {
+    return 'generic-mobile'
+  }
+  if (isFinance) {
     return 'fintrack-web'
   }
-
   return 'generic-web'
 }
 
@@ -74,14 +190,14 @@ export function buildManualOnlyDraft(options: {
   const detected = options.templateHint ?? detectRecommendationTemplate(options.confirmedDiscovery)
 
   let categories: StackCategoryDefinition[]
-  if (detected === 'campus-hub-mobile') {
+  if (detected === 'campus-hub-mobile' || detected === 'generic-mobile') {
     categories = pickCategories([
       'mobile-framework',
       'programming-language',
       'backend-service',
       'local-storage',
     ])
-  } else if (detected === 'ledger-api-backend') {
+  } else if (detected === 'ledger-api-backend' || detected === 'backend-api') {
     categories = pickCategories([
       'programming-language',
       'backend-framework',
@@ -142,6 +258,12 @@ export function buildRecommendedBaseline(options: {
   const { projectName, confirmedDiscovery, mode = 'complete' } = options
   const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
   const templateKey = detectRecommendationTemplate(confirmedDiscovery)
+  const requirementContext = `${confirmedDiscovery.ideaText} ${confirmedDiscovery.items
+    .map((item) => item.displayValue)
+    .join(' ')}`.toLocaleLowerCase()
+  const offlineStorageRequired = /\boffline\b|local cache|on-device storage/.test(
+    requirementContext,
+  )
 
   if (templateKey === 'campus-hub-mobile') {
     const categories = pickCategories([
@@ -248,6 +370,119 @@ export function buildRecommendedBaseline(options: {
         {
           label: 'Data & deployment',
           text: 'PostgreSQL preserves transactional integrity while Docker standardizes runtime environments.',
+        },
+      ],
+      categories,
+      items,
+    }
+  }
+
+  if (templateKey === 'backend-api') {
+    const categories = pickCategories([
+      'programming-language',
+      'backend-framework',
+      'database',
+      'deployment',
+    ])
+    const items: StackSelectionItem[] = [
+      {
+        categoryId: 'programming-language',
+        technologyId: 'python',
+        recommendationStatus: 'recommended',
+        rationale: 'A clear, maintainable language for service and API implementation.',
+      },
+      {
+        categoryId: 'backend-framework',
+        technologyId: 'fastapi',
+        recommendationStatus: 'recommended',
+        rationale: 'Typed request validation and generated API documentation.',
+      },
+      {
+        categoryId: 'database',
+        technologyId: mode === 'partial' ? null : 'postgresql',
+        recommendationStatus: mode === 'partial' ? 'unavailable' : 'recommended',
+        rationale:
+          mode === 'partial'
+            ? "Couldn't load a persistence recommendation. Retry or choose manually."
+            : 'Relational persistence for structured service data and transactional operations.',
+      },
+      {
+        categoryId: 'deployment',
+        technologyId: 'docker',
+        recommendationStatus: 'recommended',
+        rationale: 'Consistent service packaging across development and deployment.',
+      },
+    ]
+    return {
+      discoveryRevision,
+      mode,
+      templateKey,
+      subtitle: `Backend service technologies for ${projectName}.`,
+      summary: 'A typed Python API stack with relational persistence and repeatable packaging.',
+      reasoningGroups: [
+        {
+          label: 'Service architecture',
+          text: 'FastAPI provides typed request validation and an OpenAPI contract.',
+        },
+        {
+          label: 'Data & deployment',
+          text: 'PostgreSQL supports structured data while Docker packages the service runtime.',
+        },
+      ],
+      categories,
+      items,
+    }
+  }
+
+  if (templateKey === 'generic-mobile') {
+    const categories = pickCategories([
+      'mobile-framework',
+      'programming-language',
+      'backend-service',
+      'local-storage',
+    ])
+    const items: StackSelectionItem[] = [
+      {
+        categoryId: 'mobile-framework',
+        technologyId: 'flutter',
+        recommendationStatus: 'recommended',
+        rationale: `One mobile codebase for the confirmed workflows in ${projectName}.`,
+      },
+      {
+        categoryId: 'programming-language',
+        technologyId: 'dart',
+        recommendationStatus: 'recommended',
+        rationale: 'A typed language supported by the selected Flutter framework.',
+      },
+      {
+        categoryId: 'backend-service',
+        technologyId: null,
+        recommendationStatus: 'manual',
+        rationale: 'Choose a service only if the confirmed product requires one.',
+      },
+      {
+        categoryId: 'local-storage',
+        technologyId: offlineStorageRequired ? 'sqlite-local' : null,
+        recommendationStatus: offlineStorageRequired ? 'recommended' : 'manual',
+        rationale: offlineStorageRequired
+          ? 'SQLite supports the confirmed offline or on-device data requirement.'
+          : 'Choose local storage only if offline or on-device persistence is required.',
+      },
+    ]
+    return {
+      discoveryRevision,
+      mode,
+      templateKey,
+      subtitle: `Mobile technologies for ${projectName}.`,
+      summary: 'Flutter and Dart support a shared mobile application codebase.',
+      reasoningGroups: [
+        {
+          label: 'Application platform',
+          text: 'Flutter and Dart support native iOS and Android clients from one codebase.',
+        },
+        {
+          label: 'Project requirements',
+          text: 'A backend service remains unselected until the confirmed workflows require one. Local storage is recommended only when offline or on-device persistence is stated.',
         },
       ],
       categories,
@@ -513,11 +748,13 @@ export function mergeStackAfterRequirementsRefresh(options: {
   }
 }
 
-export function buildFeatureSeedNodes(options: {
-  projectName: string
-  confirmedDiscovery: ConfirmedDiscoveryContext
-}): FeatureSeedNode[] {
-  const template = detectRecommendationTemplate(options.confirmedDiscovery)
+function buildFeatureSeedNodesForTemplate(
+  options: {
+    projectName: string
+    confirmedDiscovery: ConfirmedDiscoveryContext
+  },
+  template: Exclude<RecommendationTemplateKey, 'manual-web'>,
+): FeatureSeedNode[] {
   const rootId = 'node_root'
 
   if (template === 'fintrack-web') {
@@ -734,4 +971,138 @@ export function buildFeatureSeedNodes(options: {
   }
 
   return nodes
+}
+
+function buildDomainFeatureNodes(
+  options: { projectName: string; confirmedDiscovery: ConfirmedDiscoveryContext },
+  domain: ProductDomain,
+): FeatureSeedNode[] {
+  const combined = getConfirmedDiscoveryText(options.confirmedDiscovery)
+  if (domain === 'booking') {
+    const nodes: FeatureSeedNode[] = [
+      { id: 'node_root', parentId: null, kind: 'project', title: options.projectName },
+      { id: 'mod_appointments', parentId: 'node_root', kind: 'module', title: 'Appointments' },
+      {
+        id: 'feat_availability',
+        parentId: 'mod_appointments',
+        kind: 'feature',
+        title: 'View appointment availability',
+      },
+      {
+        id: 'feat_booking',
+        parentId: 'mod_appointments',
+        kind: 'feature',
+        title: 'Create an appointment booking',
+      },
+      {
+        id: 'feat_manage_booking',
+        parentId: 'mod_appointments',
+        kind: 'feature',
+        title: 'Manage an existing booking',
+      },
+    ]
+    if (/\b(cancel|cancellation|reschedule|change appointment)\b/.test(combined)) {
+      nodes.push({
+        id: 'feat_booking_changes',
+        parentId: 'mod_appointments',
+        kind: 'feature',
+        title: 'Cancel or reschedule a booking',
+      })
+    }
+    return nodes
+  }
+  if (domain === 'marketplace') {
+    const nodes: FeatureSeedNode[] = [
+      { id: 'node_root', parentId: null, kind: 'project', title: options.projectName },
+      { id: 'mod_marketplace', parentId: 'node_root', kind: 'module', title: 'Marketplace' },
+      {
+        id: 'feat_catalog',
+        parentId: 'mod_marketplace',
+        kind: 'feature',
+        title: 'Browse the product catalog',
+      },
+      {
+        id: 'feat_listings',
+        parentId: 'mod_marketplace',
+        kind: 'feature',
+        title: 'Manage product listings',
+      },
+    ]
+    if (/\b(cart|checkout|purchase|place an order)\b/.test(combined)) {
+      nodes.push({
+        id: 'feat_checkout',
+        parentId: 'mod_marketplace',
+        kind: 'feature',
+        title: 'Complete a purchase',
+      })
+    }
+    if (/\b(order|delivery|shipment)\b/.test(combined)) {
+      nodes.push({
+        id: 'feat_orders',
+        parentId: 'mod_marketplace',
+        kind: 'feature',
+        title: 'Review order status',
+      })
+    }
+    return nodes
+  }
+
+  return buildFeatureSeedNodesForTemplate(options, 'generic-web')
+}
+
+/** Feature fixtures follow the product domain; stack recommendations only use platform context. */
+export function buildFeatureSeedNodes(options: {
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+}): FeatureSeedNode[] {
+  const { productDomains } = classifyProjectContext(options.confirmedDiscovery)
+  const domainContext = `${options.confirmedDiscovery.ideaText} ${options.confirmedDiscovery.items
+    .map((item) => item.displayValue)
+    .join(' ')}`.toLowerCase()
+  const campusEvents =
+    productDomains.includes('education') &&
+    /\b(campus event|student event|event feed|rsvp)\b/.test(domainContext)
+  const domains = productDomains.map((domain) =>
+    domain === 'education' && campusEvents ? 'campus-events' : domain,
+  )
+
+  const fixtures = domains.map((domain) => {
+    if (domain === 'finance') {
+      return buildFeatureSeedNodesForTemplate(options, 'fintrack-web')
+    }
+    if (domain === 'campus-events') {
+      return buildFeatureSeedNodesForTemplate(options, 'campus-hub-mobile')
+    }
+    if (domain === 'booking' || domain === 'marketplace') {
+      return buildDomainFeatureNodes(options, domain)
+    }
+    return buildDomainFeatureNodes(options, domain)
+  })
+
+  if (fixtures.length === 1) {
+    return fixtures[0] ?? []
+  }
+
+  const root: FeatureSeedNode = {
+    id: 'node_root',
+    parentId: null,
+    kind: 'project',
+    title: options.projectName,
+  }
+  const merged: FeatureSeedNode[] = [root]
+  fixtures.forEach((nodes, fixtureIndex) => {
+    const domain = domains[fixtureIndex] ?? 'generic'
+    const prefix = `${domain}_${fixtureIndex + 1}`
+    for (const node of nodes) {
+      if (node.kind === 'project') {
+        continue
+      }
+      merged.push({
+        ...node,
+        id: `${prefix}_${node.id}`,
+        parentId: node.parentId === 'node_root' ? root.id : `${prefix}_${node.parentId}`,
+      })
+    }
+  })
+  return merged
 }
