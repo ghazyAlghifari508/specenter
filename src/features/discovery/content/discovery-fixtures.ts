@@ -1,8 +1,10 @@
 import {
+  createEmptyAnswer,
   DEFAULT_DISCOVERY_QUESTIONS,
   type DiscoveryAnswer,
   type DiscoveryCategoryKey,
   type DiscoveryQuestion,
+  resolveAnswerLabels,
 } from '@/schemas/discovery'
 
 export interface IdeaSuggestionPill {
@@ -529,7 +531,9 @@ function classifyIdeaBase(ideaText: string): {
   }
 
   const isEcommerce =
-    /\b(ecommerce|e-commerce|storefront|cart|checkout|catalog|merchandise|shop)\b/.test(lower)
+    /\b(ecommerce|e-commerce|marketplace|seller|vendor|storefront|cart|checkout|catalog|merchandise|shop|online store)\b/.test(
+      lower,
+    )
   if (isEcommerce) {
     const name = inferProjectNameFromText(ideaText, 'ecommerce')
     return {
@@ -1412,7 +1416,7 @@ function getApplicableDomains(
     },
     {
       domain: 'learning',
-      pattern: /\b(learning|education|course|lesson|quiz|instructor|student|training)\b/i,
+      pattern: /\b(learning|education|course|lesson|quiz|instructor|training)\b/i,
     },
     {
       domain: 'ecommerce',
@@ -1455,17 +1459,17 @@ function getAdaptiveFixtureCandidates(
   )
 }
 
-function getFixedAnswerContext(answers: Record<string, DiscoveryAnswer>): string {
-  return DEFAULT_DISCOVERY_QUESTIONS.flatMap((question) => {
-    const answer = answers[question.id]
-    if (!answer) {
-      return []
-    }
-    const selectedLabels = question.options
-      .filter((option) => answer.selectedIds.includes(option.id))
-      .map((option) => option.label)
-    return [answer.freeText, answer.otherText, ...answer.customItems, ...selectedLabels]
-  })
+function getFixedAnswerContext(ideaText: string, answers: Record<string, DiscoveryAnswer>): string {
+  const questions = buildContextualDefaultQuestions({ ideaText, answers })
+  return questions
+    .flatMap((question) => {
+      const answer = answers[question.id]
+      if (!answer) {
+        return []
+      }
+      const selectedLabels = resolveAnswerLabels(question, answer)
+      return [answer.freeText, answer.otherText, ...answer.customItems, ...selectedLabels]
+    })
     .join(' ')
     .toLowerCase()
 }
@@ -1486,7 +1490,7 @@ export function buildAdaptiveQuestionFixtures(options: {
     analysis.categoryKey,
     analysis.inferredName,
   )
-  const projectContext = `${options.ideaText} ${getFixedAnswerContext(options.answers)}`
+  const projectContext = `${options.ideaText} ${getFixedAnswerContext(options.ideaText, options.answers)}`
 
   const uncoveredQuestions = candidateQuestions.filter(
     (question) => !isRequirementExplicitlyResolved(question, projectContext),
@@ -1616,4 +1620,680 @@ export function classifyIdea(ideaText: string): {
     ...analysis,
     questions: buildAdaptiveQuestionFixtures({ ideaText, answers: {} }),
   }
+}
+
+function getIdeaAndAnswerContext(
+  ideaText: string,
+  answers: Record<string, DiscoveryAnswer>,
+  questions: DiscoveryQuestion[] = [],
+): string {
+  const questionById = new Map(questions.map((question) => [question.id, question]))
+  return [
+    ideaText,
+    ...Object.values(answers).flatMap((answer) => {
+      const question =
+        questionById.get(answer.questionId) ??
+        DEFAULT_DISCOVERY_QUESTIONS.find((candidate) => candidate.id === answer.questionId)
+      return [
+        answer.freeText,
+        answer.otherText,
+        ...answer.customItems,
+        ...answer.selectedIds,
+        ...(question ? resolveAnswerLabels(question, answer) : []),
+      ]
+    }),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+}
+
+function buildTargetUserOptions(ideaText: string, category: DiscoveryCategoryKey) {
+  const idea = ideaText.toLowerCase()
+
+  if (category === 'finance-fintrack') {
+    const first = /\b(?:university|college) students?\b/.test(idea)
+      ? {
+          id: 'finance-student-expenses',
+          label: 'University students struggling to track daily expenses',
+        }
+      : /\bfreelancers?\b/.test(idea)
+        ? {
+            id: 'finance-freelancer-income',
+            label: 'Freelancers managing irregular income and expenses',
+          }
+        : {
+            id: 'finance-individual-expenses',
+            label: 'Individuals who need a clearer view of daily spending',
+          }
+
+    return [
+      first,
+      {
+        id: 'finance-budget-planning',
+        label: 'People learning to plan and manage a monthly budget',
+      },
+      {
+        id: 'finance-spreadsheet-replacement',
+        label: 'People replacing manual spreadsheet tracking',
+      },
+      {
+        id: 'finance-irregular-income',
+        label: 'People managing income that changes from month to month',
+      },
+    ]
+  }
+
+  if (category === 'appointments') {
+    return [
+      {
+        id: 'booking-salon-workflow',
+        label: 'Salon owners managing appointments through messaging apps',
+      },
+      {
+        id: 'booking-customer-availability',
+        label: 'Customers struggling to find available appointment times',
+      },
+      {
+        id: 'booking-small-businesses',
+        label: 'Small service businesses replacing manual booking systems',
+      },
+      {
+        id: 'booking-independent-professionals',
+        label: 'Independent professionals managing their own schedules',
+      },
+    ]
+  }
+
+  if (category === 'ecommerce') {
+    const multiVendor =
+      /\b(?:multi[- ]vendor|marketplace|multiple sellers|independent makers)\b/.test(idea)
+    return multiVendor
+      ? [
+          {
+            id: 'marketplace-independent-sellers',
+            label: 'Independent sellers reaching more customers',
+          },
+          {
+            id: 'marketplace-shoppers',
+            label: 'Shoppers comparing products from different sellers',
+          },
+          {
+            id: 'marketplace-small-brands',
+            label: 'Small brands managing online product listings',
+          },
+          {
+            id: 'marketplace-local-makers',
+            label: 'Local makers looking for a shared sales channel',
+          },
+        ]
+      : [
+          { id: 'store-small-business', label: 'Small businesses managing an online catalog' },
+          { id: 'store-shoppers', label: 'Customers looking for a simpler way to shop online' },
+          { id: 'store-operations', label: 'Store teams replacing manual order tracking' },
+          { id: 'store-repeat-customers', label: 'Returning customers finding products they need' },
+        ]
+  }
+
+  if (category === 'learning') {
+    return [
+      {
+        id: 'learning-independent-learners',
+        label: 'Learners keeping track of lessons and progress',
+      },
+      {
+        id: 'learning-instructors',
+        label: 'Instructors organizing and publishing course materials',
+      },
+      {
+        id: 'learning-training-teams',
+        label: 'Training teams supporting consistent learning paths',
+      },
+      { id: 'learning-course-creators', label: 'Course creators reaching learners online' },
+    ]
+  }
+
+  if (category === 'project-management') {
+    return [
+      { id: 'team-task-owners', label: 'Teams that need clear task ownership and status' },
+      { id: 'team-project-leads', label: 'Project leads keeping milestones visible' },
+      { id: 'team-cross-functional', label: 'Collaborators coordinating work across a team' },
+      { id: 'team-independent', label: 'People organizing their own project work' },
+    ]
+  }
+
+  const target = ideaText.match(/\b(?:for|helping|used by)\s+([^,.]+)/i)?.[1]?.trim()
+  const subject = target || 'people organizing their work'
+  return [
+    { id: 'generic-primary-users', label: `${capitalize(subject)} looking for a clearer workflow` },
+    { id: 'generic-replace-manual', label: 'People replacing a time-consuming manual process' },
+    {
+      id: 'generic-find-information',
+      label: 'People who need to find important information quickly',
+    },
+    { id: 'generic-coordinate-work', label: 'People coordinating related work in one place' },
+  ]
+}
+
+function capitalize(value: string): string {
+  return value.length > 0 ? `${value[0]!.toUpperCase()}${value.slice(1)}` : value
+}
+
+function buildCapabilityOptions(ideaText: string, context: string, category: DiscoveryCategoryKey) {
+  if (category === 'finance-fintrack') {
+    const options = [
+      { id: 'finance-income-expenses', label: 'Income and expense tracking' },
+      { id: 'finance-transaction-categories', label: 'Transaction categories' },
+      { id: 'finance-monthly-budgets', label: 'Monthly budgets' },
+      { id: 'finance-recurring-transactions', label: 'Recurring transaction rules' },
+      { id: 'finance-spending-reports', label: 'Spending reports' },
+      { id: 'finance-transaction-history', label: 'Transaction history' },
+      { id: 'finance-export-records', label: 'Export financial records' },
+    ]
+    const excludesRecurring =
+      /\b(?:no|without|exclude(?:d)?|not required)\b.{0,35}\brecurring transactions?\b/i.test(
+        context,
+      )
+    return options.filter(
+      (option) => !(excludesRecurring && option.id === 'finance-recurring-transactions'),
+    )
+  }
+
+  if (category === 'appointments') {
+    const options = [
+      { id: 'booking-service-list', label: 'Service listings with durations' },
+      { id: 'booking-availability', label: 'Available appointment times' },
+      { id: 'booking-customer-booking', label: 'Online appointment booking' },
+      { id: 'booking-customer-records', label: 'Customer and appointment history' },
+      { id: 'booking-reminders', label: 'Appointment confirmations and reminders' },
+      { id: 'booking-reschedule', label: 'Appointment cancellation and rescheduling' },
+    ]
+    if (/\b(?:deposit|online payment|pay online|card payment)\b/i.test(context)) {
+      options.push({ id: 'booking-online-payments', label: 'Online deposits or payments' })
+    }
+    return options
+  }
+
+  if (category === 'ecommerce') {
+    const multiVendor =
+      /\b(?:multi[- ]vendor|marketplace|multiple sellers|independent makers)\b/i.test(context)
+    const singleVendor =
+      /\b(?:single[- ]vendor|one seller|one business is the only seller)\b/i.test(context)
+    return [
+      { id: 'marketplace-product-catalog', label: 'Product catalog' },
+      { id: 'marketplace-product-search', label: 'Product search and filters' },
+      { id: 'marketplace-shopping-cart', label: 'Shopping cart' },
+      { id: 'marketplace-checkout', label: 'Checkout' },
+      ...(multiVendor && !singleVendor
+        ? [{ id: 'marketplace-seller-management', label: 'Seller management' }]
+        : []),
+      { id: 'marketplace-order-tracking', label: 'Order tracking' },
+      { id: 'marketplace-reviews', label: 'Customer reviews' },
+      { id: 'marketplace-inventory', label: 'Inventory management' },
+    ]
+  }
+
+  if (category === 'learning') {
+    return [
+      { id: 'learning-course-catalog', label: 'Course catalog and search' },
+      { id: 'learning-lesson-progress', label: 'Lesson progress tracking' },
+      { id: 'learning-quizzes', label: 'Quizzes and knowledge checks' },
+      { id: 'learning-course-materials', label: 'Course materials and lesson content' },
+      { id: 'learning-certificates', label: 'Course completion certificates' },
+      { id: 'learning-instructor-updates', label: 'Instructor updates for learners' },
+    ]
+  }
+
+  if (category === 'project-management') {
+    return [
+      { id: 'team-task-list', label: 'Task creation and status tracking' },
+      { id: 'team-assignments', label: 'Task ownership and assignments' },
+      { id: 'team-milestones', label: 'Project milestones and due dates' },
+      { id: 'team-comments', label: 'Comments on shared work' },
+      { id: 'team-notifications', label: 'Updates for assigned work' },
+      { id: 'team-progress-reports', label: 'Project progress summaries' },
+    ]
+  }
+
+  const subject = ideaText.match(
+    /\b(?:app|application|tool|platform)\s+(?:for|to)\s+([^,.]+)/i,
+  )?.[1]
+  const target = subject?.trim() || 'the main workflow'
+  return [
+    { id: 'generic-create-records', label: `Create and update ${target}` },
+    { id: 'generic-organize-records', label: `Organize ${target} with clear categories` },
+    { id: 'generic-search-records', label: `Search and filter ${target}` },
+    { id: 'generic-view-history', label: `Review a history of ${target}` },
+  ]
+}
+
+function buildConstraintOptions(ideaText: string, context: string, category: DiscoveryCategoryKey) {
+  const idea = ideaText.toLowerCase()
+  let options: Array<{ id: string; label: string }> = []
+
+  if (category === 'finance-fintrack') {
+    options = [
+      { id: 'finance-private-records', label: 'Keep each person’s financial records private' },
+      ...(/\b(?:mobile|phone|android|ios)\b/i.test(idea)
+        ? [{ id: 'finance-mobile-first', label: 'Keep the experience mobile-first' }]
+        : []),
+      { id: 'finance-low-cost', label: 'Keep operating costs low' },
+      { id: 'finance-offline-access', label: 'Allow users to review records offline' },
+      { id: 'finance-no-bank-sync', label: 'No bank synchronization' },
+      { id: 'finance-no-investments', label: 'No investment features' },
+      ...(/\b(?:supports?|includes?|tracks?|records?|allows?|with)\b.{0,35}\brecurring transactions?\b/i.test(
+        idea,
+      )
+        ? [{ id: 'finance-no-recurring-transactions', label: 'No recurring transactions' }]
+        : []),
+    ]
+    if (/\b(?:shared|household|family)\b/i.test(context)) {
+      options = options.filter((option) => option.id !== 'finance-private-records')
+      options.unshift({
+        id: 'finance-shared-household-records',
+        label: 'Support shared household financial records',
+      })
+    }
+  } else if (category === 'appointments') {
+    options = [
+      { id: 'booking-business-hours', label: 'Businesses control their available hours' },
+      { id: 'booking-clear-cancellations', label: 'Set clear cancellation and rescheduling rules' },
+      { id: 'booking-no-online-payments', label: 'No online payments' },
+      { id: 'booking-single-location', label: 'Start with one service location' },
+    ]
+  } else if (category === 'ecommerce') {
+    const multiVendor =
+      /\b(?:multi[- ]vendor|marketplace|multiple sellers|independent makers)\b/i.test(context)
+    options = [
+      ...(multiVendor
+        ? [
+            {
+              id: 'marketplace-seller-approval',
+              label: 'Review sellers before they publish products',
+            },
+          ]
+        : [{ id: 'store-single-vendor', label: 'One business manages the product catalog' }]),
+      { id: 'store-clear-returns', label: 'Show clear order and return information' },
+      { id: 'store-no-guest-checkout', label: 'Require an account before checkout' },
+    ]
+  } else if (category === 'learning') {
+    options = [
+      { id: 'learning-self-paced', label: 'Let learners study at their own pace' },
+      { id: 'learning-mobile-access', label: 'Make course materials easy to use on mobile' },
+      { id: 'learning-no-certificates', label: 'No completion certificates in the first release' },
+    ]
+  } else if (category === 'project-management') {
+    options = [
+      { id: 'team-small-release', label: 'Keep the first release focused on core team workflows' },
+      { id: 'team-no-integrations', label: 'No external integrations in the first release' },
+      { id: 'team-mobile-access', label: 'Make project updates easy to review on mobile' },
+    ]
+  } else {
+    options = [
+      { id: 'generic-core-workflow', label: 'Keep the first release focused on the main workflow' },
+      { id: 'generic-no-integrations', label: 'No external integrations in the first release' },
+      ...(/\b(?:mobile|phone|android|ios)\b/i.test(idea)
+        ? [{ id: 'generic-mobile-first', label: 'Keep the experience mobile-first' }]
+        : []),
+    ]
+  }
+
+  if (/\bno\s+(?:online )?payments?\b/i.test(context)) {
+    options = options.filter((option) => !/payment/i.test(option.label))
+  }
+
+  return [...options, { id: 'no-additional-requirements', label: 'No additional requirements' }]
+}
+
+/**
+ * Deterministic project-specific choices for the three baseline questions that
+ * use selectable bubbles. Their IDs and ordering remain stable while navigating.
+ */
+export function buildContextualDefaultQuestions(options: {
+  ideaText: string
+  answers: Record<string, DiscoveryAnswer>
+}): DiscoveryQuestion[] {
+  const analysis = classifyIdeaBase(options.ideaText)
+  const capabilityContext = getIdeaAndAnswerContext(
+    options.ideaText,
+    Object.fromEntries(
+      Object.entries(options.answers).filter(([questionId]) =>
+        ['BL01', 'BL02', 'BL03'].includes(questionId),
+      ),
+    ),
+  )
+  const constraintContext = getIdeaAndAnswerContext(
+    options.ideaText,
+    Object.fromEntries(
+      Object.entries(options.answers).filter(([questionId]) => questionId !== 'BL06'),
+    ),
+  )
+
+  return DEFAULT_DISCOVERY_QUESTIONS.map((question) => {
+    if (question.id === 'BL01') {
+      return {
+        ...question,
+        options: buildTargetUserOptions(options.ideaText, analysis.categoryKey),
+      }
+    }
+    if (question.id === 'BL04') {
+      return {
+        ...question,
+        options: buildCapabilityOptions(options.ideaText, capabilityContext, analysis.categoryKey),
+      }
+    }
+    if (question.id === 'BL06') {
+      return {
+        ...question,
+        options: buildConstraintOptions(options.ideaText, constraintContext, analysis.categoryKey),
+      }
+    }
+    return { ...question, options: question.options.map((option) => ({ ...option })) }
+  })
+}
+
+function scoreOption(label: string, context: string): number {
+  const stopWords = new Set([
+    'and',
+    'the',
+    'with',
+    'from',
+    'that',
+    'this',
+    'into',
+    'their',
+    'users',
+    'user',
+    'should',
+    'which',
+    'what',
+    'how',
+    'will',
+    'can',
+    'for',
+    'your',
+    'when',
+    'where',
+    'each',
+    'other',
+  ])
+  const words = label.toLowerCase().match(/[a-z0-9]+/g) ?? []
+  return words.reduce((score, word) => {
+    if (word.length < 4 || stopWords.has(word)) {
+      return score
+    }
+    return score + (new RegExp(`\\b${word}\\b`, 'i').test(context) ? 1 : 0)
+  }, 0)
+}
+
+function getTextRecommendation(ideaText: string, question: DiscoveryQuestion): string {
+  const prompt = question.prompt.toLowerCase()
+  if (/cannot be completed|error|exception|recovery/.test(prompt)) {
+    return 'Explain what needs attention, preserve information already entered, and let the user correct the issue before continuing.'
+  }
+  if (/finance|transaction|budget|spending/.test(`${ideaText} ${prompt}`.toLowerCase())) {
+    return 'Let users record a transaction, review a clear monthly spending summary, and correct an entry without losing its history.'
+  }
+  if (/booking|appointment|schedule|availability/.test(`${ideaText} ${prompt}`.toLowerCase())) {
+    return 'Let customers choose an available service time, receive a clear confirmation, and manage a reschedule from one booking flow.'
+  }
+  if (/marketplace|seller|product|order/.test(`${ideaText} ${prompt}`.toLowerCase())) {
+    return 'Let shoppers find a product, review its details, and follow the order after checkout.'
+  }
+  if (/course|learner|lesson|learning/.test(`${ideaText} ${prompt}`.toLowerCase())) {
+    return 'Let learners resume a lesson, see their progress, and know what to complete next.'
+  }
+  if (/task|project|team|milestone/.test(`${ideaText} ${prompt}`.toLowerCase())) {
+    return 'Keep task ownership and status clear so the team can see what needs attention next.'
+  }
+  return 'Keep the main workflow focused, show users what changed, and let them review or correct their work.'
+}
+
+function getConstraintCompatibleOptions(question: DiscoveryQuestion, context: string) {
+  const normalizedContext = context.replace(/[-_]+/g, ' ')
+  const excludesRecurring =
+    /\b(?:no|without|exclude(?:d)?|not required|not needed)\b.{0,35}\brecurring transactions?\b/i.test(
+      normalizedContext,
+    )
+  const excludesBankSync =
+    /\b(?:no|without|exclude(?:d)?|not required|not needed)\b.{0,45}\bbank\s+(?:account\s+)?(?:sync|synchronization|connection|integration)\b/i.test(
+      normalizedContext,
+    )
+  const excludesOnlinePayments =
+    /\b(?:no|without|exclude(?:d)?|not required|not needed)\b.{0,35}\bonline payments?\b/i.test(
+      normalizedContext,
+    )
+  const excludesIntegrations =
+    /\b(?:no|without|exclude(?:d)?|not required|not needed)\b.{0,30}\b(?:external )?integrations?\b/i.test(
+      normalizedContext,
+    )
+
+  return question.options.filter((option) => {
+    const label = option.label.toLowerCase()
+    if (excludesRecurring && /\brecurring transactions?\b/.test(label) && !/\bno\b/.test(label)) {
+      return false
+    }
+    if (
+      excludesBankSync &&
+      /\b(?:bank account|bank synchronization|connect(?:ing)? banks?|financial institution)\b/.test(
+        label,
+      ) &&
+      !/\bno\b/.test(label)
+    ) {
+      return false
+    }
+    if (excludesOnlinePayments && /\bonline payments?\b/.test(label) && !/\bno\b/.test(label)) {
+      return false
+    }
+    if (excludesIntegrations && /\b(?:integration|integrate|connect to)\b/.test(label)) {
+      return false
+    }
+    return true
+  })
+}
+
+/** Context-aware mock response used behind the Discovery service boundary. */
+export function buildDiscoveryRecommendation(options: {
+  ideaText: string
+  question: DiscoveryQuestion
+  answers: Record<string, DiscoveryAnswer>
+  questions?: DiscoveryQuestion[]
+}): DiscoveryAnswer {
+  const { ideaText, question, answers } = options
+  const context = getIdeaAndAnswerContext(ideaText, answers, options.questions)
+  const compatibleOptions = getConstraintCompatibleOptions(question, context)
+  const recommendation = createEmptyAnswer(question.id)
+  recommendation.provenance = 'recommended'
+  recommendation.recommendationConfirmed = false
+
+  if (question.type === 'single-choice') {
+    let preferredId: string | undefined
+    if (question.id === 'BL02') {
+      preferredId = /\bspreadsheet|document\b/i.test(context)
+        ? 'spreadsheets-documents'
+        : /\bexisting application|software|app\b/i.test(context)
+          ? 'existing-application'
+          : 'manual-process'
+    } else if (question.id === 'BL03') {
+      preferredId = 'save-time'
+    } else if (question.id === 'FIN-RECURRING-TRANSACTIONS') {
+      preferredId = /\bno\s+recurring transactions?\b/i.test(context)
+        ? 'no'
+        : /\brecurring|repeat(?:ing)? transactions?\b/i.test(ideaText)
+          ? 'yes-all'
+          : 'no'
+    } else if (question.id === 'FIN-PRIVACY') {
+      preferredId = /\bshared|household|family\b/i.test(context) ? 'shared-workspace' : 'owner-only'
+    } else if (question.id === 'DQ04') {
+      const suggestsPersonalAndShared =
+        /\bpersonal\b.{0,28}\bshared\b|\bshared\b.{0,28}\bpersonal\b/i.test(context)
+      const suggestsSharedRecords =
+        /\b(?:shared (?:financial )?records|shared accounts|household|family members)\b/i.test(
+          context,
+        )
+      preferredId = suggestsPersonalAndShared
+        ? 'personal-and-shared-records'
+        : suggestsSharedRecords
+          ? 'shared-family-records'
+          : 'private-records'
+    }
+
+    const preferred = compatibleOptions.find((option) => option.id === preferredId)
+    const scored = compatibleOptions
+      .map((option) => ({ option, score: scoreOption(option.label, context) }))
+      .sort((left, right) => right.score - left.score)
+    const fallback =
+      compatibleOptions.find((option) =>
+        /\bmanual|owner only|no (?:online )?payment/i.test(option.label),
+      ) ?? compatibleOptions[Math.floor(compatibleOptions.length / 2)]
+    const chosen = preferred ?? (scored[0]?.score ? scored[0].option : fallback)
+
+    if (chosen) {
+      recommendation.selectedIds = [chosen.id]
+    } else if (question.allowOther) {
+      recommendation.otherSelected = true
+      recommendation.otherText = getTextRecommendation(ideaText, question)
+    }
+  } else if (question.type === 'multiple-choice') {
+    if (question.id === 'BL06') {
+      const existingConstraints = answers.BL06
+      const validExistingIds = (existingConstraints?.selectedIds ?? []).filter(
+        (id) =>
+          id !== 'no-additional-requirements' &&
+          compatibleOptions.some((option) => option.id === id),
+      )
+      const preserveExistingAnswer =
+        validExistingIds.length > 0 || existingConstraints?.otherSelected
+      recommendation.selectedIds = preserveExistingAnswer
+        ? validExistingIds
+        : ['no-additional-requirements']
+      recommendation.otherSelected = Boolean(existingConstraints?.otherSelected)
+      recommendation.otherText = existingConstraints?.otherSelected
+        ? existingConstraints.otherText
+        : ''
+    } else {
+      const ranked = compatibleOptions
+        .filter((option) => !(question.exclusiveOptionIds ?? []).includes(option.id))
+        .map((option) => ({ option, score: scoreOption(option.label, context) }))
+        .sort((left, right) => right.score - left.score)
+      const limit = question.id === 'BL04' ? 3 : 2
+      const matches = ranked.filter((candidate) => candidate.score > 0).slice(0, limit)
+      const defaults =
+        question.id === 'BL04' ? compatibleOptions.slice(0, 3) : compatibleOptions.slice(0, 2)
+      recommendation.selectedIds = (
+        matches.length > 0 ? matches.map(({ option }) => option) : defaults
+      ).map((option) => option.id)
+    }
+  } else if (question.type === 'editable-list') {
+    const defaults = question.options.slice(0, 2).map((option) => option.label)
+    recommendation.customItems =
+      defaults.length > 0
+        ? defaults
+        : [
+            'Keep the main workflow easy to complete',
+            'Let users review and correct saved information',
+          ]
+  } else {
+    recommendation.freeText = getTextRecommendation(ideaText, question)
+  }
+
+  return recommendation
+}
+
+export interface DiscoveryRequirementConflict {
+  id: string
+  questionId: string
+  originalRequirement: string
+  currentRequirement: string
+}
+
+/** Detects only clear scope changes with explicit opposing language. */
+export function detectDiscoveryConflicts(options: {
+  ideaText: string
+  questions: DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+}): DiscoveryRequirementConflict[] {
+  const { ideaText, questions, answers } = options
+  const answerText = questions
+    .flatMap((question) => {
+      const answer = answers[question.id]
+      if (!answer || answer.uncertain) {
+        return []
+      }
+      const selected = question.options
+        .filter((option) => answer.selectedIds.includes(option.id))
+        .map((option) => option.label)
+      return [
+        ...selected,
+        answer.otherSelected ? answer.otherText : '',
+        ...answer.customItems,
+        answer.freeText,
+      ]
+    })
+    .join(' ')
+  const conflicts: DiscoveryRequirementConflict[] = []
+
+  const ideaIncludesRecurring =
+    /\b(?:supports?|includes?|tracks?|records?|allows?|with)\b.{0,40}\brecurring transactions?\b/i.test(
+      ideaText,
+    ) &&
+    !/\b(?:no|without|exclude(?:d)?|not required|not needed)\b.{0,35}\brecurring transactions?\b/i.test(
+      ideaText,
+    )
+
+  if (
+    ideaIncludesRecurring &&
+    /\b(?:no|without|exclude(?:d)?|not required|not needed)\b.{0,35}\brecurring transactions?\b/i.test(
+      answerText,
+    )
+  ) {
+    const question = questions.find((candidate) =>
+      /\brecurring transactions?\b/i.test(
+        [candidate.prompt, ...candidate.options.map((option) => option.label)].join(' '),
+      ),
+    )
+    if (question) {
+      conflicts.push({
+        id: 'recurring-transactions-updated',
+        questionId: question.id,
+        originalRequirement: 'Your original idea included recurring transactions.',
+        currentRequirement: 'Your current answer excludes recurring transactions.',
+      })
+    }
+  }
+
+  if (
+    /\bindividual\s+(?:financial\s+)?(?:accounts|records)\s+only\b/i.test(ideaText) &&
+    /\b(?:shared|household|family)\b.{0,40}\b(?:records|accounts|workspace|spending)\b/i.test(
+      answerText,
+    )
+  ) {
+    const question = questions.find((candidate) => {
+      const answer = answers[candidate.id]
+      return Boolean(
+        answer &&
+        (candidate.options.some(
+          (option) =>
+            answer.selectedIds.includes(option.id) &&
+            /\b(?:shared|household|family)\b.{0,40}\b(?:records|accounts|workspace|spending)\b/i.test(
+              option.label,
+            ),
+        ) ||
+          (answer.otherSelected &&
+            /\b(?:shared|household|family)\b.{0,40}\b(?:records|accounts|workspace|spending)\b/i.test(
+              answer.otherText,
+            ))),
+      )
+    })
+    if (question) {
+      conflicts.push({
+        id: 'individual-records-updated-to-shared',
+        questionId: question.id,
+        originalRequirement: 'Your original idea limited financial records to individual accounts.',
+        currentRequirement: 'Your current answer includes shared household records.',
+      })
+    }
+  }
+
+  return conflicts
 }

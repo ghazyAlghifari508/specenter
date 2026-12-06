@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import {
   PreWorkspaceLayout,
@@ -11,6 +11,8 @@ import { IdeaComposer } from '@/features/landing/components/idea-composer'
 import {
   buildAdaptiveFollowUpQuestionFixtures,
   buildAdaptiveQuestionFixtures,
+  buildContextualDefaultQuestions,
+  buildDiscoveryRecommendation,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
@@ -22,7 +24,9 @@ import {
 } from '@/features/projects/hooks/use-projects'
 import {
   buildConfirmedDiscoveryContext,
+  canAdvanceQuestion,
   DEFAULT_DISCOVERY_QUESTIONS,
+  DiscoveryAnswerSchema,
   createEmptyAnswer,
   findFirstUnansweredQuestionIndex,
   isAnswerProvided,
@@ -158,11 +162,14 @@ function DiscoveryWorkspaceSession({
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [isSavingExit, setIsSavingExit] = useState(false)
   const [isPreparingQuestion, setIsPreparingQuestion] = useState(false)
+  const [isRecommending, setIsRecommending] = useState(false)
+  const [recommendationError, setRecommendationError] = useState<string | null>(null)
 
   const [ideaEditBuffer, setIdeaEditBuffer] = useState(draft.ideaText)
   const [pendingIdeaUpdate, setPendingIdeaUpdate] = useState<string | null>(null)
 
   const draftRef = useRef(draft)
+  const recommendationRequestRef = useRef(0)
 
   useEffect(() => {
     draftRef.current = draft
@@ -342,16 +349,153 @@ function DiscoveryWorkspaceSession({
   }
 
   const updateAnswerInDraft = (questionId: string, nextAnswer: DiscoveryAnswer) => {
-    commitDraftState((prev) => ({
-      ...prev,
-      answers: {
-        ...prev.answers,
-        [questionId]: nextAnswer,
+    const current = draftRef.current
+    const answersAfterEdit = {
+      ...current.answers,
+      [questionId]: {
+        ...nextAnswer,
+        provenance: 'manual' as const,
+        recommendationConfirmed: undefined,
       },
+    }
+    const previousDefaultQuestions = buildContextualDefaultQuestions({
+      ideaText: current.ideaText,
+      answers: current.answers,
+    })
+    const nextDefaultQuestions = buildContextualDefaultQuestions({
+      ideaText: current.ideaText,
+      answers: answersAfterEdit,
+    })
+    const reconciliation = reconcileDiscoveryAnswers({
+      previousQuestions: previousDefaultQuestions,
+      previousAnswers: answersAfterEdit,
+      nextQuestions: nextDefaultQuestions,
+    })
+    const affectedQuestionIds = reconciliation.resetQuestionIds.filter(
+      (id) =>
+        id !== questionId &&
+        isAnswerProvided(
+          previousDefaultQuestions.find((question) => question.id === id)!,
+          current.answers[id],
+        ),
+    )
+    const nextDraft: DiscoveryDraft = {
+      ...current,
+      answers: { ...answersAfterEdit, ...reconciliation.answers },
       updatedAt: new Date().toISOString(),
-    }))
+    }
+    commitDraftState(nextDraft)
+    if (affectedQuestionIds.length > 0) {
+      setReconciledChangedIds((previous) => [...new Set([...previous, ...affectedQuestionIds])])
+    }
+    setRecommendationError(null)
     if (saveState === 'error') {
       setSaveState('idle')
+    }
+  }
+
+  const handleRecommendAnswer = async () => {
+    if (isRecommending) {
+      return
+    }
+
+    const snapshot = draftRef.current
+    const activeQuestions =
+      snapshot.currentSection === 'basics'
+        ? buildContextualDefaultQuestions({
+            ideaText: snapshot.ideaText,
+            answers: snapshot.answers,
+          })
+        : snapshot.questions
+    const question = activeQuestions[snapshot.currentQuestionIndex]
+    if (!question) {
+      return
+    }
+
+    const token = ++recommendationRequestRef.current
+    setIsRecommending(true)
+    setRecommendationError(null)
+
+    try {
+      const result = discoveryService.recommendAnswer
+        ? await discoveryService.recommendAnswer({
+            projectId: project.id,
+            ideaText: snapshot.ideaText,
+            question,
+            questions: [
+              ...buildContextualDefaultQuestions({
+                ideaText: snapshot.ideaText,
+                answers: snapshot.answers,
+              }),
+              ...snapshot.questions,
+            ],
+            answers: snapshot.answers,
+          })
+        : buildDiscoveryRecommendation({
+            ideaText: snapshot.ideaText,
+            question,
+            questions: [
+              ...buildContextualDefaultQuestions({
+                ideaText: snapshot.ideaText,
+                answers: snapshot.answers,
+              }),
+              ...snapshot.questions,
+            ],
+            answers: snapshot.answers,
+          })
+
+      if (recommendationRequestRef.current !== token) {
+        return
+      }
+
+      const parsed = DiscoveryAnswerSchema.safeParse({
+        ...result,
+        questionId: question.id,
+        provenance: 'recommended',
+        recommendationConfirmed: false,
+        uncertain: false,
+      })
+      const allowedIds = new Set(question.options.map((option) => option.id))
+      if (
+        result.questionId !== question.id ||
+        !parsed.success ||
+        parsed.data.selectedIds.some((id) => !allowedIds.has(id)) ||
+        (question.type === 'single-choice' && parsed.data.selectedIds.length > 1) ||
+        !isAnswerProvided(question, parsed.data) ||
+        !canAdvanceQuestion(question, parsed.data)
+      ) {
+        throw new Error('The recommendation did not match this question.')
+      }
+
+      const current = draftRef.current
+      const currentQuestion =
+        current.currentSection === 'basics'
+          ? buildContextualDefaultQuestions({
+              ideaText: current.ideaText,
+              answers: current.answers,
+            })[current.currentQuestionIndex]
+          : current.questions[current.currentQuestionIndex]
+      if (
+        currentQuestion?.id !== question.id ||
+        current.ideaText !== snapshot.ideaText ||
+        JSON.stringify(current.answers) !== JSON.stringify(snapshot.answers)
+      ) {
+        return
+      }
+
+      commitDraftState((previous) => ({
+        ...previous,
+        answers: { ...previous.answers, [question.id]: parsed.data },
+        updatedAt: new Date().toISOString(),
+      }))
+    } catch {
+      if (recommendationRequestRef.current === token) {
+        setRecommendationError('Could not prepare a recommendation. Your answer is unchanged.')
+      }
+    } finally {
+      if (recommendationRequestRef.current === token) {
+        setIsRecommending(false)
+      }
     }
   }
 
@@ -360,12 +504,33 @@ function DiscoveryWorkspaceSession({
       return
     }
 
+    recommendationRequestRef.current += 1
+    setIsRecommending(false)
+    setRecommendationError(null)
     questionActionInFlightRef.current = true
-    const current = draftRef.current
+    let current = draftRef.current
     const activeQuestions =
-      current.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : current.questions
+      current.currentSection === 'basics'
+        ? buildContextualDefaultQuestions({ ideaText: current.ideaText, answers: current.answers })
+        : current.questions
     const total = activeQuestions.length
     const isLast = current.currentQuestionIndex >= total - 1
+    const activeQuestion = activeQuestions[current.currentQuestionIndex]
+    const activeAnswer = activeQuestion ? current.answers[activeQuestion.id] : undefined
+
+    if (
+      activeQuestion &&
+      activeAnswer?.provenance === 'recommended' &&
+      !activeAnswer.recommendationConfirmed
+    ) {
+      current = {
+        ...current,
+        answers: {
+          ...current.answers,
+          [activeQuestion.id]: { ...activeAnswer, recommendationConfirmed: true },
+        },
+      }
+    }
 
     try {
       if (current.currentSection === 'basics' && isLast) {
@@ -535,6 +700,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleBackQuestion = () => {
+    recommendationRequestRef.current += 1
+    setIsRecommending(false)
+    setRecommendationError(null)
     const current = draftRef.current
     if (current.currentQuestionIndex === 0) {
       if (current.currentSection === 'details') {
@@ -571,17 +739,85 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleSaveReviewAnswer = async (questionId: string, nextAnswer: DiscoveryAnswer) => {
-    const nextDraft: DiscoveryDraft = {
-      ...draftRef.current,
-      answers: {
-        ...draftRef.current.answers,
-        [questionId]: nextAnswer,
+    const current = draftRef.current
+    const answersAfterEdit = {
+      ...current.answers,
+      [questionId]: {
+        ...nextAnswer,
+        provenance: 'manual' as const,
+        recommendationConfirmed: undefined,
       },
+    }
+    const previousDefaultQuestions = buildContextualDefaultQuestions({
+      ideaText: current.ideaText,
+      answers: current.answers,
+    })
+    const nextDefaultQuestions = buildContextualDefaultQuestions({
+      ideaText: current.ideaText,
+      answers: answersAfterEdit,
+    })
+    const baselineReconciliation = reconcileDiscoveryAnswers({
+      previousQuestions: previousDefaultQuestions,
+      previousAnswers: answersAfterEdit,
+      nextQuestions: nextDefaultQuestions,
+    })
+    const baselineAnswers = { ...answersAfterEdit, ...baselineReconciliation.answers }
+    const adaptiveBaseQuestions = buildAdaptiveQuestionFixtures({
+      ideaText: current.ideaText,
+      answers: baselineAnswers,
+    })
+    const adaptiveFollowUps = buildAdaptiveFollowUpQuestionFixtures({
+      questions: adaptiveBaseQuestions,
+      answers: baselineAnswers,
+    })
+    const nextAdaptiveQuestions = [...adaptiveBaseQuestions, ...adaptiveFollowUps]
+    const adaptiveReconciliation = reconcileDiscoveryAnswers({
+      previousQuestions: current.questions,
+      previousAnswers: baselineAnswers,
+      nextQuestions: nextAdaptiveQuestions,
+    })
+    const nextAnswers = { ...baselineAnswers, ...adaptiveReconciliation.answers }
+    const previousDefaultById = new Map(
+      previousDefaultQuestions.map((question) => [question.id, question]),
+    )
+    const previousAdaptiveById = new Map(
+      current.questions.map((question) => [question.id, question]),
+    )
+    const affectedQuestionIds = [
+      ...baselineReconciliation.resetQuestionIds.filter(
+        (id) =>
+          id !== questionId && isAnswerProvided(previousDefaultById.get(id)!, current.answers[id]),
+      ),
+      ...adaptiveReconciliation.resetQuestionIds.filter(
+        (id) =>
+          id !== questionId &&
+          previousAdaptiveById.has(id) &&
+          isAnswerProvided(previousAdaptiveById.get(id)!, current.answers[id]),
+      ),
+    ]
+    const nextDraft: DiscoveryDraft = {
+      ...current,
+      questions: nextAdaptiveQuestions,
+      answers: nextAnswers,
       updatedAt: new Date().toISOString(),
     }
     draftRef.current = nextDraft
     setDraft(nextDraft)
-    setReconciledChangedIds((prev) => prev.filter((id) => id !== questionId))
+    setReconciledChangedIds((prev) => [
+      ...new Set([...prev.filter((id) => id !== questionId), ...affectedQuestionIds]),
+    ])
+    await persistDraft(nextDraft)
+  }
+
+  const handleResolveConflict = async (conflictId: string) => {
+    const current = draftRef.current
+    const nextDraft: DiscoveryDraft = {
+      ...current,
+      resolvedConflictIds: [...new Set([...(current.resolvedConflictIds ?? []), conflictId])],
+      updatedAt: new Date().toISOString(),
+    }
+    draftRef.current = nextDraft
+    setDraft(nextDraft)
     await persistDraft(nextDraft)
   }
 
@@ -637,13 +873,35 @@ function DiscoveryWorkspaceSession({
         adaptiveQuestions.length > 0
           ? adaptiveQuestions
           : buildAdaptiveQuestionFixtures({ ideaText: trimmed, answers: baselineAnswers })
-      const reconciliation = reconcileDiscoveryAnswers({
+      const baselineReconciliation = reconcileDiscoveryAnswers({
+        previousQuestions: buildContextualDefaultQuestions({
+          ideaText: committedSnapshot.ideaText,
+          answers: committedSnapshot.answers,
+        }),
+        previousAnswers: committedSnapshot.answers,
+        nextQuestions: buildContextualDefaultQuestions({
+          ideaText: trimmed,
+          answers: committedSnapshot.answers,
+        }),
+      })
+      const adaptiveReconciliation = reconcileDiscoveryAnswers({
         previousQuestions: committedSnapshot.questions,
         previousAnswers: committedSnapshot.answers,
         nextQuestions,
       })
 
-      const nextIndex = findFirstUnansweredQuestionIndex(nextQuestions, reconciliation.answers)
+      const changedQuestionIds = [
+        ...new Set([
+          ...baselineReconciliation.resetQuestionIds,
+          ...adaptiveReconciliation.resetQuestionIds,
+        ]),
+      ]
+      const reconciledAnswers = {
+        ...baselineReconciliation.answers,
+        ...adaptiveReconciliation.answers,
+      }
+
+      const nextIndex = findFirstUnansweredQuestionIndex(nextQuestions, reconciledAnswers)
       const nextDraft: DiscoveryDraft = {
         ideaText: trimmed,
         categoryKey: analysis.categoryKey,
@@ -653,14 +911,14 @@ function DiscoveryWorkspaceSession({
         currentSection: 'details',
         viewMode: 'review',
         questions: nextQuestions,
-        answers: { ...committedSnapshot.answers, ...reconciliation.answers },
+        answers: { ...committedSnapshot.answers, ...reconciledAnswers },
         updatedAt: new Date().toISOString(),
       }
 
       setProjectName(analysis.inferredName)
       draftRef.current = nextDraft
       setDraft(nextDraft)
-      setReconciledChangedIds(reconciliation.resetQuestionIds)
+      setReconciledChangedIds(changedQuestionIds)
       setPendingIdeaUpdate(null)
       clearDelayedSubPhase()
       setSubPhase('active')
@@ -722,6 +980,10 @@ function DiscoveryWorkspaceSession({
       projectId: project.id,
       projectName,
       draft: current,
+      defaultQuestions: buildContextualDefaultQuestions({
+        ideaText: current.ideaText,
+        answers: current.answers,
+      }),
     })
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -751,9 +1013,17 @@ function DiscoveryWorkspaceSession({
     }
   }
 
+  const contextualDefaultQuestions = useMemo(
+    () => buildContextualDefaultQuestions({ ideaText: draft.ideaText, answers: draft.answers }),
+    [draft.ideaText, draft.answers],
+  )
   const activeQuestions =
-    draft.currentSection === 'basics' ? DEFAULT_DISCOVERY_QUESTIONS : draft.questions
+    draft.currentSection === 'basics' ? contextualDefaultQuestions : draft.questions
   const activeQuestion = activeQuestions[draft.currentQuestionIndex] ?? activeQuestions[0]!
+
+  useEffect(() => {
+    recommendationRequestRef.current += 1
+  }, [activeQuestion.id])
 
   return (
     <PreWorkspaceLayout
@@ -866,7 +1136,12 @@ function DiscoveryWorkspaceSession({
           direction={direction}
           hasSaveError={saveState === 'error' && !isOffline}
           isAdvancing={saveDraftMutation.isPending || isPreparingQuestion}
+          isRecommending={isRecommending}
+          recommendationError={recommendationError}
           onChangeAnswer={(nextAnswer) => updateAnswerInDraft(activeQuestion.id, nextAnswer)}
+          onRecommend={() => {
+            void handleRecommendAnswer()
+          }}
           onBack={handleBackQuestion}
           onNext={() => {
             void handleNextQuestion()
@@ -884,6 +1159,9 @@ function DiscoveryWorkspaceSession({
           isCompleting={completeDiscoveryMutation.isPending}
           onSaveAnswer={(questionId, nextAnswer) => {
             void handleSaveReviewAnswer(questionId, nextAnswer)
+          }}
+          onResolveConflict={(conflictId) => {
+            void handleResolveConflict(conflictId)
           }}
           onRequestUpdateIdea={(nextIdeaText) => {
             setPendingIdeaUpdate(nextIdeaText)

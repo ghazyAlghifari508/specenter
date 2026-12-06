@@ -3,10 +3,14 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
+  buildContextualDefaultQuestions,
+  detectDiscoveryConflicts,
+} from '@/features/discovery/content/discovery-fixtures'
+import { getDiscoveryQuestionIcon } from '@/features/discovery/domain/discovery-icons'
+import {
+  canAdvanceQuestion,
   createEmptyAnswer,
-  DEFAULT_DISCOVERY_QUESTIONS,
   formatDiscoveryAnswerForReview,
-  isAnswerProvided,
   type DiscoveryAnswer,
   type DiscoveryDraft,
   type DiscoveryQuestion,
@@ -18,6 +22,7 @@ export interface ReviewSectionProps {
   reconciledChangedIds?: string[]
   isCompleting?: boolean
   onSaveAnswer: (questionId: string, nextAnswer: DiscoveryAnswer) => void
+  onResolveConflict: (conflictId: string) => void
   onRequestUpdateIdea: (nextIdeaText: string) => void
   onBackToQuestions: () => void
   onConfirmDiscovery: () => void
@@ -59,7 +64,7 @@ function InlineAnswerEditor({
           type="button"
           variant="primary"
           size="sm"
-          disabled={question.required && !isAnswerProvided(question, localAnswer)}
+          disabled={!canAdvanceQuestion(question, localAnswer)}
           onClick={() => onSave(localAnswer)}
         >
           Save
@@ -74,6 +79,7 @@ export function ReviewSection({
   reconciledChangedIds = [],
   isCompleting = false,
   onSaveAnswer,
+  onResolveConflict,
   onRequestUpdateIdea,
   onBackToQuestions,
   onConfirmDiscovery,
@@ -83,14 +89,24 @@ export function ReviewSection({
   const [validationError, setValidationError] = useState<string | null>(null)
 
   const changedSet = new Set(reconciledChangedIds)
+  const defaultQuestions = buildContextualDefaultQuestions({
+    ideaText: draft.ideaText,
+    answers: draft.answers,
+  })
   const questionGroups = [
-    { id: 'basics', title: 'Project basics', questions: DEFAULT_DISCOVERY_QUESTIONS },
+    { id: 'basics', title: 'Project basics', questions: defaultQuestions },
     { id: 'details', title: 'Project details', questions: draft.questions },
   ]
+  const allQuestions = questionGroups.flatMap((group) => group.questions)
+  const unresolvedConflicts = detectDiscoveryConflicts({
+    ideaText: draft.ideaText,
+    questions: allQuestions,
+    answers: draft.answers,
+  }).filter((conflict) => !draft.resolvedConflictIds?.includes(conflict.id))
   const missingRequiredQuestions = questionGroups
     .flatMap((group) => group.questions)
     .filter(
-      (question) => question.required && !isAnswerProvided(question, draft.answers[question.id]),
+      (question) => question.required && !canAdvanceQuestion(question, draft.answers[question.id]),
     )
 
   const handleConfirmClick = () => {
@@ -98,6 +114,10 @@ export function ReviewSection({
       setValidationError(
         `Complete ${missingRequiredQuestions[0]!.sectionTitle} before choosing a tech stack.`,
       )
+      return
+    }
+    if (unresolvedConflicts.length > 0) {
+      setValidationError('Confirm the updated requirement or revise the answer before continuing.')
       return
     }
     setValidationError(null)
@@ -129,6 +149,43 @@ export function ReviewSection({
           </span>
         </div>
       ) : null}
+
+      {unresolvedConflicts.map((conflict) => (
+        <div
+          key={conflict.id}
+          role="alert"
+          className="mt-4 space-y-2 rounded-[10px] border border-border bg-surface-subtle px-3.5 py-3 text-[13px] text-foreground"
+        >
+          <p>
+            {conflict.originalRequirement} {conflict.currentRequirement} Continue with the updated
+            requirement?
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditingSectionId(conflict.questionId)
+                setValidationError(null)
+              }}
+            >
+              Edit answer
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                onResolveConflict(conflict.id)
+                setValidationError(null)
+              }}
+            >
+              Continue with updated requirement
+            </Button>
+          </div>
+        </div>
+      ))}
 
       {validationError ? (
         <div
@@ -223,8 +280,9 @@ export function ReviewSection({
               </h2>
               <div className="space-y-3">
                 {group.questions.map((question) => {
+                  const QuestionIcon = getDiscoveryQuestionIcon(question)
                   const answer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
-                  const isMissing = question.required && !isAnswerProvided(question, answer)
+                  const isMissing = question.required && !canAdvanceQuestion(question, answer)
                   const isEditing = editingSectionId === question.id
                   const needsAttention = isMissing || changedSet.has(question.id)
 
@@ -241,34 +299,40 @@ export function ReviewSection({
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-foreground-muted">
-                              {question.sectionTitle}
-                            </h2>
-                            {isMissing ? (
-                              <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-300">
-                                Needs answer
-                              </span>
-                            ) : changedSet.has(question.id) ? (
-                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                                Updated
-                              </span>
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <QuestionIcon
+                            className="mt-0.5 size-5 shrink-0 text-foreground-muted"
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-foreground-muted">
+                                {question.sectionTitle}
+                              </h2>
+                              {isMissing ? (
+                                <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-300">
+                                  Needs answer
+                                </span>
+                              ) : changedSet.has(question.id) ? (
+                                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                  Updated
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-1 text-[13px] text-foreground-secondary">
+                              {question.prompt}
+                            </p>
+                            {!isEditing ? (
+                              <p
+                                className={cn(
+                                  'mt-1.5 text-[14px] font-medium',
+                                  isMissing ? 'text-red-600 dark:text-red-400' : 'text-foreground',
+                                )}
+                              >
+                                {formatDiscoveryAnswerForReview(question, answer)}
+                              </p>
                             ) : null}
                           </div>
-                          <p className="mt-1 text-[13px] text-foreground-secondary">
-                            {question.prompt}
-                          </p>
-                          {!isEditing ? (
-                            <p
-                              className={cn(
-                                'mt-1.5 text-[14px] font-medium',
-                                isMissing ? 'text-red-600 dark:text-red-400' : 'text-foreground',
-                              )}
-                            >
-                              {formatDiscoveryAnswerForReview(question, answer)}
-                            </p>
-                          ) : null}
                         </div>
 
                         {!isEditing ? (

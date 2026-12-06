@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Lightbulb, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
@@ -21,7 +21,10 @@ export interface QuestionRendererProps {
   direction: 'idle' | 'forward' | 'backward'
   hasSaveError?: boolean
   isAdvancing?: boolean
+  isRecommending?: boolean
+  recommendationError?: string | null
   onChangeAnswer: (nextAnswer: DiscoveryAnswer) => void
+  onRecommend: () => void
   onBack: () => void
   onNext: () => void
   onRetrySave?: () => void
@@ -38,14 +41,17 @@ export function QuestionRenderer({
   direction,
   hasSaveError = false,
   isAdvancing = false,
+  isRecommending = false,
+  recommendationError = null,
   onChangeAnswer,
+  onRecommend,
   onBack,
   onNext,
   onRetrySave,
 }: QuestionRendererProps) {
   const currentAnswer = answer ?? createEmptyAnswer(question.id)
   const isLast = questionIndex === totalQuestions - 1
-  const canContinue = canAdvanceQuestion(question, currentAnswer) && !isAdvancing
+  const canContinue = canAdvanceQuestion(question, currentAnswer) && !isAdvancing && !isRecommending
   const progressPercent = Math.round(((questionIndex + 1) / Math.max(totalQuestions, 1)) * 100)
 
   return (
@@ -103,6 +109,29 @@ export function QuestionRenderer({
           answer={currentAnswer}
           onChange={onChangeAnswer}
         />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
+          disabled={isRecommending}
+          onClick={onRecommend}
+        >
+          {isRecommending ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Lightbulb className="size-3.5" aria-hidden="true" />
+          )}
+          <span>{isRecommending ? 'Preparing recommendation...' : 'Recommend for me'}</span>
+        </Button>
+        {recommendationError ? (
+          <span role="status" className="text-[12px] text-foreground-secondary">
+            {recommendationError}
+          </span>
+        ) : null}
       </div>
 
       {hasSaveError && onRetrySave ? <AnswerSaveErrorBanner onRetry={onRetrySave} /> : null}

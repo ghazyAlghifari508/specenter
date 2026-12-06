@@ -7,13 +7,17 @@ import {
   canAdvanceQuestion,
   formatDiscoveryAnswerForReview,
   isAnswerProvided,
+  reconcileDiscoveryAnswers,
   type DiscoveryAnswer,
 } from '@/schemas/discovery'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
 import {
   buildAdaptiveQuestionFixtures,
   buildAdaptiveFollowUpQuestionFixtures,
+  buildContextualDefaultQuestions,
+  buildDiscoveryRecommendation,
   classifyIdea,
+  detectDiscoveryConflicts,
   FINTRACK_QUESTIONS,
 } from '@/features/discovery/content/discovery-fixtures'
 
@@ -34,12 +38,28 @@ describe('Discovery question definitions and draft context', () => {
       'Are there any additional requirements or constraints?',
     ])
     expect(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.type)).toEqual([
-      'long-text',
       'single-choice',
       'single-choice',
-      'editable-list',
+      'single-choice',
       'multiple-choice',
-      'long-text',
+      'multiple-choice',
+      'multiple-choice',
+    ])
+    expect(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.presentation)).toEqual([
+      'chips',
+      'rows',
+      'rows',
+      'chips',
+      'chips',
+      'chips',
+    ])
+    expect(DEFAULT_DISCOVERY_QUESTIONS.slice(0, 6).map((question) => question.allowOther)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
     ])
     expect(DEFAULT_DISCOVERY_QUESTIONS[0]?.placeholder).toBe(
       'Describe your intended users and their problem...',
@@ -64,10 +84,187 @@ describe('Discovery question definitions and draft context', () => {
       'Mobile experience',
     ])
     expect(DEFAULT_DISCOVERY_QUESTIONS[5]?.required).toBe(false)
-    expect(DEFAULT_DISCOVERY_QUESTIONS[5]?.placeholder).toBe(
-      'Budget, deadlines, integrations, or other constraints...',
-    )
+    expect(DEFAULT_DISCOVERY_QUESTIONS[5]?.allowNothingElse).toBe(true)
     expect(new Set(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.id)).size).toBe(6)
+  })
+
+  it('builds finance, booking, and marketplace bubbles from the current idea and answers', () => {
+    const finance = buildContextualDefaultQuestions({
+      ideaText:
+        'A mobile-first personal finance app for university students to track expenses and budgets on Android.',
+      answers: {
+        BL01: answer('BL01', { selectedIds: ['finance-student-expenses'] }),
+      },
+    })
+    const booking = buildContextualDefaultQuestions({
+      ideaText: 'An appointment booking app for salons replacing bookings through messaging apps.',
+      answers: {},
+    })
+    const marketplace = buildContextualDefaultQuestions({
+      ideaText: 'A multi-vendor marketplace for independent makers to sell handmade products.',
+      answers: {},
+    })
+    const financeCapabilities = finance[3]!.options.map((option) => option.label).join(' ')
+    const financeConstraints = finance[5]!.options.map((option) => option.label).join(' ')
+
+    expect(finance[0]!.options.map((option) => option.label).join(' ')).toContain('students')
+    expect(financeCapabilities).toContain('Income and expense tracking')
+    expect(financeCapabilities).not.toContain('seller')
+    expect(financeConstraints).toContain('No bank synchronization')
+    expect(
+      booking[0]!.options
+        .map((option) => option.label)
+        .join(' ')
+        .toLowerCase(),
+    ).toContain('salon')
+    expect(booking[3]!.options.map((option) => option.label).join(' ')).toContain('appointment')
+    expect(marketplace[3]!.options.map((option) => option.label).join(' ')).toContain(
+      'Product catalog',
+    )
+    expect(marketplace[3]!.options.map((option) => option.label).join(' ')).toContain(
+      'Seller management',
+    )
+    expect(finance[0]!.options.map((option) => option.id)).toContain('finance-student-expenses')
+    expect(finance[3]!.options.map((option) => option.id)).not.toEqual(
+      booking[3]!.options.map((option) => option.id),
+    )
+    const financeDetails = buildAdaptiveQuestionFixtures({
+      ideaText:
+        'A mobile personal finance app for university students on Android and Flutter to track expenses.',
+      answers: {},
+    })
+    expect(financeDetails.map((question) => question.id).join(' ')).not.toMatch(/LEARN|CAMPUS/i)
+  })
+
+  it('requires a non-empty custom answer and represents no additional requirements explicitly', () => {
+    const [targetUsers, , , capabilities, , constraints] = buildContextualDefaultQuestions({
+      ideaText: 'A personal finance app for students.',
+      answers: {},
+    })
+    const nothingElse = answer('BL06', { selectedIds: ['no-additional-requirements'] })
+
+    expect(canAdvanceQuestion(targetUsers!, answer('BL01', { otherSelected: true }))).toBe(false)
+    expect(
+      canAdvanceQuestion(
+        capabilities!,
+        answer('BL04', { selectedIds: [capabilities!.options[0]!.id], otherSelected: true }),
+      ),
+    ).toBe(false)
+    expect(canAdvanceQuestion(constraints!, answer('BL06', { otherSelected: true }))).toBe(false)
+    expect(isAnswerProvided(constraints!, nothingElse)).toBe(true)
+    expect(canAdvanceQuestion(constraints!, nothingElse)).toBe(true)
+    expect(formatDiscoveryAnswerForReview(constraints!, nothingElse)).toBe(
+      'No additional requirements',
+    )
+  })
+
+  it('recommends schema-valid answers for selectable and text questions', () => {
+    const questions = buildContextualDefaultQuestions({
+      ideaText: 'A personal finance app for university students to track income and expenses.',
+      answers: {},
+    })
+    const basics = Object.fromEntries(
+      questions.map((question) => [question.id, createEmptyAnswer(question.id)]),
+    )
+    const targetUsers = buildDiscoveryRecommendation({
+      ideaText: 'A personal finance app for university students.',
+      question: questions[0]!,
+      answers: basics,
+    })
+    const capabilities = buildDiscoveryRecommendation({
+      ideaText: 'A personal finance app for university students.',
+      question: questions[3]!,
+      answers: basics,
+    })
+    const adaptiveTextQuestion = classifyIdea('A personal finance app').questions.find(
+      (question) => question.type === 'long-text',
+    )!
+    const textRecommendation = buildDiscoveryRecommendation({
+      ideaText: 'A personal finance app for students to track monthly spending.',
+      question: adaptiveTextQuestion,
+      answers: basics,
+    })
+
+    expect(targetUsers.questionId).toBe('BL01')
+    expect(targetUsers.selectedIds).toHaveLength(1)
+    expect(questions[0]!.options.map((option) => option.id)).toContain(targetUsers.selectedIds[0])
+    expect(capabilities.selectedIds.length).toBeGreaterThan(0)
+    expect(capabilities.selectedIds.length).toBeLessThan(questions[3]!.options.length)
+    expect(
+      capabilities.selectedIds.every((id) =>
+        questions[3]!.options.some((option) => option.id === id),
+      ),
+    ).toBe(true)
+    expect(textRecommendation.freeText).toMatch(/preserve|continue|correct/i)
+    expect(textRecommendation.provenance).toBe('recommended')
+    expect(textRecommendation.recommendationConfirmed).toBe(false)
+
+    const financeDetails = classifyIdea(
+      'A personal finance app that supports recurring transactions.',
+    ).questions
+    const importQuestion = financeDetails.find((question) => question.id === 'FIN-IMPORTS')!
+    const exclusionAnswers = {
+      ...basics,
+      BL06: answer('BL06', { otherSelected: true, otherText: 'No bank synchronization.' }),
+    }
+    const importRecommendation = buildDiscoveryRecommendation({
+      ideaText: 'A personal finance app for students.',
+      question: importQuestion,
+      questions: [...questions, ...financeDetails],
+      answers: exclusionAnswers,
+    })
+    expect(importRecommendation.selectedIds).not.toContain('bank-sync')
+
+    const privacyQuestion = classifyIdea(
+      'A personal finance app for individual accounts only.',
+    ).questions.find((question) => question.id === 'DQ04')!
+    const privacyRecommendation = buildDiscoveryRecommendation({
+      ideaText: 'A personal finance app for individual accounts only.',
+      question: privacyQuestion,
+      answers: {},
+    })
+    expect(privacyRecommendation.selectedIds).toEqual(['private-records'])
+
+    const customOnlyConstraints = buildDiscoveryRecommendation({
+      ideaText: 'A personal finance app.',
+      question: questions[5]!,
+      answers: {
+        BL06: answer('BL06', { otherSelected: true, otherText: 'Offline access' }),
+      },
+    })
+    expect(customOnlyConstraints.selectedIds).toEqual([])
+    expect(customOnlyConstraints.otherSelected).toBe(true)
+    expect(customOnlyConstraints.otherText).toBe('Offline access')
+  })
+
+  it('surfaces explicit conflicts between the idea and a later confirmed answer', () => {
+    const ideaText =
+      'A finance app that supports recurring transactions for individual accounts only.'
+    const defaultQuestions = buildContextualDefaultQuestions({ ideaText, answers: {} })
+    const adaptiveQuestions = classifyIdea(ideaText).questions
+    const questions = [...defaultQuestions, ...adaptiveQuestions]
+    const conflicts = detectDiscoveryConflicts({
+      ideaText,
+      questions,
+      answers: {
+        BL06: answer('BL06', { selectedIds: ['finance-no-recurring-transactions'] }),
+        'FIN-PRIVACY': answer('FIN-PRIVACY', { selectedIds: ['shared-workspace'] }),
+      },
+    })
+
+    expect(conflicts.map((conflict) => conflict.id)).toEqual([
+      'recurring-transactions-updated',
+      'individual-records-updated-to-shared',
+    ])
+    expect(
+      detectDiscoveryConflicts({
+        ideaText: 'A finance app with no recurring transactions.',
+        questions,
+        answers: {
+          BL06: answer('BL06', { selectedIds: ['finance-no-recurring-transactions'] }),
+        },
+      }),
+    ).toEqual([])
   })
 
   it('provides distinct contextual fixtures and keeps mentioned topics unresolved', () => {
@@ -240,7 +437,8 @@ describe('Discovery question definitions and draft context', () => {
       adaptiveQuestions.map((question) => question.id),
     )
     expect(migrated.answers.BL02?.otherText).toBe('Using a spreadsheet')
-    expect(migrated.answers.BL04?.customItems).toEqual(['Record income and recurring expenses'])
+    expect(migrated.answers.BL04?.otherSelected).toBe(true)
+    expect(migrated.answers.BL04?.otherText).toBe('Record income and recurring expenses')
     expect(migrated.answers.DQ01?.selectedIds).toEqual(['private-records'])
     expect(migrated.currentSection).toBe('basics')
   })
@@ -271,27 +469,52 @@ describe('Discovery question definitions and draft context', () => {
     })
 
     const migrated = normalizeDiscoveryDraft(legacyDraft)
-    expect(migrated.answers.BL01?.freeText).toBe('Families, Freelancers')
+    expect(migrated.answers.BL01?.otherSelected).toBe(true)
+    expect(migrated.answers.BL01?.otherText).toBe('Families, Freelancers')
     expect(migrated.answers.BL03?.otherText).toBe('Personal expense tracking')
-    expect(migrated.answers.BL04?.customItems).toEqual([
-      'Categorize transactions',
-      'Export transaction records',
-    ])
+    expect(migrated.answers.BL04?.otherSelected).toBe(true)
+    expect(migrated.answers.BL04?.otherText).toBe(
+      'Categorize transactions\nExport transaction records',
+    )
     expect(migrated.answers.BL05?.selectedIds).toEqual(['ease-of-use', 'privacy'])
-    expect(migrated.answers.BL06?.freeText).toContain('Each user manages their own private records')
-    expect(migrated.answers.BL06?.freeText).toContain('Monthly statement export')
+    expect(migrated.answers.BL06?.otherText).toContain(
+      'Each user manages their own private records',
+    )
+    expect(migrated.answers.BL06?.otherText).toContain('Monthly statement export')
     expect(migrated.answers.DQ01?.selectedIds).toEqual(['personal-expense-tracking'])
     expect(migrated.answers.DQ06?.freeText).toBe('Monthly statement export')
   })
 
-  it('requires an editable-list answer and confirms Project basics with adaptive details', () => {
-    const capabilities = DEFAULT_DISCOVERY_QUESTIONS.find((question) => question.id === 'BL04')!
-    expect(isAnswerProvided(capabilities, answer('BL04'))).toBe(false)
+  it('requires a capability answer and confirms Project basics with adaptive details', () => {
+    const capabilityQuestion = buildContextualDefaultQuestions({
+      ideaText: 'An e-commerce marketplace',
+      answers: {},
+    })[3]!
+    expect(isAnswerProvided(capabilityQuestion, answer('BL04'))).toBe(false)
     expect(
-      isAnswerProvided(capabilities, answer('BL04', { customItems: ['Export reports'] })),
+      isAnswerProvided(
+        capabilityQuestion,
+        answer('BL04', { otherSelected: true, otherText: 'Export reports' }),
+      ),
     ).toBe(true)
+    const incompleteOther = reconcileDiscoveryAnswers({
+      previousQuestions: [capabilityQuestion],
+      previousAnswers: {
+        BL04: answer('BL04', {
+          selectedIds: [capabilityQuestion.options[0]!.id],
+          otherSelected: true,
+        }),
+      },
+      nextQuestions: [capabilityQuestion],
+    }).answers.BL04!
+    expect(incompleteOther.otherSelected).toBe(true)
+    expect(canAdvanceQuestion(capabilityQuestion, incompleteOther)).toBe(false)
 
     const adaptiveQuestions = classifyIdea('An e-commerce marketplace').questions
+    const defaultQuestions = buildContextualDefaultQuestions({
+      ideaText: 'An e-commerce marketplace',
+      answers: {},
+    })
     const draft = DiscoveryDraftSchema.parse({
       ideaText: 'An e-commerce marketplace',
       categoryKey: 'ecommerce',
@@ -302,14 +525,20 @@ describe('Discovery question definitions and draft context', () => {
       viewMode: 'review',
       questions: adaptiveQuestions,
       answers: {
-        BL01: answer('BL01', { freeText: 'Independent makers need a sales channel.' }),
+        BL01: answer('BL01', {
+          otherSelected: true,
+          otherText: 'Independent makers need a sales channel.',
+        }),
         ...Object.fromEntries(
-          DEFAULT_DISCOVERY_QUESTIONS.slice(1).map((question) => [
+          defaultQuestions.slice(1).map((question) => [
             question.id,
             answer(question.id, {
-              selectedIds: question.type === 'single-choice' ? [question.options[0]!.id] : [],
-              customItems: question.type === 'editable-list' ? ['Product catalog'] : [],
-              freeText: question.type === 'long-text' ? 'No extra constraints.' : '',
+              selectedIds:
+                question.id === 'BL06'
+                  ? ['no-additional-requirements']
+                  : question.options[0]
+                    ? [question.options[0].id]
+                    : [],
             }),
           ]),
         ),
@@ -327,6 +556,7 @@ describe('Discovery question definitions and draft context', () => {
       projectId: 'proj_discovery_domain',
       projectName: 'Cartflow',
       draft,
+      defaultQuestions,
     })
     expect(confirmed.items).toHaveLength(
       DEFAULT_DISCOVERY_QUESTIONS.length + adaptiveQuestions.length,

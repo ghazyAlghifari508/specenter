@@ -1,8 +1,10 @@
 import {
   buildAdaptiveFollowUpQuestionFixtures,
   buildAdaptiveQuestionFixtures,
+  buildDiscoveryRecommendation,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
+import type { DiscoveryAnswer } from '@/schemas/discovery'
 import {
   DiscoveryAnalysisError,
   type AnalyzeIdeaRequest,
@@ -11,6 +13,7 @@ import {
   type GenerateAdaptiveFollowUpQuestionsRequest,
   type GenerateAdaptiveQuestionsRequest,
   type PrepareFollowUpRequest,
+  type RecommendDiscoveryAnswerRequest,
 } from '@/services/discovery'
 
 const DEFAULT_ANALYSIS_DELAY_MS = 180
@@ -49,12 +52,14 @@ export function createMockDiscoveryService(options?: {
   followUpDelayMs?: number
   adaptiveDelayMs?: number
   followUpQuestionDelayMs?: number
+  recommendationDelayMs?: number
 }): DiscoveryService {
   const defaultDelayMs = options?.defaultDelayMs ?? DEFAULT_ANALYSIS_DELAY_MS
   const defaultOutcome = options?.defaultOutcome ?? 'success'
   const followUpDelayMs = options?.followUpDelayMs ?? 0
   const adaptiveDelayMs = options?.adaptiveDelayMs ?? 0
   const followUpQuestionDelayMs = options?.followUpQuestionDelayMs ?? 0
+  const recommendationDelayMs = options?.recommendationDelayMs ?? defaultDelayMs
 
   return {
     async analyzeIdea(request: AnalyzeIdeaRequest): Promise<AnalyzeIdeaResult> {
@@ -125,6 +130,20 @@ export function createMockDiscoveryService(options?: {
       return buildAdaptiveFollowUpQuestionFixtures({
         questions: request.questions,
         answers: request.answers,
+      })
+    },
+
+    async recommendAnswer(request: RecommendDiscoveryAnswerRequest): Promise<DiscoveryAnswer> {
+      await waitWithSignal(request.delayMs ?? recommendationDelayMs, request.signal)
+      if (request.signal?.aborted) {
+        throw new DiscoveryAnalysisError('cancelled', 'Recommendation cancelled.')
+      }
+
+      return buildDiscoveryRecommendation({
+        ideaText: request.ideaText,
+        question: request.question,
+        answers: request.answers,
+        questions: request.questions,
       })
     },
   }

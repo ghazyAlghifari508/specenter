@@ -1,4 +1,5 @@
 import { Plus, X } from 'lucide-react'
+import type { ChangeEvent } from 'react'
 
 export interface OtherOptionFieldProps {
   expanded: boolean
@@ -8,6 +9,8 @@ export interface OtherOptionFieldProps {
   variant?: 'row' | 'chip'
   label?: string
   placeholder?: string
+  multiline?: boolean
+  autoFocus?: boolean
 }
 
 /** Standalone custom response field revealed by selecting Other. */
@@ -16,21 +19,25 @@ export function OtherOptionField({
   value,
   onChangeValue,
   placeholder = 'Write your own answer...',
+  multiline = false,
+  autoFocus = false,
 }: OtherOptionFieldProps) {
   if (!expanded) {
     return null
   }
 
-  return (
-    <input
-      aria-label="Custom answer"
-      type="text"
-      value={value}
-      onChange={(event) => onChangeValue(event.target.value)}
-      placeholder={placeholder}
-      className="w-full rounded-[10px] border border-border bg-surface px-3.5 py-2.5 text-[14px] text-foreground placeholder:text-foreground-muted transition-colors focus:border-accent focus:outline-none dark:bg-[#1C1C1C]"
-    />
-  )
+  const sharedProps = {
+    autoFocus,
+    'aria-label': 'Custom answer',
+    value,
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      onChangeValue(event.target.value),
+    placeholder,
+    className:
+      'w-full rounded-[10px] border border-border bg-surface px-3.5 py-2.5 text-[14px] leading-[1.6] text-foreground placeholder:text-foreground-muted transition-colors focus:border-accent focus:outline-none dark:bg-[#1C1C1C]',
+  }
+
+  return multiline ? <textarea {...sharedProps} rows={3} /> : <input {...sharedProps} type="text" />
 }
 
 export interface AddFeatureFieldProps {

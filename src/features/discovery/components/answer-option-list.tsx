@@ -105,9 +105,12 @@ function EditableAnswerList({ question, answer, onChange }: AnswerOptionListProp
  */
 export function AnswerOptionList({ question, answer, onChange }: AnswerOptionListProps) {
   const isSingle = question.type === 'single-choice'
-  const isChips = question.type === 'multiple-choice' && question.presentation === 'chips'
+  const isChips =
+    (question.type === 'single-choice' || question.type === 'multiple-choice') &&
+    question.presentation === 'chips'
 
   const toggleOption = (optionId: string) => {
+    const exclusiveIds = new Set(question.exclusiveOptionIds ?? [])
     if (isSingle) {
       onChange({
         ...answer,
@@ -119,11 +122,18 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
     }
 
     const exists = answer.selectedIds.includes(optionId)
+    const isExclusive = exclusiveIds.has(optionId)
     onChange({
       ...answer,
-      selectedIds: exists
-        ? answer.selectedIds.filter((id) => id !== optionId)
-        : [...answer.selectedIds, optionId],
+      selectedIds: isExclusive
+        ? exists
+          ? []
+          : [optionId]
+        : exists
+          ? answer.selectedIds.filter((id) => id !== optionId)
+          : [...answer.selectedIds.filter((id) => !exclusiveIds.has(id)), optionId],
+      otherSelected: isExclusive && !exists ? false : answer.otherSelected,
+      customItems: isExclusive && !exists ? [] : answer.customItems,
       uncertain: false,
     })
   }
@@ -139,8 +149,12 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
       })
       return
     }
+    const exclusiveIds = new Set(question.exclusiveOptionIds ?? [])
     onChange({
       ...answer,
+      selectedIds: answer.otherSelected
+        ? answer.selectedIds
+        : answer.selectedIds.filter((id) => !exclusiveIds.has(id)),
       otherSelected: !answer.otherSelected,
       uncertain: false,
     })
@@ -197,17 +211,22 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
   if (isChips) {
     return (
       <div className="space-y-3">
-        <div role="group" aria-label={question.prompt} className="flex flex-wrap gap-2.5">
+        <div
+          role={isSingle ? 'radiogroup' : 'group'}
+          aria-label={question.prompt}
+          className="flex flex-wrap gap-2"
+        >
           {question.options.map((option) => {
             const selected = answer.selectedIds.includes(option.id)
             return (
               <button
                 key={option.id}
                 type="button"
-                aria-pressed={selected}
+                role={isSingle ? 'radio' : 'checkbox'}
+                aria-checked={selected}
                 onClick={() => toggleOption(option.id)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  'inline-flex max-w-full items-center gap-1.5 rounded-full border px-3.5 py-2.5 text-left text-[13px] font-medium leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                   selected
                     ? 'border-foreground-muted/60 bg-surface-subtle text-foreground'
                     : 'border-border bg-surface text-foreground-secondary hover:border-foreground-muted/50 hover:text-foreground dark:bg-[#1C1C1C]',
@@ -224,10 +243,12 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
           {question.allowOther ? (
             <button
               type="button"
+              role={isSingle ? 'radio' : 'checkbox'}
+              aria-checked={answer.otherSelected}
               aria-expanded={answer.otherSelected}
               onClick={toggleOther}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 answer.otherSelected
                   ? 'border-foreground-muted/60 bg-surface-subtle text-foreground'
                   : 'border-border bg-surface text-foreground-secondary hover:border-foreground-muted/50 hover:text-foreground dark:bg-[#1C1C1C]',
@@ -246,6 +267,9 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
             variant="chip"
             expanded
             value={answer.otherText}
+            placeholder={question.placeholder}
+            multiline={['BL01', 'BL04', 'BL06'].includes(question.id)}
+            autoFocus={['BL01', 'BL04', 'BL06'].includes(question.id)}
             onToggleExpand={toggleOther}
             onChangeValue={(nextText) =>
               onChange({
@@ -283,7 +307,9 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
                 selected ? 'bg-surface-subtle' : 'hover:bg-surface-subtle/60',
               )}
             >
-              <span className="text-[14px] font-medium text-foreground">{option.label}</span>
+              <span className="min-w-0 text-[14px] font-medium text-foreground">
+                {option.label}
+              </span>
               <span
                 aria-hidden="true"
                 className={cn(

@@ -108,6 +108,56 @@ function migrateLegacyAdaptiveAnswers(draft: DiscoveryDraft, answers: DiscoveryD
   }
 }
 
+function migrateLegacyBubbleAnswers(answers: DiscoveryDraft['answers']) {
+  const targetUsers = answers.BL01
+  if (targetUsers?.freeText.trim() && !targetUsers.otherSelected) {
+    answers.BL01 = {
+      ...targetUsers,
+      selectedIds: [],
+      otherSelected: true,
+      otherText: targetUsers.freeText.trim(),
+      freeText: '',
+    }
+  }
+
+  const capabilities = answers.BL04
+  if (capabilities) {
+    const legacyItems = [...capabilities.customItems, ...capabilities.freeText.split(/\r?\n/)]
+      .map((item) => item.trim())
+      .filter(Boolean)
+    if (legacyItems.length > 0) {
+      const existingText = capabilities.otherText.trim()
+      answers.BL04 = {
+        ...capabilities,
+        otherSelected: true,
+        otherText: [...new Set([existingText, ...legacyItems].filter(Boolean))].join('\n'),
+        customItems: [],
+        freeText: '',
+      }
+    }
+  }
+
+  const constraints = answers.BL06
+  if (constraints?.optionalDeclined) {
+    answers.BL06 = {
+      ...constraints,
+      selectedIds: ['no-additional-requirements'],
+      otherSelected: false,
+      otherText: '',
+      optionalDeclined: false,
+      freeText: '',
+    }
+  } else if (constraints?.freeText.trim() && !constraints.otherSelected) {
+    answers.BL06 = {
+      ...constraints,
+      selectedIds: [],
+      otherSelected: true,
+      otherText: constraints.freeText.trim(),
+      freeText: '',
+    }
+  }
+}
+
 /**
  * Normalize persisted R33 drafts without dropping answers captured under the
  * earlier baseline question definitions or adaptive question set.
@@ -152,6 +202,7 @@ export function normalizeDiscoveryDraft(draft: DiscoveryDraft): DiscoveryDraft {
   }
 
   migrateLegacyAdaptiveAnswers(draft, answers)
+  migrateLegacyBubbleAnswers(answers)
 
   return {
     ...draft,

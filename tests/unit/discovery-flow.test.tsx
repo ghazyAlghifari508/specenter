@@ -15,8 +15,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiscoveryPage } from '@/features/discovery/discovery-page'
 import {
   buildAdaptiveFollowUpQuestionFixtures,
+  buildContextualDefaultQuestions,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
+import { createEmptyAnswer, type DiscoveryAnswer } from '@/schemas/discovery'
 import { ThemeProvider } from '@/lib/theme'
 import type { DiscoveryService } from '@/services/discovery'
 import { createMockDiscoveryService } from '@/services/mock/discovery'
@@ -99,7 +101,7 @@ async function finishDetailsWithUncertainty(container: HTMLElement) {
 async function setInputValue(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
   await act(async () => {
     const prototype =
-      input instanceof HTMLTextAreaElement
+      input.tagName.toLowerCase() === 'textarea'
         ? HTMLTextAreaElement.prototype
         : HTMLInputElement.prototype
     const descriptor = Object.getOwnPropertyDescriptor(prototype, 'value')
@@ -155,6 +157,60 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
         viewMode: 'questions',
         questions: analysis.questions,
         answers: {},
+        updatedAt: new Date().toISOString(),
+      },
+    })
+  }
+
+  async function seedReviewProject(projectService: ProjectService, ideaText: string) {
+    const analysis = classifyIdea(ideaText)
+    const defaultQuestions = buildContextualDefaultQuestions({ ideaText, answers: {} })
+    const answers: Record<string, DiscoveryAnswer> = Object.fromEntries(
+      [...defaultQuestions, ...analysis.questions].map((question) => [
+        question.id,
+        createEmptyAnswer(question.id),
+      ]),
+    )
+    answers.BL01 = {
+      ...createEmptyAnswer('BL01'),
+      selectedIds: [defaultQuestions[0]!.options[0]!.id],
+    }
+    answers.BL02 = { ...createEmptyAnswer('BL02'), selectedIds: ['manual-process'] }
+    answers.BL03 = { ...createEmptyAnswer('BL03'), selectedIds: ['save-time'] }
+    answers.BL04 = {
+      ...createEmptyAnswer('BL04'),
+      selectedIds: [defaultQuestions[3]!.options[0]!.id],
+      otherSelected: true,
+      otherText: 'Export custom reports',
+    }
+    answers.BL05 = { ...createEmptyAnswer('BL05'), selectedIds: ['ease-of-use'] }
+    answers.BL06 = {
+      ...createEmptyAnswer('BL06'),
+      selectedIds: ideaText.includes('supports recurring transactions')
+        ? ['finance-no-recurring-transactions']
+        : ['no-additional-requirements'],
+    }
+    for (const question of analysis.questions) {
+      answers[question.id] =
+        question.id === 'FIN-RECURRING-TRANSACTIONS'
+          ? { ...createEmptyAnswer(question.id), selectedIds: ['no'] }
+          : { ...createEmptyAnswer(question.id), uncertain: true }
+    }
+
+    return projectService.createDraftProject({
+      ownerId: TEST_USER.id,
+      name: analysis.inferredName,
+      description: ideaText,
+      discoveryDraft: {
+        ideaText,
+        categoryKey: analysis.categoryKey,
+        inferredName: analysis.inferredName,
+        analysisSummary: analysis.analysisSummary,
+        currentQuestionIndex: 0,
+        currentSection: 'details',
+        viewMode: 'review',
+        questions: analysis.questions,
+        answers,
         updatedAt: new Date().toISOString(),
       },
     })
@@ -290,10 +346,9 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     const { container } = await mountDiscovery({ projectId: created.id, projectService })
 
     expect(container.textContent).toContain('Question 1 of 6')
+    await clickButtonContaining(container, 'Other')
     await setInputValue(
-      container.querySelector<HTMLTextAreaElement>(
-        'textarea[aria-label="Who are you building this for, and what problem do they face?"]',
-      )!,
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
       'Families need a shared view of household spending.',
     )
     await clickButtonContaining(container, 'Next')
@@ -306,7 +361,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     )
     await clickButtonContaining(container, 'Back')
     const firstQuestionInput = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Who are you building this for, and what problem do they face?"]',
+      'textarea[aria-label="Custom answer"]',
     )!
     expect(firstQuestionInput.value).toBe('Families need a shared view of household spending.')
     await clickButtonContaining(container, 'Next')
@@ -321,22 +376,13 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await clickButtonContaining(container, 'Next')
 
     expect(container.textContent).toContain('Question 4 of 6')
-    await clickButtonContaining(container, 'Add another feature')
+    await clickButtonContaining(container, 'Income and expense tracking')
+    await clickButtonContaining(container, 'Monthly budgets')
+    await clickButtonContaining(container, 'Other')
     await setInputValue(
-      container.querySelector<HTMLInputElement>('input[aria-label="Capability 1"]')!,
-      'Shared household ledger',
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
+      'Shared household ledger\nMonthly spending reports',
     )
-    await clickButtonContaining(container, 'Add another feature')
-    await setInputValue(
-      container.querySelector<HTMLInputElement>('input[aria-label="Capability 2"]')!,
-      'Monthly spending reports',
-    )
-    await clickElement(
-      container.querySelector('button[aria-label="Remove capability 1"]') as HTMLElement,
-    )
-    expect(
-      (container.querySelector('input[aria-label="Capability 1"]') as HTMLInputElement).value,
-    ).toBe('Monthly spending reports')
     await clickButtonContaining(container, 'Next')
 
     expect(container.textContent).toContain('Question 5 of 6')
@@ -349,8 +395,9 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await clickButtonContaining(container, 'Next')
 
     expect(container.textContent).toContain('Question 6 of 6')
+    await clickButtonContaining(container, 'Other')
     const notesBox = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="Are there any additional requirements or constraints?"]',
+      'textarea[aria-label="Custom answer"]',
     )!
     await setInputValue(notesBox, 'Support multiple currencies.')
     await clickButtonContaining(container, 'Continue')
@@ -369,6 +416,264 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(container.textContent).toContain('Not decided yet')
   })
 
+  it('applies a recommendation without advancing and confirms it through Next', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedFintrackProject(projectService)
+    const discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 })
+    const recommendAnswer = vi.spyOn(discoveryService, 'recommendAnswer')
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Recommend for me')
+    await flushUi()
+
+    expect(recommendAnswer).toHaveBeenCalledOnce()
+    expect(container.textContent).toContain('Question 1 of 6')
+    const recommended = container.querySelector<HTMLButtonElement>(
+      'button[role="radio"][aria-checked="true"]',
+    )
+    expect(recommended).not.toBeNull()
+    const recommendedLabel = recommended!.textContent
+
+    await clickButtonContaining(container, 'Next')
+    await flushUi()
+    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
+    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
+    expect(saved?.discoveryDraft?.answers.BL01?.recommendationConfirmed).toBe(true)
+    expect(container.textContent).toContain('Question 2 of 6')
+
+    await clickButtonContaining(container, 'Back')
+    expect(container.querySelector('button[role="radio"][aria-checked="true"]')?.textContent).toBe(
+      recommendedLabel,
+    )
+  })
+
+  it('keeps the current answer when recommendation preparation fails', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedFintrackProject(projectService)
+    const discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 })
+    vi.spyOn(discoveryService, 'recommendAnswer').mockRejectedValue(new Error('offline'))
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickElement(container.querySelector('button[role="radio"]'))
+    const selectedLabel = container.querySelector<HTMLButtonElement>(
+      'button[role="radio"][aria-checked="true"]',
+    )?.textContent
+    await clickButtonContaining(container, 'Recommend for me')
+    await flushUi()
+
+    expect(container.textContent).toContain(
+      'Could not prepare a recommendation. Your answer is unchanged.',
+    )
+    expect(container.textContent).toContain('Question 1 of 6')
+    expect(
+      container.querySelector<HTMLButtonElement>('button[role="radio"][aria-checked="true"]')
+        ?.textContent,
+    ).toBe(selectedLabel)
+  })
+
+  it('offers contextual recommendations for adaptive questions too', async () => {
+    const projectService = createMockProjectService()
+    const ideaText = 'A personal finance app for individual accounts only.'
+    const analysis = classifyIdea(ideaText)
+    const privacyQuestionIndex = analysis.questions.findIndex((question) => question.id === 'DQ04')
+    const created = await projectService.createDraftProject({
+      ownerId: TEST_USER.id,
+      name: analysis.inferredName,
+      description: ideaText,
+      discoveryDraft: {
+        ideaText,
+        categoryKey: analysis.categoryKey,
+        inferredName: analysis.inferredName,
+        analysisSummary: analysis.analysisSummary,
+        currentSection: 'details',
+        currentQuestionIndex: privacyQuestionIndex,
+        viewMode: 'questions',
+        questions: analysis.questions,
+        answers: {},
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    const discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 })
+    const recommendAnswer = vi.spyOn(discoveryService, 'recommendAnswer')
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    expect(container.textContent).toContain('How should users manage their financial records?')
+    await clickButtonContaining(container, 'Recommend for me')
+    await flushUi()
+
+    expect(recommendAnswer).toHaveBeenCalledOnce()
+    expect(
+      container.querySelector<HTMLButtonElement>('button[role="radio"][aria-checked="true"]')
+        ?.textContent,
+    ).toContain('Each user manages their own private records')
+  })
+
+  it('supports independent capability bubbles, validates Other, and enforces the exclusive no-requirements option', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedFintrackProject(projectService)
+    const { container } = await mountDiscovery({ projectId: created.id, projectService })
+
+    await clickElement(container.querySelector('button[role="radio"]'))
+    await clickButtonContaining(container, 'Next')
+    await clickButtonContaining(container, 'Using an existing application')
+    await clickButtonContaining(container, 'Next')
+    await clickButtonContaining(container, 'Save users time')
+    await clickButtonContaining(container, 'Next')
+
+    await clickButtonContaining(container, 'Income and expense tracking')
+    await clickButtonContaining(container, 'Monthly budgets')
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"][aria-checked="true"]'))
+        .map((button) => button.textContent)
+        .join(' '),
+    ).toContain('Income and expense tracking')
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"][aria-checked="true"]'))
+        .map((button) => button.textContent)
+        .join(' '),
+    ).toContain('Monthly budgets')
+
+    await clickElement(
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="checkbox"]')).find(
+        (button) => button.textContent?.trim() === 'Other',
+      ) ?? null,
+    )
+    const nextButton = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.trim().includes('Next'),
+    )!
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"]'))
+        .find((button) => button.textContent?.trim() === 'Other')
+        ?.getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')?.value,
+    ).toBe('')
+    expect(nextButton.disabled).toBe(true)
+    await setInputValue(
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
+      'Export monthly reports',
+    )
+    expect(nextButton.disabled).toBe(false)
+    await clickButtonContaining(container, 'Next')
+    await clickButtonContaining(container, 'Ease of use')
+    await clickButtonContaining(container, 'Next')
+
+    await clickButtonContaining(container, 'No additional requirements')
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"]'))
+        .find((button) => button.textContent?.includes('No additional requirements'))
+        ?.getAttribute('aria-checked'),
+    ).toBe('true')
+    await clickButtonContaining(container, 'No bank synchronization')
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"]'))
+        .find((button) => button.textContent?.includes('No additional requirements'))
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    await clickButtonContaining(container, 'Other')
+    await setInputValue(
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
+      'Offline access',
+    )
+    await clickButtonContaining(container, 'No additional requirements')
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"]'))
+        .find((button) => button.textContent?.trim() === 'Other')
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    expect(
+      Array.from(container.querySelectorAll('button[role="checkbox"]'))
+        .find((button) => button.textContent?.includes('No bank synchronization'))
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    await clickButtonContaining(container, 'Continue')
+    expect(container.textContent).toContain('Project details')
+  })
+
+  it('keeps Review edits cancellable, saves bubble answers, and uses plain contextual icons', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedReviewProject(
+      projectService,
+      'A personal finance app for university students to track expenses and budgets.',
+    )
+    const { container } = await mountDiscovery({ projectId: created.id, projectService })
+    const getCapabilityCard = () =>
+      Array.from(container.querySelectorAll('article')).find((article) =>
+        article.textContent?.includes('Which capabilities are essential for your first release?'),
+      )!
+
+    expect(container.textContent).toContain('Review your project details')
+    const icon = getCapabilityCard().querySelector('svg[aria-hidden="true"]')
+    expect(icon?.getAttribute('class')).toContain('size-5')
+    expect(icon?.parentElement?.getAttribute('class')).not.toMatch(/\bbg-|\bborder|\brounded-/)
+
+    const editButtonSelector =
+      'button[aria-label="Edit Which capabilities are essential for your first release?"]'
+    await clickElement(container.querySelector(editButtonSelector))
+    await clickButtonContaining(container, 'Spending reports')
+    await clickButtonContaining(container, 'Cancel')
+    expect(getCapabilityCard().textContent).not.toContain('Spending reports')
+    expect(getCapabilityCard().textContent).toContain('Export custom reports')
+
+    await clickElement(container.querySelector(editButtonSelector))
+    await clickButtonContaining(container, 'Spending reports')
+    await clickElement(
+      Array.from(getCapabilityCard().querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Save',
+      ) ?? null,
+    )
+    await flushUi()
+    expect(container.textContent).toContain(
+      'Which capabilities are essential for your first release?',
+    )
+    expect(getCapabilityCard().textContent).toContain('Income and expense tracking')
+    expect(getCapabilityCard().textContent).toContain('Spending reports')
+    expect(getCapabilityCard().textContent).toContain('Export custom reports')
+  })
+
+  it('requires users to resolve a material scope conflict before completing Discovery', async () => {
+    const projectService = createMockProjectService()
+    const ideaText =
+      'A finance app that supports recurring transactions for individual accounts only.'
+    const created = await seedReviewProject(projectService, ideaText)
+    const { container, router } = await mountDiscovery({ projectId: created.id, projectService })
+
+    expect(container.textContent).toContain('Your original idea included recurring transactions.')
+    expect(container.textContent).toContain('Your current answer excludes recurring transactions.')
+    await clickButtonContaining(container, 'Choose tech stack')
+    expect(container.textContent).toContain('Confirm the updated requirement or revise the answer')
+    expect(router.state.location.pathname).toBe(`/projects/${created.id}/discovery`)
+
+    await clickButtonContaining(container, 'Continue with updated requirement')
+    await flushUi()
+    expect(container.textContent).not.toContain(
+      'Your original idea included recurring transactions.',
+    )
+    await clickButtonContaining(container, 'Choose tech stack')
+    await flushUi()
+
+    const completed = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(completed?.confirmedDiscovery?.resolvedConflictIds).toContain(
+      'recurring-transactions-updated',
+    )
+  })
+
   it('completes Project basics before generating contextual Project details and reviews both sections', async () => {
     const projectService = createMockProjectService()
     const created = await seedFintrackProject(projectService)
@@ -385,10 +690,9 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(container.textContent).toContain(
       'Who are you building this for, and what problem do they face?',
     )
+    await clickButtonContaining(container, 'Other')
     await setInputValue(
-      container.querySelector<HTMLTextAreaElement>(
-        'textarea[aria-label="Who are you building this for, and what problem do they face?"]',
-      )!,
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
       'Freelancers need a simpler view of their monthly budget.',
     )
     await clickButtonContaining(container, 'Next')
@@ -397,17 +701,12 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await clickButtonContaining(container, 'Save users time')
     await clickButtonContaining(container, 'Next')
 
-    const firstCapability = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Capability 1"]',
+    await clickButtonContaining(container, 'Other')
+    const capabilityField = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Custom answer"]',
     )
-    expect(firstCapability).not.toBeNull()
-    await setInputValue(firstCapability!, 'Export monthly reports')
-    await clickButtonContaining(container, 'Add another feature')
-    const secondCapability = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Capability 2"]',
-    )
-    expect(secondCapability).not.toBeNull()
-    await setInputValue(secondCapability!, 'Import bank transactions')
+    expect(capabilityField).not.toBeNull()
+    await setInputValue(capabilityField!, 'Export monthly reports\nImport bank transactions')
     expect(generateAdaptiveQuestions).not.toHaveBeenCalled()
     await clickButtonContaining(container, 'Next')
 
@@ -423,13 +722,12 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await flushUi()
 
     expect(generateAdaptiveQuestions).toHaveBeenCalledOnce()
-    expect(generateAdaptiveQuestions.mock.calls[0]?.[0].baselineAnswers.BL01?.freeText).toContain(
+    expect(generateAdaptiveQuestions.mock.calls[0]?.[0].baselineAnswers.BL01?.otherText).toContain(
       'Freelancers',
     )
-    expect(generateAdaptiveQuestions.mock.calls[0]?.[0].baselineAnswers.BL04?.customItems).toEqual([
-      'Export monthly reports',
-      'Import bank transactions',
-    ])
+    expect(generateAdaptiveQuestions.mock.calls[0]?.[0].baselineAnswers.BL04?.otherText).toBe(
+      'Export monthly reports\nImport bank transactions',
+    )
     expect(container.textContent).toContain('Project details')
     expect(container.textContent).toContain('Question 1 of')
     expect(container.textContent).toContain('How should users manage their financial records?')
@@ -481,10 +779,9 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
       discoveryService: slowFollowUpDiscovery,
     })
 
+    await clickButtonContaining(container, 'Other')
     await setInputValue(
-      container.querySelector<HTMLTextAreaElement>(
-        'textarea[aria-label="Who are you building this for, and what problem do they face?"]',
-      )!,
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
       'Households want to monitor expenses.',
     )
     await clickButtonContaining(container, 'Next')
@@ -492,11 +789,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await clickButtonContaining(container, 'Next')
     await clickButtonContaining(container, 'Save users time')
     await clickButtonContaining(container, 'Next')
-    await clickButtonContaining(container, 'Add another feature')
-    await setInputValue(
-      container.querySelector<HTMLInputElement>('input[aria-label="Capability 1"]')!,
-      'Track expenses',
-    )
+    await clickButtonContaining(container, 'Income and expense tracking')
     await clickButtonContaining(container, 'Next')
     await clickButtonContaining(container, 'Ease of use')
     await clickButtonContaining(container, 'Next')
@@ -649,10 +942,9 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
       projectService: controlledService,
     })
 
+    await clickButtonContaining(container, 'Other')
     await setInputValue(
-      container.querySelector<HTMLTextAreaElement>(
-        'textarea[aria-label="Who are you building this for, and what problem do they face?"]',
-      )!,
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Custom answer"]')!,
       'Families need to track expenses.',
     )
     await clickButtonContaining(container, 'Next')

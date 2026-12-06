@@ -45,6 +45,7 @@ export const DiscoveryQuestionSchema = z.object({
   allowAddFeature: z.boolean().default(false),
   allowNotSureYet: z.boolean().default(false),
   allowNothingElse: z.boolean().default(false),
+  exclusiveOptionIds: z.array(z.string()).optional(),
   placeholder: z.string().optional(),
   options: z.array(DiscoveryOptionSchema),
 })
@@ -58,10 +59,10 @@ export const DEFAULT_DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     sectionTitle: 'Project basics',
     prompt: 'Who are you building this for, and what problem do they face?',
     helperText: '',
-    type: 'long-text',
-    presentation: 'rows',
+    type: 'single-choice',
+    presentation: 'chips',
     required: true,
-    allowOther: false,
+    allowOther: true,
     allowAddFeature: false,
     allowNotSureYet: false,
     allowNothingElse: false,
@@ -114,14 +115,14 @@ export const DEFAULT_DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     sectionTitle: 'Project basics',
     prompt: 'Which capabilities are essential for your first release?',
     helperText: '',
-    type: 'editable-list',
-    presentation: 'rows',
+    type: 'multiple-choice',
+    presentation: 'chips',
     required: true,
-    allowOther: false,
+    allowOther: true,
     allowAddFeature: false,
     allowNotSureYet: false,
     allowNothingElse: false,
-    placeholder: 'Describe an essential capability...',
+    placeholder: 'Describe other capabilities...',
     options: [],
   },
   {
@@ -151,15 +152,16 @@ export const DEFAULT_DISCOVERY_QUESTIONS: DiscoveryQuestion[] = [
     sectionTitle: 'Project basics',
     prompt: 'Are there any additional requirements or constraints?',
     helperText: 'Optional',
-    type: 'long-text',
-    presentation: 'rows',
+    type: 'multiple-choice',
+    presentation: 'chips',
     required: false,
-    allowOther: false,
+    allowOther: true,
     allowAddFeature: false,
     allowNotSureYet: false,
     allowNothingElse: true,
-    placeholder: 'Budget, deadlines, integrations, or other constraints...',
-    options: [],
+    placeholder: 'Describe your additional requirements or constraints...',
+    options: [{ id: 'no-additional-requirements', label: 'No additional requirements' }],
+    exclusiveOptionIds: ['no-additional-requirements'],
   },
 ]
 
@@ -172,6 +174,8 @@ export const DiscoveryAnswerSchema = z.object({
   freeText: z.string().default(''),
   uncertain: z.boolean().default(false),
   optionalDeclined: z.boolean().default(false),
+  provenance: z.enum(['manual', 'recommended']).optional(),
+  recommendationConfirmed: z.boolean().optional(),
 })
 export type DiscoveryAnswer = z.infer<typeof DiscoveryAnswerSchema>
 
@@ -201,6 +205,7 @@ export const DiscoveryDraftSchema = z.object({
   viewMode: DiscoveryViewModeSchema,
   questions: z.array(DiscoveryQuestionSchema),
   answers: z.record(z.string(), DiscoveryAnswerSchema),
+  resolvedConflictIds: z.array(z.string()).optional(),
   updatedAt: z.string(),
 })
 export type DiscoveryDraft = z.infer<typeof DiscoveryDraftSchema>
@@ -222,6 +227,7 @@ export const ConfirmedDiscoveryContextSchema = z.object({
   categoryKey: DiscoveryCategoryKeySchema,
   analysisSummary: z.string(),
   items: z.array(ConfirmedDiscoveryItemSchema),
+  resolvedConflictIds: z.array(z.string()).optional(),
   confirmedAt: z.string(),
 })
 export type ConfirmedDiscoveryContext = z.infer<typeof ConfirmedDiscoveryContextSchema>
@@ -276,10 +282,10 @@ export function canAdvanceQuestion(
   question: DiscoveryQuestion,
   answer: DiscoveryAnswer | undefined,
 ): boolean {
+  if (answer?.otherSelected && answer.otherText.trim().length === 0) {
+    return false
+  }
   if (!question.required) {
-    if (answer?.otherSelected && answer.otherText.trim().length === 0) {
-      return false
-    }
     return true
   }
   return isAnswerProvided(question, answer)
@@ -311,7 +317,16 @@ export function resolveAnswerLabels(
   }
 
   if (answer.otherSelected && answer.otherText.trim().length > 0) {
-    resolved.push(answer.otherText.trim())
+    if (question.id === 'BL04') {
+      resolved.push(
+        ...answer.otherText
+          .split(/\r?\n/)
+          .map((item) => item.trim())
+          .filter(Boolean),
+      )
+    } else {
+      resolved.push(answer.otherText.trim())
+    }
   }
 
   return resolved
@@ -345,7 +360,10 @@ export function formatDiscoveryAnswerForReview(
     if (question.required) {
       return 'No answer selected yet'
     }
-    return answer?.optionalDeclined ? 'Nothing else for now' : 'Not provided'
+    if (answer?.optionalDeclined) {
+      return 'Nothing else for now'
+    }
+    return question.id === 'BL06' ? 'No additional details provided' : 'Not provided'
   }
   return labels.join(', ')
 }
@@ -354,11 +372,12 @@ export function buildConfirmedDiscoveryContext(options: {
   projectId: string
   projectName: string
   draft: DiscoveryDraft
+  defaultQuestions?: DiscoveryQuestion[]
 }): ConfirmedDiscoveryContext {
   const { projectId, projectName, draft } = options
   const defaultQuestionIds = new Set(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.id))
   const questions = [
-    ...DEFAULT_DISCOVERY_QUESTIONS,
+    ...(options.defaultQuestions ?? DEFAULT_DISCOVERY_QUESTIONS),
     ...draft.questions.filter((question) => !defaultQuestionIds.has(question.id)),
   ]
 
@@ -368,6 +387,7 @@ export function buildConfirmedDiscoveryContext(options: {
     ideaText: draft.ideaText,
     categoryKey: draft.categoryKey,
     analysisSummary: draft.analysisSummary,
+    resolvedConflictIds: draft.resolvedConflictIds ?? [],
     items: questions.map((question) => {
       const rawAnswer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
       return {
@@ -422,6 +442,8 @@ export function reconcileDiscoveryAnswers(options: {
         freeText: prevAnswer.freeText,
         optionalDeclined: prevAnswer.optionalDeclined,
         uncertain: nextQuestion.allowNotSureYet ? prevAnswer.uncertain : false,
+        provenance: prevAnswer.provenance,
+        recommendationConfirmed: prevAnswer.recommendationConfirmed,
       }
       retainedQuestionIds.push(nextQuestion.id)
       continue
@@ -433,6 +455,8 @@ export function reconcileDiscoveryAnswers(options: {
         answers[nextQuestion.id] = {
           ...createEmptyAnswer(nextQuestion.id),
           customItems,
+          provenance: prevAnswer.provenance,
+          recommendationConfirmed: prevAnswer.recommendationConfirmed,
         }
         retainedQuestionIds.push(nextQuestion.id)
       } else {
@@ -443,8 +467,18 @@ export function reconcileDiscoveryAnswers(options: {
 
     const validOptionIds = new Set(nextQuestion.options.map((opt) => opt.id))
     const filteredSelected = prevAnswer.selectedIds.filter((id) => validOptionIds.has(id))
+    const movedOptionLabels = prevAnswer.selectedIds
+      .filter((id) => !validOptionIds.has(id))
+      .map((id) => prevQuestion.options.find((option) => option.id === id)?.label ?? id)
+      .filter(Boolean)
     const preservedOther =
-      nextQuestion.allowOther && prevAnswer.otherSelected && prevAnswer.otherText.trim().length > 0
+      nextQuestion.allowOther && (prevAnswer.otherSelected || movedOptionLabels.length > 0)
+    const preservedOtherText = [
+      prevAnswer.otherSelected ? prevAnswer.otherText.trim() : '',
+      ...movedOptionLabels,
+    ]
+      .filter(Boolean)
+      .join('\n')
     const preservedCustom = nextQuestion.allowAddFeature ? [...prevAnswer.customItems] : []
     const preservedUncertain = nextQuestion.allowNotSureYet && prevAnswer.uncertain
 
@@ -453,16 +487,21 @@ export function reconcileDiscoveryAnswers(options: {
       selectedIds:
         nextQuestion.type === 'single-choice' ? filteredSelected.slice(0, 1) : filteredSelected,
       otherSelected: preservedOther,
-      otherText: preservedOther ? prevAnswer.otherText : '',
+      otherText: preservedOther ? preservedOtherText : '',
       customItems: preservedCustom,
       freeText: '',
       uncertain: preservedUncertain,
       optionalDeclined: false,
+      provenance: prevAnswer.provenance,
+      recommendationConfirmed: prevAnswer.recommendationConfirmed,
     }
 
-    if (isAnswerProvided(nextQuestion, nextCandidate)) {
+    if (isAnswerProvided(nextQuestion, nextCandidate) || preservedOther) {
       answers[nextQuestion.id] = nextCandidate
       retainedQuestionIds.push(nextQuestion.id)
+      if (movedOptionLabels.length > 0) {
+        resetQuestionIds.push(nextQuestion.id)
+      }
     } else {
       resetQuestionIds.push(nextQuestion.id)
     }
