@@ -1,5 +1,4 @@
 import {
-  type FeaturePriority,
   type FeatureHierarchyNode,
   type InitialPrdHandoff,
   type PrdFeatureTraceability,
@@ -12,19 +11,6 @@ import {
 } from '@/services/prd-generation'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import type { ProjectRecord } from '@/schemas/project'
-
-function formatPriorityLabel(priority: FeaturePriority | null): string {
-  switch (priority) {
-    case 'must-have':
-      return 'Must have'
-    case 'should-have':
-      return 'Should have'
-    case 'optional':
-      return 'Optional'
-    default:
-      return 'Undecided'
-  }
-}
 
 function safeDiagramLabel(value: string): string {
   return (
@@ -41,6 +27,316 @@ interface SelectedTechnology {
   technologyId: string
   technologyName: string
   rationale: string
+}
+
+type ProductDomain = 'finance' | 'padel-booking' | 'appointments' | 'general'
+
+function discoveryValue(
+  project: ProjectRecord,
+  match: (item: NonNullable<ProjectRecord['confirmedDiscovery']>['items'][number]) => boolean,
+): string | null {
+  const item = project.confirmedDiscovery?.items.find(
+    (candidate) => match(candidate) && candidate.displayValue.trim().length > 0,
+  )
+  return item?.displayValue.trim() || null
+}
+
+function getProductDomain(
+  project: ProjectRecord,
+  nodes: readonly FeatureHierarchyNode[],
+): ProductDomain {
+  const context = [
+    project.confirmedDiscovery?.categoryKey,
+    project.confirmedDiscovery?.ideaText,
+    project.discoveryDraft?.ideaText,
+    project.description,
+    project.name,
+    ...nodes.filter((node) => node.kind === 'feature').map((node) => node.title),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLocaleLowerCase()
+
+  if (
+    project.confirmedDiscovery?.categoryKey === 'finance-fintrack' ||
+    /personal finance|\bbudget\b|\bexpenses?\b|\bincome\b|transactions?/.test(context)
+  ) {
+    return 'finance'
+  }
+  if (
+    project.confirmedDiscovery?.categoryKey === 'appointments' &&
+    /padel|court|venue/.test(context)
+  ) {
+    return 'padel-booking'
+  }
+  if (project.confirmedDiscovery?.categoryKey === 'appointments' || /appointments?/.test(context)) {
+    return 'appointments'
+  }
+  return 'general'
+}
+
+function isRecurringTransactionsExcluded(project: ProjectRecord): boolean {
+  const decision = discoveryValue(project, (item) => {
+    const prompt = `${item.code} ${item.questionId} ${item.sectionTitle} ${item.prompt}`
+    return /recurring\s+transactions?/i.test(prompt)
+  })
+  return Boolean(
+    decision && /\b(no|not|exclude[ds]?|without|out of scope|do not|does not)\b/i.test(decision),
+  )
+}
+
+function getApprovedFeatures(
+  project: ProjectRecord,
+  features: readonly FeatureHierarchyNode[],
+): FeatureHierarchyNode[] {
+  if (
+    getProductDomain(project, features) !== 'finance' ||
+    !isRecurringTransactionsExcluded(project)
+  ) {
+    return [...features]
+  }
+  return features.filter((feature) => !/recurring\s+transactions?/i.test(feature.title))
+}
+
+function getDiscoveryText(project: ProjectRecord, expression: RegExp): string | null {
+  return discoveryValue(project, (item) =>
+    expression.test(`${item.code} ${item.sectionTitle} ${item.prompt}`),
+  )
+}
+
+function extractAudience(value: string | null): string | null {
+  if (!value) return null
+  const phrase = value.trim().replace(/[.!?]+$/, '')
+  const qualified = phrase.match(
+    /^(.+?)\s+(?:who|that|which)\s+(?:have|has|need|manage|use|want|face)\b/i,
+  )
+  if (qualified?.[1]) return qualified[1].trim()
+  const forPhrase = phrase.match(/\bfor\s+(.+?)(?:\s+who\b|,|\.|$)/i)
+  if (forPhrase?.[1]) return forPhrase[1].trim()
+  return phrase.length <= 100 ? phrase : null
+}
+
+function extractProblem(value: string | null): string | null {
+  if (!value) return null
+  const match = value.match(/\b(?:have|has|manage|face|struggle with|rely on)\s+(.+?)(?:[.!?]|$)/i)
+  return match?.[1]?.trim().replace(/[.!?]+$/, '') || null
+}
+
+function buildArchitectureDescription(project: ProjectRecord): string {
+  const byCategory = new Map(
+    getSelectedTechnologies(project).map((item) => [item.categoryId, item]),
+  )
+  const client = byCategory.get('frontend') ?? byCategory.get('mobile-framework')
+  const backend = byCategory.get('backend-framework') ?? byCategory.get('backend-runtime')
+  const database = byCategory.get('database')
+  const localStorage = byCategory.get('local-storage')
+  const external = byCategory.get('backend-service')
+  if (backend && database) {
+    return `The ${client?.technologyName ?? 'selected client'} presents the product workflow. ${backend.technologyName} receives application requests and applies domain rules before the persistence layer writes records to ${database.technologyName}.`
+  }
+  if (backend && external) {
+    return `The ${client?.technologyName ?? 'selected client'} sends requests to ${backend.technologyName}, which validates application behavior and coordinates with ${external.technologyName}.`
+  }
+  if (external) {
+    return `The ${client?.technologyName ?? 'selected client'} communicates with the selected external service (${external.technologyName}); its request and response contract remains tied to the confirmed product requirements.`
+  }
+  if (localStorage) {
+    return `The ${client?.technologyName ?? 'selected client'} manages interaction state and stores the confirmed local data in ${localStorage.technologyName}. No server-side application layer is selected.`
+  }
+  if (database) {
+    return `A ${database.technologyName} database is selected, but no application API or backend is confirmed to protect and access it. Resolve that boundary before implementation.`
+  }
+  if (client) {
+    return `The ${client.technologyName} client presents the confirmed product workflows. No backend or persistence layer is selected yet.`
+  }
+  return 'The application architecture cannot be finalized until a platform and its application boundaries are selected.'
+}
+
+function buildProductOverview(
+  project: ProjectRecord,
+  projectName: string,
+  projectSummary: string,
+  features: readonly FeatureHierarchyNode[],
+  domain: ProductDomain,
+): { background: string; description: string; targetUsers: string; value: string } {
+  const audienceAnswer = getDiscoveryText(
+    project,
+    /BL01|target user|audience|user role|customer|user group/i,
+  )
+  const audience =
+    extractAudience(audienceAnswer) ??
+    extractAudience(project.confirmedDiscovery?.ideaText ?? project.description)
+  const problem = extractProblem(audienceAnswer)
+  const outcome = getDiscoveryText(project, /BL03|outcome|value proposition|main outcome/i)
+  const featureText = features.map((feature) => feature.title.toLocaleLowerCase()).join(' ')
+
+  if (domain === 'finance') {
+    const transactionCopy = /transaction|income|expense|spending/.test(featureText)
+      ? 'record income and expenses'
+      : 'manage the confirmed financial records'
+    const target = audience ?? 'people managing personal finances'
+    return {
+      background: problem
+        ? `${target} need a clearer way to keep track of ${problem}.`
+        : `${projectSummary.trim().replace(/[.!?]+$/, '')}.`,
+      description: `${projectName} is a personal finance application for ${target} to ${transactionCopy}${features.some((feature) => /budget/i.test(feature.title)) ? ' and compare spending with budgets' : ''}.`,
+      targetUsers: target,
+      value: outcome
+        ? `The first release focuses on making ${outcome
+            .toLocaleLowerCase()
+            .replace(/^make\s+/, '')
+            .replace(/[.!?]+$/, '')}.`
+        : `The product brings the confirmed financial workflows together for ${target}.`,
+    }
+  }
+  if (domain === 'padel-booking') {
+    const target = audience ?? 'customers and venue operators'
+    return {
+      background: problem
+        ? `${target} need a dependable way to coordinate court availability and reservations.`
+        : `${projectName} addresses the effort of finding and reserving an available padel court.`,
+      description: `${projectName} connects customers with padel venues and lets them reserve courts using the booking rules confirmed for each venue.`,
+      targetUsers: target,
+      value:
+        'Customers can review court availability and venue operators can manage reservations in one workflow.',
+    }
+  }
+  if (domain === 'appointments') {
+    const target = audience ?? 'customers and appointment providers'
+    return {
+      background: problem
+        ? `${target} need a clearer way to coordinate ${problem}.`
+        : `${projectName} addresses appointment coordination for ${target}.`,
+      description: `${projectName} supports the appointment capabilities confirmed in the feature plan for ${target}.`,
+      targetUsers: target,
+      value: outcome
+        ? `The first release prioritizes ${outcome
+            .toLocaleLowerCase()
+            .replace(/^(?:make|help users?)\s+/, '')
+            .replace(/[.!?]+$/, '')}.`
+        : 'The product brings the confirmed appointment workflow into one place.',
+    }
+  }
+  return {
+    background: projectSummary.trim(),
+    description:
+      project.confirmedDiscovery?.ideaText.trim() ||
+      project.description.trim() ||
+      `${projectName} supports the approved feature scope.`,
+    targetUsers: audience ?? 'User roles are not specified in the confirmed project context.',
+    value: outcome
+      ? `The first release prioritizes ${outcome.toLocaleLowerCase().replace(/[.!?]+$/, '')}.`
+      : 'The expected user benefit remains to be confirmed.',
+  }
+}
+
+function buildProductGoals(
+  domain: ProductDomain,
+  features: readonly FeatureHierarchyNode[],
+): string {
+  if (domain === 'finance') {
+    const goals = []
+    if (features.some((feature) => /transaction|income|expense/i.test(feature.title))) {
+      goals.push('Reduce the effort needed to record income and expenses.')
+    }
+    if (features.some((feature) => /categor/i.test(feature.title))) {
+      goals.push('Help users review spending by transaction category.')
+    }
+    if (features.some((feature) => /budget/i.test(feature.title))) {
+      goals.push('Show spending against the confirmed budget periods and limits.')
+    }
+    return goals.length > 0
+      ? goals.map((goal) => `- ${goal}`).join('\n')
+      : '- Confirm a product goal against the approved financial features.'
+  }
+  if (domain === 'padel-booking') {
+    return [
+      '- Let customers find an available court and submit a reservation with the confirmed guest details.',
+      '- Give venue operators a clear way to review bookings and apply the confirmed payment-verification steps.',
+    ].join('\n')
+  }
+  if (domain === 'appointments') {
+    return '- Let customers request an appointment using the availability and confirmation rules recorded in Discovery.'
+  }
+  return features.length > 0
+    ? `- Deliver the confirmed ${features.map((feature) => feature.title.toLocaleLowerCase()).join(', ')} workflows with explicit validation and outcomes.`
+    : '- Confirm product goals with the project stakeholders.'
+}
+
+function buildSuccessMetrics(
+  domain: ProductDomain,
+  features: readonly FeatureHierarchyNode[],
+): string {
+  if (domain === 'finance') {
+    const rows = [
+      [
+        'Transaction save completion rate',
+        'Measures whether users can complete the confirmed record-entry workflow.',
+      ],
+      [
+        'Invalid transaction submission rate',
+        'Shows where amount, category, or date validation needs attention.',
+      ],
+    ]
+    if (features.some((feature) => /budget/i.test(feature.title))) {
+      rows.push([
+        'Budget review usage',
+        'Shows whether users can access the confirmed budget summaries.',
+      ])
+    }
+    return `| Metric | Purpose |\n| --- | --- |\n${rows.map((row) => `| ${row[0]} | ${row[1]} |`).join('\n')}\n\nTarget values and measurement windows remain to be agreed.`
+  }
+  if (domain === 'padel-booking') {
+    return [
+      '| Metric | Purpose |',
+      '| --- | --- |',
+      '| Booking completion rate | Measures whether customers can submit a valid court reservation. |',
+      '| Rejected overlapping reservation attempts | Tracks how often the availability rule prevents conflicting bookings. |',
+      '| Payment verification time | Measures the interval between guest payment and venue-owner confirmation. |',
+      '',
+      'Target values and measurement windows remain to be agreed.',
+    ].join('\n')
+  }
+  return 'Select product-specific success measures and agree their baseline and measurement window before assigning target values.'
+}
+
+function buildPagesAndScreens(
+  modules: readonly FeatureHierarchyNode[],
+  features: readonly FeatureHierarchyNode[],
+  nodes: readonly FeatureHierarchyNode[],
+  domain: ProductDomain,
+): string {
+  const areas = modules.flatMap((module, index) => {
+    const areaFeatures = features.filter((feature) => feature.parentId === module.id)
+    if (areaFeatures.length === 0) return []
+    const descriptions = areaFeatures.map(
+      (feature) =>
+        `- **${feature.title}:** ${describeFeature(feature, features, getFeatureChildren(feature, nodes), domain)}`,
+    )
+    return [
+      [`#### 5.3.${index + 1} ${module.title}`, module.description.trim(), ...descriptions]
+        .filter(Boolean)
+        .join('\n\n'),
+    ]
+  })
+  if (areas.length > 0) return areas.join('\n\n')
+  return features.length > 0
+    ? features
+        .map(
+          (feature, index) =>
+            `#### 5.3.${index + 1} ${feature.title}\n\n${describeFeature(feature, features, getFeatureChildren(feature, nodes), domain)}`,
+        )
+        .join('\n\n')
+    : 'No product surface is confirmed yet. Define a screen only when it supports an approved user workflow.'
+}
+
+function slugifyDirectory(value: string): string {
+  return (
+    value
+      .toLocaleLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'feature'
+  )
 }
 
 function getSelectedTechnologies(project: ProjectRecord): SelectedTechnology[] {
@@ -71,48 +367,73 @@ function buildArchitectureDiagram(project: ProjectRecord): string {
   const selected = getSelectedTechnologies(project)
   const byCategory = new Map(selected.map((item) => [item.categoryId, item]))
   const client = byCategory.get('frontend') ?? byCategory.get('mobile-framework')
-  const framework = byCategory.get('framework')
-  const backend =
-    byCategory.get('backend-framework') ??
-    byCategory.get('backend-runtime') ??
-    byCategory.get('backend-service')
+  const backend = byCategory.get('backend-framework') ?? byCategory.get('backend-runtime')
+  const externalService = byCategory.get('backend-service')
   const database = byCategory.get('database')
   const localStorage = byCategory.get('local-storage')
-  const deployment = byCategory.get('deployment')
-  const architectureItems = [client, framework, backend, database, localStorage, deployment].filter(
-    (item): item is SelectedTechnology => Boolean(item),
-  )
-
-  if (architectureItems.length === 0) {
+  if (selected.length === 0) {
     return 'flowchart LR\n  user([User]) --> pending["Architecture awaits confirmed technology selections"]'
   }
 
-  const labelFor = (item: SelectedTechnology) =>
-    safeDiagramLabel(`${item.categoryName}: ${item.technologyName}`)
   const lines = ['flowchart LR', '  user([User])']
-  const app = client ?? framework ?? backend
-  if (app) {
-    lines.push(`  user --> app["${labelFor(app)}"]`)
-  }
-  if (client && framework && client !== framework) {
-    lines.push(`  app --> framework["${labelFor(framework)}"]`)
-  }
-  const applicationNode = client && framework ? 'framework' : 'app'
-  if (backend && backend !== app && backend !== framework) {
-    lines.push(`  ${applicationNode} --> backend["${labelFor(backend)}"]`)
-  }
-  const serviceNode =
-    backend && backend !== app && backend !== framework ? 'backend' : applicationNode
-  if (database) {
-    lines.push(`  ${serviceNode} --> database["${labelFor(database)}"]`)
-  }
-  if (localStorage) {
-    lines.push(`  ${client ? 'app' : applicationNode} --> local["${labelFor(localStorage)}"]`)
-  }
-  if (deployment) {
-    lines.push(`  ${backend ? 'backend' : applicationNode} -.-> deploy["${labelFor(deployment)}"]`)
+  lines.push(
+    `  user --> client["${safeDiagramLabel(`Client interface${client ? `: ${client.technologyName}` : ''}`)}"]`,
+  )
+  if (backend) {
+    lines.push(
+      `  client --> api["${safeDiagramLabel(`API: ${backend.technologyName}`)}"]`,
+      '  api --> domain["Domain services"]',
+    )
+    if (database) {
+      lines.push(
+        '  domain --> persistence["Persistence layer"]',
+        `  persistence --> database["Database: ${safeDiagramLabel(database.technologyName)}"]`,
+      )
+    } else if (externalService) {
+      lines.push(
+        `  domain --> service["External service: ${safeDiagramLabel(externalService.technologyName)}"]`,
+      )
+    } else {
+      lines.push('  domain --> state["Persistence contract remains to be selected"]')
+    }
+  } else if (externalService) {
+    lines.push(
+      `  client --> service["External API: ${safeDiagramLabel(externalService.technologyName)}"]`,
+    )
+  } else if (localStorage) {
+    lines.push(
+      `  client --> local["Local storage: ${safeDiagramLabel(localStorage.technologyName)}"]`,
+    )
+    if (database) {
+      lines.push(
+        `  client -.-> pending["${safeDiagramLabel(`${database.technologyName} is selected, but an application API is not`)}"]`,
+      )
+    }
+  } else if (database) {
+    lines.push(
+      `  client -.-> pending["${safeDiagramLabel(`${database.technologyName} is selected, but an application API is not`)}"]`,
+    )
+  } else {
+    lines.push('  client --> state["Client state; persistence requirements are not confirmed"]')
   }
   return lines.join('\n')
+}
+
+function technologyResponsibility(categoryId: string): string {
+  const responsibilities: Record<string, string> = {
+    frontend: 'Product screens and client interaction state.',
+    'mobile-framework': 'Mobile product screens and device interaction state.',
+    framework: 'Application routing and shared framework behavior.',
+    'backend-framework': 'Request handling, validation, and application operations.',
+    'backend-runtime': 'Runtime for application operations and API requests.',
+    'backend-service': 'External service contract and request/response handling.',
+    database: 'Persistent application records and queryable relationships.',
+    'local-storage': 'Persistent or session state on the client device.',
+    deployment: 'Hosting and runtime delivery for the selected application.',
+  }
+  return (
+    responsibilities[categoryId] ?? 'Role remains to be confirmed against the product requirements.'
+  )
 }
 
 function buildStackTable(project: ProjectRecord): string {
@@ -123,7 +444,7 @@ function buildStackTable(project: ProjectRecord): string {
   }
   const rows = selected.map(
     (item) =>
-      `| ${escapeMarkdownCell(item.categoryName)} | ${escapeMarkdownCell(item.technologyName)} | ${escapeMarkdownCell(item.rationale || 'Purpose needs confirmation from project requirements.')} |`,
+      `| ${escapeMarkdownCell(item.categoryName)} | ${escapeMarkdownCell(item.technologyName)} | ${escapeMarkdownCell(item.rationale || technologyResponsibility(item.categoryId))} |`,
   )
   const unconfirmed = draft?.selections
     .filter((item) => !item.technologyId)
@@ -139,47 +460,284 @@ function buildStackTable(project: ProjectRecord): string {
   return `| Layer | Confirmed technology | Purpose |\n| --- | --- | --- |\n${rows.join('\n')}${pendingNote}`
 }
 
-function buildSuggestedFolderStructure(project: ProjectRecord): string {
+function buildSuggestedFolderStructure(
+  project: ProjectRecord,
+  features: readonly FeatureHierarchyNode[],
+): string {
   const selected = getSelectedTechnologies(project)
   const technologyIds = new Set(selected.map((item) => item.technologyId.toLocaleLowerCase()))
   const categories = new Set(selected.map((item) => item.categoryId))
+  const directories = [...new Set(features.map((feature) => slugifyDirectory(feature.title)))]
+  if (directories.length === 0)
+    return 'Confirm the target platform and framework before proposing source directories.'
+
   if (technologyIds.has('flutter') || categories.has('mobile-framework')) {
-    return 'lib/\n  features/\n    <feature-area>/\n      data/\n      domain/\n      presentation/\n  shared/\n    widgets/\n    utilities/'
+    return [
+      'lib/',
+      '├── features/',
+      ...directories.flatMap((directory, index) => [
+        `${index === directories.length - 1 ? '│   └── ' : '│   ├── '}${directory}/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}├── data/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}├── domain/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}└── presentation/`,
+      ]),
+      '└── shared/',
+    ].join('\n')
   }
-  if (technologyIds.has('fastapi') || technologyIds.has('python') || technologyIds.has('django')) {
-    return 'app/\n  api/\n    routes/\n    schemas/\n  features/\n    <feature-area>/\n      models/\n      services/\n  shared/'
+  if (
+    technologyIds.has('fastapi') ||
+    technologyIds.has('python') ||
+    technologyIds.has('django') ||
+    categories.has('backend-framework') ||
+    categories.has('backend-runtime')
+  ) {
+    return [
+      'app/',
+      '├── api/',
+      '│   ├── routes/',
+      '│   └── schemas/',
+      '├── features/',
+      ...directories.flatMap((directory, index) => [
+        `${index === directories.length - 1 ? '│   └── ' : '│   ├── '}${directory}/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}├── models/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}└── services/`,
+      ]),
+      '└── shared/',
+    ].join('\n')
   }
-  if (technologyIds.has('nextjs')) {
-    return 'src/\n  app/\n  features/\n    <feature-area>/\n      components/\n      domain/\n      services/\n  shared/'
-  }
-  if (categories.has('frontend') || categories.has('framework')) {
-    return 'src/\n  features/\n    <feature-area>/\n      components/\n      domain/\n      services/\n  shared/\n    components/\n    utilities/'
-  }
-  if (categories.has('backend-framework') || categories.has('backend-runtime')) {
-    return 'src/\n  api/\n    routes/\n    schemas/\n  features/\n    <feature-area>/\n      domain/\n      services/\n  shared/'
+  if (categories.has('frontend') || categories.has('framework') || technologyIds.has('nextjs')) {
+    return [
+      'src/',
+      '├── app/',
+      '├── components/',
+      '│   └── ui/',
+      '├── features/',
+      ...directories.flatMap((directory, index) => [
+        `${index === directories.length - 1 ? '│   └── ' : '│   ├── '}${directory}/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}├── components/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}├── domain/`,
+        `│   ${index === directories.length - 1 ? '    ' : '│   '}└── services/`,
+      ]),
+      '├── lib/',
+      '└── types/',
+    ].join('\n')
   }
   return 'Confirm the target platform and framework before proposing source directories.'
 }
 
-function buildFeatureJourney(
-  projectName: string,
+function getFeatureChildren(
   feature: FeatureHierarchyNode,
-  module: FeatureHierarchyNode | undefined,
   nodes: readonly FeatureHierarchyNode[],
+): FeatureHierarchyNode[] {
+  return nodes
+    .filter((node) => node.kind === 'subfeature' && node.parentId === feature.id)
+    .sort((a, b) => a.order - b.order)
+}
+
+function buildFinanceFeatureDescription(
+  feature: FeatureHierarchyNode,
+  allFeatures: readonly FeatureHierarchyNode[],
+  children: readonly FeatureHierarchyNode[],
 ): string {
-  const children = getEntityFieldCandidates(feature, nodes).slice(0, 5)
-  const lines = ['flowchart TD', `  start(["${safeDiagramLabel(`Open ${projectName}`)}"])`]
-  const moduleLabel = module?.title
-    ? `Open feature area: ${module.title}`
-    : 'Open confirmed feature'
-  lines.push(`  start --> area["${safeDiagramLabel(moduleLabel)}"]`)
-  lines.push(`  area --> capability["${safeDiagramLabel(feature.title)}"]`)
-  children.forEach((child, index) => {
-    lines.push(
-      `  ${index === 0 ? 'capability' : `step${index}`} --> step${index + 1}["${safeDiagramLabel(child)}"]`,
-    )
-  })
-  return lines.join('\n')
+  const title = feature.title.toLocaleLowerCase()
+  const scope = `${feature.title} ${feature.description} ${children.map((child) => child.title).join(' ')}`
+  if (/transaction|income|expense|spending/.test(title)) {
+    const fields = children.map((child) => child.title.toLocaleLowerCase())
+    const statedFields = [
+      fields.some((field) => /amount/.test(field)) ? 'amount' : null,
+      fields.some((field) => /categor/.test(field)) ||
+      allFeatures.some((item) => /categor/.test(item.title))
+        ? 'category'
+        : null,
+      fields.some((field) => /date/.test(field)) ? 'transaction date' : null,
+    ].filter(Boolean)
+    const detail =
+      statedFields.length > 0 ? ` The confirmed inputs include ${statedFields.join(', ')}.` : ''
+    const validation = /amount/.test(scope.toLocaleLowerCase())
+      ? ' Amounts must be greater than zero.'
+      : ''
+    return `Users record income and expense transactions for review in their transaction history.${detail}${validation}`
+  }
+  if (/categor/.test(title)) {
+    return 'Users assign a category to a transaction so financial activity can be reviewed by category.'
+  }
+  if (/budget/.test(title)) {
+    return 'Users set a spending limit for the confirmed budget period and compare eligible expenses with that limit. Rollover behavior remains unresolved unless Discovery confirms it.'
+  }
+  if (/report|summary/.test(title)) {
+    return 'Users review financial totals and breakdowns supported by the confirmed transaction data. The report periods and export formats follow the resolved project requirements.'
+  }
+  return (
+    feature.description.trim() ||
+    (children.length > 0
+      ? `The confirmed actions include ${children.map((child) => child.title.toLocaleLowerCase()).join(', ')}.`
+      : 'The feature is in scope, but its user actions and validation rules need to be defined before implementation.')
+  )
+}
+
+function buildBookingFeatureDescription(
+  feature: FeatureHierarchyNode,
+  children: readonly FeatureHierarchyNode[],
+  domain: ProductDomain,
+): string {
+  if (feature.description.trim()) return feature.description.trim()
+  if (/book|reserv|appointment|schedul/i.test(feature.title)) {
+    const inputs = children.map((child) => child.title.toLocaleLowerCase())
+    return `${domain === 'padel-booking' ? 'Customers choose an available court and time' : 'Customers request an appointment'}${inputs.length > 0 ? `, including ${inputs.join(', ')}` : ''}. Availability rules, confirmation state, and conflict handling must follow confirmed Discovery decisions.`
+  }
+  if (/payment/i.test(feature.title)) {
+    return 'The payment method and verification steps follow the confirmed booking requirements.'
+  }
+  return children.length > 0
+    ? `The confirmed actions include ${children.map((child) => child.title.toLocaleLowerCase()).join(', ')}.`
+    : 'The feature is in scope, but its user actions and validation rules need to be defined before implementation.'
+}
+
+function describeFeature(
+  feature: FeatureHierarchyNode,
+  allFeatures: readonly FeatureHierarchyNode[],
+  children: readonly FeatureHierarchyNode[],
+  domain: ProductDomain,
+): string {
+  if (domain === 'finance') return buildFinanceFeatureDescription(feature, allFeatures, children)
+  if (domain === 'padel-booking' || domain === 'appointments') {
+    return buildBookingFeatureDescription(feature, children, domain)
+  }
+  if (feature.description.trim()) return feature.description.trim()
+  if (children.length > 0) {
+    return `The confirmed actions include ${children.map((child) => child.title.toLocaleLowerCase()).join(', ')}.`
+  }
+  return 'The feature is in scope, but its user actions and validation rules need to be defined before implementation.'
+}
+
+function buildCoreFeatures(
+  features: readonly FeatureHierarchyNode[],
+  nodes: readonly FeatureHierarchyNode[],
+  domain: ProductDomain,
+): string {
+  if (features.length === 0) return 'No feature is confirmed for the first release.'
+  return features
+    .map((feature, index) => {
+      const children = getFeatureChildren(feature, nodes)
+      const description = describeFeature(feature, features, children, domain)
+      return [
+        `### 4.${index + 1} ${feature.title}`,
+        description,
+        children.length > 0
+          ? `Supported actions:\n${children.map((child) => `- ${child.title}`).join('\n')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    })
+    .join('\n\n')
+}
+
+function buildFunctionalRequirements(
+  features: readonly FeatureHierarchyNode[],
+  nodes: readonly FeatureHierarchyNode[],
+  domain: ProductDomain,
+): string {
+  if (features.length === 0) return '- No functional behavior is confirmed for the first release.'
+  return features
+    .map((feature) => {
+      const detail = describeFeature(feature, features, getFeatureChildren(feature, nodes), domain)
+      return `- **${feature.title}:** ${detail}`
+    })
+    .join('\n')
+}
+
+function buildUserFlows(
+  domain: ProductDomain,
+  features: readonly FeatureHierarchyNode[],
+  nodes: readonly FeatureHierarchyNode[],
+  discoveryText: string,
+): { primary: string[]; secondary: string[] } {
+  const featureText = features.map((feature) => `${feature.title} ${feature.description}`).join(' ')
+  const allText = `${featureText} ${discoveryText}`.toLocaleLowerCase()
+  if (domain === 'finance' && /transaction|income|expense/.test(allText)) {
+    const updateBudget = features.some((feature) => /budget/i.test(feature.title))
+    const diagram = [
+      'flowchart TD',
+      '  start["Open transaction form"] --> details["Enter amount, type, category, and date"]',
+      '  details --> valid{"Valid transaction details?"}',
+      '  valid -->|No| errors["Retain the form values and show validation errors"]',
+      '  errors --> details',
+      '  valid -->|Yes| save["Save transaction"]',
+      `  save --> history["Update transaction history${updateBudget ? ' and budget summary' : ''}"]`,
+    ].join('\n')
+    return {
+      primary: [
+        'A user records an income or expense and receives field-level feedback before the saved record appears in history.',
+        `\`\`\`mermaid\n${diagram}\n\`\`\``,
+      ],
+      secondary: features.some((feature) => /categor/i.test(feature.title))
+        ? [
+            'Users choose a category while recording a transaction; category totals use the saved transaction records.',
+          ]
+        : ['A separate secondary journey is not specified in the approved feature scope.'],
+    }
+  }
+
+  if (domain === 'padel-booking' && /book|reserv/.test(allText)) {
+    const hasGuestBooking =
+      /without (?:creating|requiring) an account|guest booking|no account/i.test(allText)
+    const hasOverlapRule = /overlap|double book|conflict/i.test(allText)
+    const manualPayment = /manual(?:ly)? verify|verify payment manually/i.test(allText)
+    const diagram = [
+      'flowchart TD',
+      '  open["Open public venue page"] --> court["Select court and time slot"]',
+      `  court --> details["${safeDiagramLabel(hasGuestBooking ? 'Enter guest name and WhatsApp number' : 'Provide booking details')}"]`,
+      `  details --> available{"Court and time available?"}`,
+      ...(hasOverlapRule
+        ? ['  available -->|No| conflict["Reject overlapping reservation"]', '  conflict --> court']
+        : []),
+      `  available -->|Yes| pending["${safeDiagramLabel(manualPayment ? 'Create pending-payment booking' : 'Create booking')}"]`,
+      ...(manualPayment
+        ? [
+            '  pending --> owner["Venue owner verifies payment"]',
+            '  owner --> confirmed["Confirm booking"]',
+          ]
+        : []),
+    ].join('\n')
+    return {
+      primary: [
+        `${hasGuestBooking ? 'Customers can book without creating an account. ' : ''}${hasOverlapRule ? 'The application checks the selected court and time range before saving to reject overlapping reservations.' : 'Availability and reservation rules follow the confirmed booking decisions.'}`,
+        `\`\`\`mermaid\n${diagram}\n\`\`\``,
+        ...(manualPayment
+          ? [
+              'Venue owners review pending bookings, verify payment manually, and confirm the reservation.',
+            ]
+          : []),
+      ],
+      secondary: features.some((feature) => /venue|court/i.test(feature.title))
+        ? [
+            'Venue operators configure their venues and courts before customers can reserve a time slot.',
+          ]
+        : ['A separate operator journey is not specified in the approved feature scope.'],
+    }
+  }
+
+  const main = features[0]
+  if (!main) {
+    return {
+      primary: [
+        'Confirm the starting action, validation rules, and expected outcome before defining a complete user flow.',
+      ],
+      secondary: ['No separate secondary journey is confirmed.'],
+    }
+  }
+  const children = getFeatureChildren(main, nodes)
+  return {
+    primary: [
+      `The approved inputs identify ${main.title.toLocaleLowerCase()}${children.length ? ` and the actions ${children.map((child) => child.title.toLocaleLowerCase()).join(', ')}` : ''}, but do not define the sequence or outcome. Confirm those steps before implementation.`,
+    ],
+    secondary: features[1]
+      ? [
+          `${features[1].title}: ${describeFeature(features[1], features, getFeatureChildren(features[1], nodes), domain)}`,
+        ]
+      : ['No separate secondary journey is confirmed.'],
+  }
 }
 
 function dataEntityCandidate(feature: FeatureHierarchyNode): string | null {
@@ -240,6 +798,354 @@ function getEntityFieldCandidates(
     .filter(Boolean)
 }
 
+interface SchemaField {
+  name: string
+  type: string
+  constraint: string
+}
+
+interface SchemaEntity {
+  name: string
+  purpose: string
+  fields: SchemaField[]
+  relationships: string[]
+}
+
+function renderRelationalSchema(
+  entities: readonly SchemaEntity[],
+  relationships: readonly string[],
+  indexes: readonly string[],
+): string[] {
+  const sections = entities.map((entity) =>
+    [
+      `#### ${entity.name}`,
+      entity.purpose,
+      `| Field | Data type | Constraint |\n| --- | --- | --- |\n${entity.fields
+        .map((field) => `| ${field.name} | ${field.type} | ${field.constraint} |`)
+        .join('\n')}`,
+    ].join('\n\n'),
+  )
+  return [
+    '### 7.1 Tables / Collections & Data Contracts',
+    'Proposed relational schema based on confirmed product behavior and explicit technical recommendations.',
+    ...sections,
+    ...(relationships.length > 0
+      ? [`Relationships and integrity:\n${relationships.map((item) => `- ${item}`).join('\n')}`]
+      : []),
+    ...(indexes.length > 0
+      ? [`Query support:\n${indexes.map((item) => `- ${item}`).join('\n')}`]
+      : []),
+    '### 7.2 Entity Relationship Diagram (ERD) / Data Flow Diagram',
+  ]
+}
+
+function buildFinanceRelationalSchema(
+  project: ProjectRecord,
+  features: readonly FeatureHierarchyNode[],
+  allNodes: readonly FeatureHierarchyNode[],
+  markdownFence: string,
+): string[] {
+  const database = getSelectedTechnologies(project).find((item) => item.categoryId === 'database')
+  const sqlite = database?.technologyId.toLocaleLowerCase().includes('sqlite') ?? false
+  const idType = sqlite ? 'TEXT' : 'UUID'
+  const amountType = sqlite ? 'INTEGER (minor units)' : 'DECIMAL(12,2)'
+  const timeType = sqlite ? 'TEXT (ISO 8601)' : 'TIMESTAMPTZ'
+  const hasTransactions = features.some((feature) =>
+    /transaction|income|expense|spending/i.test(feature.title),
+  )
+  const hasCategories =
+    features.some((feature) => /categor/i.test(feature.title)) ||
+    allNodes.some((node) => node.kind === 'subfeature' && /categor/i.test(node.title))
+  const hasBudgets = features.some((feature) => /budget/i.test(feature.title))
+  const entities: SchemaEntity[] = [
+    {
+      name: 'users',
+      purpose: 'Represents the owner identity used to keep personal financial records private.',
+      fields: [
+        { name: 'id', type: idType, constraint: 'Primary key' },
+        { name: 'created_at', type: timeType, constraint: 'Required' },
+      ],
+      relationships: [],
+    },
+  ]
+  if (hasCategories) {
+    entities.push({
+      name: 'categories',
+      purpose: 'Stores the owner-scoped categories used to organize financial records.',
+      fields: [
+        { name: 'id', type: idType, constraint: 'Primary key' },
+        { name: 'user_id', type: idType, constraint: 'Required; foreign key to users.id' },
+        { name: 'name', type: 'TEXT', constraint: 'Required; unique within one owner' },
+        { name: 'created_at', type: timeType, constraint: 'Required' },
+      ],
+      relationships: ['A user owns many categories.'],
+    })
+  }
+  if (hasTransactions) {
+    entities.push({
+      name: 'transactions',
+      purpose: 'Stores an income or expense record with its owner, amount, category, and date.',
+      fields: [
+        { name: 'id', type: idType, constraint: 'Primary key' },
+        { name: 'user_id', type: idType, constraint: 'Required; foreign key to users.id' },
+        ...(hasCategories
+          ? [
+              {
+                name: 'category_id',
+                type: idType,
+                constraint: 'Required; foreign key to categories.id',
+              },
+            ]
+          : []),
+        { name: 'amount', type: amountType, constraint: 'Required; greater than zero' },
+        { name: 'type', type: 'TEXT', constraint: "Required; 'income' or 'expense'" },
+        { name: 'transaction_date', type: 'DATE', constraint: 'Required' },
+        { name: 'notes', type: 'TEXT', constraint: 'Optional' },
+        { name: 'created_at', type: timeType, constraint: 'Required' },
+      ],
+      relationships: [
+        'A user owns many transactions.',
+        ...(hasCategories ? ['A category classifies many transactions.'] : []),
+      ],
+    })
+  }
+  if (hasBudgets) {
+    entities.push({
+      name: 'budgets',
+      purpose: 'Stores a spending limit for its owner and confirmed budget period.',
+      fields: [
+        { name: 'id', type: idType, constraint: 'Primary key' },
+        { name: 'user_id', type: idType, constraint: 'Required; foreign key to users.id' },
+        ...(hasCategories
+          ? [
+              {
+                name: 'category_id',
+                type: idType,
+                constraint: 'Optional; foreign key to categories.id',
+              },
+            ]
+          : []),
+        { name: 'limit_amount', type: amountType, constraint: 'Required; greater than zero' },
+        { name: 'period_start', type: 'DATE', constraint: 'Required' },
+        { name: 'period_end', type: 'DATE', constraint: 'Required; on or after period_start' },
+      ],
+      relationships: [
+        'A user owns many budgets.',
+        ...(hasCategories ? ['A category may scope a budget.'] : []),
+      ],
+    })
+  }
+  const erd = [
+    'erDiagram',
+    ...(hasCategories ? ['  USERS ||--o{ CATEGORIES : owns'] : []),
+    ...(hasTransactions ? ['  USERS ||--o{ TRANSACTIONS : owns'] : []),
+    ...(hasCategories && hasTransactions ? ['  CATEGORIES ||--o{ TRANSACTIONS : classifies'] : []),
+    ...(hasBudgets ? ['  USERS ||--o{ BUDGETS : configures'] : []),
+    ...(hasBudgets && hasCategories ? ['  CATEGORIES o|--o{ BUDGETS : scopes'] : []),
+    '  USERS {',
+    `    string id PK`,
+    '    datetime created_at',
+    '  }',
+    ...(hasCategories
+      ? ['  CATEGORIES {', '    string id PK', '    string user_id FK', '    string name', '  }']
+      : []),
+    ...(hasTransactions
+      ? [
+          '  TRANSACTIONS {',
+          '    string id PK',
+          '    string user_id FK',
+          ...(hasCategories ? ['    string category_id FK'] : []),
+          `    ${sqlite ? 'int' : 'decimal'} amount`,
+          '    string type',
+          '    date transaction_date',
+          '    string notes',
+          '  }',
+        ]
+      : []),
+    ...(hasBudgets
+      ? [
+          '  BUDGETS {',
+          '    string id PK',
+          '    string user_id FK',
+          ...(hasCategories ? ['    string category_id FK'] : []),
+          `    ${sqlite ? 'int' : 'decimal'} limit_amount`,
+          '    date period_start',
+          '    date period_end',
+          '  }',
+        ]
+      : []),
+  ].join('\n')
+  const indexNotes = hasTransactions
+    ? ['Index transactions by (user_id, transaction_date) for owner-scoped history queries.']
+    : []
+  const relationshipNotes = entities.flatMap((entity) => entity.relationships)
+  return [
+    ...renderRelationalSchema(entities, relationshipNotes, indexNotes),
+    `${markdownFence}mermaid\n${erd}\n${markdownFence}`,
+  ]
+}
+
+function buildPadelRelationalSchema(markdownFence: string): string[] {
+  const entities: SchemaEntity[] = [
+    {
+      name: 'tenants',
+      purpose: 'Represents an independent venue operator and its ownership boundary.',
+      fields: [
+        { name: 'id', type: 'UUID', constraint: 'Primary key' },
+        { name: 'name', type: 'TEXT', constraint: 'Required' },
+        { name: 'created_at', type: 'TIMESTAMPTZ', constraint: 'Required' },
+      ],
+      relationships: ['A tenant owns many venues.'],
+    },
+    {
+      name: 'venues',
+      purpose: 'Stores a venue managed by one tenant.',
+      fields: [
+        { name: 'id', type: 'UUID', constraint: 'Primary key' },
+        { name: 'tenant_id', type: 'UUID', constraint: 'Required; foreign key to tenants.id' },
+        { name: 'name', type: 'TEXT', constraint: 'Required' },
+      ],
+      relationships: ['A venue belongs to one tenant and contains many courts.'],
+    },
+    {
+      name: 'courts',
+      purpose: 'Stores a bookable court within one venue.',
+      fields: [
+        { name: 'id', type: 'UUID', constraint: 'Primary key' },
+        { name: 'venue_id', type: 'UUID', constraint: 'Required; foreign key to venues.id' },
+        { name: 'name', type: 'TEXT', constraint: 'Required; unique within one venue' },
+        { name: 'is_active', type: 'BOOLEAN', constraint: 'Required; defaults to true' },
+      ],
+      relationships: ['A court belongs to one venue and has many bookings.'],
+    },
+    {
+      name: 'bookings',
+      purpose:
+        'Stores a guest court reservation and the state used by manual payment verification.',
+      fields: [
+        { name: 'id', type: 'UUID', constraint: 'Primary key' },
+        { name: 'court_id', type: 'UUID', constraint: 'Required; foreign key to courts.id' },
+        { name: 'customer_name', type: 'TEXT', constraint: 'Required for guest booking' },
+        { name: 'customer_whatsapp', type: 'TEXT', constraint: 'Required for guest booking' },
+        { name: 'booking_date', type: 'DATE', constraint: 'Required' },
+        { name: 'start_time', type: 'TIME', constraint: 'Required' },
+        { name: 'duration_minutes', type: 'INTEGER', constraint: 'Required; greater than zero' },
+        {
+          name: 'status',
+          type: 'TEXT',
+          constraint: 'Required; pending_payment, confirmed, or cancelled',
+        },
+        { name: 'payment_status', type: 'TEXT', constraint: 'Required; pending or verified' },
+        { name: 'created_at', type: 'TIMESTAMPTZ', constraint: 'Required' },
+      ],
+      relationships: ['A court has many bookings; every booking reserves exactly one court.'],
+    },
+  ]
+  const erd = [
+    'erDiagram',
+    '  TENANTS ||--o{ VENUES : owns',
+    '  VENUES ||--o{ COURTS : contains',
+    '  COURTS ||--o{ BOOKINGS : reserved',
+    '  TENANTS {',
+    '    string id PK',
+    '    string name',
+    '  }',
+    '  VENUES {',
+    '    string id PK',
+    '    string tenant_id FK',
+    '    string name',
+    '  }',
+    '  COURTS {',
+    '    string id PK',
+    '    string venue_id FK',
+    '    string name',
+    '    boolean is_active',
+    '  }',
+    '  BOOKINGS {',
+    '    string id PK',
+    '    string court_id FK',
+    '    string customer_name',
+    '    string customer_whatsapp',
+    '    date booking_date',
+    '    string start_time',
+    '    int duration_minutes',
+    '    string status',
+    '    string payment_status',
+    '  }',
+  ].join('\n')
+  return [
+    ...renderRelationalSchema(
+      entities,
+      entities.flatMap((entity) => entity.relationships),
+      [
+        'Index bookings by (court_id, booking_date, start_time) for availability queries. Check overlapping time ranges in the booking transaction.',
+      ],
+    ),
+    `${markdownFence}mermaid\n${erd}\n${markdownFence}`,
+  ]
+}
+
+function inferDocumentFieldType(field: string): string {
+  const name = field.toLocaleLowerCase()
+  if (/amount|price|cost|limit|total/.test(name)) return 'decimal'
+  if (/date$|_date|date\b/.test(name)) return 'date'
+  if (/time$|_time|time\b/.test(name)) return 'time'
+  if (/duration|count|quantity|number of/.test(name)) return 'integer'
+  if (/active|enabled|verified/.test(name)) return 'boolean'
+  return 'string'
+}
+
+function buildFinanceDocumentSchema(
+  features: readonly FeatureHierarchyNode[],
+  projectName: string,
+  databaseName: string,
+  markdownFence: string,
+): string[] {
+  const hasTransactions = features.some((feature) =>
+    /transaction|income|expense|spending/i.test(feature.title),
+  )
+  const hasCategories = features.some((feature) => /categor/i.test(feature.title))
+  const hasBudgets = features.some((feature) => /budget/i.test(feature.title))
+  const collections = [
+    ...(hasCategories
+      ? ['categories: { id: string, user_id: string, name: string, created_at: date }']
+      : []),
+    ...(hasTransactions
+      ? [
+          `transactions: { id: string, user_id: string${hasCategories ? ', category_id: string' : ''}, amount: decimal, type: string, transaction_date: date, notes?: string }`,
+        ]
+      : []),
+    ...(hasBudgets
+      ? [
+          `budgets: { id: string, user_id: string${hasCategories ? ', category_id?: string' : ''}, limit_amount: decimal, period_start: date, period_end: date }`,
+        ]
+      : []),
+  ]
+  const diagram = [
+    'flowchart LR',
+    `  owner["${safeDiagramLabel(projectName)} record owner"]`,
+    ...(hasCategories ? ['  owner --> categories["categories collection"]'] : []),
+    ...(hasTransactions
+      ? [`  owner --> transactions["transactions collection in ${safeDiagramLabel(databaseName)}"]`]
+      : []),
+    ...(hasCategories && hasTransactions ? ['  categories --> transactions'] : []),
+    ...(hasBudgets ? ['  owner --> budgets["budgets collection"]'] : []),
+  ].join('\n')
+  return [
+    '### 7.1 Tables / Collections & Data Contracts',
+    'Proposed document collections; owner identifiers and category references remain in each record for scoped queries.',
+    '| Collection | Document fields | Relationship and access rule |\n| --- | --- | --- |\n' +
+      collections
+        .map((collection) => {
+          const name = collection.slice(0, collection.indexOf(':'))
+          return `| ${name} | ${collection.slice(collection.indexOf('{') + 1, collection.lastIndexOf('}'))} | Owner-scoped; query by user_id${name === 'transactions' && hasCategories ? '; category_id references categories.id' : ''} |`
+        })
+        .join('\n'),
+    '### 7.2 Entity Relationship Diagram (ERD) / Data Flow Diagram',
+    `${markdownFence}mermaid\n${diagram}\n${markdownFence}`,
+  ]
+}
+
 function buildDataContractSection(
   project: ProjectRecord,
   projectName: string,
@@ -279,17 +1185,34 @@ function buildDataContractSection(
         ? 'none'
         : 'unknown'
 
+  const domain = getProductDomain(project, features)
+  if (databaseKind === 'relational' && domain === 'finance') {
+    return buildFinanceRelationalSchema(project, features, allNodes, markdownFence)
+  }
+  if (databaseKind === 'relational' && domain === 'padel-booking') {
+    return buildPadelRelationalSchema(markdownFence)
+  }
+  if (databaseKind === 'document' && domain === 'finance') {
+    return buildFinanceDocumentSchema(
+      features,
+      projectName,
+      databaseSelection?.technologyName ?? 'selected document database',
+      markdownFence,
+    )
+  }
   const moduleById = new Map(modules.map((module) => [module.id, module]))
   const entityCandidates = features.flatMap((feature) => {
     const title = dataEntityCandidate(feature)
     if (!title) return []
+    const fields = getEntityFieldCandidates(feature, allNodes)
+    if (fields.length === 0) return []
     const module = feature.parentId ? moduleById.get(feature.parentId) : undefined
     return [
       {
         source: feature,
         title,
         moduleTitle: module?.title ?? 'Unassigned feature area',
-        fields: getEntityFieldCandidates(feature, allNodes),
+        fields,
       },
     ]
   })
@@ -299,10 +1222,6 @@ function buildDataContractSection(
   const modelRows =
     entityCandidates.length > 0
       ? entityCandidates.map((entity) => {
-          const sourceTerms =
-            entity.fields.length > 0
-              ? entity.fields.join(', ')
-              : entity.source.description.trim() || 'No data fields are specified in this feature.'
           const relationships = entity.fields.flatMap((field) => {
             const match = field.match(/^(?:select|choose|assign|link)\s+(?:a|an|the)?\s*(.+)$/i)
             const targetName = match?.[1]?.trim()
@@ -318,38 +1237,37 @@ function buildDataContractSection(
               ? [`${entity.title} may reference ${target.title}; confirm cardinality and key rules`]
               : []
           })
-          return `| ${escapeMarkdownCell(entity.moduleTitle)} | ${escapeMarkdownCell(entity.source.title)} | ${escapeMarkdownCell(entity.title)} (candidate) | ${escapeMarkdownCell(sourceTerms)} | ${escapeMarkdownCell(relationships.join('; ') || 'No relationship is stated in source terms')} | Types, keys, requiredness, uniqueness, and retention need confirmation |`
+          return `| ${escapeMarkdownCell(entity.moduleTitle)} | ${escapeMarkdownCell(entity.title)} | ${escapeMarkdownCell(entity.fields.map((field) => `${toDataFieldName(field)}: ${inferDocumentFieldType(field)}`).join(', '))} | ${escapeMarkdownCell(relationships.join('; ') || 'No relationship is confirmed in the feature details')} |`
         })
-      : modules.length > 0
-        ? modules.map((module) => {
-            const moduleFeatures = features.filter((feature) => feature.parentId === module.id)
-            return `| ${escapeMarkdownCell(module.title)} | ${escapeMarkdownCell(moduleFeatures.map((feature) => feature.title).join(', ') || 'No confirmed feature')} | Not specified | No explicit data fields are present in the feature hierarchy | Identify entities and fields from confirmed requirements |`
-          })
-        : [
-            '| Not specified | Not specified | Not specified | No confirmed feature data is available | No relationship is specified | Confirm the domain model before implementation |',
-          ]
+      : [
+          '| No entity is proposed | No persistable field is confirmed in the feature details | No relationship is inferred |',
+        ]
 
   if (databaseKind === 'relational') {
     const erd =
       entityCandidates.length > 0
         ? [
-            '%% Candidate entities come from confirmed feature names; verify schema details before implementation.',
             'erDiagram',
             ...entityCandidates.map((entity) => {
               const name = toMermaidEntity(entity.title)
-              const fields = entity.fields.map((field) => {
-                const fieldName = toDataFieldName(field)
-                return `    unknown ${fieldName} "Source feature label; type and constraints need confirmation"`
-              })
+              const fields = [
+                '    string id PK',
+                ...entity.fields.map((field) => {
+                  const fieldName = toDataFieldName(field)
+                  return `    ${inferDocumentFieldType(field)} ${fieldName}`
+                }),
+              ]
               return [`  ${name} {`, ...fields, '  }'].join('\n')
             }),
           ].join('\n')
         : `flowchart LR\n  features["Confirmed feature areas"] --> schema["Entity and relationship details need confirmation"]\n  schema --> database["${safeDiagramLabel(databaseSelection?.technologyName ?? 'Selected relational database')}"]`
     return [
       '### 7.1 Tables / Collections & Data Contracts',
-      '| Feature area | Confirmed capability | Candidate entity | Source data terms | Candidate relationship | Schema decisions to confirm |\n| --- | --- | --- | --- | --- | --- |\n' +
+      '| Feature area | Proposed entity | Typed fields from confirmed inputs | Relationship |\n| --- | --- | --- | --- |\n' +
         modelRows.join('\n'),
-      'Candidate entities and field labels are derived from the confirmed feature hierarchy. Field types, primary and foreign keys, nullability, uniqueness, relationships, and retention are unresolved unless the source requirements state them.',
+      entityCandidates.length > 0
+        ? 'The proposed fields are derived from explicit form actions. Confirm ownership, nullability, uniqueness, and any additional business rules before implementation.'
+        : 'The approved features do not yet define persistable data fields. Confirm the data contract before implementation rather than creating tables from feature names alone.',
       '### 7.2 Entity Relationship Diagram (ERD) / Data Flow Diagram',
       `${markdownFence}mermaid\n${erd}\n${markdownFence}`,
     ]
@@ -361,25 +1279,23 @@ function buildDataContractSection(
         ? entityCandidates
             .map(
               (entity) =>
-                `| ${escapeMarkdownCell(`${entity.title} (candidate)`)} | ${escapeMarkdownCell(entity.fields.join(', ') || 'No document fields specified')} | Embedding, references, access patterns, and consistency need confirmation |`,
+                `| ${escapeMarkdownCell(entity.title)} | ${escapeMarkdownCell(entity.fields.map((field) => `${toDataFieldName(field)}: ${inferDocumentFieldType(field)}`).join(', '))} | Owner and reference behavior follows confirmed product requirements |`,
             )
             .join('\n')
-        : '| Not specified | No confirmed document fields are available | Identify collection boundaries and access patterns before implementation |'
+        : '| No collection proposed | No persistable field is confirmed in the feature details | Confirm collection boundaries and access patterns before implementation |'
     const flowLines = [
       'flowchart LR',
       `  app["${safeDiagramLabel(projectName)}"] --> store["${safeDiagramLabel(databaseSelection?.technologyName ?? 'Selected document database')}"]`,
     ]
     entityCandidates.forEach((entity, index) => {
       const name = `collection${index + 1}`
-      flowLines.push(
-        `  store --> ${name}["${safeDiagramLabel(`${entity.title} collection (candidate)`)}"]`,
-      )
+      flowLines.push(`  store --> ${name}["${safeDiagramLabel(`${entity.title} collection`)}"]`)
     })
     return [
       '### 7.1 Tables / Collections & Data Contracts',
-      '| Candidate collection | Source data terms | Document and access decisions to confirm |\n| --- | --- | --- |\n' +
+      '| Collection | Proposed document fields | Access boundary |\n| --- | --- | --- |\n' +
         collectionRows,
-      'Collection candidates use confirmed feature labels. Document fields, embedded versus referenced data, access patterns, ownership, and consistency rules need confirmation; no SQL tables are assumed.',
+      'Collections and field types follow the selected document database; owner scoping and reference behavior must remain consistent with confirmed product rules. No SQL tables are assumed.',
       '### 7.2 Entity Relationship Diagram (ERD) / Data Flow Diagram',
       `${markdownFence}mermaid\n${flowLines.join('\n')}\n${markdownFence}`,
     ]
@@ -499,47 +1415,31 @@ export function createMockPrdGenerationService(): PrdGenerationService {
         request.project.description ||
         `${projectName} product specification structured from the approved feature hierarchy.`
 
-      const modules = nodes
+      const modulesFromCanvas = nodes
         .filter((node) => node.kind === 'module')
         .sort((a, b) => a.order - b.order)
-      const features = nodes
+      const allFeatures = nodes
         .filter((node) => node.kind === 'feature')
         .sort((a, b) => a.order - b.order)
-      const subfeatures = nodes
-        .filter((node) => node.kind === 'subfeature')
-        .sort((a, b) => a.order - b.order)
-
+      const approvedFeatures = getApprovedFeatures(request.project, allFeatures)
+      const approvedFeatureIds = new Set(approvedFeatures.map((feature) => feature.id))
+      const features = approvedFeatures
+      const activeNodes = nodes.filter((node) =>
+        node.kind === 'feature'
+          ? approvedFeatureIds.has(node.id)
+          : node.kind === 'subfeature'
+            ? Boolean(node.parentId && approvedFeatureIds.has(node.parentId))
+            : node.kind === 'module'
+              ? approvedFeatures.some((feature) => feature.parentId === node.id)
+              : true,
+      )
+      const modules = modulesFromCanvas.filter((module) =>
+        approvedFeatures.some((feature) => feature.parentId === module.id),
+      )
       const discovery = request.project.confirmedDiscovery
       const stackSelections = request.project.techStackDraft?.selections ?? []
       const operationId = `prd_op_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-
-      const moduleMarkdown = modules.map((mod) => {
-        const modFeatures = features.filter((f) => f.parentId === mod.id)
-        const featureLines = modFeatures.map((feat) => {
-          const children = subfeatures.filter((s) => s.parentId === feat.id)
-          const childSuffix =
-            children.length > 0 ? ` (${children.map((c) => c.title).join(', ')})` : ''
-          const description = feat.description.trim() || 'Details need confirmation.'
-          return `- **${feat.title}** (${formatPriorityLabel(feat.priority)}): ${description}${childSuffix}`
-        })
-        return [
-          `### ${mod.title}`,
-          mod.description.trim() || 'Module scope follows the confirmed feature list.',
-          featureLines.length > 0
-            ? featureLines.join('\n')
-            : '- No features are confirmed for this module yet.',
-        ].join('\n')
-      })
-
       const stackSummary = buildStackTable(request.project)
-
-      const discoveryHighlights =
-        discovery?.items
-          ?.filter((item) => item.displayValue.trim().length > 0)
-          .slice(0, 4)
-          .map((item) => `- **${item.sectionTitle}**: ${item.displayValue}`)
-          .join('\n') ?? ''
-
       const discoveryConstraints =
         discovery?.items
           ?.filter((item) =>
@@ -552,87 +1452,46 @@ export function createMockPrdGenerationService(): PrdGenerationService {
       const integrationHints = discoveryConstraints.filter((value) =>
         /integrat|payment|email|sms|map|calendar|oauth|api|stripe|midtrans/i.test(value),
       )
-      const keyFeatures =
-        features.length > 0
-          ? features
-              .map(
-                (feature) =>
-                  `#### ${feature.title}\n\n**Priority:** ${formatPriorityLabel(feature.priority)}\n\n${feature.description.trim() || 'Specific behavior and validation details are not confirmed yet.'}`,
-              )
-              .join('\n\n')
-          : '- No feature behavior has been confirmed yet.'
+      const domain = getProductDomain(request.project, nodes)
+      const productOverview = buildProductOverview(
+        request.project,
+        projectName,
+        projectSummary,
+        features,
+        domain,
+      )
+      const productIdea = discovery?.ideaText.trim() || request.project.description
+      const discoveryValues = discovery?.items.map((item) => item.displayValue).join(' ') ?? ''
+      const productContextText = [
+        productIdea,
+        projectSummary,
+        discoveryValues,
+        ...features.map((feature) => `${feature.title} ${feature.description}`),
+      ]
+        .filter(Boolean)
+        .join(' ')
+      const coreFeatureMarkdown = [
+        buildCoreFeatures(features, activeNodes, domain),
+        ...(isRecurringTransactionsExcluded(request.project)
+          ? ['Recurring transaction support is excluded from the first release.']
+          : []),
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+      const keyFeatures = buildFunctionalRequirements(features, activeNodes, domain)
       const allFeatureIds = features.map((feature) => feature.id)
       const markdownFence = '```'
-      const getSubfeatures = (featureId: string) =>
-        subfeatures.filter((subfeature) => subfeature.parentId === featureId)
-      const primaryFeature =
-        features.find(
-          (feature) =>
-            getSubfeatures(feature.id).length > 0 ||
-            /^(add|create|record|manage|schedule|book|submit|configure)\b/i.test(feature.title),
-        ) ?? features[0]
-      const secondaryFeature = primaryFeature
-        ? (features.find(
-            (feature) => feature.id !== primaryFeature.id && getSubfeatures(feature.id).length > 0,
-          ) ?? features.find((feature) => feature.id !== primaryFeature.id))
-        : undefined
-      const moduleForFeature = (feature?: FeatureHierarchyNode) =>
-        feature?.parentId ? modules.find((module) => module.id === feature.parentId) : undefined
-      const primaryFlow = primaryFeature
-        ? buildFeatureJourney(projectName, primaryFeature, moduleForFeature(primaryFeature), nodes)
-        : `flowchart TD\n  start(["Open ${safeDiagramLabel(projectName)}"]) --> pending["No confirmed feature journey is available"]`
-      const secondaryFlow = secondaryFeature
-        ? buildFeatureJourney(
-            projectName,
-            secondaryFeature,
-            moduleForFeature(secondaryFeature),
-            nodes,
-          )
-        : ''
-      const targetUsers = discovery?.items
-        ?.filter((item) =>
-          /target user|audience|actor|user role|customer|user group/i.test(
-            `${item.sectionTitle} ${item.prompt}`,
-          ),
-        )
-        .map((item) => item.displayValue.trim())
-        .filter(Boolean)
-        .join('; ')
-      const screenList =
-        modules.length > 0
-          ? modules
-              .map((module, index) => {
-                const areaFeatures = features.filter((feature) => feature.parentId === module.id)
-                const featureTitles = areaFeatures.map((feature) => feature.title)
-                const purpose =
-                  module.description.trim() ||
-                  (featureTitles.length > 0
-                    ? `Supports the confirmed capabilities: ${featureTitles.join(', ')}.`
-                    : 'The purpose needs confirmation from project requirements.')
-                const actions =
-                  areaFeatures.length > 0
-                    ? areaFeatures.map((feature) => `- ${feature.title}`).join('\n')
-                    : '- No feature actions are confirmed for this area.'
-                return [
-                  `#### 5.3.${index + 1} ${module.title} feature area`,
-                  `- Purpose: ${purpose}`,
-                  `- Actors: ${targetUsers || 'Not specified in confirmed discovery.'}`,
-                  `- Key content: ${featureTitles.join(', ') || 'Not specified.'}`,
-                  `- Main actions:\n${actions}`,
-                  '- Relevant states: Confirm loading, empty, populated, success, and error states where this feature area uses data.',
-                  `- Related requirements: ${featureTitles.join(', ') || 'None confirmed.'}`,
-                ].join('\n\n')
-              })
-              .join('\n\n')
-          : '- No feature area is confirmed, so product surfaces cannot yet be derived.'
+      const flows = buildUserFlows(domain, features, activeNodes, productContextText)
       const architectureDiagram = buildArchitectureDiagram(request.project)
-      const folderStructure = buildSuggestedFolderStructure(request.project)
+      const architectureDescription = buildArchitectureDescription(request.project)
+      const folderStructure = buildSuggestedFolderStructure(request.project, features)
+      const screenList = buildPagesAndScreens(modules, features, activeNodes, domain)
       const dataContractSection = buildDataContractSection(
         request.project,
         projectName,
         features,
         modules,
-        nodes,
+        activeNodes,
         markdownFence,
       )
 
@@ -642,17 +1501,13 @@ export function createMockPrdGenerationService(): PrdGenerationService {
           heading: '1. Overview',
           content: [
             '### 1.1 Background',
-            discovery?.analysisSummary || projectSummary,
+            productOverview.background,
             '### 1.2 Product Description',
-            `${projectName} supports the project outcome described in confirmed discovery. ${discovery?.ideaText?.trim() || request.project.description || 'The intended workflow should be confirmed with project stakeholders.'}`,
+            productOverview.description,
             '### 1.3 Target Users',
-            discoveryHighlights ||
-              'Target-user roles have not been specified in the confirmed project inputs.',
+            productOverview.targetUsers,
             '### 1.4 Value Proposition',
-            discovery?.items?.find((item) =>
-              /outcome|value|benefit|problem/i.test(`${item.sectionTitle} ${item.prompt}`),
-            )?.displayValue ||
-              'The expected user benefit has not been stated explicitly; confirm it before implementation.',
+            productOverview.value,
           ].join('\n\n'),
           featureIds: rootNode ? [rootNode.id] : [],
         },
@@ -661,14 +1516,9 @@ export function createMockPrdGenerationService(): PrdGenerationService {
           heading: '2. Goals & Success Metrics',
           content: [
             '### 2.1 Business & Product Goals',
-            discovery?.analysisSummary || projectSummary,
-            '### 2.2 Success Metrics (KPI)',
-            discoveryConstraints.some((value) => /metric|success|target|kpi/i.test(value))
-              ? discoveryConstraints
-                  .filter((value) => /metric|success|target|kpi/i.test(value))
-                  .map((value) => `- ${value}`)
-                  .join('\n')
-              : '- No measurable success targets are confirmed yet. Define a baseline, target, and measurement window with stakeholders.',
+            buildProductGoals(domain, features),
+            '### 2.2 Success Metrics',
+            buildSuccessMetrics(domain, features),
           ].join('\n\n'),
           featureIds: [],
         },
@@ -683,23 +1533,23 @@ export function createMockPrdGenerationService(): PrdGenerationService {
               .filter((value) =>
                 /privacy|security|performance|accessib|reliab|scale|availability/i.test(value),
               )
-              .map((value) => `- ${value}`)
+              .map(
+                (value) =>
+                  `- Apply the confirmed product constraint: ${value.replace(/[.!?]+$/, '')}.`,
+              )
               .join('\n') ||
-              '- No measurable non-functional targets are confirmed. Define privacy, security, performance, and accessibility targets before release.',
+              '- No measurable non-functional target is confirmed. Define the privacy, security, reliability, or performance targets that apply to the selected product before release.',
             '### 3.3 Third-Party Integrations',
             integrationHints.length > 0
-              ? integrationHints.map((value) => `- ${value}`).join('\n')
-              : '- No third-party integration is confirmed in the current project context.',
+              ? integrationHints.map((value) => `- ${value.replace(/[.!?]+$/, '')}.`).join('\n')
+              : '- No external integration is included in the confirmed first-release scope.',
           ].join('\n\n'),
           featureIds: allFeatureIds,
         },
         {
           id: 'sec_core_features',
           heading: '4. Core Features',
-          content:
-            moduleMarkdown.length > 0
-              ? moduleMarkdown.join('\n\n')
-              : 'No feature modules are confirmed yet.',
+          content: coreFeatureMarkdown,
           featureIds: allFeatureIds,
         },
         {
@@ -707,17 +1557,9 @@ export function createMockPrdGenerationService(): PrdGenerationService {
           heading: '5. User Flow',
           content: [
             '### 5.1 Primary Flow',
-            primaryFeature
-              ? `This flow shows the confirmed **${primaryFeature.title}** feature and its listed child steps. Outcomes and validation rules not represented in the feature hierarchy still need product confirmation.`
-              : 'A primary user flow cannot be derived until at least one feature is confirmed.',
-            `${markdownFence}mermaid\n${primaryFlow}\n${markdownFence}`,
+            ...flows.primary,
             '### 5.2 Secondary Flow',
-            secondaryFeature
-              ? `This secondary flow is grounded in the confirmed **${secondaryFeature.title}** capability and its listed child steps.`
-              : 'No distinct secondary journey is specified in the confirmed feature hierarchy.',
-            ...(secondaryFeature
-              ? [`${markdownFence}mermaid\n${secondaryFlow}\n${markdownFence}`]
-              : []),
+            ...flows.secondary,
             '### 5.3 Pages & Screens',
             screenList,
           ].join('\n\n'),
@@ -728,9 +1570,7 @@ export function createMockPrdGenerationService(): PrdGenerationService {
           heading: '6. Architecture & Tech Stack',
           content: [
             '### 6.1 High-Level Architecture',
-            stackSelections.some((selection) => selection.technologyId)
-              ? 'The diagram contains only technologies selected in the confirmed stack. Missing layers remain unassumed.'
-              : 'No stack layer is confirmed yet; the diagram is a reminder to confirm architecture before implementation.',
+            architectureDescription,
             `${markdownFence}mermaid\n${architectureDiagram}\n${markdownFence}`,
             '### 6.2 Tech Stack',
             stackSummary,
@@ -755,28 +1595,35 @@ export function createMockPrdGenerationService(): PrdGenerationService {
               .filter((value) =>
                 /design|brand|accessib|device|mobile|user experience|ux/i.test(value),
               )
-              .map((value) => `- ${value}`)
+              .map(
+                (value) =>
+                  `- Follow the confirmed design constraint: ${value.replace(/[.!?]+$/, '')}.`,
+              )
               .join('\n') ||
-              'No explicit visual system or interaction constraints are present in confirmed discovery.',
+              'A visual system and device-specific interaction rules have not been selected yet.',
             '### 8.2 Technical Constraints',
             [
               ...discoveryConstraints
                 .filter((value) =>
                   /constraint|platform|deadline|budget|privacy|security|performance/i.test(value),
                 )
-                .map((value) => `- ${value}`),
+                .map(
+                  (value) =>
+                    `- Keep the implementation within this confirmed boundary: ${value.replace(/[.!?]+$/, '')}.`,
+                ),
               stackSelections.length === 0
-                ? '- Technology choices are unconfirmed; no framework, database, or infrastructure is assumed.'
+                ? '- Framework, persistence, and deployment choices remain open; do not assume a backend until the stack is selected.'
                 : null,
             ]
               .filter(Boolean)
-              .join('\n') || '- No additional technical constraints are confirmed.',
+              .join('\n') ||
+              '- No additional technical boundary is recorded for the selected stack.',
           ].join('\n\n'),
           featureIds: [],
         },
       ]
 
-      const featureTraceability: PrdFeatureTraceability[] = features.map((feat) => ({
+      const featureTraceability: PrdFeatureTraceability[] = allFeatures.map((feat) => ({
         featureId: feat.id,
         moduleId: feat.parentId,
         title: feat.title,
