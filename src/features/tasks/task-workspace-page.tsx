@@ -5,6 +5,7 @@ import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-la
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
 import {
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -461,10 +462,12 @@ function TaskCliImplementationActions() {
   return (
     <>
       <DropdownMenuSeparator />
-      <DropdownMenuLabel>CLI status — {workspace.cli.status}</DropdownMenuLabel>
-      <DropdownMenuItem disabled={cliBusy} onClick={() => void retryCli()}>
-        Check for status updates
-      </DropdownMenuItem>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>CLI status — {workspace.cli.status}</DropdownMenuLabel>
+        <DropdownMenuItem disabled={cliBusy} onClick={() => void retryCli()}>
+          Check for status updates
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
     </>
   )
 }

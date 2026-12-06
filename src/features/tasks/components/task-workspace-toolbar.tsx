@@ -3,6 +3,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -113,44 +114,50 @@ export function TaskWorkspaceToolbar() {
             {hasFilter ? <span className="text-[10px] font-medium">On</span> : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[220px]">
-            <DropdownMenuLabel>Status</DropdownMenuLabel>
-            {STATUSES.map((status) => (
-              <DropdownMenuCheckboxItem
-                key={status}
-                checked={workspace.filters.status === status}
-                onCheckedChange={(checked) => setFilter('status', checked ? status : null)}
-              >
-                {status}
-              </DropdownMenuCheckboxItem>
-            ))}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Status</DropdownMenuLabel>
+              {STATUSES.map((status) => (
+                <DropdownMenuCheckboxItem
+                  key={status}
+                  checked={workspace.filters.status === status}
+                  onCheckedChange={(checked) => setFilter('status', checked ? status : null)}
+                >
+                  {status}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Priority</DropdownMenuLabel>
-            {PRIORITIES.map((priority) => (
-              <DropdownMenuCheckboxItem
-                key={priority}
-                checked={workspace.filters.priority === priority}
-                onCheckedChange={(checked) => setFilter('priority', checked ? priority : null)}
-              >
-                {priority.replace(/^./, (letter) => letter.toUpperCase())}
-              </DropdownMenuCheckboxItem>
-            ))}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Priority</DropdownMenuLabel>
+              {PRIORITIES.map((priority) => (
+                <DropdownMenuCheckboxItem
+                  key={priority}
+                  checked={workspace.filters.priority === priority}
+                  onCheckedChange={(checked) => setFilter('priority', checked ? priority : null)}
+                >
+                  {priority.replace(/^./, (letter) => letter.toUpperCase())}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Phase</DropdownMenuLabel>
-            <DropdownMenuCheckboxItem
-              checked={workspace.filters.groupId === null}
-              onCheckedChange={() => setFilter('groupId', null)}
-            >
-              All phases
-            </DropdownMenuCheckboxItem>
-            {groups.map((groupId) => (
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Phase</DropdownMenuLabel>
               <DropdownMenuCheckboxItem
-                key={groupId}
-                checked={workspace.filters.groupId === groupId}
-                onCheckedChange={(checked) => setFilter('groupId', checked ? groupId : null)}
+                checked={workspace.filters.groupId === null}
+                onCheckedChange={() => setFilter('groupId', null)}
               >
-                {getGroupLabel(groupId)}
+                All phases
               </DropdownMenuCheckboxItem>
-            ))}
+              {groups.map((groupId) => (
+                <DropdownMenuCheckboxItem
+                  key={groupId}
+                  checked={workspace.filters.groupId === groupId}
+                  onCheckedChange={(checked) => setFilter('groupId', checked ? groupId : null)}
+                >
+                  {getGroupLabel(groupId)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem
               checked={workspace.filters.needsReview}

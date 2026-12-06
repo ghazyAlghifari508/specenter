@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -192,23 +193,25 @@ export function WorkspaceTopbar({
                 <ChevronDown className="size-3 text-foreground-muted" aria-hidden="true" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-[280px]">
-                {!implementationAvailable && implementationReasons.length > 0 ? (
-                  <DropdownMenuLabel className="normal-case tracking-normal text-warning">
-                    Complete task plan before copying project prompt.
-                  </DropdownMenuLabel>
-                ) : null}
-                <DropdownMenuItem
-                  disabled={!implementationAvailable}
-                  onClick={onImplementWithAI}
-                  className="h-auto py-1.5"
-                >
-                  <span className="flex flex-col">
-                    <span className="text-[13px] font-medium">Implement with AI</span>
-                    <span className="text-[11px] text-foreground-muted">
-                      Set up CLI and copy the project prompt.
+                <DropdownMenuGroup>
+                  {!implementationAvailable && implementationReasons.length > 0 ? (
+                    <DropdownMenuLabel className="normal-case tracking-normal text-warning">
+                      Complete task plan before copying project prompt.
+                    </DropdownMenuLabel>
+                  ) : null}
+                  <DropdownMenuItem
+                    disabled={!implementationAvailable}
+                    onClick={onImplementWithAI}
+                    className="h-auto py-1.5"
+                  >
+                    <span className="flex flex-col">
+                      <span className="text-[13px] font-medium">Implement with AI</span>
+                      <span className="text-[11px] text-foreground-muted">
+                        Set up CLI and copy the project prompt.
+                      </span>
                     </span>
-                  </span>
-                </DropdownMenuItem>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
                 {implementationExtra}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={onOpenExport} className="h-auto py-1.5">

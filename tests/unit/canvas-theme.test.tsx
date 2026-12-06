@@ -6,6 +6,7 @@ import { FeatureFlow } from '@/features/feature-canvas/components/feature-flow'
 import { TaskCanvas } from '@/features/tasks/components/task-canvas'
 import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
 import { TaskListView } from '@/features/tasks/components/task-list-view'
+import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { ThemeProvider, useTheme } from '@/lib/theme'
@@ -140,6 +141,7 @@ describe('planning canvas theme resolution', () => {
           <div data-testid="task-kanban">
             <TaskKanbanView />
           </div>
+          <TaskWorkspaceToolbar />
         </ThemeProvider>,
       )
     })
@@ -166,6 +168,11 @@ describe('planning canvas theme resolution', () => {
       container.querySelector('.react-flow__node [role="img"][aria-label="Priority: Medium"]'),
     ).not.toBeNull()
     expect(container.querySelector('[data-testid="task-list"]')?.textContent).toContain('T-001')
+    const filterButton = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Filter'),
+    )
+    act(() => filterButton?.click())
+    expect(document.body.textContent).toContain('Priority')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.click())
     expectTheme('dark')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(3)')?.click())
