@@ -85,7 +85,6 @@ function createComposerTestRouter({
         projectService={projectService}
         discoveryService={discoveryService}
         planTier={planTier}
-        cancelSettleMs={0}
       />
     ),
   })
@@ -351,7 +350,7 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     expect(projects[0]!.isDraft).toBe(true)
   })
 
-  it('ignores late stale response after cancelling analysis and preserves the idea description', async () => {
+  it('ignores a late analysis response after leaving through the project navigation', async () => {
     let resolveDeferred: ((value: AnalyzeIdeaResult) => void) | null = null
 
     const delayedService: DiscoveryService = {
@@ -378,11 +377,15 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
       await new Promise((resolve) => setTimeout(resolve, 420))
     })
 
-    expect(app.container.textContent).toContain('Understanding your project')
-    expect(app.container.textContent).toContain('Identifying core requirements')
+    expect(app.container.textContent).toContain('Analyzing your project')
+    expect(
+      Array.from(app.container.querySelectorAll('button')).some(
+        (button) => button.textContent?.trim() === 'Cancel',
+      ),
+    ).toBe(false)
 
-    // Cancel in-flight analysis
-    await clickButtonByText(app.container, 'Cancel')
+    await clickButtonByText(app.container, 'Exit')
+    await clickButtonByText(document.body, 'Leave without saving')
     await flushUi(2)
 
     // Even if the deferred request later resolves, UI must remain in composer with no created project
@@ -398,9 +401,7 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     }
     await flushUi()
 
-    expect(app.router.state.location.pathname).toBe('/projects/new')
-    const restoredTextarea = getComposerTextarea(app.container)
-    expect(restoredTextarea.value).toBe('Build an audio bookmarking tool for podcasts.')
+    expect(app.router.state.location.pathname).toBe('/app')
     expect(await projectService.listProjects({ ownerId: TEST_USER.id })).toHaveLength(0)
   })
 

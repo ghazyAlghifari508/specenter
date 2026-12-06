@@ -10,5 +10,5 @@ export const Route = createFileRoute('/_user/projects/$projectId/tech-stack')({
 
 function ProjectTechStackRoute() {
   const { projectId } = Route.useParams()
-  return <TechStackPage projectId={projectId} />
+  return <TechStackPage key={projectId} projectId={projectId} />
 }

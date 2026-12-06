@@ -1,31 +1,8 @@
 import { AlertCircle, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
-import { GenerationState } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
-
-export function PreparingTechStackCard({ onCancel }: { onCancel: () => void }) {
-  return (
-    <GenerationState
-      heading="Preparing your tech stack"
-      description="Reviewing your project requirements."
-      progressLabel="Evaluating technology choices"
-      onCancel={onCancel}
-    />
-  )
-}
-
-export function GeneratingFeaturesCard({ onCancel }: { onCancel: () => void }) {
-  return (
-    <GenerationState
-      heading="Generating your features"
-      description="Organizing your project into features and modules."
-      progressLabel="Structuring feature hierarchy"
-      onCancel={onCancel}
-    />
-  )
-}
 
 export function RecommendationFailureCard({
   onBack,

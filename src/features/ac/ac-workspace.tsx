@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
-import { GenerationState } from '@/components/brand'
+import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { ProjectContextPanel } from '@/features/prd/context/project-context-panel'
@@ -329,11 +329,15 @@ function AcWorkspaceSession({
   const [applyFailureProposalId, setApplyFailureProposalId] = useState<string | null>(null)
   const [acGeneration, setAcGeneration] = useState<AcGenerationState | null>(null)
   const [taskGeneration, setTaskGeneration] = useState<TaskGenerationState | null>(null)
+  const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
+  const [isTaskGenerationVisible, setIsTaskGenerationVisible] = useState(false)
   const [taskReviewOpen, setTaskReviewOpen] = useState(false)
   const taskAbortRef = useRef<AbortController | null>(null)
   const taskSeqRef = useRef(0)
   const taskStartRef = useRef(false)
   const acAbortRef = useRef<AbortController | null>(null)
+  const acGenerationVisibilityTimerRef = useRef<number | null>(null)
+  const taskGenerationVisibilityTimerRef = useRef<number | null>(null)
 
   useEffect(
     () => () => {
@@ -342,6 +346,12 @@ function AcWorkspaceSession({
       aiAbortRef.current?.abort()
       acAbortRef.current?.abort()
       taskAbortRef.current?.abort()
+      if (acGenerationVisibilityTimerRef.current) {
+        clearTimeout(acGenerationVisibilityTimerRef.current)
+      }
+      if (taskGenerationVisibilityTimerRef.current) {
+        clearTimeout(taskGenerationVisibilityTimerRef.current)
+      }
     },
     [],
   )
@@ -807,6 +817,16 @@ function AcWorkspaceSession({
     acAbortRef.current = controller
     const operationId = `ac_op_${Date.now()}`
     setAcGeneration({ phase: 'generating', operationId })
+    setIsAcGenerationVisible(false)
+    if (acGenerationVisibilityTimerRef.current) {
+      clearTimeout(acGenerationVisibilityTimerRef.current)
+    }
+    acGenerationVisibilityTimerRef.current = window.setTimeout(() => {
+      acGenerationVisibilityTimerRef.current = null
+      if (!controller.signal.aborted && acAbortRef.current === controller) {
+        setIsAcGenerationVisible(true)
+      }
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
     try {
       const result = await acGenerationService.generateAcceptanceCriteria({
         operationId,
@@ -828,7 +848,9 @@ function AcWorkspaceSession({
         prdWorkspaceState: project.prdWorkspaceState!,
         acGenerationResult: result,
       })
+      if (controller.signal.aborted) return
       setAcGeneration(null)
+      setIsAcGenerationVisible(false)
       setNotice('Acceptance criteria generated from the PRD.')
     } catch (error) {
       if (controller.signal.aborted) {
@@ -842,14 +864,12 @@ function AcWorkspaceSession({
         })
       }
     } finally {
+      if (acGenerationVisibilityTimerRef.current) {
+        clearTimeout(acGenerationVisibilityTimerRef.current)
+        acGenerationVisibilityTimerRef.current = null
+      }
       if (acAbortRef.current === controller) acAbortRef.current = null
     }
-  }
-
-  function cancelAcGeneration() {
-    acAbortRef.current?.abort()
-    acAbortRef.current = null
-    setAcGeneration(null)
   }
 
   async function startTaskGeneration() {
@@ -915,20 +935,34 @@ function AcWorkspaceSession({
     const controller = new AbortController()
     taskAbortRef.current = controller
     setTaskGeneration({ phase: 'generating', operationId })
-    const isPersisted = await persistNow(snapshot)
-    if (requestId !== taskSeqRef.current || controller.signal.aborted) return
-    if (!isPersisted) {
-      taskStartRef.current = false
-      taskAbortRef.current = null
-      setTaskGeneration({
-        phase: 'error',
-        operationId,
-        message:
-          'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
-      })
-      return
+    setIsTaskGenerationVisible(false)
+    if (taskGenerationVisibilityTimerRef.current) {
+      clearTimeout(taskGenerationVisibilityTimerRef.current)
     }
+    taskGenerationVisibilityTimerRef.current = window.setTimeout(() => {
+      taskGenerationVisibilityTimerRef.current = null
+      if (
+        !controller.signal.aborted &&
+        requestId === taskSeqRef.current &&
+        taskAbortRef.current === controller
+      ) {
+        setIsTaskGenerationVisible(true)
+      }
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
     try {
+      const isPersisted = await persistNow(snapshot)
+      if (requestId !== taskSeqRef.current || controller.signal.aborted) return
+      if (!isPersisted) {
+        taskStartRef.current = false
+        setTaskGeneration({
+          phase: 'error',
+          operationId,
+          message:
+            'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
+        })
+        return
+      }
+
       const result = await taskGenerationService.generateTasks({
         project,
         workspace: snapshot,
@@ -956,16 +990,24 @@ function AcWorkspaceSession({
         return
       }
       const latestProject = await projectService.getProject({ ownerId, projectId: project.id })
+      if (requestId !== taskSeqRef.current || controller.signal.aborted) return
       if (latestProject?.taskWorkspaceState || latestProject?.taskGenerationResult) {
         taskStartRef.current = false
-        setTaskGeneration(null)
         await navigate({ to: '/projects/$projectId/tasks', params: { projectId: project.id } })
+        if (requestId === taskSeqRef.current && !controller.signal.aborted) {
+          setTaskGeneration(null)
+          setIsTaskGenerationVisible(false)
+        }
         return
       }
       await saveTaskMutation.mutateAsync({ projectId: project.id, result })
+      if (requestId !== taskSeqRef.current || controller.signal.aborted) return
       taskStartRef.current = false
-      setTaskGeneration(null)
       await navigate({ to: '/projects/$projectId/tasks', params: { projectId: project.id } })
+      if (requestId === taskSeqRef.current && !controller.signal.aborted) {
+        setTaskGeneration(null)
+        setIsTaskGenerationVisible(false)
+      }
     } catch (error) {
       if (requestId !== taskSeqRef.current || controller.signal.aborted) {
         return
@@ -977,17 +1019,25 @@ function AcWorkspaceSession({
       })
       taskStartRef.current = false
     } finally {
+      if (taskGenerationVisibilityTimerRef.current) {
+        clearTimeout(taskGenerationVisibilityTimerRef.current)
+        taskGenerationVisibilityTimerRef.current = null
+      }
       if (taskAbortRef.current === controller) taskAbortRef.current = null
     }
   }
 
-  function cancelTaskGeneration() {
+  function resetTaskGeneration() {
     taskSeqRef.current += 1
     taskAbortRef.current?.abort()
     taskAbortRef.current = null
     taskStartRef.current = false
+    if (taskGenerationVisibilityTimerRef.current) {
+      clearTimeout(taskGenerationVisibilityTimerRef.current)
+      taskGenerationVisibilityTimerRef.current = null
+    }
+    setIsTaskGenerationVisible(false)
     setTaskGeneration(null)
-    setNotice('Task generation cancelled. Planning artifacts were preserved.')
   }
 
   function navigateToArtifact(artifact: 'prd' | 'ac' | 'tasks', sectionId?: string) {
@@ -1087,7 +1137,56 @@ function AcWorkspaceSession({
     /non-functional requirements/i.test(item.label),
   )?.id
   const nonFunctionalText = getPrdSectionText(document, nonFunctionalSectionId)
-  const artifactGenerationActive = Boolean(acGeneration || taskGeneration)
+  const acGenerationContent =
+    acGeneration?.phase === 'generating' ? (
+      isAcGenerationVisible ? (
+        <GenerationState operation="acceptance-criteria" />
+      ) : undefined
+    ) : acGeneration ? (
+      <div className="w-full max-w-[480px] py-8 text-center">
+        <h1 className="text-[20px] font-medium text-foreground">
+          Could not generate acceptance criteria
+        </h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary" role="alert">
+          {acGeneration.message ?? 'The current workspace was preserved.'}
+        </p>
+        <div className="mt-5 flex justify-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setIsAcGenerationVisible(false)
+              setAcGeneration(null)
+            }}
+          >
+            Back to criteria
+          </Button>
+          <Button onClick={() => void handleGenerateFromPrd()}>Try again</Button>
+        </div>
+      </div>
+    ) : undefined
+  const taskGenerationContent =
+    taskGeneration?.phase === 'generating' ? (
+      isTaskGenerationVisible ? (
+        <GenerationState operation="tasks" />
+      ) : undefined
+    ) : taskGeneration ? (
+      <div className="w-full max-w-[480px] py-8 text-center">
+        <h1 className="text-[20px] font-medium text-foreground">
+          Could not generate implementation tasks
+        </h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+          {taskGeneration.message ?? 'The existing planning artifacts were preserved.'}
+        </p>
+        <div className="mt-5 flex justify-center gap-2">
+          <Button variant="secondary" onClick={resetTaskGeneration}>
+            Back to criteria
+          </Button>
+          <Button onClick={() => void startTaskGeneration()}>Try again</Button>
+        </div>
+      </div>
+    ) : undefined
+  const artifactGenerationContent = acGenerationContent ?? taskGenerationContent
+  const artifactGenerationActive = artifactGenerationContent !== undefined
 
   return (
     <WorkspaceLayout
@@ -1100,8 +1199,9 @@ function AcWorkspaceSession({
       )}
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
-      activePanel={activePanel}
-      tocOpen={tocOpen}
+      activePanel={artifactGenerationActive ? null : activePanel}
+      tocOpen={artifactGenerationActive ? false : tocOpen}
+      generationContent={artifactGenerationContent}
       primaryActionDisabled={
         !project.taskWorkspaceState &&
         !project.taskGenerationResult &&
@@ -1157,66 +1257,7 @@ function AcWorkspaceSession({
           />
         ) : null}
 
-        {acGeneration ? (
-          <section className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5">
-            {acGeneration.phase === 'generating' ? (
-              <GenerationState
-                heading="Generating acceptance criteria"
-                description="Mapping testable criteria to confirmed features and PRD requirements."
-                progressLabel="Preparing the criteria document"
-                onCancel={cancelAcGeneration}
-              />
-            ) : (
-              <div className="w-full max-w-[480px] py-8 text-center">
-                <h1 className="text-[20px] font-medium text-foreground">
-                  Could not generate acceptance criteria
-                </h1>
-                <p
-                  className="mt-2 text-[13px] leading-relaxed text-foreground-secondary"
-                  role="alert"
-                >
-                  {acGeneration.message ?? 'The current workspace was preserved.'}
-                </p>
-                <div className="mt-5 flex justify-center gap-2">
-                  <Button variant="secondary" onClick={() => setAcGeneration(null)}>
-                    Back to criteria
-                  </Button>
-                  <Button onClick={() => void handleGenerateFromPrd()}>Try again</Button>
-                </div>
-              </div>
-            )}
-          </section>
-        ) : null}
-
-        {taskGeneration ? (
-          <section className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-5">
-            {taskGeneration.phase === 'generating' ? (
-              <GenerationState
-                heading="Generating implementation tasks"
-                description="Organizing confirmed acceptance criteria into an implementation plan."
-                progressLabel="Mapping task dependencies"
-                onCancel={cancelTaskGeneration}
-              />
-            ) : (
-              <div className="w-full max-w-[480px] py-8 text-center">
-                <h1 className="text-[20px] font-medium text-foreground">
-                  Could not generate implementation tasks
-                </h1>
-                <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                  {taskGeneration.message ?? 'The existing planning artifacts were preserved.'}
-                </p>
-                <div className="mt-5 flex justify-center gap-2">
-                  <Button variant="secondary" onClick={cancelTaskGeneration}>
-                    Back to criteria
-                  </Button>
-                  <Button onClick={() => void startTaskGeneration()}>Try again</Button>
-                </div>
-              </div>
-            )}
-          </section>
-        ) : null}
-
-        <div className={artifactGenerationActive ? 'hidden' : 'contents'}>
+        <div className="contents">
           {workspaceState.partialGeneration ? (
             <AcPartialGenerationState
               generated={workspaceState.partialGeneration.generatedModuleTitles}

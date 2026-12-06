@@ -10,5 +10,5 @@ export const Route = createFileRoute('/_user/projects/$projectId/discovery')({
 
 function ProjectDiscoveryRoute() {
   const { projectId } = Route.useParams()
-  return <DiscoveryPage projectId={projectId} />
+  return <DiscoveryPage key={projectId} projectId={projectId} />
 }

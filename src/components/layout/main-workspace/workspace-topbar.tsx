@@ -29,6 +29,7 @@ export interface WorkspaceTopbarProps {
   implementationReasons?: string[]
   implementationExtra?: ReactNode
   showProjectContext?: boolean
+  generationPending?: boolean
   primaryActionLabel?: string
   primaryActionDisabled?: boolean
   onSelectArtifact: (artifact: WorkspaceArtifactId) => void
@@ -69,6 +70,7 @@ export function WorkspaceTopbar({
   implementationReasons = [],
   implementationExtra,
   showProjectContext = true,
+  generationPending = false,
   primaryActionLabel = 'Generate AC',
   primaryActionDisabled = false,
   onSelectArtifact,
@@ -155,7 +157,7 @@ export function WorkspaceTopbar({
         </div>
 
         {/* Right: Save Indicator + Export + Generate AC + Compact Mobile Menu */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className={cn('flex shrink-0 items-center gap-2', generationPending && 'hidden')}>
           {showSaveStatus ? (
             <span
               data-testid="workspace-save-indicator"
@@ -299,7 +301,7 @@ export function WorkspaceTopbar({
           onSelectArtifact={onSelectArtifact}
           compact
         />
-        {showSaveStatus ? (
+        {showSaveStatus && !generationPending ? (
           <span
             className={cn(
               'text-[11px]',

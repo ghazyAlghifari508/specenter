@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { GenerationState } from '@/components/brand'
+import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import {
   PreWorkspaceLayout,
   type PersistenceStatus,
@@ -61,7 +61,6 @@ type DiscoverySubPhase =
   | 'followup-loading'
   | 'edit-idea'
   | 'reanalyzing'
-  | 'reanalyze-cancelling'
   | 'reanalyze-failed'
   | 'reanalyze-network'
   | 'reanalyze-insufficient-usage'
@@ -196,7 +195,7 @@ function DiscoveryWorkspaceSession({
       if (!signal?.aborted) {
         setSubPhase(nextPhase)
       }
-    }, 400)
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
   }
 
   const clearDelayedSubPhase = () => {
@@ -700,15 +699,6 @@ function DiscoveryWorkspaceSession({
     setPendingIdeaUpdate(trimmed)
   }
 
-  const cancelFollowUpPreparation = () => {
-    requestTokenRef.current += 1
-    abortControllerRef.current?.abort()
-    clearDelayedSubPhase()
-    questionActionInFlightRef.current = false
-    setIsPreparingQuestion(false)
-    setSubPhase('active')
-  }
-
   const handleSaveAndExit = async () => {
     setIsSavingExit(true)
     await adaptiveFollowUpPromiseRef.current
@@ -799,17 +789,9 @@ function DiscoveryWorkspaceSession({
         </div>
       ) : null}
 
-      {subPhase === 'followup-loading' ? (
-        <GenerationState
-          heading="Preparing your questions"
-          description="Identifying project details that still need clarification."
-          progressLabel="Reviewing your project requirements"
-          onCancel={cancelFollowUpPreparation}
-        />
-      ) : null}
+      {subPhase === 'followup-loading' ? <GenerationState operation="discovery" /> : null}
 
       {subPhase === 'reanalyzing' ||
-      subPhase === 'reanalyze-cancelling' ||
       subPhase === 'reanalyze-failed' ||
       subPhase === 'reanalyze-network' ||
       subPhase === 'reanalyze-insufficient-usage' ? (
@@ -817,22 +799,13 @@ function DiscoveryWorkspaceSession({
           status={
             subPhase === 'reanalyzing'
               ? 'loading'
-              : subPhase === 'reanalyze-cancelling'
-                ? 'cancelling'
-                : subPhase === 'reanalyze-network'
-                  ? 'network-interrupted'
-                  : subPhase === 'reanalyze-insufficient-usage'
-                    ? 'insufficient-usage'
-                    : 'failed'
+              : subPhase === 'reanalyze-network'
+                ? 'network-interrupted'
+                : subPhase === 'reanalyze-insufficient-usage'
+                  ? 'insufficient-usage'
+                  : 'failed'
           }
           planTier={planTier}
-          onCancel={() => {
-            requestTokenRef.current += 1
-            abortControllerRef.current?.abort()
-            clearDelayedSubPhase()
-            setPendingIdeaUpdate(null)
-            setSubPhase('active')
-          }}
           onRetry={() => {
             void runIdeaReanalysis(pendingIdeaUpdate ?? draft.ideaText)
           }}

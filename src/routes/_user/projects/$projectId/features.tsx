@@ -26,5 +26,12 @@ export const Route = createFileRoute('/_user/projects/$projectId/features')({
 function ProjectFeatureCanvasRoute() {
   const { projectId } = Route.useParams()
   const { returnTo, view } = Route.useSearch()
-  return <FeatureCanvasPage projectId={projectId} returnTo={returnTo} returnTaskView={view} />
+  return (
+    <FeatureCanvasPage
+      key={projectId}
+      projectId={projectId}
+      returnTo={returnTo}
+      returnTaskView={view}
+    />
+  )
 }

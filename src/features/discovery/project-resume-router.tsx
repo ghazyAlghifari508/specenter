@@ -108,6 +108,7 @@ export function ProjectWorkspaceHandoffPage({
   if (activeStage === 'idea' || activeStage === 'discovery') {
     return (
       <DiscoveryPage
+        key={project.id}
         projectId={project.id}
         projectService={projectService}
         resumedFromLibrary={Boolean(project.discoveryDraft)}
@@ -116,11 +117,13 @@ export function ProjectWorkspaceHandoffPage({
   }
 
   if (activeStage === 'tech-stack') {
-    return <TechStackPage projectId={project.id} projectService={projectService} />
+    return <TechStackPage key={project.id} projectId={project.id} projectService={projectService} />
   }
 
   if (activeStage === 'features') {
-    return <FeatureCanvasPage projectId={project.id} projectService={projectService} />
+    return (
+      <FeatureCanvasPage key={project.id} projectId={project.id} projectService={projectService} />
+    )
   }
 
   return <PrdWorkspacePage projectId={project.id} projectService={projectService} />

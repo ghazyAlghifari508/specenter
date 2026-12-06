@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { GenerationState } from '@/components/brand'
+import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
@@ -437,19 +437,6 @@ export function FeatureCanvasPage({
     void runAutoLayout()
   }, [applyCanvasState, canvasState, project, runAutoLayout])
 
-  const cancelFeatureRegeneration = useCallback(() => {
-    featureGenerationTokenRef.current += 1
-    featureGenerationAbortRef.current?.abort()
-    featureGenerationAbortRef.current = null
-    featureGenerationInFlightRef.current = false
-    if (featureGenerationTimerRef.current) {
-      clearTimeout(featureGenerationTimerRef.current)
-      featureGenerationTimerRef.current = null
-    }
-    setIsRegeneratingFeatures(false)
-    setIsFeatureGenerationVisible(false)
-  }, [])
-
   const handleRegenerateHierarchy = useCallback(async () => {
     if (featureGenerationInFlightRef.current) {
       return
@@ -491,7 +478,7 @@ export function FeatureCanvasPage({
     featureGenerationTimerRef.current = setTimeout(() => {
       featureGenerationTimerRef.current = null
       setIsFeatureGenerationVisible(true)
-    }, 400)
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
 
     try {
       const handoff = await techStackService.generateFeatures({
@@ -578,7 +565,7 @@ export function FeatureCanvasPage({
     prdVisibilityTimerRef.current = setTimeout(() => {
       prdVisibilityTimerRef.current = null
       setIsPrdLoadingVisible(true)
-    }, 400)
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
     setPrdPhase({ status: 'generating' })
 
     try {
@@ -609,12 +596,13 @@ export function FeatureCanvasPage({
         featureCanvasState: canvasState,
         initialPrdHandoff: handoff,
       })
+      if (controller.signal.aborted) return
       markSaved(savedProject.updatedAt)
-      setPrdPhase(null)
       await navigate({
         to: '/projects/$projectId/prd',
         params: { projectId: project.id },
       })
+      if (!controller.signal.aborted) setPrdPhase(null)
     } catch (err) {
       if (err instanceof PrdGenerationError) {
         if (err.code === 'cancelled') {
@@ -779,12 +767,7 @@ export function FeatureCanvasPage({
           stageClassName="hidden lg:flex"
         />
         <main className="flex flex-1 items-center justify-center">
-          <GenerationState
-            heading="Regenerating your feature hierarchy"
-            description="Rebuilding the hierarchy from your confirmed Discovery answers and selected tech stack."
-            progressLabel="Organizing project features"
-            onCancel={cancelFeatureRegeneration}
-          />
+          <GenerationState operation="features" />
         </main>
       </div>
     )
@@ -795,11 +778,6 @@ export function FeatureCanvasPage({
       <PrdGenerationStateView
         projectName={displayProjectName}
         phase={prdPhase}
-        onCancelGeneration={() => {
-          setIsPrdLoadingVisible(true)
-          setPrdPhase({ status: 'cancelling' })
-          prdAbortRef.current?.abort()
-        }}
         onRetryGeneration={() => void executePrdGeneration()}
         onBackToCanvas={() => setPrdPhase(null)}
       />

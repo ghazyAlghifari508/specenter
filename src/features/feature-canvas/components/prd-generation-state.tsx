@@ -6,7 +6,6 @@ import { UsageLimitAction } from '@/features/billing/components/usage-limit-acti
 
 export type PrdGenerationUiPhase =
   | { status: 'generating' }
-  | { status: 'cancelling' }
   | { status: 'failed'; message: string }
   | { status: 'network-interrupted'; message: string }
   | { status: 'insufficient-usage'; message: string; canUpgrade: boolean }
@@ -14,7 +13,6 @@ export type PrdGenerationUiPhase =
 export interface PrdGenerationStateViewProps {
   projectName: string
   phase: PrdGenerationUiPhase
-  onCancelGeneration: () => void
   onRetryGeneration: () => void
   onBackToCanvas: () => void
 }
@@ -22,7 +20,6 @@ export interface PrdGenerationStateViewProps {
 export function PrdGenerationStateView({
   projectName,
   phase,
-  onCancelGeneration,
   onRetryGeneration,
   onBackToCanvas,
 }: PrdGenerationStateViewProps) {
@@ -39,22 +36,8 @@ export function PrdGenerationStateView({
       />
 
       <main className="flex flex-1 items-center justify-center p-6">
-        {phase.status === 'generating' || phase.status === 'cancelling' ? (
-          <GenerationState
-            heading={
-              phase.status === 'cancelling' ? 'Cancelling PRD generation' : 'Generating your PRD'
-            }
-            description={
-              phase.status === 'cancelling'
-                ? 'Stopping generation without changing your feature hierarchy.'
-                : 'Structuring feature requirements into clear sections.'
-            }
-            progressLabel={
-              phase.status === 'cancelling' ? 'Cancelling generation' : 'Organizing requirements'
-            }
-            onCancel={phase.status === 'cancelling' ? undefined : onCancelGeneration}
-            cancelLabel="Cancel"
-          />
+        {phase.status === 'generating' ? (
+          <GenerationState operation="prd" />
         ) : (
           <div className="w-full max-w-[460px] rounded-[16px] border border-border bg-surface-elevated p-6 text-center shadow-[var(--shadow-composer)]">
             {phase.status === 'insufficient-usage' ? (

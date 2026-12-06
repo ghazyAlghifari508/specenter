@@ -5,17 +5,11 @@ import { UsageLimitAction } from '@/features/billing/components/usage-limit-acti
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
 
-export type AnalysisViewState =
-  | 'loading'
-  | 'cancelling'
-  | 'failed'
-  | 'network-interrupted'
-  | 'insufficient-usage'
+export type AnalysisViewState = 'loading' | 'failed' | 'network-interrupted' | 'insufficient-usage'
 
 export interface AnalysisStateProps {
   status: AnalysisViewState
   planTier?: PlanId
-  onCancel?: () => void
   onRetry?: () => void
   onEditIdea?: () => void
   onBackToProject?: () => void
@@ -25,29 +19,13 @@ export interface AnalysisStateProps {
 export function AnalysisState({
   status,
   planTier = 'free',
-  onCancel,
   onRetry,
   onEditIdea,
   onBackToProject,
   className,
 }: AnalysisStateProps) {
-  if (status === 'loading' || status === 'cancelling') {
-    const isCancelling = status === 'cancelling'
-
-    return (
-      <GenerationState
-        heading="Understanding your project"
-        description={
-          isCancelling
-            ? 'Stopping analysis and restoring your project description.'
-            : 'Reviewing your idea to prepare the planning process.'
-        }
-        progressLabel={isCancelling ? 'Cancelling analysis' : 'Identifying core requirements'}
-        onCancel={isCancelling ? undefined : onCancel}
-        cancelLabel="Cancel"
-        className={className}
-      />
-    )
+  if (status === 'loading') {
+    return <GenerationState operation="project-analysis" className={className} />
   }
 
   if (status === 'insufficient-usage') {

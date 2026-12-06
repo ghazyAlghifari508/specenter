@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { Info } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { GENERATION_STATE_VISIBILITY_DELAY_MS } from '@/components/brand'
 import { PreWorkspaceLayout } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import { IdeaComposer } from '@/features/landing/components/idea-composer'
 import { HERO_SUGGESTIONS, HERO_TYPING_EXAMPLES } from '@/features/landing/data/landing-content'
@@ -23,7 +24,6 @@ export interface IdeaComposerPageProps {
   projectService?: ProjectService
   discoveryService?: DiscoveryService
   planTier?: PlanId
-  cancelSettleMs?: number
   onExitNavigate?: () => void
   onInitializedProject?: (project: ProjectRecord) => void
 }
@@ -34,7 +34,6 @@ export function IdeaComposerPage({
   projectService = mockProjectService,
   discoveryService = mockDiscoveryService,
   planTier = 'free',
-  cancelSettleMs = 120,
   onExitNavigate,
   onInitializedProject,
 }: IdeaComposerPageProps) {
@@ -54,7 +53,6 @@ export function IdeaComposerPage({
 
   const abortControllerRef = useRef<AbortController | null>(null)
   const requestTokenRef = useRef(0)
-  const cancelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const analysisPendingRef = useRef(false)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -64,9 +62,6 @@ export function IdeaComposerPage({
       abortControllerRef.current?.abort()
       if (loadingTimerRef.current) {
         clearTimeout(loadingTimerRef.current)
-      }
-      if (cancelTimerRef.current) {
-        clearTimeout(cancelTimerRef.current)
       }
     }
   }, [])
@@ -84,7 +79,7 @@ export function IdeaComposerPage({
       setExitConfirmOpen(true)
       return
     }
-    if (phase === 'loading' || phase === 'cancelling') {
+    if (phase === 'loading') {
       setExitConfirmOpen(true)
       return
     }
@@ -93,20 +88,11 @@ export function IdeaComposerPage({
 
   const handleSubmitIdea = async () => {
     const trimmed = ideaText.trim()
-    if (
-      trimmed.length === 0 ||
-      analysisPendingRef.current ||
-      phase === 'loading' ||
-      phase === 'cancelling'
-    ) {
+    if (trimmed.length === 0 || analysisPendingRef.current || phase === 'loading') {
       return
     }
 
     abortControllerRef.current?.abort()
-    if (cancelTimerRef.current) {
-      clearTimeout(cancelTimerRef.current)
-      cancelTimerRef.current = null
-    }
 
     const controller = new AbortController()
     abortControllerRef.current = controller
@@ -119,7 +105,7 @@ export function IdeaComposerPage({
       if (!controller.signal.aborted && requestTokenRef.current === token) {
         setPhase('loading')
       }
-    }, 400)
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
 
     try {
       const analysis = await discoveryService.analyzeIdea({
@@ -192,30 +178,6 @@ export function IdeaComposerPage({
     }
   }
 
-  const handleCancelAnalysis = () => {
-    if (phase !== 'loading') {
-      return
-    }
-    requestTokenRef.current += 1
-    abortControllerRef.current?.abort()
-    if (loadingTimerRef.current) {
-      clearTimeout(loadingTimerRef.current)
-      loadingTimerRef.current = null
-    }
-    analysisPendingRef.current = false
-    setIsAnalysisPending(false)
-    setPhase('cancelling')
-
-    if (cancelSettleMs <= 0) {
-      setPhase('composer')
-      return
-    }
-
-    cancelTimerRef.current = setTimeout(() => {
-      cancelTimerRef.current = null
-      setPhase('composer')
-    }, cancelSettleMs)
-  }
   const handleSelectSuggestion = (suggestionId: string) => {
     const suggestion = HERO_SUGGESTIONS.find((item) => item.id === suggestionId)
     if (!suggestion) {
@@ -315,7 +277,6 @@ export function IdeaComposerPage({
         <AnalysisState
           status={phase}
           planTier={planTier}
-          onCancel={handleCancelAnalysis}
           onRetry={() => {
             void handleSubmitIdea()
           }}

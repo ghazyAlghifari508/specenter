@@ -5,6 +5,7 @@ import type { WorkspaceArtifactId } from '@/components/layout/main-workspace/art
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
+import { GENERATION_STATE_VISIBILITY_DELAY_MS } from '@/components/brand'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import {
   Dialog,
@@ -209,8 +210,26 @@ function PrdWorkspaceSession({
   const [exportOpen, setExportOpen] = useState(false)
   const [noticeToast, setNoticeToast] = useState<string | null>(null)
   const [acPhase, setAcPhase] = useState<AcGenerationUiPhase | null>(null)
+  const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
   const acAbortRef = useRef<AbortController | null>(null)
   const activeAcOpIdRef = useRef<string | null>(null)
+  const acGenerationVisibilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearAcGenerationVisibilityTimer = useCallback(() => {
+    if (acGenerationVisibilityTimerRef.current) {
+      clearTimeout(acGenerationVisibilityTimerRef.current)
+      acGenerationVisibilityTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(
+    () => () => {
+      clearAcGenerationVisibilityTimer()
+      activeAcOpIdRef.current = null
+      acAbortRef.current?.abort()
+    },
+    [clearAcGenerationVisibilityTimer],
+  )
 
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty' | 'error'>(
     shouldPersistInitialSeed ? 'dirty' : 'saved',
@@ -706,21 +725,41 @@ function PrdWorkspaceSession({
 
   // Acceptance Criteria Generation Transition (Sections 67-71)
   const executeGenerateAc = useCallback(async () => {
-    const current = workspaceRef.current
-
-    if (saveState === 'dirty') {
-      await persistStateNow(current)
+    if (activeAcOpIdRef.current) return
+    if (project.acceptanceCriteriaGenerationResult) {
+      await navigate({
+        to: '/projects/$projectId/ac',
+        params: { projectId: project.id },
+      })
+      return
     }
-
+    const current = workspaceRef.current
     const controller = new AbortController()
     const opId = `ac_op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
     acAbortRef.current = controller
     activeAcOpIdRef.current = opId
-    setAcPhase({ status: 'generating' })
-
-    const targetPrdRevision = current.document.documentRevision
 
     try {
+      if (saveState === 'dirty') {
+        await persistStateNow(current)
+      }
+      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
+
+      setIsAcGenerationVisible(false)
+      clearAcGenerationVisibilityTimer()
+      setAcPhase({ status: 'generating' })
+      acGenerationVisibilityTimerRef.current = setTimeout(() => {
+        acGenerationVisibilityTimerRef.current = null
+        if (
+          !controller.signal.aborted &&
+          activeAcOpIdRef.current === opId &&
+          acAbortRef.current === controller
+        ) {
+          setIsAcGenerationVisible(true)
+        }
+      }, GENERATION_STATE_VISIBILITY_DELAY_MS)
+
+      const targetPrdRevision = current.document.documentRevision
       const result = await acGenerationService.generateAcceptanceCriteria({
         operationId: opId,
         project,
@@ -731,12 +770,12 @@ function PrdWorkspaceSession({
         simulateOutcome: simulateAcOutcome,
       })
 
-      if (
-        controller.signal.aborted ||
-        activeAcOpIdRef.current !== opId ||
-        result.projectId !== project.id ||
-        result.sourcePrdRevision !== targetPrdRevision
-      ) {
+      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
+      if (result.projectId !== project.id || result.sourcePrdRevision !== targetPrdRevision) {
+        setAcPhase({
+          status: 'failed',
+          message: 'Project requirements changed during generation. Your PRD was preserved.',
+        })
         return
       }
 
@@ -745,13 +784,16 @@ function PrdWorkspaceSession({
         prdWorkspaceState: current,
         acGenerationResult: result,
       })
+      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
       setSaveState('saved')
-      setAcPhase(null)
+      clearAcGenerationVisibilityTimer()
       await navigate({
         to: '/projects/$projectId/ac',
         params: { projectId: project.id },
       })
+      if (activeAcOpIdRef.current === opId) setAcPhase(null)
     } catch (err) {
+      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
       if (err instanceof AcGenerationError) {
         if (err.code === 'cancelled') {
           setAcPhase(null)
@@ -777,13 +819,16 @@ function PrdWorkspaceSession({
         message: 'Your PRD content and revision history are preserved.',
       })
     } finally {
+      clearAcGenerationVisibilityTimer()
       if (acAbortRef.current === controller) {
         acAbortRef.current = null
       }
+      if (activeAcOpIdRef.current === opId) activeAcOpIdRef.current = null
     }
   }, [
     acDelayMs,
     acGenerationService,
+    clearAcGenerationVisibilityTimer,
     generateAcMutation,
     navigate,
     persistStateNow,
@@ -958,8 +1003,16 @@ function PrdWorkspaceSession({
       />
     ) : null
 
+  const acGenerationContent =
+    acPhase && (acPhase.status !== 'generating' || isAcGenerationVisible) ? (
+      <AcGenerationStageView
+        phase={acPhase}
+        onRetry={() => void executeGenerateAc()}
+        onBackToPrd={() => setAcPhase(null)}
+      />
+    ) : undefined
   const showTocPane =
-    tocOpen && !activeReviewProposal && !compareVersion && !previewVersion && !acPhase
+    tocOpen && !activeReviewProposal && !compareVersion && !previewVersion && !acGenerationContent
 
   return (
     <>
@@ -971,9 +1024,10 @@ function PrdWorkspaceSession({
         hasTasks={Boolean(project.taskGraphPreview)}
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}
-        activePanel={acPhase ? null : activePanel}
+        activePanel={acGenerationContent ? null : activePanel}
         tocOpen={showTocPane}
-        primaryActionLabel="Generate AC"
+        generationContent={acGenerationContent}
+        primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
         primaryActionDisabled={Boolean(acPhase)}
         secondaryPanelContent={secondaryPanel}
         tocContent={
@@ -1091,17 +1145,7 @@ function PrdWorkspaceSession({
         ) : null}
 
         {/* Active Center View */}
-        {acPhase ? (
-          <AcGenerationStageView
-            phase={acPhase}
-            onCancel={() => {
-              setAcPhase({ status: 'cancelling' })
-              acAbortRef.current?.abort()
-            }}
-            onRetry={() => void executeGenerateAc()}
-            onBackToPrd={() => setAcPhase(null)}
-          />
-        ) : activeReviewProposal && proposalDiff ? (
+        {activeReviewProposal && proposalDiff ? (
           <DiffReviewSurface
             mode="proposal"
             proposal={activeReviewProposal}

@@ -1,55 +1,59 @@
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { LogoLoader } from './LogoLoader'
 
+export type GenerationOperation =
+  | 'project-analysis'
+  | 'discovery'
+  | 'tech-stack'
+  | 'features'
+  | 'prd'
+  | 'acceptance-criteria'
+  | 'tasks'
+
+export const GENERATION_STATE_VISIBILITY_DELAY_MS = 400
+
+const GENERATION_OPERATION_LABELS = {
+  'project-analysis': 'Analyzing your project',
+  discovery: 'Preparing your questions',
+  'tech-stack': 'Preparing your tech stack',
+  features: 'Generating your features',
+  prd: 'Generating your PRD',
+  'acceptance-criteria': 'Generating acceptance criteria',
+  tasks: 'Generating implementation tasks',
+} satisfies Record<GenerationOperation, string>
+
 export interface GenerationStateProps {
-  heading: string
-  description: string
-  progressLabel?: string
-  onCancel?: () => void
-  cancelLabel?: string
+  operation: GenerationOperation
   className?: string
 }
 
-export function GenerationState({
-  heading,
-  description,
-  progressLabel,
-  onCancel,
-  cancelLabel = 'Cancel',
-  className,
-}: GenerationStateProps) {
+export function GenerationState({ operation, className }: GenerationStateProps) {
+  const label = GENERATION_OPERATION_LABELS[operation]
+
   return (
     <section
-      aria-live="polite"
-      aria-busy="true"
+      role="status"
+      aria-atomic="true"
       data-testid="shared-generation-state"
-      className={cn('flex w-full flex-col items-center px-5 py-8 text-center', className)}
+      className={cn('flex w-full max-w-[324px] items-center gap-5', className)}
     >
-      <LogoLoader size={56} variant="processing" label={heading} />
-      <h1 className="mt-5 text-[22px] font-medium tracking-[-0.02em] text-foreground">{heading}</h1>
-      <p className="mt-1.5 max-w-[420px] text-[14px] leading-[1.55] text-foreground-secondary">
-        {description}
-      </p>
+      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center">
+        <LogoLoader size={44} variant="processing" label={label} />
+      </span>
 
-      <div
-        role="progressbar"
-        aria-label={heading}
-        aria-valuetext="In progress"
-        className="generation-progress mt-5 h-[2px] w-full max-w-[240px] overflow-hidden rounded-full bg-border"
-      >
-        <span className="generation-progress-indicator block h-full w-[34%] rounded-full bg-accent" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-medium leading-5 text-foreground sm:whitespace-nowrap sm:text-sm">
+          {label}
+        </p>
+        <div
+          role="progressbar"
+          aria-label="Generation progress"
+          aria-valuetext="In progress"
+          className="generation-progress mt-[10px] h-[3px] w-full max-w-[260px] overflow-hidden rounded-full bg-border"
+        >
+          <span className="generation-progress-indicator block h-full w-[34%] rounded-full bg-accent" />
+        </div>
       </div>
-
-      {progressLabel ? (
-        <p className="mt-3 text-[13px] text-foreground-secondary">{progressLabel}</p>
-      ) : null}
-
-      {onCancel ? (
-        <Button type="button" variant="secondary" size="sm" className="mt-6" onClick={onCancel}>
-          {cancelLabel}
-        </Button>
-      ) : null}
     </section>
   )
 }

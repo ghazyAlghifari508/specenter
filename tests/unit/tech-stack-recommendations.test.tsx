@@ -494,7 +494,7 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
     expect(container.textContent).toContain('React')
   })
 
-  it('handles recommendation failure, manual fallback, retry without project duplication, and cancellation stale guard', async () => {
+  it('handles recommendation failure, manual fallback, retry without project duplication, and exit stale guard', async () => {
     const projectService = createMockProjectService()
     let resolveDeferred: ((val: TechStackBaseline) => void) | null = null
     const delayedService: TechStackService = {
@@ -526,11 +526,11 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
       await new Promise((resolve) => setTimeout(resolve, 420))
     })
     expect(container.textContent).toContain('Preparing your tech stack')
-    await clickButton(container, 'Cancel')
+    await clickButton(container, 'Exit')
     await flushUi()
-    expect(router.state.location.pathname).toBe('/projects/proj_cancel/discovery')
+    expect(router.state.location.pathname).toBe('/app')
 
-    // Late resolution after cancel must NOT overwrite state
+    // Late resolution after leaving must NOT overwrite project state
     if (resolveDeferred) {
       await act(async () => {
         resolveDeferred!(
@@ -548,11 +548,11 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
       })
     }
     await flushUi()
-    const storedAfterCancel = await projectService.getProject({
+    const storedAfterExit = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_cancel',
     })
-    expect(storedAfterCancel?.techStackDraft).toBeUndefined()
+    expect(storedAfterExit?.techStackDraft).toBeUndefined()
 
     // Recommendation failure -> Choose manually path
     await seedProjectForTechStack({

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { AlertCircle, ArrowLeft, ArrowRight, Loader2, Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import {
   PreWorkspaceLayout,
   type PersistenceStatus,
@@ -36,8 +37,6 @@ import { CompatibilityPanel } from './components/compatibility-panel'
 import { CompatibilityResolutionDialog } from './components/compatibility-resolution'
 import {
   FeatureGenerationFailureCard,
-  GeneratingFeaturesCard,
-  PreparingTechStackCard,
   RecommendationFailureCard,
   TechStackRecoveryBanner,
 } from './components/generation-state'
@@ -136,7 +135,7 @@ function TechStackWorkspaceSession({
     generationVisibilityTimerRef.current = setTimeout(() => {
       generationVisibilityTimerRef.current = null
       setIsGenerationStateVisible(true)
-    }, 400)
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
   }
 
   const clearDelayedGenerationVisibility = () => {
@@ -823,18 +822,7 @@ function TechStackWorkspaceSession({
       mainClassName={isCenteredPhase ? 'justify-center' : 'justify-start'}
     >
       {phase === 'preparing' && isGenerationStateVisible ? (
-        <PreparingTechStackCard
-          onCancel={() => {
-            recommendTokenRef.current += 1
-            recommendAbortRef.current?.abort()
-            clearDelayedGenerationVisibility()
-            if (draft) {
-              setPhase('workspace')
-            } else {
-              goBackToDiscovery()
-            }
-          }}
-        />
+        <GenerationState operation="tech-stack" />
       ) : null}
 
       {phase === 'recommend-failed' ? (
@@ -848,14 +836,7 @@ function TechStackWorkspaceSession({
       ) : null}
 
       {phase === 'generating-features' && isGenerationStateVisible ? (
-        <GeneratingFeaturesCard
-          onCancel={() => {
-            generateTokenRef.current += 1
-            generateAbortRef.current?.abort()
-            clearDelayedGenerationVisibility()
-            setPhase('workspace')
-          }}
-        />
+        <GenerationState operation="features" />
       ) : null}
 
       {phase === 'feature-gen-failed' ? (

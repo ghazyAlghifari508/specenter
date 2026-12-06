@@ -434,12 +434,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Generate PRD')
   })
 
-  it('aborts PRD generation cleanly on Cancel without advancing planningStage', async () => {
+  it('aborts PRD generation cleanly when leaving the route without advancing planningStage', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
     const projectService = createMockProjectService()
     const prdService = createMockPrdGenerationService()
 
-    await renderFeatureCanvasRoute({
+    const { router } = await renderFeatureCanvasRoute({
       projectService,
       prdService,
       prdDelayMs: 1200,
@@ -450,9 +450,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
     expect(container.textContent).toContain('Generating your PRD')
 
-    await clickElement(findButtonByText(container, 'Cancel'))
+    await act(async () => {
+      await router.navigate({ to: '/app' })
+    })
     await flushUi(8)
-    expect(container.textContent).toContain('Generate PRD')
+    expect(router.state.location.pathname).toBe('/app')
     const saved = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
