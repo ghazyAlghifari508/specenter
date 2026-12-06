@@ -46,7 +46,6 @@ import { TaskKanbanView } from './components/task-kanban-view'
 import { TaskListView } from './components/task-list-view'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
-import { TaskProgressSummary } from './components/task-progress-summary'
 import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
 import { collectDependencyIssues } from './domain/dependency-validation'
 import { useTaskWorkspaceStore } from './store/task-workspace-store'
@@ -550,7 +549,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <TaskWorkspaceToolbar />
-            <TaskProgressSummary />
             {graphIssues.length > 0 ? (
               <div className="border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-[11px] text-warning-text">
                 <p className="font-medium">Dependency repair required</p>

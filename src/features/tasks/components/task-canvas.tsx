@@ -24,13 +24,12 @@ import { cn } from '@/lib/cn'
 import type { ImplementationTask } from '@/schemas/task'
 import { useTheme } from '@/lib/theme'
 import { measureTaskNode } from '../canvas/dagre-layout'
-import { getDependencyWarnings, getVisibleTasks } from '../domain/task-selectors'
+import { getDependencyWarnings } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskPriorityIndicator } from './task-priority-indicator'
 
 interface TaskNodeData extends Record<string, unknown> {
   task: ImplementationTask
-  dimmed: boolean
   warning: boolean
 }
 
@@ -58,7 +57,6 @@ function TaskCanvasInner() {
 
   const { nodes, edges } = useMemo(() => {
     if (!workspace) return { nodes: [] as TaskFlowNode[], edges: [] as Edge[] }
-    const visible = new Set(getVisibleTasks(workspace).map((task) => task.id))
     const warnings = new Set(
       getDependencyWarnings(workspace.tasks).flatMap((warning) => warning.prerequisiteIds),
     )
@@ -74,7 +72,6 @@ function TaskCanvasInner() {
         selected: workspace.selectedTaskId === task.id,
         data: {
           task,
-          dimmed: !visible.has(task.id),
           warning: warnings.has(task.id) || task.reviewState.required,
         },
       }
@@ -202,7 +199,7 @@ function TaskCanvasInner() {
 }
 
 function TaskNode({ data, selected }: NodeProps<TaskFlowNode>) {
-  const { task, dimmed, warning } = data
+  const { task, warning } = data
   return (
     <div
       role="group"
@@ -212,7 +209,6 @@ function TaskNode({ data, selected }: NodeProps<TaskFlowNode>) {
         selected
           ? 'border-foreground-muted ring-1 ring-foreground-muted/20'
           : 'border-border-strong',
-        dimmed && 'opacity-35',
       )}
       data-task-id={task.id}
     >

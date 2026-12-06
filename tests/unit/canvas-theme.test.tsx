@@ -7,7 +7,7 @@ import { TaskCanvas } from '@/features/tasks/components/task-canvas'
 import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
 import { TaskListView } from '@/features/tasks/components/task-list-view'
 import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
-import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+import { initializeTaskWorkspace, setTaskStatus } from '@/features/tasks/domain/task-commands'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { ThemeProvider, useTheme } from '@/lib/theme'
 
@@ -28,6 +28,18 @@ function ThemeControls() {
       <button type="button" onClick={() => setPreference('system')}>
         System
       </button>
+    </div>
+  )
+}
+
+function TaskWorkspaceViews() {
+  const activeView = useTaskWorkspaceStore((state) => state.workspace?.activeView)
+  return (
+    <div className="flex h-[400px] w-full flex-col">
+      <TaskWorkspaceToolbar />
+      {activeView === 'canvas' ? <TaskCanvas /> : null}
+      {activeView === 'list' ? <TaskListView /> : null}
+      {activeView === 'kanban' ? <TaskKanbanView /> : null}
     </div>
   )
 }
@@ -54,6 +66,30 @@ function makeTaskWorkspace() {
           sourceRequirementIds: [],
           sourceCriterionIds: [],
           prerequisiteTaskIds: [],
+          status: 'To do',
+        },
+        {
+          id: 'task_theme_2',
+          displayId: 'T-002',
+          title: 'Connect the canvas dependency',
+          description: 'Keep the edge visible in every view.',
+          groupId: 'foundation',
+          featureIds: [],
+          sourceRequirementIds: [],
+          sourceCriterionIds: [],
+          prerequisiteTaskIds: ['task_theme_1'],
+          status: 'To do',
+        },
+        {
+          id: 'task_theme_3',
+          displayId: 'T-003',
+          title: 'Search transaction tasks',
+          description: 'Keep List search state between views.',
+          groupId: 'features',
+          featureIds: [],
+          sourceRequirementIds: [],
+          sourceCriterionIds: [],
+          prerequisiteTaskIds: ['task_theme_2'],
           status: 'To do',
         },
       ],
@@ -168,6 +204,17 @@ describe('planning canvas theme resolution', () => {
       container.querySelector('.react-flow__node [role="img"][aria-label="Priority: Medium"]'),
     ).not.toBeNull()
     expect(container.querySelector('[data-testid="task-list"]')?.textContent).toContain('T-001')
+    expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Filter'),
+      ),
+    ).toBe(false)
+    const listTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      (tab) => tab.textContent?.includes('List'),
+    )
+    act(() => listTab?.click())
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Search tasks"]')).not.toBeNull()
     const filterButton = Array.from(container.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Filter'),
     )
@@ -183,5 +230,95 @@ describe('planning canvas theme resolution', () => {
       }
     })
     expectTheme('dark')
+  })
+
+  it('keeps Canvas complete and uses canonical progress while List and Kanban retain filters', () => {
+    act(() => {
+      const store = useTaskWorkspaceStore.getState()
+      store.setSearch('transaction')
+      store.setFilter('status', 'To do')
+    })
+
+    act(() => {
+      root.render(
+        <ThemeProvider defaultPreference="light">
+          <TaskWorkspaceViews />
+        </ThemeProvider>,
+      )
+    })
+
+    const toolbar = container.querySelector('[aria-label="Task views"]')?.parentElement
+      ?.parentElement
+    expect(toolbar?.querySelector('[aria-label="Search tasks"]')).toBeNull()
+    expect(
+      Array.from(toolbar?.querySelectorAll('button') ?? []).some((button) =>
+        button.textContent?.includes('Filter'),
+      ),
+    ).toBe(false)
+    expect(toolbar?.textContent).not.toContain('Implementation progress')
+
+    const progress = toolbar?.querySelector<HTMLElement>('[role="progressbar"]')
+    expect(progress?.getAttribute('aria-label')).toBe('0 of 3 tasks completed')
+    expect(progress?.getAttribute('aria-valuenow')).toBe('0')
+    expect(toolbar?.textContent).toContain('0/3')
+
+    act(() => {
+      useTaskWorkspaceStore
+        .getState()
+        .runCommand('Complete a task', (current) =>
+          setTaskStatus(current, 'task_theme_1', 'Done', {}, NOW),
+        )
+    })
+    expect(toolbar?.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe(
+      '1 of 3 tasks completed',
+    )
+    expect(toolbar?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('33')
+    expect(toolbar?.textContent).toContain('1/3')
+
+    const taskNodes = Array.from(container.querySelectorAll('.task-flow [data-task-id]'))
+    expect(taskNodes.map((node) => node.getAttribute('data-task-id'))).toEqual([
+      'task_theme_1',
+      'task_theme_2',
+      'task_theme_3',
+    ])
+    expect(taskNodes.every((node) => !node.classList.contains('opacity-35'))).toBe(true)
+
+    const listTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      (tab) => tab.textContent?.includes('List'),
+    )
+    act(() => listTab?.click())
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Search tasks"]')?.value).toBe(
+      'transaction',
+    )
+    expect(container.textContent).toContain('T-003')
+    expect(container.textContent).not.toContain('T-001')
+    expect(container.textContent).toContain('1 of 3 tasks')
+    expect(useTaskWorkspaceStore.getState().workspace?.filters.status).toBe('To do')
+
+    const kanbanTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes('Kanban'))
+    act(() => kanbanTab?.click())
+    expect(container.querySelector<HTMLInputElement>('[aria-label="Search tasks"]')?.value).toBe(
+      'transaction',
+    )
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Filter'),
+      ),
+    ).toBe(true)
+    expect(container.textContent).toContain('T-003')
+    expect(container.textContent).not.toContain('T-001')
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
+      '33',
+    )
+
+    const canvasTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes('Canvas'))
+    act(() => canvasTab?.click())
+    expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
+    expect(container.querySelectorAll('.task-flow [data-task-id]')).toHaveLength(3)
+    expect(toolbar?.textContent).toContain('1/3')
   })
 })

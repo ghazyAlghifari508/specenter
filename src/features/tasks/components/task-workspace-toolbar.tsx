@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn'
 import type { TaskImplementationStatus, TaskPriority, TaskViewId } from '@/schemas/task'
 import { getGroupOptions, getGroupLabel } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
+import { TaskProgressIndicator } from './task-progress-indicator'
 
 const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof LayoutGrid }> = [
   { id: 'canvas', label: 'Canvas', icon: Waypoints },
@@ -68,111 +69,115 @@ export function TaskWorkspaceToolbar() {
             )
           })}
         </div>
-        <span className="hidden whitespace-nowrap text-[11px] tabular-nums text-foreground-muted sm:inline">
-          {workspace.tasks.length} tasks
-        </span>
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-        <div className="relative min-w-[120px] max-w-[230px] flex-1">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-foreground-muted"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={workspace.search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search tasks"
-            aria-label="Search tasks"
-            className="h-[32px] w-full rounded-[6px] border border-border bg-surface-elevated pr-7 pl-8 text-[11px] text-foreground outline-none placeholder:text-foreground-muted focus:border-accent sm:text-[12px]"
-          />
-          {workspace.search ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setSearch('')}
-              className="absolute top-1/2 right-2 -translate-y-1/2 text-foreground-muted hover:text-foreground"
-            >
-              <X className="size-3.5" aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className={getButtonClassName({
-              variant: 'secondary',
-              size: 'sm',
-              className: cn(
-                'h-8 shrink-0 gap-1.5 px-2 text-[11px]',
-                hasFilter && 'border-foreground-muted',
-              ),
-            })}
-          >
-            <Filter className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Filter</span>
-            {hasFilter ? <span className="text-[10px] font-medium">On</span> : null}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-[220px]">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Status</DropdownMenuLabel>
-              {STATUSES.map((status) => (
-                <DropdownMenuCheckboxItem
-                  key={status}
-                  checked={workspace.filters.status === status}
-                  onCheckedChange={(checked) => setFilter('status', checked ? status : null)}
+        {workspace.activeView !== 'canvas' ? (
+          <>
+            <div className="relative min-w-[120px] max-w-[230px] flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-foreground-muted"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={workspace.search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search tasks"
+                aria-label="Search tasks"
+                className="h-[32px] w-full rounded-[6px] border border-border bg-surface-elevated pr-7 pl-8 text-[11px] text-foreground outline-none placeholder:text-foreground-muted focus:border-accent sm:text-[12px]"
+              />
+              {workspace.search ? (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearch('')}
+                  className="absolute top-1/2 right-2 -translate-y-1/2 text-foreground-muted hover:text-foreground"
                 >
-                  {status}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Priority</DropdownMenuLabel>
-              {PRIORITIES.map((priority) => (
-                <DropdownMenuCheckboxItem
-                  key={priority}
-                  checked={workspace.filters.priority === priority}
-                  onCheckedChange={(checked) => setFilter('priority', checked ? priority : null)}
-                >
-                  {priority.replace(/^./, (letter) => letter.toUpperCase())}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Phase</DropdownMenuLabel>
-              <DropdownMenuCheckboxItem
-                checked={workspace.filters.groupId === null}
-                onCheckedChange={() => setFilter('groupId', null)}
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={getButtonClassName({
+                  variant: 'secondary',
+                  size: 'sm',
+                  className: cn(
+                    'h-8 shrink-0 gap-1.5 px-2 text-[11px]',
+                    hasFilter && 'border-foreground-muted',
+                  ),
+                })}
               >
-                All phases
-              </DropdownMenuCheckboxItem>
-              {groups.map((groupId) => (
+                <Filter className="size-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Filter</span>
+                {hasFilter ? <span className="text-[10px] font-medium">On</span> : null}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[220px]">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Status</DropdownMenuLabel>
+                  {STATUSES.map((status) => (
+                    <DropdownMenuCheckboxItem
+                      key={status}
+                      checked={workspace.filters.status === status}
+                      onCheckedChange={(checked) => setFilter('status', checked ? status : null)}
+                    >
+                      {status}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Priority</DropdownMenuLabel>
+                  {PRIORITIES.map((priority) => (
+                    <DropdownMenuCheckboxItem
+                      key={priority}
+                      checked={workspace.filters.priority === priority}
+                      onCheckedChange={(checked) =>
+                        setFilter('priority', checked ? priority : null)
+                      }
+                    >
+                      {priority.replace(/^./, (letter) => letter.toUpperCase())}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Phase</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={workspace.filters.groupId === null}
+                    onCheckedChange={() => setFilter('groupId', null)}
+                  >
+                    All phases
+                  </DropdownMenuCheckboxItem>
+                  {groups.map((groupId) => (
+                    <DropdownMenuCheckboxItem
+                      key={groupId}
+                      checked={workspace.filters.groupId === groupId}
+                      onCheckedChange={(checked) => setFilter('groupId', checked ? groupId : null)}
+                    >
+                      {getGroupLabel(groupId)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
                 <DropdownMenuCheckboxItem
-                  key={groupId}
-                  checked={workspace.filters.groupId === groupId}
-                  onCheckedChange={(checked) => setFilter('groupId', checked ? groupId : null)}
+                  checked={workspace.filters.needsReview}
+                  onCheckedChange={(checked) => setFilter('needsReview', checked)}
                 >
-                  {getGroupLabel(groupId)}
+                  Needs review
                 </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              checked={workspace.filters.needsReview}
-              onCheckedChange={(checked) => setFilter('needsReview', checked)}
-            >
-              Needs review
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={workspace.filters.unfinishedPrerequisites}
-              onCheckedChange={(checked) => setFilter('unfinishedPrerequisites', checked)}
-            >
-              Unfinished prerequisites
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <DropdownMenuCheckboxItem
+                  checked={workspace.filters.unfinishedPrerequisites}
+                  onCheckedChange={(checked) => setFilter('unfinishedPrerequisites', checked)}
+                >
+                  Unfinished prerequisites
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
+        ) : null}
+        <TaskProgressIndicator />
       </div>
     </div>
   )
