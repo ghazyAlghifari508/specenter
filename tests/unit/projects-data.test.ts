@@ -75,11 +75,15 @@ describe('F10 Project Data Foundation, Search & Sorting', () => {
         const projectWithoutFeatures = { ...project, featureCanvasState: null }
         const initialPrd = initializePrdWorkspaceFromProject(projectWithoutFeatures)
         if (!initialPrd.ok) throw new Error(initialPrd.error)
+        const legacyPrdState = {
+          ...initialPrd.state,
+          document: { ...initialPrd.state.document, sectionMappings: [] },
+        }
 
         return {
           ...projectWithoutFeatures,
           featureCanvasState: alreadySeeded ? project.featureCanvasState : null,
-          prdWorkspaceState: initialPrd.state,
+          prdWorkspaceState: legacyPrdState,
         }
       })
       seedMockProjectLibrary({ ownerId: OWNER_A, projects: legacyProjects })
@@ -94,6 +98,11 @@ describe('F10 Project Data Foundation, Search & Sorting', () => {
         fintrack?.featureCanvasState?.hierarchyRevision,
       )
       if (!fintrack?.prdWorkspaceState) throw new Error('Expected the saved PRD workspace state')
+      expect(
+        fintrack.prdWorkspaceState.document.sectionMappings.some((mapping) =>
+          mapping.sourceFeatureIds.includes('feat_add_tx'),
+        ),
+      ).toBe(true)
       expect(
         detectUpstreamContextDrift(fintrack, fintrack.prdWorkspaceState.document).changed,
       ).toBe(false)

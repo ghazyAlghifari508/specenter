@@ -142,16 +142,16 @@ export function WorkspaceLayout({
             ) : null}
 
             {/* The outline sits beside the document inside the same content area. */}
-            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:flex-row">
+            <div className="relative mx-auto flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:w-full xl:max-w-[1180px] xl:flex-row">
               <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:order-1">
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
               </div>
               {tocOpen && tocContent ? (
                 <div
                   data-testid="workspace-inline-outline"
-                  className="order-1 shrink-0 px-4 py-2 xl:order-2 xl:w-[220px] xl:overflow-y-auto xl:px-4 xl:py-8"
+                  className="order-1 shrink-0 px-4 py-2 xl:order-2 xl:w-[220px] xl:overflow-y-auto xl:px-0 xl:py-8"
                 >
-                  {tocContent}
+                  <div className="xl:border-l xl:border-border xl:pl-4">{tocContent}</div>
                 </div>
               ) : null}
             </div>

@@ -6,7 +6,12 @@ import {
   type PersistedProjectLibrary,
   type ProjectRecord,
 } from '@/schemas/project'
-import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
+import {
+  computeContentRevision,
+  extractPlainText,
+  extractTocHeadings,
+} from '@/features/prd/domain/document-identity'
+import { buildFintrackSourcePrdContent } from '@/features/prd/domain/document-seed'
 import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type {
@@ -184,10 +189,26 @@ function readLibraryStore(ownerId: string): PersistedProjectLibrary {
 
         const prdWorkspaceState = fintrack.prdWorkspaceState
         const prdDocument = prdWorkspaceState?.document
+        const canonicalFintrackPrd = buildFintrackSourcePrdContent()
+        const seededFeatureIds = new Set(
+          currentFeatureState.nodes
+            .filter((node) => node.kind === 'feature')
+            .map((node) => node.id),
+        )
+        const hasResolvableFeatureMapping =
+          prdDocument?.sectionMappings.some((mapping) =>
+            mapping.sourceFeatureIds.some((featureId) => seededFeatureIds.has(featureId)),
+          ) ?? false
+        const isCanonicalSeedDocument =
+          prdDocument?.documentRevision === computeContentRevision(canonicalFintrackPrd.content)
+        const shouldRepairSeedMappings = isCanonicalSeedDocument && !hasResolvableFeatureMapping
+        const shouldSyncFeatureRevision = prdDocument?.sourceFeatureRevision === 'feat_seed'
+
         if (
           currentFeatureState.hierarchyRevision === seededFeatureState.hierarchyRevision &&
           prdWorkspaceState &&
-          prdDocument?.sourceFeatureRevision === 'feat_seed'
+          prdDocument &&
+          (shouldSyncFeatureRevision || shouldRepairSeedMappings)
         ) {
           const previousContextRevision = computeUpstreamContextRevision({
             ...fintrack,
@@ -208,6 +229,9 @@ function readLibraryStore(ownerId: string): PersistedProjectLibrary {
                 ...prdWorkspaceState,
                 document: {
                   ...prdDocument,
+                  ...(shouldRepairSeedMappings
+                    ? { sectionMappings: canonicalFintrackPrd.sectionMappings }
+                    : {}),
                   sourceFeatureRevision: seededFeatureState.hierarchyRevision,
                   acknowledgedContextRevision:
                     computeUpstreamContextRevision(projectWithSeededFeatures),
