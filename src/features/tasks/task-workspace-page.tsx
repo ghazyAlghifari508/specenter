@@ -12,18 +12,20 @@ import { ArtifactVersionDiff } from '@/components/layout/main-workspace/artifact
 import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import { useToast } from '@/components/ui/toast'
+import { useBillingQuery } from '@/features/billing/hooks/use-billing'
+import { hasActivePaidEntitlement } from '@/features/billing/domain/billing-schema'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu'
 import {
   getExportAvailability,
   getImplementationReadiness,
 } from './domain/implementation-readiness'
+import { buildImplementationPrompt } from '@/features/project-handoff/domain/implementation-prompt'
+import { ImplementationPromptDialog } from '@/features/project-handoff/components/implementation-prompt-dialog'
+import {
+  downloadPreparedProjectArchive,
+  prepareProjectArchive,
+} from '@/features/project-export/domain/file-generation'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import {
   useProjectQuery,
@@ -58,7 +60,7 @@ export interface TaskWorkspacePageProps {
 export function TaskWorkspacePage(props: TaskWorkspacePageProps) {
   return (
     <ProjectAssistantBoundary projectId={props.projectId}>
-      <TaskWorkspacePageContent {...props} />
+      <TaskWorkspacePageContent key={props.projectId} {...props} />
     </ProjectAssistantBoundary>
   )
 }
@@ -69,6 +71,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
+  const billingQuery = useBillingQuery(user?.id)
   const refetchProject = projectQuery.refetch
   const project = projectQuery.data
   const saveMutation = useSaveTaskWorkspaceMutation(ownerId)
@@ -119,7 +122,15 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null)
   const [isRestoringVersion, setIsRestoringVersion] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
+  const [implementationPromptOpen, setImplementationPromptOpen] = useState(false)
+  const [implementationPromptState, setImplementationPromptState] = useState<{
+    prompt: string | null
+    error: string | null
+  }>({ prompt: null, error: null })
+  const [exportPending, setExportPending] = useState(false)
   const restoreInFlightRef = useRef(false)
+  const exportInFlightRef = useRef(false)
+  const implementationTriggerRef = useRef<HTMLButtonElement>(null)
   const initializedRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -283,6 +294,83 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     })
   }
 
+  function prepareImplementationPrompt() {
+    if (!project) {
+      setImplementationPromptState({
+        prompt: null,
+        error: 'This project is no longer available.',
+      })
+      return
+    }
+    try {
+      const prompt = buildImplementationPrompt(project.name)
+      if (!prompt.trim()) {
+        throw new Error('The implementation prompt is empty.')
+      }
+      setImplementationPromptState({ prompt, error: null })
+    } catch (error) {
+      setImplementationPromptState({
+        prompt: null,
+        error: error instanceof Error ? error.message : 'Could not prepare the prompt.',
+      })
+    }
+  }
+
+  function openImplementationPrompt() {
+    if (!implementationEntitled) {
+      void navigate({ to: '/settings/billing/plans' })
+      return
+    }
+    if (!readiness.available || !project) {
+      return
+    }
+    prepareImplementationPrompt()
+    setImplementationPromptOpen(true)
+  }
+
+  function changeImplementationPromptOpen(open: boolean) {
+    setImplementationPromptOpen(open)
+    if (!open) {
+      setImplementationPromptState({ prompt: null, error: null })
+    }
+  }
+
+  async function exportProjectZip() {
+    if (exportInFlightRef.current) {
+      return
+    }
+    if (!project) {
+      toast.add({
+        type: 'error',
+        title: "Couldn't export this project.",
+        description: 'Project is no longer available.',
+        timeout: 6000,
+      })
+      return
+    }
+    if (!getExportAvailability(project).available) {
+      navigateToArtifact('prd')
+      return
+    }
+    exportInFlightRef.current = true
+    setExportPending(true)
+    try {
+      const prepared = await prepareProjectArchive(project)
+      downloadPreparedProjectArchive(prepared)
+      toast.add({ title: 'Project export download started.', timeout: 3500 })
+    } catch (error) {
+      toast.add({
+        type: 'error',
+        title: "Couldn't export this project.",
+        description: error instanceof Error ? error.message : 'The archive could not be prepared.',
+        timeout: 6000,
+      })
+    } finally {
+      exportInFlightRef.current = false
+      setExportPending(false)
+    }
+  }
+
   function togglePanel(panel: Exclude<WorkspacePanelId, null>) {
     if (panel === 'ai') {
       setActivePanel(null)
@@ -298,7 +386,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   }
 
   const readiness = getImplementationReadiness(project, workspace?.tasks ?? [])
-  const exportAvailability = getExportAvailability(project)
+  const implementationEntitled = Boolean(
+    billingQuery.data && hasActivePaidEntitlement(billingQuery.data.subscription),
+  )
   const hasTasks = Boolean(project?.taskWorkspaceState ?? project?.taskGenerationResult)
   const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
@@ -334,6 +424,22 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     restoreImpact.resetCount > 0 || restoreImpact.removedCount > 0
       ? `${restoreImpact.resetCount > 0 ? `${restoreImpact.resetCount} completed or active task${restoreImpact.resetCount === 1 ? '' : 's'} will return to To do for review. ` : ''}${restoreImpact.removedCount > 0 ? `${restoreImpact.removedCount} completed or active task${restoreImpact.removedCount === 1 ? '' : 's'} will leave the active plan. ` : ''}Your current plan will remain available in Version History.`
       : undefined
+
+  if (!project && !projectQuery.isLoading) {
+    return (
+      <main className="flex h-screen flex-col items-center justify-center gap-3 bg-background px-5 text-center">
+        <AlertTriangle className="size-5 text-warning" aria-hidden="true" />
+        <h1 className="text-[18px] font-semibold text-foreground">Project unavailable</h1>
+        <p className="max-w-[460px] text-[12px] text-foreground-secondary">
+          The project may have been deleted or you may no longer have access to it. Return to your
+          projects to continue.
+        </p>
+        <Button size="sm" onClick={() => void navigate({ to: '/app' })}>
+          Back to projects
+        </Button>
+      </main>
+    )
+  }
 
   async function confirmTaskVersionRestore(version: TaskVersion | null) {
     if (!version || !workspace || !project || restoreInFlightRef.current) return
@@ -389,12 +495,12 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       activePanel={visiblePanel}
       tocOpen={false}
       implementationAvailable={readiness.available}
-      implementationReasons={readiness.reasons}
-      implementationExtra={<TaskCliImplementationActions />}
+      implementationEntitled={implementationEntitled}
+      implementationAccessLoading={billingQuery.isLoading}
+      implementationTriggerRef={implementationTriggerRef}
+      exportPending={exportPending}
       showProjectContext={false}
-      onImplementWithAI={() =>
-        void navigate({ to: '/projects/$projectId/implement', params: { projectId } })
-      }
+      onImplementWithAI={openImplementationPrompt}
       primaryActionDisabled={true}
       secondaryPanelContent={
         visiblePanel === 'ai' ? (
@@ -477,11 +583,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         void navigate({ to: '/projects/$projectId/discovery', params: { projectId } })
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
-      onOpenExport={() =>
-        exportAvailability.available
-          ? void navigate({ to: '/projects/$projectId/export', params: { projectId } })
-          : navigateToArtifact('prd')
-      }
+      onOpenExport={() => void exportProjectZip()}
       onRetrySave={() => {
         clearError()
         if (workspace) {
@@ -576,20 +678,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               </div>
             ) : null}
             {workspace.cli.status === 'failed' ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-danger/30 bg-danger-subtle px-4 py-1.5 text-[11px] text-danger-text">
-                <span>
-                  CLI synchronization failed. Current Kanban progress is preserved.
-                  {workspace.cli.failureMessage ? ` ${workspace.cli.failureMessage}` : ''}
-                </span>
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() =>
-                    navigate({ to: '/projects/$projectId/implement', params: { projectId } })
-                  }
-                >
-                  Reconnect CLI
-                </button>
+              <div className="border-b border-danger/30 bg-danger-subtle px-4 py-1.5 text-[11px] text-danger-text">
+                CLI synchronization failed. Current task progress is preserved.
+                {workspace.cli.failureMessage ? ` ${workspace.cli.failureMessage}` : ''}
               </div>
             ) : null}
             {cliNotice ? (
@@ -647,24 +738,15 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         }}
         onConfirm={() => void confirmTaskVersionRestore(restoreVersion)}
       />
+      <ImplementationPromptDialog
+        key={projectId}
+        open={implementationPromptOpen}
+        prompt={implementationPromptState.prompt}
+        preparationError={implementationPromptState.error}
+        finalFocus={implementationTriggerRef}
+        onOpenChange={changeImplementationPromptOpen}
+        onRetry={prepareImplementationPrompt}
+      />
     </WorkspaceLayout>
-  )
-}
-
-function TaskCliImplementationActions() {
-  const workspace = useTaskWorkspaceStore((state) => state.workspace)
-  const cliBusy = useTaskWorkspaceStore((state) => state.cliBusy)
-  const retryCli = useTaskWorkspaceStore((state) => state.retryCli)
-  if (!workspace) return null
-  return (
-    <>
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <DropdownMenuLabel>CLI status — {workspace.cli.status}</DropdownMenuLabel>
-        <DropdownMenuItem disabled={cliBusy} onClick={() => void retryCli()}>
-          Check for status updates
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
-    </>
   )
 }

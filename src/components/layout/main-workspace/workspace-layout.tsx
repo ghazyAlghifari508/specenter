@@ -1,5 +1,5 @@
 import { MessageSquare, X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +22,10 @@ export interface WorkspaceLayoutProps {
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
   implementationAvailable?: boolean
-  implementationReasons?: string[]
-  implementationExtra?: ReactNode
+  implementationEntitled?: boolean
+  implementationAccessLoading?: boolean
+  implementationTriggerRef?: RefObject<HTMLButtonElement | null>
+  exportPending?: boolean
   showProjectContext?: boolean
   generationContent?: ReactNode
   activePanel: WorkspacePanelId
@@ -58,8 +60,10 @@ export function WorkspaceLayout({
   tasksNeedsReview,
   saveState,
   implementationAvailable,
-  implementationReasons,
-  implementationExtra,
+  implementationEntitled,
+  implementationAccessLoading,
+  implementationTriggerRef,
+  exportPending,
   showProjectContext = true,
   generationContent,
   activePanel,
@@ -100,8 +104,10 @@ export function WorkspaceLayout({
         tasksNeedsReview={tasksNeedsReview}
         saveState={saveState}
         implementationAvailable={implementationAvailable}
-        implementationReasons={implementationReasons}
-        implementationExtra={implementationExtra}
+        implementationEntitled={implementationEntitled}
+        implementationAccessLoading={implementationAccessLoading}
+        implementationTriggerRef={implementationTriggerRef}
+        exportPending={exportPending}
         showProjectContext={showProjectContext && !hasGenerationContent}
         generationPending={hasGenerationContent}
         primaryActionLabel={primaryActionLabel}

@@ -6,10 +6,7 @@ import { buildSplitProposal } from '@/features/tasks/domain/task-proposal'
 import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult, PrdDocument } from '@/schemas/prd'
 import type { TaskGenerationResult, TaskSeed, TaskWorkspaceState } from '@/schemas/task'
-import {
-  buildCliSetupInstructions,
-  buildImplementationPrompt,
-} from '@/features/project-handoff/domain/implementation-prompt'
+import { buildImplementationPrompt } from '@/features/project-handoff/domain/implementation-prompt'
 import { createMockCliConnectionService } from '@/features/project-handoff/domain/cli-connection'
 import {
   buildExportManifest,
@@ -21,6 +18,7 @@ import {
 } from '@/features/project-export/domain/export-snapshot'
 import { sanitizeProjectSlug } from '@/features/project-export/domain/filenames'
 import { createZipBytes } from '@/features/project-export/domain/file-generation'
+import * as projectExportFiles from '@/features/project-export/domain/file-generation'
 import { serializeTasksToMarkdown } from '@/features/project-export/domain/tasks-markdown'
 
 const OWNER = 'owner_f17'
@@ -190,16 +188,12 @@ function projectFixture(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
 }
 
 describe('F17 implementation handoff', () => {
-  it('builds the canonical prompt and setup text without invented commands or credentials', () => {
+  it('builds the canonical prompt without invented commands or credentials', () => {
     const prompt = buildImplementationPrompt('Fintrack')
-    const setup = buildCliSetupInstructions('Fintrack')
     expect(prompt).toContain('Fintrack')
     expect(prompt).toContain('configured Specenter CLI, if available')
     expect(prompt).toContain('exported planning files')
     expect(prompt).not.toMatch(/npm install|npx |specenter login|access token/i)
-    expect(setup).toContain('Fintrack')
-    expect(setup).toContain('Prototype note')
-    expect(setup).not.toMatch(/npm install|npx |specenter login/i)
   })
 
   it('resolves deterministic simulated connection outcomes without claiming real connectivity', async () => {
@@ -326,6 +320,35 @@ describe('F17 implementation handoff', () => {
     expect(strFromU8(unpacked['fintrack-unicode/prd.md']!)).toContain('Fintrack PRD')
     expect(strFromU8(unpacked['fintrack-unicode/acceptance-criteria.md']!)).toContain('AC-001')
     expect(strFromU8(unpacked['fintrack-unicode/tasks.md']!)).toContain('T-001')
+  })
+
+  it('prepares a direct ZIP from the current committed exportable artifacts', async () => {
+    const prepareProjectArchive = projectExportFiles.prepareProjectArchive
+    expect(prepareProjectArchive).toBeTypeOf('function')
+    if (!prepareProjectArchive) return
+
+    const prepared = await prepareProjectArchive(projectFixture())
+    expect(prepared.snapshot.format).toBe('zip')
+    expect(prepared.snapshot.selectedArtifacts).toEqual(['prd', 'ac', 'tasks'])
+    expect(Object.keys(unzipSync(prepared.zipBytes!))).toEqual([
+      'fintrack-unicode/prd.md',
+      'fintrack-unicode/acceptance-criteria.md',
+      'fintrack-unicode/tasks.md',
+    ])
+  })
+
+  it('keeps a single selected artifact in the direct ZIP archive', async () => {
+    const prepareProjectArchive = projectExportFiles.prepareProjectArchive
+    expect(prepareProjectArchive).toBeTypeOf('function')
+    if (!prepareProjectArchive) return
+
+    const project = projectFixture({ acWorkspaceState: null, taskWorkspaceState: null })
+    const prepared = await prepareProjectArchive(project)
+    expect(prepared.snapshot.format).toBe('zip')
+    expect(Object.keys(unzipSync(prepared.zipBytes!))).toEqual(['fintrack-unicode/prd.md'])
+    expect(strFromU8(unzipSync(prepared.zipBytes!)['fintrack-unicode/prd.md']!)).toContain(
+      'Fintrack PRD',
+    )
   })
 
   it('keeps zip entries limited to the selected artifacts', async () => {

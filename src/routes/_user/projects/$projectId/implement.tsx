@@ -1,14 +1,18 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { ImplementPage } from '@/features/project-handoff/components/implement-page'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_user/projects/$projectId/implement')({
   head: () => ({
     meta: [{ title: 'Implement with AI — Specenter' }],
   }),
+  beforeLoad: ({ params }) => {
+    throw redirect({
+      to: '/projects/$projectId/tasks',
+      params: { projectId: params.projectId },
+    })
+  },
   component: ProjectImplementRoute,
 })
 
 function ProjectImplementRoute() {
-  const { projectId } = Route.useParams()
-  return <ImplementPage key={projectId} projectId={projectId} />
+  return null
 }

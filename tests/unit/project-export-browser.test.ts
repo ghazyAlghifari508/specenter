@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { copyText } from '@/lib/clipboard'
-import { downloadMarkdown } from '@/features/project-export/domain/file-generation'
+import {
+  downloadMarkdown,
+  downloadPreparedProjectArchive,
+} from '@/features/project-export/domain/file-generation'
+import type { ExportSnapshot } from '@/features/project-export/domain/export-snapshot'
 import {
   readExportPreference,
   writeExportPreference,
@@ -11,11 +15,6 @@ import {
   initialConnectionForProject,
   writeMockCliConnection,
 } from '@/features/project-handoff/domain/cli-connection'
-import {
-  clearReturningUserForTests,
-  hasOpenedImplementationHandoff,
-  markImplementationHandoffOpened,
-} from '@/features/project-handoff/domain/returning-user'
 
 describe('F17 clipboard and download helpers', () => {
   beforeEach(() => {
@@ -72,6 +71,50 @@ describe('F17 clipboard and download helpers', () => {
     expect(await captured!.text()).toBe('# Fintrack\n\nExact content.\n')
   })
 
+  it('initiates the existing ZIP download only after a prepared archive is available', () => {
+    const captured: Blob[] = []
+    const createObjectURL = vi.fn((blob: Blob) => {
+      captured.push(blob)
+      return 'blob:f17-zip'
+    })
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const snapshot: ExportSnapshot = {
+      projectId: 'proj_zip',
+      projectName: 'Archive',
+      selectedArtifacts: ['prd', 'ac'],
+      requestedFormat: 'zip',
+      format: 'zip',
+      filename: 'archive-plan.zip',
+      rootDirectory: 'archive/',
+      files: [
+        { artifactKind: 'prd', name: 'prd.md', path: 'archive/prd.md', content: '# PRD\n' },
+        {
+          artifactKind: 'ac',
+          name: 'acceptance-criteria.md',
+          path: 'archive/acceptance-criteria.md',
+          content: '# AC\n',
+        },
+      ],
+      fileCount: 2,
+      artifactRevisions: { prd: 'prd-1', ac: 'ac-1', tasks: null },
+    }
+
+    downloadPreparedProjectArchive({
+      snapshot,
+      zipBytes: new Uint8Array([0x50, 0x4b]),
+      markdown: null,
+    })
+
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(captured[0]?.type).toBe('application/zip')
+  })
+
   it('persists export selection and format per project', () => {
     window.sessionStorage.clear()
     writeExportPreference('proj_a', { selected: ['prd', 'tasks'], requestedFormat: 'markdown' })
@@ -82,17 +125,10 @@ describe('F17 clipboard and download helpers', () => {
     expect(readExportPreference('proj_b')).toBeNull()
   })
 
-  it('keeps simulated connection and returning-user state project-scoped', () => {
-    clearReturningUserForTests()
+  it('keeps simulated connection state project-scoped', () => {
     clearMockCliConnection('proj_state')
-    expect(hasOpenedImplementationHandoff('proj_state')).toBe(false)
     expect(initialConnectionForProject('proj_state', 'failed').state).toBe('expired')
     expect(initialConnectionForProject('proj_state', 'disconnected').state).toBe('not-connected')
-
-    markImplementationHandoffOpened('proj_state', '2026-11-29T10:00:00.000Z')
-    expect(hasOpenedImplementationHandoff('proj_state')).toBe(true)
-    expect(hasOpenedImplementationHandoff('proj_other')).toBe(false)
-    expect(initialConnectionForProject('proj_state', 'failed').state).toBe('expired')
 
     writeMockCliConnection({
       projectId: 'proj_state',

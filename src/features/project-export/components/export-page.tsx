@@ -35,7 +35,11 @@ import {
   type ExportSnapshot,
 } from '../domain/export-snapshot'
 import { readExportPreference, writeExportPreference } from '../domain/export-preference'
-import { createZipBytes, downloadBytes, downloadMarkdown } from '../domain/file-generation'
+import {
+  createZipBytes,
+  downloadPreparedProjectArchive,
+  type PreparedProjectArchive,
+} from '../domain/file-generation'
 import { FilePreviewPage } from './file-preview'
 
 export interface ExportPageProps {
@@ -43,11 +47,7 @@ export interface ExportPageProps {
   projectService?: ProjectService
 }
 
-interface PreparedExport {
-  snapshot: ExportSnapshot
-  zipBytes: Uint8Array | null
-  markdown: string | null
-}
+type PreparedExport = PreparedProjectArchive
 
 export function ExportPage({ projectId, projectService }: ExportPageProps) {
   const navigate = useNavigate()
@@ -129,17 +129,7 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
   }
 
   function downloadPrepared(preparedExport: PreparedExport) {
-    if (preparedExport.snapshot.format === 'zip') {
-      if (!preparedExport.zipBytes) {
-        throw new Error('ZIP output is unavailable.')
-      }
-      downloadBytes(preparedExport.snapshot.filename, preparedExport.zipBytes, 'application/zip')
-      return
-    }
-    if (preparedExport.markdown === null) {
-      throw new Error('Markdown output is unavailable.')
-    }
-    downloadMarkdown(preparedExport.snapshot.filename, preparedExport.markdown)
+    downloadPreparedProjectArchive(preparedExport)
   }
 
   async function prepareExport(

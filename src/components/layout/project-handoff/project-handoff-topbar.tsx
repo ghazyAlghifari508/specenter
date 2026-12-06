@@ -7,7 +7,7 @@ export interface ProjectHandoffTopbarProps {
   onBack: () => void
 }
 
-/** Dedicated 52px topbar for Implement with AI and Export Project routes. */
+/** Shared 52px topbar for project export and file preview routes. */
 export function ProjectHandoffTopbar({
   projectName,
   backLabel = 'Back to workspace',

@@ -1,14 +1,19 @@
-import { ChevronDown, SlidersHorizontal, Terminal } from 'lucide-react'
-import type { ReactNode } from 'react'
+import {
+  ChevronDown,
+  Download,
+  Loader2,
+  LockKeyhole,
+  SlidersHorizontal,
+  Terminal,
+} from 'lucide-react'
+import type { RefObject } from 'react'
 import { useEffect, useState } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -26,8 +31,10 @@ export interface WorkspaceTopbarProps {
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
   implementationAvailable?: boolean
-  implementationReasons?: string[]
-  implementationExtra?: ReactNode
+  implementationEntitled?: boolean
+  implementationAccessLoading?: boolean
+  implementationTriggerRef?: RefObject<HTMLButtonElement | null>
+  exportPending?: boolean
   showProjectContext?: boolean
   generationPending?: boolean
   primaryActionLabel?: string
@@ -67,8 +74,10 @@ export function WorkspaceTopbar({
   tasksNeedsReview,
   saveState,
   implementationAvailable = false,
-  implementationReasons = [],
-  implementationExtra,
+  implementationEntitled = true,
+  implementationAccessLoading = false,
+  implementationTriggerRef,
+  exportPending = false,
   showProjectContext = true,
   generationPending = false,
   primaryActionLabel = 'Generate AC',
@@ -187,6 +196,7 @@ export function WorkspaceTopbar({
           {onImplementWithAI ? (
             <DropdownMenu>
               <DropdownMenuTrigger
+                ref={implementationTriggerRef}
                 aria-label="Implementation actions"
                 className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
               >
@@ -194,35 +204,49 @@ export function WorkspaceTopbar({
                 <span className="hidden sm:inline">Implementation</span>
                 <ChevronDown className="size-3 text-foreground-muted" aria-hidden="true" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[280px]">
-                <DropdownMenuGroup>
-                  {!implementationAvailable && implementationReasons.length > 0 ? (
-                    <DropdownMenuLabel className="normal-case tracking-normal text-warning">
-                      Complete task plan before copying project prompt.
-                    </DropdownMenuLabel>
+              <DropdownMenuContent align="end" className="w-[224px]">
+                <DropdownMenuItem
+                  disabled={
+                    implementationAccessLoading ||
+                    (implementationEntitled && !implementationAvailable)
+                  }
+                  onClick={onImplementWithAI}
+                  className="h-9 gap-2.5 px-2.5"
+                >
+                  <Terminal
+                    className="size-4 shrink-0 text-foreground-secondary"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 text-[13px] font-medium">Implement with AI</span>
+                  {!implementationEntitled && !implementationAccessLoading ? (
+                    <LockKeyhole
+                      className="size-3.5 shrink-0 text-foreground-muted"
+                      aria-hidden="true"
+                    />
                   ) : null}
-                  <DropdownMenuItem
-                    disabled={!implementationAvailable}
-                    onClick={onImplementWithAI}
-                    className="h-auto py-1.5"
-                  >
-                    <span className="flex flex-col">
-                      <span className="text-[13px] font-medium">Implement with AI</span>
-                      <span className="text-[11px] text-foreground-muted">
-                        Set up CLI and copy the project prompt.
-                      </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={exportPending}
+                  onClick={onOpenExport}
+                  className="h-9 gap-2.5 px-2.5"
+                >
+                  {exportPending ? (
+                    <Loader2
+                      className="size-4 shrink-0 animate-spin text-foreground-secondary"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Download
+                      className="size-4 shrink-0 text-foreground-secondary"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 text-[13px] font-medium">Export ZIP</span>
+                  {exportPending ? (
+                    <span className="sr-only" role="status">
+                      Preparing export
                     </span>
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-                {implementationExtra}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onOpenExport} className="h-auto py-1.5">
-                  <span className="flex flex-col">
-                    <span className="text-[13px] font-medium">Export project</span>
-                    <span className="text-[11px] text-foreground-muted">
-                      Download planning files.
-                    </span>
-                  </span>
+                  ) : null}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
