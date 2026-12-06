@@ -184,6 +184,57 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
     expect(isSafeLinkUrl('javascript:alert(1)')).toBe(false)
   })
 
+  it('keeps Mermaid and folder trees as whitespace-preserving code blocks through the Markdown path', () => {
+    const project = createBaseProject({
+      initialPrdHandoff: {
+        ...createBaseProject().initialPrdHandoff!,
+        sections: [
+          {
+            id: 'sec_architecture',
+            heading: '6. Architecture & Tech Stack',
+            content: [
+              '### 6.1 High-Level Architecture',
+              '',
+              '```mermaid',
+              'flowchart LR',
+              '  user --> client',
+              '```',
+              '',
+              '### 6.3 Folder Structure',
+              '',
+              '```text',
+              'src/',
+              '├── app/',
+              '└── features/',
+              '    └── transactions/',
+              '```',
+            ].join('\n'),
+            featureIds: [],
+          },
+        ],
+      },
+    })
+    const initialized = initializePrdWorkspaceFromProject(project)
+    expect(initialized.ok).toBe(true)
+    if (!initialized.ok) return
+
+    const blocks = initialized.state.document.content.content ?? []
+    const codeBlocks = blocks.filter((node) => node.type === 'codeBlock')
+    expect(codeBlocks).toHaveLength(2)
+    expect(codeBlocks[0]?.attrs?.language).toBe('mermaid')
+    expect(codeBlocks[0]?.content?.map((node) => node.text ?? '').join('')).toBe(
+      'flowchart LR\n  user --> client',
+    )
+    expect(codeBlocks[1]?.content?.map((node) => node.text ?? '').join('')).toBe(
+      'src/\n├── app/\n└── features/\n    └── transactions/',
+    )
+
+    const markdown = serializePrdJsonToMarkdown(initialized.state.document.content)
+    expect(markdown.match(/```mermaid/g)).toHaveLength(1)
+    expect(markdown).toContain('  user --> client')
+    expect(markdown).toContain('    └── transactions/')
+  })
+
   it('ignores non-material canvas position changes when detecting upstream context drift', () => {
     const project = createBaseProject({
       featureCanvasState: {
