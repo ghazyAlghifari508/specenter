@@ -829,6 +829,9 @@ function PrdWorkspaceSession({
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
         tocOpen={showTocPane}
+        outlineToggleEnabled={
+          !activeReviewProposal && !compareVersion && !previewVersion && !acGenerationContent
+        }
         generationContent={acGenerationContent}
         primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
         primaryActionDisabled={Boolean(acPhase)}
@@ -1000,13 +1003,11 @@ function PrdWorkspaceSession({
             documentId={workspaceState.document.id}
             documentRevision={workspaceState.document.documentRevision}
             initialContent={workspaceState.document.content}
-            tocOpen={tocOpen}
             scrollToSectionRequest={scrollToSectionReq}
             onEditorReady={(ed) => {
               editorRef.current = ed
             }}
             onActiveSectionChange={setActiveSectionId}
-            onOpenOutline={() => setTocOpen(true)}
             onEditWithAi={(ctx) => {
               setSelectedContext(ctx)
               setActivePanel(null)

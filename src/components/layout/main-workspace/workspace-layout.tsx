@@ -1,4 +1,4 @@
-import { ListTree, MessageSquare, X } from 'lucide-react'
+import { MessageSquare, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
   DropdownMenu,
@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
+import { DocumentOutlineToggle } from '@/features/prd/components/document-outline-toggle'
 import type { WorkspaceArtifactId } from './artifact-tabs'
 import { WorkspaceRail, type WorkspacePanelId } from './workspace-rail'
 import { type WorkspaceSaveState, WorkspaceTopbar } from './workspace-topbar'
@@ -27,6 +28,7 @@ export interface WorkspaceLayoutProps {
   generationContent?: ReactNode
   activePanel: WorkspacePanelId
   tocOpen: boolean
+  outlineToggleEnabled?: boolean
   primaryActionLabel?: string
   primaryActionDisabled?: boolean
   secondaryPanelContent?: ReactNode
@@ -62,6 +64,7 @@ export function WorkspaceLayout({
   generationContent,
   activePanel,
   tocOpen,
+  outlineToggleEnabled,
   primaryActionLabel,
   primaryActionDisabled,
   secondaryPanelContent,
@@ -82,6 +85,9 @@ export function WorkspaceLayout({
   children,
 }: WorkspaceLayoutProps) {
   const hasGenerationContent = generationContent !== undefined
+  const canReopenOutline =
+    outlineToggleEnabled ??
+    ((activeArtifact === 'prd' || activeArtifact === 'ac') && Boolean(tocContent))
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
@@ -141,7 +147,12 @@ export function WorkspaceLayout({
 
             {/* Main Center Workspace Area */}
             <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-              {children}
+              {canReopenOutline ? (
+                <div className="flex h-10 shrink-0 items-center justify-end border-b border-border bg-surface px-3 sm:px-4">
+                  {!tocOpen ? <DocumentOutlineToggle onClick={onToggleToc} /> : null}
+                </div>
+              ) : null}
+              <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
             </div>
 
             {/* Right Table of Contents: Desktop docked 214px, Tablet/Mobile slide-over sheet */}
@@ -195,20 +206,6 @@ export function WorkspaceLayout({
           >
             <MessageSquare className="size-3.5" aria-hidden="true" />
             <span>AI assistant</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleToc}
-            className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-[12px] font-medium transition-colors',
-              tocOpen
-                ? 'bg-accent-soft text-accent'
-                : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
-            )}
-          >
-            <ListTree className="size-3.5" aria-hidden="true" />
-            <span>Outline</span>
           </button>
 
           <DropdownMenu>

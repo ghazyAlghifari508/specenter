@@ -1,7 +1,7 @@
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
-import { ListTree } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { PrdJsonNode, SelectedPrdContext } from '@/schemas/prd'
+import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { buildPrdEditorExtensions } from './editor-extensions'
 import { SelectionToolbar } from './selection-toolbar'
 
@@ -11,11 +11,9 @@ export interface PrdEditorProps {
   documentId: string
   documentRevision: string
   initialContent: PrdJsonNode
-  tocOpen: boolean
   scrollToSectionRequest: { sectionId: string; nonce: number } | null
   onEditorReady?: (editor: Editor | null) => void
   onActiveSectionChange: (sectionId: string | null) => void
-  onOpenOutline: () => void
   onEditWithAi: (context: SelectedPrdContext) => void
 }
 
@@ -25,11 +23,9 @@ export function PrdEditor({
   documentId,
   documentRevision,
   initialContent,
-  tocOpen,
   scrollToSectionRequest,
   onEditorReady,
   onActiveSectionChange,
-  onOpenOutline,
   onEditWithAi,
 }: PrdEditorProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -45,8 +41,7 @@ export function PrdEditor({
       editorProps: {
         attributes: {
           'aria-label': `${projectName} Product Requirements Document editor`,
-          class:
-            'prd-prosemirror focus:outline-none min-h-[420px] text-[15px] leading-[1.68] text-foreground',
+          class: 'prd-prosemirror focus:outline-none min-h-[420px]',
         },
       },
     },
@@ -119,31 +114,18 @@ export function PrdEditor({
     }
 
     container.addEventListener('scroll', handleScroll, { passive: true })
+    requestAnimationFrame(handleScroll)
     return () => container.removeEventListener('scroll', handleScroll)
   }, [onActiveSectionChange])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      {!tocOpen ? (
-        <div className="flex min-h-[40px] shrink-0 items-center justify-end border-b border-border bg-surface px-3 py-1 sm:px-4">
-          <button
-            type="button"
-            aria-label="Open outline"
-            onClick={onOpenOutline}
-            className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-border bg-surface-elevated px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover"
-          >
-            <ListTree className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-            <span>Outline</span>
-          </button>
-        </div>
-      ) : null}
-
       <div
         ref={scrollContainerRef}
         data-testid="prd-editor-scroll-region"
         className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8"
       >
-        <div className="relative mx-auto w-full max-w-[640px]">
+        <PrdDocumentFrame className="relative">
           {/* Document Header */}
           <div className="mb-6 border-b border-border pb-5">
             <h1 className="text-[28px] font-semibold tracking-[-0.025em] text-foreground">
@@ -163,7 +145,7 @@ export function PrdEditor({
           />
 
           <EditorContent editor={editor} />
-        </div>
+        </PrdDocumentFrame>
       </div>
     </div>
   )

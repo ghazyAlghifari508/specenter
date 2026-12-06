@@ -240,6 +240,9 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).toContain('The user is signed in.')
     expect(container.textContent).toContain('sec_4_2')
     expect(container.textContent).toContain('source needs review')
+    expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
+      'max-w-[960px]',
+    )
   })
 
   it('keeps criteria read-only and applies an AI proposal without a coverage review feature', async () => {

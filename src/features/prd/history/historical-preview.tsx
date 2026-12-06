@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import type { PrdJsonNode, PrdVersion } from '@/schemas/prd'
+import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { formatVersionTimestamp } from './version-history'
 
 export interface HistoricalPreviewProps {
@@ -132,20 +133,19 @@ export function HistoricalPreview({
 
       {/* Isolated Read-Only Document Surface (cannot modify live editor!) */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8">
-        <div
-          aria-readonly="true"
-          className="prd-prosemirror mx-auto w-full max-w-[640px] select-text"
-        >
-          <div className="mb-6 border-b border-border pb-5">
-            <h1 className="!mt-0 text-[28px] font-semibold tracking-[-0.025em] text-foreground">
-              {projectName}
-            </h1>
-            <p className="mt-1 text-[14px] text-foreground-secondary">
-              Product Requirements Document
-            </p>
+        <PrdDocumentFrame className="select-text">
+          <div aria-readonly="true">
+            <div className="mb-6 border-b border-border pb-5">
+              <h1 className="!mt-0 text-[28px] font-semibold tracking-[-0.025em] text-foreground">
+                {projectName}
+              </h1>
+              <p className="mt-1 text-[14px] text-foreground-secondary">
+                Product Requirements Document
+              </p>
+            </div>
+            {(version.content.content ?? []).map((node, idx) => renderSnapshotBlock(node, idx))}
           </div>
-          {(version.content.content ?? []).map((node, idx) => renderSnapshotBlock(node, idx))}
-        </div>
+        </PrdDocumentFrame>
       </div>
     </div>
   )

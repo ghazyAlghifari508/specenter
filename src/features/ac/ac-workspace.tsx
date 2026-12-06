@@ -5,7 +5,7 @@ import {
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
-import { FileWarning, ListTree } from 'lucide-react'
+import { FileWarning } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
@@ -69,6 +69,7 @@ import {
 } from './components/ac-dialogs'
 import { ProposalDiffReview } from './components/proposal-diff-review'
 import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
+import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { useMockSessionStore } from '@/stores/mock-session'
 
 export interface AcWorkspacePageProps {
@@ -329,7 +330,8 @@ function AcWorkspaceSession({
   const [notice, setNotice] = useState<string | null>(null)
   const [reviewNoticeOpen, setReviewNoticeOpen] = useState(false)
   const [reviewedCriterionIds, setReviewedCriterionIds] = useState<ReadonlySet<string>>(new Set())
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
+  const [activeSectionId, setActiveSectionId] = useState<string | null>('ac-scope')
+  const documentScrollRef = useRef<HTMLElement | null>(null)
   const [historyVersionId, setHistoryVersionId] = useState<string | null>(null)
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
   const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null)
@@ -508,6 +510,23 @@ function AcWorkspaceSession({
     globalThis.document
       .getElementById(sectionId)
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function updateActiveDocumentSection() {
+    const container = documentScrollRef.current
+    if (!container) return
+    const targets = tocHeadings
+      .map((heading) => globalThis.document.getElementById(heading.sectionId))
+      .filter((target): target is HTMLElement => target instanceof HTMLElement)
+    if (targets.length === 0) return
+
+    const threshold = container.getBoundingClientRect().top + 56
+    let activeId = targets[0]?.id ?? null
+    for (const target of targets) {
+      if (target.getBoundingClientRect().top <= threshold) activeId = target.id
+      else break
+    }
+    setActiveSectionId(activeId)
   }
 
   useEffect(() => {
@@ -1066,6 +1085,12 @@ function AcWorkspaceSession({
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
       tocOpen={artifactGenerationActive ? false : tocOpen}
+      outlineToggleEnabled={
+        !artifactGenerationActive &&
+        workspaceState.criteria.length > 0 &&
+        !reviewProposal &&
+        !compareVersion
+      }
       generationContent={artifactGenerationContent}
       primaryActionDisabled={
         !project.taskWorkspaceState &&
@@ -1250,20 +1275,11 @@ function AcWorkspaceSession({
             </div>
           ) : null}
 
-          <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-12">
-            {!tocOpen && workspaceState.criteria.length > 0 ? (
-              <div className="mx-auto flex w-full max-w-[760px] justify-end pt-3">
-                <button
-                  type="button"
-                  aria-label="Open outline"
-                  onClick={() => setTocOpen(true)}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[6px] border border-border bg-surface-elevated px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover"
-                >
-                  <ListTree className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-                  <span>Outline</span>
-                </button>
-              </div>
-            ) : null}
+          <main
+            ref={documentScrollRef}
+            onScroll={updateActiveDocumentSection}
+            className="min-h-0 flex-1 overflow-y-auto px-5 pb-12"
+          >
             {compareVersion ? (
               <ProposalDiffReview
                 changes={compareChanges}
@@ -1282,166 +1298,172 @@ function AcWorkspaceSession({
             ) : workspaceState.criteria.length === 0 && !historicalVersion ? (
               <AcEmptyArtifactState onGenerate={() => void handleGenerateFromPrd()} />
             ) : (
-              <article className="mx-auto w-full max-w-[640px] text-foreground">
-                <header className="border-b border-border pb-5 pt-8">
-                  <h1 className="text-[30px] font-medium tracking-tight">
-                    Acceptance Criteria — {project.name}
-                  </h1>
-                  <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                    {getPrdSectionText(
-                      document,
-                      requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))?.id,
-                    ) ||
-                      project.description ||
-                      'Criteria are mapped to confirmed project features and PRD requirements.'}
-                  </p>
-                </header>
-                <section id="ac-scope" className="scroll-mt-5 border-b border-border py-5">
-                  <h2 className="text-[18px] font-medium">Scope</h2>
-                  <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                    {getPrdSectionText(
-                      document,
-                      requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))?.id,
-                    ) ||
-                      project.description ||
-                      'This document projects requirements linked to confirmed product features.'}
-                  </p>
-                </section>
-                <section id="ac-glossary" className="scroll-mt-5 border-b border-border py-5">
-                  <h2 className="text-[18px] font-medium">Glossary</h2>
-                  <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                    {getPrdSectionText(
-                      document,
-                      requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
-                    ) || 'No additional terms are defined in the confirmed PRD.'}
-                  </p>
-                </section>
-                {shownGroups.map((group, groupIndex) => {
-                  const sourceIds = [
-                    ...new Set(
-                      group.criteria.flatMap((criterion) => criterion.sourceRequirementIds),
-                    ),
-                  ]
-                  return (
-                    <section
-                      key={group.id}
-                      id={getAcGroupAnchor(group.id)}
-                      className="scroll-mt-5 border-b border-border py-6"
-                    >
-                      <h2 className="text-[20px] font-medium">
-                        {groupIndex + 1}. {group.title}
-                      </h2>
-                      {group.moduleTitle ? (
-                        <p className="mt-1 text-[11px] text-foreground-muted">
-                          {group.moduleTitle}
-                        </p>
-                      ) : null}
-                      {group.description ? (
-                        <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                          {group.description}
-                        </p>
-                      ) : null}
-                      {sourceIds.map((sourceId) => {
-                        const preview = requirementPreview(document, sourceId)
-                        return (
-                          <p
-                            key={sourceId}
-                            className="mt-2 text-[12px] leading-relaxed text-foreground-secondary"
-                          >
-                            <span className="font-medium text-foreground">{preview.heading}:</span>{' '}
-                            {preview.summary}{' '}
-                            <button
-                              type="button"
-                              onClick={() => setSourceRequirementId(sourceId)}
-                              className="text-accent hover:underline"
-                            >
-                              Source
-                            </button>
+              <PrdDocumentFrame className="text-[15px] leading-[1.68]">
+                <article className="text-foreground">
+                  <header className="border-b border-border pb-5 pt-8">
+                    <h1 className="text-[30px] font-medium tracking-tight">
+                      Acceptance Criteria — {project.name}
+                    </h1>
+                    <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                      {getPrdSectionText(
+                        document,
+                        requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))
+                          ?.id,
+                      ) ||
+                        project.description ||
+                        'Criteria are mapped to confirmed project features and PRD requirements.'}
+                    </p>
+                  </header>
+                  <section id="ac-scope" className="scroll-mt-5 border-b border-border py-5">
+                    <h2 className="text-[18px] font-medium">Scope</h2>
+                    <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                      {getPrdSectionText(
+                        document,
+                        requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))
+                          ?.id,
+                      ) ||
+                        project.description ||
+                        'This document projects requirements linked to confirmed product features.'}
+                    </p>
+                  </section>
+                  <section id="ac-glossary" className="scroll-mt-5 border-b border-border py-5">
+                    <h2 className="text-[18px] font-medium">Glossary</h2>
+                    <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                      {getPrdSectionText(
+                        document,
+                        requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
+                      ) || 'No additional terms are defined in the confirmed PRD.'}
+                    </p>
+                  </section>
+                  {shownGroups.map((group, groupIndex) => {
+                    const sourceIds = [
+                      ...new Set(
+                        group.criteria.flatMap((criterion) => criterion.sourceRequirementIds),
+                      ),
+                    ]
+                    return (
+                      <section
+                        key={group.id}
+                        id={getAcGroupAnchor(group.id)}
+                        className="scroll-mt-5 border-b border-border py-6"
+                      >
+                        <h2 className="text-[20px] font-medium">
+                          {groupIndex + 1}. {group.title}
+                        </h2>
+                        {group.moduleTitle ? (
+                          <p className="mt-1 text-[11px] text-foreground-muted">
+                            {group.moduleTitle}
                           </p>
-                        )
-                      })}
-                      <div className="mt-4 divide-y divide-border-subtle">
-                        {group.criteria.map((criterion, criterionIndex) => {
-                          const displayId = `AC-${groupIndex + 1}.${criterionIndex + 1}`
-                          const sourceState = sourceStateFor(criterion)
+                        ) : null}
+                        {group.description ? (
+                          <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                            {group.description}
+                          </p>
+                        ) : null}
+                        {sourceIds.map((sourceId) => {
+                          const preview = requirementPreview(document, sourceId)
                           return (
-                            <section
-                              key={criterion.id}
-                              id={getAcCriterionAnchor(criterion.id)}
-                              data-criterion-id={criterion.id}
-                              className="scroll-mt-5 py-4"
+                            <p
+                              key={sourceId}
+                              className="mt-2 text-[12px] leading-relaxed text-foreground-secondary"
                             >
-                              <h3 className="flex items-baseline gap-2 text-[15px] font-medium">
-                                <span className="font-mono text-[12px] text-foreground-muted">
-                                  {displayId}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={Boolean(historicalVersion)}
-                                  aria-label={`Ask AI to revise ${criterion.displayId || criterion.id}`}
-                                  onClick={() => handleEditWithAi(criterion)}
-                                  className="text-left hover:underline disabled:cursor-default disabled:hover:no-underline"
-                                >
-                                  {criterion.title}
-                                </button>
-                              </h3>
-                              {sourceState === 'missing' || sourceState === 'changed' ? (
-                                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
-                                  {sourceState === 'missing'
-                                    ? 'PRD source needs review.'
-                                    : 'Source requirement changed.'}
-                                </p>
-                              ) : null}
-                              <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
-                                <p>
-                                  <strong className="font-medium text-foreground">Given</strong>{' '}
-                                  {criterion.givenText}
-                                </p>
-                                <p>
-                                  <strong className="font-medium text-foreground">When</strong>{' '}
-                                  {criterion.whenText}
-                                </p>
-                                <p>
-                                  <strong className="font-medium text-foreground">Then</strong>{' '}
-                                  {criterion.thenText}
-                                </p>
-                                {criterion.additionalConditions.map((condition) => (
-                                  <p key={condition.id}>
-                                    <strong className="font-medium text-foreground">And</strong>{' '}
-                                    {condition.text}
-                                  </p>
-                                ))}
-                              </div>
-                            </section>
+                              <span className="font-medium text-foreground">
+                                {preview.heading}:
+                              </span>{' '}
+                              {preview.summary}{' '}
+                              <button
+                                type="button"
+                                onClick={() => setSourceRequirementId(sourceId)}
+                                className="text-accent hover:underline"
+                              >
+                                Source
+                              </button>
+                            </p>
                           )
                         })}
-                      </div>
-                    </section>
-                  )
-                })}
-                <section id="ac-nfr" className="scroll-mt-5 border-b border-border py-6">
-                  <h2 className="text-[20px] font-medium">Non-Functional Requirements</h2>
-                  <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground-secondary">
-                    {nonFunctionalText ||
-                      'No non-functional requirements are specified in the confirmed PRD.'}
-                  </p>
-                </section>
-                <section id="ac-definition-of-done" className="scroll-mt-5 py-6">
-                  <h2 className="text-[20px] font-medium">Definition of Done</h2>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-foreground-secondary">
-                    <li>
-                      Each in-scope criterion in this document passes its stated verification.
-                    </li>
-                    <li>
-                      Feature and source requirement links remain valid for the accepted PRD
-                      revision.
-                    </li>
-                    <li>
-                      Implementation work is reviewed against the applicable project constraints.
-                    </li>
-                  </ul>
-                </section>
-              </article>
+                        <div className="mt-4 divide-y divide-border-subtle">
+                          {group.criteria.map((criterion, criterionIndex) => {
+                            const displayId = `AC-${groupIndex + 1}.${criterionIndex + 1}`
+                            const sourceState = sourceStateFor(criterion)
+                            return (
+                              <section
+                                key={criterion.id}
+                                id={getAcCriterionAnchor(criterion.id)}
+                                data-criterion-id={criterion.id}
+                                className="scroll-mt-5 py-4"
+                              >
+                                <h3 className="flex items-baseline gap-2 text-[15px] font-medium">
+                                  <span className="font-mono text-[12px] text-foreground-muted">
+                                    {displayId}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(historicalVersion)}
+                                    aria-label={`Ask AI to revise ${criterion.displayId || criterion.id}`}
+                                    onClick={() => handleEditWithAi(criterion)}
+                                    className="text-left hover:underline disabled:cursor-default disabled:hover:no-underline"
+                                  >
+                                    {criterion.title}
+                                  </button>
+                                </h3>
+                                {sourceState === 'missing' || sourceState === 'changed' ? (
+                                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
+                                    {sourceState === 'missing'
+                                      ? 'PRD source needs review.'
+                                      : 'Source requirement changed.'}
+                                  </p>
+                                ) : null}
+                                <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
+                                  <p>
+                                    <strong className="font-medium text-foreground">Given</strong>{' '}
+                                    {criterion.givenText}
+                                  </p>
+                                  <p>
+                                    <strong className="font-medium text-foreground">When</strong>{' '}
+                                    {criterion.whenText}
+                                  </p>
+                                  <p>
+                                    <strong className="font-medium text-foreground">Then</strong>{' '}
+                                    {criterion.thenText}
+                                  </p>
+                                  {criterion.additionalConditions.map((condition) => (
+                                    <p key={condition.id}>
+                                      <strong className="font-medium text-foreground">And</strong>{' '}
+                                      {condition.text}
+                                    </p>
+                                  ))}
+                                </div>
+                              </section>
+                            )
+                          })}
+                        </div>
+                      </section>
+                    )
+                  })}
+                  <section id="ac-nfr" className="scroll-mt-5 border-b border-border py-6">
+                    <h2 className="text-[20px] font-medium">Non-Functional Requirements</h2>
+                    <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground-secondary">
+                      {nonFunctionalText ||
+                        'No non-functional requirements are specified in the confirmed PRD.'}
+                    </p>
+                  </section>
+                  <section id="ac-definition-of-done" className="scroll-mt-5 py-6">
+                    <h2 className="text-[20px] font-medium">Definition of Done</h2>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-foreground-secondary">
+                      <li>
+                        Each in-scope criterion in this document passes its stated verification.
+                      </li>
+                      <li>
+                        Feature and source requirement links remain valid for the accepted PRD
+                        revision.
+                      </li>
+                      <li>
+                        Implementation work is reviewed against the applicable project constraints.
+                      </li>
+                    </ul>
+                  </section>
+                </article>
+              </PrdDocumentFrame>
             )}
           </main>
         </div>

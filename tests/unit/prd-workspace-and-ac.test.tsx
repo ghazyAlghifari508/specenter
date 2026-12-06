@@ -193,6 +193,19 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
     expect(container.querySelector('[role="listbox"]')).toBeNull()
+    expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
+      'max-w-[960px]',
+    )
+
+    await clickElement(container.querySelector('button[aria-label="Close outline"]'))
+    expect(container.querySelectorAll('button[aria-label="Open outline"]')).toHaveLength(1)
+    expect(
+      Array.from(container.querySelectorAll('footer button')).some((button) =>
+        button.textContent?.includes('Outline'),
+      ),
+    ).toBe(false)
+    await clickElement(container.querySelector('button[aria-label="Open outline"]'))
+    expect(container.querySelector('aside[aria-label="Document outline"]')).not.toBeNull()
 
     // Send recurring-transaction instruction
     const composer = container.querySelector<HTMLTextAreaElement>(
