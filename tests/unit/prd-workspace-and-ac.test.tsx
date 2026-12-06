@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
+import { ToastProvider } from '@/components/ui/toast'
 import type { ProjectRecord } from '@/schemas/project'
 import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { createMockPrdAssistantService } from '@/services/mock/prd-assistant'
@@ -126,7 +127,13 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
 
-    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const rootRoute = createRootRoute({
+      component: () => (
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      ),
+    })
     const prdRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: '/projects/$projectId/prd',
@@ -188,24 +195,22 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     await renderPrdRoute({ projectService })
 
     expect(container.textContent).toContain('Fintrack')
-    expect(container.textContent).toContain('Refine your PRD')
-    expect(container.textContent).toContain('On this page')
+    const scrollRegion = container.querySelector('[data-testid="prd-editor-scroll-region"]')
+    expect(scrollRegion?.parentElement?.parentElement?.classList.contains('flex')).toBe(true)
+    expect(container.querySelector('button[aria-label="Open outline"]')).toBeNull()
+    expect(container.textContent).not.toContain('On this page')
+    expect(container.textContent).toContain('What are we writing?')
+    expect(
+      container.querySelector(
+        '[data-testid="workspace-inline-outline"] nav[aria-label="On this page"]',
+      ),
+    ).not.toBeNull()
     expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
     expect(container.querySelector('[role="listbox"]')).toBeNull()
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
-      'max-w-[960px]',
+      'max-w-[880px]',
     )
-
-    await clickElement(container.querySelector('button[aria-label="Close outline"]'))
-    expect(container.querySelectorAll('button[aria-label="Open outline"]')).toHaveLength(1)
-    expect(
-      Array.from(container.querySelectorAll('footer button')).some((button) =>
-        button.textContent?.includes('Outline'),
-      ),
-    ).toBe(false)
-    await clickElement(container.querySelector('button[aria-label="Open outline"]'))
-    expect(container.querySelector('aside[aria-label="Document outline"]')).not.toBeNull()
 
     // Send recurring-transaction instruction
     const composer = container.querySelector<HTMLTextAreaElement>(
@@ -243,21 +248,24 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     )!
     await clickElement(historyBtn)
     await flushUi(4)
-    expect(container.textContent).toContain('Version History')
+    expect(container.textContent).toContain('Version history')
 
     await clickElement(findButtonByText(container, 'Initial PRD'))
     await flushUi(4)
-    expect(container.querySelector('[data-testid="prd-historical-preview"]')).not.toBeNull()
-    expect(container.textContent).toContain('(Read-only)')
+    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
+    expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
+    expect(container.textContent).not.toContain('configurable intervals')
 
-    await clickElement(findButtonByText(container, 'Restore this version'))
+    await clickElement(findButtonByText(container, 'Restore'))
     await flushUi(4)
     expect(document.body.textContent).toContain('Restore this version?')
-    await clickElement(findButtonByText(document.body, 'Restore version'))
+    const restoreDialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    await clickElement(restoreDialog ? findButtonByText(restoreDialog, 'Restore') : null)
     await flushUi(8)
 
     // Restored cleanly & saved
-    expect(container.querySelector('[data-testid="prd-historical-preview"]')).toBeNull()
+    expect(container.textContent).not.toContain('configurable intervals')
+    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
   }, 20_000)
 
   it('generates Acceptance Criteria into the AC workspace and handles AC cancellation cleanly', async () => {
@@ -347,5 +355,17 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     expect(container.textContent).toContain('Record an expense')
     expect(container.textContent).toContain('AC-1.1')
     expect(container.textContent).toContain('transaction type, category, and date')
+  })
+
+  it('generates Acceptance Criteria from the default Fintrack frontend fixture', async () => {
+    const projectService = createMockProjectService()
+    const { router } = await renderPrdRoute({ projectService })
+
+    await clickElement(findButtonByText(container, 'Generate AC'))
+    await flushUi(20)
+
+    expect(router.state.location.pathname).toBe('/projects/proj_fintrack/ac')
+    expect(container.textContent).not.toContain("Couldn't generate acceptance criteria")
+    expect(container.textContent).toContain('AC-1.1')
   })
 })

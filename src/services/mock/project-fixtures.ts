@@ -1,10 +1,143 @@
 import type { ProjectRecord } from '@/schemas/project'
+import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 
 function isoAgo(baseMs: number, offsetMs: number): string {
   return new Date(baseMs - offsetMs).toISOString()
+}
+
+const FINTRACK_FEATURE_MODULES = [
+  {
+    id: 'module_accounts',
+    title: 'Accounts',
+    features: [
+      {
+        id: 'feat_sign_in',
+        title: 'Sign in',
+        description: 'Users sign in to a private workspace.',
+      },
+      {
+        id: 'feat_profile',
+        title: 'Manage profile',
+        description: 'Users review and update profile details.',
+      },
+      {
+        id: 'feat_account_settings',
+        title: 'Manage account settings',
+        description: 'Users maintain their account preferences.',
+      },
+    ],
+  },
+  {
+    id: 'module_transactions',
+    title: 'Transactions',
+    features: [
+      {
+        id: 'feat_add_tx',
+        title: 'Record transactions',
+        description: 'Users record income and expenses.',
+      },
+      {
+        id: 'feat_categories',
+        title: 'Assign categories',
+        description: 'Users organize transactions by category.',
+      },
+      {
+        id: 'feat_tx_history',
+        title: 'Review transaction history',
+        description: 'Users review saved transactions.',
+      },
+    ],
+  },
+  {
+    id: 'module_budgets',
+    title: 'Budgets',
+    features: [
+      {
+        id: 'feat_monthly_budget',
+        title: 'Manage monthly budgets',
+        description: 'Users review monthly budget progress.',
+      },
+      {
+        id: 'feat_budget_limits',
+        title: 'Set spending limits',
+        description: 'Users configure limits by category.',
+      },
+      {
+        id: 'feat_spending_summary',
+        title: 'Review spending summaries',
+        description: 'Users compare spending with targets.',
+      },
+    ],
+  },
+  {
+    id: 'module_reports',
+    title: 'Reports',
+    features: [
+      {
+        id: 'feat_financial_overview',
+        title: 'View financial overview',
+        description: 'Users compare income and expenses.',
+      },
+      {
+        id: 'feat_expense_reports',
+        title: 'Review expense reports',
+        description: 'Users inspect spending by category.',
+      },
+      {
+        id: 'feat_export_data',
+        title: 'Export financial data',
+        description: 'Users export structured CSV reports.',
+      },
+    ],
+  },
+] as const
+
+function createFintrackFeatureCanvasState(updatedAt: string): ProjectFeatureCanvasState {
+  const rootId = 'project_fintrack'
+  const nodes: ProjectFeatureCanvasState['nodes'] = [
+    {
+      id: rootId,
+      kind: 'project',
+      parentId: null,
+      title: 'Fintrack',
+      description: 'Personal finance workspace for tracking income, expenses, and budgets.',
+      priority: null,
+      order: 0,
+    },
+    ...FINTRACK_FEATURE_MODULES.flatMap((module, moduleOrder) => [
+      {
+        id: module.id,
+        kind: 'module' as const,
+        parentId: rootId,
+        title: module.title,
+        description: `${module.title} workflows for the Fintrack first release.`,
+        priority: null,
+        order: moduleOrder,
+      },
+      ...module.features.map((feature, featureOrder) => ({
+        ...feature,
+        kind: 'feature' as const,
+        parentId: module.id,
+        priority: 'must-have' as const,
+        order: featureOrder,
+      })),
+    ]),
+  ]
+
+  return {
+    projectId: 'proj_fintrack',
+    hierarchyRevision: 'features_fintrack_seed_r1',
+    discoveryRevision: 'discovery_fintrack_seed_r1',
+    stackRevision: 'stack_fintrack_seed_r1',
+    nodes,
+    positions: {},
+    hasInitialLayout: true,
+    collapsedIds: [],
+    updatedAt,
+  }
 }
 
 /**
@@ -37,6 +170,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
           'Account settings',
         ],
       },
+      featureCanvasState: createFintrackFeatureCanvasState(isoAgo(nowMs, 2 * HOUR_MS)),
       acceptancePreview: {
         code: 'AC-01',
         title: 'Record an expense',

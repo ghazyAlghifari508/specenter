@@ -1,4 +1,4 @@
-import { MessageSquare, X } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 import {
   DropdownMenu,
@@ -8,7 +8,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
-import { DocumentOutlineToggle } from '@/features/prd/components/document-outline-toggle'
 import type { WorkspaceArtifactId } from './artifact-tabs'
 import { WorkspaceRail, type WorkspacePanelId } from './workspace-rail'
 import { type WorkspaceSaveState, WorkspaceTopbar } from './workspace-topbar'
@@ -30,15 +29,12 @@ export interface WorkspaceLayoutProps {
   generationContent?: ReactNode
   activePanel: WorkspacePanelId
   tocOpen: boolean
-  outlineToggleEnabled?: boolean
   primaryActionLabel?: string
   primaryActionDisabled?: boolean
   secondaryPanelContent?: ReactNode
   tocContent?: ReactNode
   onTogglePanel: (panel: Exclude<WorkspacePanelId, null>) => void
   onClosePanel: () => void
-  onToggleToc: () => void
-  onCloseToc: () => void
   onSelectArtifact: (artifact: WorkspaceArtifactId) => void
   onNavigateFeatureCanvas: () => void
   onNavigateTechStack: () => void
@@ -68,15 +64,12 @@ export function WorkspaceLayout({
   generationContent,
   activePanel,
   tocOpen,
-  outlineToggleEnabled,
   primaryActionLabel,
   primaryActionDisabled,
   secondaryPanelContent,
   tocContent,
   onTogglePanel,
   onClosePanel,
-  onToggleToc,
-  onCloseToc,
   onSelectArtifact,
   onNavigateFeatureCanvas,
   onNavigateTechStack,
@@ -89,9 +82,6 @@ export function WorkspaceLayout({
   children,
 }: WorkspaceLayoutProps) {
   const hasGenerationContent = generationContent !== undefined
-  const canReopenOutline =
-    outlineToggleEnabled ??
-    ((activeArtifact === 'prd' || activeArtifact === 'ac') && Boolean(tocContent))
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
@@ -151,53 +141,34 @@ export function WorkspaceLayout({
               </aside>
             ) : null}
 
-            {/* Main Center Workspace Area */}
-            <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-              {canReopenOutline ? (
-                <div className="flex h-10 shrink-0 items-center justify-end border-b border-border bg-surface px-3 sm:px-4">
-                  {!tocOpen ? <DocumentOutlineToggle onClick={onToggleToc} /> : null}
+            {/* The outline sits beside the document inside the same content area. */}
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:flex-row">
+              <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:order-1">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+              </div>
+              {tocOpen && tocContent ? (
+                <div
+                  data-testid="workspace-inline-outline"
+                  className="order-1 shrink-0 px-4 py-2 xl:order-2 xl:w-[220px] xl:overflow-y-auto xl:px-4 xl:py-8"
+                >
+                  {tocContent}
                 </div>
               ) : null}
-              <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
             </div>
-
-            {/* Right Table of Contents: Desktop docked 214px, Tablet/Mobile slide-over sheet */}
-            {tocOpen && tocContent ? (
-              <aside
-                aria-label="Document outline"
-                className="fixed inset-y-0 right-0 z-40 flex w-[260px] flex-col border-l border-border bg-surface shadow-[var(--shadow-composer)] md:top-[50px] lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[214px] lg:shrink-0 lg:shadow-none"
-              >
-                <div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
-                  <span className="text-[12px] font-medium text-foreground">On this page</span>
-                  <button
-                    type="button"
-                    aria-label="Close outline"
-                    onClick={onCloseToc}
-                    className="inline-flex size-6 items-center justify-center rounded-[5px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">{tocContent}</div>
-              </aside>
-            ) : null}
           </>
         )}
       </div>
 
       {/* Tablet / Mobile Secondary Backdrop when overlay drawer open */}
-      {!hasGenerationContent && (activePanel || tocOpen) && (
+      {!hasGenerationContent && activePanel ? (
         <div
           aria-hidden="true"
-          onClick={() => {
-            if (activePanel) onClosePanel()
-            if (tocOpen) onCloseToc()
-          }}
+          onClick={onClosePanel}
           className="fixed inset-0 z-30 bg-black/25 md:top-[50px] lg:hidden"
         />
-      )}
+      ) : null}
 
-      {/* Mobile Bottom Action Bar (<md) matching FigCraft 38758: AI assistant | Outline | More */}
+      {/* Mobile Bottom Action Bar: AI assistant | More */}
       {!hasGenerationContent ? (
         <footer className="flex h-12 shrink-0 items-center justify-around border-t border-border bg-surface px-2 md:hidden">
           <button

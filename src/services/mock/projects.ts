@@ -7,6 +7,7 @@ import {
   type ProjectRecord,
 } from '@/schemas/project'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
+import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type {
   CompleteDiscoveryRequest,
@@ -166,6 +167,73 @@ function readLibraryStore(ownerId: string): PersistedProjectLibrary {
   const envelope = readEnvelope()
   const existing = envelope.owners[ownerId]
   if (existing && existing.initialized) {
+    const fintrack = existing.projects.find((project) => project.id === 'proj_fintrack')
+    if (fintrack && !fintrack.initialPrdHandoff) {
+      const seededFeatureState = createSourceProjectFixtures(ownerId).find(
+        (project) => project.id === 'proj_fintrack',
+      )?.featureCanvasState
+      if (seededFeatureState) {
+        const currentFeatureState = fintrack.featureCanvasState ?? seededFeatureState
+        let migratedFintrack = fintrack
+        let didMigrate = false
+
+        if (!fintrack.featureCanvasState) {
+          migratedFintrack = { ...migratedFintrack, featureCanvasState: seededFeatureState }
+          didMigrate = true
+        }
+
+        const prdWorkspaceState = fintrack.prdWorkspaceState
+        const prdDocument = prdWorkspaceState?.document
+        if (
+          currentFeatureState.hierarchyRevision === seededFeatureState.hierarchyRevision &&
+          prdWorkspaceState &&
+          prdDocument?.sourceFeatureRevision === 'feat_seed'
+        ) {
+          const previousContextRevision = computeUpstreamContextRevision({
+            ...fintrack,
+            featureCanvasState: null,
+          })
+          const acknowledgedContextIsCurrent =
+            !prdDocument.acknowledgedContextRevision ||
+            prdDocument.acknowledgedContextRevision === previousContextRevision
+
+          if (acknowledgedContextIsCurrent) {
+            const projectWithSeededFeatures = {
+              ...migratedFintrack,
+              featureCanvasState: seededFeatureState,
+            }
+            migratedFintrack = {
+              ...projectWithSeededFeatures,
+              prdWorkspaceState: {
+                ...prdWorkspaceState,
+                document: {
+                  ...prdDocument,
+                  sourceFeatureRevision: seededFeatureState.hierarchyRevision,
+                  acknowledgedContextRevision:
+                    computeUpstreamContextRevision(projectWithSeededFeatures),
+                },
+              },
+            }
+            didMigrate = true
+          }
+        }
+
+        if (didMigrate) {
+          const migrated: PersistedProjectLibrary = {
+            ...existing,
+            projects: existing.projects.map((project) =>
+              project.id === 'proj_fintrack' ? migratedFintrack : project,
+            ),
+            updatedAt: new Date().toISOString(),
+          }
+          writeEnvelope({
+            ...envelope,
+            owners: { ...envelope.owners, [ownerId]: migrated },
+          })
+          return migrated
+        }
+      }
+    }
     return existing
   }
 

@@ -457,7 +457,6 @@ function AcWorkspaceSession({
     void activateArtifact('ac')
   }, [activateArtifact])
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
-  const [tocOpen, setTocOpen] = useState(true)
   const [reviewProposalId, setReviewProposalId] = useState<string | null>(null)
   const [selectedContext, setSelectedContext] = useState<SelectedAcContext | null>(null)
   useEffect(() => {
@@ -1263,9 +1262,12 @@ function AcWorkspaceSession({
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
-      tocOpen={artifactGenerationActive || compareVersion ? false : tocOpen}
-      outlineToggleEnabled={
-        !artifactGenerationActive && shownCriteria.length > 0 && !reviewProposal && !compareVersion
+      tocOpen={
+        !artifactGenerationActive &&
+        shownCriteria.length > 0 &&
+        !reviewProposal &&
+        !compareVersion &&
+        !historicalVersion
       }
       generationContent={artifactGenerationContent}
       primaryActionDisabled={
@@ -1304,8 +1306,6 @@ function AcWorkspaceSession({
         setHistoryVersionId(null)
         setCompareVersionId(null)
       }}
-      onToggleToc={() => setTocOpen((current) => !current)}
-      onCloseToc={() => setTocOpen(false)}
       onSelectArtifact={(artifact) => navigateToArtifact(artifact)}
       onNavigateFeatureCanvas={() =>
         void navigate({

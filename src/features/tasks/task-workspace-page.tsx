@@ -566,8 +566,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         setAssistantOpen(false)
         setHistoryView({ projectId, versionId: null, mode: 'preview' })
       }}
-      onToggleToc={() => undefined}
-      onCloseToc={() => undefined}
       onSelectArtifact={navigateToArtifact}
       onNavigateFeatureCanvas={() =>
         void navigate({

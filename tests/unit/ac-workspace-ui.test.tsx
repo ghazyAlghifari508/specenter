@@ -12,8 +12,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
+import { UpstreamContextChangedBanner } from '@/features/prd/components/prd-recovery-states'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
+import { ProjectAssistantPanel } from '@/features/project-assistant/components/project-assistant-panel'
 import { ProjectAssistantProvider } from '@/features/project-assistant/project-assistant-provider'
+import { ToastProvider } from '@/components/ui/toast'
 import { ThemeProvider } from '@/lib/theme'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
 import type { ProjectRecord } from '@/schemas/project'
@@ -162,7 +165,13 @@ describe('F15 AC workspace UI', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
-    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const rootRoute = createRootRoute({
+      component: () => (
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      ),
+    })
     const projectRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: '/projects/$projectId',
@@ -241,8 +250,63 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).toContain('sec_4_2')
     expect(container.textContent).toContain('source needs review')
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
-      'max-w-[960px]',
+      'max-w-[880px]',
     )
+  })
+
+  it('keeps the Tasks assistant mark free of the unrequested blue tile', async () => {
+    await act(async () => {
+      root.render(
+        <ProjectAssistantPanel
+          conversation={null}
+          conversations={[]}
+          target="tasks"
+          availableTargets={{ prd: true, ac: true, tasks: true }}
+          draft=""
+          isGenerating={false}
+          error={null}
+          proposalViews={{}}
+          selectedContext={null}
+          onDraftChange={vi.fn()}
+          onTargetChange={vi.fn()}
+          onSubmit={vi.fn()}
+          onClose={vi.fn()}
+          onNewConversation={vi.fn()}
+          onSelectConversation={vi.fn()}
+          onStop={vi.fn()}
+          onRetry={vi.fn()}
+          onDismissError={vi.fn()}
+          onApplyProposal={vi.fn()}
+          onDiscardProposal={vi.fn()}
+          onReviewProposal={vi.fn()}
+          onClearContext={vi.fn()}
+        />,
+      )
+    })
+
+    const brandTile = container.querySelector(
+      '[data-testid="project-assistant-empty-state"] .mx-auto.inline-flex',
+    )
+    expect(brandTile).not.toBeNull()
+    expect(brandTile?.className).not.toContain('bg-accent-soft')
+  })
+
+  it('keeps the upstream context notice in page flow with stacked mobile actions', async () => {
+    await act(async () => {
+      root.render(
+        <UpstreamContextChangedBanner
+          reasons={['Feature hierarchy modules or features updated']}
+          onReviewChanges={vi.fn()}
+          onKeepCurrentDocument={vi.fn()}
+        />,
+      )
+    })
+
+    const banner = container.querySelector('[role="status"]')
+    expect(banner?.className).toContain('flex-col')
+    expect(banner?.className).not.toMatch(/\b(?:fixed|absolute)\b/)
+    expect(banner?.textContent).toContain('Feature hierarchy modules or features updated')
+    expect(banner?.querySelector('div.grid-cols-2')).not.toBeNull()
   })
 
   it('keeps criteria read-only and applies an AI proposal without a coverage review feature', async () => {
@@ -252,6 +316,17 @@ describe('F15 AC workspace UI', () => {
     expect(container.querySelector('[data-testid="criterion-editor"]')).toBeNull()
     expect(container.querySelector('[aria-label="Actions for AC-001"]')).toBeNull()
     expect(container.querySelector('[data-testid="project-assistant-panel"]')).not.toBeNull()
+    const composer = container.querySelector('[data-testid="project-assistant-composer"]')
+    expect(composer?.className).toContain('border')
+    const emptyState = container.querySelector('[data-testid="project-assistant-empty-state"]')
+    expect(emptyState).not.toBeNull()
+    expect(emptyState?.querySelector('h3')?.textContent).toBe('What are we checking?')
+    expect(emptyState?.querySelectorAll('button')).toHaveLength(4)
+    expect(
+      Array.from(emptyState?.querySelectorAll('button') ?? []).every((button) =>
+        button.className.includes('border'),
+      ),
+    ).toBe(true)
 
     await clickButton(container, 'Add edge cases')
     await flushUi()

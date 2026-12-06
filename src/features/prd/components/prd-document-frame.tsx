@@ -11,7 +11,7 @@ export function PrdDocumentFrame({
   return (
     <div
       data-testid="prd-document-frame"
-      className={cn('prd-prosemirror mx-auto w-full max-w-[960px]', className)}
+      className={cn('prd-prosemirror mx-auto w-full max-w-[880px]', className)}
     >
       {children}
     </div>

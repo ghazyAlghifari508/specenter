@@ -162,31 +162,32 @@ export function UpstreamContextChangedBanner({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-accent/30 bg-accent-soft/25 px-4 py-2 text-[12px]"
+      className="flex w-full shrink-0 flex-col gap-3 border-b border-accent/30 bg-accent-soft/25 px-3 py-3 text-[12px] sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-2"
     >
       <div className="min-w-0">
         <span className="font-medium text-foreground">Project context has changed.</span>
-        <span className="ml-2 text-foreground-secondary">
+        <span className="mt-1 block leading-5 text-foreground-secondary sm:ml-2 sm:mt-0 sm:inline">
           Review the affected requirements before continuing
           {reasons.length > 0 ? ` (${reasons[0]}).` : '.'}
         </span>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
         <Button
           type="button"
           size="sm"
           variant="secondary"
           onClick={onKeepCurrentDocument}
-          className="h-7 px-2.5 text-[11px]"
+          className="h-8 w-full px-2 text-[11px] sm:w-auto sm:px-2.5"
         >
-          Keep current document
+          <span className="sm:hidden">Keep document</span>
+          <span className="hidden sm:inline">Keep current document</span>
         </Button>
         <Button
           type="button"
           size="sm"
           variant="primary"
           onClick={onReviewChanges}
-          className="h-7 px-2.5 text-[11px]"
+          className="h-8 w-full px-2 text-[11px] sm:w-auto sm:px-2.5"
         >
           Review changes
         </Button>

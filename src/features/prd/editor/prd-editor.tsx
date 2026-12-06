@@ -125,7 +125,7 @@ export function PrdEditor({
       <div
         ref={scrollContainerRef}
         data-testid="prd-editor-scroll-region"
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8"
+        className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-10 xl:px-12"
       >
         <PrdDocumentFrame className="relative">
           {/* Document Header */}

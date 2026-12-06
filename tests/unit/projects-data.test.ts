@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
+import { detectUpstreamContextDrift } from '@/features/prd/domain/context-sync'
+import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
 import { EMPTY_NAME_ERROR, validateProjectName } from '@/schemas/project'
 import {
   clearMockProjectLibrary,
@@ -7,6 +9,7 @@ import {
   MOCK_PROJECTS_STORAGE_KEY,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
+import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { getAccountInitials } from '@/lib/account-identity'
 import {
   filterProjects,
@@ -57,7 +60,45 @@ describe('F10 Project Data Foundation, Search & Sorting', () => {
       'Continue discovery to generate features and PRD',
     )
     expect(booknest?.isDraft).toBe(true)
+    expect(fintrack?.featureCanvasState?.nodes.some((node) => node.id === 'feat_add_tx')).toBe(true)
   })
+
+  it.each([
+    { label: 'before feature seeding', alreadySeeded: false },
+    { label: 'after an earlier feature-only migration', alreadySeeded: true },
+  ])(
+    'repairs legacy Fintrack feature hierarchy and avoids a false PRD drift notice $label',
+    async ({ alreadySeeded }) => {
+      const legacyProjects = createSourceProjectFixtures(OWNER_A).map((project) => {
+        if (project.id !== 'proj_fintrack') return project
+
+        const projectWithoutFeatures = { ...project, featureCanvasState: null }
+        const initialPrd = initializePrdWorkspaceFromProject(projectWithoutFeatures)
+        if (!initialPrd.ok) throw new Error(initialPrd.error)
+
+        return {
+          ...projectWithoutFeatures,
+          featureCanvasState: alreadySeeded ? project.featureCanvasState : null,
+          prdWorkspaceState: initialPrd.state,
+        }
+      })
+      seedMockProjectLibrary({ ownerId: OWNER_A, projects: legacyProjects })
+
+      const projects = await createMockProjectService().listProjects({ ownerId: OWNER_A })
+      const fintrack = projects.find((project) => project.id === 'proj_fintrack')
+
+      expect(fintrack?.featureCanvasState?.nodes.some((node) => node.id === 'feat_add_tx')).toBe(
+        true,
+      )
+      expect(fintrack?.prdWorkspaceState?.document.sourceFeatureRevision).toBe(
+        fintrack?.featureCanvasState?.hierarchyRevision,
+      )
+      if (!fintrack?.prdWorkspaceState) throw new Error('Expected the saved PRD workspace state')
+      expect(
+        detectUpstreamContextDrift(fintrack, fintrack.prdWorkspaceState.document).changed,
+      ).toBe(false)
+    },
+  )
 
   it('distinguishes an intentionally initialized empty collection from uninitialized storage and never reseeds it', async () => {
     seedMockProjectLibrary({

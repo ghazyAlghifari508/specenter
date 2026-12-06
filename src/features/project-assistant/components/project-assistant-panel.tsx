@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  ArrowUpRight,
   Check,
   ChevronDown,
   FileText,
@@ -37,6 +36,7 @@ import type {
   ProjectAssistantMessage,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
+import { cn } from '@/lib/cn'
 import {
   consumeArtifactCommand,
   findArtifactCommand,
@@ -425,45 +425,40 @@ export function ProjectAssistantPanel({
         data-testid="project-assistant-conversation"
       >
         {!hasMessages && !isGenerating ? (
-          <div className="space-y-4 pt-4">
-            <div className="space-y-2 text-center">
-              <div className="flex justify-center">
-                <BrandMark size={27} />
+          <div
+            data-testid="project-assistant-empty-state"
+            className="flex min-h-full flex-col justify-center gap-5 py-6"
+          >
+            <div className="space-y-3 text-center">
+              <div
+                className={cn(
+                  'mx-auto inline-flex size-[72px] items-center justify-center rounded-[18px]',
+                  target === 'tasks' ? 'bg-transparent' : 'bg-accent-soft',
+                )}
+              >
+                <BrandMark size={52} />
               </div>
-              <h3 className="text-[14px] font-medium text-foreground">
-                Refine your {targetLabel(target)}
+              <h3 className="text-[19px] font-semibold leading-6 text-foreground">
+                {emptyStateTitle(target)}
               </h3>
-              <p className="text-[11px] leading-[17px] text-foreground-secondary">
-                Choose a starting point or ask your own question.
+              <p className="mx-auto max-w-[260px] text-[12px] leading-[18px] text-foreground-secondary">
+                {emptyStateDescription(target)}
               </p>
             </div>
-            <div className="space-y-0.5">
+            <div className="flex flex-col items-center gap-2">
               {shortcuts.map((shortcut) => {
                 const Icon = shortcut.icon
                 return (
                   <button
                     key={shortcut.title}
                     type="button"
+                    aria-label={`${shortcut.title}. ${shortcut.description}`}
                     disabled={Boolean(draft.trim())}
                     onClick={() => selectShortcut(shortcut.prompt)}
-                    className="group flex w-full items-start gap-2.5 rounded-[7px] px-2.5 py-2 text-left transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                    className="flex min-h-9 max-w-full items-center justify-center gap-2 rounded-[9px] border border-border bg-surface-elevated px-3 py-2 text-center text-[12px] font-medium leading-[16px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <Icon
-                      className="mt-0.5 size-4 shrink-0 text-foreground-secondary"
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-medium text-foreground">
-                        {shortcut.title}
-                      </span>
-                      <span className="mt-0.5 block text-[10px] leading-[15px] text-foreground-muted">
-                        {shortcut.description}
-                      </span>
-                    </span>
-                    <ArrowUpRight
-                      className="mt-0.5 size-3.5 shrink-0 text-foreground-muted opacity-0 transition-opacity group-hover:opacity-100"
-                      aria-hidden="true"
-                    />
+                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">{shortcut.title}</span>
                   </button>
                 )
               })}
@@ -577,7 +572,7 @@ export function ProjectAssistantPanel({
 
         <div
           onClick={handleComposerClick}
-          className="relative rounded-[13px] bg-input-bg p-2.5"
+          className="relative rounded-[13px] border border-border bg-input-bg p-2.5 transition-colors focus-within:border-accent/50"
           data-testid="project-assistant-composer"
         >
           <textarea
@@ -795,4 +790,16 @@ function targetLabel(target: ProjectAssistantArtifactTarget): string {
   if (target === 'prd') return 'PRD'
   if (target === 'ac') return 'Acceptance Criteria'
   return 'Tasks'
+}
+
+function emptyStateTitle(target: ProjectAssistantArtifactTarget): string {
+  if (target === 'prd') return 'What are we writing?'
+  if (target === 'ac') return 'What are we checking?'
+  return 'What are we planning?'
+}
+
+function emptyStateDescription(target: ProjectAssistantArtifactTarget): string {
+  if (target === 'prd') return 'Shape your PRD with a focused prompt, or ask your own question.'
+  if (target === 'ac') return 'Make your criteria clearer, or ask your own question.'
+  return 'Strengthen your task plan with a focused prompt, or ask your own question.'
 }

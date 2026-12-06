@@ -194,7 +194,6 @@ function PrdWorkspaceSession({
   )
 
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
-  const [tocOpen, setTocOpen] = useState(true)
   const [activeSectionId, setActiveSectionId] = useState<string | null>(
     () => extractTocHeadings(initialState.document.content)[0]?.sectionId ?? null,
   )
@@ -846,7 +845,7 @@ function PrdWorkspaceSession({
         onBackToPrd={() => setAcPhase(null)}
       />
     ) : undefined
-  const showTocPane = tocOpen && !activeReviewProposal && !compareVersion && !acGenerationContent
+  const showTocPane = !activeReviewProposal && !compareVersion && !acGenerationContent
 
   return (
     <>
@@ -860,7 +859,6 @@ function PrdWorkspaceSession({
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
         tocOpen={showTocPane}
-        outlineToggleEnabled={!activeReviewProposal && !compareVersion && !acGenerationContent}
         generationContent={acGenerationContent}
         primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
         primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}
@@ -882,8 +880,6 @@ function PrdWorkspaceSession({
           setPreviewVersionId(null)
           setCompareVersionId(null)
         }}
-        onToggleToc={() => setTocOpen((prev) => !prev)}
-        onCloseToc={() => setTocOpen(false)}
         onSelectArtifact={(artifact: WorkspaceArtifactId) => {
           if (artifact === 'prd') return
           if (
