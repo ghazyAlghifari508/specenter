@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   ProjectAssistantBoundary,
@@ -7,6 +7,11 @@ import {
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
 import { AlertTriangle, ListChecks, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
+import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
+import { ArtifactVersionDiff } from '@/components/layout/main-workspace/artifact-version-diff'
+import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
+import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
+import { useToast } from '@/components/ui/toast'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
 import {
@@ -25,6 +30,13 @@ import {
   useSaveTaskWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
 import { useMockSessionStore } from '@/stores/mock-session'
+import type { TaskVersion } from '@/schemas/task'
+import {
+  computeTaskPlanDiff,
+  getTaskRestoreProgressImpact,
+  restoreTaskVersion as restoreTaskPlan,
+} from './domain/task-history'
+import { TaskHistoryPreview } from './components/task-history-preview'
 const TaskCanvas = lazy(() =>
   import('./components/task-canvas').then((module) => ({ default: module.TaskCanvas })),
 )
@@ -54,6 +66,7 @@ export function TaskWorkspacePage(props: TaskWorkspacePageProps) {
 
 function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageProps) {
   const navigate = useNavigate()
+  const toast = useToast()
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
@@ -99,6 +112,15 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     if (proposalId) reviewProposal(proposalId)
   }, [consumePendingReview, pendingReview, reviewProposal])
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
+  const [historyView, setHistoryView] = useState<{
+    projectId: string
+    versionId: string | null
+    mode: 'preview' | 'compare'
+  }>({ projectId, versionId: null, mode: 'preview' })
+  const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null)
+  const [isRestoringVersion, setIsRestoringVersion] = useState(false)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const restoreInFlightRef = useRef(false)
   const initializedRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -176,10 +198,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   }, [project?.downstreamArtifactStatus, workspace, runCommand])
 
   useEffect(() => {
-    if (!workspace || !project || saveStatus !== 'dirty') {
+    if (!workspace || !project || saveStatus !== 'dirty' || restoreInFlightRef.current) {
       return
     }
     const timer = setTimeout(() => {
+      if (restoreInFlightRef.current) return
       markSaving()
       saveMutation.mutate(
         {
@@ -265,10 +288,14 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     if (panel === 'ai') {
       setActivePanel(null)
       setAssistantOpen(!assistantOpen)
+      setHistoryView({ projectId, versionId: null, mode: 'preview' })
       return
     }
     setAssistantOpen(false)
     setActivePanel((current) => (current === panel ? null : panel))
+    if (panel !== 'history' || activePanel === 'history') {
+      setHistoryView({ projectId, versionId: null, mode: 'preview' })
+    }
   }
 
   const readiness = getImplementationReadiness(project, workspace?.tasks ?? [])
@@ -283,6 +310,70 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         context: { projectId, selectedTaskIds: [selectedTask.id] },
       }
     : null
+  const selectedHistoryView =
+    historyView.projectId === projectId
+      ? historyView
+      : { projectId, versionId: null, mode: 'preview' as const }
+  const historyVersion = selectedHistoryView.versionId
+    ? (workspace?.versions.find((version) => version.id === selectedHistoryView.versionId) ?? null)
+    : null
+  const restoreVersion = restoreVersionId
+    ? (workspace?.versions.find((version) => version.id === restoreVersionId) ?? null)
+    : null
+  const compareSections = useMemo(
+    () =>
+      historyVersion && selectedHistoryView.mode === 'compare' && workspace
+        ? computeTaskPlanDiff(historyVersion.tasks, workspace.tasks)
+        : [],
+    [historyVersion, selectedHistoryView.mode, workspace],
+  )
+  const restoreImpact =
+    workspace && restoreVersion
+      ? getTaskRestoreProgressImpact(workspace, restoreVersion)
+      : { resetCount: 0, removedCount: 0 }
+  const restoreConsequence =
+    restoreImpact.resetCount > 0 || restoreImpact.removedCount > 0
+      ? `${restoreImpact.resetCount > 0 ? `${restoreImpact.resetCount} completed or active task${restoreImpact.resetCount === 1 ? '' : 's'} will return to To do for review. ` : ''}${restoreImpact.removedCount > 0 ? `${restoreImpact.removedCount} completed or active task${restoreImpact.removedCount === 1 ? '' : 's'} will leave the active plan. ` : ''}Your current plan will remain available in Version History.`
+      : undefined
+
+  async function confirmTaskVersionRestore(version: TaskVersion | null) {
+    if (!version || !workspace || !project || restoreInFlightRef.current) return
+    const restored = restoreTaskPlan(workspace, version)
+    if (!restored) {
+      setRestoreError('This task plan cannot be restored because its dependencies are invalid.')
+      return
+    }
+
+    restoreInFlightRef.current = true
+    setIsRestoringVersion(true)
+    setRestoreError(null)
+    const hadUnsavedChanges = saveStatus === 'dirty' || saveStatus === 'saving'
+    try {
+      await saveMutation.mutateAsync({
+        projectId,
+        taskWorkspaceState: restored,
+        acknowledgeReview: false,
+        expectedUpdatedAt: project.updatedAt,
+      })
+      initialize(projectId, restored)
+      setHistoryView({ projectId, versionId: null, mode: 'preview' })
+      setRestoreVersionId(null)
+      toast.add({ title: 'Version restored.', timeout: 5000 })
+    } catch (error) {
+      if (hadUnsavedChanges) {
+        markSaveError('Could not save the current task plan. Retry saving before restoring.')
+      }
+      if (error instanceof Error && error.message.includes('newer saved version')) {
+        void refetchProject()
+      }
+      setRestoreError(
+        "Couldn't restore this plan. Your current plan is unchanged. Check your connection and retry.",
+      )
+    } finally {
+      restoreInFlightRef.current = false
+      setIsRestoringVersion(false)
+    }
+  }
 
   return (
     <WorkspaceLayout
@@ -343,14 +434,32 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             }}
             onNavigateArtifact={navigateToArtifact}
           />
-        ) : visiblePanel === 'history' ? (
-          <HistoryPanel />
+        ) : visiblePanel === 'history' && workspace ? (
+          <VersionHistoryPanel
+            versions={workspace.versions
+              .filter((version) => version.planRevision !== workspace.planRevision)
+              .map((version) => ({
+                id: version.id,
+                title: version.label,
+                createdAt: version.createdAt,
+              }))}
+            selectedVersionId={selectedHistoryView.versionId}
+            onSelectCurrent={() => setHistoryView({ projectId, versionId: null, mode: 'preview' })}
+            onSelectVersion={(versionId) =>
+              setHistoryView({ projectId, versionId, mode: 'preview' })
+            }
+            onClose={() => {
+              setActivePanel(null)
+              setHistoryView({ projectId, versionId: null, mode: 'preview' })
+            }}
+          />
         ) : null
       }
       onTogglePanel={togglePanel}
       onClosePanel={() => {
         setActivePanel(null)
         setAssistantOpen(false)
+        setHistoryView({ projectId, versionId: null, mode: 'preview' })
       }}
       onToggleToc={() => undefined}
       onCloseToc={() => undefined}
@@ -417,6 +526,25 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       ) : !workspace ? (
         <div className="flex h-full items-center justify-center text-[13px] text-foreground-secondary">
           Loading task workspace…
+        </div>
+      ) : historyVersion && selectedHistoryView.mode === 'compare' ? (
+        <ArtifactVersionDiff
+          historicalLabel={historyVersion.label}
+          sections={compareSections}
+          onClose={() => setHistoryView({ ...selectedHistoryView, mode: 'preview' })}
+        />
+      ) : historyVersion ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ArtifactHistoryActions
+            versionTitle={historyVersion.label}
+            isRestoring={isRestoringVersion}
+            onCompare={() => setHistoryView({ ...selectedHistoryView, mode: 'compare' })}
+            onRestore={() => {
+              setRestoreVersionId(historyVersion.id)
+              setRestoreError(null)
+            }}
+          />
+          <TaskHistoryPreview key={historyVersion.id} version={historyVersion} />
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -506,36 +634,22 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         onOpenChange={(open) => !open && reviewProposal(null)}
       />
       <DependencyWarningDialog />
+      <RestoreArtifactVersionDialog
+        open={Boolean(restoreVersion)}
+        artifactName="Tasks"
+        versionTitle={restoreVersion?.label ?? ''}
+        isRestoring={isRestoringVersion}
+        errorMessage={restoreError}
+        consequence={restoreConsequence}
+        onOpenChange={(open) => {
+          if (!open && !isRestoringVersion) {
+            setRestoreVersionId(null)
+            setRestoreError(null)
+          }
+        }}
+        onConfirm={() => void confirmTaskVersionRestore(restoreVersion)}
+      />
     </WorkspaceLayout>
-  )
-}
-
-function HistoryPanel() {
-  const workspace = useTaskWorkspaceStore((state) => state.workspace)
-  const versions = workspace?.versions ?? []
-  return (
-    <div className="flex h-full flex-col">
-      <header className="border-b border-border px-3 py-3">
-        <h2 className="text-[12px] font-semibold text-foreground">Version history</h2>
-        <p className="text-[10px] text-foreground-muted">
-          Planning snapshots, not implementation progress
-        </p>
-      </header>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        {versions.length === 0 ? (
-          <p className="text-[11px] text-foreground-muted">No versions recorded yet.</p>
-        ) : (
-          versions.map((version) => (
-            <div key={version.id} className="rounded-[8px] border border-border bg-surface p-2.5">
-              <p className="text-[11px] font-medium text-foreground">{version.label}</p>
-              <p className="mt-0.5 text-[10px] text-foreground-muted">
-                {version.source} — {version.tasks.length} tasks — {version.planRevision}
-              </p>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
   )
 }
 

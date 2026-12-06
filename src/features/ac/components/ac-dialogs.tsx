@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { PrdDocument } from '@/schemas/prd'
-import type { AcVersion, AcWorkspaceState } from '@/schemas/ac'
+import type { AcWorkspaceState } from '@/schemas/ac'
 import { createAcFilename, serializeAcToMarkdown } from '../domain/criteria'
 export interface SourceRequirementDialogProps {
   open: boolean
@@ -121,45 +121,6 @@ export function ExportAcDialog({
             Cancel
           </Button>
           <Button onClick={handleExport}>Export</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export interface RestoreVersionDialogProps {
-  open: boolean
-  version: AcVersion | null
-  onOpenChange: (open: boolean) => void
-  onRestore: () => void
-}
-
-export function RestoreVersionDialog({
-  open,
-  version,
-  onOpenChange,
-  onRestore,
-}: RestoreVersionDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[380px]">
-        <DialogHeader>
-          <DialogTitle>Restore version</DialogTitle>
-          <DialogDescription>
-            {version ? `${version.title} - revision ${version.revision}` : 'No version selected'}
-          </DialogDescription>
-        </DialogHeader>
-        <p className="text-[12px] leading-[19px] text-foreground-secondary">
-          Restoring replaces the current criteria. Earlier versions remain available, but proposals
-          created from the current revision will be discarded.
-        </p>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button disabled={!version} onClick={onRestore}>
-            Restore
-          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

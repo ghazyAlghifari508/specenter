@@ -5,7 +5,6 @@ import type {
   AcFieldChange,
   AcProposal,
   AcValidationIssue,
-  AcVersion,
   AcWorkspaceState,
   AcceptanceCriterion,
 } from '@/schemas/ac'
@@ -41,13 +40,28 @@ function compareCriterion(
 ): AcFieldChange[] {
   const changes: AcFieldChange[] = []
   for (const field of COMPARED_FIELDS) {
-    const beforeValue = canonicalValue(before[field])
-    const afterValue = canonicalValue(after[field])
+    const beforeValue = canonicalCriterionField(before, field)
+    const afterValue = canonicalCriterionField(after, field)
     if (beforeValue !== afterValue) {
       changes.push({ field, before: beforeValue, after: afterValue })
     }
   }
   return changes
+}
+
+function canonicalCriterionField(
+  criterion: AcceptanceCriterion,
+  field: (typeof COMPARED_FIELDS)[number],
+): string {
+  if (field === 'sourceRequirementIds') {
+    return [...criterion.sourceRequirementIds].sort().join('\u001f')
+  }
+  if (field === 'additionalConditions') {
+    return criterion.additionalConditions
+      .map((condition) => `${condition.phase}=${condition.text}`)
+      .join('\u001f')
+  }
+  return canonicalValue(criterion[field])
 }
 
 export function computeAcDiff(
@@ -95,6 +109,20 @@ export function computeAcDiff(
   }
 
   return changes
+}
+
+/** Historical comparison excludes source revision bookkeeping, while retaining criterion identity. */
+export function computeAcVersionDiff(
+  before: readonly AcceptanceCriterion[],
+  after: readonly AcceptanceCriterion[],
+): AcChange[] {
+  return computeAcDiff(before, after).flatMap((change) => {
+    if (change.kind !== 'modify') return [change]
+    const fieldChanges = change.fieldChanges.filter(
+      (fieldChange) => fieldChange.field !== 'sourcePrdRevision',
+    )
+    return fieldChanges.length > 0 ? [{ ...change, fieldChanges }] : []
+  })
 }
 
 export interface CreateAcProposalInput {
@@ -383,8 +411,4 @@ export function updateAcProposalStatus(
       ),
     })),
   }
-}
-
-export function compareVersionWithCurrent(version: AcVersion, state: AcWorkspaceState): AcChange[] {
-  return computeAcDiff(version.criteria, state.criteria)
 }

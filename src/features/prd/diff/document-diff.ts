@@ -54,6 +54,7 @@ function formatBlockReadableLines(node: PrdJsonNode): string[] {
     })
   }
   const text = extractPlainText(node).trim()
+  if (node.type === 'codeBlock') return text ? text.split('\n') : []
   return text ? [text] : []
 }
 
@@ -83,6 +84,61 @@ function describeRichDifference(a: PrdJsonNode, b: PrdJsonNode): string | null {
     return `${textB} [formatting/structure updated]`
   }
   return null
+}
+
+function diffReadableLines(before: readonly string[], after: readonly string[]): DiffBlockChange[] {
+  const maxCells = 40_000
+  if (before.length * after.length > maxCells) {
+    return [
+      ...(before.length > 0 ? [{ kind: 'removed' as const, lines: [...before] }] : []),
+      ...(after.length > 0 ? [{ kind: 'added' as const, lines: [...after] }] : []),
+    ].map((change) => ({
+      ...change,
+      nodeType: 'text',
+      blockId: null,
+    }))
+  }
+
+  const rows = Array.from({ length: before.length + 1 }, () => new Uint16Array(after.length + 1))
+  for (let beforeIndex = before.length - 1; beforeIndex >= 0; beforeIndex -= 1) {
+    for (let afterIndex = after.length - 1; afterIndex >= 0; afterIndex -= 1) {
+      rows[beforeIndex]![afterIndex] =
+        before[beforeIndex] === after[afterIndex]
+          ? rows[beforeIndex + 1]![afterIndex + 1]! + 1
+          : Math.max(rows[beforeIndex + 1]![afterIndex]!, rows[beforeIndex]![afterIndex + 1]!)
+    }
+  }
+
+  const changes: DiffBlockChange[] = []
+  const append = (kind: DiffBlockChange['kind'], line: string) => {
+    const previous = changes[changes.length - 1]
+    if (previous?.kind === kind) previous.lines.push(line)
+    else changes.push({ kind, nodeType: 'text', blockId: null, lines: [line] })
+  }
+  let beforeIndex = 0
+  let afterIndex = 0
+  while (beforeIndex < before.length || afterIndex < after.length) {
+    if (
+      beforeIndex < before.length &&
+      afterIndex < after.length &&
+      before[beforeIndex] === after[afterIndex]
+    ) {
+      append('unchanged', before[beforeIndex]!)
+      beforeIndex += 1
+      afterIndex += 1
+    } else if (
+      beforeIndex < before.length &&
+      (afterIndex >= after.length ||
+        rows[beforeIndex + 1]![afterIndex]! >= rows[beforeIndex]![afterIndex + 1]!)
+    ) {
+      append('removed', before[beforeIndex]!)
+      beforeIndex += 1
+    } else {
+      append('added', after[afterIndex]!)
+      afterIndex += 1
+    }
+  }
+  return changes
 }
 
 function segmentDocumentSections(doc: PrdJsonNode): ParsedSection[] {
@@ -175,23 +231,14 @@ function diffSectionBodies(
       const removedLines = formatBlockReadableLines(baseNode)
       const richHint = describeRichDifference(baseNode, propNode)
       const addedLines = richHint ? [richHint] : formatBlockReadableLines(propNode)
-
-      if (removedLines.length > 0) {
-        changes.push({
-          kind: 'removed',
-          nodeType: baseNode.type,
-          blockId: baseId,
-          lines: removedLines,
-        })
-      }
-      if (addedLines.length > 0) {
-        changes.push({
-          kind: 'added',
-          nodeType: propNode.type,
-          blockId: getBlockId(propNode),
-          lines: addedLines,
-        })
-      }
+      const lineChanges = diffReadableLines(removedLines, addedLines)
+      changes.push(
+        ...lineChanges.map((change) => ({
+          ...change,
+          nodeType: change.nodeType === 'text' ? baseNode.type : change.nodeType,
+          blockId: baseId ?? getBlockId(propNode),
+        })),
+      )
     }
   }
 
@@ -242,6 +289,15 @@ export function computePrdDiff(baseDoc: PrdJsonNode, proposedDoc: PrdJsonNode): 
           lines: formatBlockReadableLines(n),
         }))
         .filter((c) => c.lines.length > 0)
+
+      if (baseSec.headingNode) {
+        changes.unshift({
+          kind: 'removed',
+          nodeType: 'heading',
+          blockId: baseSec.sectionId,
+          lines: [baseSec.heading],
+        })
+      }
 
       sections.push({
         sectionId: baseSec.sectionId,
@@ -312,6 +368,15 @@ export function computePrdDiff(baseDoc: PrdJsonNode, proposedDoc: PrdJsonNode): 
         lines: formatBlockReadableLines(n),
       }))
       .filter((c) => c.lines.length > 0)
+
+    if (propSec.headingNode) {
+      changes.unshift({
+        kind: 'added',
+        nodeType: 'heading',
+        blockId: propSec.sectionId,
+        lines: [propSec.heading],
+      })
+    }
 
     sections.push({
       sectionId: propSec.sectionId,

@@ -10,6 +10,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
+import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
+import {
+  ArtifactVersionDiff,
+  type ArtifactVersionDiffSection,
+} from '@/components/layout/main-workspace/artifact-version-diff'
+import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
+import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
+import { useToast } from '@/components/ui/toast'
 import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
@@ -39,7 +47,8 @@ import {
 } from './domain/criteria'
 import {
   applyAcProposal,
-  compareVersionWithCurrent,
+  computeAcVersionDiff,
+  getAcFieldLabel,
   invalidateStaleProposals,
   markProposalFailed,
 } from './domain/diff'
@@ -52,8 +61,13 @@ import { mockProjectService } from '@/services/mock/projects'
 import { mockTaskGenerationService } from '@/services/mock/task-generation'
 import type { ProjectService } from '@/services/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
-import type { AcProposal, AcVersion, AcWorkspaceState, AcceptanceCriterion } from '@/schemas/ac'
-import { AcHistoryPanel } from './components/ac-history-panel'
+import type {
+  AcChangeField,
+  AcProposal,
+  AcVersion,
+  AcWorkspaceState,
+  AcceptanceCriterion,
+} from '@/schemas/ac'
 import {
   AcEmptyArtifactState,
   AcLoadFailureState,
@@ -63,7 +77,6 @@ import {
 } from './components/ac-recovery-state'
 import {
   ExportAcDialog,
-  RestoreVersionDialog,
   SourceRequirementDialog,
   TaskGenerationReviewDialog,
 } from './components/ac-dialogs'
@@ -129,6 +142,130 @@ function createEmptyWorkspace(
     projectId,
     nowIso,
   )
+}
+
+function formatCriterionField(
+  criterion: AcceptanceCriterion,
+  field: AcChangeField,
+  requirements: readonly { id: string; label: string }[],
+  features: readonly FeatureHierarchyNode[],
+): string {
+  if (field === 'featureId') {
+    return criterion.featureId
+      ? (features.find((feature) => feature.id === criterion.featureId)?.title ??
+          `Unavailable feature (${criterion.featureId})`)
+      : 'No linked feature'
+  }
+  if (field === 'sourceRequirementIds') {
+    if (criterion.sourceRequirementIds.length === 0) return 'No linked requirements'
+    return (
+      criterion.sourceRequirementIds
+        .map(
+          (id) =>
+            requirements.find((requirement) => requirement.id === id)?.label ??
+            `Unavailable requirement (${id})`,
+        )
+        .join(', ') || 'Linked requirements'
+    )
+  }
+  if (field === 'additionalConditions') {
+    return (
+      criterion.additionalConditions
+        .map((condition) => `${condition.phase}: ${condition.text}`)
+        .join('; ') || 'No additional conditions'
+    )
+  }
+  const value = criterion[field]
+  if (Array.isArray(value)) return value.join(', ')
+  if (value === null || value === '') return 'None'
+  if (field === 'scenarioType') return String(value).replaceAll('-', ' ')
+  return String(value)
+}
+
+function toAcHistoryDiffSections(
+  changes: ReturnType<typeof computeAcVersionDiff>,
+  requirements: readonly { id: string; label: string }[],
+  features: readonly FeatureHierarchyNode[],
+): ArtifactVersionDiffSection[] {
+  return changes.map((change) => {
+    const criterion = change.after ?? change.before
+    const heading = criterion
+      ? `${criterion.displayId || 'Acceptance criterion'} — ${criterion.title}`
+      : 'Acceptance criterion'
+    if (change.kind === 'add' && change.after) {
+      const current = change.after
+      const lines = [
+        `Module: ${current.moduleTitle}`,
+        `Feature: ${formatCriterionField(current, 'featureId', requirements, features)}`,
+        `Requirements: ${formatCriterionField(current, 'sourceRequirementIds', requirements, features)}`,
+        `Given: ${current.givenText}`,
+        `When: ${current.whenText}`,
+        `Then: ${current.thenText}`,
+        ...current.additionalConditions.map(
+          (condition) => `And (${condition.phase}): ${condition.text}`,
+        ),
+      ]
+      return {
+        id: change.criterionId,
+        heading,
+        changes: [{ id: change.criterionId, kind: 'added', before: [], after: lines }],
+      }
+    }
+    if (change.kind === 'remove' && change.before) {
+      const previous = change.before
+      const lines = [
+        `Module: ${previous.moduleTitle}`,
+        `Feature: ${formatCriterionField(previous, 'featureId', requirements, features)}`,
+        `Requirements: ${formatCriterionField(previous, 'sourceRequirementIds', requirements, features)}`,
+        `Given: ${previous.givenText}`,
+        `When: ${previous.whenText}`,
+        `Then: ${previous.thenText}`,
+        ...previous.additionalConditions.map(
+          (condition) => `And (${condition.phase}): ${condition.text}`,
+        ),
+      ]
+      return {
+        id: change.criterionId,
+        heading,
+        changes: [{ id: change.criterionId, kind: 'removed', before: lines, after: [] }],
+      }
+    }
+    if (!change.before || !change.after) {
+      return { id: change.criterionId, heading, changes: [] }
+    }
+    return {
+      id: change.criterionId,
+      heading,
+      changes: change.fieldChanges.map((fieldChange) => ({
+        id: `${change.criterionId}-${fieldChange.field}`,
+        kind: 'modified',
+        before: [
+          `${getAcFieldLabel(fieldChange.field)}: ${formatCriterionField(change.before!, fieldChange.field, requirements, features)}`,
+        ],
+        after: [
+          `${getAcFieldLabel(fieldChange.field)}: ${formatCriterionField(change.after!, fieldChange.field, requirements, features)}`,
+        ],
+      })),
+    }
+  })
+}
+
+function groupHistoricalCriteria(criteria: readonly AcceptanceCriterion[]) {
+  const groups = new Map<string, AcceptanceCriterion[]>()
+  for (const criterion of [...criteria].sort((left, right) => left.order - right.order)) {
+    const title = criterion.moduleTitle || 'Acceptance Criteria'
+    const entries = groups.get(title) ?? []
+    entries.push(criterion)
+    groups.set(title, entries)
+  }
+  return [...groups.entries()].map(([title, entries], index) => ({
+    id: `history_${index}_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+    title,
+    count: entries.length,
+    moduleTitle: title,
+    description: '',
+    criteria: entries,
+  }))
 }
 
 function toggleInSet(current: ReadonlySet<string>, id: string): Set<string> {
@@ -276,6 +413,7 @@ function AcWorkspaceSession({
   onExportComplete,
 }: AcWorkspaceSessionProps) {
   const navigate = useNavigate()
+  const toast = useToast()
   const ownerId = project.ownerId
   const saveMutation = useSaveAcWorkspaceMutation(ownerId, projectService)
   const generateAcMutation = useCompletePrdAndGenerateAcMutation(ownerId, projectService)
@@ -311,6 +449,7 @@ function AcWorkspaceSession({
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
   const saveSeqRef = useRef(0)
+  const restoreInFlightRef = useRef(false)
 
   const assistant = useProjectAssistant()
   const { activateArtifact, consumePendingReview, pendingReview } = assistant
@@ -335,6 +474,8 @@ function AcWorkspaceSession({
   const [historyVersionId, setHistoryVersionId] = useState<string | null>(null)
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
   const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null)
+  const [isRestoringVersion, setIsRestoringVersion] = useState(false)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
   const [applyFailureProposalId, setApplyFailureProposalId] = useState<string | null>(null)
   const [acGeneration, setAcGeneration] = useState<AcGenerationState | null>(null)
   const [taskGeneration, setTaskGeneration] = useState<TaskGenerationState | null>(null)
@@ -411,24 +552,16 @@ function AcWorkspaceSession({
   )
 
   useEffect(() => {
-    if (saveState !== 'saving') {
+    if (saveState !== 'saving' || restoreInFlightRef.current) {
       return undefined
     }
     const timer = window.setTimeout(() => {
-      void persistNow(workspaceRef.current)
+      if (!restoreInFlightRef.current) {
+        void persistNow(workspaceRef.current)
+      }
     }, 600)
     return () => window.clearTimeout(timer)
   }, [saveState, persistNow, workspaceState.revision])
-
-  const applyWorkspaceUpdate = useCallback(
-    (updater: (prev: AcWorkspaceState) => AcWorkspaceState) => {
-      const changed = updateState(updater)
-      updateState((state) => invalidateStaleProposals(state))
-      setSaveState(isOnline ? 'saving' : 'offline')
-      return changed
-    },
-    [isOnline, updateState],
-  )
 
   const requirementOptions = useMemo(() => {
     if (!document) {
@@ -470,11 +603,19 @@ function AcWorkspaceSession({
   )
 
   const tocHeadings = useMemo<ExtractedTocHeading[]>(() => {
-    const headings: ExtractedTocHeading[] = [
-      { sectionId: 'ac-scope', level: 2, text: 'Scope', index: 0 },
-      { sectionId: 'ac-glossary', level: 2, text: 'Glossary', index: 1 },
-    ]
-    for (const [groupIndex, group] of allGroups.entries()) {
+    const selectedVersion = workspaceState.versions.find(
+      (version) => version.id === historyVersionId,
+    )
+    const headings: ExtractedTocHeading[] = selectedVersion
+      ? []
+      : [
+          { sectionId: 'ac-scope', level: 2, text: 'Scope', index: 0 },
+          { sectionId: 'ac-glossary', level: 2, text: 'Glossary', index: 1 },
+        ]
+    const outlineGroups = selectedVersion
+      ? groupHistoricalCriteria(selectedVersion.criteria)
+      : allGroups
+    for (const [groupIndex, group] of outlineGroups.entries()) {
       headings.push({
         sectionId: getAcGroupAnchor(group.id),
         level: 2,
@@ -490,20 +631,22 @@ function AcWorkspaceSession({
         })
       }
     }
-    headings.push({
-      sectionId: 'ac-nfr',
-      level: 2,
-      text: 'Non-Functional Requirements',
-      index: headings.length,
-    })
-    headings.push({
-      sectionId: 'ac-definition-of-done',
-      level: 2,
-      text: 'Definition of Done',
-      index: headings.length,
-    })
+    if (!selectedVersion) {
+      headings.push({
+        sectionId: 'ac-nfr',
+        level: 2,
+        text: 'Non-Functional Requirements',
+        index: headings.length,
+      })
+      headings.push({
+        sectionId: 'ac-definition-of-done',
+        level: 2,
+        text: 'Definition of Done',
+        index: headings.length,
+      })
+    }
     return headings
-  }, [allGroups])
+  }, [allGroups, historyVersionId, workspaceState.versions])
 
   function selectDocumentSection(sectionId: string) {
     setActiveSectionId(sectionId)
@@ -554,8 +697,13 @@ function AcWorkspaceSession({
   const compareVersion = workspaceState.versions.find((version) => version.id === compareVersionId)
   const restoreVersion = workspaceState.versions.find((version) => version.id === restoreVersionId)
   const compareChanges = useMemo(
-    () => (compareVersion ? compareVersionWithCurrent(compareVersion, workspaceState) : []),
-    [compareVersion, workspaceState],
+    () =>
+      compareVersion ? computeAcVersionDiff(compareVersion.criteria, workspaceState.criteria) : [],
+    [compareVersion, workspaceState.criteria],
+  )
+  const compareSections = useMemo(
+    () => toAcHistoryDiffSections(compareChanges, requirementOptions, featureNodes),
+    [compareChanges, featureNodes, requirementOptions],
   )
 
   const artifactId = `ac_${project.id}`
@@ -652,18 +800,35 @@ function AcWorkspaceSession({
     setSaveState(isOnline ? 'saving' : 'offline')
   }
 
-  function handleRestoreVersion(version: AcVersion | null) {
-    if (!version) {
+  async function handleRestoreVersion(version: AcVersion | null) {
+    if (!version || restoreInFlightRef.current) {
       return
     }
-    applyWorkspaceUpdate((state) => {
-      const restored = restoreAcVersion(state, version)
-      return invalidateStaleProposals(normalizeAcWorkspace(restored, state.projectId))
-    })
-    setRestoreVersionId(null)
-    setHistoryVersionId(null)
-    setCompareVersionId(null)
-    setNotice('Version restored.')
+    restoreInFlightRef.current = true
+    setIsRestoringVersion(true)
+    setRestoreError(null)
+    try {
+      const restored = invalidateStaleProposals(
+        normalizeAcWorkspace(restoreAcVersion(workspaceRef.current, version), project.id),
+      )
+      const saved = await persistNow(restored)
+      if (saved) {
+        workspaceRef.current = restored
+        setWorkspaceState(restored)
+        setRestoreVersionId(null)
+        setHistoryVersionId(null)
+        setCompareVersionId(null)
+        setActiveSectionId('ac-scope')
+        toast.add({ title: 'Version restored.', timeout: 5000 })
+      } else {
+        setRestoreError("Couldn't restore this version. Please try again.")
+      }
+    } catch {
+      setRestoreError("Couldn't restore this version. Please try again.")
+    } finally {
+      restoreInFlightRef.current = false
+      setIsRestoringVersion(false)
+    }
   }
 
   async function handleGenerateFromPrd() {
@@ -983,17 +1148,29 @@ function AcWorkspaceSession({
     />
   )
   const historyPanel = (
-    <AcHistoryPanel
-      versions={workspaceState.versions}
+    <VersionHistoryPanel
+      versions={workspaceState.versions.filter(
+        (version) => version.revision !== workspaceState.revision,
+      )}
       selectedVersionId={historyVersionId}
-      currentRevision={workspaceState.revision}
       onSelectVersion={(versionId) => {
+        setReviewProposalId(null)
         setHistoryVersionId(versionId)
         setCompareVersionId(null)
+        const version = workspaceState.versions.find((item) => item.id === versionId)
+        const firstGroup = version ? groupHistoricalCriteria(version.criteria)[0] : null
+        setActiveSectionId(firstGroup ? getAcGroupAnchor(firstGroup.id) : null)
       }}
-      onCompare={(version) => setCompareVersionId(version.id)}
-      onRestore={(version) => setRestoreVersionId(version.id)}
-      onClose={() => setActivePanel(null)}
+      onSelectCurrent={() => {
+        setHistoryVersionId(null)
+        setCompareVersionId(null)
+        setActiveSectionId('ac-scope')
+      }}
+      onClose={() => {
+        setActivePanel(null)
+        setHistoryVersionId(null)
+        setCompareVersionId(null)
+      }}
     />
   )
   const visiblePanel: WorkspacePanelId = assistant.assistantOpen ? 'ai' : activePanel
@@ -1016,7 +1193,9 @@ function AcWorkspaceSession({
     ) : null
 
   const shownCriteria = historicalVersion?.criteria ?? workspaceState.criteria
-  const shownGroups = groupCriteriaByFeature(shownCriteria, featureNodes)
+  const shownGroups = historicalVersion
+    ? groupHistoricalCriteria(historicalVersion.criteria)
+    : allGroups
   const nonFunctionalSectionId = requirementOptions.find((item) =>
     /non-functional requirements/i.test(item.label),
   )?.id
@@ -1084,18 +1263,16 @@ function AcWorkspaceSession({
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
-      tocOpen={artifactGenerationActive ? false : tocOpen}
+      tocOpen={artifactGenerationActive || compareVersion ? false : tocOpen}
       outlineToggleEnabled={
-        !artifactGenerationActive &&
-        workspaceState.criteria.length > 0 &&
-        !reviewProposal &&
-        !compareVersion
+        !artifactGenerationActive && shownCriteria.length > 0 && !reviewProposal && !compareVersion
       }
       generationContent={artifactGenerationContent}
       primaryActionDisabled={
-        !project.taskWorkspaceState &&
-        !project.taskGenerationResult &&
-        workspaceState.criteria.length === 0
+        Boolean(historicalVersion || compareVersion) ||
+        (!project.taskWorkspaceState &&
+          !project.taskGenerationResult &&
+          workspaceState.criteria.length === 0)
       }
       primaryActionLabel={
         project.taskWorkspaceState || project.taskGenerationResult ? 'Open tasks' : 'Generate tasks'
@@ -1115,11 +1292,17 @@ function AcWorkspaceSession({
         } else {
           assistant.setAssistantOpen(false)
           setActivePanel((current) => (current === panel ? null : panel))
+          if (panel !== 'history' || activePanel === 'history') {
+            setHistoryVersionId(null)
+            setCompareVersionId(null)
+          }
         }
       }}
       onClosePanel={() => {
         setActivePanel(null)
         assistant.setAssistantOpen(false)
+        setHistoryVersionId(null)
+        setCompareVersionId(null)
       }}
       onToggleToc={() => setTocOpen((current) => !current)}
       onCloseToc={() => setTocOpen(false)}
@@ -1143,339 +1326,370 @@ function AcWorkspaceSession({
       onRetrySave={() => void persistNow(workspaceRef.current)}
     >
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
-        {saveState === 'error' ? (
-          <AcSaveRecoveryBanner
-            message="Couldn't save your changes. Please try again."
-            operationLabel="Retry save"
-            onRetry={() => void persistNow(workspaceRef.current)}
+        {compareVersion ? (
+          <ArtifactVersionDiff
+            historicalLabel={compareVersion.title}
+            sections={compareSections}
+            onClose={() => setCompareVersionId(null)}
           />
-        ) : null}
-        {applyFailureProposal ? (
-          <AcSaveRecoveryBanner
-            message="Couldn't apply the proposed changes. Your artifact is unchanged."
-            operationLabel="Retry apply"
-            onRetry={() => handleApplyProposal(applyFailureProposal.id)}
-          />
-        ) : null}
+        ) : (
+          <>
+            {saveState === 'error' && !historicalVersion ? (
+              <AcSaveRecoveryBanner
+                message="Couldn't save your changes. Please try again."
+                operationLabel="Retry save"
+                onRetry={() => void persistNow(workspaceRef.current)}
+              />
+            ) : null}
+            {applyFailureProposal && !historicalVersion ? (
+              <AcSaveRecoveryBanner
+                message="Couldn't apply the proposed changes. Your artifact is unchanged."
+                operationLabel="Retry apply"
+                onRetry={() => handleApplyProposal(applyFailureProposal.id)}
+              />
+            ) : null}
 
-        <div className="contents">
-          {workspaceState.partialGeneration ? (
-            <AcPartialGenerationState
-              generated={workspaceState.partialGeneration.generatedModuleTitles}
-              missing={workspaceState.partialGeneration.missingModuleTitles}
-              onRetryMissing={() =>
-                void assistant.submit(
-                  `Draft acceptance criteria for these missing feature modules only: ${workspaceState.partialGeneration?.missingModuleTitles.join(', ')}. Keep the existing criteria unchanged and return the additions as a reviewable proposal.`,
-                  { target: 'ac' },
-                )
-              }
-            />
-          ) : null}
-
-          {!historicalVersion &&
-          !compareVersion &&
-          (drift.hasDrift || project.downstreamArtifactStatus?.acNeedsReview) ? (
-            <div className="shrink-0 border-b border-amber-500/35 bg-amber-500/10 px-5 py-2.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-[12px] text-amber-700 dark:text-amber-200">
-                  <FileWarning className="size-3.5" aria-hidden="true" />
-                  <span>
-                    Requirements have changed. Some acceptance criteria may need to be updated.
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setReviewNoticeOpen((current) => !current)}
-                  className="shrink-0 rounded-[6px] border border-amber-500/40 px-2 py-1 text-[11px] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-200"
-                >
-                  Review affected criteria
-                </button>
-              </div>
-              {reviewNoticeOpen ? (
-                <div className="mt-2 rounded-[7px] border border-amber-500/25 bg-surface-elevated p-2.5">
-                  {driftedCriteria.length > 0 ? (
-                    <ul className="space-y-1 text-[11px] text-foreground-secondary">
-                      {driftedCriteria.map((criterion) => (
-                        <li key={criterion.id} className="flex items-center justify-between gap-2">
-                          <span>
-                            {criterion.displayId || criterion.id} - {criterion.title}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setReviewedCriterionIds((current) =>
-                                toggleInSet(current, criterion.id),
-                              )
-                            }
-                            className="text-accent hover:underline"
-                          >
-                            {reviewedCriterionIds.has(criterion.id) ? 'Reviewed' : 'Mark reviewed'}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-[11px] text-foreground-secondary">
-                      No criterion is linked to the changed requirements. Review the PRD section
-                      mappings.
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReviewNoticeOpen(false)
-                      void persistNow(workspaceRef.current, true)
-                    }}
-                    className="mt-2 text-[11px] font-medium text-accent hover:underline"
-                  >
-                    Acknowledge review for this PRD revision
-                  </button>
-                </div>
+            <div className="contents">
+              {workspaceState.partialGeneration && !historicalVersion ? (
+                <AcPartialGenerationState
+                  generated={workspaceState.partialGeneration.generatedModuleTitles}
+                  missing={workspaceState.partialGeneration.missingModuleTitles}
+                  onRetryMissing={() =>
+                    void assistant.submit(
+                      `Draft acceptance criteria for these missing feature modules only: ${workspaceState.partialGeneration?.missingModuleTitles.join(', ')}. Keep the existing criteria unchanged and return the additions as a reviewable proposal.`,
+                      { target: 'ac' },
+                    )
+                  }
+                />
               ) : null}
-            </div>
-          ) : null}
 
-          {historicalVersion ? (
-            <div className="shrink-0 border-b border-border bg-surface-muted px-5 py-2">
-              <div className="flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHistoryVersionId(null)
-                    setCompareVersionId(null)
-                  }}
-                  className="text-[12px] font-medium text-foreground-secondary hover:text-foreground"
-                >
-                  ← Back to current
-                </button>
-                <time
-                  className="text-[11px] text-foreground-muted"
-                  dateTime={historicalVersion.createdAt}
-                >
-                  {new Date(historicalVersion.createdAt).toLocaleString()}
-                </time>
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-border pt-2">
-                <span className="text-[12px] font-medium text-foreground">
-                  {historicalVersion.title}
-                </span>
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setCompareVersionId(historicalVersion.id)}
-                  >
-                    Compare
-                  </Button>
-                  <Button size="sm" onClick={() => setRestoreVersionId(historicalVersion.id)}>
-                    Restore
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          <main
-            ref={documentScrollRef}
-            onScroll={updateActiveDocumentSection}
-            className="min-h-0 flex-1 overflow-y-auto px-5 pb-12"
-          >
-            {compareVersion ? (
-              <ProposalDiffReview
-                changes={compareChanges}
-                heading="Compare historical version with current"
-                readOnly
-                onClose={() => setCompareVersionId(null)}
-                onRestore={() => setRestoreVersionId(compareVersion.id)}
-              />
-            ) : reviewProposal ? (
-              <ProposalDiffReview
-                proposal={reviewProposal}
-                onApply={() => handleApplyProposal(reviewProposal.id)}
-                onDiscard={handleDiscardProposal}
-                onClose={() => setReviewProposalId(null)}
-              />
-            ) : workspaceState.criteria.length === 0 && !historicalVersion ? (
-              <AcEmptyArtifactState onGenerate={() => void handleGenerateFromPrd()} />
-            ) : (
-              <PrdDocumentFrame className="text-[15px] leading-[1.68]">
-                <article className="text-foreground">
-                  <header className="border-b border-border pb-5 pt-8">
-                    <h1 className="text-[30px] font-medium tracking-tight">
-                      Acceptance Criteria — {project.name}
-                    </h1>
-                    <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                      {getPrdSectionText(
-                        document,
-                        requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))
-                          ?.id,
-                      ) ||
-                        project.description ||
-                        'Criteria are mapped to confirmed project features and PRD requirements.'}
-                    </p>
-                  </header>
-                  <section id="ac-scope" className="scroll-mt-5 border-b border-border py-5">
-                    <h2 className="text-[18px] font-medium">Scope</h2>
-                    <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                      {getPrdSectionText(
-                        document,
-                        requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))
-                          ?.id,
-                      ) ||
-                        project.description ||
-                        'This document projects requirements linked to confirmed product features.'}
-                    </p>
-                  </section>
-                  <section id="ac-glossary" className="scroll-mt-5 border-b border-border py-5">
-                    <h2 className="text-[18px] font-medium">Glossary</h2>
-                    <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                      {getPrdSectionText(
-                        document,
-                        requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
-                      ) || 'No additional terms are defined in the confirmed PRD.'}
-                    </p>
-                  </section>
-                  {shownGroups.map((group, groupIndex) => {
-                    const sourceIds = [
-                      ...new Set(
-                        group.criteria.flatMap((criterion) => criterion.sourceRequirementIds),
-                      ),
-                    ]
-                    return (
-                      <section
-                        key={group.id}
-                        id={getAcGroupAnchor(group.id)}
-                        className="scroll-mt-5 border-b border-border py-6"
-                      >
-                        <h2 className="text-[20px] font-medium">
-                          {groupIndex + 1}. {group.title}
-                        </h2>
-                        {group.moduleTitle ? (
-                          <p className="mt-1 text-[11px] text-foreground-muted">
-                            {group.moduleTitle}
-                          </p>
-                        ) : null}
-                        {group.description ? (
-                          <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                            {group.description}
-                          </p>
-                        ) : null}
-                        {sourceIds.map((sourceId) => {
-                          const preview = requirementPreview(document, sourceId)
-                          return (
-                            <p
-                              key={sourceId}
-                              className="mt-2 text-[12px] leading-relaxed text-foreground-secondary"
+              {!historicalVersion &&
+              !compareVersion &&
+              (drift.hasDrift || project.downstreamArtifactStatus?.acNeedsReview) ? (
+                <div className="shrink-0 border-b border-amber-500/35 bg-amber-500/10 px-5 py-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-[12px] text-amber-700 dark:text-amber-200">
+                      <FileWarning className="size-3.5" aria-hidden="true" />
+                      <span>
+                        Requirements have changed. Some acceptance criteria may need to be updated.
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReviewNoticeOpen((current) => !current)}
+                      className="shrink-0 rounded-[6px] border border-amber-500/40 px-2 py-1 text-[11px] font-medium text-amber-700 hover:bg-amber-500/10 dark:text-amber-200"
+                    >
+                      Review affected criteria
+                    </button>
+                  </div>
+                  {reviewNoticeOpen ? (
+                    <div className="mt-2 rounded-[7px] border border-amber-500/25 bg-surface-elevated p-2.5">
+                      {driftedCriteria.length > 0 ? (
+                        <ul className="space-y-1 text-[11px] text-foreground-secondary">
+                          {driftedCriteria.map((criterion) => (
+                            <li
+                              key={criterion.id}
+                              className="flex items-center justify-between gap-2"
                             >
-                              <span className="font-medium text-foreground">
-                                {preview.heading}:
-                              </span>{' '}
-                              {preview.summary}{' '}
+                              <span>
+                                {criterion.displayId || criterion.id} - {criterion.title}
+                              </span>
                               <button
                                 type="button"
-                                onClick={() => setSourceRequirementId(sourceId)}
+                                onClick={() =>
+                                  setReviewedCriterionIds((current) =>
+                                    toggleInSet(current, criterion.id),
+                                  )
+                                }
                                 className="text-accent hover:underline"
                               >
-                                Source
+                                {reviewedCriterionIds.has(criterion.id)
+                                  ? 'Reviewed'
+                                  : 'Mark reviewed'}
                               </button>
-                            </p>
-                          )
-                        })}
-                        <div className="mt-4 divide-y divide-border-subtle">
-                          {group.criteria.map((criterion, criterionIndex) => {
-                            const displayId = `AC-${groupIndex + 1}.${criterionIndex + 1}`
-                            const sourceState = sourceStateFor(criterion)
-                            return (
-                              <section
-                                key={criterion.id}
-                                id={getAcCriterionAnchor(criterion.id)}
-                                data-criterion-id={criterion.id}
-                                className="scroll-mt-5 py-4"
-                              >
-                                <h3 className="flex items-baseline gap-2 text-[15px] font-medium">
-                                  <span className="font-mono text-[12px] text-foreground-muted">
-                                    {displayId}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={Boolean(historicalVersion)}
-                                    aria-label={`Ask AI to revise ${criterion.displayId || criterion.id}`}
-                                    onClick={() => handleEditWithAi(criterion)}
-                                    className="text-left hover:underline disabled:cursor-default disabled:hover:no-underline"
-                                  >
-                                    {criterion.title}
-                                  </button>
-                                </h3>
-                                {sourceState === 'missing' || sourceState === 'changed' ? (
-                                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
-                                    {sourceState === 'missing'
-                                      ? 'PRD source needs review.'
-                                      : 'Source requirement changed.'}
-                                  </p>
-                                ) : null}
-                                <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
-                                  <p>
-                                    <strong className="font-medium text-foreground">Given</strong>{' '}
-                                    {criterion.givenText}
-                                  </p>
-                                  <p>
-                                    <strong className="font-medium text-foreground">When</strong>{' '}
-                                    {criterion.whenText}
-                                  </p>
-                                  <p>
-                                    <strong className="font-medium text-foreground">Then</strong>{' '}
-                                    {criterion.thenText}
-                                  </p>
-                                  {criterion.additionalConditions.map((condition) => (
-                                    <p key={condition.id}>
-                                      <strong className="font-medium text-foreground">And</strong>{' '}
-                                      {condition.text}
-                                    </p>
-                                  ))}
-                                </div>
-                              </section>
-                            )
-                          })}
-                        </div>
-                      </section>
-                    )
-                  })}
-                  <section id="ac-nfr" className="scroll-mt-5 border-b border-border py-6">
-                    <h2 className="text-[20px] font-medium">Non-Functional Requirements</h2>
-                    <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground-secondary">
-                      {nonFunctionalText ||
-                        'No non-functional requirements are specified in the confirmed PRD.'}
-                    </p>
-                  </section>
-                  <section id="ac-definition-of-done" className="scroll-mt-5 py-6">
-                    <h2 className="text-[20px] font-medium">Definition of Done</h2>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-foreground-secondary">
-                      <li>
-                        Each in-scope criterion in this document passes its stated verification.
-                      </li>
-                      <li>
-                        Feature and source requirement links remain valid for the accepted PRD
-                        revision.
-                      </li>
-                      <li>
-                        Implementation work is reviewed against the applicable project constraints.
-                      </li>
-                    </ul>
-                  </section>
-                </article>
-              </PrdDocumentFrame>
-            )}
-          </main>
-        </div>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[11px] text-foreground-secondary">
+                          No criterion is linked to the changed requirements. Review the PRD section
+                          mappings.
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewNoticeOpen(false)
+                          void persistNow(workspaceRef.current, true)
+                        }}
+                        className="mt-2 text-[11px] font-medium text-accent hover:underline"
+                      >
+                        Acknowledge review for this PRD revision
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
 
-        {notice ? (
-          <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-[9px] border border-border bg-surface-elevated px-3 py-2 text-[12px] text-foreground shadow-[var(--shadow-composer)]">
-            <span>{notice}</span>
-            <button type="button" aria-label="Dismiss notification" onClick={() => setNotice(null)}>
-              Close
-            </button>
-          </div>
-        ) : null}
+              {historicalVersion ? (
+                <ArtifactHistoryActions
+                  versionTitle={historicalVersion.title}
+                  isRestoring={isRestoringVersion}
+                  onCompare={() => setCompareVersionId(historicalVersion.id)}
+                  onRestore={() => {
+                    setRestoreError(null)
+                    setRestoreVersionId(historicalVersion.id)
+                  }}
+                />
+              ) : null}
+
+              <main
+                ref={documentScrollRef}
+                onScroll={updateActiveDocumentSection}
+                className="min-h-0 flex-1 overflow-y-auto px-5 pb-12"
+              >
+                {reviewProposal ? (
+                  <ProposalDiffReview
+                    proposal={reviewProposal}
+                    onApply={() => handleApplyProposal(reviewProposal.id)}
+                    onDiscard={handleDiscardProposal}
+                    onClose={() => setReviewProposalId(null)}
+                  />
+                ) : workspaceState.criteria.length === 0 && !historicalVersion ? (
+                  <AcEmptyArtifactState onGenerate={() => void handleGenerateFromPrd()} />
+                ) : (
+                  <PrdDocumentFrame className="text-[15px] leading-[1.68]">
+                    <article className="text-foreground">
+                      <header className="border-b border-border pb-5 pt-8">
+                        <h1 className="text-[30px] font-medium tracking-tight">
+                          Acceptance Criteria — {project.name}
+                        </h1>
+                        {!historicalVersion ? (
+                          <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                            {getPrdSectionText(
+                              document,
+                              requirementOptions.find((item) =>
+                                /^(scope|overview)$/i.test(item.label),
+                              )?.id,
+                            ) ||
+                              project.description ||
+                              'Criteria are mapped to confirmed project features and PRD requirements.'}
+                          </p>
+                        ) : null}
+                      </header>
+                      {!historicalVersion ? (
+                        <>
+                          <section
+                            id="ac-scope"
+                            className="scroll-mt-5 border-b border-border py-5"
+                          >
+                            <h2 className="text-[18px] font-medium">Scope</h2>
+                            <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                              {getPrdSectionText(
+                                document,
+                                requirementOptions.find((item) =>
+                                  /^(scope|overview)$/i.test(item.label),
+                                )?.id,
+                              ) ||
+                                project.description ||
+                                'This document projects requirements linked to confirmed product features.'}
+                            </p>
+                          </section>
+                          <section
+                            id="ac-glossary"
+                            className="scroll-mt-5 border-b border-border py-5"
+                          >
+                            <h2 className="text-[18px] font-medium">Glossary</h2>
+                            <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                              {getPrdSectionText(
+                                document,
+                                requirementOptions.find((item) => /^glossary$/i.test(item.label))
+                                  ?.id,
+                              ) || 'No additional terms are defined in the confirmed PRD.'}
+                            </p>
+                          </section>
+                        </>
+                      ) : null}
+                      {shownGroups.map((group, groupIndex) => {
+                        const sourceIds = [
+                          ...new Set(
+                            group.criteria.flatMap((criterion) => criterion.sourceRequirementIds),
+                          ),
+                        ]
+                        return (
+                          <section
+                            key={group.id}
+                            id={getAcGroupAnchor(group.id)}
+                            className="scroll-mt-5 border-b border-border py-6"
+                          >
+                            <h2 className="text-[20px] font-medium">
+                              {groupIndex + 1}. {group.title}
+                            </h2>
+                            {group.moduleTitle ? (
+                              <p className="mt-1 text-[11px] text-foreground-muted">
+                                {group.moduleTitle}
+                              </p>
+                            ) : null}
+                            {group.description ? (
+                              <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                                {group.description}
+                              </p>
+                            ) : null}
+                            {historicalVersion ? (
+                              sourceIds.length > 0 ? (
+                                <p className="mt-2 text-[12px] leading-relaxed text-foreground-secondary">
+                                  Linked requirements:{' '}
+                                  {sourceIds
+                                    .map(
+                                      (sourceId) =>
+                                        requirementOptions.find((item) => item.id === sourceId)
+                                          ?.label ?? `Unavailable requirement (${sourceId})`,
+                                    )
+                                    .join(', ') || 'Requirement links unavailable'}
+                                </p>
+                              ) : null
+                            ) : (
+                              sourceIds.map((sourceId) => {
+                                const preview = requirementPreview(document, sourceId)
+                                return (
+                                  <p
+                                    key={sourceId}
+                                    className="mt-2 text-[12px] leading-relaxed text-foreground-secondary"
+                                  >
+                                    <span className="font-medium text-foreground">
+                                      {preview.heading}:
+                                    </span>{' '}
+                                    {preview.summary}{' '}
+                                    <button
+                                      type="button"
+                                      onClick={() => setSourceRequirementId(sourceId)}
+                                      className="text-accent hover:underline"
+                                    >
+                                      Source
+                                    </button>
+                                  </p>
+                                )
+                              })
+                            )}
+                            <div className="mt-4 divide-y divide-border-subtle">
+                              {group.criteria.map((criterion, criterionIndex) => {
+                                const displayId = historicalVersion
+                                  ? criterion.displayId ||
+                                    `AC-${groupIndex + 1}.${criterionIndex + 1}`
+                                  : `AC-${groupIndex + 1}.${criterionIndex + 1}`
+                                const sourceState = sourceStateFor(criterion)
+                                return (
+                                  <section
+                                    key={criterion.id}
+                                    id={getAcCriterionAnchor(criterion.id)}
+                                    data-criterion-id={criterion.id}
+                                    className="scroll-mt-5 py-4"
+                                  >
+                                    <h3 className="flex items-baseline gap-2 text-[15px] font-medium">
+                                      <span className="font-mono text-[12px] text-foreground-muted">
+                                        {displayId}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(historicalVersion)}
+                                        aria-label={`Ask AI to revise ${criterion.displayId || criterion.id}`}
+                                        onClick={() => handleEditWithAi(criterion)}
+                                        className="text-left hover:underline disabled:cursor-default disabled:hover:no-underline"
+                                      >
+                                        {criterion.title}
+                                      </button>
+                                    </h3>
+                                    {!historicalVersion &&
+                                    (sourceState === 'missing' || sourceState === 'changed') ? (
+                                      <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
+                                        {sourceState === 'missing'
+                                          ? 'PRD source needs review.'
+                                          : 'Source requirement changed.'}
+                                      </p>
+                                    ) : null}
+                                    <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
+                                      <p>
+                                        <strong className="font-medium text-foreground">
+                                          Given
+                                        </strong>{' '}
+                                        {criterion.givenText}
+                                      </p>
+                                      <p>
+                                        <strong className="font-medium text-foreground">
+                                          When
+                                        </strong>{' '}
+                                        {criterion.whenText}
+                                      </p>
+                                      <p>
+                                        <strong className="font-medium text-foreground">
+                                          Then
+                                        </strong>{' '}
+                                        {criterion.thenText}
+                                      </p>
+                                      {criterion.additionalConditions.map((condition) => (
+                                        <p key={condition.id}>
+                                          <strong className="font-medium text-foreground">
+                                            And
+                                          </strong>{' '}
+                                          {condition.text}
+                                        </p>
+                                      ))}
+                                    </div>
+                                  </section>
+                                )
+                              })}
+                            </div>
+                          </section>
+                        )
+                      })}
+                      {!historicalVersion ? (
+                        <>
+                          <section id="ac-nfr" className="scroll-mt-5 border-b border-border py-6">
+                            <h2 className="text-[20px] font-medium">Non-Functional Requirements</h2>
+                            <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground-secondary">
+                              {nonFunctionalText ||
+                                'No non-functional requirements are specified in the confirmed PRD.'}
+                            </p>
+                          </section>
+                          <section id="ac-definition-of-done" className="scroll-mt-5 py-6">
+                            <h2 className="text-[20px] font-medium">Definition of Done</h2>
+                            <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-foreground-secondary">
+                              <li>
+                                Each in-scope criterion in this document passes its stated
+                                verification.
+                              </li>
+                              <li>
+                                Feature and source requirement links remain valid for the accepted
+                                PRD revision.
+                              </li>
+                              <li>
+                                Implementation work is reviewed against the applicable project
+                                constraints.
+                              </li>
+                            </ul>
+                          </section>
+                        </>
+                      ) : null}
+                    </article>
+                  </PrdDocumentFrame>
+                )}
+              </main>
+            </div>
+
+            {notice ? (
+              <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-[9px] border border-border bg-surface-elevated px-3 py-2 text-[12px] text-foreground shadow-[var(--shadow-composer)]">
+                <span>{notice}</span>
+                <button
+                  type="button"
+                  aria-label="Dismiss notification"
+                  onClick={() => setNotice(null)}
+                >
+                  Close
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
       </div>
 
       <SourceRequirementDialog
@@ -1503,11 +1717,19 @@ function AcWorkspaceSession({
         onOpenChange={setExportOpen}
         onExportComplete={onExportComplete}
       />
-      <RestoreVersionDialog
+      <RestoreArtifactVersionDialog
         open={Boolean(restoreVersion)}
-        version={restoreVersion ?? null}
-        onOpenChange={(open) => !open && setRestoreVersionId(null)}
-        onRestore={() => handleRestoreVersion(restoreVersion ?? null)}
+        artifactName="Acceptance Criteria"
+        versionTitle={restoreVersion?.title ?? ''}
+        isRestoring={isRestoringVersion}
+        errorMessage={restoreError}
+        onOpenChange={(open) => {
+          if (!open && !isRestoringVersion) {
+            setRestoreVersionId(null)
+            setRestoreError(null)
+          }
+        }}
+        onConfirm={() => void handleRestoreVersion(restoreVersion ?? null)}
       />
       <TaskGenerationReviewDialog
         open={taskReviewOpen}

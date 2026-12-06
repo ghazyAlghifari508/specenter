@@ -83,13 +83,12 @@ function hashRevision(prefix: string, input: string): string {
 
 export function canonicalValue(value: unknown): string {
   if (Array.isArray(value)) {
-    return value.slice().sort().join('')
+    return value.map((item) => canonicalValue(item)).join('\u001f')
   }
   if (typeof value === 'object' && value !== null) {
-    const record = value as Record<string, unknown>
-    return Object.keys(record)
-      .sort()
-      .map((key) => `${key}=${canonicalValue(record[key])}`)
+    return Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${key}=${canonicalValue(item)}`)
       .join('|')
   }
   return String(value ?? '')
@@ -770,6 +769,12 @@ export function restoreAcVersion(
       ...(preRestoreVersion ? [preRestoreVersion] : []),
       restoredVersion,
     ],
+    conversations: state.conversations.map((conversation) => ({
+      ...conversation,
+      proposals: conversation.proposals.map((proposal) =>
+        proposal.status === 'ready' ? { ...proposal, status: 'outdated' } : proposal,
+      ),
+    })),
   }
 }
 
