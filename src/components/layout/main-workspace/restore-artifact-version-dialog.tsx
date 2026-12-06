@@ -8,38 +8,44 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-export interface RestoreVersionDialogProps {
+export interface RestoreArtifactVersionDialogProps {
   open: boolean
+  versionTitle: string
+  artifactName: string
   isRestoring: boolean
   errorMessage?: string | null
+  consequence?: string
   onOpenChange: (open: boolean) => void
-  onConfirmRestore: () => void
+  onConfirm: () => void
 }
 
-export function RestoreVersionDialog({
+export function RestoreArtifactVersionDialog({
   open,
+  versionTitle,
+  artifactName,
   isRestoring,
   errorMessage,
+  consequence,
   onOpenChange,
-  onConfirmRestore,
-}: RestoreVersionDialogProps) {
+  onConfirm,
+}: RestoreArtifactVersionDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[420px]">
         <DialogHeader>
           <DialogTitle>Restore this version?</DialogTitle>
           <DialogDescription>
-            The current PRD will be replaced with this version. Your current document will remain
-            available in Version History.
+            Restore “{versionTitle}” as the current {artifactName}.
           </DialogDescription>
         </DialogHeader>
-
+        <p className="text-[12px] leading-[19px] text-foreground-secondary">
+          {consequence ?? 'Your existing current version will remain available in Version History.'}
+        </p>
         {errorMessage ? (
           <p role="alert" className="text-[12px] font-medium text-danger-text">
             {errorMessage}
           </p>
         ) : null}
-
         <DialogFooter>
           <Button
             type="button"
@@ -49,8 +55,8 @@ export function RestoreVersionDialog({
           >
             Cancel
           </Button>
-          <Button type="button" variant="primary" disabled={isRestoring} onClick={onConfirmRestore}>
-            {isRestoring ? 'Restoring...' : 'Restore version'}
+          <Button type="button" variant="primary" disabled={isRestoring} onClick={onConfirm}>
+            {isRestoring ? 'Restoring…' : 'Restore'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -9,6 +9,13 @@ import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspaceArtifactId } from '@/components/layout/main-workspace/artifact-tabs'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
+import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
+import {
+  ArtifactVersionDiff,
+  type ArtifactVersionDiffSection,
+} from '@/components/layout/main-workspace/artifact-version-diff'
+import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
+import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
 import { GENERATION_STATE_VISIBILITY_DELAY_MS } from '@/components/brand'
@@ -47,6 +54,7 @@ import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-as
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
+import { useToast } from '@/components/ui/toast'
 import { AcGenerationStageView, type AcGenerationUiPhase } from './components/ac-generation-state'
 import { ExportPrdDialog } from './components/export-dialog'
 import {
@@ -59,7 +67,7 @@ import {
 } from './components/prd-recovery-states'
 import { PrdTableOfContents } from './components/table-of-contents'
 import { ProjectContextPanel } from './context/project-context-panel'
-import { computePrdDiff } from './diff/document-diff'
+import { computePrdDiff, type DiffSectionItem } from './diff/document-diff'
 import { DiffReviewSurface } from './diff/unified-diff'
 import { detectUpstreamContextDrift } from './domain/context-sync'
 import {
@@ -70,11 +78,8 @@ import {
   reconcileSectionMappings,
 } from './domain/document-identity'
 import { initializePrdWorkspaceFromProject } from './domain/document-seed'
-import { ensureCurrentRevisionArchived } from './domain/revision-snapshot'
+import { ensureCurrentRevisionArchived, restorePrdVersion } from './domain/revision-snapshot'
 import { PrdEditor } from './editor/prd-editor'
-import { HistoricalPreview } from './history/historical-preview'
-import { RestoreVersionDialog } from './history/restore-version-dialog'
-import { formatVersionTimestamp, VersionHistoryPanel } from './history/version-history'
 
 export interface PrdWorkspacePageProps {
   projectId: string
@@ -104,6 +109,52 @@ interface PrdWorkspaceSessionProps {
   targetSectionId?: string
 }
 
+function toHistoryDiffSections(sections: readonly DiffSectionItem[]): ArtifactVersionDiffSection[] {
+  return sections
+    .filter((section) => section.status !== 'unchanged')
+    .map((section) => {
+      const changes: ArtifactVersionDiffSection['changes'] = []
+      let index = 0
+      while (index < section.changes.length) {
+        const current = section.changes[index]!
+        if (current.kind === 'unchanged') {
+          index += 1
+          continue
+        }
+
+        const blockId = current.blockId
+        const nodeType = current.nodeType
+        const removed: string[] = []
+        const added: string[] = []
+        while (
+          index < section.changes.length &&
+          section.changes[index]!.kind !== 'unchanged' &&
+          section.changes[index]!.blockId === blockId &&
+          section.changes[index]!.nodeType === nodeType
+        ) {
+          const item = section.changes[index]!
+          if (item.kind === 'removed') removed.push(...item.lines)
+          if (item.kind === 'added') added.push(...item.lines)
+          index += 1
+        }
+
+        const kind =
+          removed.length > 0 && added.length > 0
+            ? 'modified'
+            : added.length > 0
+              ? 'added'
+              : 'removed'
+        changes.push({
+          id: `${section.sectionId}-${changes.length}`,
+          kind,
+          before: removed,
+          after: added,
+        })
+      }
+      return { id: section.sectionId, heading: section.heading, changes }
+    })
+}
+
 function PrdWorkspaceSession({
   project,
   ownerId,
@@ -118,9 +169,11 @@ function PrdWorkspaceSession({
   targetSectionId,
 }: PrdWorkspaceSessionProps) {
   const navigate = useNavigate()
+  const toast = useToast()
   const assistant = useProjectAssistant()
   const { activateArtifact, consumePendingReview, pendingReview, assistantOpen, setAssistantOpen } =
     assistant
+  const featureTraceability = project.initialPrdHandoff?.featureTraceability
   useEffect(() => {
     void activateArtifact('prd')
   }, [activateArtifact])
@@ -167,6 +220,7 @@ function PrdWorkspaceSession({
   const [restoreTargetVersionId, setRestoreTargetVersionId] = useState<string | null>(null)
   const [isRestoringVersion, setIsRestoringVersion] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
+  const restoreInFlightRef = useRef(false)
 
   useEffect(() => {
     const proposalId = consumePendingReview('prd')
@@ -272,11 +326,13 @@ function PrdWorkspaceSession({
   }, [persistStateNow, shouldPersistInitialSeed])
 
   useEffect(() => {
-    if (saveState !== 'dirty') {
+    if (saveState !== 'dirty' || restoreInFlightRef.current) {
       return undefined
     }
     const timer = window.setTimeout(() => {
-      void persistStateNow(workspaceRef.current)
+      if (!restoreInFlightRef.current) {
+        void persistStateNow(workspaceRef.current)
+      }
     }, 600)
     return () => window.clearTimeout(timer)
   }, [persistStateNow, saveState, workspaceState.document.documentRevision])
@@ -289,10 +345,11 @@ function PrdWorkspaceSession({
     return found ?? workspaceState.conversations[0]!
   }, [workspaceState.activeConversationId, workspaceState.conversations])
 
-  const tocHeadings = useMemo(
-    () => extractTocHeadings(workspaceState.document.content),
-    [workspaceState.document.content],
-  )
+  const tocVersion = previewVersionId
+    ? workspaceState.versions.find((version) => version.id === previewVersionId)
+    : undefined
+  const displayedPrdContent = tocVersion?.content ?? workspaceState.document.content
+  const tocHeadings = useMemo(() => extractTocHeadings(displayedPrdContent), [displayedPrdContent])
 
   const upstreamDrift = useMemo(
     () => detectUpstreamContextDrift(project, workspaceState.document),
@@ -448,7 +505,7 @@ function PrdWorkspaceSession({
 
   // Version Restoration Transaction (Section 51)
   const handleConfirmRestore = useCallback(async () => {
-    if (!restoreTargetVersionId || isRestoringVersion) {
+    if (!restoreTargetVersionId || restoreInFlightRef.current) {
       return
     }
     const targetVersion = workspaceRef.current.versions.find((v) => v.id === restoreTargetVersionId)
@@ -457,57 +514,17 @@ function PrdWorkspaceSession({
       return
     }
 
+    restoreInFlightRef.current = true
+    saveSeqRef.current += 1
     setIsRestoringVersion(true)
     setRestoreError(null)
-    const nowIso = new Date().toISOString()
-
-    // Preserve pre-restore current working document in Version History if not yet archived
-    const preserved = ensureCurrentRevisionArchived(workspaceRef.current, nowIso)
-    const restoredContent = normalizeBlockIdentities(targetVersion.content)
-    const nextRevision = computeContentRevision(restoredContent)
-    const nextMeaningful = computeMeaningfulRequirementRevision(restoredContent)
-    const nextMappings = reconcileSectionMappings(
-      restoredContent,
-      targetVersion.sectionMappings,
-      project.initialPrdHandoff?.featureTraceability,
-    )
-
-    const restoredVersionRecord: PrdVersion = {
-      id: `ver_${project.id}_restore_${Date.now()}`,
-      documentId: preserved.document.id,
-      projectId: project.id,
-      revision: nextRevision,
-      meaningfulRevision: nextMeaningful,
-      content: restoredContent,
-      sectionMappings: nextMappings,
-      source: 'restored',
-      title: `Restored ${targetVersion.title}`,
-      createdAt: nowIso,
-      restoredFromVersionId: targetVersion.id,
-    }
-
-    const nextState: ProjectPrdWorkspaceState = {
-      ...preserved,
-      document: {
-        ...preserved.document,
-        content: restoredContent,
-        documentRevision: nextRevision,
-        meaningfulRevision: nextMeaningful,
-        sectionMappings: nextMappings,
-        updatedAt: nowIso,
-      },
-      versions: [...preserved.versions, restoredVersionRecord],
-      conversations: preserved.conversations.map((conv) => ({
-        ...conv,
-        proposals: conv.proposals.map((p) =>
-          p.status === 'ready' && p.baseRevision !== nextRevision
-            ? { ...p, status: 'outdated' }
-            : p,
-        ),
-      })),
-    }
-
     try {
+      const nextState = restorePrdVersion(workspaceRef.current, targetVersion, featureTraceability)
+      if (!nextState) {
+        setRestoreError("Couldn't restore this version. Please try again.")
+        return
+      }
+
       await saveMutation.mutateAsync({
         projectId: project.id,
         prdWorkspaceState: nextState,
@@ -518,18 +535,15 @@ function PrdWorkspaceSession({
       setRestoreTargetVersionId(null)
       setCompareVersionId(null)
       setPreviewVersionId(null)
+      setActiveSectionId(extractTocHeadings(nextState.document.content)[0]?.sectionId ?? null)
+      toast.add({ title: 'Version restored.', timeout: 5000 })
     } catch {
       setRestoreError("Couldn't restore this version. Please try again.")
     } finally {
+      restoreInFlightRef.current = false
       setIsRestoringVersion(false)
     }
-  }, [
-    isRestoringVersion,
-    project.id,
-    project.initialPrdHandoff?.featureTraceability,
-    restoreTargetVersionId,
-    saveMutation,
-  ])
+  }, [project.id, featureTraceability, restoreTargetVersionId, saveMutation, toast])
 
   // Acceptance Criteria Generation Transition (Sections 67-71)
   const executeGenerateAc = useCallback(async () => {
@@ -655,12 +669,12 @@ function PrdWorkspaceSession({
         setAssistantOpen(false)
         setActivePanel((prev) => (prev === panel ? null : panel))
       }
-      if (panel !== 'history') {
+      if (panel !== 'history' || activePanel === 'history') {
         setPreviewVersionId(null)
         setCompareVersionId(null)
       }
     },
-    [assistantOpen, setAssistantOpen],
+    [activePanel, assistantOpen, setAssistantOpen],
   )
 
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
@@ -717,6 +731,9 @@ function PrdWorkspaceSession({
   const compareVersion = compareVersionId
     ? (workspaceState.versions.find((v) => v.id === compareVersionId) ?? null)
     : null
+  const restoreTargetVersion = restoreTargetVersionId
+    ? (workspaceState.versions.find((version) => version.id === restoreTargetVersionId) ?? null)
+    : null
 
   const proposalDiff = useMemo(() => {
     if (!activeReviewProposal) return null
@@ -727,6 +744,10 @@ function PrdWorkspaceSession({
     if (!compareVersion) return null
     return computePrdDiff(compareVersion.content, workspaceState.document.content)
   }, [compareVersion, workspaceState.document.content])
+  const versionCompareSections = useMemo(
+    () => (versionCompareDiff ? toHistoryDiffSections(versionCompareDiff.changedSections) : []),
+    [versionCompareDiff],
+  )
 
   const secondaryPanel =
     visiblePanel === 'ai' ? (
@@ -787,16 +808,27 @@ function PrdWorkspaceSession({
       />
     ) : visiblePanel === 'history' ? (
       <VersionHistoryPanel
-        versions={workspaceState.versions}
+        versions={workspaceState.versions.filter(
+          (version) => version.revision !== workspaceState.document.documentRevision,
+        )}
         selectedVersionId={previewVersionId}
         onSelectCurrent={() => {
           setPreviewVersionId(null)
           setCompareVersionId(null)
+          setActiveSectionId(
+            extractTocHeadings(workspaceState.document.content)[0]?.sectionId ?? null,
+          )
         }}
         onSelectVersion={(versionId) => {
           setReviewProposalId(null)
           setCompareVersionId(null)
           setPreviewVersionId(versionId)
+          setActiveSectionId(
+            extractTocHeadings(
+              workspaceState.versions.find((version) => version.id === versionId)?.content ??
+                workspaceState.document.content,
+            )[0]?.sectionId ?? null,
+          )
         }}
         onClose={() => {
           setActivePanel(null)
@@ -814,8 +846,7 @@ function PrdWorkspaceSession({
         onBackToPrd={() => setAcPhase(null)}
       />
     ) : undefined
-  const showTocPane =
-    tocOpen && !activeReviewProposal && !compareVersion && !previewVersion && !acGenerationContent
+  const showTocPane = tocOpen && !activeReviewProposal && !compareVersion && !acGenerationContent
 
   return (
     <>
@@ -829,12 +860,10 @@ function PrdWorkspaceSession({
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
         tocOpen={showTocPane}
-        outlineToggleEnabled={
-          !activeReviewProposal && !compareVersion && !previewVersion && !acGenerationContent
-        }
+        outlineToggleEnabled={!activeReviewProposal && !compareVersion && !acGenerationContent}
         generationContent={acGenerationContent}
         primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
-        primaryActionDisabled={Boolean(acPhase)}
+        primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}
         secondaryPanelContent={secondaryPanel}
         tocContent={
           <PrdTableOfContents
@@ -850,6 +879,8 @@ function PrdWorkspaceSession({
         onClosePanel={() => {
           setActivePanel(null)
           assistant.setAssistantOpen(false)
+          setPreviewVersionId(null)
+          setCompareVersionId(null)
         }}
         onToggleToc={() => setTocOpen((prev) => !prev)}
         onCloseToc={() => setTocOpen(false)}
@@ -980,22 +1011,34 @@ function PrdWorkspaceSession({
             }}
           />
         ) : compareVersion && versionCompareDiff ? (
-          <DiffReviewSurface
-            mode="version-comparison"
-            versionLabel={formatVersionTimestamp(compareVersion.createdAt)}
-            diff={versionCompareDiff}
-            isRestoring={isRestoringVersion}
+          <ArtifactVersionDiff
+            historicalLabel={compareVersion.title}
+            sections={versionCompareSections}
             onClose={() => setCompareVersionId(null)}
-            onRestoreVersion={() => setRestoreTargetVersionId(compareVersion.id)}
           />
         ) : previewVersion ? (
-          <HistoricalPreview
-            projectName={project.name}
-            version={previewVersion}
-            onCompareWithCurrent={() => setCompareVersionId(previewVersion.id)}
-            onRestoreVersion={() => setRestoreTargetVersionId(previewVersion.id)}
-            onExitPreview={() => setPreviewVersionId(null)}
-          />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <ArtifactHistoryActions
+              versionTitle={previewVersion.title}
+              isRestoring={isRestoringVersion}
+              onCompare={() => setCompareVersionId(previewVersion.id)}
+              onRestore={() => {
+                setRestoreError(null)
+                setRestoreTargetVersionId(previewVersion.id)
+              }}
+            />
+            <PrdEditor
+              key={previewVersion.id}
+              projectId={project.id}
+              projectName={project.name}
+              documentId={previewVersion.documentId}
+              documentRevision={previewVersion.revision}
+              initialContent={previewVersion.content}
+              scrollToSectionRequest={scrollToSectionReq}
+              onActiveSectionChange={setActiveSectionId}
+              showSelectionToolbar={false}
+            />
+          </div>
         ) : (
           <PrdEditor
             projectId={project.id}
@@ -1030,8 +1073,10 @@ function PrdWorkspaceSession({
         onExportComplete={onExportComplete}
       />
 
-      <RestoreVersionDialog
-        open={Boolean(restoreTargetVersionId)}
+      <RestoreArtifactVersionDialog
+        open={Boolean(restoreTargetVersion)}
+        artifactName="PRD"
+        versionTitle={restoreTargetVersion?.title ?? ''}
         isRestoring={isRestoringVersion}
         errorMessage={restoreError}
         onOpenChange={(open) => {
@@ -1040,7 +1085,7 @@ function PrdWorkspaceSession({
             setRestoreError(null)
           }
         }}
-        onConfirmRestore={() => void handleConfirmRestore()}
+        onConfirm={() => void handleConfirmRestore()}
       />
 
       {/* Pending Unsaved Navigation Recovery Dialog when persistence unavailable */}

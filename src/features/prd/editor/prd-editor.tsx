@@ -14,7 +14,8 @@ export interface PrdEditorProps {
   scrollToSectionRequest: { sectionId: string; nonce: number } | null
   onEditorReady?: (editor: Editor | null) => void
   onActiveSectionChange: (sectionId: string | null) => void
-  onEditWithAi: (context: SelectedPrdContext) => void
+  onEditWithAi?: (context: SelectedPrdContext) => void
+  showSelectionToolbar?: boolean
 }
 
 export function PrdEditor({
@@ -27,6 +28,7 @@ export function PrdEditor({
   onEditorReady,
   onActiveSectionChange,
   onEditWithAi,
+  showSelectionToolbar = true,
 }: PrdEditorProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const appliedRevisionRef = useRef<string>(documentRevision)
@@ -136,13 +138,15 @@ export function PrdEditor({
             </p>
           </div>
 
-          <SelectionToolbar
-            editor={editor}
-            projectId={projectId}
-            documentId={documentId}
-            baseRevision={documentRevision}
-            onEditWithAi={onEditWithAi}
-          />
+          {showSelectionToolbar && onEditWithAi ? (
+            <SelectionToolbar
+              editor={editor}
+              projectId={projectId}
+              documentId={documentId}
+              baseRevision={documentRevision}
+              onEditWithAi={onEditWithAi}
+            />
+          ) : null}
 
           <EditorContent editor={editor} />
         </PrdDocumentFrame>
