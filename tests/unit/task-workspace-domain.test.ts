@@ -271,6 +271,7 @@ describe('F16 dependency invariants and canonical seed', () => {
     const proposal: TaskPlanProposal = {
       id: 'priority_proposal',
       projectId: state.projectId,
+      target: 'tasks',
       artifactId: state.artifactId,
       basePlanRevision: state.planRevision,
       sourceRevisionFingerprint: `${state.source.prdRevision}|${state.source.acRevision}|${state.source.featureRevision}|${state.source.stackRevision}`,

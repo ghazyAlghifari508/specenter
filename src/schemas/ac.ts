@@ -84,6 +84,7 @@ export type AcProposalStatus = z.infer<typeof AcProposalStatusSchema>
 export const AcProposalSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().min(1),
+  target: z.literal('ac').default('ac'),
   artifactId: z.string().default(''),
   baseRevision: z.string().min(1),
   sourcePrdRevision: z.string().nullable().default(null),

@@ -1,5 +1,6 @@
 import type { PrdDocument, PrdProposal, SelectedPrdContext } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
+import type { ProjectAssistantMessage } from '@/schemas/project-assistant'
 
 export type PrdAssistantOutcome = 'ready' | 'failed' | 'insufficient-usage' | 'offline'
 
@@ -36,6 +37,7 @@ export interface PrdAssistantRequest {
   signal?: AbortSignal
   delayMs?: number
   simulateOutcome?: PrdAssistantOutcome
+  conversationHistory?: readonly ProjectAssistantMessage[]
 }
 
 export type PrdAssistantResponse =

@@ -26,6 +26,7 @@ import type {
   SaveTechStackDraftRequest,
   SaveTaskGenerationResultRequest,
   SaveTaskWorkspaceRequest,
+  SaveProjectAssistantStateRequest,
 } from '@/services/projects'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { createSourceProjectFixtures } from './project-fixtures'
@@ -1082,6 +1083,148 @@ export function createMockProjectService(): ProjectService {
       const nextProjects = [...library.projects]
       nextProjects[targetIndex] = updated
       writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
+      return { ...updated }
+    },
+
+    async saveProjectAssistantState(
+      request: SaveProjectAssistantStateRequest,
+    ): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (request.projectAssistantState.projectId !== request.projectId) {
+        throw new Error('Assistant conversation belongs to another project.')
+      }
+
+      const workspaceUpdate = request.workspaceUpdate
+      const workspaceProjectId =
+        workspaceUpdate?.target === 'prd'
+          ? workspaceUpdate.state.document.projectId
+          : workspaceUpdate?.state.projectId
+      if (workspaceUpdate && workspaceProjectId !== request.projectId) {
+        throw new Error('Assistant proposal belongs to another project.')
+      }
+
+      const isLegacyMigration = !existing.projectAssistantState
+      const clearLegacyMessages = <T extends { conversations: Array<{ messages: unknown[] }> }>(
+        workspace: T | null | undefined,
+      ): T | null | undefined =>
+        workspace
+          ? {
+              ...workspace,
+              conversations: workspace.conversations.map((conversation) => ({
+                ...conversation,
+                messages: [],
+              })),
+            }
+          : workspace
+
+      const prdWorkspaceState =
+        workspaceUpdate?.target === 'prd' ? workspaceUpdate.state : existing.prdWorkspaceState
+      const acWorkspaceState =
+        workspaceUpdate?.target === 'ac' ? workspaceUpdate.state : existing.acWorkspaceState
+      const taskWorkspaceState =
+        workspaceUpdate?.target === 'tasks' ? workspaceUpdate.state : existing.taskWorkspaceState
+      let mainPreview = existing.mainPreview
+      let acceptancePreview = existing.acceptancePreview
+      let downstreamArtifactStatus = existing.downstreamArtifactStatus
+
+      if (workspaceUpdate?.target === 'prd') {
+        const document = workspaceUpdate.state.document
+        const headings = extractTocHeadings(document.content)
+        const firstParagraph = (document.content.content ?? []).find(
+          (node) => node.type === 'paragraph' && extractPlainText(node).trim().length > 0,
+        )
+        const excerpt = firstParagraph
+          ? extractPlainText(firstParagraph).trim().slice(0, 140)
+          : undefined
+        const existingAc = existing.acceptanceCriteriaGenerationResult
+        const meaningfulChangedForAc = Boolean(
+          existingAc && existingAc.sourceMeaningfulPrdRevision !== document.meaningfulRevision,
+        )
+        const previous = existing.downstreamArtifactStatus
+        downstreamArtifactStatus = existingAc
+          ? {
+              acNeedsReview: meaningfulChangedForAc,
+              tasksNeedsReview: previous?.tasksNeedsReview ?? false,
+              affectedRequirementIds: meaningfulChangedForAc
+                ? headings.slice(0, 4).map((heading) => heading.sectionId)
+                : (previous?.affectedRequirementIds ?? []),
+              lastAcSyncedPrdRevision: existingAc.sourcePrdRevision,
+              lastTasksSyncedAcRevision: previous?.lastTasksSyncedAcRevision,
+            }
+          : (previous ?? null)
+        mainPreview = {
+          kind: 'prd',
+          documentLabel: 'PRD',
+          overviewHeading: headings[0]?.text ?? 'Product overview',
+          secondaryHeading: headings[1]?.text,
+          featureItems: headings.slice(0, 4).map((heading) => heading.text),
+          guidanceText: excerpt ?? existing.mainPreview.guidanceText,
+        }
+      } else if (workspaceUpdate?.target === 'ac') {
+        const firstCriterion = workspaceUpdate.state.criteria[0]
+        acceptancePreview = firstCriterion
+          ? {
+              code: firstCriterion.displayId || firstCriterion.id,
+              title: firstCriterion.title,
+              givenText: firstCriterion.givenText,
+              whenText: firstCriterion.whenText,
+              thenText: firstCriterion.thenText,
+            }
+          : null
+        const previous = existing.downstreamArtifactStatus
+        downstreamArtifactStatus = {
+          acNeedsReview: previous?.acNeedsReview ?? false,
+          tasksNeedsReview:
+            Boolean(existing.taskGenerationResult ?? existing.taskGraphPreview) ||
+            (previous?.tasksNeedsReview ?? false),
+          affectedRequirementIds: previous?.affectedRequirementIds ?? [],
+          lastAcSyncedPrdRevision: existing.acceptanceCriteriaGenerationResult?.sourcePrdRevision,
+          lastTasksSyncedAcRevision: previous?.lastTasksSyncedAcRevision,
+        }
+      } else if (workspaceUpdate?.target === 'tasks') {
+        const previous = existing.downstreamArtifactStatus
+        downstreamArtifactStatus = {
+          acNeedsReview: previous?.acNeedsReview ?? false,
+          tasksNeedsReview: previous?.tasksNeedsReview ?? false,
+          affectedRequirementIds: previous?.affectedRequirementIds ?? [],
+          lastAcSyncedPrdRevision: previous?.lastAcSyncedPrdRevision,
+          lastTasksSyncedAcRevision:
+            previous?.lastTasksSyncedAcRevision ?? workspaceUpdate.state.source.acRevision,
+        }
+      }
+
+      const updated: ProjectRecord = {
+        ...existing,
+        ...(workspaceUpdate?.target === 'prd' ? { planningStage: 'workspace' as const } : {}),
+        updatedAt: new Date().toISOString(),
+        projectAssistantState: request.projectAssistantState,
+        mainPreview,
+        acceptancePreview,
+        downstreamArtifactStatus,
+        prdWorkspaceState: isLegacyMigration
+          ? clearLegacyMessages(prdWorkspaceState)
+          : prdWorkspaceState,
+        acWorkspaceState: isLegacyMigration
+          ? clearLegacyMessages(acWorkspaceState)
+          : acWorkspaceState,
+        taskWorkspaceState: isLegacyMigration
+          ? clearLegacyMessages(taskWorkspaceState)
+          : taskWorkspaceState,
+      }
+
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: updated.updatedAt })
       return { ...updated }
     },
   }

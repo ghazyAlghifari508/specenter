@@ -12,7 +12,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
+import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
+import { ProjectAssistantProvider } from '@/features/project-assistant/project-assistant-provider'
 import { ThemeProvider } from '@/lib/theme'
+import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
 import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import { createMockAcAssistantService } from '@/services/mock/ac-assistant'
@@ -66,9 +69,10 @@ async function flushUi(rounds = 12) {
 }
 
 async function clickButton(container: HTMLElement, text: string) {
-  const button = Array.from(container.querySelectorAll('button')).find((item) =>
-    item.textContent?.includes(text),
-  )
+  const buttons = Array.from(container.querySelectorAll('button'))
+  const button =
+    buttons.find((item) => item.textContent?.trim() === text) ??
+    buttons.find((item) => item.textContent?.includes(text))
   if (!button) {
     throw new Error(`Expected button containing "${text}"`)
   }
@@ -76,6 +80,15 @@ async function clickButton(container: HTMLElement, text: string) {
     button.click()
   })
   await flushUi(4)
+}
+
+async function setTextareaValue(element: HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+  await act(async () => {
+    setter?.call(element, value)
+    element.dispatchEvent(new Event('input', { bubbles: true }))
+    element.dispatchEvent(new Event('change', { bubbles: true }))
+  })
 }
 
 function findButton(container: HTMLElement, text: string): HTMLButtonElement | null {
@@ -118,7 +131,7 @@ describe('F15 AC workspace UI', () => {
     }
 
     const [fixture] = createSourceProjectFixtures(TEST_USER.id)
-    const project: ProjectRecord = {
+    let project: ProjectRecord = {
       ...fixture!,
       acceptanceCriteriaGenerationResult: GENERATION,
       downstreamArtifactStatus: {
@@ -127,6 +140,8 @@ describe('F15 AC workspace UI', () => {
         affectedRequirementIds: [],
       },
     }
+    const prdSeed = initializePrdWorkspaceFromProject(project)
+    if (prdSeed.ok) project = { ...project, prdWorkspaceState: prdSeed.state }
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [project] })
 
     container = document.createElement('div')
@@ -143,20 +158,51 @@ describe('F15 AC workspace UI', () => {
   })
 
   async function renderWorkspace() {
+    const projectService = createMockProjectService()
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
     const rootRoute = createRootRoute({ component: () => <Outlet /> })
-    const acRoute = createRoute({
+    const projectRoute = createRoute({
       getParentRoute: () => rootRoute,
-      path: '/projects/$projectId/ac',
+      path: '/projects/$projectId',
+      component: () => {
+        const { projectId } = projectRoute.useParams()
+        return (
+          <ProjectAssistantProvider
+            key={projectId}
+            projectId={projectId}
+            projectService={projectService}
+          >
+            <Outlet />
+          </ProjectAssistantProvider>
+        )
+      },
+    })
+    const acRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'ac',
       component: () => {
         const { projectId } = acRoute.useParams()
         return (
           <AcWorkspacePage
             projectId={projectId}
-            projectService={createMockProjectService()}
+            projectService={projectService}
             assistantService={createMockAcAssistantService()}
+            assistantDelayMs={0}
+          />
+        )
+      },
+    })
+    const prdRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'prd',
+      component: () => {
+        const { projectId } = prdRoute.useParams()
+        return (
+          <PrdWorkspacePage
+            projectId={projectId}
+            projectService={projectService}
             assistantDelayMs={0}
           />
         )
@@ -168,7 +214,7 @@ describe('F15 AC workspace UI', () => {
       component: () => <div>Projects Library</div>,
     })
     const router = createRouter({
-      routeTree: rootRoute.addChildren([acRoute, appRoute]),
+      routeTree: rootRoute.addChildren([projectRoute.addChildren([acRoute, prdRoute]), appRoute]),
       history: createMemoryHistory({ initialEntries: ['/projects/proj_fintrack/ac'] }),
     })
 
@@ -182,6 +228,7 @@ describe('F15 AC workspace UI', () => {
       )
     })
     await flushUi(14)
+    return projectService
   }
 
   it('renders seeded Given/When/Then criteria and traceability reference', async () => {
@@ -201,11 +248,17 @@ describe('F15 AC workspace UI', () => {
     expect(findButton(container, 'Add criterion')).toBeNull()
     expect(container.querySelector('[data-testid="criterion-editor"]')).toBeNull()
     expect(container.querySelector('[aria-label="Actions for AC-001"]')).toBeNull()
-    expect(container.querySelector('[data-testid="ac-assistant-panel"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="project-assistant-panel"]')).not.toBeNull()
 
-    await clickButton(container, 'Add validation scenarios')
+    await clickButton(container, 'Add edge cases')
     await flushUi()
-    await clickButton(container, 'Review changes')
+    const sendButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send message"]',
+    )
+    expect(sendButton).not.toBeNull()
+    await act(async () => sendButton?.click())
+    await flushUi(32)
+    await clickButton(container, 'Review')
     expect(container.querySelector('[data-testid="ac-diff-review"]')).not.toBeNull()
     await clickButton(container, 'Apply changes')
     await flushUi()
@@ -215,5 +268,117 @@ describe('F15 AC workspace UI', () => {
 
     expect(findButton(container, 'Review coverage')).toBeNull()
     expect(document.body.textContent).not.toContain('Requirement coverage')
+  })
+
+  it('keeps one project conversation when switching between artifact workspaces', async () => {
+    const projectService = await renderWorkspace()
+    await clickButton(container, 'Add edge cases')
+    const acTextarea = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )
+    const acSendButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send message"]',
+    )
+    expect(acTextarea?.value).toContain('failure scenarios')
+    expect(acSendButton?.disabled).toBe(false)
+    await act(async () => acSendButton?.click())
+    await flushUi(36)
+
+    const acUserMessage = container.querySelector(
+      '[data-testid="project-assistant-conversation"] .flex.justify-end',
+    )?.textContent
+    expect(acUserMessage).toContain('failure scenarios')
+
+    await clickButton(container, 'PRD')
+    await flushUi(16)
+    expect(container.textContent).toContain(acUserMessage)
+
+    const prdInstruction = 'Explain the next project change.'
+    const prdTextarea = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )
+    await setTextareaValue(prdTextarea!, prdInstruction)
+    const prdSendButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send message"]',
+    )
+    expect(prdSendButton?.disabled).toBe(false)
+    await act(async () => prdSendButton?.click())
+    await flushUi(40)
+
+    const savedProject = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    const assistantState = savedProject?.projectAssistantState
+    const activeConversation = assistantState?.conversations.find(
+      (conversation) => conversation.id === assistantState.activeConversationId,
+    )
+    expect(assistantState?.conversations).toHaveLength(1)
+    expect(
+      activeConversation?.messages
+        .filter((message) => message.role === 'user')
+        .map((message) => message.target),
+    ).toEqual(['ac', 'prd'])
+    expect(activeConversation?.messages.some((message) => message.content === prdInstruction)).toBe(
+      true,
+    )
+  })
+
+  it('uses a composer-only target override and applies the proposal to PRD while AC stays open', async () => {
+    const projectService = await renderWorkspace()
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )
+    expect(textarea).not.toBeNull()
+    await setTextareaValue(textarea!, '@PRD')
+    await flushUi(3)
+
+    const prdOption = Array.from(container.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (option) => option.textContent?.includes('PRD'),
+    )
+    expect(prdOption).not.toBeNull()
+    await act(async () => prdOption?.click())
+    await flushUi(3)
+    expect(textarea?.value).toBe('')
+
+    const instruction = 'Add support for recurring transactions to the PRD.'
+    await setTextareaValue(textarea!, instruction)
+    const sendButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send message"]',
+    )
+    expect(sendButton?.disabled).toBe(false)
+    await act(async () => sendButton?.click())
+    await flushUi(36)
+
+    const userBubble = container.querySelector(
+      '[data-testid="project-assistant-conversation"] .flex.justify-end',
+    )
+    expect(userBubble?.textContent).toBe(instruction)
+    expect(userBubble?.textContent).not.toContain('@PRD')
+    expect(container.textContent).toContain('Acceptance Criteria')
+    expect(container.textContent).toContain('PRD revision')
+
+    await clickButton(container, 'Apply')
+    await flushUi(28)
+    const savedProject = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    const sharedMessages =
+      savedProject?.projectAssistantState?.conversations.flatMap(
+        (conversation) => conversation.messages,
+      ) ?? []
+    expect(sharedMessages.find((message) => message.role === 'user')).toMatchObject({
+      content: instruction,
+      target: 'prd',
+    })
+    expect(
+      sharedMessages.some((message) => message.role === 'assistant' && message.proposalId),
+    ).toBe(true)
+    expect(JSON.stringify(savedProject?.prdWorkspaceState?.document.content)).toContain(
+      'configurable intervals',
+    )
+    expect(savedProject?.downstreamArtifactStatus?.acNeedsReview).toBe(true)
+    expect(container.textContent).toContain('Acceptance Criteria')
   })
 })

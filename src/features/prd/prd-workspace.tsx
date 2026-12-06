@@ -1,4 +1,10 @@
 import { Link, useNavigate } from '@tanstack/react-router'
+import {
+  ProjectAssistantBoundary,
+  useProjectAssistant,
+} from '@/features/project-assistant/project-assistant-provider'
+import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
+import type { ProjectAssistantArtifactTarget } from '@/schemas/project-assistant'
 import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspaceArtifactId } from '@/components/layout/main-workspace/artifact-tabs'
@@ -37,16 +43,10 @@ import {
 import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockProjectService } from '@/services/mock/projects'
-import {
-  PrdAssistantError,
-  type PrdAssistantOutcome,
-  type PrdAssistantService,
-  type PrdContextualAction,
-  type PrdQuickAction,
-} from '@/services/prd-assistant'
+import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-assistant'
+import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
-import { type AssistantFailureState, AssistantPanel } from './assistant/assistant-panel'
 import { AcGenerationStageView, type AcGenerationUiPhase } from './components/ac-generation-state'
 import { ExportPrdDialog } from './components/export-dialog'
 import {
@@ -70,6 +70,7 @@ import {
   reconcileSectionMappings,
 } from './domain/document-identity'
 import { initializePrdWorkspaceFromProject } from './domain/document-seed'
+import { ensureCurrentRevisionArchived } from './domain/revision-snapshot'
 import { PrdEditor } from './editor/prd-editor'
 import { HistoricalPreview } from './history/historical-preview'
 import { RestoreVersionDialog } from './history/restore-version-dialog'
@@ -89,46 +90,14 @@ export interface PrdWorkspacePageProps {
   targetSectionId?: string
 }
 
-function ensureCurrentRevisionArchived(
-  state: ProjectPrdWorkspaceState,
-  nowIso: string,
-): ProjectPrdWorkspaceState {
-  const latestVersion = state.versions[state.versions.length - 1]
-  if (latestVersion && latestVersion.revision === state.document.documentRevision) {
-    return state
-  }
-
-  const headings = extractTocHeadings(state.document.content)
-  const snapshot: PrdVersion = {
-    id: `ver_${state.document.projectId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    documentId: state.document.id,
-    projectId: state.document.projectId,
-    revision: state.document.documentRevision,
-    meaningfulRevision: state.document.meaningfulRevision,
-    content: state.document.content,
-    sectionMappings: state.document.sectionMappings,
-    source: 'manual',
-    title: headings[0] ? `Edited ${headings[0].text}` : 'Manual changes',
-    createdAt: nowIso,
-  }
-
-  return {
-    ...state,
-    versions: [...state.versions, snapshot],
-  }
-}
-
 interface PrdWorkspaceSessionProps {
   project: ProjectRecord
   ownerId: string
   initialState: ProjectPrdWorkspaceState
   shouldPersistInitialSeed: boolean
   projectService: ProjectService
-  assistantService: PrdAssistantService
   acGenerationService: AcceptanceCriteriaGenerationService
-  assistantDelayMs?: number
   acDelayMs?: number
-  simulateAssistantOutcome?: PrdAssistantOutcome
   simulateAcOutcome?: AcGenerationOutcome
   planTier: string
   onExportComplete?: (filename: string, markdown: string) => void
@@ -141,17 +110,20 @@ function PrdWorkspaceSession({
   initialState,
   shouldPersistInitialSeed,
   projectService,
-  assistantService,
   acGenerationService,
-  assistantDelayMs,
   acDelayMs,
-  simulateAssistantOutcome,
   simulateAcOutcome,
   planTier,
   onExportComplete,
   targetSectionId,
 }: PrdWorkspaceSessionProps) {
   const navigate = useNavigate()
+  const assistant = useProjectAssistant()
+  const { activateArtifact, consumePendingReview, pendingReview, assistantOpen, setAssistantOpen } =
+    assistant
+  useEffect(() => {
+    void activateArtifact('prd')
+  }, [activateArtifact])
   const saveMutation = useSavePrdWorkspaceMutation(ownerId, projectService)
   const generateAcMutation = useCompletePrdAndGenerateAcMutation(ownerId, projectService)
 
@@ -168,7 +140,7 @@ function PrdWorkspaceSession({
     [],
   )
 
-  const [activePanel, setActivePanel] = useState<WorkspacePanelId>('ai')
+  const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const [tocOpen, setTocOpen] = useState(true)
   const [activeSectionId, setActiveSectionId] = useState<string | null>(
     () => extractTocHeadings(initialState.document.content)[0]?.sectionId ?? null,
@@ -187,18 +159,7 @@ function PrdWorkspaceSession({
     }, 120)
     return () => window.clearTimeout(timer)
   }, [targetSectionId])
-  const [composerValue, setComposerValue] = useState('')
   const [selectedContext, setSelectedContext] = useState<SelectedPrdContext | null>(null)
-  const [isAiGenerating, setIsAiGenerating] = useState(false)
-  const [aiError, setAiError] = useState<AssistantFailureState | null>(null)
-  const aiAbortRef = useRef<AbortController | null>(null)
-  const lastAiArgsRef = useRef<{
-    instruction: string
-    quickAction?: PrdQuickAction
-    contextualAction?: PrdContextualAction
-    context?: SelectedPrdContext | null
-  } | null>(null)
-
   const [reviewProposalId, setReviewProposalId] = useState<string | null>(null)
   const [isApplyingProposal, setIsApplyingProposal] = useState(false)
   const [previewVersionId, setPreviewVersionId] = useState<string | null>(null)
@@ -206,6 +167,11 @@ function PrdWorkspaceSession({
   const [restoreTargetVersionId, setRestoreTargetVersionId] = useState<string | null>(null)
   const [isRestoringVersion, setIsRestoringVersion] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const proposalId = consumePendingReview('prd')
+    if (proposalId) setReviewProposalId(proposalId)
+  }, [consumePendingReview, pendingReview])
 
   const [exportOpen, setExportOpen] = useState(false)
   const [noticeToast, setNoticeToast] = useState<string | null>(null)
@@ -234,10 +200,17 @@ function PrdWorkspaceSession({
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty' | 'error'>(
     shouldPersistInitialSeed ? 'dirty' : 'saved',
   )
+  useEffect(() => {
+    if (!project.prdWorkspaceState || saveState !== 'saved') return
+    if (workspaceRef.current === project.prdWorkspaceState) return
+    workspaceRef.current = project.prdWorkspaceState
+    setWorkspaceState(project.prdWorkspaceState)
+  }, [project.prdWorkspaceState, saveState])
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
   const saveSeqRef = useRef(0)
+  const initialSeedPersistedRef = useRef(false)
   const editorRef = useRef<Editor | null>(null)
   const [pendingNavConfirmation, setPendingNavConfirmation] = useState<(() => void) | null>(null)
 
@@ -293,6 +266,12 @@ function PrdWorkspaceSession({
 
   // Debounced autosave for AI conversation and proposal state.
   useEffect(() => {
+    if (!shouldPersistInitialSeed || initialSeedPersistedRef.current) return
+    initialSeedPersistedRef.current = true
+    void persistStateNow(workspaceRef.current)
+  }, [persistStateNow, shouldPersistInitialSeed])
+
+  useEffect(() => {
     if (saveState !== 'dirty') {
       return undefined
     }
@@ -319,177 +298,6 @@ function PrdWorkspaceSession({
     () => detectUpstreamContextDrift(project, workspaceState.document),
     [project, workspaceState.document],
   )
-
-  // AI Assistant execution
-  const executeAssistantInstruction = useCallback(
-    async (args: {
-      instruction: string
-      quickAction?: PrdQuickAction
-      contextualAction?: PrdContextualAction
-      context?: SelectedPrdContext | null
-      clearComposer?: boolean
-    }) => {
-      const trimmed = args.instruction.trim()
-      if (!trimmed || isAiGenerating) {
-        return
-      }
-
-      aiAbortRef.current?.abort()
-      const controller = new AbortController()
-      aiAbortRef.current = controller
-      lastAiArgsRef.current = args
-      setAiError(null)
-      setIsAiGenerating(true)
-
-      const nowIso = new Date().toISOString()
-      const targetConvId = workspaceRef.current.activeConversationId
-      const userMsgId = `msg_u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-
-      updateWorkspaceState((prev) => ({
-        ...prev,
-        conversations: prev.conversations.map((conv) =>
-          conv.id === targetConvId
-            ? {
-                ...conv,
-                messages: [
-                  ...conv.messages,
-                  {
-                    id: userMsgId,
-                    role: 'user',
-                    content: trimmed,
-                    selectedContext: args.context ?? null,
-                    proposalId: null,
-                    createdAt: nowIso,
-                  },
-                ],
-                updatedAt: nowIso,
-              }
-            : conv,
-        ),
-      }))
-
-      if (args.clearComposer) {
-        setComposerValue('')
-      }
-
-      try {
-        const res = await assistantService.sendInstruction({
-          project,
-          document: workspaceRef.current.document,
-          instruction: trimmed,
-          quickAction: args.quickAction,
-          contextualAction: args.contextualAction,
-          selectedContext: args.context ?? null,
-          planTier,
-          signal: controller.signal,
-          delayMs: assistantDelayMs,
-          simulateOutcome: simulateAssistantOutcome,
-        })
-
-        if (controller.signal.aborted) {
-          return
-        }
-
-        const respIso = new Date().toISOString()
-        const assistantMsgId = `msg_a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-        const proposal = res.kind === 'proposal' ? res.proposal : null
-
-        const updated = updateWorkspaceState((prev) => ({
-          ...prev,
-          conversations: prev.conversations.map((conv) =>
-            conv.id === targetConvId
-              ? {
-                  ...conv,
-                  messages: [
-                    ...conv.messages,
-                    {
-                      id: assistantMsgId,
-                      role: 'assistant',
-                      content: res.assistantMessage,
-                      selectedContext: null,
-                      proposalId: proposal?.id ?? null,
-                      createdAt: respIso,
-                    },
-                  ],
-                  proposals: proposal ? [...conv.proposals, proposal] : conv.proposals,
-                  updatedAt: respIso,
-                }
-              : conv,
-          ),
-        }))
-
-        if (args.context) {
-          setSelectedContext(null)
-        }
-        void persistStateNow(updated)
-      } catch (err) {
-        if (err instanceof PrdAssistantError) {
-          if (err.code === 'cancelled') {
-            return
-          }
-          setAiError({
-            kind:
-              err.code === 'insufficient-usage'
-                ? 'insufficient-usage'
-                : err.code === 'offline'
-                  ? 'offline'
-                  : 'failed',
-            message: err.message,
-            canUpgrade: err.canUpgrade,
-            lastInstruction: trimmed,
-          })
-          return
-        }
-        setAiError({
-          kind: 'failed',
-          message:
-            err instanceof Error
-              ? err.message
-              : "Couldn't complete your request. Previous conversation and instructions are preserved.",
-        })
-      } finally {
-        if (aiAbortRef.current === controller) {
-          aiAbortRef.current = null
-          setIsAiGenerating(false)
-        }
-      }
-    },
-    [
-      assistantDelayMs,
-      assistantService,
-      isAiGenerating,
-      persistStateNow,
-      planTier,
-      project,
-      simulateAssistantOutcome,
-      updateWorkspaceState,
-    ],
-  )
-
-  const handleNewConversation = useCallback(() => {
-    aiAbortRef.current?.abort()
-    setIsAiGenerating(false)
-    setAiError(null)
-    setReviewProposalId(null)
-    const nowIso = new Date().toISOString()
-    const newId = `conv_${project.id}_${Date.now()}`
-    updateWorkspaceState((prev) => ({
-      ...prev,
-      activeConversationId: newId,
-      conversations: [
-        ...prev.conversations,
-        {
-          id: newId,
-          projectId: project.id,
-          title: `Conversation ${prev.conversations.length + 1}`,
-          messages: [],
-          proposals: [],
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        },
-      ],
-    }))
-  }, [project.id, updateWorkspaceState])
 
   // Apply Proposal Transaction (Section 42 & 44 & 45)
   const handleApplyProposal = useCallback(
@@ -838,16 +646,39 @@ function PrdWorkspaceSession({
     simulateAcOutcome,
   ])
 
-  const handleTogglePanel = useCallback((panel: Exclude<WorkspacePanelId, null>) => {
-    setActivePanel((prev) => {
-      const next = prev === panel ? null : panel
-      if (next !== 'history') {
+  const handleTogglePanel = useCallback(
+    (panel: Exclude<WorkspacePanelId, null>) => {
+      if (panel === 'ai') {
+        setActivePanel(null)
+        setAssistantOpen(!assistantOpen)
+      } else {
+        setAssistantOpen(false)
+        setActivePanel((prev) => (prev === panel ? null : panel))
+      }
+      if (panel !== 'history') {
         setPreviewVersionId(null)
         setCompareVersionId(null)
       }
-      return next
-    })
-  }, [])
+    },
+    [assistantOpen, setAssistantOpen],
+  )
+
+  const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
+
+  function navigateToArtifact(target: ProjectAssistantArtifactTarget) {
+    const destination = () => {
+      void navigate({
+        to:
+          target === 'prd'
+            ? '/projects/$projectId/prd'
+            : target === 'ac'
+              ? '/projects/$projectId/ac'
+              : '/projects/$projectId/tasks',
+        params: { projectId: project.id },
+      })
+    }
+    handleGuardedNavigation(destination)
+  }
 
   const handleGuardedNavigation = useCallback(
     (destinationAction: () => void) => {
@@ -898,76 +729,48 @@ function PrdWorkspaceSession({
   }, [compareVersion, workspaceState.document.content])
 
   const secondaryPanel =
-    activePanel === 'ai' ? (
-      <AssistantPanel
-        conversation={activeConversation}
-        composerValue={composerValue}
-        selectedContext={selectedContext}
-        isGenerating={isAiGenerating}
-        errorState={aiError}
-        onClose={() => setActivePanel(null)}
-        onNewConversation={handleNewConversation}
-        onComposerChange={setComposerValue}
-        onSendInstruction={(instruction) =>
-          void executeAssistantInstruction({
-            instruction,
-            context: selectedContext,
-            clearComposer: true,
-          })
+    visiblePanel === 'ai' ? (
+      <ProjectAssistantWorkspacePanel
+        artifactTarget="prd"
+        selectedContext={selectedContext ? { target: 'prd', context: selectedContext } : null}
+        contextLabel={
+          selectedContext ? `Selected PRD section: ${selectedContext.sectionTitle}` : null
         }
-        onTriggerQuickAction={(quickAction) => {
-          const prompts: Record<PrdQuickAction, string> = {
-            review: 'Review product requirements across this PRD.',
-            missing: 'Find missing requirements or edge cases in this PRD.',
-            improve: 'Suggest improvements for the selected PRD section.',
-            scope: 'Check scope consistency between this PRD and project context.',
-          }
-          void executeAssistantInstruction({
-            instruction: prompts[quickAction],
-            quickAction,
-            context: selectedContext,
-          })
-        }}
-        onRunContextualAction={(contextualAction) => {
-          const labels: Record<PrdContextualAction, string> = {
-            clarity: 'Improve clarity of this selected requirement.',
-            concise: 'Make this selected requirement more concise.',
-            expand: 'Expand this requirement with validation and edge-case details.',
-            rewrite: 'Rewrite this requirement cleanly.',
-            custom: composerValue || 'Improve this section.',
-          }
-          void executeAssistantInstruction({
-            instruction: labels[contextualAction],
-            contextualAction,
-            context: selectedContext,
-          })
-        }}
+        contextualActions={[
+          {
+            label: 'Clearer',
+            action: 'clarity',
+            prompt: 'Improve clarity of this selected requirement.',
+          },
+          {
+            label: 'Concise',
+            action: 'concise',
+            prompt: 'Make this selected requirement more concise.',
+          },
+          {
+            label: 'Expand',
+            action: 'expand',
+            prompt: 'Expand this requirement with validation and edge-case details.',
+          },
+          { label: 'Rewrite', action: 'rewrite', prompt: 'Rewrite this requirement cleanly.' },
+        ]}
         onClearContext={() => setSelectedContext(null)}
-        onStopGenerating={() => {
-          aiAbortRef.current?.abort()
-          setIsAiGenerating(false)
+        onTargetChange={(target) => {
+          if (target !== 'prd') setSelectedContext(null)
         }}
-        onRetryLastRequest={() => {
-          if (lastAiArgsRef.current) {
-            void executeAssistantInstruction(lastAiArgsRef.current)
+        onReviewProposal={(proposalId) => {
+          const latestState = assistant.project?.prdWorkspaceState
+          if (latestState && saveState === 'saved') {
+            workspaceRef.current = latestState
+            setWorkspaceState(latestState)
           }
-        }}
-        onDismissError={() => setAiError(null)}
-        onReviewChanges={(proposalId) => {
           setPreviewVersionId(null)
           setCompareVersionId(null)
           setReviewProposalId(proposalId)
         }}
-        onReviewUpdatedDocument={() => setReviewProposalId(null)}
-        onRegenerateProposal={(proposal) =>
-          void executeAssistantInstruction({
-            instruction: proposal.instruction,
-            context: selectedContext,
-          })
-        }
-        onRetryApplyProposal={(proposalId) => void handleApplyProposal(proposalId)}
+        onNavigateArtifact={navigateToArtifact}
       />
-    ) : activePanel === 'context' ? (
+    ) : visiblePanel === 'context' ? (
       <ProjectContextPanel
         project={project}
         onOpenFeatureCanvas={() =>
@@ -982,7 +785,7 @@ function PrdWorkspaceSession({
         }
         onClose={() => setActivePanel(null)}
       />
-    ) : activePanel === 'history' ? (
+    ) : visiblePanel === 'history' ? (
       <VersionHistoryPanel
         versions={workspaceState.versions}
         selectedVersionId={previewVersionId}
@@ -1024,7 +827,7 @@ function PrdWorkspaceSession({
         hasTasks={Boolean(project.taskGraphPreview)}
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}
-        activePanel={acGenerationContent ? null : activePanel}
+        activePanel={acGenerationContent ? null : visiblePanel}
         tocOpen={showTocPane}
         generationContent={acGenerationContent}
         primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
@@ -1041,28 +844,32 @@ function PrdWorkspaceSession({
           />
         }
         onTogglePanel={handleTogglePanel}
-        onClosePanel={() => setActivePanel(null)}
+        onClosePanel={() => {
+          setActivePanel(null)
+          assistant.setAssistantOpen(false)
+        }}
         onToggleToc={() => setTocOpen((prev) => !prev)}
         onCloseToc={() => setTocOpen(false)}
         onSelectArtifact={(artifact: WorkspaceArtifactId) => {
           if (artifact === 'prd') return
-          if (artifact === 'ac') {
-            if (project.acceptanceCriteriaGenerationResult) {
-              handleGuardedNavigation(
-                () =>
-                  void navigate({
-                    to: '/projects/$projectId/ac',
-                    params: { projectId: project.id },
-                  }),
-              )
-            } else {
-              setNoticeToast(
-                'Click "Generate AC" when your PRD is ready to create acceptance criteria.',
-              )
-            }
+          if (
+            artifact === 'ac' &&
+            !project.acWorkspaceState &&
+            !project.acceptanceCriteriaGenerationResult
+          ) {
+            setNoticeToast('Generate acceptance criteria before opening this workspace.')
             return
           }
-          setNoticeToast('Task workspace is scheduled for F16 after Acceptance Criteria.')
+          if (
+            artifact === 'tasks' &&
+            !project.taskWorkspaceState &&
+            !project.taskGenerationResult &&
+            !project.taskGraphPreview
+          ) {
+            setNoticeToast('Generate implementation tasks before opening this workspace.')
+            return
+          }
+          navigateToArtifact(artifact)
         }}
         onNavigateFeatureCanvas={() =>
           handleGuardedNavigation(
@@ -1120,10 +927,13 @@ function PrdWorkspaceSession({
               void persistStateNow(next)
             }}
             onReviewChanges={() => {
-              setActivePanel('ai')
-              void executeAssistantInstruction({
-                instruction: `Review upstream project context updates (${upstreamDrift.reasons.join('; ')}) and propose updates to this PRD.`,
-              })
+              setActivePanel(null)
+              assistant.setTarget('prd')
+              assistant.setAssistantOpen(true)
+              void assistant.submit(
+                `Review upstream project context updates (${upstreamDrift.reasons.join('; ')}) and propose updates to this PRD.`,
+                { target: 'prd' },
+              )
             }}
           />
         ) : null}
@@ -1160,10 +970,10 @@ function PrdWorkspaceSession({
             onApply={(pid) => void handleApplyProposal(pid)}
             onRegenerate={(prop) => {
               setReviewProposalId(null)
-              setActivePanel('ai')
-              void executeAssistantInstruction({
-                instruction: prop.instruction,
-              })
+              setActivePanel(null)
+              assistant.setTarget('prd')
+              assistant.setAssistantOpen(true)
+              void assistant.submit(prop.instruction, { target: 'prd' })
             }}
           />
         ) : compareVersion && versionCompareDiff ? (
@@ -1199,7 +1009,9 @@ function PrdWorkspaceSession({
             onOpenOutline={() => setTocOpen(true)}
             onEditWithAi={(ctx) => {
               setSelectedContext(ctx)
-              setActivePanel('ai')
+              setActivePanel(null)
+              assistant.setTarget('prd')
+              assistant.setAssistantOpen(true)
             }}
           />
         )}
@@ -1271,15 +1083,36 @@ function PrdWorkspaceSession({
   )
 }
 
-export function PrdWorkspacePage({
+export function PrdWorkspacePage(props: PrdWorkspacePageProps) {
+  const service = props.assistantService ?? mockPrdAssistantService
+  const services: Partial<ProjectAssistantServices> = {
+    prd: {
+      sendInstruction: (request) =>
+        service.sendInstruction({
+          ...request,
+          planTier: props.planTier,
+          delayMs: props.assistantDelayMs,
+          simulateOutcome: props.simulateAssistantOutcome,
+        }),
+    },
+  }
+  return (
+    <ProjectAssistantBoundary
+      projectId={props.projectId}
+      projectService={props.projectService}
+      services={services}
+    >
+      <PrdWorkspacePageContent {...props} />
+    </ProjectAssistantBoundary>
+  )
+}
+
+function PrdWorkspacePageContent({
   projectId,
   targetSectionId,
   projectService = mockProjectService,
-  assistantService = mockPrdAssistantService,
   acGenerationService = mockAcceptanceCriteriaGenerationService,
-  assistantDelayMs,
   acDelayMs,
-  simulateAssistantOutcome,
   simulateAcOutcome,
   planTier,
   onExportComplete,
@@ -1357,11 +1190,8 @@ export function PrdWorkspacePage({
       initialState={initResult.state}
       shouldPersistInitialSeed={initResult.seededNow}
       projectService={projectService}
-      assistantService={assistantService}
       acGenerationService={acGenerationService}
-      assistantDelayMs={assistantDelayMs}
       acDelayMs={acDelayMs}
-      simulateAssistantOutcome={simulateAssistantOutcome}
       simulateAcOutcome={simulateAcOutcome}
       planTier={effectivePlan}
       targetSectionId={targetSectionId}

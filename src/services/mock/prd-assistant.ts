@@ -98,6 +98,7 @@ function createProposalObject(
   return {
     id: `prop_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     projectId: request.project.id,
+    target: 'prd',
     documentId: request.document.id,
     baseRevision: request.document.documentRevision,
     instruction: request.instruction.trim(),

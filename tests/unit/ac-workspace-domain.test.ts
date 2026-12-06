@@ -214,6 +214,7 @@ describe('F15 acceptance criteria domain', () => {
     const proposal = {
       id: 'prop_ac_1',
       projectId: 'proj_fintrack',
+      target: 'ac' as const,
       artifactId: 'ac_proj_fintrack',
       baseRevision: workspace.revision,
       sourcePrdRevision: null,

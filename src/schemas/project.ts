@@ -12,6 +12,7 @@ import {
 import { TaskGenerationResultSchema, TaskWorkspaceStateSchema } from './task'
 import { ConfirmedDiscoveryContextSchema, DiscoveryDraftSchema } from './discovery'
 import { FeatureGenerationHandoffSchema, ProjectTechStackDraftSchema } from './tech-stack'
+import { ProjectAssistantStateSchema } from './project-assistant'
 
 export const ProjectLifecycleSchema = z.enum(['active', 'archived'])
 export type ProjectLifecycle = z.infer<typeof ProjectLifecycleSchema>
@@ -91,6 +92,7 @@ export const ProjectRecordSchema = z.object({
     AcceptanceCriteriaGenerationResultSchema.nullable().optional(),
   taskGenerationResult: TaskGenerationResultSchema.nullable().optional(),
   taskWorkspaceState: TaskWorkspaceStateSchema.nullable().optional(),
+  projectAssistantState: ProjectAssistantStateSchema.nullable().optional(),
   downstreamArtifactStatus: DownstreamArtifactStatusSchema.nullable().optional(),
 })
 export type ProjectRecord = z.infer<typeof ProjectRecordSchema>

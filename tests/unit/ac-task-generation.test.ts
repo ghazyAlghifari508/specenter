@@ -268,6 +268,7 @@ describe('F15 task generation transition', () => {
     const proposal: AcProposal = {
       id: 'prop_unaccepted',
       projectId: 'proj_fintrack',
+      target: 'ac',
       artifactId: 'ac_proj_fintrack',
       baseRevision: base.revision,
       sourcePrdRevision: 'prd_rev_1',

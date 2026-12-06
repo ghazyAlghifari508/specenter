@@ -115,6 +115,7 @@ export function createAcProposal(input: CreateAcProposalInput): AcProposal {
   return {
     id: input.id ?? `acprop_${createdAt}_${Math.random().toString(36).slice(2, 8)}`,
     projectId: input.projectId,
+    target: 'ac',
     artifactId: input.artifactId ?? `ac_${input.projectId}`,
     baseRevision: input.baseRevision,
     sourcePrdRevision: input.sourcePrdRevision ?? null,
@@ -363,6 +364,22 @@ export function markProposalFailed(state: AcWorkspaceState, proposalId: string):
       ...conversation,
       proposals: conversation.proposals.map((proposal) =>
         proposal.id === proposalId ? { ...proposal, status: 'apply-failed' } : proposal,
+      ),
+    })),
+  }
+}
+
+export function updateAcProposalStatus(
+  state: AcWorkspaceState,
+  proposalId: string,
+  status: AcProposal['status'],
+): AcWorkspaceState {
+  return {
+    ...state,
+    conversations: state.conversations.map((conversation) => ({
+      ...conversation,
+      proposals: conversation.proposals.map((proposal) =>
+        proposal.id === proposalId ? { ...proposal, status } : proposal,
       ),
     })),
   }

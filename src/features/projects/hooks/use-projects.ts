@@ -15,6 +15,7 @@ import type {
   SaveTechStackDraftRequest,
   SaveTaskGenerationResultRequest,
   SaveTaskWorkspaceRequest,
+  SaveProjectAssistantStateRequest,
 } from '@/services/projects'
 
 export const projectQueryKeys = {
@@ -332,6 +333,21 @@ export function useSaveTaskWorkspaceMutation(
   return useMutation({
     mutationFn: (payload: Omit<SaveTaskWorkspaceRequest, 'ownerId'>) =>
       projectService.saveTaskWorkspace({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveProjectAssistantStateMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveProjectAssistantStateRequest, 'ownerId'>) =>
+      projectService.saveProjectAssistantState({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

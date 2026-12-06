@@ -103,6 +103,7 @@ export type PrdProposalAffectedSection = z.infer<typeof PrdProposalAffectedSecti
 export const PrdProposalSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().min(1),
+  target: z.literal('prd').default('prd'),
   documentId: z.string().min(1),
   baseRevision: z.string().min(1),
   instruction: z.string().min(1),

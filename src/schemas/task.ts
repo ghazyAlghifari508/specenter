@@ -157,6 +157,7 @@ export type TaskProposalStatus = z.infer<typeof TaskProposalStatusSchema>
 export const TaskPlanProposalSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().min(1),
+  target: z.literal('tasks').default('tasks'),
   artifactId: z.string().min(1),
   basePlanRevision: z.string().min(1),
   sourceRevisionFingerprint: z.string().min(1),

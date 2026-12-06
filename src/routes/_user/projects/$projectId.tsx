@@ -1,4 +1,5 @@
 import { Outlet, createFileRoute } from '@tanstack/react-router'
+import { ProjectAssistantProvider } from '@/features/project-assistant/project-assistant-provider'
 
 export const Route = createFileRoute('/_user/projects/$projectId')({
   head: () => ({
@@ -8,5 +9,10 @@ export const Route = createFileRoute('/_user/projects/$projectId')({
 })
 
 function ProjectIdLayoutRoute() {
-  return <Outlet />
+  const { projectId } = Route.useParams()
+  return (
+    <ProjectAssistantProvider key={projectId} projectId={projectId}>
+      <Outlet />
+    </ProjectAssistantProvider>
+  )
 }

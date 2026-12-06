@@ -1,4 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
+import {
+  ProjectAssistantBoundary,
+  useProjectAssistant,
+} from '@/features/project-assistant/project-assistant-provider'
+import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
+import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
 import { FileWarning, ListTree } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
@@ -38,12 +44,7 @@ import {
   markProposalFailed,
 } from './domain/diff'
 import { detectWorkspaceDrift } from './domain/drift'
-import type { AcAssistantErrorCode, AcQuickAction } from '@/services/ac-assistant'
-import {
-  AcAssistantError,
-  type AcAssistantService,
-  type SelectedAcContext,
-} from '@/services/ac-assistant'
+import { type AcAssistantService, type SelectedAcContext } from '@/services/ac-assistant'
 import type { AcceptanceCriteriaGenerationService } from '@/services/acceptance-criteria-generation'
 import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { mockAcAssistantService } from '@/services/mock/ac-assistant'
@@ -52,7 +53,6 @@ import { mockTaskGenerationService } from '@/services/mock/task-generation'
 import type { ProjectService } from '@/services/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
 import type { AcProposal, AcVersion, AcWorkspaceState, AcceptanceCriterion } from '@/schemas/ac'
-import { AcAssistantPanel, type AcAssistantFailure } from './components/ac-assistant-panel'
 import { AcHistoryPanel } from './components/ac-history-panel'
 import {
   AcEmptyArtifactState,
@@ -89,7 +89,6 @@ interface AcWorkspaceSessionProps {
   targetCriterionId?: string
   generationResult: AcceptanceCriteriaGenerationResult | null
   projectService: ProjectService
-  assistantService: AcAssistantService
   acGenerationService: AcceptanceCriteriaGenerationService
   taskGenerationService: TaskGenerationService
   assistantDelayMs?: number
@@ -268,7 +267,6 @@ function AcWorkspaceSession({
   targetCriterionId,
   generationResult,
   projectService,
-  assistantService,
   acGenerationService,
   taskGenerationService,
   assistantDelayMs,
@@ -301,22 +299,31 @@ function AcWorkspaceSession({
   const [workspaceState, setWorkspaceState] = useState<AcWorkspaceState>(initialState)
   const workspaceRef = useRef<AcWorkspaceState>(initialState)
   const [saveState, setSaveState] = useState<WorkspaceSaveState>('saved')
+  useEffect(() => {
+    const incoming = project.acWorkspaceState
+    if (!incoming || saveState !== 'saved' || workspaceRef.current === incoming) return
+    const next = normalizeAcWorkspace(incoming, project.id)
+    workspaceRef.current = next
+    setWorkspaceState(next)
+  }, [project.acWorkspaceState, project.id, saveState])
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
   const saveSeqRef = useRef(0)
 
-  const [activePanel, setActivePanel] = useState<WorkspacePanelId>('ai')
+  const assistant = useProjectAssistant()
+  const { activateArtifact, consumePendingReview, pendingReview } = assistant
+  useEffect(() => {
+    void activateArtifact('ac')
+  }, [activateArtifact])
+  const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const [tocOpen, setTocOpen] = useState(true)
   const [reviewProposalId, setReviewProposalId] = useState<string | null>(null)
   const [selectedContext, setSelectedContext] = useState<SelectedAcContext | null>(null)
-  const [composerValue, setComposerValue] = useState('')
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [assistantError, setAssistantError] = useState<AcAssistantFailure | null>(null)
-  const aiAbortRef = useRef<AbortController | null>(null)
-  const requestSeqRef = useRef(0)
-  const lastRequestRef = useRef<{ instruction: string; quickAction?: AcQuickAction } | null>(null)
-
+  useEffect(() => {
+    const proposalId = consumePendingReview('ac')
+    if (proposalId) setReviewProposalId(proposalId)
+  }, [consumePendingReview, pendingReview])
   const [sourceRequirementId, setSourceRequirementId] = useState<string | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -341,9 +348,7 @@ function AcWorkspaceSession({
 
   useEffect(
     () => () => {
-      requestSeqRef.current += 1
       taskSeqRef.current += 1
-      aiAbortRef.current?.abort()
       acAbortRef.current?.abort()
       taskAbortRef.current?.abort()
       if (acGenerationVisibilityTimerRef.current) {
@@ -535,30 +540,6 @@ function AcWorkspaceSession({
   )
 
   const artifactId = `ac_${project.id}`
-  const sourcePrdRevision =
-    workspaceState.source?.sourcePrdRevision ??
-    document?.meaningfulRevision ??
-    project.acceptanceCriteriaGenerationResult?.sourcePrdRevision ??
-    ''
-  const sourceFeatureRevision =
-    workspaceState.source?.sourceFeatureRevision ??
-    project.featureCanvasState?.hierarchyRevision ??
-    ''
-
-  function handleNewConversation() {
-    const createdAt = new Date().toISOString()
-    const conversation = {
-      ...createConversation(project.id, createdAt),
-      id: `conv_ac_${project.id}_${workspaceRef.current.conversations.length + 1}_${createdAt}`,
-    }
-    updateState((state) => ({
-      ...state,
-      conversations: [...state.conversations, conversation],
-      activeConversationId: conversation.id,
-    }))
-    setSaveState(isOnline ? 'saving' : 'offline')
-  }
-
   function sourceStateFor(
     criterion: AcceptanceCriterion,
   ): 'valid' | 'unlinked' | 'missing' | 'changed' {
@@ -581,7 +562,7 @@ function AcWorkspaceSession({
   }
 
   function handleEditWithAi(criterion: AcceptanceCriterion) {
-    setSelectedContext({
+    const context: SelectedAcContext = {
       projectId: project.id,
       artifactId,
       criterionId: criterion.id,
@@ -594,152 +575,15 @@ function AcWorkspaceSession({
       featureId: criterion.featureId,
       sourceRequirementIds: [...criterion.sourceRequirementIds],
       baseRevision: workspaceRef.current.revision,
-    })
-    setActivePanel('ai')
-    setComposerValue(
+    }
+    setSelectedContext(context)
+    setActivePanel(null)
+    assistant.setTarget('ac')
+    assistant.setSelectedContext({ target: 'ac', context })
+    assistant.setDraft(
       `Improve the Given/When/Then steps for ${criterion.displayId || criterion.id}.`,
     )
-  }
-
-  const sendInstruction = useCallback(
-    async (instruction: string, quickAction?: AcQuickAction) => {
-      const trimmed = instruction.trim()
-      if (!trimmed || !activeConversation) {
-        return
-      }
-      const requestId = requestSeqRef.current + 1
-      requestSeqRef.current = requestId
-      lastRequestRef.current = { instruction: trimmed, quickAction }
-      const nowIso = new Date().toISOString()
-      const contextCriterionId = selectedContext?.criterionId ?? null
-      setComposerValue('')
-      setAssistantError(null)
-      setIsGenerating(true)
-      updateState((state) => ({
-        ...state,
-        conversations: state.conversations.map((conversation) =>
-          conversation.id === activeConversation.id
-            ? {
-                ...conversation,
-                updatedAt: nowIso,
-                messages: [
-                  ...conversation.messages,
-                  {
-                    id: `msg_${nowIso}_${requestId}_user`,
-                    role: 'user' as const,
-                    content: trimmed,
-                    selectedContext: contextCriterionId,
-                    createdAt: nowIso,
-                  },
-                ],
-              }
-            : conversation,
-        ),
-      }))
-
-      const controller = new AbortController()
-      aiAbortRef.current = controller
-      try {
-        const response = await assistantService.sendInstruction({
-          project,
-          workspace: workspaceRef.current,
-          projectId: project.id,
-          artifactId,
-          baseAcRevision: workspaceRef.current.revision,
-          sourcePrdRevision,
-          sourceFeatureRevision,
-          instruction: trimmed,
-          quickAction,
-          selectedContext,
-          selectedCriterionIds: contextCriterionId ? [contextCriterionId] : [],
-          selectedFeatureIds: selectedContext?.featureId ? [selectedContext.featureId] : [],
-          planTier,
-          signal: controller.signal,
-          delayMs: assistantDelayMs,
-        })
-        if (requestId !== requestSeqRef.current || controller.signal.aborted) {
-          return
-        }
-        const responseIso = new Date().toISOString()
-        updateState((state) => ({
-          ...state,
-          conversations: state.conversations.map((conversation) => {
-            if (conversation.id !== activeConversation.id) {
-              return conversation
-            }
-            const proposal = response.kind === 'proposal' ? response.proposal : null
-            if (
-              proposal &&
-              (proposal.projectId !== project.id ||
-                proposal.artifactId !== artifactId ||
-                proposal.baseRevision !== state.revision)
-            ) {
-              return conversation
-            }
-            return {
-              ...conversation,
-              updatedAt: responseIso,
-              proposals: proposal
-                ? [...conversation.proposals.filter((item) => item.id !== proposal.id), proposal]
-                : conversation.proposals,
-              messages: [
-                ...conversation.messages,
-                {
-                  id: `msg_${responseIso}_${requestId}_assistant`,
-                  role: 'assistant' as const,
-                  content: response.assistantMessage,
-                  selectedContext: contextCriterionId,
-                  proposalId: proposal?.id ?? null,
-                  createdAt: responseIso,
-                },
-              ],
-            }
-          }),
-        }))
-        setSaveState(isOnline ? 'saving' : 'offline')
-      } catch (error) {
-        if (requestId !== requestSeqRef.current) {
-          return
-        }
-        if (error instanceof AcAssistantError && error.code === 'cancelled') {
-          return
-        }
-        const code: AcAssistantErrorCode = error instanceof AcAssistantError ? error.code : 'failed'
-        setAssistantError({
-          kind: code,
-          canUpgrade: error instanceof AcAssistantError ? error.canUpgrade : false,
-          message: error instanceof Error ? error.message : 'Could not reach the AC assistant.',
-          lastInstruction: trimmed,
-        })
-      } finally {
-        if (requestId === requestSeqRef.current) {
-          setIsGenerating(false)
-          aiAbortRef.current = null
-        }
-      }
-    },
-    [
-      activeConversation,
-      assistantDelayMs,
-      assistantService,
-      artifactId,
-      isOnline,
-      planTier,
-      project,
-      selectedContext,
-      sourceFeatureRevision,
-      sourcePrdRevision,
-      updateState,
-    ],
-  )
-
-  function handleQuickAction(action: AcQuickAction) {
-    const instructions: Record<AcQuickAction, string> = {
-      'edge-cases': 'Generate two validation edge cases.',
-      clarity: 'Review the clarity of the acceptance criteria.',
-      validation: 'Add validation scenarios for recording expenses.',
-    }
-    void sendInstruction(instructions[action], action)
+    assistant.setAssistantOpen(true)
   }
 
   function handleApplyProposal(proposalId: string | null = reviewProposalId) {
@@ -1071,34 +915,54 @@ function AcWorkspaceSession({
     affectedRequirementIds.some((id) => criterion.sourceRequirementIds.includes(id)),
   )
 
-  const assistantPanel = activeConversation ? (
-    <AcAssistantPanel
-      conversation={activeConversation}
-      composerValue={composerValue}
-      isGenerating={isGenerating}
-      error={assistantError}
-      selectedContext={selectedContext}
-      onComposerChange={setComposerValue}
-      onSend={(instruction) => void sendInstruction(instruction)}
-      onQuickAction={handleQuickAction}
-      onStop={() => {
-        requestSeqRef.current += 1
-        aiAbortRef.current?.abort()
-        setIsGenerating(false)
+  const assistantPanel = (
+    <ProjectAssistantWorkspacePanel
+      artifactTarget="ac"
+      selectedContext={selectedContext ? { target: 'ac', context: selectedContext } : null}
+      contextLabel={
+        selectedContext ? `${selectedContext.moduleTitle} · ${selectedContext.title}` : null
+      }
+      contextualActions={[
+        {
+          label: 'Clearer',
+          action: 'clarity',
+          prompt: 'Improve clarity of this acceptance criterion.',
+        },
+        {
+          label: 'Concise',
+          action: 'concise',
+          prompt: 'Make this acceptance criterion more concise.',
+        },
+        {
+          label: 'Expand',
+          action: 'expand',
+          prompt: 'Expand this criterion with validation and edge cases.',
+        },
+        {
+          label: 'Rewrite',
+          action: 'rewrite',
+          prompt: 'Rewrite this acceptance criterion cleanly.',
+        },
+      ]}
+      onClearContext={() => {
+        setSelectedContext(null)
+        assistant.clearSelectedContext()
       }}
-      onRetry={() => {
-        const last = lastRequestRef.current
-        if (last) {
-          void sendInstruction(last.instruction, last.quickAction)
+      onTargetChange={(target) => {
+        if (target !== 'ac') setSelectedContext(null)
+      }}
+      onReviewProposal={(proposalId) => {
+        const incoming = assistant.project?.acWorkspaceState
+        if (incoming && saveState === 'saved') {
+          const next = normalizeAcWorkspace(incoming, project.id)
+          workspaceRef.current = next
+          setWorkspaceState(next)
         }
+        setReviewProposalId(proposalId)
       }}
-      onDismissError={() => setAssistantError(null)}
-      onClearContext={() => setSelectedContext(null)}
-      onNewConversation={handleNewConversation}
-      onClose={() => setActivePanel(null)}
-      onReviewProposal={setReviewProposalId}
+      onNavigateArtifact={navigateToArtifact}
     />
-  ) : null
+  )
   const historyPanel = (
     <AcHistoryPanel
       versions={workspaceState.versions}
@@ -1113,12 +977,13 @@ function AcWorkspaceSession({
       onClose={() => setActivePanel(null)}
     />
   )
+  const visiblePanel: WorkspacePanelId = assistant.assistantOpen ? 'ai' : activePanel
   const secondaryPanelContent =
-    activePanel === 'ai' ? (
+    visiblePanel === 'ai' ? (
       assistantPanel
-    ) : activePanel === 'history' ? (
+    ) : visiblePanel === 'history' ? (
       historyPanel
-    ) : activePanel === 'context' ? (
+    ) : visiblePanel === 'context' ? (
       <ProjectContextPanel
         project={project}
         onOpenFeatureCanvas={() =>
@@ -1199,7 +1064,7 @@ function AcWorkspaceSession({
       )}
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
-      activePanel={artifactGenerationActive ? null : activePanel}
+      activePanel={artifactGenerationActive ? null : visiblePanel}
       tocOpen={artifactGenerationActive ? false : tocOpen}
       generationContent={artifactGenerationContent}
       primaryActionDisabled={
@@ -1218,8 +1083,19 @@ function AcWorkspaceSession({
           onSelectSection={selectDocumentSection}
         />
       }
-      onTogglePanel={(panel) => setActivePanel((current) => (current === panel ? null : panel))}
-      onClosePanel={() => setActivePanel(null)}
+      onTogglePanel={(panel) => {
+        if (panel === 'ai') {
+          setActivePanel(null)
+          assistant.setAssistantOpen(!assistant.assistantOpen)
+        } else {
+          assistant.setAssistantOpen(false)
+          setActivePanel((current) => (current === panel ? null : panel))
+        }
+      }}
+      onClosePanel={() => {
+        setActivePanel(null)
+        assistant.setAssistantOpen(false)
+      }}
       onToggleToc={() => setTocOpen((current) => !current)}
       onCloseToc={() => setTocOpen(false)}
       onSelectArtifact={(artifact) => navigateToArtifact(artifact)}
@@ -1263,8 +1139,9 @@ function AcWorkspaceSession({
               generated={workspaceState.partialGeneration.generatedModuleTitles}
               missing={workspaceState.partialGeneration.missingModuleTitles}
               onRetryMissing={() =>
-                void sendInstruction(
+                void assistant.submit(
                   `Draft acceptance criteria for these missing feature modules only: ${workspaceState.partialGeneration?.missingModuleTitles.join(', ')}. Keep the existing criteria unchanged and return the additions as a reviewable proposal.`,
+                  { target: 'ac' },
                 )
               }
             />
@@ -1638,11 +1515,33 @@ function validateWorkspace(
   })
 }
 
-export function AcWorkspacePage({
+export function AcWorkspacePage(props: AcWorkspacePageProps) {
+  const service = props.assistantService ?? mockAcAssistantService
+  const services: Partial<ProjectAssistantServices> = {
+    ac: {
+      sendInstruction: (request) =>
+        service.sendInstruction({
+          ...request,
+          planTier: props.planTier,
+          delayMs: props.assistantDelayMs,
+        }),
+    },
+  }
+  return (
+    <ProjectAssistantBoundary
+      projectId={props.projectId}
+      projectService={props.projectService}
+      services={services}
+    >
+      <AcWorkspacePageContent {...props} />
+    </ProjectAssistantBoundary>
+  )
+}
+
+function AcWorkspacePageContent({
   projectId,
   targetCriterionId,
   projectService = mockProjectService,
-  assistantService = mockAcAssistantService,
   acGenerationService = mockAcceptanceCriteriaGenerationService,
   taskGenerationService = mockTaskGenerationService,
   assistantDelayMs,
@@ -1674,7 +1573,6 @@ export function AcWorkspacePage({
       targetCriterionId={targetCriterionId}
       generationResult={project.acceptanceCriteriaGenerationResult ?? null}
       projectService={projectService}
-      assistantService={assistantService}
       acGenerationService={acGenerationService}
       taskGenerationService={taskGenerationService}
       assistantDelayMs={assistantDelayMs}

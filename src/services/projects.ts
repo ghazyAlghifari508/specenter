@@ -8,6 +8,20 @@ import type { AcceptanceCriteriaGenerationResult, ProjectPrdWorkspaceState } fro
 import type { PlanningStage, ProjectRecord } from '@/schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
 import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
+import type { ProjectAssistantState } from '@/schemas/project-assistant'
+
+export type ProjectAssistantWorkspaceUpdate =
+  | { target: 'prd'; state: ProjectPrdWorkspaceState }
+  | { target: 'ac'; state: AcWorkspaceState }
+  | { target: 'tasks'; state: TaskWorkspaceState }
+
+export interface SaveProjectAssistantStateRequest {
+  ownerId: string
+  projectId: string
+  projectAssistantState: ProjectAssistantState
+  workspaceUpdate?: ProjectAssistantWorkspaceUpdate
+  delayMs?: number
+}
 
 export interface ListProjectsRequest {
   ownerId: string
@@ -152,4 +166,5 @@ export interface ProjectService {
   saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveTaskWorkspace: (request: SaveTaskWorkspaceRequest) => Promise<ProjectRecord>
+  saveProjectAssistantState: (request: SaveProjectAssistantStateRequest) => Promise<ProjectRecord>
 }

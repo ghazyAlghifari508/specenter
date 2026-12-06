@@ -1,0 +1,651 @@
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import type { ProjectRecord } from '@/schemas/project'
+import type {
+  ProjectAssistantArtifactTarget,
+  ProjectAssistantConversation,
+  ProjectAssistantState,
+  SelectedProjectAssistantContext,
+} from '@/schemas/project-assistant'
+import {
+  appendProjectAssistantMessage,
+  createLockedAssistantRequest,
+  createProjectAssistantConversation,
+  migrateProjectAssistantConversations,
+} from '@/features/project-assistant/domain/project-assistant'
+import {
+  applyProjectAssistantProposal,
+  discardProjectAssistantProposal,
+  getActiveProjectAssistantConversation,
+} from '@/features/project-assistant/domain/proposals'
+import {
+  dispatchProjectAssistantRequest,
+  rebaseProjectAssistantProposalUpdate,
+  type LockedProjectAssistantRequest,
+  type ProjectAssistantServices,
+} from '@/features/project-assistant/domain/request-dispatcher'
+import {
+  projectQueryKeys,
+  useProjectQuery,
+  useSaveProjectAssistantStateMutation,
+} from '@/features/projects/hooks/use-projects'
+import type { ProjectService } from '@/services/projects'
+import { mockAcAssistantService } from '@/services/mock/ac-assistant'
+import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
+import { mockTaskAssistantService } from '@/services/mock/task-assistant'
+import { mockProjectService } from '@/services/mock/projects'
+import { useMockSessionStore } from '@/stores/mock-session'
+import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+
+export interface ProjectAssistantFailure {
+  message: string
+  canTopUp?: boolean
+}
+
+export interface ProjectAssistantSubmitOptions {
+  target?: ProjectAssistantArtifactTarget
+  context?: SelectedProjectAssistantContext | null
+  quickAction?: string
+  contextualAction?: string
+}
+
+interface ProjectAssistantContextValue {
+  project: ProjectRecord | null
+  state: ProjectAssistantState | null
+  conversation: ProjectAssistantConversation | null
+  target: ProjectAssistantArtifactTarget
+  activeArtifact: ProjectAssistantArtifactTarget | null
+  availableTargets: Record<ProjectAssistantArtifactTarget, boolean>
+  draft: string
+  isGenerating: boolean
+  error: ProjectAssistantFailure | null
+  lastAttempt: (ProjectAssistantSubmitOptions & { message: string }) | null
+  selectedContext: SelectedProjectAssistantContext | null
+  assistantOpen: boolean
+  pendingReview: { target: ProjectAssistantArtifactTarget; proposalId: string } | null
+  setDraft: (value: string) => void
+  setTarget: (target: ProjectAssistantArtifactTarget) => void
+  setSelectedContext: (context: SelectedProjectAssistantContext | null) => void
+  clearSelectedContext: () => void
+  setAssistantOpen: (open: boolean) => void
+  activateArtifact: (target: ProjectAssistantArtifactTarget) => Promise<void>
+  ensureInitialized: (target: ProjectAssistantArtifactTarget) => Promise<void>
+  createConversation: () => Promise<void>
+  selectConversation: (conversationId: string) => Promise<void>
+  submit: (message: string, options?: ProjectAssistantSubmitOptions) => Promise<void>
+  stop: () => void
+  retryLastRequest: () => Promise<void>
+  dismissError: () => void
+  applyProposal: (proposalId: string) => Promise<void>
+  discardProposal: (proposalId: string) => Promise<void>
+  requestProposalReview: (proposalId: string, target: ProjectAssistantArtifactTarget) => void
+  consumePendingReview: (target: ProjectAssistantArtifactTarget) => string | null
+}
+
+const ProjectAssistantContext = createContext<ProjectAssistantContextValue | null>(null)
+
+const DEFAULT_SERVICES: ProjectAssistantServices = {
+  prd: mockPrdAssistantService,
+  ac: mockAcAssistantService,
+  tasks: mockTaskAssistantService,
+}
+
+export interface ProjectAssistantProviderProps {
+  projectId: string
+  projectService?: ProjectService
+  services?: Partial<ProjectAssistantServices>
+  children: ReactNode
+}
+
+export function ProjectAssistantProvider({
+  projectId,
+  projectService = mockProjectService,
+  services: serviceOverrides,
+  children,
+}: ProjectAssistantProviderProps) {
+  const queryClient = useQueryClient()
+  const user = useMockSessionStore((store) => store.user)
+  const ownerId = user?.id ?? 'user_demo'
+  const projectQuery = useProjectQuery(ownerId, projectId, projectService)
+  const saveMutation = useSaveProjectAssistantStateMutation(ownerId, projectService)
+  const project = projectQuery.data?.id === projectId ? projectQuery.data : null
+  const services = useMemo(() => ({ ...DEFAULT_SERVICES, ...serviceOverrides }), [serviceOverrides])
+
+  const [state, setState] = useState<ProjectAssistantState | null>(
+    project?.projectAssistantState ?? null,
+  )
+  const stateRef = useRef<ProjectAssistantState | null>(state)
+  const initializationRef = useRef<Promise<void> | null>(null)
+  const initializedProjectRef = useRef<string | null>(null)
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const currentArtifactRef = useRef<ProjectAssistantArtifactTarget | null>(null)
+  const [activeArtifact, setActiveArtifact] = useState<ProjectAssistantArtifactTarget | null>(null)
+  const [target, setTargetState] = useState<ProjectAssistantArtifactTarget>('prd')
+  const targetRef = useRef<ProjectAssistantArtifactTarget>('prd')
+  const [draft, setDraft] = useState('')
+  const [selectedContext, setSelectedContextState] =
+    useState<SelectedProjectAssistantContext | null>(null)
+  const selectedContextRef = useRef<SelectedProjectAssistantContext | null>(null)
+  const [assistantOpen, setAssistantOpen] = useState(true)
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [error, setError] = useState<ProjectAssistantFailure | null>(null)
+  const [lastAttempt, setLastAttempt] = useState<
+    (ProjectAssistantSubmitOptions & { message: string }) | null
+  >(null)
+  const [pendingReview, setPendingReview] = useState<{
+    target: ProjectAssistantArtifactTarget
+    proposalId: string
+  } | null>(null)
+  const activeRequestRef = useRef<{
+    requestId: string
+    controller: AbortController
+    request: LockedProjectAssistantRequest
+  } | null>(null)
+
+  const availableTargets = useMemo(
+    () => ({
+      prd: Boolean(project?.prdWorkspaceState?.document),
+      ac: Boolean(project?.acWorkspaceState || project?.acceptanceCriteriaGenerationResult),
+      tasks: Boolean(project?.taskWorkspaceState || project?.taskGenerationResult),
+    }),
+    [project],
+  )
+
+  useEffect(() => {
+    const savedState = project?.projectAssistantState
+    if (savedState && stateRef.current !== savedState) {
+      stateRef.current = savedState
+      setState(savedState)
+      initializedProjectRef.current = projectId
+    }
+  }, [project?.projectAssistantState, projectId])
+
+  const persistState = useCallback(
+    async (
+      nextState: ProjectAssistantState,
+      workspaceUpdate?: Parameters<typeof saveMutation.mutateAsync>[0]['workspaceUpdate'],
+    ) => {
+      const previousState = stateRef.current
+      stateRef.current = nextState
+      setState(nextState)
+      const operation = saveQueueRef.current.then(() =>
+        saveMutation.mutateAsync({
+          projectId,
+          projectAssistantState: nextState,
+          ...(workspaceUpdate ? { workspaceUpdate } : {}),
+        }),
+      )
+      saveQueueRef.current = operation.then(
+        () => undefined,
+        () => undefined,
+      )
+      try {
+        const updatedProject = await operation
+        const savedState = updatedProject.projectAssistantState ?? nextState
+        if (stateRef.current === nextState) {
+          stateRef.current = savedState
+          setState(savedState)
+        }
+        return updatedProject
+      } catch (cause) {
+        if (stateRef.current === nextState) {
+          stateRef.current = previousState
+          setState(previousState)
+        }
+        throw cause
+      }
+    },
+    [projectId, saveMutation],
+  )
+
+  const ensureInitialized = useCallback(
+    async (preferredTarget: ProjectAssistantArtifactTarget) => {
+      if (initializedProjectRef.current === projectId && stateRef.current) return
+      if (initializationRef.current) return initializationRef.current
+      const latestProject =
+        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+        project
+      if (!latestProject) return
+      if (latestProject.projectAssistantState) {
+        stateRef.current = latestProject.projectAssistantState
+        setState(latestProject.projectAssistantState)
+        initializedProjectRef.current = projectId
+        return
+      }
+
+      const migratedState = migrateProjectAssistantConversations(
+        projectId,
+        {
+          prd: latestProject.prdWorkspaceState?.conversations ?? [],
+          ac: latestProject.acWorkspaceState?.conversations ?? [],
+          tasks: latestProject.taskWorkspaceState?.conversations ?? [],
+          activeConversationIds: {
+            prd: latestProject.prdWorkspaceState?.activeConversationId,
+            ac: latestProject.acWorkspaceState?.activeConversationId,
+            tasks: latestProject.taskWorkspaceState?.activeConversationId ?? undefined,
+          },
+        },
+        preferredTarget,
+      )
+      const initialization = persistState(migratedState).then(() => {
+        initializedProjectRef.current = projectId
+      })
+      initializationRef.current = initialization
+      try {
+        await initialization
+      } finally {
+        initializationRef.current = null
+      }
+    },
+    [ownerId, persistState, project, projectId, queryClient],
+  )
+
+  const setTarget = useCallback((nextTarget: ProjectAssistantArtifactTarget) => {
+    targetRef.current = nextTarget
+    setTargetState(nextTarget)
+    const currentContext = selectedContextRef.current
+    if (currentContext && currentContext.target !== nextTarget) {
+      selectedContextRef.current = null
+      setSelectedContextState(null)
+    }
+  }, [])
+
+  const setSelectedContext = useCallback((context: SelectedProjectAssistantContext | null) => {
+    const reconciled = context?.target === targetRef.current ? context : null
+    selectedContextRef.current = reconciled
+    setSelectedContextState(reconciled)
+  }, [])
+
+  const clearSelectedContext = useCallback(() => setSelectedContext(null), [setSelectedContext])
+
+  const activateArtifact = useCallback(
+    async (nextArtifact: ProjectAssistantArtifactTarget) => {
+      if (currentArtifactRef.current !== nextArtifact) {
+        currentArtifactRef.current = nextArtifact
+        setActiveArtifact(nextArtifact)
+        setTarget(nextArtifact)
+      }
+      await ensureInitialized(nextArtifact)
+    },
+    [ensureInitialized, setTarget],
+  )
+
+  const createConversation = useCallback(async () => {
+    const current = stateRef.current
+    if (!current) return
+    const next = createProjectAssistantConversation(
+      current,
+      targetRef.current,
+      new Date().toISOString(),
+    )
+    await persistState(next)
+    setError(null)
+  }, [persistState])
+
+  const selectConversation = useCallback(
+    async (conversationId: string) => {
+      const current = stateRef.current
+      if (
+        !current ||
+        !current.conversations.some((conversation) => conversation.id === conversationId)
+      ) {
+        return
+      }
+      await persistState({ ...current, activeConversationId: conversationId })
+    },
+    [persistState],
+  )
+
+  const submit = useCallback(
+    async (message: string, options: ProjectAssistantSubmitOptions = {}) => {
+      const trimmed = message.trim()
+      const requestTarget = options.target ?? targetRef.current
+      if (!trimmed || isGenerating || activeRequestRef.current) return
+      const initialProject =
+        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+        project
+      if (!initialProject) return
+      try {
+        await ensureInitialized(requestTarget)
+      } catch (cause) {
+        setError({
+          message:
+            cause instanceof Error ? cause.message : 'The project assistant could not be opened.',
+        })
+        return
+      }
+      const projectSnapshot =
+        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+        initialProject
+      const currentState = stateRef.current
+      const conversation = getActiveProjectAssistantConversation(currentState)
+      if (!currentState || !conversation || activeRequestRef.current) return
+      if (!availableTargets[requestTarget]) {
+        setError({
+          message:
+            requestTarget === 'prd'
+              ? 'Generate the PRD before asking for a revision.'
+              : requestTarget === 'ac'
+                ? 'Generate acceptance criteria before asking for a revision.'
+                : 'Generate tasks before asking for a revision.',
+        })
+        return
+      }
+
+      const baseRevision = getArtifactBaseRevision(projectSnapshot, requestTarget)
+      const selectedContext = options.context ?? selectedContextRef.current
+      const requestContext = selectedContext?.target === requestTarget ? selectedContext : null
+      const requestId = createId('request')
+      const controller = new AbortController()
+      const request = createLockedAssistantRequest({
+        requestId,
+        projectId,
+        conversationId: conversation.id,
+        target: requestTarget,
+        message: trimmed,
+        baseRevision,
+        conversationHistory: conversation.messages,
+        context: requestContext,
+        quickAction: options.quickAction,
+        contextualAction: options.contextualAction,
+        signal: controller.signal,
+      })
+      activeRequestRef.current = { requestId, controller, request }
+      setIsGenerating(true)
+      setError(null)
+      setLastAttempt({
+        message: trimmed,
+        ...options,
+        target: requestTarget,
+        context: requestContext,
+      })
+
+      const userMessage = {
+        id: createId('message'),
+        role: 'user' as const,
+        content: trimmed,
+        createdAt: new Date().toISOString(),
+        target: requestTarget,
+        requestId,
+        proposalId: null,
+        ...(requestContext ? { context: requestContext } : {}),
+      }
+      const stateWithUser = appendProjectAssistantMessage(
+        currentState,
+        conversation.id,
+        userMessage,
+      )
+
+      try {
+        await persistState(stateWithUser)
+        setDraft('')
+        if (controller.signal.aborted) return
+        const response = await dispatchProjectAssistantRequest(projectSnapshot, request, services)
+        if (controller.signal.aborted || activeRequestRef.current?.requestId !== requestId) {
+          return
+        }
+        const latestProject =
+          queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+          projectSnapshot
+        const workspaceUpdate = response.workspaceUpdate
+          ? rebaseProjectAssistantProposalUpdate(
+              latestProject,
+              response.workspaceUpdate,
+              response.proposalId ?? '',
+            )
+          : undefined
+        const latestState = stateRef.current
+        if (!latestState) return
+        const assistantMessage = {
+          id: createId('message'),
+          role: 'assistant' as const,
+          content: response.content,
+          createdAt: new Date().toISOString(),
+          target: requestTarget,
+          requestId,
+          proposalId: response.proposalId,
+          ...(response.limited ? { limited: true } : {}),
+        }
+        await persistState(
+          appendProjectAssistantMessage(latestState, conversation.id, assistantMessage),
+          workspaceUpdate,
+        )
+      } catch (cause) {
+        if (controller.signal.aborted || activeRequestRef.current?.requestId !== requestId) return
+        const failure =
+          cause instanceof Error ? cause : new Error('The assistant could not respond.')
+        const canTopUp =
+          typeof cause === 'object' && cause !== null && 'canTopUp' in cause
+            ? Boolean(cause.canTopUp)
+            : false
+        setError({ message: failure.message, canTopUp })
+      } finally {
+        if (activeRequestRef.current?.requestId === requestId) {
+          activeRequestRef.current = null
+          setIsGenerating(false)
+        }
+      }
+    },
+    [
+      availableTargets,
+      ensureInitialized,
+      isGenerating,
+      ownerId,
+      persistState,
+      project,
+      projectId,
+      queryClient,
+      services,
+    ],
+  )
+
+  const stop = useCallback(() => {
+    const activeRequest = activeRequestRef.current
+    if (!activeRequest) return
+    activeRequest.controller.abort()
+    activeRequestRef.current = null
+    setIsGenerating(false)
+  }, [])
+
+  const retryLastRequest = useCallback(async () => {
+    if (lastAttempt) await submit(lastAttempt.message, lastAttempt)
+  }, [lastAttempt, submit])
+
+  const applyProposal = useCallback(
+    async (proposalId: string) => {
+      const latestProject =
+        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+        project
+      const currentState = stateRef.current
+      if (!latestProject || !currentState) return
+      const result = applyProjectAssistantProposal(latestProject, proposalId)
+      if (!result) return
+      await persistState(currentState, result.update)
+    },
+    [ownerId, persistState, project, projectId, queryClient],
+  )
+
+  const discardProposal = useCallback(
+    async (proposalId: string) => {
+      const latestProject =
+        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+        project
+      const currentState = stateRef.current
+      if (!latestProject || !currentState) return
+      const update = discardProjectAssistantProposal(latestProject, proposalId)
+      if (!update) return
+      await persistState(currentState, update)
+    },
+    [ownerId, persistState, project, projectId, queryClient],
+  )
+
+  const requestProposalReview = useCallback(
+    (proposalId: string, reviewTarget: ProjectAssistantArtifactTarget) => {
+      setPendingReview({ target: reviewTarget, proposalId })
+      if (reviewTarget !== activeArtifact) {
+        setAssistantOpen(true)
+      }
+    },
+    [activeArtifact],
+  )
+
+  const consumePendingReview = useCallback(
+    (reviewTarget: ProjectAssistantArtifactTarget) => {
+      const pending = pendingReview
+      if (!pending || pending.target !== reviewTarget) return null
+      setPendingReview(null)
+      return pending.proposalId
+    },
+    [pendingReview],
+  )
+
+  useEffect(
+    () => () => {
+      activeRequestRef.current?.controller.abort()
+    },
+    [],
+  )
+
+  const value = useMemo<ProjectAssistantContextValue>(
+    () => ({
+      project,
+      state,
+      conversation: getActiveProjectAssistantConversation(state),
+      target,
+      activeArtifact,
+      availableTargets,
+      draft,
+      isGenerating,
+      error,
+      lastAttempt,
+      selectedContext,
+      assistantOpen,
+      pendingReview,
+      setDraft,
+      setTarget,
+      setSelectedContext,
+      clearSelectedContext,
+      setAssistantOpen,
+      activateArtifact,
+      ensureInitialized,
+      createConversation,
+      selectConversation,
+      submit,
+      stop,
+      retryLastRequest,
+      dismissError: () => setError(null),
+      applyProposal,
+      discardProposal,
+      requestProposalReview,
+      consumePendingReview,
+    }),
+    [
+      project,
+      state,
+      target,
+      activeArtifact,
+      availableTargets,
+      draft,
+      isGenerating,
+      error,
+      lastAttempt,
+      selectedContext,
+      assistantOpen,
+      pendingReview,
+      setTarget,
+      setSelectedContext,
+      clearSelectedContext,
+      activateArtifact,
+      ensureInitialized,
+      createConversation,
+      selectConversation,
+      submit,
+      stop,
+      retryLastRequest,
+      applyProposal,
+      discardProposal,
+      requestProposalReview,
+      consumePendingReview,
+    ],
+  )
+
+  return (
+    <ProjectAssistantContext.Provider value={value}>{children}</ProjectAssistantContext.Provider>
+  )
+}
+
+export function ProjectAssistantBoundary({
+  projectId,
+  projectService,
+  services,
+  children,
+}: {
+  projectId: string
+  projectService?: ProjectService
+  services?: Partial<ProjectAssistantServices>
+  children: ReactNode
+}) {
+  const existing = useContext(ProjectAssistantContext)
+  return existing ? (
+    <>{children}</>
+  ) : (
+    <ProjectAssistantProvider
+      key={projectId}
+      projectId={projectId}
+      projectService={projectService}
+      services={services}
+    >
+      {children}
+    </ProjectAssistantProvider>
+  )
+}
+
+export function useProjectAssistant(): ProjectAssistantContextValue {
+  const context = useContext(ProjectAssistantContext)
+  if (!context) {
+    throw new Error('Project assistant components must be inside ProjectAssistantProvider.')
+  }
+  return context
+}
+
+function createId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+function getArtifactBaseRevision(
+  project: ProjectRecord,
+  target: ProjectAssistantArtifactTarget,
+): string {
+  if (target === 'prd') return project.prdWorkspaceState?.document.documentRevision ?? ''
+  if (target === 'ac') {
+    return (
+      project.acWorkspaceState?.revision ??
+      (project.acceptanceCriteriaGenerationResult
+        ? createAcWorkspaceFromGeneration(
+            project.id,
+            project.acceptanceCriteriaGenerationResult,
+            undefined,
+            project.featureCanvasState?.nodes ?? [],
+          ).revision
+        : '') ??
+      ''
+    )
+  }
+  return (
+    project.taskWorkspaceState?.planRevision ??
+    (project.taskGenerationResult
+      ? initializeTaskWorkspace(project.id, project.taskGenerationResult).planRevision
+      : '') ??
+    ''
+  )
+}

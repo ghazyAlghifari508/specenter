@@ -188,7 +188,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     await renderPrdRoute({ projectService })
 
     expect(container.textContent).toContain('Fintrack')
-    expect(container.textContent).toContain('How can I help with your PRD?')
+    expect(container.textContent).toContain('Refine your PRD')
     expect(container.textContent).toContain('On this page')
     expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
@@ -196,21 +196,19 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
 
     // Send recurring-transaction instruction
     const composer = container.querySelector<HTMLTextAreaElement>(
-      'textarea[aria-label="PRD Assistant instruction"]',
+      'textarea[aria-label="Ask anything about your project"]',
     )!
     await setTextareaValue(composer, 'Add support for recurring transactions to the PRD.')
-    const sendBtn = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Send instruction"]',
-    )!
+    const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]')!
     await clickElement(sendBtn)
-    await flushUi(8)
+    await flushUi(32)
 
     // Proposal created WITHOUT directly mutating PRD yet
-    expect(container.textContent).toContain('Proposed changes')
-    expect(container.textContent).toContain('Review changes')
+    expect(container.textContent).toContain('prepared changes to the transaction requirements')
+    expect(container.textContent).toContain('PRD revision')
 
     // Open Unified Diff Review & switch to Side-by-side
-    await clickElement(findButtonByText(container, 'Review changes'))
+    await clickElement(findButtonByText(container, 'Review'))
     await flushUi(4)
     expect(container.querySelector('[data-testid="prd-diff-review"]')).not.toBeNull()
     expect(container.textContent).toContain('Review proposed changes')

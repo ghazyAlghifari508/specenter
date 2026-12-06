@@ -1,0 +1,798 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  FileText,
+  GitCompare,
+  ListChecks,
+  PenLine,
+  Plus,
+  Search,
+  Square,
+  Workflow,
+  X,
+} from 'lucide-react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react'
+import { BrandMark } from '@/components/shared/brand-mark'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import type {
+  ProjectAssistantArtifactTarget,
+  ProjectAssistantConversation,
+  ProjectAssistantMessage,
+  SelectedProjectAssistantContext,
+} from '@/schemas/project-assistant'
+import {
+  consumeArtifactCommand,
+  findArtifactCommand,
+  type ArtifactCommandRange,
+} from '@/features/project-assistant/domain/project-assistant'
+import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
+import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
+
+interface AssistantShortcut {
+  title: string
+  description: string
+  prompt: string
+  icon: typeof Search
+}
+
+const TARGET_OPTIONS: Array<{
+  target: ProjectAssistantArtifactTarget
+  label: string
+  description: string
+  icon: typeof FileText
+}> = [
+  { target: 'prd', label: 'PRD', description: 'Product Requirements', icon: FileText },
+  { target: 'ac', label: 'AC', description: 'Acceptance Criteria', icon: ListChecks },
+  { target: 'tasks', label: 'Tasks', description: 'Implementation Tasks', icon: Workflow },
+]
+
+const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
+  prd: [
+    {
+      title: 'Review requirements',
+      description: 'Review the current PRD',
+      prompt: 'Review the current PRD and identify unclear requirements.',
+      icon: Search,
+    },
+    {
+      title: 'Find missing requirements',
+      description: 'Find gaps in the current scope',
+      prompt: 'Find important gaps in the current product scope.',
+      icon: ListChecks,
+    },
+    {
+      title: 'Refine a section',
+      description: 'Improve a specific section',
+      prompt: 'Help me refine a specific section of the PRD.',
+      icon: PenLine,
+    },
+    {
+      title: 'Check consistency',
+      description: 'Compare with confirmed project requirements',
+      prompt: 'Check whether the PRD is consistent with the confirmed project requirements.',
+      icon: GitCompare,
+    },
+  ],
+  ac: [
+    {
+      title: 'Review criteria',
+      description: 'Check whether criteria are specific and testable',
+      prompt: 'Review whether the acceptance criteria are specific and testable.',
+      icon: Search,
+    },
+    {
+      title: 'Add edge cases',
+      description: 'Find missing validation and failure scenarios',
+      prompt: 'Identify relevant validation and failure scenarios that are missing.',
+      icon: ListChecks,
+    },
+    {
+      title: 'Refine a criterion',
+      description: 'Improve one acceptance criterion',
+      prompt: 'Help me improve a specific acceptance criterion.',
+      icon: PenLine,
+    },
+    {
+      title: 'Check alignment',
+      description: 'Compare criteria with the current PRD',
+      prompt: 'Compare the acceptance criteria with the current PRD.',
+      icon: GitCompare,
+    },
+  ],
+  tasks: [
+    {
+      title: 'Review dependencies',
+      description: 'Review prerequisites and dependencies',
+      prompt: 'Review prerequisites and dependencies in the task plan.',
+      icon: Workflow,
+    },
+    {
+      title: 'Improve task order',
+      description: 'Check the implementation sequence',
+      prompt: 'Check whether the implementation sequence is appropriate.',
+      icon: ListChecks,
+    },
+    {
+      title: 'Refine a task',
+      description: 'Improve implementation details',
+      prompt: 'Help me improve the implementation details of a specific task.',
+      icon: PenLine,
+    },
+    {
+      title: 'Check completeness',
+      description: 'Compare with the PRD and acceptance criteria',
+      prompt: 'Identify missing implementation work based on the PRD and acceptance criteria.',
+      icon: GitCompare,
+    },
+  ],
+}
+
+export interface ProjectAssistantPanelProps {
+  conversation: ProjectAssistantConversation | null
+  conversations: ProjectAssistantConversation[]
+  target: ProjectAssistantArtifactTarget
+  availableTargets: Record<ProjectAssistantArtifactTarget, boolean>
+  draft: string
+  isGenerating: boolean
+  error: ProjectAssistantFailure | null
+  proposalViews: Record<string, ProjectAssistantProposalView>
+  selectedContext: SelectedProjectAssistantContext | null
+  contextLabel?: string | null
+  contextualActions?: Array<{ label: string; action: string; prompt: string }>
+  onDraftChange: (value: string) => void
+  onTargetChange: (target: ProjectAssistantArtifactTarget) => void
+  onSubmit: (
+    message: string,
+    options: {
+      target: ProjectAssistantArtifactTarget
+      context?: SelectedProjectAssistantContext | null
+      contextualAction?: string
+    },
+  ) => void
+  onClose: () => void
+  onNewConversation: () => void
+  onSelectConversation: (conversationId: string) => void
+  onStop: () => void
+  onRetry: () => void
+  onDismissError: () => void
+  onApplyProposal: (proposalId: string) => void
+  onDiscardProposal: (proposalId: string) => void
+  onReviewProposal: (proposalId: string, target: ProjectAssistantArtifactTarget) => void
+  onClearContext: () => void
+  onShortcutSelect?: (prompt: string) => void
+}
+
+export function ProjectAssistantPanel({
+  conversation,
+  conversations,
+  target,
+  availableTargets,
+  draft,
+  isGenerating,
+  error,
+  proposalViews,
+  selectedContext,
+  contextLabel,
+  contextualActions = [],
+  onDraftChange,
+  onTargetChange,
+  onSubmit,
+  onClose,
+  onNewConversation,
+  onSelectConversation,
+  onStop,
+  onRetry,
+  onDismissError,
+  onApplyProposal,
+  onDiscardProposal,
+  onReviewProposal,
+  onClearContext,
+  onShortcutSelect,
+}: ProjectAssistantPanelProps) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const messageAreaRef = useRef<HTMLDivElement>(null)
+  const commandMenuRef = useRef<HTMLDivElement>(null)
+  const followsOutputRef = useRef(true)
+  const previousMessageCountRef = useRef(0)
+  const [commandRange, setCommandRange] = useState<ArtifactCommandRange | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [focusedOption, setFocusedOption] = useState(0)
+  const [showScrollButton, setShowScrollButton] = useState(false)
+
+  const shortcuts = SHORTCUTS[target]
+  const hasMessages = Boolean(conversation?.messages.length)
+  const selectedTarget = TARGET_OPTIONS.find((option) => option.target === target)!
+  const visibleTargets = useMemo(() => {
+    const query = commandRange?.query.toLocaleLowerCase() ?? ''
+    return TARGET_OPTIONS.filter((option) =>
+      `${option.label} ${option.description}`.toLocaleLowerCase().includes(query),
+    )
+  }, [commandRange?.query])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function dismissOutside(event: PointerEvent) {
+      if (!commandMenuRef.current?.contains(event.target as Node)) {
+        setMenuOpen(false)
+        setCommandRange(null)
+      }
+    }
+    document.addEventListener('pointerdown', dismissOutside)
+    return () => document.removeEventListener('pointerdown', dismissOutside)
+  }, [menuOpen])
+
+  useLayoutEffect(() => {
+    const area = messageAreaRef.current
+    if (!area || !conversation) return
+    const messages = conversation.messages
+    const hasNewMessage = messages.length > previousMessageCountRef.current
+    const lastMessage = messages[messages.length - 1]
+    if (hasNewMessage && lastMessage?.role === 'user') {
+      followsOutputRef.current = true
+    }
+    previousMessageCountRef.current = messages.length
+    if (followsOutputRef.current) {
+      area.scrollTop = area.scrollHeight
+      setShowScrollButton(false)
+    } else {
+      setShowScrollButton(area.scrollHeight - area.scrollTop - area.clientHeight > 32)
+    }
+  }, [conversation, conversation?.messages, isGenerating, proposalViews])
+
+  const focusedOptionIndex = Math.min(focusedOption, Math.max(visibleTargets.length - 1, 0))
+
+  function focusComposerAtEnd() {
+    window.setTimeout(() => {
+      const textarea = textareaRef.current
+      if (!textarea) return
+      textarea.focus()
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+    }, 0)
+  }
+
+  function openTargetMenu(event?: MouseEvent<HTMLButtonElement>) {
+    event?.stopPropagation()
+    const caret = textareaRef.current?.selectionStart ?? draft.length
+    const detected = findArtifactCommand(draft, caret)
+    setCommandRange(detected)
+    setFocusedOption(
+      Math.max(
+        0,
+        visibleTargets.findIndex((option) => option.target === target),
+      ),
+    )
+    setMenuOpen(true)
+  }
+
+  function chooseTarget(nextTarget: ProjectAssistantArtifactTarget) {
+    if (!availableTargets[nextTarget]) return
+    if (commandRange) {
+      onDraftChange(consumeArtifactCommand(draft, commandRange))
+    }
+    onTargetChange(nextTarget)
+    setMenuOpen(false)
+    setCommandRange(null)
+    focusComposerAtEnd()
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.nativeEvent.isComposing) return
+    if (menuOpen) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        setFocusedOption((index) => (index + 1) % Math.max(visibleTargets.length, 1))
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        setFocusedOption(
+          (index) =>
+            (index - 1 + Math.max(visibleTargets.length, 1)) % Math.max(visibleTargets.length, 1),
+        )
+      } else if (event.key === 'Enter') {
+        event.preventDefault()
+        const option = visibleTargets[focusedOptionIndex]
+        if (option && availableTargets[option.target]) chooseTarget(option.target)
+      } else if (event.key === 'Escape') {
+        event.preventDefault()
+        setMenuOpen(false)
+        setCommandRange(null)
+      }
+      return
+    }
+    if (event.key === 'Escape') {
+      return
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      if (isGenerating) {
+        onStop()
+      } else if (draft.trim()) {
+        onSubmit(draft.trim(), {
+          target,
+          context: selectedContext,
+        })
+      }
+    }
+  }
+
+  function handleComposerClick(event: MouseEvent<HTMLDivElement>) {
+    const clicked = event.target
+    if (!(clicked instanceof HTMLElement) || clicked.closest('button, [role="option"]')) return
+    if (clicked instanceof HTMLTextAreaElement) return
+    textareaRef.current?.focus()
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (isGenerating) {
+      onStop()
+      return
+    }
+    if (draft.trim()) {
+      onSubmit(draft.trim(), { target, context: selectedContext })
+    }
+  }
+
+  function selectShortcut(prompt: string) {
+    if (draft.trim()) return
+    onShortcutSelect?.(prompt)
+    onDraftChange(prompt)
+    focusComposerAtEnd()
+  }
+
+  function handleScroll() {
+    const area = messageAreaRef.current
+    if (!area) return
+    const atBottom = area.scrollHeight - area.scrollTop - area.clientHeight <= 32
+    followsOutputRef.current = atBottom
+    setShowScrollButton(!atBottom && area.scrollHeight > area.clientHeight)
+  }
+
+  return (
+    <aside
+      aria-label="AI assistant"
+      className="relative flex h-full min-h-0 flex-col bg-surface text-foreground"
+      data-testid="project-assistant-panel"
+    >
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-[5px] text-left text-[13px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent">
+            <span className="truncate">AI assistant</span>
+            {conversations.length > 1 ? (
+              <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
+            ) : null}
+          </DropdownMenuTrigger>
+          {conversations.length > 1 ? (
+            <DropdownMenuContent align="start" className="max-h-[300px] w-[260px] overflow-y-auto">
+              {conversations.map((item) => (
+                <DropdownMenuItem
+                  key={item.id}
+                  onClick={() => onSelectConversation(item.id)}
+                  className="flex items-start gap-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px]">{item.title}</span>
+                    <span className="block text-[10px] text-foreground-muted">
+                      {item.originTarget ? targetLabel(item.originTarget) : 'Project conversation'}
+                    </span>
+                  </span>
+                  {item.id === conversation?.id ? <Check className="mt-0.5 size-3.5" /> : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          ) : null}
+        </DropdownMenu>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label="New conversation"
+            onClick={onNewConversation}
+            className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Close AI assistant"
+            onClick={onClose}
+            className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      <div
+        ref={messageAreaRef}
+        onScroll={handleScroll}
+        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-3"
+        data-testid="project-assistant-conversation"
+      >
+        {!hasMessages && !isGenerating ? (
+          <div className="space-y-4 pt-4">
+            <div className="space-y-2 text-center">
+              <div className="flex justify-center">
+                <BrandMark size={27} />
+              </div>
+              <h3 className="text-[14px] font-medium text-foreground">
+                Refine your {targetLabel(target)}
+              </h3>
+              <p className="text-[11px] leading-[17px] text-foreground-secondary">
+                Choose a starting point or ask your own question.
+              </p>
+            </div>
+            <div className="space-y-0.5">
+              {shortcuts.map((shortcut) => {
+                const Icon = shortcut.icon
+                return (
+                  <button
+                    key={shortcut.title}
+                    type="button"
+                    disabled={Boolean(draft.trim())}
+                    onClick={() => selectShortcut(shortcut.prompt)}
+                    className="group flex w-full items-start gap-2.5 rounded-[7px] px-2.5 py-2 text-left transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Icon
+                      className="mt-0.5 size-4 shrink-0 text-foreground-secondary"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-medium text-foreground">
+                        {shortcut.title}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] leading-[15px] text-foreground-muted">
+                        {shortcut.description}
+                      </span>
+                    </span>
+                    <ArrowUpRight
+                      className="mt-0.5 size-3.5 shrink-0 text-foreground-muted opacity-0 transition-opacity group-hover:opacity-100"
+                      aria-hidden="true"
+                    />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="space-y-4">
+          {conversation?.messages.map((message) => (
+            <AssistantMessage
+              key={message.id}
+              message={message}
+              proposal={message.proposalId ? proposalViews[message.proposalId] : undefined}
+              onApplyProposal={onApplyProposal}
+              onDiscardProposal={onDiscardProposal}
+              onReviewProposal={onReviewProposal}
+            />
+          ))}
+          {isGenerating ? (
+            <div className="space-y-2 text-[12px] leading-[19px] text-foreground-secondary">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground-secondary">
+                <BrandMark size={20} />
+                <span>Specenter</span>
+              </div>
+              <p className="assistant-thinking text-[12px] text-foreground-muted">Thinking...</p>
+            </div>
+          ) : null}
+          {error ? (
+            <div
+              role="alert"
+              className="space-y-2 rounded-[8px] bg-danger-soft/30 p-2.5 text-[11px]"
+            >
+              <p className="text-danger-text">{error.message}</p>
+              {error.canTopUp ? (
+                <p className="text-foreground-muted">Review your AI usage, then retry.</p>
+              ) : null}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="font-medium text-accent hover:underline"
+                >
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  onClick={onDismissError}
+                  className="text-foreground-muted hover:text-foreground"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {showScrollButton ? (
+        <button
+          type="button"
+          aria-label="Scroll to latest message"
+          onClick={() => {
+            const area = messageAreaRef.current
+            if (!area) return
+            area.scrollTop = area.scrollHeight
+            followsOutputRef.current = true
+            setShowScrollButton(false)
+          }}
+          className="absolute bottom-[91px] left-1/2 z-20 inline-flex size-8 -translate-x-1/2 items-center justify-center rounded-full bg-surface-elevated text-foreground-secondary shadow-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <ArrowDown className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      <form
+        onSubmit={handleSubmit}
+        className="relative z-10 shrink-0 bg-surface px-2.5 pb-2.5 pt-1"
+      >
+        {selectedContext || contextLabel ? (
+          <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[10px] text-foreground-muted">
+            <span className="min-w-0 flex-1 truncate">
+              {contextLabel ?? 'Selected project context'}
+            </span>
+            {contextualActions.map((item) => (
+              <button
+                key={item.action}
+                type="button"
+                disabled={isGenerating}
+                onClick={() =>
+                  onSubmit(item.prompt, {
+                    target,
+                    context: selectedContext,
+                    contextualAction: item.action,
+                  })
+                }
+                className="shrink-0 rounded-[4px] px-1 py-0.5 text-[9px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-label="Clear selected context"
+              onClick={onClearContext}
+              className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+
+        <div
+          onClick={handleComposerClick}
+          className="relative rounded-[13px] bg-input-bg p-2.5"
+          data-testid="project-assistant-composer"
+        >
+          <textarea
+            ref={textareaRef}
+            aria-label="Ask anything about your project"
+            value={draft}
+            onChange={(event) => {
+              onDraftChange(event.target.value)
+              const caret = event.currentTarget.selectionStart
+              const range = findArtifactCommand(event.target.value, caret)
+              if (range) {
+                setCommandRange(range)
+                setMenuOpen(true)
+                setFocusedOption(0)
+              } else if (menuOpen && commandRange) {
+                setCommandRange(null)
+                setMenuOpen(false)
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask anything about your project..."
+            rows={2}
+            className="block max-h-32 min-h-[42px] w-full resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-[13px] leading-[19px] text-foreground placeholder:text-foreground-muted focus:outline-none"
+          />
+          <div className="mt-1 flex min-h-8 items-center gap-2">
+            <button
+              type="button"
+              aria-label={`Select artifact target, currently ${selectedTarget.label}`}
+              aria-haspopup="listbox"
+              aria-expanded={menuOpen}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={(event) => openTargetMenu(event)}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[4px] px-1 text-[11px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <span>@</span>
+              <span>{selectedTarget.label}</span>
+              <ChevronDown className="size-3 text-foreground-muted" aria-hidden="true" />
+            </button>
+            <div className="min-w-0 flex-1" aria-hidden="true" />
+            {isGenerating ? (
+              <button
+                type="button"
+                aria-label="Stop generating"
+                onClick={onStop}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-foreground text-background hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <Square className="size-3 fill-current" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label="Send message"
+                disabled={!draft.trim() || !availableTargets[target]}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-foreground text-background transition-opacity disabled:pointer-events-none disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <ArrowUp className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {menuOpen ? (
+            <div
+              ref={commandMenuRef}
+              role="listbox"
+              aria-label="Artifact target"
+              className="absolute bottom-[calc(100%-4px)] left-2.5 z-50 w-[min(280px,calc(100%-20px))] overflow-hidden rounded-[9px] border border-border bg-surface-elevated py-1 shadow-[var(--shadow-composer)]"
+            >
+              {visibleTargets.map((option, index) => {
+                const Icon = option.icon
+                const unavailable = !availableTargets[option.target]
+                return (
+                  <button
+                    key={option.target}
+                    type="button"
+                    role="option"
+                    aria-selected={option.target === target}
+                    disabled={unavailable}
+                    onMouseEnter={() => setFocusedOption(index)}
+                    onClick={() => chooseTarget(option.target)}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-hover aria-selected:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Icon
+                      className="size-4 shrink-0 text-foreground-secondary"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[11px] font-medium text-foreground">
+                        {option.label}
+                      </span>
+                      <span className="block text-[10px] text-foreground-muted">
+                        {unavailable ? `${option.description} · Not generated` : option.description}
+                      </span>
+                    </span>
+                    {option.target === target ? (
+                      <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                    ) : null}
+                    {index === focusedOptionIndex ? <span className="sr-only">Focused</span> : null}
+                  </button>
+                )
+              })}
+              {visibleTargets.length === 0 ? (
+                <p className="px-3 py-2 text-[11px] text-foreground-muted">
+                  No matching artifacts.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </form>
+    </aside>
+  )
+}
+
+function AssistantMessage({
+  message,
+  proposal,
+  onApplyProposal,
+  onDiscardProposal,
+  onReviewProposal,
+}: {
+  message: ProjectAssistantMessage
+  proposal?: ProjectAssistantProposalView
+  onApplyProposal: (proposalId: string) => void
+  onDiscardProposal: (proposalId: string) => void
+  onReviewProposal: (proposalId: string, target: ProjectAssistantArtifactTarget) => void
+}) {
+  if (message.role === 'user') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[12px] leading-[18px] text-foreground">
+          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+            {message.content}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-2 text-[12px] leading-[19px] text-foreground-secondary">
+      <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground-secondary">
+        <BrandMark size={20} />
+        <span>Specenter</span>
+      </div>
+      <p className="whitespace-pre-wrap break-words text-foreground [overflow-wrap:anywhere]">
+        {message.content}
+      </p>
+      {message.limited ? (
+        <p className="text-[10px] text-foreground-muted">
+          Limited response — no plan changes applied.
+        </p>
+      ) : null}
+      {proposal && message.proposalId ? (
+        <div className="rounded-[9px] border border-border bg-surface-elevated p-3 text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-foreground">{proposal.label}</span>
+            <span className="text-[10px] text-foreground-muted">
+              {targetLabel(proposal.target)}
+            </span>
+          </div>
+          <p className="mt-1.5 text-foreground-secondary">{proposal.summary}</p>
+          {proposal.status === 'ready' || proposal.status === 'apply-failed' ? (
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => onReviewProposal(proposal.id, proposal.target)}
+                className="rounded-[6px] px-2.5 py-1.5 text-[10px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+              >
+                Review
+              </button>
+              <button
+                type="button"
+                onClick={() => onDiscardProposal(proposal.id)}
+                className="rounded-[6px] px-2.5 py-1.5 text-[10px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+              >
+                Discard
+              </button>
+              {proposal.status === 'ready' ? (
+                <button
+                  type="button"
+                  onClick={() => onApplyProposal(proposal.id)}
+                  className="rounded-[6px] bg-foreground px-2.5 py-1.5 text-[10px] font-medium text-background hover:opacity-85"
+                >
+                  Apply
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-2 font-medium text-foreground-muted">
+              {proposal.status === 'applied'
+                ? `Applied to ${targetLabel(proposal.target)}`
+                : proposal.status === 'discarded'
+                  ? 'Discarded'
+                  : proposal.status === 'outdated'
+                    ? 'Requires review — the artifact changed after this proposal.'
+                    : 'The proposal needs attention.'}
+            </p>
+          )}
+          {proposal.status === 'outdated' ? (
+            <button
+              type="button"
+              onClick={() => onReviewProposal(proposal.id, proposal.target)}
+              className="mt-2 text-[10px] font-medium text-accent hover:underline"
+            >
+              Review current artifact
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function targetLabel(target: ProjectAssistantArtifactTarget): string {
+  if (target === 'prd') return 'PRD'
+  if (target === 'ac') return 'Acceptance Criteria'
+  return 'Tasks'
+}

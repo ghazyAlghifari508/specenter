@@ -1,5 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import {
+  ProjectAssistantBoundary,
+  useProjectAssistant,
+} from '@/features/project-assistant/project-assistant-provider'
+import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
 import { AlertTriangle, ListChecks, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
@@ -20,7 +25,6 @@ import {
   useSaveTaskWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
 import { useMockSessionStore } from '@/stores/mock-session'
-import { TaskAssistantPanel } from './components/task-assistant-panel'
 const TaskCanvas = lazy(() =>
   import('./components/task-canvas').then((module) => ({ default: module.TaskCanvas })),
 )
@@ -40,7 +44,15 @@ export interface TaskWorkspacePageProps {
   initialView?: 'canvas' | 'list' | 'kanban'
 }
 
-export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageProps) {
+export function TaskWorkspacePage(props: TaskWorkspacePageProps) {
+  return (
+    <ProjectAssistantBoundary projectId={props.projectId}>
+      <TaskWorkspacePageContent {...props} />
+    </ProjectAssistantBoundary>
+  )
+}
+
+function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageProps) {
   const navigate = useNavigate()
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -68,14 +80,32 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   const dismissCliNotice = useTaskWorkspaceStore((state) => state.dismissCliNotice)
   const cliNotice = workspace?.cli.incomingNotice ?? null
 
-  const [activePanel, setActivePanel] = useState<WorkspacePanelId>('ai')
+  const assistant = useProjectAssistant()
+  const {
+    activateArtifact,
+    consumePendingReview,
+    pendingReview,
+    assistantOpen,
+    setAssistantOpen,
+    setTarget,
+    setSelectedContext,
+    setDraft,
+  } = assistant
+  useEffect(() => {
+    void activateArtifact('tasks')
+  }, [activateArtifact])
+  useEffect(() => {
+    const proposalId = consumePendingReview('tasks')
+    if (proposalId) reviewProposal(proposalId)
+  }, [consumePendingReview, pendingReview, reviewProposal])
+  const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const initializedRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!project) {
       return
     }
-    const key = `${projectId}:${project.taskWorkspaceState?.source.generationOperationId ?? project.taskGenerationResult?.operationId ?? project.taskWorkspaceState?.updatedAt ?? 'none'}`
+    const key = `${projectId}:${project.taskWorkspaceState?.source.generationOperationId ?? project.taskGenerationResult?.operationId ?? 'none'}:${project.taskWorkspaceState?.updatedAt ?? ''}`
     if (initializedRef.current === key && storeProjectId === projectId && workspace) {
       return
     }
@@ -185,7 +215,14 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
 
   function openEditWithAI(taskId: string) {
     selectTask(taskId)
-    setActivePanel('ai')
+    setActivePanel(null)
+    setTarget('tasks')
+    setSelectedContext({
+      target: 'tasks',
+      context: { projectId, selectedTaskIds: [taskId] },
+    })
+    setDraft('Suggest a focused improvement for this task, with clear acceptance details.')
+    setAssistantOpen(true)
   }
 
   function navigateToArtifact(artifact: 'prd' | 'ac' | 'tasks') {
@@ -225,6 +262,12 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   }
 
   function togglePanel(panel: Exclude<WorkspacePanelId, null>) {
+    if (panel === 'ai') {
+      setActivePanel(null)
+      setAssistantOpen(!assistantOpen)
+      return
+    }
+    setAssistantOpen(false)
     setActivePanel((current) => (current === panel ? null : panel))
   }
 
@@ -232,6 +275,14 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
   const exportAvailability = getExportAvailability(project)
   const hasTasks = Boolean(project?.taskWorkspaceState ?? project?.taskGenerationResult)
   const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
+  const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
+  const selectedTask = workspace?.tasks.find((task) => task.id === workspace.selectedTaskId)
+  const selectedAssistantContext = selectedTask
+    ? {
+        target: 'tasks' as const,
+        context: { projectId, selectedTaskIds: [selectedTask.id] },
+      }
+    : null
 
   return (
     <WorkspaceLayout
@@ -245,7 +296,7 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       hasTasks={hasTasks}
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}
-      activePanel={activePanel}
+      activePanel={visiblePanel}
       tocOpen={false}
       implementationAvailable={readiness.available}
       implementationReasons={readiness.reasons}
@@ -256,17 +307,51 @@ export function TaskWorkspacePage({ projectId, initialView }: TaskWorkspacePageP
       }
       primaryActionDisabled={true}
       secondaryPanelContent={
-        activePanel === 'ai' ? (
-          <TaskAssistantPanel
-            onReviewProposal={reviewProposal}
-            onClose={() => setActivePanel(null)}
+        visiblePanel === 'ai' ? (
+          <ProjectAssistantWorkspacePanel
+            artifactTarget="tasks"
+            selectedContext={selectedAssistantContext}
+            contextLabel={selectedTask ? `${selectedTask.displayId} · ${selectedTask.title}` : null}
+            contextualActions={[
+              {
+                label: 'Clarify',
+                action: 'clarify',
+                prompt: 'Clarify this task and its completion criteria.',
+              },
+              {
+                label: 'Split',
+                action: 'split',
+                prompt: 'Suggest a smaller, well-scoped breakdown of this task.',
+              },
+              {
+                label: 'Dependencies',
+                action: 'dependencies',
+                prompt: 'Review this task for missing dependencies.',
+              },
+              {
+                label: 'Estimate',
+                action: 'estimate',
+                prompt: 'Suggest an effort estimate with a short rationale.',
+              },
+            ]}
+            onClearContext={() => selectTask(null)}
+            onReviewProposal={(proposalId) => {
+              if (saveStatus === 'saved' && assistant.project?.taskWorkspaceState) {
+                initialize(projectId, assistant.project.taskWorkspaceState)
+              }
+              reviewProposal(proposalId)
+            }}
+            onNavigateArtifact={navigateToArtifact}
           />
-        ) : activePanel === 'history' ? (
+        ) : visiblePanel === 'history' ? (
           <HistoryPanel />
         ) : null
       }
       onTogglePanel={togglePanel}
-      onClosePanel={() => setActivePanel(null)}
+      onClosePanel={() => {
+        setActivePanel(null)
+        setAssistantOpen(false)
+      }}
       onToggleToc={() => undefined}
       onCloseToc={() => undefined}
       onSelectArtifact={navigateToArtifact}
