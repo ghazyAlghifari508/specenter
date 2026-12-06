@@ -39,9 +39,12 @@ import {
 } from '@/features/tasks/domain/task-commands'
 import {
   captureTaskSnapshot,
+  computeTaskPlanDiff,
   createEmptyTaskHistory,
+  getTaskRestoreProgressImpact,
   pushTaskHistory,
   redoTaskHistory,
+  restoreTaskVersion,
   undoTaskHistory,
 } from '@/features/tasks/domain/task-history'
 import {
@@ -69,6 +72,7 @@ import {
   type TaskGenerationResult,
   type TaskPlanProposal,
   type TaskSeed,
+  type TaskVersion,
   type TaskWorkspaceState,
 } from '@/schemas/task'
 import { mockCliProgressService } from '@/services/mock/cli-progress'
@@ -765,6 +769,122 @@ describe('F16 status, warnings and progress', () => {
     expect(computeImplementationProgress(inReview.state.tasks).done).toBe(0)
     expect(getStatusCounts([])).toEqual({ 'To do': 0, 'In progress': 0, 'In review': 0, Done: 0 })
     expect(computeImplementationProgress([]).percent).toBe(0)
+  })
+
+  it('keeps execution status out of task-plan diffs and shows meaningful plan edits', () => {
+    const initial = makeWorkspace()
+    const progressOnly = setTaskStatus(initial, 'task_001', 'In progress', {}, NOW)
+    expect(computeTaskPlanDiff(initial.tasks, progressOnly.state.tasks)).toEqual([])
+
+    const planEdit = updateTask(initial, 'task_001', { title: 'Define the storage model' }, NOW)
+    expect(computeTaskPlanDiff(initial.tasks, planEdit.state.tasks)).toEqual([
+      expect.objectContaining({
+        id: 'task-task_001',
+        changes: [expect.objectContaining({ before: ['Title: Define data model'] })],
+      }),
+    ])
+
+    const prerequisiteEdit = updateTask(
+      initial,
+      'task_003',
+      { prerequisiteTaskIds: ['task_001'] },
+      NOW,
+    )
+    expect(
+      computeTaskPlanDiff(initial.tasks, prerequisiteEdit.state.tasks)
+        .find((section) => section.id === 'task-task_003')
+        ?.changes.find((change) => change.id === 'task_003-prerequisiteTaskIds'),
+    ).toMatchObject({
+      before: ['Prerequisites: T-002 — Build repository layer'],
+      after: ['Prerequisites: T-001 — Define data model'],
+    })
+  })
+
+  it('restores a historical task plan while retaining compatible progress and reviewing changed scope', () => {
+    const initial = makeWorkspace()
+    const archived = initial.versions[0] as TaskVersion
+    const editedTask = updateTask(initial, 'task_003', { title: 'Expose the task API v2' }, NOW)
+    const archivedEditedPlan: TaskVersion = {
+      id: 'taskver_edited_plan',
+      label: 'Edited plan',
+      source: 'manual',
+      createdAt: NOW,
+      planRevision: editedTask.state.planRevision,
+      tasks: editedTask.state.tasks.map((task) => ({
+        ...task,
+        status: 'To do',
+        lastStatusUpdate: null,
+      })),
+      positions: { ...editedTask.state.positions },
+    }
+    const withArchivedPlan = {
+      ...editedTask.state,
+      versions: [...editedTask.state.versions, archivedEditedPlan],
+    }
+    const firstDone = setTaskStatus(withArchivedPlan, 'task_001', 'Done', {}, NOW)
+    const secondInProgress = setTaskStatus(firstDone.state, 'task_002', 'In progress', {}, NOW)
+    const current = setTaskStatus(secondInProgress.state, 'task_003', 'In progress', {}, NOW).state
+
+    expect(getTaskRestoreProgressImpact(current, archived)).toEqual({
+      resetCount: 1,
+      removedCount: 0,
+    })
+    const restored = restoreTaskVersion(current, archived, '2026-11-29T11:00:00.000Z')
+
+    expect(restored).not.toBeNull()
+    expect(restored?.planRevision).not.toBe(current.planRevision)
+    expect(restored?.tasks.find((task) => task.id === 'task_001')?.status).toBe('Done')
+    expect(restored?.tasks.find((task) => task.id === 'task_002')?.status).toBe('In progress')
+    expect(restored?.tasks.find((task) => task.id === 'task_003')).toMatchObject({
+      title: 'Expose task API',
+      status: 'To do',
+      reviewState: { required: true },
+    })
+    expect(restored?.kanbanOrder['Done']).toEqual(['task_001'])
+    expect(restored?.versions).toContainEqual(
+      expect.objectContaining({
+        label: 'Before restore',
+        planRevision: current.planRevision,
+        tasks: expect.arrayContaining([
+          expect.objectContaining({ id: 'task_001', status: 'Done' }),
+          expect.objectContaining({
+            id: 'task_003',
+            title: 'Expose the task API v2',
+            status: 'In progress',
+          }),
+        ]),
+      }),
+    )
+    expect(restored?.versions.at(-1)?.source).toBe('restored')
+  })
+
+  it('resets completed work when a restored prerequisite no longer supports it', () => {
+    const initial = makeWorkspace()
+    const archived = initial.versions[0] as TaskVersion
+    const firstDone = setTaskStatus(initial, 'task_001', 'Done', {}, NOW)
+    const secondDone = setTaskStatus(firstDone.state, 'task_002', 'Done', {}, NOW)
+    const changedPrerequisite = updateTask(
+      secondDone.state,
+      'task_001',
+      { title: 'Redesign the data model' },
+      NOW,
+    )
+
+    expect(getTaskRestoreProgressImpact(changedPrerequisite.state, archived)).toEqual({
+      resetCount: 2,
+      removedCount: 0,
+    })
+    const restored = restoreTaskVersion(changedPrerequisite.state, archived, NOW)
+
+    expect(restored?.tasks.find((task) => task.id === 'task_001')).toMatchObject({
+      status: 'To do',
+      reviewState: { required: true },
+    })
+    expect(restored?.tasks.find((task) => task.id === 'task_002')).toMatchObject({
+      status: 'To do',
+      reviewState: { required: true },
+    })
+    expect(restored?.kanbanOrder['To do']).toContain('task_002')
   })
 
   it('progress uses the canonical collection regardless of filters and review state', () => {

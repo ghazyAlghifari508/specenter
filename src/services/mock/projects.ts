@@ -972,7 +972,11 @@ export function createMockProjectService(): ProjectService {
         downstreamArtifactStatus: {
           acNeedsReview: reviewed ? false : (previousDownstream?.acNeedsReview ?? false),
           tasksNeedsReview:
-            Boolean(existing.taskGenerationResult ?? existing.taskGraphPreview) ||
+            Boolean(
+              existing.taskWorkspaceState ??
+              existing.taskGenerationResult ??
+              existing.taskGraphPreview,
+            ) ||
             (previousDownstream?.tasksNeedsReview ?? false),
           affectedRequirementIds: reviewed
             ? []

@@ -11,6 +11,7 @@ import {
   buildFintrackSourcePrdContent,
   initializePrdWorkspaceFromProject,
 } from '@/features/prd/domain/document-seed'
+import { restorePrdVersion } from '@/features/prd/domain/revision-snapshot'
 import {
   createSafePrdFilename,
   isSafeLinkUrl,
@@ -166,6 +167,145 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
     const diff = computePrdDiff(normalized, boldVersion)
     expect(diff.hasChanges).toBe(true)
     expect(diff.modifiedSectionsCount).toBe(1)
+  })
+
+  it('shows actual line changes inside code blocks and table rows', () => {
+    const heading: PrdJsonNode = {
+      type: 'heading',
+      attrs: { level: 2, blockId: 'sec_details' },
+      content: [{ type: 'text', text: '1. Details' }],
+    }
+    const before: PrdJsonNode = {
+      type: 'doc',
+      content: [
+        heading,
+        {
+          type: 'codeBlock',
+          attrs: { blockId: 'code_example' },
+          content: [{ type: 'text', text: "const status = 'draft'\nreturn status" }],
+        },
+        {
+          type: 'table',
+          attrs: { blockId: 'status_table' },
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                { type: 'tableHeader', content: [{ type: 'text', text: 'Name' }] },
+                { type: 'tableHeader', content: [{ type: 'text', text: 'Status' }] },
+              ],
+            },
+            {
+              type: 'tableRow',
+              content: [
+                { type: 'tableCell', content: [{ type: 'text', text: 'Invoice' }] },
+                { type: 'tableCell', content: [{ type: 'text', text: 'Draft' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    const after: PrdJsonNode = {
+      type: 'doc',
+      content: [
+        heading,
+        {
+          type: 'codeBlock',
+          attrs: { blockId: 'code_example' },
+          content: [{ type: 'text', text: "const status = 'ready'\nreturn status" }],
+        },
+        {
+          type: 'table',
+          attrs: { blockId: 'status_table' },
+          content: [
+            {
+              type: 'tableRow',
+              content: [
+                { type: 'tableHeader', content: [{ type: 'text', text: 'Name' }] },
+                { type: 'tableHeader', content: [{ type: 'text', text: 'Status' }] },
+              ],
+            },
+            {
+              type: 'tableRow',
+              content: [
+                { type: 'tableCell', content: [{ type: 'text', text: 'Invoice' }] },
+                { type: 'tableCell', content: [{ type: 'text', text: 'Approved' }] },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+
+    const diff = computePrdDiff(before, after)
+    const changes = diff.sections.flatMap((section) => section.changes)
+
+    expect(diff.hasChanges).toBe(true)
+    expect(changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'removed', lines: ["const status = 'draft'"] }),
+        expect.objectContaining({ kind: 'added', lines: ["const status = 'ready'"] }),
+        expect.objectContaining({ kind: 'removed', lines: ['| Invoice | Draft |'] }),
+        expect.objectContaining({ kind: 'added', lines: ['| Invoice | Approved |'] }),
+      ]),
+    )
+    expect(computePrdDiff(before, before)).toMatchObject({ hasChanges: false, changedSections: [] })
+  })
+
+  it('restores canonical PRD content as a new revision and archives the previous current content', () => {
+    const initialized = initializePrdWorkspaceFromProject(createBaseProject())
+    expect(initialized.ok).toBe(true)
+    if (!initialized.ok) return
+    const targetVersion = initialized.state.versions[0]!
+    const currentContent = normalizeBlockIdentities({
+      type: 'doc',
+      content: [
+        {
+          type: 'heading',
+          attrs: { level: 2, blockId: 'sec_current' },
+          content: [{ type: 'text', text: '1. Current requirements' }],
+        },
+        {
+          type: 'paragraph',
+          attrs: { blockId: 'current_requirement' },
+          content: [{ type: 'text', text: 'The current document has newer requirements.' }],
+        },
+      ],
+    })
+    const currentState = {
+      ...initialized.state,
+      document: {
+        ...initialized.state.document,
+        content: currentContent,
+        documentRevision: computeContentRevision(currentContent),
+        meaningfulRevision: computeMeaningfulRequirementRevision(currentContent),
+      },
+    }
+
+    const restored = restorePrdVersion(
+      currentState,
+      targetVersion,
+      createBaseProject().initialPrdHandoff!.featureTraceability,
+      '2026-11-29T11:00:00.000Z',
+    )
+
+    expect(restored?.document.id).toBe(currentState.document.id)
+    expect(restored?.document.content).toEqual(normalizeBlockIdentities(targetVersion.content))
+    expect(restored?.versions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          revision: currentState.document.documentRevision,
+          content: currentContent,
+        }),
+        expect.objectContaining({
+          source: 'restored',
+          restoredFromVersionId: targetVersion.id,
+          content: normalizeBlockIdentities(targetVersion.content),
+        }),
+      ]),
+    )
+    expect(restored?.conversations[0]?.id).toBe(currentState.conversations[0]?.id)
   })
 
   it('serializes Fintrack PRD including tables and links to Markdown safely', () => {

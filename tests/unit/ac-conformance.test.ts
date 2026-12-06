@@ -13,7 +13,12 @@ import {
   upsertCriterion,
   validateAcWorkspace,
 } from '@/features/ac/domain/criteria'
-import { computeAcDiff, createAcProposal, validateAcProposal } from '@/features/ac/domain/diff'
+import {
+  computeAcDiff,
+  computeAcVersionDiff,
+  createAcProposal,
+  validateAcProposal,
+} from '@/features/ac/domain/diff'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { AcChange, AcceptanceCriterion, AcVersion, AcWorkspaceState } from '@/schemas/ac'
 import type { AcceptanceCriteriaGenerationResult, AcceptanceCriterionSeed } from '@/schemas/prd'
@@ -153,6 +158,72 @@ describe('F15 conformance invariants', () => {
     expect(allocated.displayId).toBe('AC-003')
     expect(restored.versions.at(-1)?.source).toBe('restored')
     expect(restored.versions.some((item) => item.title === 'Before restore')).toBe(true)
+  })
+
+  it('invalidates ready proposals even when restore returns to the same content revision', () => {
+    const base = workspace()
+    const version: AcVersion = {
+      ...base.versions[0]!,
+      revision: base.revision,
+      criteria: base.criteria,
+    }
+    const proposal = proposalFor(base, [])
+    const current: AcWorkspaceState = {
+      ...base,
+      conversations: base.conversations.map((conversation) => ({
+        ...conversation,
+        proposals: [proposal],
+      })),
+    }
+
+    const restored = restoreAcVersion(current, version, NOW)
+
+    expect(restored.revision).toBe(base.revision)
+    expect(restored.conversations[0]?.proposals[0]?.status).toBe('outdated')
+  })
+
+  it('compares historical criterion content while ignoring revision bookkeeping and condition IDs', () => {
+    const base = workspace([
+      seed({ id: 'AC-001', sourceRequirementIds: ['sec_4_2', 'sec_1'] }),
+      seed({ id: 'AC-002', title: 'Reject an invalid amount', order: 1 }),
+    ])
+    const before = {
+      ...base.criteria[0]!,
+      sourcePrdRevision: 'prd_old',
+      additionalConditions: [
+        { id: 'condition_old', phase: 'then' as const, text: 'A receipt is sent.' },
+      ],
+    }
+    const modified = {
+      ...before,
+      sourceRequirementIds: ['sec_1', 'sec_4_2'],
+      sourcePrdRevision: 'prd_current',
+      thenText: 'The transaction is saved and confirmed.',
+      additionalConditions: [
+        { id: 'condition_new', phase: 'then' as const, text: 'A receipt is sent.' },
+      ],
+    }
+    const added = { ...base.criteria[0]!, id: 'AC-003', displayId: 'AC-003', order: 2 }
+
+    const changes = computeAcVersionDiff([before, base.criteria[1]!], [modified, added])
+
+    expect(changes.map((change) => change.kind)).toEqual(['modify', 'remove', 'add'])
+    expect(changes[0]?.fieldChanges.map((change) => change.field)).toEqual(['thenText'])
+    expect(
+      computeAcVersionDiff(
+        [before],
+        [
+          {
+            ...before,
+            sourceRequirementIds: ['sec_1', 'sec_4_2'],
+            sourcePrdRevision: 'prd_current',
+            additionalConditions: [
+              { id: 'condition_new', phase: 'then', text: 'A receipt is sent.' },
+            ],
+          },
+        ],
+      ),
+    ).toEqual([])
   })
 
   it('keeps a manual criterion uncommitted until valid required fields are saved', () => {
