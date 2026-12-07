@@ -1,7 +1,15 @@
-import { Outlet, createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router'
-import { LogoSplash } from '@/components/brand'
+import {
+  Outlet,
+  createFileRoute,
+  useNavigate,
+  useParams,
+  useRouterState,
+} from '@tanstack/react-router'
 import { useEffect } from 'react'
+import { useAccountRestrictionQuery } from '@/features/admin/hooks/use-account-restriction'
 import { AccountRestrictionGate } from '@/features/admin/restriction/account-restriction-gate'
+import { useProjectQuery } from '@/features/projects/hooks/use-projects'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
 
@@ -18,6 +26,20 @@ function UserProtectedLayoutRoute() {
   const user = useMockSessionStore((state) => state.user)
   const onboardingStatus = useMockSessionStore((state) => state.onboardingStatus)
   const safeRedirect = sanitizeInternalRedirect(locationHref) ?? '/app'
+
+  const signedIn = status === 'authenticated'
+
+  // Project destination addressed by the URL. The workspace boot presentation
+  // has to keep the branded loader mounted until this record is available, and
+  // it resolves before the addressed project page is mounted.
+  const projectId = useParams({ from: '/_user/projects/$projectId', shouldThrow: false })?.projectId
+
+  // Same owner resolution as the boundaries below, so both share one cache
+  // entry: `AccountRestrictionGate` and the workspace pages read the same keys.
+  const accountId = signedIn ? (user?.id ?? null) : null
+  const projectOwnerId = signedIn ? (user?.id ?? 'user_demo') : null
+  const restrictionQuery = useAccountRestrictionQuery(accountId)
+  const projectQuery = useProjectQuery(projectOwnerId, projectId ?? '')
 
   useEffect(() => {
     if (status === 'initializing') {
@@ -40,12 +62,18 @@ function UserProtectedLayoutRoute() {
     }
   }, [navigate, onboardingStatus, safeRedirect, status])
 
-  if (status === 'initializing') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground-secondary">
-        <LogoSplash size={240} label="Loading workspace" showLabel />
-      </div>
-    )
+  // One boot state for application initialization, the account-access check and
+  // project hydration. Because every phase reports into this single condition,
+  // the branded loader stays mounted — with its reveal animation uninterrupted
+  // — until the needed workspace data is available, and it is never replaced by
+  // a second loading screen.
+  const accessPending = Boolean(accountId) && restrictionQuery.isPending
+  const projectPending = Boolean(projectId) && projectQuery.isLoading && !projectQuery.data
+  const workspaceBooting =
+    status === 'initializing' || (signedIn && (accessPending || projectPending))
+
+  if (workspaceBooting) {
+    return <WorkspaceBootScreen />
   }
 
   if (

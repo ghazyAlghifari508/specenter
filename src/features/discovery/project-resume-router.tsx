@@ -1,8 +1,9 @@
 import { Link, Navigate } from '@tanstack/react-router'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { SpecenterLogo } from '@/components/brand'
 import { getButtonClassName } from '@/components/ui/button'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import {
   workspaceReferenceRoute,
   type WorkspaceReferenceStage,
@@ -48,14 +49,11 @@ export function ProjectWorkspaceHandoffPage({
   const project = projectQuery.data ?? null
 
   if (projectQuery.isLoading && !project) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-foreground-secondary">
-        <div className="flex items-center gap-2 text-[14px]">
-          <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-          <span>Loading project...</span>
-        </div>
-      </div>
-    )
+    // Inside the signed-in shell this boundary is already covered by the single
+    // continuously mounted workspace boot loader; it only renders when the page
+    // is hosted without that shell, and it uses the same branded presentation
+    // rather than a separate generic spinner.
+    return <WorkspaceBootScreen />
   }
 
   if (!project && projectQuery.isError) {
