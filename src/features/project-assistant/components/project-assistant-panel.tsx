@@ -37,7 +37,6 @@ import type {
   ProjectAssistantMessage,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
-import { cn } from '@/lib/cn'
 import {
   consumeArtifactCommand,
   findArtifactCommand,
@@ -431,19 +430,14 @@ export function ProjectAssistantPanel({
             data-testid="project-assistant-empty-state"
             className="flex min-h-full flex-col justify-center gap-5 py-6"
           >
-            <div className="space-y-3 text-center">
-              <div
-                className={cn(
-                  'mx-auto inline-flex size-[72px] items-center justify-center rounded-[18px]',
-                  target === 'tasks' ? 'bg-transparent' : 'bg-accent-soft',
-                )}
-              >
+            <div className="text-center">
+              <div className="mx-auto inline-flex items-center justify-center">
                 <BrandMark size={52} />
               </div>
-              <h3 className="text-[20px] leading-[26px] font-[550] text-foreground">
+              <h3 className="mt-5 text-[20px] leading-[26px] font-[550] text-foreground">
                 {emptyStateTitle(target)}
               </h3>
-              <p className="mx-auto max-w-[320px] text-[14px] leading-[23px] text-foreground-secondary">
+              <p className="mx-auto mt-2 max-w-[260px] text-[14px] leading-[22px] text-foreground-secondary">
                 {emptyStateDescription(target)}
               </p>
             </div>
@@ -574,7 +568,7 @@ export function ProjectAssistantPanel({
 
         <div
           onClick={handleComposerClick}
-          className="relative rounded-[13px] border border-border bg-input-bg p-2.5 transition-colors focus-within:border-accent/50"
+          className="relative rounded-[13px] bg-surface-secondary p-3"
           data-testid="project-assistant-composer"
         >
           <textarea

@@ -811,6 +811,7 @@ function PrdWorkspaceSession({
           (version) => version.revision !== workspaceState.document.documentRevision,
         )}
         selectedVersionId={previewVersionId}
+        artifact="prd"
         onSelectCurrent={() => {
           setPreviewVersionId(null)
           setCompareVersionId(null)

@@ -706,3 +706,24 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
     transition-duration: 0ms;
   }
 }
+
+/* Version History empty-state artwork (R38.3). */
+.history-empty-art {
+  --history-paper: #f1f3f4;
+  --history-outline: #aab5bc;
+  --history-fold: #e1e6e9;
+  --history-heading: #677981;
+  --history-line: #b4c0c6;
+  --history-symbol-surface: #ffffff;
+  --history-symbol: #3593a8;
+}
+
+.dark .history-empty-art {
+  --history-paper: #30373b;
+  --history-outline: #63727a;
+  --history-fold: #252c30;
+  --history-heading: #a7c1c9;
+  --history-line: #657b84;
+  --history-symbol-surface: #1c1c1c;
+  --history-symbol: #77bccc;
+}

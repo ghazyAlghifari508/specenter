@@ -1152,6 +1152,7 @@ function AcWorkspaceSession({
         (version) => version.revision !== workspaceState.revision,
       )}
       selectedVersionId={historyVersionId}
+      artifact="ac"
       onSelectVersion={(versionId) => {
         setReviewProposalId(null)
         setHistoryVersionId(versionId)

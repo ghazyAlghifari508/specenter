@@ -549,6 +549,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
                 createdAt: version.createdAt,
               }))}
             selectedVersionId={selectedHistoryView.versionId}
+            artifact="tasks"
             onSelectCurrent={() => setHistoryView({ projectId, versionId: null, mode: 'preview' })}
             onSelectVersion={(versionId) =>
               setHistoryView({ projectId, versionId, mode: 'preview' })

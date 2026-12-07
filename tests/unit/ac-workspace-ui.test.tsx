@@ -317,7 +317,7 @@ describe('F15 AC workspace UI', () => {
     expect(container.querySelector('[aria-label="Actions for AC-001"]')).toBeNull()
     expect(container.querySelector('[data-testid="project-assistant-panel"]')).not.toBeNull()
     const composer = container.querySelector('[data-testid="project-assistant-composer"]')
-    expect(composer?.className).toContain('border')
+    expect(composer?.className).not.toContain('border')
     const emptyState = container.querySelector('[data-testid="project-assistant-empty-state"]')
     expect(emptyState).not.toBeNull()
     expect(emptyState?.querySelector('h3')?.textContent).toBe('What are we checking?')
