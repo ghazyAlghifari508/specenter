@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MarkdownManager } from '@tiptap/markdown'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PrdEditor } from '@/features/prd/editor/prd-editor'
+import {
+  buildPrdEditorExtensions,
+  serializePrdJsonToMarkdown,
+} from '@/features/prd/editor/editor-extensions'
+import { isMermaidSourceIncomplete } from '@/features/prd/editor/mermaid-code-block'
+import type { PrdJsonNode } from '@/schemas/prd'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const FLOWCHART = [
+  'flowchart TD',
+  '    A["Open transaction form"] --> B["Enter transaction details"]',
+  '    B --> C{"Valid input?"}',
+  '    C -->|Yes| D["Save transaction"]',
+  '    C -->|No| E["Display validation errors"]',
+  '    E --> B',
+  '    D --> F["Update financial summary"]',
+].join('\n')
+
+const SEQUENCE = [
+  'sequenceDiagram',
+  '    actor User',
+  '    participant Client',
+  '    participant API',
+  '',
+  '    User->>Client: Submit transaction',
+  '    Client->>API: Send transaction data',
+  '    API->>API: Validate input',
+  '    API-->>Client: Return result',
+  '    Client-->>User: Display updated transaction',
+].join('\n')
+
+const ERD = [
+  'erDiagram',
+  '    USERS ||--o{ TRANSACTIONS : owns',
+  '    USERS ||--o{ CATEGORIES : defines',
+  '    CATEGORIES ||--o{ TRANSACTIONS : classifies',
+  '',
+  '    USERS {',
+  '        string id PK',
+  '        string email',
+  '    }',
+  '',
+  '    TRANSACTIONS {',
+  '        string id PK',
+  '        decimal amount',
+  '        date transaction_date',
+  '    }',
+].join('\n')
+
+const FOLDER_TREE = [
+  'src/',
+  '├── app/',
+  '├── components/',
+  '│   └── ui/',
+  '├── lib/',
+  '└── types/',
+].join('\n')
+
+function doc(...blocks: PrdJsonNode[]): PrdJsonNode {
+  return { type: 'doc', content: blocks }
+}
+
+function mermaidBlock(source: string, blockId: string): PrdJsonNode {
+  return {
+    type: 'codeBlock',
+    attrs: { language: 'mermaid', blockId },
+    content: [{ type: 'text', text: source }],
+  }
+}
+
+let container: HTMLDivElement
+let root: Root
+
+beforeEach(() => {
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+})
+
+afterEach(() => {
+  act(() => root.unmount())
+  container.remove()
+})
+
+async function renderEditor(content: PrdJsonNode) {
+  await act(async () => {
+    root.render(
+      <PrdEditor
+        projectId="proj_render"
+        projectName="Render Fixture"
+        documentId="doc_render"
+        documentRevision="rev_render"
+        initialContent={content}
+        scrollToSectionRequest={null}
+        onActiveSectionChange={vi.fn()}
+      />,
+    )
+  })
+  for (let round = 0; round < 8; round += 1) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+  }
+}
+
+function visibleText(element: Element): string {
+  let text = ''
+  for (const node of element.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      text += node.textContent ?? ''
+      continue
+    }
+    if (!(node instanceof Element)) continue
+    if (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true') continue
+    text += visibleText(node)
+  }
+  return text
+}
+
+describe('PRD document rendering', () => {
+  it('renders a Mermaid diagram block once and never as visible raw source', async () => {
+    await renderEditor(
+      doc(
+        {
+          type: 'paragraph',
+          attrs: { blockId: 'p_intro' },
+          content: [{ type: 'text', text: 'The following flow describes transaction recording.' }],
+        },
+        mermaidBlock(FLOWCHART, 'cb_flow'),
+      ),
+    )
+
+    const wrappers = container.querySelectorAll('.prd-mermaid-block')
+    expect(wrappers).toHaveLength(1)
+    const wrapper = wrappers[0]!
+    expect(wrapper.querySelectorAll('[data-node-view-content-react]')).toHaveLength(1)
+    expect(wrapper.textContent).toMatch(/Rendering diagram…|Diagram could not be rendered/)
+    expect(visibleText(wrapper)).not.toContain('flowchart TD')
+    expect(visibleText(container)).toContain('The following flow describes transaction recording.')
+  })
+
+  it('renders multiple diagrams independently without duplicated source', async () => {
+    await renderEditor(
+      doc(
+        mermaidBlock(FLOWCHART, 'cb_1'),
+        {
+          type: 'paragraph',
+          attrs: { blockId: 'p_mid' },
+          content: [{ type: 'text', text: 'Between.' }],
+        },
+        mermaidBlock(SEQUENCE, 'cb_2'),
+        mermaidBlock(ERD, 'cb_3'),
+      ),
+    )
+
+    const wrappers = container.querySelectorAll('.prd-mermaid-block')
+    expect(wrappers).toHaveLength(3)
+    for (const wrapper of wrappers) {
+      expect(visibleText(wrapper)).not.toMatch(/flowchart TD|sequenceDiagram|erDiagram/)
+    }
+  })
+
+  it('renders a folder tree exactly once with preserved whitespace', async () => {
+    await renderEditor(
+      doc({
+        type: 'codeBlock',
+        attrs: { language: 'text', blockId: 'cb_tree' },
+        content: [{ type: 'text', text: FOLDER_TREE }],
+      }),
+    )
+
+    const code = container.querySelector('pre.prd-code-block code')
+    expect(code?.textContent).toBe(FOLDER_TREE)
+    expect((container.textContent ?? '').match(/└── types\//g)).toHaveLength(1)
+  })
+
+  it('localizes an invalid diagram and reveals its source on demand', async () => {
+    const invalid = 'flowchart TD\n  A --> B\n  classDef'
+    await renderEditor(doc(mermaidBlock(invalid, 'cb_bad')))
+
+    const wrapper = container.querySelector('.prd-mermaid-block')!
+    expect(wrapper.textContent).toContain('Diagram could not be rendered.')
+    expect(visibleText(wrapper)).not.toContain('classDef')
+
+    const toggle = wrapper.querySelector('button')!
+    await act(async () => toggle.click())
+    expect(wrapper.querySelector('pre')?.textContent).toBe(invalid)
+  })
+
+  it('defers rendering while streamed Mermaid source is incomplete', async () => {
+    await renderEditor(doc(mermaidBlock('flowchart T', 'cb_stream')))
+
+    const wrapper = container.querySelector('.prd-mermaid-block')!
+    expect(wrapper.textContent).toContain('Rendering diagram…')
+    expect(wrapper.textContent).not.toContain('Diagram could not be rendered.')
+  })
+
+  it('classifies complete diagram fixtures and partial streams correctly', () => {
+    expect(isMermaidSourceIncomplete('')).toBe(true)
+    expect(isMermaidSourceIncomplete('flowch')).toBe(true)
+    expect(isMermaidSourceIncomplete('flowchart TD\n  A["Open transaction form"]')).toBe(false)
+    expect(isMermaidSourceIncomplete(FLOWCHART)).toBe(false)
+    expect(isMermaidSourceIncomplete(SEQUENCE)).toBe(false)
+    expect(isMermaidSourceIncomplete(ERD)).toBe(false)
+    expect(isMermaidSourceIncomplete('erDiagram\n  USERS {')).toBe(true)
+    expect(isMermaidSourceIncomplete('%%{init: {"theme": "neutral"}}%%\ngraph TD\n  A --> B')).toBe(
+      false,
+    )
+  })
+
+  it('parses formatted Markdown into structured blocks and round-trips diagram source', () => {
+    const markdown = [
+      '### 3.1 Functional Requirements',
+      '',
+      '**Transaction Management**',
+      '',
+      '- Record income',
+      '- Record expenses',
+      '  - Set a category',
+      '',
+      '1. Open the form',
+      '2. Save the record',
+      '',
+      'Use `amount` and `transaction_date`.',
+      '',
+      '| Field | Data type | Constraint |',
+      '| --- | --- | --- |',
+      '| id | UUID | Primary key |',
+      '| amount | Decimal | Required |',
+      '',
+      '```mermaid',
+      FLOWCHART,
+      '```',
+      '',
+      '```text',
+      FOLDER_TREE,
+      '```',
+    ].join('\n')
+
+    const manager = new MarkdownManager({ extensions: buildPrdEditorExtensions() })
+    const parsed = manager.parse(markdown)
+    const blocks = parsed.content ?? []
+    const types = blocks.map((block) => block.type)
+
+    expect(types).toContain('heading')
+    expect(types).toContain('bulletList')
+    expect(types).toContain('orderedList')
+    expect(types).toContain('table')
+    const codeBlocks = blocks.filter((block) => block.type === 'codeBlock')
+    expect(codeBlocks).toHaveLength(2)
+    expect(codeBlocks.map((block) => block.attrs?.language)).toEqual(['mermaid', 'text'])
+    expect(codeBlocks[0]?.content?.map((node) => node.text ?? '').join('')).toBe(FLOWCHART)
+    expect(codeBlocks[1]?.content?.map((node) => node.text ?? '').join('')).toBe(FOLDER_TREE)
+
+    // MarkdownManager.parse returns its own JSONContent shape; PrdJsonNode mirrors it.
+    const parsedDoc = parsed as PrdJsonNode
+    const serialized = serializePrdJsonToMarkdown(parsedDoc)
+    expect(serialized.match(/```mermaid/g)).toHaveLength(1)
+    expect(serialized).toContain(FOLDER_TREE)
+    expect(serialized).toMatch(/\|\s*amount\s*\|\s*Decimal\s*\|\s*Required\s*\|/)
+  })
+})

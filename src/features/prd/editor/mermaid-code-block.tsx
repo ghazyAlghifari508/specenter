@@ -1,9 +1,44 @@
 import CodeBlock from '@tiptap/extension-code-block'
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
-import { useDeferredValue, useEffect, useId, useState } from 'react'
+import {
+  NodeViewContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from '@tiptap/react'
+import { useDeferredValue, useEffect, useId, useRef, useState } from 'react'
 import { sanitizeMermaidSvg } from './mermaid-svg-sanitizer'
 
 type DiagramTheme = 'default' | 'dark'
+
+const MERMAID_DIAGRAM_START =
+  /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|mindmap|timeline|gitGraph|quadrantChart|requirementDiagram|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|sankey-beta|xychart-beta|block-beta|packet-beta|architecture-beta|kanban|radar-beta|treemap-beta)\b/
+
+/**
+ * True while streamed Mermaid source is still growing (no diagram keyword yet, or a
+ * dangling token that cannot be valid syntax). Rendering is deferred instead of
+ * re-parsing incomplete source on every streamed character.
+ */
+export function isMermaidSourceIncomplete(source: string): boolean {
+  const trimmed = source.trim()
+  if (!trimmed) return true
+  const lines = trimmed.split('\n')
+  const firstContentLine =
+    lines.find((line) => line.trim() && !line.trim().startsWith('%%'))?.trim() ?? ''
+  if (!MERMAID_DIAGRAM_START.test(firstContentLine)) return true
+  const isFlowchart = /^(?:flowchart|graph)\b/i.test(firstContentLine)
+  if (
+    isFlowchart &&
+    lines.length < 2 &&
+    !/^(?:flowchart|graph)\s+(?:TB|TD|BT|RL|LR)\b/i.test(firstContentLine)
+  ) {
+    return true
+  }
+  const lastLine = lines[lines.length - 1]!.trimEnd()
+  if (/[[({]$/.test(lastLine)) return true
+  if (/["']$/.test(lastLine)) return true
+  if (/(?:--?|==|-\.-|\.\.|\.\.>|<|:)$/.test(lastLine)) return true
+  return false
+}
 
 function useDiagramTheme(): DiagramTheme {
   const [theme, setTheme] = useState<DiagramTheme>('default')
@@ -23,9 +58,12 @@ function useDiagramTheme(): DiagramTheme {
 function MermaidDiagram({ source }: { source: string }) {
   const theme = useDiagramTheme()
   const reactId = useId()
+  const renderSequenceRef = useRef(0)
   const diagramId = `prd-mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`
   const deferredSource = useDeferredValue(source)
-  const renderKey = `${diagramId}:${theme}:${deferredSource}`
+  const trimmedSource = deferredSource.trim()
+  const incomplete = isMermaidSourceIncomplete(trimmedSource)
+  const renderKey = `${theme}:${trimmedSource}`
   const [showSource, setShowSource] = useState(false)
   const [rendered, setRendered] = useState<{
     key: string
@@ -34,10 +72,15 @@ function MermaidDiagram({ source }: { source: string }) {
   } | null>(null)
 
   useEffect(() => {
+    if (incomplete) return
     let cancelled = false
+    renderSequenceRef.current += 1
+    const renderId = `${diagramId}-${renderSequenceRef.current}`
 
     async function renderDiagram() {
       try {
+        // Mermaid is a large dependency only needed once a diagram is on screen; keeping it
+        // dynamic leaves it out of the editor bundle until a Mermaid block actually renders.
         const { default: mermaid } = await import('mermaid')
         mermaid.initialize({
           startOnLoad: false,
@@ -47,7 +90,7 @@ function MermaidDiagram({ source }: { source: string }) {
           theme,
           flowchart: { htmlLabels: false },
         })
-        const result = await mermaid.render(diagramId, deferredSource)
+        const result = await mermaid.render(renderId, trimmedSource)
         const sanitizedSvg = await sanitizeMermaidSvg(result.svg)
         if (!cancelled) setRendered({ key: renderKey, svg: sanitizedSvg, error: false })
       } catch {
@@ -59,22 +102,22 @@ function MermaidDiagram({ source }: { source: string }) {
     return () => {
       cancelled = true
     }
-  }, [deferredSource, diagramId, renderKey, theme])
+  }, [diagramId, incomplete, renderKey, theme, trimmedSource])
 
   const activeRender = rendered?.key === renderKey ? rendered : null
 
   return (
-    <div className="overflow-x-auto rounded-[8px] border border-border bg-surface px-4 py-3">
+    <div className="overflow-x-auto rounded-[8px] border border-border bg-surface px-5 py-4">
       {activeRender?.svg ? (
         <div
-          className="mx-auto min-w-fit [&_svg]:h-auto [&_svg]:max-w-full"
+          className="mx-auto w-max [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-none"
           dangerouslySetInnerHTML={{ __html: activeRender.svg }}
         />
       ) : activeRender?.error ? (
         <div role="status" className="space-y-2 text-left">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-[12px] font-medium text-foreground-secondary">
-              This diagram could not be rendered. The Markdown source is preserved.
+              Diagram could not be rendered.
             </p>
             <button
               type="button"
@@ -94,7 +137,7 @@ function MermaidDiagram({ source }: { source: string }) {
       ) : (
         <p
           role="status"
-          className="min-h-16 min-w-[160px] py-5 text-center text-[12px] text-foreground-muted"
+          className="min-h-12 min-w-[160px] py-4 text-center text-[12px] text-foreground-muted"
         >
           Rendering diagram…
         </p>
@@ -110,6 +153,9 @@ function ReadOnlyCodeBlock({ node }: NodeViewProps) {
   if (language.toLowerCase() === 'mermaid') {
     return (
       <NodeViewWrapper className="prd-mermaid-block" contentEditable={false}>
+        {/* ProseMirror renders the code text into this content anchor; it must stay hidden
+            so raw Mermaid source never appears beside the rendered diagram. */}
+        <NodeViewContent<'code'> as="code" hidden aria-hidden="true" />
         <MermaidDiagram source={source} />
       </NodeViewWrapper>
     )
@@ -121,7 +167,7 @@ function ReadOnlyCodeBlock({ node }: NodeViewProps) {
       className="prd-code-block overflow-x-auto whitespace-pre rounded-[8px] border border-border bg-surface-subtle px-4 py-3 font-mono text-[13px]"
       contentEditable={false}
     >
-      <code>{source}</code>
+      <NodeViewContent<'code'> as="code" />
     </NodeViewWrapper>
   )
 }
