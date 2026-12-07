@@ -378,6 +378,16 @@ describe('PRD architecture and data contract generation', () => {
       'Recurring transaction support is excluded from the first release.',
     )
     expect(sections.get('sec_overview')).not.toContain('Project basics:')
+    expect(sections.get('sec_overview')).toContain(
+      'University students have irregular income and fragmented spending records.',
+    )
+    expect(sections.get('sec_overview')).toContain(
+      'The first release aims to make daily transaction recording easier.',
+    )
+    expect(sections.get('sec_overview')).not.toContain('focuses on making')
+    expect(sections.get('sec_overview')).not.toContain(
+      'record income and expenses to record income and expenses',
+    )
     expect(sections.get('sec_goals')).not.toContain('Focused discovery around')
     expect(flow).toContain('Valid transaction details?')
     expect(flow).toContain('Retain the form values and show validation errors')

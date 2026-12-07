@@ -104,22 +104,55 @@ function getDiscoveryText(project: ProjectRecord, expression: RegExp): string | 
   )
 }
 
+function normalizeSentence(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[.!?]+$/, '')
+}
+
+function lowerFirst(value: string): string {
+  return value ? value.charAt(0).toLocaleLowerCase() + value.slice(1) : value
+}
+
+const AUDIENCE_VERB_PREFIX =
+  /^(?:to\s|recording|managing|tracking|using|creating|handling|organizing|organising|booking|scheduling|reviewing|planning|building)\b/i
+
+function cleanAudienceCandidate(value: string): string | null {
+  const candidate = normalizeSentence(value)
+  if (!candidate || candidate.length > 80) return null
+  if (AUDIENCE_VERB_PREFIX.test(candidate) || /\bto\s+\w+ing\b/i.test(candidate)) return null
+  return candidate
+}
+
 function extractAudience(value: string | null): string | null {
   if (!value) return null
-  const phrase = value.trim().replace(/[.!?]+$/, '')
+  const phrase = normalizeSentence(value)
+  if (!phrase) return null
   const qualified = phrase.match(
-    /^(.+?)\s+(?:who|that|which)\s+(?:have|has|need|manage|use|want|face)\b/i,
+    /^(.+?)\s+(?:who|that|which)\s+(?:have|has|need|manage|use|want|face|are|is)\b/i,
   )
-  if (qualified?.[1]) return qualified[1].trim()
+  if (qualified?.[1]) return cleanAudienceCandidate(qualified[1])
   const forPhrase = phrase.match(/\bfor\s+(.+?)(?:\s+who\b|,|\.|$)/i)
-  if (forPhrase?.[1]) return forPhrase[1].trim()
-  return phrase.length <= 100 ? phrase : null
+  if (forPhrase?.[1]) return cleanAudienceCandidate(forPhrase[1])
+  return cleanAudienceCandidate(phrase)
 }
 
 function extractProblem(value: string | null): string | null {
   if (!value) return null
   const match = value.match(/\b(?:have|has|manage|face|struggle with|rely on)\s+(.+?)(?:[.!?]|$)/i)
-  return match?.[1]?.trim().replace(/[.!?]+$/, '') || null
+  return match?.[1] ? normalizeSentence(match[1]) : null
+}
+
+/** Builds one grammatically complete outcome sentence without concatenating raw answer fragments. */
+function buildValueStatement(outcome: string | null): string | null {
+  if (!outcome) return null
+  const statement = normalizeSentence(outcome).replace(/^to\s+/i, '')
+  if (!statement) return null
+  if (/^(?:the\s+)?(?:users?|customers?|people|students)\b/i.test(statement)) {
+    return `The first release aims to deliver: ${lowerFirst(statement)}.`
+  }
+  return `The first release aims to ${lowerFirst(statement)}.`
 }
 
 function buildArchitectureDescription(project: ProjectRecord): string {
@@ -163,71 +196,81 @@ function buildProductOverview(
     project,
     /BL01|target user|audience|user role|customer|user group/i,
   )
+  const contextSource = project.confirmedDiscovery?.ideaText ?? project.description
   const audience =
-    extractAudience(audienceAnswer) ??
-    extractAudience(project.confirmedDiscovery?.ideaText ?? project.description)
-  const problem = extractProblem(audienceAnswer)
+    extractAudience(audienceAnswer) ?? extractAudience(contextSource) ?? defaultAudience(domain)
+  const audienceLower = lowerFirst(audience)
+  const problem = extractProblem(audienceAnswer) ?? extractProblem(contextSource)
   const outcome = getDiscoveryText(project, /BL03|outcome|value proposition|main outcome/i)
+  const value = buildValueStatement(outcome)
   const featureText = features.map((feature) => feature.title.toLocaleLowerCase()).join(' ')
+  const featureList = features
+    .slice(0, 4)
+    .map((feature) => lowerFirst(feature.title))
+    .join(', ')
 
   if (domain === 'finance') {
-    const transactionCopy = /transaction|income|expense|spending/.test(featureText)
+    const activity = /transaction|income|expense|spending/.test(featureText)
       ? 'record income and expenses'
-      : 'manage the confirmed financial records'
-    const target = audience ?? 'people managing personal finances'
+      : 'manage their confirmed financial records'
     return {
       background: problem
-        ? `${target} need a clearer way to keep track of ${problem}.`
-        : `${projectSummary.trim().replace(/[.!?]+$/, '')}.`,
-      description: `${projectName} is a personal finance application for ${target} to ${transactionCopy}${features.some((feature) => /budget/i.test(feature.title)) ? ' and compare spending with budgets' : ''}.`,
-      targetUsers: target,
-      value: outcome
-        ? `The first release focuses on making ${outcome
-            .toLocaleLowerCase()
-            .replace(/^make\s+/, '')
-            .replace(/[.!?]+$/, '')}.`
-        : `The product brings the confirmed financial workflows together for ${target}.`,
+        ? `${audience} have ${lowerFirst(problem)}.`
+        : `${audience} often rely on fragmented records, which makes their financial activity difficult to review.`,
+      description: `${projectName} provides ${audienceLower} with a structured way to ${activity}${
+        features.some((feature) => /budget/i.test(feature.title))
+          ? ' and compare spending with budgets'
+          : ''
+      }.`,
+      targetUsers: audience,
+      value:
+        value ??
+        `The product brings the confirmed financial workflows together for ${audienceLower}.`,
     }
   }
   if (domain === 'padel-booking') {
-    const target = audience ?? 'customers and venue operators'
     return {
       background: problem
-        ? `${target} need a dependable way to coordinate court availability and reservations.`
+        ? `${audience} need a dependable way to coordinate court availability and reservations.`
         : `${projectName} addresses the effort of finding and reserving an available padel court.`,
       description: `${projectName} connects customers with padel venues and lets them reserve courts using the booking rules confirmed for each venue.`,
-      targetUsers: target,
+      targetUsers: audience,
       value:
+        value ??
         'Customers can review court availability and venue operators can manage reservations in one workflow.',
     }
   }
   if (domain === 'appointments') {
-    const target = audience ?? 'customers and appointment providers'
     return {
       background: problem
-        ? `${target} need a clearer way to coordinate ${problem}.`
-        : `${projectName} addresses appointment coordination for ${target}.`,
-      description: `${projectName} supports the appointment capabilities confirmed in the feature plan for ${target}.`,
-      targetUsers: target,
-      value: outcome
-        ? `The first release prioritizes ${outcome
-            .toLocaleLowerCase()
-            .replace(/^(?:make|help users?)\s+/, '')
-            .replace(/[.!?]+$/, '')}.`
-        : 'The product brings the confirmed appointment workflow into one place.',
+        ? `${audience} need a clearer way to coordinate appointments.`
+        : `${projectName} addresses appointment coordination for ${audienceLower}.`,
+      description: `${projectName} gives ${audienceLower} a single place to request and manage appointments, following the availability and confirmation rules confirmed in Discovery.`,
+      targetUsers: audience,
+      value: value ?? 'The product brings the confirmed appointment workflow into one place.',
     }
   }
   return {
-    background: projectSummary.trim(),
-    description:
-      project.confirmedDiscovery?.ideaText.trim() ||
-      project.description.trim() ||
-      `${projectName} supports the approved feature scope.`,
-    targetUsers: audience ?? 'User roles are not specified in the confirmed project context.',
-    value: outcome
-      ? `The first release prioritizes ${outcome.toLocaleLowerCase().replace(/[.!?]+$/, '')}.`
-      : 'The expected user benefit remains to be confirmed.',
+    background: problem
+      ? `${audience} currently face ${lowerFirst(problem)}.`
+      : projectSummary.trim()
+        ? `The initial project brief frames the need for ${lowerFirst(normalizeSentence(projectSummary))}.`
+        : `${projectName} addresses the confirmed product scope for ${audienceLower}.`,
+    description: featureList
+      ? `${projectName} supports the confirmed feature areas for ${audienceLower}: ${featureList}.`
+      : project.confirmedDiscovery?.ideaText.trim() ||
+        project.description.trim() ||
+        `${projectName} supports the approved feature scope.`,
+    targetUsers: audience,
+    value: value ?? 'The expected user benefit remains to be confirmed.',
   }
+}
+
+function defaultAudience(domain: ProductDomain): string {
+  if (domain === 'finance') return 'people managing personal finances'
+  if (domain === 'padel-booking') return 'customers and venue operators'
+  if (domain === 'appointments') return 'customers and appointment providers'
+  return 'the confirmed target users'
 }
 
 function buildProductGoals(
@@ -258,9 +301,10 @@ function buildProductGoals(
   if (domain === 'appointments') {
     return '- Let customers request an appointment using the availability and confirmation rules recorded in Discovery.'
   }
-  return features.length > 0
-    ? `- Deliver the confirmed ${features.map((feature) => feature.title.toLocaleLowerCase()).join(', ')} workflows with explicit validation and outcomes.`
-    : '- Confirm product goals with the project stakeholders.'
+  if (features.length === 0) return '- Confirm product goals with the project stakeholders.'
+  const names = features.map((feature) => lowerFirst(feature.title))
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+  return `- Deliver the confirmed ${list} workflow${names.length > 1 ? 's' : ''} with explicit validation and outcomes.`
 }
 
 function buildSuccessMetrics(
