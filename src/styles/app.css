@@ -355,42 +355,26 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 /*
- * PRD banner artwork palette. Scoped to the illustration so the supplied
- * two-document composition keeps its exact light and dark values without
- * touching global theme tokens.
+ * PRD banner artwork palette. Neutral only: the illustration inherits the
+ * workspace's grayscale surfaces and foreground tokens, so the two documents
+ * read as black-and-white line art in both themes.
  */
 .prd-banner-art {
-  --prd-art-paper-back: #e3e9ed;
-  --prd-art-back-outline: #bac7ce;
-  --prd-art-back-line: #b4c0c7;
+  --prd-art-paper-back: var(--surface-secondary);
+  --prd-art-back-outline: var(--border-strong);
+  --prd-art-back-line: var(--border-strong);
 
-  --prd-art-paper: #ffffff;
-  --prd-art-outline: #b4c4cc;
-  --prd-art-ink: #2b454f;
-  --prd-art-line: #b4c4cc;
-  --prd-art-connector: #9eafb6;
+  --prd-art-paper: var(--surface-elevated);
+  --prd-art-outline: var(--border-strong);
+  --prd-art-ink: var(--foreground);
+  --prd-art-line: var(--border-strong);
+  --prd-art-connector: var(--foreground-muted);
 
-  --prd-art-accent-surface: #d5edf4;
-  --prd-art-node: #e9edf0;
-  --prd-art-node-outline: #c2cbd0;
-  --prd-art-detail: #afbdc4;
-}
-
-.dark .prd-banner-art {
-  --prd-art-paper-back: #292d30;
-  --prd-art-back-outline: #4d5a62;
-  --prd-art-back-line: #536068;
-
-  --prd-art-paper: #30373b;
-  --prd-art-outline: #63727a;
-  --prd-art-ink: #c3dce3;
-  --prd-art-line: #657b84;
-  --prd-art-connector: #82949b;
-
-  --prd-art-accent-surface: #214650;
-  --prd-art-node: #3b464d;
-  --prd-art-node-outline: #62727b;
-  --prd-art-detail: #718990;
+  --prd-art-accent-surface: var(--surface-selected);
+  --prd-art-accent-outline: var(--foreground-muted);
+  --prd-art-node: var(--surface-subtle);
+  --prd-art-node-outline: var(--border-strong);
+  --prd-art-detail: var(--border-strong);
 }
 
 /*

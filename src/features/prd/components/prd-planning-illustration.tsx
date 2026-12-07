@@ -3,9 +3,10 @@ import { cn } from '@/lib/cn'
 /**
  * Approved PRD banner artwork: two overlapping planning documents (a supporting
  * sheet tilted counterclockwise behind a primary specification sheet tilted
- * clockwise) with an inline requirements hierarchy. Colors come from the scoped
- * `prd-banner-art` variables so the composition keeps its light and dark values.
- * Decorative by design: no focus targets and no accessible content.
+ * clockwise) with an inline requirements hierarchy. Every color is a neutral
+ * `prd-banner-art` token, so the composition is monochrome line art that follows
+ * the light and dark themes. Decorative by design: no focus targets and no
+ * accessible content.
  */
 export function PrdPlanningIllustration({ className }: { className?: string }) {
   return (
@@ -67,7 +68,7 @@ export function PrdPlanningIllustration({ className }: { className?: string }) {
           height="20"
           rx="4"
           fill="var(--prd-art-accent-surface)"
-          stroke="#599cab"
+          stroke="var(--prd-art-accent-outline)"
         />
 
         <rect
