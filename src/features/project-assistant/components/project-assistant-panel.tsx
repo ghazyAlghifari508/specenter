@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -44,6 +45,12 @@ import {
 } from '@/features/project-assistant/domain/project-assistant'
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
+import {
+  COMPOSER_TEXTAREA_MAX_HEIGHT,
+  COMPOSER_TEXTAREA_MIN_HEIGHT,
+  resizeComposerTextarea,
+  resolveComposerMaxHeight,
+} from './composer-autosize'
 
 interface AssistantShortcut {
   title: string
@@ -206,6 +213,7 @@ export function ProjectAssistantPanel({
   onClearContext,
   onShortcutSelect,
 }: ProjectAssistantPanelProps) {
+  const panelRef = useRef<HTMLElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const messageAreaRef = useRef<HTMLDivElement>(null)
   const commandMenuRef = useRef<HTMLDivElement>(null)
@@ -255,6 +263,31 @@ export function ProjectAssistantPanel({
       setShowScrollButton(area.scrollHeight - area.scrollTop - area.clientHeight > 32)
     }
   }, [conversation, conversation?.messages, isGenerating, proposalViews])
+
+  const resizeComposer = useCallback(() => {
+    // The assistant panel height drives the responsive cap; before the first
+    // measurement the normal 240px cap applies.
+    resizeComposerTextarea(
+      textareaRef.current,
+      resolveComposerMaxHeight(panelRef.current?.clientHeight ?? 0),
+    )
+  }, [])
+
+  useLayoutEffect(() => {
+    resizeComposer()
+  }, [draft, resizeComposer])
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    // The panel resizes when the sidebar or the viewport changes, which changes
+    // both the wrapping width and the responsive maximum height.
+    const observer = new ResizeObserver(() => resizeComposer())
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [resizeComposer])
 
   const focusedOptionIndex = Math.min(focusedOption, Math.max(visibleTargets.length - 1, 0))
 
@@ -366,6 +399,7 @@ export function ProjectAssistantPanel({
 
   return (
     <aside
+      ref={panelRef}
       aria-label="AI assistant"
       className="relative flex h-full min-h-0 flex-col bg-surface text-foreground"
       data-testid="project-assistant-panel"
@@ -510,24 +544,26 @@ export function ProjectAssistantPanel({
             </div>
           ) : null}
         </div>
-      </div>
 
-      {showScrollButton ? (
-        <button
-          type="button"
-          aria-label="Scroll to latest message"
-          onClick={() => {
-            const area = messageAreaRef.current
-            if (!area) return
-            area.scrollTop = area.scrollHeight
-            followsOutputRef.current = true
-            setShowScrollButton(false)
-          }}
-          className="absolute bottom-[91px] left-1/2 z-20 inline-flex size-8 -translate-x-1/2 items-center justify-center rounded-full bg-surface-elevated text-foreground-secondary shadow-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <ArrowDown className="size-4" aria-hidden="true" />
-        </button>
-      ) : null}
+        {showScrollButton ? (
+          <div className="sticky bottom-0 z-20 flex justify-center pt-2">
+            <button
+              type="button"
+              aria-label="Scroll to latest message"
+              onClick={() => {
+                const area = messageAreaRef.current
+                if (!area) return
+                area.scrollTop = area.scrollHeight
+                followsOutputRef.current = true
+                setShowScrollButton(false)
+              }}
+              className="inline-flex size-8 items-center justify-center rounded-full bg-surface-elevated text-foreground-secondary shadow-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <ArrowDown className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       <form
         onSubmit={handleSubmit}
@@ -568,7 +604,7 @@ export function ProjectAssistantPanel({
 
         <div
           onClick={handleComposerClick}
-          className="relative rounded-[13px] bg-surface-secondary p-3"
+          className="relative rounded-[14px] bg-surface-secondary p-3"
           data-testid="project-assistant-composer"
         >
           <textarea
@@ -590,10 +626,14 @@ export function ProjectAssistantPanel({
             }}
             onKeyDown={handleKeyDown}
             placeholder="Ask anything about your project..."
-            rows={2}
-            className="block max-h-40 min-h-[48px] w-full resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-[14px] leading-[22px] text-foreground placeholder:text-foreground-muted focus:outline-none"
+            rows={1}
+            style={{
+              minHeight: COMPOSER_TEXTAREA_MIN_HEIGHT,
+              maxHeight: COMPOSER_TEXTAREA_MAX_HEIGHT,
+            }}
+            className="assistant-composer-textarea block w-full resize-none bg-transparent px-0.5 py-0 text-[14px] leading-[22px] text-foreground placeholder:text-foreground-muted focus:outline-none"
           />
-          <div className="mt-1 flex min-h-8 items-center gap-2">
+          <div className="mt-2 flex min-h-8 items-center gap-2">
             <button
               type="button"
               aria-label={`Select artifact target, currently ${selectedTarget.label}`}
