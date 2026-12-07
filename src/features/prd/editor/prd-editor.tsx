@@ -137,9 +137,9 @@ export function PrdEditor({
         data-testid="prd-editor-scroll-region"
         className="document-scroll-region min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="mx-auto grid w-full grid-cols-1 gap-x-8 px-6 pt-8 pb-24 @min-[900px]:grid-cols-[minmax(0,800px)_210px] @min-[900px]:justify-center @min-[900px]:pt-[84px] @min-[1100px]:gap-x-[52px] @min-[1100px]:px-12">
+        <div className="mx-auto grid w-full grid-cols-1 gap-x-8 px-6 pt-8 pb-24 @min-[900px]:grid-cols-[minmax(0,800px)_210px] @min-[900px]:justify-center @min-[900px]:pt-14 @min-[1100px]:gap-x-[52px] @min-[1100px]:px-12">
           <div className="min-w-0">
-            <PrdHeaderBanner projectName={projectName} className="mb-12" />
+            <PrdHeaderBanner projectName={projectName} className="mb-10" />
 
             <PrdDocumentFrame className="relative">
               {showSelectionToolbar && onEditWithAi ? (

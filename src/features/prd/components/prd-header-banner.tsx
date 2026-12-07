@@ -15,22 +15,22 @@ export function PrdHeaderBanner({ projectName, className }: PrdHeaderBannerProps
     <header
       data-testid="prd-header-banner"
       className={cn(
-        '@container relative flex min-h-[132px] items-center justify-between gap-6 overflow-hidden rounded-[13px] border border-border bg-surface-subtle px-6 py-6 @min-[720px]:px-7',
+        'relative flex min-h-[140px] items-center overflow-hidden rounded-[13px] border border-border bg-surface-subtle py-6 pl-6 pr-6 @min-[560px]:pr-[200px] @min-[720px]:pl-7 @min-[720px]:pr-[220px] @min-[900px]:pr-[240px]',
         className,
       )}
     >
-      <div className="min-w-0">
-        <h1 className="text-[26px] leading-[34px] font-semibold tracking-[-0.02em] break-words text-foreground @min-[900px]:text-[28px] @min-[900px]:leading-9">
+      <div className="relative z-[1] min-w-0">
+        <h1 className="text-[24px] leading-[32px] font-[550] tracking-[-0.02em] break-words text-foreground">
           {projectName}
         </h1>
-        <p className="mt-1.5 text-[15px] leading-6 text-foreground-secondary @min-[900px]:text-[16px]">
+        <p className="mt-1.5 text-[14px] leading-[22px] text-foreground-secondary">
           Product Requirements Document
         </p>
       </div>
 
       <div
         aria-hidden="true"
-        className="pointer-events-none relative hidden aspect-[8/3] h-[76px] shrink-0 overflow-hidden @min-[520px]:block @min-[720px]:h-[84px] @min-[900px]:h-[92px]"
+        className="pointer-events-none absolute inset-y-0 right-0 hidden w-[200px] @min-[560px]:block @min-[720px]:w-[220px] @min-[900px]:w-[240px]"
       >
         <PrdPlanningIllustration className="h-full w-full" />
       </div>

@@ -225,9 +225,7 @@ export function WorkspaceTopbar({
                     className="size-4 shrink-0 text-foreground-secondary"
                     aria-hidden="true"
                   />
-                  <span className="min-w-0 flex-1 text-[14px] leading-5 font-medium">
-                    Implement with AI
-                  </span>
+                  <span className="min-w-0 flex-1 text-[14px] leading-5">Implement with AI</span>
                   {!implementationEntitled && !implementationAccessLoading ? (
                     <LockKeyhole
                       className="size-3.5 shrink-0 text-foreground-muted"
@@ -251,9 +249,7 @@ export function WorkspaceTopbar({
                       aria-hidden="true"
                     />
                   )}
-                  <span className="min-w-0 flex-1 text-[14px] leading-5 font-medium">
-                    Export ZIP
-                  </span>
+                  <span className="min-w-0 flex-1 text-[14px] leading-5">Export ZIP</span>
                   {exportPending ? (
                     <span className="sr-only" role="status">
                       Preparing export

@@ -56,7 +56,7 @@ export function PrdTableOfContents({
                   aria-current={isActive ? 'location' : undefined}
                   onClick={() => onSelectSection(section.sectionId)}
                   className={cn(
-                    'relative block w-full py-[10px] pr-1 pl-[17px] text-left text-[14px] leading-[21px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
+                    'relative block w-full py-[10px] pr-1 pl-[17px] text-left text-[14px] leading-[22px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
                     isActive
                       ? 'font-medium text-foreground'
                       : 'text-foreground-secondary hover:text-foreground',

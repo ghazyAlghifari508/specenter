@@ -440,10 +440,10 @@ export function ProjectAssistantPanel({
               >
                 <BrandMark size={52} />
               </div>
-              <h3 className="text-[22px] leading-7 font-semibold text-foreground">
+              <h3 className="text-[20px] leading-[26px] font-[550] text-foreground">
                 {emptyStateTitle(target)}
               </h3>
-              <p className="mx-auto max-w-[320px] text-[15px] leading-6 text-foreground-secondary">
+              <p className="mx-auto max-w-[320px] text-[14px] leading-[23px] text-foreground-secondary">
                 {emptyStateDescription(target)}
               </p>
             </div>
@@ -480,12 +480,12 @@ export function ProjectAssistantPanel({
             />
           ))}
           {isGenerating ? (
-            <div className="space-y-2 text-[15px] leading-6 text-foreground-secondary">
+            <div className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary">
               <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
                 <BrandMark size={20} />
                 <span>Specenter</span>
               </div>
-              <p className="assistant-thinking text-[15px] text-foreground-muted">Thinking...</p>
+              <p className="assistant-thinking text-[14px] text-foreground-muted">Thinking...</p>
             </div>
           ) : null}
           {error ? (
@@ -597,7 +597,7 @@ export function ProjectAssistantPanel({
             onKeyDown={handleKeyDown}
             placeholder="Ask anything about your project..."
             rows={2}
-            className="block max-h-40 min-h-[48px] w-full resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-[15px] leading-6 text-foreground placeholder:text-foreground-muted focus:outline-none"
+            className="block max-h-40 min-h-[48px] w-full resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-[14px] leading-[22px] text-foreground placeholder:text-foreground-muted focus:outline-none"
           />
           <div className="mt-1 flex min-h-8 items-center gap-2">
             <button
@@ -607,7 +607,7 @@ export function ProjectAssistantPanel({
               aria-expanded={menuOpen}
               onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => openTargetMenu(event)}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[4px] px-1 text-[13px] leading-[18px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[4px] px-1 text-[13px] leading-[18px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
             >
               <span>@</span>
               <span>{selectedTarget.label}</span>
@@ -704,7 +704,7 @@ function AssistantMessage({
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[15px] leading-[23px] text-foreground">
+        <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[14px] leading-[23px] text-foreground">
           <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {message.content}
           </p>
@@ -714,7 +714,7 @@ function AssistantMessage({
   }
 
   return (
-    <div className="space-y-2 text-[15px] leading-6 text-foreground-secondary">
+    <div className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary">
       <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
         <BrandMark size={20} />
         <span>Specenter</span>

@@ -1,129 +1,101 @@
 import { cn } from '@/lib/cn'
 
 /**
- * Editorial planning illustration for the PRD header banner: a specification
- * document with a requirements diagram, a layered supporting document, and a
- * compact review checklist. Theme-aware through the shared surface tokens and
- * decorative by design (no focus targets, no accessible content).
+ * Approved PRD banner artwork: two overlapping planning documents (a supporting
+ * sheet tilted counterclockwise behind a primary specification sheet tilted
+ * clockwise) with an inline requirements hierarchy. Colors come from the scoped
+ * `prd-banner-art` variables so the composition keeps its light and dark values.
+ * Decorative by design: no focus targets and no accessible content.
  */
 export function PrdPlanningIllustration({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 320 120"
-      preserveAspectRatio="xMaxYMid meet"
-      role="presentation"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="500 0 240 140"
+      fill="none"
       aria-hidden="true"
-      focusable="false"
-      className={cn('h-full w-full', className)}
+      preserveAspectRatio="xMaxYMid meet"
+      className={cn('prd-banner-art', className)}
     >
-      {/* Secondary document layer */}
-      <g>
+      {/* Back document */}
+      <g transform="translate(532 15) rotate(-13 60 70)">
         <rect
-          x="196"
-          y="0"
-          width="140"
-          height="92"
-          rx="10"
-          className="fill-surface stroke-border"
-          strokeWidth="1"
+          width="108"
+          height="148"
+          rx="7"
+          fill="var(--prd-art-paper-back)"
+          stroke="var(--prd-art-back-outline)"
         />
-        <rect x="234" y="20" width="64" height="5" rx="2.5" className="fill-border" />
-        <rect x="234" y="32" width="44" height="4" rx="2" className="fill-border-subtle" />
-        <rect x="234" y="43" width="70" height="4" rx="2" className="fill-border-subtle" />
-      </g>
 
-      {/* Primary specification document */}
-      <g>
-        <rect
-          x="16"
-          y="6"
-          width="210"
-          height="108"
-          rx="12"
-          className="fill-surface-elevated stroke-border-strong"
-          strokeWidth="1"
-        />
-        <rect x="36" y="22" width="76" height="7" rx="3.5" className="fill-foreground" />
-        <rect x="36" y="34" width="48" height="4" rx="2" className="fill-border-strong" />
-        <rect x="36" y="46" width="130" height="4" rx="2" className="fill-border" />
-        <rect x="36" y="56" width="104" height="4" rx="2" className="fill-border" />
-        <rect x="36" y="66" width="150" height="1" className="fill-border-subtle" />
-
-        {/* Compact requirements hierarchy */}
         <path
-          d="M72 83 H88"
-          className="stroke-accent"
-          strokeWidth="1.5"
+          d="M15 20H85M15 31H65M15 42H85M15 53H72M15 70H85M15 81H72M15 92H80"
+          stroke="var(--prd-art-back-line)"
+          strokeWidth="3"
           strokeLinecap="round"
-          fill="none"
-        />
-        <path
-          d="M110 92 V95 H84 V98"
-          className="stroke-accent"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <rect x="36" y="74" width="36" height="18" rx="4" className="fill-accent" />
-        <rect
-          x="88"
-          y="74"
-          width="44"
-          height="18"
-          rx="4"
-          className="fill-surface-subtle stroke-border-strong"
-          strokeWidth="1"
-        />
-        <rect
-          x="60"
-          y="98"
-          width="48"
-          height="14"
-          rx="4"
-          className="fill-surface-subtle stroke-border-strong"
-          strokeWidth="1"
         />
       </g>
 
-      {/* Supporting checklist */}
-      <g>
+      {/* Front document */}
+      <g transform="translate(594 -5) rotate(8 61 78)">
         <rect
-          x="196"
+          width="122"
+          height="166"
+          rx="8"
+          fill="var(--prd-art-paper)"
+          stroke="var(--prd-art-outline)"
+        />
+
+        <rect x="15" y="18" width="39" height="8" rx="2" fill="var(--prd-art-ink)" />
+
+        <path
+          d="M15 36H102M15 46H76"
+          stroke="var(--prd-art-line)"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+
+        <path
+          d="M60 80V91H33V103M60 91H88V103"
+          stroke="var(--prd-art-connector)"
+          strokeWidth="1.5"
+        />
+
+        <rect
+          x="38"
           y="60"
-          width="104"
-          height="56"
-          rx="9"
-          className="fill-surface-elevated stroke-border-strong"
-          strokeWidth="1"
+          width="44"
+          height="20"
+          rx="4"
+          fill="var(--prd-art-accent-surface)"
+          stroke="#599cab"
         />
+
+        <rect
+          x="14"
+          y="103"
+          width="38"
+          height="19"
+          rx="3"
+          fill="var(--prd-art-node)"
+          stroke="var(--prd-art-node-outline)"
+        />
+
+        <rect
+          x="69"
+          y="103"
+          width="38"
+          height="19"
+          rx="3"
+          fill="var(--prd-art-node)"
+          stroke="var(--prd-art-node-outline)"
+        />
+
         <path
-          d="M210 73 l2.5 2.5 l5 -5.5"
-          className="stroke-accent"
-          strokeWidth="1.8"
+          d="M48 70H72M22 112H43M77 112H98M15 137H103M15 147H83"
+          stroke="var(--prd-art-detail)"
+          strokeWidth="2.5"
           strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
         />
-        <rect x="222" y="71" width="60" height="4" rx="2" className="fill-border" />
-        <path
-          d="M210 89 l2.5 2.5 l5 -5.5"
-          className="stroke-accent"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <rect x="222" y="87" width="48" height="4" rx="2" className="fill-border" />
-        <path
-          d="M210 105 l2.5 2.5 l5 -5.5"
-          className="stroke-accent"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-        <rect x="222" y="103" width="56" height="4" rx="2" className="fill-border" />
       </g>
     </svg>
   )

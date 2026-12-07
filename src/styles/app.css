@@ -355,6 +355,45 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 /*
+ * PRD banner artwork palette. Scoped to the illustration so the supplied
+ * two-document composition keeps its exact light and dark values without
+ * touching global theme tokens.
+ */
+.prd-banner-art {
+  --prd-art-paper-back: #e3e9ed;
+  --prd-art-back-outline: #bac7ce;
+  --prd-art-back-line: #b4c0c7;
+
+  --prd-art-paper: #ffffff;
+  --prd-art-outline: #b4c4cc;
+  --prd-art-ink: #2b454f;
+  --prd-art-line: #b4c4cc;
+  --prd-art-connector: #9eafb6;
+
+  --prd-art-accent-surface: #d5edf4;
+  --prd-art-node: #e9edf0;
+  --prd-art-node-outline: #c2cbd0;
+  --prd-art-detail: #afbdc4;
+}
+
+.dark .prd-banner-art {
+  --prd-art-paper-back: #292d30;
+  --prd-art-back-outline: #4d5a62;
+  --prd-art-back-line: #536068;
+
+  --prd-art-paper: #30373b;
+  --prd-art-outline: #63727a;
+  --prd-art-ink: #c3dce3;
+  --prd-art-line: #657b84;
+  --prd-art-connector: #82949b;
+
+  --prd-art-accent-surface: #214650;
+  --prd-art-node: #3b464d;
+  --prd-art-node-outline: #62727b;
+  --prd-art-detail: #718990;
+}
+
+/*
  * Workspace document surfaces own the primary vertical scroll region. Scrolling
  * stays native (wheel, trackpad, keyboard, touch); only the visible scrollbar is
  * hidden so the document and its outline read as one composition instead of two
@@ -373,42 +412,42 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 16px;
-  line-height: 1.7;
+  line-height: 26px;
 }
 
 .prd-prosemirror h1 {
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 36px;
+  font-size: 26px;
+  font-weight: 550;
+  line-height: 34px;
   letter-spacing: -0.02em;
 }
 
 .prd-prosemirror h2 {
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -0.02em;
+  font-size: 22px;
+  font-weight: 550;
+  line-height: 30px;
+  letter-spacing: -0.015em;
 }
 
 .prd-prosemirror h3 {
   margin-top: 1.25rem;
   margin-bottom: 0.75rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 26px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 25px;
   letter-spacing: -0.01em;
 }
 
 .prd-prosemirror h4 {
   margin-top: 1rem;
   margin-bottom: 0.625rem;
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 24px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
 }
 
 /* The header banner owns the spacing above the first canonical section. */
@@ -466,7 +505,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   white-space: pre;
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 21px;
   tab-size: 2;
 }
 
@@ -518,7 +557,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 
 .prd-prosemirror table.prd-table th {
   background-color: var(--surface-subtle);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Shared React Flow appearance for planning canvases */
