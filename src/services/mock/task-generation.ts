@@ -1,5 +1,6 @@
 import { validateAcWorkspace } from '@/features/ac/domain/criteria'
 import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
+import { resolveConfirmedCapabilities } from '@/features/tech-stack/domain/stack-capabilities'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import type { TaskSeed } from '@/schemas/task'
 import {
@@ -103,6 +104,11 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         )
       }
 
+      const capabilities = resolveConfirmedCapabilities(request.project)
+      const needsDataModel = capabilities.persistence.length > 0
+      const needsAccessBoundary = capabilities.authentication
+      const foundationPrerequisites = [...(needsDataModel ? ['task_03'] : []), 'task_05']
+
       const tech = selectedTechnologyLabels(request)
       const techContext = tech.length > 0 ? ` Use ${tech.join(', ')} as selected.` : ''
       const nodes = request.project.featureCanvasState?.nodes ?? []
@@ -136,31 +142,36 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         sourceCriterionIds: [],
         prerequisiteTaskIds: ['task_01'],
       })
-      add({
-        id: 'task_03',
-        displayId: 'T-003',
-        title: 'Create project data models',
-        description:
-          'Define the data structures needed by the confirmed PRD and acceptance criteria.',
-        priority: 'high',
-        groupId: 'core-services',
-        featureIds: [],
-        sourceRequirementIds: [],
-        sourceCriterionIds: [],
-        prerequisiteTaskIds: ['task_01'],
-      })
-      add({
-        id: 'task_04',
-        displayId: 'T-004',
-        title: 'Configure access and isolation',
-        description: 'Establish the planned boundary between users and their project data.',
-        priority: 'high',
-        groupId: 'core-services',
-        featureIds: [],
-        sourceRequirementIds: [],
-        sourceCriterionIds: [],
-        prerequisiteTaskIds: ['task_01'],
-      })
+      if (needsDataModel) {
+        add({
+          id: 'task_03',
+          displayId: 'T-003',
+          title: 'Create project data models',
+          description: `Define the ${capabilities.persistence
+            .map((item) => item.technology?.technologyName ?? item.kind.replace(/-/g, ' '))
+            .join(' and ')} data structures needed by the confirmed PRD and acceptance criteria.`,
+          priority: 'high',
+          groupId: 'core-services',
+          featureIds: [],
+          sourceRequirementIds: [],
+          sourceCriterionIds: [],
+          prerequisiteTaskIds: ['task_01'],
+        })
+      }
+      if (needsAccessBoundary) {
+        add({
+          id: 'task_04',
+          displayId: 'T-004',
+          title: 'Configure access and isolation',
+          description: 'Establish the planned boundary between users and their project data.',
+          priority: 'high',
+          groupId: 'core-services',
+          featureIds: [],
+          sourceRequirementIds: [],
+          sourceCriterionIds: [],
+          prerequisiteTaskIds: ['task_01'],
+        })
+      }
       add({
         id: 'task_05',
         displayId: 'T-005',
@@ -199,7 +210,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             ...new Set(related.flatMap((criterion) => criterion.sourceRequirementIds)),
           ],
           sourceCriterionIds: related.map((criterion) => criterion.displayId || criterion.id),
-          prerequisiteTaskIds: ['task_03', 'task_05'],
+          prerequisiteTaskIds: foundationPrerequisites,
         })
         productTaskIds.push(id)
         counter += 1
@@ -221,7 +232,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         sourceCriterionIds: request.workspace.criteria.map(
           (criterion) => criterion.displayId || criterion.id,
         ),
-        prerequisiteTaskIds: productTaskIds.length > 0 ? productTaskIds : ['task_03', 'task_05'],
+        prerequisiteTaskIds: productTaskIds.length > 0 ? productTaskIds : foundationPrerequisites,
       })
 
       const result = {
