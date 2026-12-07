@@ -166,6 +166,72 @@ export function extractTocHeadings(doc: PrdJsonNode): ExtractedTocHeading[] {
   return headings
 }
 
+export interface TopLevelSectionHeading {
+  sectionId: string
+  level: number
+  label: string
+}
+
+/**
+ * Strips the numeric section prefix ("1. ", "4.2. ") from a heading for display.
+ * The canonical heading text stays untouched.
+ */
+export function stripSectionNumber(text: string): string {
+  const withoutNumber = text.replace(/^\s*\d+(?:\.\d+)*[.)]?\s+/, '').trim()
+  return withoutNumber.length > 0 ? withoutNumber : text.trim()
+}
+
+/**
+ * Derives the PRD's main sections from canonical headings: a leading level-1
+ * heading is treated as the document title, and the shallowest remaining level
+ * becomes the main section level. Subsections and deeper levels are excluded.
+ */
+export function extractTopLevelSectionHeadings(
+  headings: readonly ExtractedTocHeading[],
+): TopLevelSectionHeading[] {
+  const withoutDocumentTitle = headings.filter((heading) => heading.level >= 2)
+  const pool = withoutDocumentTitle.length > 0 ? withoutDocumentTitle : headings
+  if (pool.length === 0) {
+    return []
+  }
+  const topLevel = Math.min(...pool.map((heading) => heading.level))
+  return pool
+    .filter((heading) => heading.level === topLevel)
+    .map((heading) => ({
+      sectionId: heading.sectionId,
+      level: heading.level,
+      label: stripSectionNumber(heading.text),
+    }))
+}
+
+/**
+ * Maps the currently visible heading (which may be a subsection) to its owning
+ * main section, so outline highlighting always resolves to a top-level entry.
+ */
+export function resolveTopLevelSectionId(
+  headings: readonly ExtractedTocHeading[],
+  activeSectionId: string | null,
+): string | null {
+  if (!activeSectionId) {
+    return null
+  }
+  const sections = extractTopLevelSectionHeadings(headings)
+  if (sections.length === 0) {
+    return null
+  }
+  const activeIndex = headings.findIndex((heading) => heading.sectionId === activeSectionId)
+  if (activeIndex < 0) {
+    return null
+  }
+  for (let index = activeIndex; index >= 0; index -= 1) {
+    const candidate = headings[index]
+    if (candidate && sections.some((section) => section.sectionId === candidate.sectionId)) {
+      return candidate.sectionId
+    }
+  }
+  return null
+}
+
 export function reconcileSectionMappings(
   doc: PrdJsonNode,
   existingMappings: readonly PrdSectionMapping[],

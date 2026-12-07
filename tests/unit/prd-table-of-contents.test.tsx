@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
+import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -25,29 +25,70 @@ describe('shared document outline', () => {
     container?.remove()
   })
 
-  it('keeps each heading label and its disclosure control in one row with the control on the right', async () => {
+  async function renderOutline(activeSectionId: string | null, onSelectSection = vi.fn()) {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
-
     await act(async () => {
       root.render(
         <PrdTableOfContents
           headings={headings}
-          activeSectionId="sec-overview"
-          onSelectSection={vi.fn()}
+          activeSectionId={activeSectionId}
+          onSelectSection={onSelectSection}
         />,
       )
     })
+    return onSelectSection
+  }
 
-    const row = container.querySelector('[role="group"][aria-label="1. Overview"]')
-    expect(row).not.toBeNull()
-    const controls = Array.from(row!.querySelectorAll('button'))
-    expect(controls[0]?.textContent).toContain('1. Overview')
-    expect(controls[1]?.getAttribute('aria-label')).toBe('Collapse 1. Overview')
+  it('lists only top-level sections without numbering or subsection entries', async () => {
+    await renderOutline('sec-overview')
+
+    const nav = container.querySelector('nav[aria-label="On this page"]')
+    expect(nav).not.toBeNull()
+    expect(nav?.textContent).toContain('Overview')
+    expect(nav?.textContent).toContain('Requirements')
+    expect(nav?.textContent).not.toContain('1. Overview')
+    expect(nav?.textContent).not.toContain('Background')
+    expect(nav?.textContent).not.toContain('Functional requirements')
+    expect(nav?.querySelectorAll('button')).toHaveLength(2)
+    expect(nav?.querySelector('span.w-px')).not.toBeNull()
   })
 
-  it('keeps the mobile outline collapsed behind the current-section picker and removes the left stripe', async () => {
+  it('keeps the active item transparent with a neutral vertical indicator', async () => {
+    await renderOutline('sec-overview')
+
+    const buttons = Array.from(container.querySelectorAll('button'))
+    const active = buttons.find((button) => button.getAttribute('aria-current') === 'location')
+    expect(active?.textContent).toContain('Overview')
+    expect(active?.className).not.toContain('border')
+    expect(active?.className).not.toContain('bg-surface')
+    expect(active?.querySelector('span.bg-foreground')).not.toBeNull()
+    const inactive = buttons.find((button) => button !== active)
+    expect(inactive?.getAttribute('aria-current')).toBeNull()
+    expect(inactive?.querySelector('span.bg-foreground')).toBeNull()
+  })
+
+  it('resolves a visible subsection to its owning main section', async () => {
+    await renderOutline('sec-background')
+
+    const active = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.getAttribute('aria-current') === 'location',
+    )
+    expect(active?.textContent).toContain('Overview')
+  })
+
+  it('navigates to the canonical section id when a label is selected', async () => {
+    const onSelectSection = await renderOutline('sec-overview')
+
+    const requirements = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Requirements'),
+    )
+    await act(async () => requirements?.click())
+    expect(onSelectSection).toHaveBeenCalledWith('sec-requirements')
+  })
+
+  it('keeps the narrow-width picker on the same flat top-level entries', async () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -55,9 +96,9 @@ describe('shared document outline', () => {
 
     await act(async () => {
       root.render(
-        <PrdTableOfContents
+        <PrdOutlinePicker
           headings={headings}
-          activeSectionId="sec-overview"
+          activeSectionId="sec-background"
           onSelectSection={onSelectSection}
         />,
       )
@@ -66,16 +107,16 @@ describe('shared document outline', () => {
     const picker = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Choose document section"]',
     )
-    expect(picker?.textContent).toContain('1. Overview')
-    expect(
-      container.querySelector('[role="group"][aria-label="1. Overview"]')?.className,
-    ).not.toContain('border-l')
+    expect(picker?.textContent).toContain('Overview')
 
     await act(async () => picker?.click())
     const mobileMenu = document.body.querySelector('[data-testid="mobile-toc-popup"]')
     expect(mobileMenu).not.toBeNull()
+    expect(mobileMenu?.textContent).toContain('Requirements')
+    expect(mobileMenu?.textContent).not.toContain('1.1 Background')
+
     const requirementsButton = Array.from(mobileMenu!.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '3. Requirements',
+      (button) => button.textContent?.trim() === 'Requirements',
     )
     expect(requirementsButton).toBeDefined()
 
@@ -84,67 +125,17 @@ describe('shared document outline', () => {
     expect(document.body.querySelector('[data-testid="mobile-toc-popup"]')).toBeNull()
   })
 
-  it('opens the first section group and keeps navigation separate from collapse controls', async () => {
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-    const onSelectSection = vi.fn()
-
-    await act(async () => {
-      root.render(
-        <PrdTableOfContents
-          headings={headings}
-          activeSectionId="sec-overview"
-          onSelectSection={onSelectSection}
-        />,
-      )
-    })
-
-    expect(container.querySelector('button[aria-label="Collapse 1. Overview"]')).not.toBeNull()
-    expect(container.textContent).toContain('1.1 Background')
-    expect(container.querySelector('button[aria-label="Expand 3. Requirements"]')).not.toBeNull()
-
-    const overviewLink = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('nav button'),
-    ).find((button) => button.textContent?.trim() === '1. Overview')!
-    await act(async () => overviewLink.click())
-    expect(onSelectSection).toHaveBeenCalledWith('sec-overview')
-    expect(container.querySelector('button[aria-label="Collapse 1. Overview"]')).not.toBeNull()
-  })
-
-  it('collapses groups independently and expands the active heading path', async () => {
+  it('renders nothing for a document without headings', async () => {
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
 
     await act(async () => {
       root.render(
-        <PrdTableOfContents
-          headings={headings}
-          activeSectionId="sec-overview"
-          onSelectSection={vi.fn()}
-        />,
+        <PrdTableOfContents headings={[]} activeSectionId={null} onSelectSection={vi.fn()} />,
       )
     })
 
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>('button[aria-label="Collapse 1. Overview"]')
-        ?.click()
-    })
-    expect(container.textContent).not.toContain('1.1 Background')
-    expect(container.querySelector('button[aria-label="Expand 1. Overview"]')).not.toBeNull()
-
-    await act(async () => {
-      root.render(
-        <PrdTableOfContents
-          headings={headings}
-          activeSectionId="sec-users"
-          onSelectSection={vi.fn()}
-        />,
-      )
-    })
-    expect(container.textContent).toContain('1.2 Target users')
-    expect(container.querySelector('button[aria-label="Collapse 1. Overview"]')).not.toBeNull()
+    expect(container.querySelector('nav[aria-label="On this page"]')).toBeNull()
   })
 })

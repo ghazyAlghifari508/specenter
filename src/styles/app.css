@@ -354,6 +354,21 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 
+/*
+ * Workspace document surfaces own the primary vertical scroll region. Scrolling
+ * stays native (wheel, trackpad, keyboard, touch); only the visible scrollbar is
+ * hidden so the document and its outline read as one composition instead of two
+ * adjacent panels. Horizontal scrolling inside tables and code blocks is
+ * unaffected.
+ */
+.document-scroll-region {
+  scrollbar-width: none;
+}
+
+.document-scroll-region::-webkit-scrollbar {
+  display: none;
+}
+
 .prd-prosemirror {
   color: var(--foreground);
   font-family: var(--font-sans);
@@ -364,35 +379,41 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 .prd-prosemirror h1 {
   margin-top: 1.5rem;
   margin-bottom: 0.75rem;
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 36px;
   letter-spacing: -0.02em;
 }
 
 .prd-prosemirror h2 {
-  margin-top: 1.65rem;
-  margin-bottom: 0.55rem;
-  font-size: 1.125rem;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
   font-weight: 600;
-  line-height: 1.45;
-  letter-spacing: -0.015em;
+  line-height: 32px;
+  letter-spacing: -0.02em;
 }
 
 .prd-prosemirror h3 {
   margin-top: 1.25rem;
-  margin-bottom: 0.45rem;
-  font-size: 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  line-height: 1.45;
+  line-height: 26px;
+  letter-spacing: -0.01em;
 }
 
 .prd-prosemirror h4 {
   margin-top: 1rem;
-  margin-bottom: 0.4rem;
-  font-size: 0.875rem;
+  margin-bottom: 0.625rem;
+  font-size: 1rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 24px;
+}
+
+/* The header banner owns the spacing above the first canonical section. */
+.prd-prosemirror > :first-child {
+  margin-top: 0;
 }
 
 .prd-prosemirror p {
@@ -412,7 +433,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 .prd-prosemirror li {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.375rem;
 }
 
 .prd-prosemirror li p {
@@ -440,6 +461,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 
 .prd-prosemirror pre,
 .prd-prosemirror .prd-code-block {
+  margin: 1.5rem 0;
   overflow-x: auto;
   white-space: pre;
   font-family: var(--font-mono);
@@ -448,12 +470,16 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   tab-size: 2;
 }
 
+.prd-prosemirror .prd-mermaid-block {
+  margin: 1.5rem 0;
+}
+
 .prd-prosemirror pre code {
   font-family: inherit;
 }
 
 .prd-prosemirror .tableWrapper {
-  margin: 1rem 0;
+  margin: 1.5rem 0;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: 8px;

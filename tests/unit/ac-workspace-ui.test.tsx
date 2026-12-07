@@ -250,7 +250,7 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).toContain('sec_4_2')
     expect(container.textContent).toContain('source needs review')
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
-      'max-w-[880px]',
+      'max-w-[800px]',
     )
   })
 

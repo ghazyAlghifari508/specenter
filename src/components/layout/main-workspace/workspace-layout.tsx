@@ -179,7 +179,7 @@ export function WorkspaceLayout({
                     data-testid="workspace-inline-outline"
                     className="order-1 shrink-0 px-4 py-2 xl:order-2 xl:w-[220px] xl:overflow-y-auto xl:px-0 xl:py-8"
                   >
-                    <div className="xl:border-l xl:border-border xl:pl-4">{tocContent}</div>
+                    <div className="xl:pl-4">{tocContent}</div>
                   </div>
                 ) : null}
               </div>

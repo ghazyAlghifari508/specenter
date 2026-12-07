@@ -1,7 +1,8 @@
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { PrdJsonNode, SelectedPrdContext } from '@/schemas/prd'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
+import { PrdHeaderBanner } from '@/features/prd/components/prd-header-banner'
 import { buildPrdEditorExtensions } from './editor-extensions'
 import { SelectionToolbar } from './selection-toolbar'
 
@@ -16,6 +17,8 @@ export interface PrdEditorProps {
   onActiveSectionChange: (sectionId: string | null) => void
   onEditWithAi?: (context: SelectedPrdContext) => void
   showSelectionToolbar?: boolean
+  tocContent?: ReactNode
+  outlinePicker?: ReactNode
 }
 
 export function PrdEditor({
@@ -29,6 +32,8 @@ export function PrdEditor({
   onActiveSectionChange,
   onEditWithAi,
   showSelectionToolbar = true,
+  tocContent,
+  outlinePicker,
 }: PrdEditorProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const appliedRevisionRef = useRef<string>(documentRevision)
@@ -84,7 +89,8 @@ export function PrdEditor({
       `[data-block-id="${escaped}"]`,
     )
     if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
     }
   }, [scrollToSectionRequest])
 
@@ -121,35 +127,41 @@ export function PrdEditor({
   }, [onActiveSectionChange])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
+      {outlinePicker ? (
+        <div className="shrink-0 px-6 pt-4 @min-[900px]:hidden">{outlinePicker}</div>
+      ) : null}
+
       <div
         ref={scrollContainerRef}
         data-testid="prd-editor-scroll-region"
-        className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-10 xl:px-6"
+        className="document-scroll-region min-h-0 flex-1 overflow-y-auto"
       >
-        <PrdDocumentFrame className="relative">
-          {/* Document Header */}
-          <div className="mb-6 border-b border-border pb-5">
-            <h1 className="text-[28px] leading-9 font-semibold tracking-[-0.025em] text-foreground">
-              {projectName}
-            </h1>
-            <p className="mt-1 text-[16px] leading-6 text-foreground-secondary">
-              Product Requirements Document
-            </p>
+        <div className="mx-auto grid w-full grid-cols-1 gap-x-8 px-6 pt-8 pb-24 @min-[900px]:grid-cols-[minmax(0,800px)_210px] @min-[900px]:justify-center @min-[900px]:pt-[84px] @min-[1100px]:gap-x-[52px] @min-[1100px]:px-12">
+          <div className="min-w-0">
+            <PrdHeaderBanner projectName={projectName} className="mb-12" />
+
+            <PrdDocumentFrame className="relative">
+              {showSelectionToolbar && onEditWithAi ? (
+                <SelectionToolbar
+                  editor={editor}
+                  projectId={projectId}
+                  documentId={documentId}
+                  baseRevision={documentRevision}
+                  onEditWithAi={onEditWithAi}
+                />
+              ) : null}
+
+              <EditorContent editor={editor} />
+            </PrdDocumentFrame>
           </div>
 
-          {showSelectionToolbar && onEditWithAi ? (
-            <SelectionToolbar
-              editor={editor}
-              projectId={projectId}
-              documentId={documentId}
-              baseRevision={documentRevision}
-              onEditWithAi={onEditWithAi}
-            />
+          {tocContent ? (
+            <div className="document-scroll-region sticky top-6 hidden max-h-[calc(100dvh-7rem)] self-start overflow-y-auto pb-6 @min-[900px]:block">
+              {tocContent}
+            </div>
           ) : null}
-
-          <EditorContent editor={editor} />
-        </PrdDocumentFrame>
+        </div>
       </div>
     </div>
   )

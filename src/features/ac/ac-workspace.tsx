@@ -81,7 +81,7 @@ import {
   TaskGenerationReviewDialog,
 } from './components/ac-dialogs'
 import { ProposalDiffReview } from './components/proposal-diff-review'
-import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
+import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { useMockSessionStore } from '@/stores/mock-session'
 
@@ -1281,11 +1281,20 @@ function AcWorkspaceSession({
       }
       secondaryPanelContent={secondaryPanelContent}
       tocContent={
-        <PrdTableOfContents
-          headings={tocHeadings}
-          activeSectionId={activeSectionId}
-          onSelectSection={selectDocumentSection}
-        />
+        <>
+          <PrdOutlinePicker
+            className="xl:hidden"
+            headings={tocHeadings}
+            activeSectionId={activeSectionId}
+            onSelectSection={selectDocumentSection}
+          />
+          <PrdTableOfContents
+            className="hidden xl:block"
+            headings={tocHeadings}
+            activeSectionId={activeSectionId}
+            onSelectSection={selectDocumentSection}
+          />
+        </>
       }
       onTogglePanel={(panel) => {
         if (panel === 'ai') {
@@ -1446,7 +1455,7 @@ function AcWorkspaceSession({
               <main
                 ref={documentScrollRef}
                 onScroll={updateActiveDocumentSection}
-                className="min-h-0 flex-1 overflow-y-auto px-5 pb-12"
+                className="document-scroll-region min-h-0 flex-1 overflow-y-auto px-5 pb-12"
               >
                 {reviewProposal ? (
                   <ProposalDiffReview

@@ -65,7 +65,7 @@ import {
   PrdSaveErrorBanner,
   UpstreamContextChangedBanner,
 } from './components/prd-recovery-states'
-import { PrdTableOfContents } from './components/table-of-contents'
+import { PrdOutlinePicker, PrdTableOfContents } from './components/table-of-contents'
 import { ProjectContextPanel } from './context/project-context-panel'
 import { computePrdDiff, type DiffSectionItem } from './diff/document-diff'
 import { DiffReviewSurface } from './diff/unified-diff'
@@ -845,7 +845,25 @@ function PrdWorkspaceSession({
         onBackToPrd={() => setAcPhase(null)}
       />
     ) : undefined
-  const showTocPane = !activeReviewProposal && !compareVersion && !acGenerationContent
+
+  const handleSelectSection = (sectionId: string) => {
+    setActiveSectionId(sectionId)
+    setScrollToSectionReq((prev) => ({ sectionId, nonce: (prev?.nonce ?? 0) + 1 }))
+  }
+  const outlineList = (
+    <PrdTableOfContents
+      headings={tocHeadings}
+      activeSectionId={activeSectionId}
+      onSelectSection={handleSelectSection}
+    />
+  )
+  const outlinePicker = (
+    <PrdOutlinePicker
+      headings={tocHeadings}
+      activeSectionId={activeSectionId}
+      onSelectSection={handleSelectSection}
+    />
+  )
 
   return (
     <>
@@ -858,21 +876,11 @@ function PrdWorkspaceSession({
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
-        tocOpen={showTocPane}
+        tocOpen={false}
         generationContent={acGenerationContent}
         primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
         primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}
         secondaryPanelContent={secondaryPanel}
-        tocContent={
-          <PrdTableOfContents
-            headings={tocHeadings}
-            activeSectionId={activeSectionId}
-            onSelectSection={(sectionId) => {
-              setActiveSectionId(sectionId)
-              setScrollToSectionReq((prev) => ({ sectionId, nonce: (prev?.nonce ?? 0) + 1 }))
-            }}
-          />
-        }
         onTogglePanel={handleTogglePanel}
         onClosePanel={() => {
           setActivePanel(null)
@@ -1033,6 +1041,8 @@ function PrdWorkspaceSession({
               scrollToSectionRequest={scrollToSectionReq}
               onActiveSectionChange={setActiveSectionId}
               showSelectionToolbar={false}
+              tocContent={outlineList}
+              outlinePicker={outlinePicker}
             />
           </div>
         ) : (
@@ -1053,6 +1063,8 @@ function PrdWorkspaceSession({
               assistant.setTarget('prd')
               assistant.setAssistantOpen(true)
             }}
+            tocContent={outlineList}
+            outlinePicker={outlinePicker}
           />
         )}
       </WorkspaceLayout>

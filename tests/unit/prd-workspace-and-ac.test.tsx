@@ -202,14 +202,17 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     expect(container.textContent).toContain('What are we writing?')
     expect(
       container.querySelector(
-        '[data-testid="workspace-inline-outline"] nav[aria-label="On this page"]',
+        '[data-testid="prd-editor-scroll-region"] nav[aria-label="On this page"]',
       ),
     ).not.toBeNull()
+    expect(container.querySelector('[data-testid="prd-header-banner"]')?.textContent).toContain(
+      'Product Requirements Document',
+    )
     expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
     expect(container.querySelector('[role="listbox"]')).toBeNull()
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
-      'max-w-[880px]',
+      'max-w-[800px]',
     )
 
     // Send recurring-transaction instruction
