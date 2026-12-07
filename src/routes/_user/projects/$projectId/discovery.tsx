@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { DiscoveryPage } from '@/features/discovery/discovery-page'
+import { PlanningStageGuard } from '@/features/planning-reference/planning-reference-page'
 
 export const Route = createFileRoute('/_user/projects/$projectId/discovery')({
   head: () => ({
@@ -10,5 +10,5 @@ export const Route = createFileRoute('/_user/projects/$projectId/discovery')({
 
 function ProjectDiscoveryRoute() {
   const { projectId } = Route.useParams()
-  return <DiscoveryPage key={projectId} projectId={projectId} />
+  return <PlanningStageGuard key={projectId} projectId={projectId} stage="discovery" />
 }

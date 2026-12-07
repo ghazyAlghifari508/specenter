@@ -914,9 +914,9 @@ function PrdWorkspaceSession({
           handleGuardedNavigation(
             () =>
               void navigate({
-                to: '/projects/$projectId/features',
+                to: '/projects/$projectId/workspace/features',
                 params: { projectId: project.id },
-                search: { returnTo: 'prd' },
+                search: { from: 'prd' },
               }),
           )
         }
@@ -924,8 +924,9 @@ function PrdWorkspaceSession({
           handleGuardedNavigation(
             () =>
               void navigate({
-                to: '/projects/$projectId/tech-stack',
+                to: '/projects/$projectId/workspace/tech-stack',
                 params: { projectId: project.id },
+                search: { from: 'prd' },
               }),
           )
         }
@@ -933,8 +934,9 @@ function PrdWorkspaceSession({
           handleGuardedNavigation(
             () =>
               void navigate({
-                to: '/projects/$projectId/discovery',
+                to: '/projects/$projectId/workspace/discovery',
                 params: { projectId: project.id },
+                search: { from: 'prd' },
               }),
           )
         }

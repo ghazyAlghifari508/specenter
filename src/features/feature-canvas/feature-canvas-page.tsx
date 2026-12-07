@@ -49,6 +49,9 @@ export interface FeatureCanvasPageProps {
   projectId: string
   returnTo?: 'prd' | 'ac' | 'tasks'
   returnTaskView?: 'canvas' | 'list' | 'kanban'
+  /** Read-only reference mode: view interactions only, no planning mutations or persistence. */
+  referenceMode?: boolean
+  onReferenceBack?: () => void
   projectService?: ProjectService
   techStackService?: TechStackService
   prdGenerationService?: PrdGenerationService
@@ -139,6 +142,8 @@ export function FeatureCanvasPage({
   projectId,
   returnTo,
   returnTaskView,
+  referenceMode = false,
+  onReferenceBack,
   projectService = mockProjectService,
   techStackService = mockTechStackService,
   prdGenerationService = mockPrdGenerationService,
@@ -337,6 +342,10 @@ export function FeatureCanvasPage({
       if (!project) {
         return false
       }
+      // Reference mode never persists confirmed planning data.
+      if (referenceMode) {
+        return true
+      }
       if (!isOnline) {
         markSaveError('Offline — changes buffered locally.')
         return false
@@ -354,10 +363,13 @@ export function FeatureCanvasPage({
         return false
       }
     },
-    [isOnline, markSaveError, markSaved, markSaving, project, saveMutation],
+    [isOnline, markSaveError, markSaved, markSaving, project, referenceMode, saveMutation],
   )
 
   useEffect(() => {
+    if (referenceMode) {
+      return undefined
+    }
     if (!project || !canvasState || saveStatus !== 'dirty') {
       return undefined
     }
@@ -365,7 +377,7 @@ export function FeatureCanvasPage({
       void persistCanvasNow(canvasState)
     }, 550)
     return () => window.clearTimeout(timer)
-  }, [canvasState, persistCanvasNow, project, saveStatus])
+  }, [canvasState, persistCanvasNow, project, referenceMode, saveStatus])
 
   // Computed validation & counts
   const counts = useMemo(
@@ -427,6 +439,9 @@ export function FeatureCanvasPage({
   )
 
   const handleUpdateFeaturesFromRequirements = useCallback(() => {
+    if (referenceMode) {
+      return
+    }
     if (!project || !canvasState || !project.confirmedDiscovery || !project.techStackDraft) {
       return
     }
@@ -435,9 +450,12 @@ export function FeatureCanvasPage({
     const merged = mergeUpdatedRequirements(canvasState, project, nextDiscoveryRev, nextStackRev)
     applyCanvasState(merged)
     void runAutoLayout()
-  }, [applyCanvasState, canvasState, project, runAutoLayout])
+  }, [applyCanvasState, canvasState, project, referenceMode, runAutoLayout])
 
   const handleRegenerateHierarchy = useCallback(async () => {
+    if (referenceMode) {
+      return
+    }
     if (featureGenerationInFlightRef.current) {
       return
     }
@@ -540,9 +558,12 @@ export function FeatureCanvasPage({
         setIsFeatureGenerationVisible(false)
       }
     }
-  }, [applyCanvasState, persistCanvasNow, project, techStackService])
+  }, [applyCanvasState, persistCanvasNow, project, referenceMode, techStackService])
 
   const executePrdGeneration = useCallback(async () => {
+    if (referenceMode) {
+      return
+    }
     if (!project || !canvasState || prdGenerationInFlightRef.current) {
       return
     }
@@ -649,6 +670,7 @@ export function FeatureCanvasPage({
     prdDelayMs,
     prdGenerationService,
     project,
+    referenceMode,
     saveStatus,
     simulatePrdOutcome,
     validation.valid,
@@ -664,7 +686,7 @@ export function FeatureCanvasPage({
   }, [canvasState, navigate, persistCanvasNow])
 
   const handleBackToWorkspace = useCallback(async () => {
-    if (canvasState && saveStatus === 'dirty') {
+    if (!referenceMode && canvasState && saveStatus === 'dirty') {
       await persistCanvasNow(canvasState)
     }
     if (!returnTo) {
@@ -683,7 +705,16 @@ export function FeatureCanvasPage({
       to: returnTo === 'ac' ? '/projects/$projectId/ac' : '/projects/$projectId/prd',
       params: { projectId },
     })
-  }, [canvasState, navigate, persistCanvasNow, projectId, returnTaskView, returnTo, saveStatus])
+  }, [
+    canvasState,
+    navigate,
+    persistCanvasNow,
+    projectId,
+    referenceMode,
+    returnTaskView,
+    returnTo,
+    saveStatus,
+  ])
 
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
@@ -734,7 +765,7 @@ export function FeatureCanvasPage({
     )
   }
 
-  if (!canvasState && !project.featureGenerationHandoff) {
+  if (!canvasState && !project.featureGenerationHandoff && !project.featureCanvasState) {
     return (
       <FeatureLoadFailureState
         projectId={project.id}
@@ -836,6 +867,15 @@ export function FeatureCanvasPage({
     }
   }
 
+  if (referenceMode && activeBanner) {
+    activeBanner = {
+      ...activeBanner,
+      actionLabel: undefined,
+      onAction: undefined,
+      actionBusy: false,
+    }
+  }
+
   const singleSelectedNode = selectedNodes.length === 1 ? selectedNodes[0]! : null
   const showInspector = inspectorOpen && selectedNodes.length > 0
 
@@ -890,22 +930,33 @@ export function FeatureCanvasPage({
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
         onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
-        onNavigateStage={async (stage) => {
-          if (canvasState && saveStatus === 'dirty') {
-            await persistCanvasNow(canvasState)
-          }
-          await navigate({
-            to:
-              stage === 'discovery'
-                ? '/projects/$projectId/discovery'
-                : '/projects/$projectId/tech-stack',
-            params: { projectId: project.id },
-          })
-        }}
+        onNavigateStage={
+          referenceMode
+            ? undefined
+            : async (stage) => {
+                if (canvasState && saveStatus === 'dirty') {
+                  await persistCanvasNow(canvasState)
+                }
+                await navigate({
+                  to:
+                    stage === 'discovery'
+                      ? '/projects/$projectId/discovery'
+                      : '/projects/$projectId/tech-stack',
+                  params: { projectId: project.id },
+                })
+              }
+        }
         isSavingAndExiting={isSavingAndExiting}
+        referenceMode={referenceMode}
         workspaceNavigation={
-          returnTo
-            ? { label: 'Back to workspace', onBack: () => void handleBackToWorkspace() }
+          returnTo || referenceMode
+            ? {
+                label: 'Back to workspace',
+                onBack: () =>
+                  referenceMode && onReferenceBack
+                    ? onReferenceBack()
+                    : void handleBackToWorkspace(),
+              }
             : undefined
         }
       >

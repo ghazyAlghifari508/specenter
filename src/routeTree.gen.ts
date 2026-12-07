@@ -63,6 +63,9 @@ import { Route as UserSettingsBillingCheckoutRouteImport } from './routes/_user/
 import { Route as UserSettingsBillingHistoryRouteImport } from './routes/_user/settings_.billing.history'
 import { Route as UserSettingsBillingPaymentMethodRouteImport } from './routes/_user/settings_.billing.payment-method'
 import { Route as UserSettingsBillingPlansRouteImport } from './routes/_user/settings_.billing.plans'
+import { Route as UserProjectsProjectIdWorkspaceDiscoveryRouteImport } from './routes/_user/projects/$projectId/workspace/discovery'
+import { Route as UserProjectsProjectIdWorkspaceFeaturesRouteImport } from './routes/_user/projects/$projectId/workspace/features'
+import { Route as UserProjectsProjectIdWorkspaceTechStackRouteImport } from './routes/_user/projects/$projectId/workspace/tech-stack'
 import { Route as UserSettingsBillingInvoicesInvoiceIdRouteImport } from './routes/_user/settings_.billing.invoices.$invoiceId'
 import { Route as UserSettingsBillingPaymentsPaymentIdRouteImport } from './routes/_user/settings_.billing.payments.$paymentId'
 
@@ -349,6 +352,24 @@ const UserSettingsBillingPlansRoute =
     path: '/settings/billing/plans',
     getParentRoute: () => UserRoute,
   } as any)
+const UserProjectsProjectIdWorkspaceDiscoveryRoute =
+  UserProjectsProjectIdWorkspaceDiscoveryRouteImport.update({
+    id: '/workspace/discovery',
+    path: '/workspace/discovery',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdWorkspaceFeaturesRoute =
+  UserProjectsProjectIdWorkspaceFeaturesRouteImport.update({
+    id: '/workspace/features',
+    path: '/workspace/features',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
+const UserProjectsProjectIdWorkspaceTechStackRoute =
+  UserProjectsProjectIdWorkspaceTechStackRouteImport.update({
+    id: '/workspace/tech-stack',
+    path: '/workspace/tech-stack',
+    getParentRoute: () => UserProjectsProjectIdRoute,
+  } as any)
 const UserSettingsBillingInvoicesInvoiceIdRoute =
   UserSettingsBillingInvoicesInvoiceIdRouteImport.update({
     id: '/settings_/billing/invoices/$invoiceId',
@@ -414,6 +435,9 @@ export interface FileRoutesByFullPath {
   '/settings/billing/plans': typeof UserSettingsBillingPlansRoute
   '/app/': typeof UserDashboardAppIndexRoute
   '/projects/$projectId/': typeof UserProjectsProjectIdIndexRoute
+  '/projects/$projectId/workspace/discovery': typeof UserProjectsProjectIdWorkspaceDiscoveryRoute
+  '/projects/$projectId/workspace/features': typeof UserProjectsProjectIdWorkspaceFeaturesRoute
+  '/projects/$projectId/workspace/tech-stack': typeof UserProjectsProjectIdWorkspaceTechStackRoute
   '/settings/billing/invoices/$invoiceId': typeof UserSettingsBillingInvoicesInvoiceIdRoute
   '/settings/billing/payments/$paymentId': typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
@@ -462,6 +486,9 @@ export interface FileRoutesByTo {
   '/settings/billing/plans': typeof UserSettingsBillingPlansRoute
   '/app': typeof UserDashboardAppIndexRoute
   '/projects/$projectId': typeof UserProjectsProjectIdIndexRoute
+  '/projects/$projectId/workspace/discovery': typeof UserProjectsProjectIdWorkspaceDiscoveryRoute
+  '/projects/$projectId/workspace/features': typeof UserProjectsProjectIdWorkspaceFeaturesRoute
+  '/projects/$projectId/workspace/tech-stack': typeof UserProjectsProjectIdWorkspaceTechStackRoute
   '/settings/billing/invoices/$invoiceId': typeof UserSettingsBillingInvoicesInvoiceIdRoute
   '/settings/billing/payments/$paymentId': typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
@@ -521,6 +548,9 @@ export interface FileRoutesById {
   '/_user/settings_/billing/plans': typeof UserSettingsBillingPlansRoute
   '/_user/_dashboard/app/': typeof UserDashboardAppIndexRoute
   '/_user/projects/$projectId/': typeof UserProjectsProjectIdIndexRoute
+  '/_user/projects/$projectId/workspace/discovery': typeof UserProjectsProjectIdWorkspaceDiscoveryRoute
+  '/_user/projects/$projectId/workspace/features': typeof UserProjectsProjectIdWorkspaceFeaturesRoute
+  '/_user/projects/$projectId/workspace/tech-stack': typeof UserProjectsProjectIdWorkspaceTechStackRoute
   '/_user/settings_/billing/invoices/$invoiceId': typeof UserSettingsBillingInvoicesInvoiceIdRoute
   '/_user/settings_/billing/payments/$paymentId': typeof UserSettingsBillingPaymentsPaymentIdRoute
 }
@@ -578,6 +608,9 @@ export interface FileRouteTypes {
     | '/settings/billing/plans'
     | '/app/'
     | '/projects/$projectId/'
+    | '/projects/$projectId/workspace/discovery'
+    | '/projects/$projectId/workspace/features'
+    | '/projects/$projectId/workspace/tech-stack'
     | '/settings/billing/invoices/$invoiceId'
     | '/settings/billing/payments/$paymentId'
   fileRoutesByTo: FileRoutesByTo
@@ -626,6 +659,9 @@ export interface FileRouteTypes {
     | '/settings/billing/plans'
     | '/app'
     | '/projects/$projectId'
+    | '/projects/$projectId/workspace/discovery'
+    | '/projects/$projectId/workspace/features'
+    | '/projects/$projectId/workspace/tech-stack'
     | '/settings/billing/invoices/$invoiceId'
     | '/settings/billing/payments/$paymentId'
   id:
@@ -684,6 +720,9 @@ export interface FileRouteTypes {
     | '/_user/settings_/billing/plans'
     | '/_user/_dashboard/app/'
     | '/_user/projects/$projectId/'
+    | '/_user/projects/$projectId/workspace/discovery'
+    | '/_user/projects/$projectId/workspace/features'
+    | '/_user/projects/$projectId/workspace/tech-stack'
     | '/_user/settings_/billing/invoices/$invoiceId'
     | '/_user/settings_/billing/payments/$paymentId'
   fileRoutesById: FileRoutesById
@@ -1077,6 +1116,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UserSettingsBillingPlansRouteImport
       parentRoute: typeof UserRoute
     }
+    '/_user/projects/$projectId/workspace/discovery': {
+      id: '/_user/projects/$projectId/workspace/discovery'
+      path: '/workspace/discovery'
+      fullPath: '/projects/$projectId/workspace/discovery'
+      preLoaderRoute: typeof UserProjectsProjectIdWorkspaceDiscoveryRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/workspace/features': {
+      id: '/_user/projects/$projectId/workspace/features'
+      path: '/workspace/features'
+      fullPath: '/projects/$projectId/workspace/features'
+      preLoaderRoute: typeof UserProjectsProjectIdWorkspaceFeaturesRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
+    '/_user/projects/$projectId/workspace/tech-stack': {
+      id: '/_user/projects/$projectId/workspace/tech-stack'
+      path: '/workspace/tech-stack'
+      fullPath: '/projects/$projectId/workspace/tech-stack'
+      preLoaderRoute: typeof UserProjectsProjectIdWorkspaceTechStackRouteImport
+      parentRoute: typeof UserProjectsProjectIdRoute
+    }
     '/_user/settings_/billing/invoices/$invoiceId': {
       id: '/_user/settings_/billing/invoices/$invoiceId'
       path: '/settings/billing/invoices/$invoiceId'
@@ -1161,6 +1221,9 @@ interface UserProjectsProjectIdRouteChildren {
   UserProjectsProjectIdTasksRoute: typeof UserProjectsProjectIdTasksRoute
   UserProjectsProjectIdTechStackRoute: typeof UserProjectsProjectIdTechStackRoute
   UserProjectsProjectIdIndexRoute: typeof UserProjectsProjectIdIndexRoute
+  UserProjectsProjectIdWorkspaceDiscoveryRoute: typeof UserProjectsProjectIdWorkspaceDiscoveryRoute
+  UserProjectsProjectIdWorkspaceFeaturesRoute: typeof UserProjectsProjectIdWorkspaceFeaturesRoute
+  UserProjectsProjectIdWorkspaceTechStackRoute: typeof UserProjectsProjectIdWorkspaceTechStackRoute
 }
 
 const UserProjectsProjectIdRouteChildren: UserProjectsProjectIdRouteChildren = {
@@ -1173,6 +1236,12 @@ const UserProjectsProjectIdRouteChildren: UserProjectsProjectIdRouteChildren = {
   UserProjectsProjectIdTasksRoute: UserProjectsProjectIdTasksRoute,
   UserProjectsProjectIdTechStackRoute: UserProjectsProjectIdTechStackRoute,
   UserProjectsProjectIdIndexRoute: UserProjectsProjectIdIndexRoute,
+  UserProjectsProjectIdWorkspaceDiscoveryRoute:
+    UserProjectsProjectIdWorkspaceDiscoveryRoute,
+  UserProjectsProjectIdWorkspaceFeaturesRoute:
+    UserProjectsProjectIdWorkspaceFeaturesRoute,
+  UserProjectsProjectIdWorkspaceTechStackRoute:
+    UserProjectsProjectIdWorkspaceTechStackRoute,
 }
 
 const UserProjectsProjectIdRouteWithChildren =

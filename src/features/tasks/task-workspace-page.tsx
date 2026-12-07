@@ -570,16 +570,24 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       onSelectArtifact={navigateToArtifact}
       onNavigateFeatureCanvas={() =>
         void navigate({
-          to: '/projects/$projectId/features',
+          to: '/projects/$projectId/workspace/features',
           params: { projectId },
-          search: { returnTo: 'tasks', view: workspace?.activeView },
+          search: { from: 'tasks' },
         })
       }
       onNavigateTechStack={() =>
-        void navigate({ to: '/projects/$projectId/tech-stack', params: { projectId } })
+        void navigate({
+          to: '/projects/$projectId/workspace/tech-stack',
+          params: { projectId },
+          search: { from: 'tasks' },
+        })
       }
       onNavigateDiscovery={() =>
-        void navigate({ to: '/projects/$projectId/discovery', params: { projectId } })
+        void navigate({
+          to: '/projects/$projectId/workspace/discovery',
+          params: { projectId },
+          search: { from: 'tasks' },
+        })
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
       onOpenExport={() => void exportProjectZip()}

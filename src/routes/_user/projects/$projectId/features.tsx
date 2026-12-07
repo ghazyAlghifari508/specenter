@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
+import { PlanningStageGuard } from '@/features/planning-reference/planning-reference-page'
 
 export const Route = createFileRoute('/_user/projects/$projectId/features')({
   validateSearch: (
@@ -25,13 +25,8 @@ export const Route = createFileRoute('/_user/projects/$projectId/features')({
 
 function ProjectFeatureCanvasRoute() {
   const { projectId } = Route.useParams()
-  const { returnTo, view } = Route.useSearch()
+  const { returnTo } = Route.useSearch()
   return (
-    <FeatureCanvasPage
-      key={projectId}
-      projectId={projectId}
-      returnTo={returnTo}
-      returnTaskView={view}
-    />
+    <PlanningStageGuard key={projectId} projectId={projectId} stage="features" from={returnTo} />
   )
 }

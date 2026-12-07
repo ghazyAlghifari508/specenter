@@ -1,4 +1,4 @@
-import { AlertCircle, Check, Loader2, WifiOff } from 'lucide-react'
+import { AlertCircle, ArrowLeft, Check, Loader2, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { Button } from '@/components/ui/button'
@@ -151,7 +151,7 @@ export function ProjectHeader({
               onClick={workspaceNavigation.onBack}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <span aria-hidden="true">←</span>
+              <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
               {workspaceNavigation.label}
             </button>
           ) : (

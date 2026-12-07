@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
+import { PlanningStageGuard } from '@/features/planning-reference/planning-reference-page'
 
 export const Route = createFileRoute('/_user/projects/$projectId/tech-stack')({
   head: () => ({
@@ -10,5 +10,5 @@ export const Route = createFileRoute('/_user/projects/$projectId/tech-stack')({
 
 function ProjectTechStackRoute() {
   const { projectId } = Route.useParams()
-  return <TechStackPage key={projectId} projectId={projectId} />
+  return <PlanningStageGuard key={projectId} projectId={projectId} stage="tech-stack" />
 }

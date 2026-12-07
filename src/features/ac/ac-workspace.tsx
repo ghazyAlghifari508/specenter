@@ -1319,16 +1319,24 @@ function AcWorkspaceSession({
       onSelectArtifact={(artifact) => navigateToArtifact(artifact)}
       onNavigateFeatureCanvas={() =>
         void navigate({
-          to: '/projects/$projectId/features',
+          to: '/projects/$projectId/workspace/features',
           params: { projectId: project.id },
-          search: { returnTo: 'ac' },
+          search: { from: 'ac' },
         })
       }
       onNavigateTechStack={() =>
-        void navigate({ to: '/projects/$projectId/tech-stack', params: { projectId: project.id } })
+        void navigate({
+          to: '/projects/$projectId/workspace/tech-stack',
+          params: { projectId: project.id },
+          search: { from: 'ac' },
+        })
       }
       onNavigateDiscovery={() =>
-        void navigate({ to: '/projects/$projectId/discovery', params: { projectId: project.id } })
+        void navigate({
+          to: '/projects/$projectId/workspace/discovery',
+          params: { projectId: project.id },
+          search: { from: 'ac' },
+        })
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
       onOpenExport={() => setExportOpen(true)}

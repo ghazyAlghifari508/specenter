@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
+import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
 import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
 import type { CanvasSaveStatus } from '../store/feature-canvas-store'
 import { FeatureSearch } from './feature-search'
@@ -32,6 +33,7 @@ export interface CanvasShellProps {
   onRetrySave?: () => void
   onNavigateStage?: (stage: 'discovery' | 'tech-stack') => void
   isSavingAndExiting?: boolean
+  referenceMode?: boolean
   workspaceNavigation?: { label: string; onBack: () => void }
   children: ReactNode
 }
@@ -52,30 +54,35 @@ export function CanvasShell({
   onRetrySave,
   onNavigateStage,
   isSavingAndExiting = false,
+  referenceMode = false,
   workspaceNavigation,
   children,
 }: CanvasShellProps) {
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
-      <ProjectHeader
-        projectLabel={projectName}
-        mode="features"
-        activeStage="features"
-        completedStages={['idea', 'discovery', 'tech-stack']}
-        persistenceStatus={saveStatus}
-        persistenceNearProject
-        hideStageIndicator={Boolean(workspaceNavigation)}
-        workspaceNavigation={workspaceNavigation}
-        onRetrySave={onRetrySave}
-        onSaveAndExit={onSaveAndExit}
-        isSavingExit={isSavingAndExiting}
-        stageClassName="hidden lg:flex"
-        onNavigateStage={(stage) => {
-          if ((stage === 'discovery' || stage === 'tech-stack') && onNavigateStage) {
-            onNavigateStage(stage)
-          }
-        }}
-      />
+      {referenceMode && workspaceNavigation ? (
+        <ReferencePageNavbar onBack={workspaceNavigation.onBack} />
+      ) : (
+        <ProjectHeader
+          projectLabel={projectName}
+          mode="features"
+          activeStage="features"
+          completedStages={['idea', 'discovery', 'tech-stack']}
+          persistenceStatus={saveStatus}
+          persistenceNearProject
+          hideStageIndicator={Boolean(workspaceNavigation)}
+          workspaceNavigation={workspaceNavigation}
+          onRetrySave={onRetrySave}
+          onSaveAndExit={onSaveAndExit}
+          isSavingExit={isSavingAndExiting}
+          stageClassName="hidden lg:flex"
+          onNavigateStage={(stage) => {
+            if ((stage === 'discovery' || stage === 'tech-stack') && onNavigateStage) {
+              onNavigateStage(stage)
+            }
+          }}
+        />
+      )}
       {/* Inline Recovery Banner when present */}
       {banner ? (
         <div

@@ -1,8 +1,12 @@
-import { Link } from '@tanstack/react-router'
+import { Link, Navigate } from '@tanstack/react-router'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { SpecenterLogo } from '@/components/brand'
 import { getButtonClassName } from '@/components/ui/button'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
+import {
+  workspaceReferenceRoute,
+  type WorkspaceReferenceStage,
+} from '@/features/planning-reference/domain/workspace-navigation'
 import type { PlanningStage } from '@/schemas/project'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
@@ -100,6 +104,16 @@ export function ProjectWorkspaceHandoffPage({
   }
 
   const actualStage = project.planningStage
+  if (actualStage === 'workspace' && stageParam && stageParam !== 'workspace') {
+    const referenceStage: WorkspaceReferenceStage = stageParam === 'idea' ? 'discovery' : stageParam
+    return (
+      <Navigate
+        to={workspaceReferenceRoute(referenceStage)}
+        params={{ projectId: project.id }}
+        replace
+      />
+    )
+  }
   const activeStage =
     stageParam && STAGE_ORDER.indexOf(stageParam) <= STAGE_ORDER.indexOf(actualStage)
       ? stageParam

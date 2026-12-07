@@ -1,10 +1,15 @@
 import {
   ChevronDown,
+  ClipboardList,
   Download,
+  FolderOpen,
+  Layers,
   Loader2,
   LockKeyhole,
+  PanelLeft,
   SlidersHorizontal,
   Terminal,
+  Workflow,
 } from 'lucide-react'
 import type { RefObject } from 'react'
 import { useEffect, useState } from 'react'
@@ -138,24 +143,56 @@ export function WorkspaceTopbar({
               <span className="truncate">{projectName}</span>
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-[216px]">
+            <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-[232px]">
               {showProjectContext ? (
-                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenProjectContext}>
-                  Project context
+                <DropdownMenuItem
+                  className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                  onClick={onOpenProjectContext}
+                >
+                  <PanelLeft
+                    className="size-4 shrink-0 text-foreground-secondary"
+                    aria-hidden="true"
+                  />
+                  <span>Project context</span>
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateFeatureCanvas}>
-                Open Feature Canvas
+              <DropdownMenuItem
+                className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                onClick={onNavigateFeatureCanvas}
+              >
+                <Workflow
+                  className="size-4 shrink-0 text-foreground-secondary"
+                  aria-hidden="true"
+                />
+                <span>Open Feature Canvas</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateTechStack}>
-                Tech stack
+              <DropdownMenuItem
+                className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                onClick={onNavigateTechStack}
+              >
+                <Layers className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
+                <span>Tech stack</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateDiscovery}>
-                Discovery summary
+              <DropdownMenuItem
+                className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                onClick={onNavigateDiscovery}
+              >
+                <ClipboardList
+                  className="size-4 shrink-0 text-foreground-secondary"
+                  aria-hidden="true"
+                />
+                <span>Discovery summary</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onBackToProjects}>
-                All projects
+              <DropdownMenuItem
+                className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                onClick={onBackToProjects}
+              >
+                <FolderOpen
+                  className="size-4 shrink-0 text-foreground-secondary"
+                  aria-hidden="true"
+                />
+                <span>All projects</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -320,16 +357,37 @@ export function WorkspaceTopbar({
                 </DropdownMenuItem>
               ) : null}
               {showProjectContext ? (
-                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenProjectContext}>
-                  Project context
+                <DropdownMenuItem
+                  className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                  onClick={onOpenProjectContext}
+                >
+                  <PanelLeft
+                    className="size-4 shrink-0 text-foreground-secondary"
+                    aria-hidden="true"
+                  />
+                  <span>Project context</span>
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateFeatureCanvas}>
-                Open Feature Canvas
+              <DropdownMenuItem
+                className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                onClick={onNavigateFeatureCanvas}
+              >
+                <Workflow
+                  className="size-4 shrink-0 text-foreground-secondary"
+                  aria-hidden="true"
+                />
+                <span>Open Feature Canvas</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onBackToProjects}>
-                Back to projects
+              <DropdownMenuItem
+                className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
+                onClick={onBackToProjects}
+              >
+                <FolderOpen
+                  className="size-4 shrink-0 text-foreground-secondary"
+                  aria-hidden="true"
+                />
+                <span>Back to projects</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
