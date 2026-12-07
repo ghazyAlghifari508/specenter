@@ -71,7 +71,7 @@ export function PrdTableOfContents({
 
   if (headings.length === 0) {
     return (
-      <p className="px-2 py-4 text-[12px] text-foreground-muted">
+      <p className="px-2 py-4 text-[13px] text-foreground-muted">
         Add headings to build your outline.
       </p>
     )
@@ -132,7 +132,7 @@ export function PrdTableOfContents({
               }}
               style={{ paddingLeft: `${Math.min(depth, 4) * 12 + 10}px` }}
               className={cn(
-                'min-w-0 flex-1 rounded-[5px] py-1.5 pr-1 text-left text-[12px] leading-[17px] focus-visible:outline-2 focus-visible:outline-accent',
+                'min-w-0 flex-1 rounded-[5px] py-1.5 pr-1 text-left text-[14px] leading-[21px] focus-visible:outline-2 focus-visible:outline-accent',
                 isActive
                   ? 'font-medium text-foreground'
                   : 'text-foreground-secondary hover:text-foreground',
@@ -175,7 +175,7 @@ export function PrdTableOfContents({
           <PopoverTrigger
             type="button"
             aria-label="Choose document section"
-            className="inline-flex h-9 w-full min-w-0 items-center justify-between gap-3 rounded-[7px] bg-surface-subtle px-3 text-left text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+            className="inline-flex h-9 w-full min-w-0 items-center justify-between gap-3 rounded-[7px] bg-surface-subtle px-3 text-left text-[14px] leading-5 font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
           >
             <span className="min-w-0 truncate">
               {activeHeading?.text ?? headings[0]?.text ?? 'Choose a section'}

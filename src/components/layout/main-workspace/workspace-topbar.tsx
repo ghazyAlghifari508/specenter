@@ -133,22 +133,30 @@ export function WorkspaceTopbar({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={`Project menu for ${projectName}`}
-              className="inline-flex h-8 max-w-[160px] items-center gap-1 rounded-[7px] px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent sm:max-w-[220px]"
+              className="inline-flex h-8 max-w-[160px] items-center gap-1 rounded-[7px] px-1.5 text-[14px] leading-5 font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent sm:max-w-[220px]"
             >
               <span className="truncate">{projectName}</span>
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="start" sideOffset={6} className="w-[216px]">
               {showProjectContext ? (
-                <DropdownMenuItem onClick={onOpenProjectContext}>Project context</DropdownMenuItem>
+                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenProjectContext}>
+                  Project context
+                </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem onClick={onNavigateFeatureCanvas}>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateFeatureCanvas}>
                 Open Feature Canvas
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={onNavigateTechStack}>Tech stack</DropdownMenuItem>
-              <DropdownMenuItem onClick={onNavigateDiscovery}>Discovery summary</DropdownMenuItem>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateTechStack}>
+                Tech stack
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateDiscovery}>
+                Discovery summary
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onBackToProjects}>All projects</DropdownMenuItem>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onBackToProjects}>
+                All projects
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -198,7 +206,7 @@ export function WorkspaceTopbar({
               <DropdownMenuTrigger
                 ref={implementationTriggerRef}
                 aria-label="Implementation actions"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 text-[14px] leading-5 text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
               >
                 <Terminal className="size-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Implementation</span>
@@ -217,7 +225,9 @@ export function WorkspaceTopbar({
                     className="size-4 shrink-0 text-foreground-secondary"
                     aria-hidden="true"
                   />
-                  <span className="min-w-0 flex-1 text-[13px] font-medium">Implement with AI</span>
+                  <span className="min-w-0 flex-1 text-[14px] leading-5 font-medium">
+                    Implement with AI
+                  </span>
                   {!implementationEntitled && !implementationAccessLoading ? (
                     <LockKeyhole
                       className="size-3.5 shrink-0 text-foreground-muted"
@@ -241,7 +251,9 @@ export function WorkspaceTopbar({
                       aria-hidden="true"
                     />
                   )}
-                  <span className="min-w-0 flex-1 text-[13px] font-medium">Export ZIP</span>
+                  <span className="min-w-0 flex-1 text-[14px] leading-5 font-medium">
+                    Export ZIP
+                  </span>
                   {exportPending ? (
                     <span className="sr-only" role="status">
                       Preparing export
@@ -258,7 +270,7 @@ export function WorkspaceTopbar({
               variant="secondary"
               size="sm"
               onClick={onOpenExport}
-              className="hidden h-8 px-2.5 text-[12px] md:inline-flex"
+              className="hidden h-8 px-2.5 text-[14px] leading-5 md:inline-flex"
             >
               Export
             </Button>
@@ -271,7 +283,7 @@ export function WorkspaceTopbar({
               size="sm"
               disabled={primaryActionDisabled}
               onClick={onPrimaryAction}
-              className="hidden h-8 px-3 text-[12px] md:inline-flex"
+              className="hidden h-8 px-3 text-[14px] leading-5 md:inline-flex"
             >
               {primaryActionLabel}
             </Button>
@@ -287,28 +299,42 @@ export function WorkspaceTopbar({
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" sideOffset={6} className="w-[208px]">
               {activeArtifact !== 'tasks' ? (
-                <DropdownMenuItem onClick={onOpenExport}>Export PRD (.md)</DropdownMenuItem>
+                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenExport}>
+                  Export PRD (.md)
+                </DropdownMenuItem>
               ) : null}
               {onPrimaryAction ? (
-                <DropdownMenuItem disabled={primaryActionDisabled} onClick={onPrimaryAction}>
+                <DropdownMenuItem
+                  className="text-[14px] leading-5"
+                  disabled={primaryActionDisabled}
+                  onClick={onPrimaryAction}
+                >
                   {primaryActionLabel}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
               {onOpenHistory ? (
-                <DropdownMenuItem onClick={onOpenHistory}>Version History</DropdownMenuItem>
+                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenHistory}>
+                  Version History
+                </DropdownMenuItem>
               ) : null}
               {saveState === 'error' && onRetrySave ? (
-                <DropdownMenuItem onClick={onRetrySave}>Retry save</DropdownMenuItem>
+                <DropdownMenuItem className="text-[14px] leading-5" onClick={onRetrySave}>
+                  Retry save
+                </DropdownMenuItem>
               ) : null}
               {showProjectContext ? (
-                <DropdownMenuItem onClick={onOpenProjectContext}>Project context</DropdownMenuItem>
+                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenProjectContext}>
+                  Project context
+                </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem onClick={onNavigateFeatureCanvas}>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onNavigateFeatureCanvas}>
                 Open Feature Canvas
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onBackToProjects}>Back to projects</DropdownMenuItem>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onBackToProjects}>
+                Back to projects
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

@@ -130,10 +130,10 @@ export function PrdEditor({
         <PrdDocumentFrame className="relative">
           {/* Document Header */}
           <div className="mb-6 border-b border-border pb-5">
-            <h1 className="text-[28px] font-semibold tracking-[-0.025em] text-foreground">
+            <h1 className="text-[28px] leading-9 font-semibold tracking-[-0.025em] text-foreground">
               {projectName}
             </h1>
-            <p className="mt-1 text-[14px] text-foreground-secondary">
+            <p className="mt-1 text-[16px] leading-6 text-foreground-secondary">
               Product Requirements Document
             </p>
           </div>

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { PanelLeftClose } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 export interface WorkspaceVersionSummary {
@@ -64,14 +64,15 @@ export function VersionHistoryPanel({
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-surface text-foreground">
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3.5">
-        <h2 className="text-[13px] font-medium text-foreground">Version history</h2>
+        <h2 className="text-[15px] leading-[22px] font-medium text-foreground">Version history</h2>
         <button
           type="button"
-          aria-label="Close version history"
+          aria-label="Close version history sidebar"
+          title="Close version history sidebar"
           onClick={onClose}
           className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
         >
-          <X className="size-4" aria-hidden="true" />
+          <PanelLeftClose className="size-4" aria-hidden="true" />
         </button>
       </header>
 
@@ -81,7 +82,7 @@ export function VersionHistoryPanel({
           aria-pressed={selectedVersionId === null}
           onClick={onSelectCurrent}
           className={cn(
-            'flex min-h-10 w-full items-center rounded-[7px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent',
+            'flex min-h-10 w-full items-center rounded-[7px] px-2.5 py-2 text-left text-[14px] leading-5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent',
             selectedVersionId === null
               ? 'bg-surface-selected text-foreground'
               : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
@@ -91,12 +92,12 @@ export function VersionHistoryPanel({
         </button>
 
         {groups.length === 0 ? (
-          <p className="px-2.5 py-4 text-[12px] text-foreground-muted">No earlier versions.</p>
+          <p className="px-2.5 py-4 text-[13px] text-foreground-muted">No earlier versions.</p>
         ) : (
           <div className="mt-3 space-y-3">
             {groups.map((group) => (
               <section key={group.heading} aria-label={group.heading}>
-                <h3 className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-foreground-muted">
+                <h3 className="px-2.5 pt-1 pb-1.5 text-[12px] font-medium text-foreground-muted">
                   {group.heading}
                 </h3>
                 <div className="space-y-0.5">
@@ -113,11 +114,11 @@ export function VersionHistoryPanel({
                           : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
                       )}
                     >
-                      <span className="w-full truncate text-[13px] font-medium text-foreground">
+                      <span className="w-full truncate text-[14px] leading-5 font-medium text-foreground">
                         {version.title}
                       </span>
                       <time
-                        className="mt-0.5 text-[11px] text-foreground-secondary"
+                        className="mt-0.5 text-[12px] text-foreground-secondary"
                         dateTime={version.createdAt}
                       >
                         {formatVersionTimestamp(version.createdAt)}

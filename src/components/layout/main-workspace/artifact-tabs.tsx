@@ -1,3 +1,4 @@
+import { FileText, ListChecks, Workflow } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
 export type WorkspaceArtifactId = 'prd' | 'ac' | 'tasks'
@@ -12,6 +13,19 @@ export interface ArtifactTabsProps {
   compact?: boolean
 }
 
+interface ArtifactTabDefinition {
+  id: WorkspaceArtifactId
+  label: string
+  shortLabel: string
+  icon: typeof FileText
+}
+
+const ARTIFACT_TABS: readonly ArtifactTabDefinition[] = [
+  { id: 'prd', label: 'PRD', shortLabel: 'PRD', icon: FileText },
+  { id: 'ac', label: 'Acceptance Criteria', shortLabel: 'AC', icon: ListChecks },
+  { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: Workflow },
+]
+
 export function ArtifactTabs({
   activeArtifact,
   hasAc,
@@ -21,59 +35,54 @@ export function ArtifactTabs({
   onSelectArtifact,
   compact = false,
 }: ArtifactTabsProps) {
-  const tabs: Array<{
-    id: WorkspaceArtifactId
-    label: string
-    shortLabel: string
-    available: boolean
-    needsReview: boolean
-  }> = [
-    { id: 'prd', label: 'PRD', shortLabel: 'PRD', available: true, needsReview: false },
-    {
-      id: 'ac',
-      label: 'Acceptance Criteria',
-      shortLabel: 'AC',
-      available: hasAc,
-      needsReview: hasAc && acNeedsReview,
-    },
-    {
-      id: 'tasks',
-      label: 'Tasks',
-      shortLabel: 'Tasks',
-      available: hasTasks,
-      needsReview: hasTasks && tasksNeedsReview,
-    },
-  ]
+  const tabs = ARTIFACT_TABS.map((tab) => {
+    const available = tab.id === 'prd' ? true : tab.id === 'ac' ? hasAc : hasTasks
+    const needsReview =
+      tab.id === 'ac'
+        ? hasAc && acNeedsReview
+        : tab.id === 'tasks'
+          ? hasTasks && tasksNeedsReview
+          : false
+    return { ...tab, available, needsReview }
+  })
 
   return (
-    <nav aria-label="Workspace artifacts" className="flex items-center gap-1">
+    <nav
+      aria-label="Workspace artifacts"
+      className={cn(
+        'flex items-center rounded-[8px] bg-surface-subtle p-1',
+        compact ? 'gap-0.5' : 'gap-1',
+      )}
+    >
       {tabs.map((tab) => {
+        const Icon = tab.icon
         const isActive = activeArtifact === tab.id
         return (
           <button
             key={tab.id}
             type="button"
             aria-current={isActive ? 'page' : undefined}
+            aria-label={tab.needsReview ? `${tab.label}, needs review` : undefined}
+            title={tab.needsReview ? 'Needs review' : undefined}
             onClick={() => onSelectArtifact(tab.id)}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent',
+              'inline-flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[14px] leading-5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent',
               isActive
-                ? 'bg-surface-selected text-foreground'
+                ? 'bg-surface text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:bg-surface-selected'
                 : tab.available
                   ? 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground'
                   : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground-secondary',
             )}
           >
-            <span className={compact ? '' : 'hidden lg:inline'}>{tab.label}</span>
-            {!compact ? <span className="lg:hidden">{tab.shortLabel}</span> : null}
-            {tab.needsReview ? (
-              <span
-                title="Needs review"
-                className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-600 dark:text-amber-300"
-              >
-                Review
-              </span>
-            ) : null}
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            {compact ? (
+              <span>{tab.shortLabel}</span>
+            ) : (
+              <>
+                <span className="hidden lg:inline">{tab.label}</span>
+                <span className="lg:hidden">{tab.shortLabel}</span>
+              </>
+            )}
           </button>
         )
       })}

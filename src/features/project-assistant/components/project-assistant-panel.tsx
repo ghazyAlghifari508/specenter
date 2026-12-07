@@ -6,6 +6,7 @@ import {
   FileText,
   GitCompare,
   ListChecks,
+  PanelLeftClose,
   PenLine,
   Plus,
   Search,
@@ -372,7 +373,7 @@ export function ProjectAssistantPanel({
     >
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3.5">
         <DropdownMenu>
-          <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-[5px] text-left text-[13px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent">
+          <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-[5px] text-left text-[15px] leading-[22px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent">
             <span className="truncate">AI assistant</span>
             {conversations.length > 1 ? (
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
@@ -387,8 +388,8 @@ export function ProjectAssistantPanel({
                   className="flex items-start gap-2"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px]">{item.title}</span>
-                    <span className="block text-[10px] text-foreground-muted">
+                    <span className="block truncate text-[14px] leading-5">{item.title}</span>
+                    <span className="block text-[12px] text-foreground-muted">
                       {item.originTarget ? targetLabel(item.originTarget) : 'Project conversation'}
                     </span>
                   </span>
@@ -409,11 +410,12 @@ export function ProjectAssistantPanel({
           </button>
           <button
             type="button"
-            aria-label="Close AI assistant"
+            aria-label="Close assistant sidebar"
+            title="Close assistant sidebar"
             onClick={onClose}
             className="inline-flex size-7 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <X className="size-4" aria-hidden="true" />
+            <PanelLeftClose className="size-4" aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -421,7 +423,7 @@ export function ProjectAssistantPanel({
       <div
         ref={messageAreaRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-3"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3.5"
         data-testid="project-assistant-conversation"
       >
         {!hasMessages && !isGenerating ? (
@@ -438,10 +440,10 @@ export function ProjectAssistantPanel({
               >
                 <BrandMark size={52} />
               </div>
-              <h3 className="text-[19px] font-semibold leading-6 text-foreground">
+              <h3 className="text-[22px] leading-7 font-semibold text-foreground">
                 {emptyStateTitle(target)}
               </h3>
-              <p className="mx-auto max-w-[260px] text-[12px] leading-[18px] text-foreground-secondary">
+              <p className="mx-auto max-w-[320px] text-[15px] leading-6 text-foreground-secondary">
                 {emptyStateDescription(target)}
               </p>
             </div>
@@ -455,7 +457,7 @@ export function ProjectAssistantPanel({
                     aria-label={`${shortcut.title}. ${shortcut.description}`}
                     disabled={Boolean(draft.trim())}
                     onClick={() => selectShortcut(shortcut.prompt)}
-                    className="flex min-h-9 max-w-full items-center justify-center gap-2 rounded-[9px] border border-border bg-surface-elevated px-3 py-2 text-center text-[12px] font-medium leading-[16px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45"
+                    className="flex min-h-10 max-w-full items-center justify-center gap-2 rounded-[9px] border border-border bg-surface-elevated px-3 py-2 text-center text-[14px] leading-5 font-medium text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                     <span className="min-w-0">{shortcut.title}</span>
@@ -478,18 +480,18 @@ export function ProjectAssistantPanel({
             />
           ))}
           {isGenerating ? (
-            <div className="space-y-2 text-[12px] leading-[19px] text-foreground-secondary">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground-secondary">
+            <div className="space-y-2 text-[15px] leading-6 text-foreground-secondary">
+              <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
                 <BrandMark size={20} />
                 <span>Specenter</span>
               </div>
-              <p className="assistant-thinking text-[12px] text-foreground-muted">Thinking...</p>
+              <p className="assistant-thinking text-[15px] text-foreground-muted">Thinking...</p>
             </div>
           ) : null}
           {error ? (
             <div
               role="alert"
-              className="space-y-2 rounded-[8px] bg-danger-soft/30 p-2.5 text-[11px]"
+              className="space-y-2 rounded-[8px] bg-danger-soft/30 p-2.5 text-[13px] leading-5"
             >
               <p className="text-danger-text">{error.message}</p>
               {error.canTopUp ? (
@@ -538,7 +540,7 @@ export function ProjectAssistantPanel({
         className="relative z-10 shrink-0 bg-surface px-2.5 pb-2.5 pt-1"
       >
         {selectedContext || contextLabel ? (
-          <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[10px] text-foreground-muted">
+          <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[12px] text-foreground-muted">
             <span className="min-w-0 flex-1 truncate">
               {contextLabel ?? 'Selected project context'}
             </span>
@@ -554,7 +556,7 @@ export function ProjectAssistantPanel({
                     contextualAction: item.action,
                   })
                 }
-                className="shrink-0 rounded-[4px] px-1 py-0.5 text-[9px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+                className="shrink-0 rounded-[4px] px-1 py-0.5 text-[12px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
               >
                 {item.label}
               </button>
@@ -595,7 +597,7 @@ export function ProjectAssistantPanel({
             onKeyDown={handleKeyDown}
             placeholder="Ask anything about your project..."
             rows={2}
-            className="block max-h-32 min-h-[42px] w-full resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-[13px] leading-[19px] text-foreground placeholder:text-foreground-muted focus:outline-none"
+            className="block max-h-40 min-h-[48px] w-full resize-none overflow-y-auto bg-transparent px-0.5 py-1 text-[15px] leading-6 text-foreground placeholder:text-foreground-muted focus:outline-none"
           />
           <div className="mt-1 flex min-h-8 items-center gap-2">
             <button
@@ -605,7 +607,7 @@ export function ProjectAssistantPanel({
               aria-expanded={menuOpen}
               onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => openTargetMenu(event)}
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[4px] px-1 text-[11px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[4px] px-1 text-[13px] leading-[18px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
             >
               <span>@</span>
               <span>{selectedTarget.label}</span>
@@ -659,10 +661,10 @@ export function ProjectAssistantPanel({
                       aria-hidden="true"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-medium text-foreground">
+                      <span className="block text-[14px] leading-5 font-medium text-foreground">
                         {option.label}
                       </span>
-                      <span className="block text-[10px] text-foreground-muted">
+                      <span className="block text-[12px] text-foreground-muted">
                         {unavailable ? `${option.description} · Not generated` : option.description}
                       </span>
                     </span>
@@ -674,7 +676,7 @@ export function ProjectAssistantPanel({
                 )
               })}
               {visibleTargets.length === 0 ? (
-                <p className="px-3 py-2 text-[11px] text-foreground-muted">
+                <p className="px-3 py-2 text-[13px] text-foreground-muted">
                   No matching artifacts.
                 </p>
               ) : null}
@@ -702,7 +704,7 @@ function AssistantMessage({
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[12px] leading-[18px] text-foreground">
+        <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[15px] leading-[23px] text-foreground">
           <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {message.content}
           </p>
@@ -712,8 +714,8 @@ function AssistantMessage({
   }
 
   return (
-    <div className="space-y-2 text-[12px] leading-[19px] text-foreground-secondary">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-foreground-secondary">
+    <div className="space-y-2 text-[15px] leading-6 text-foreground-secondary">
+      <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
         <BrandMark size={20} />
         <span>Specenter</span>
       </div>
@@ -721,15 +723,17 @@ function AssistantMessage({
         {message.content}
       </p>
       {message.limited ? (
-        <p className="text-[10px] text-foreground-muted">
+        <p className="text-[12px] text-foreground-muted">
           Limited response — no plan changes applied.
         </p>
       ) : null}
       {proposal && message.proposalId ? (
-        <div className="rounded-[9px] border border-border bg-surface-elevated p-3 text-[11px]">
+        <div className="rounded-[9px] border border-border bg-surface-elevated p-3 text-[13px] leading-5">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium text-foreground">{proposal.label}</span>
-            <span className="text-[10px] text-foreground-muted">
+            <span className="text-[14px] leading-5 font-medium text-foreground">
+              {proposal.label}
+            </span>
+            <span className="text-[12px] text-foreground-muted">
               {targetLabel(proposal.target)}
             </span>
           </div>
@@ -739,14 +743,14 @@ function AssistantMessage({
               <button
                 type="button"
                 onClick={() => onReviewProposal(proposal.id, proposal.target)}
-                className="rounded-[6px] px-2.5 py-1.5 text-[10px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+                className="rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
               >
                 Review
               </button>
               <button
                 type="button"
                 onClick={() => onDiscardProposal(proposal.id)}
-                className="rounded-[6px] px-2.5 py-1.5 text-[10px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+                className="rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
               >
                 Discard
               </button>
@@ -754,7 +758,7 @@ function AssistantMessage({
                 <button
                   type="button"
                   onClick={() => onApplyProposal(proposal.id)}
-                  className="rounded-[6px] bg-foreground px-2.5 py-1.5 text-[10px] font-medium text-background hover:opacity-85"
+                  className="rounded-[6px] bg-foreground px-2.5 py-1.5 text-[13px] font-medium text-background hover:opacity-85"
                 >
                   Apply
                 </button>
@@ -775,7 +779,7 @@ function AssistantMessage({
             <button
               type="button"
               onClick={() => onReviewProposal(proposal.id, proposal.target)}
-              className="mt-2 text-[10px] font-medium text-accent hover:underline"
+              className="mt-2 text-[13px] font-medium text-accent hover:underline"
             >
               Review current artifact
             </button>
