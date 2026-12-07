@@ -1,5 +1,6 @@
 import { MessageSquare } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
+import { useState } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -83,6 +84,18 @@ export function WorkspaceLayout({
 }: WorkspaceLayoutProps) {
   const hasGenerationContent = generationContent !== undefined
 
+  // Keep the most recent panel content mounted while the sidebar collapses so the
+  // conversation, drafts, and local panel state survive the transition. The snapshot
+  // only changes when a different panel is selected, so open panels render live props.
+  const [retainedPanelContent, setRetainedPanelContent] = useState<ReactNode>(null)
+  const [retainedPanelId, setRetainedPanelId] = useState<WorkspacePanelId>(null)
+  if (activePanel && secondaryPanelContent && activePanel !== retainedPanelId) {
+    setRetainedPanelId(activePanel)
+    setRetainedPanelContent(secondaryPanelContent)
+  }
+  const panelContent = secondaryPanelContent ?? retainedPanelContent
+  const panelOpen = Boolean(activePanel && secondaryPanelContent)
+
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
       <WorkspaceTopbar
@@ -115,7 +128,7 @@ export function WorkspaceLayout({
         onOpenHistory={() => onTogglePanel('history')}
       />
 
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-surface">
         {hasGenerationContent ? (
           <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
             {generationContent}
@@ -129,32 +142,48 @@ export function WorkspaceLayout({
               showProjectContext={showProjectContext}
             />
 
-            {/* Secondary Panel: Desktop docked 300px, Tablet/Mobile responsive drawer/full-height */}
-            {activePanel && secondaryPanelContent ? (
+            {/* Secondary Panel: desktop docked with an animated width, tablet/mobile responsive drawer */}
+            {panelContent ? (
               <aside
                 aria-label="Workspace secondary panel"
+                aria-hidden={panelOpen ? undefined : true}
+                inert={!panelOpen}
                 className={cn(
-                  'fixed inset-0 z-40 flex flex-col bg-surface md:inset-y-[50px] md:left-[50px] md:right-auto md:w-[300px] md:border-r md:border-border lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[300px] lg:shrink-0',
+                  'fixed inset-0 z-40 flex flex-col bg-surface md:inset-y-[50px] md:left-[50px] md:right-auto md:w-[300px] md:border-r md:border-border',
+                  'lg:static lg:inset-auto lg:z-auto lg:h-full lg:shrink-0 lg:overflow-hidden',
+                  'motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out',
+                  panelOpen ? 'lg:w-[300px] lg:border-r lg:border-border' : 'lg:w-0 max-lg:hidden',
                 )}
               >
-                {secondaryPanelContent}
+                {/* Stable-width viewport: the sidebar clips this content while the layout width animates */}
+                <div
+                  className={cn(
+                    'flex h-full w-full min-w-0 flex-col lg:min-w-[300px]',
+                    'motion-safe:transition-opacity motion-safe:duration-200',
+                    panelOpen ? 'lg:opacity-100' : 'lg:opacity-0',
+                  )}
+                >
+                  {panelContent}
+                </div>
               </aside>
             ) : null}
 
-            {/* The outline sits beside the document inside the same content area. */}
-            <div className="relative mx-auto flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:w-full xl:max-w-[1180px] xl:flex-row">
-              <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface xl:order-1">
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
-              </div>
-              {tocOpen && tocContent ? (
-                <div
-                  data-testid="workspace-inline-outline"
-                  className="order-1 shrink-0 px-4 py-2 xl:order-2 xl:w-[220px] xl:overflow-y-auto xl:px-0 xl:py-8"
-                >
-                  <div className="xl:border-l xl:border-border xl:pl-4">{tocContent}</div>
+            {/* Single authoritative workspace surface; width constraints position content only. */}
+            <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+              <div className="relative mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden xl:max-w-[1180px] xl:flex-row">
+                <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:order-1">
+                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
                 </div>
-              ) : null}
-            </div>
+                {tocOpen && tocContent ? (
+                  <div
+                    data-testid="workspace-inline-outline"
+                    className="order-1 shrink-0 px-4 py-2 xl:order-2 xl:w-[220px] xl:overflow-y-auto xl:px-0 xl:py-8"
+                  >
+                    <div className="xl:border-l xl:border-border xl:pl-4">{tocContent}</div>
+                  </div>
+                ) : null}
+              </div>
+            </main>
           </>
         )}
       </div>
@@ -175,7 +204,7 @@ export function WorkspaceLayout({
             type="button"
             onClick={() => onTogglePanel('ai')}
             className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-[12px] font-medium transition-colors',
+              'inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-[14px] leading-5 font-medium transition-colors',
               activePanel === 'ai'
                 ? 'bg-accent-soft text-accent'
                 : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
@@ -188,26 +217,40 @@ export function WorkspaceLayout({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="More workspace tools"
-              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-[12px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] px-3 text-[14px] leading-5 font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
             >
               <span>More</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="end" sideOffset={8} className="w-[200px]">
-              <DropdownMenuItem onClick={() => onTogglePanel('context')}>
+              <DropdownMenuItem
+                className="text-[14px] leading-5"
+                onClick={() => onTogglePanel('context')}
+              >
                 Project context
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onTogglePanel('history')}>
+              <DropdownMenuItem
+                className="text-[14px] leading-5"
+                onClick={() => onTogglePanel('history')}
+              >
                 Version History
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onOpenExport}>Export (.md)</DropdownMenuItem>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenExport}>
+                Export (.md)
+              </DropdownMenuItem>
               {onPrimaryAction ? (
-                <DropdownMenuItem disabled={primaryActionDisabled} onClick={onPrimaryAction}>
+                <DropdownMenuItem
+                  className="text-[14px] leading-5"
+                  disabled={primaryActionDisabled}
+                  onClick={onPrimaryAction}
+                >
                   {primaryActionLabel}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onBackToProjects}>Back to projects</DropdownMenuItem>
+              <DropdownMenuItem className="text-[14px] leading-5" onClick={onBackToProjects}>
+                Back to projects
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </footer>
