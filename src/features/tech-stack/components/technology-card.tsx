@@ -17,6 +17,8 @@ export interface TechnologyCardProps {
   onChooseTechnology: () => void
   onRetryCategory?: () => void
   isRetryingCategory?: boolean
+  /** Reference mode: keep the original card but block every selection mutation. */
+  disabled?: boolean
 }
 
 export function TechnologyCard({
@@ -28,6 +30,7 @@ export function TechnologyCard({
   onChooseTechnology,
   onRetryCategory,
   isRetryingCategory = false,
+  disabled = false,
 }: TechnologyCardProps) {
   const isConflict = Boolean(conflictIssue && technology)
   const isCustom = Boolean(technology?.isCustom)
@@ -118,7 +121,7 @@ export function TechnologyCard({
           <button
             type="button"
             onClick={onRetryCategory}
-            disabled={isRetryingCategory}
+            disabled={isRetryingCategory || disabled}
             className="text-[12px] font-medium text-accent-text hover:underline disabled:opacity-50"
           >
             {isRetryingCategory ? 'Retrying...' : 'Retry'}
@@ -126,7 +129,8 @@ export function TechnologyCard({
           <button
             type="button"
             onClick={onChooseTechnology}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground-secondary transition-colors hover:text-foreground"
+            disabled={disabled}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-foreground-secondary transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-foreground-secondary"
           >
             <span>Choose manually</span>
             <ChevronDown className="size-3.5" aria-hidden="true" />
@@ -136,12 +140,13 @@ export function TechnologyCard({
         <button
           type="button"
           onClick={onChooseTechnology}
+          disabled={disabled}
           aria-label={
             isUnselected
               ? `Choose technology for ${category.name}`
               : `Change technology for ${category.name}`
           }
-          className="flex h-[38px] w-full items-center justify-between border-t border-border/80 px-4 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          className="flex h-[38px] w-full items-center justify-between border-t border-border/80 px-4 text-[12px] font-medium text-foreground-secondary transition-colors hover:bg-surface-subtle/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-foreground-secondary"
         >
           <span>{isUnselected ? 'Choose technology' : 'Change technology'}</span>
           <ChevronDown className="size-3.5" aria-hidden="true" />

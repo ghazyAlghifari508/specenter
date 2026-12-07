@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
 import { ProjectHeader, type PersistenceStatus, type PlanningStage } from './project-header'
 
 export type { PersistenceStatus }
@@ -16,6 +17,8 @@ export interface PreWorkspaceLayoutProps {
   isSavingExit?: boolean
   hideStageIndicator?: boolean
   mainClassName?: string
+  /** Read-only reference mode: replaces the planning navbar with Back to workspace. */
+  referenceNavigation?: { onBack: () => void }
   children: ReactNode
 }
 
@@ -30,21 +33,26 @@ export function PreWorkspaceLayout({
   isSavingExit = false,
   hideStageIndicator = false,
   mainClassName,
+  referenceNavigation,
   children,
 }: PreWorkspaceLayoutProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <ProjectHeader
-        projectLabel={projectLabel}
-        mode={mode}
-        activeStage={activeStage}
-        completedStages={completedStages}
-        hideStageIndicator={hideStageIndicator}
-        persistenceStatus={persistenceStatus}
-        onExit={onExit}
-        onSaveAndExit={onSaveAndExit}
-        isSavingExit={isSavingExit}
-      />
+      {referenceNavigation ? (
+        <ReferencePageNavbar onBack={referenceNavigation.onBack} />
+      ) : (
+        <ProjectHeader
+          projectLabel={projectLabel}
+          mode={mode}
+          activeStage={activeStage}
+          completedStages={completedStages}
+          hideStageIndicator={hideStageIndicator}
+          persistenceStatus={persistenceStatus}
+          onExit={onExit}
+          onSaveAndExit={onSaveAndExit}
+          isSavingExit={isSavingExit}
+        />
+      )}
 
       <main
         className={cn(

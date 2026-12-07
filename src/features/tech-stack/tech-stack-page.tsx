@@ -56,6 +56,9 @@ export interface TechStackPageProps {
   projectService?: ProjectService
   techStackService?: TechStackService
   planTier?: PlanId
+  /** Planning keeps the editable selection page; reference reuses the same UI read-only. */
+  mode?: 'planning' | 'reference'
+  onReferenceBack?: () => void
   onExitNavigate?: () => void
   onCompletedGeneration?: (project: ProjectRecord) => void
 }
@@ -74,6 +77,8 @@ interface WorkspaceSessionProps {
   projectService: ProjectService
   techStackService: TechStackService
   planTier: PlanId
+  mode?: 'planning' | 'reference'
+  onReferenceBack?: () => void
   onExitNavigate?: () => void
   onCompletedGeneration?: (project: ProjectRecord) => void
 }
@@ -85,10 +90,13 @@ function TechStackWorkspaceSession({
   projectService,
   techStackService,
   planTier,
+  mode = 'planning',
+  onReferenceBack,
   onExitNavigate,
   onCompletedGeneration,
 }: WorkspaceSessionProps) {
   const navigate = useNavigate()
+  const isReference = mode === 'reference'
   const saveDraftMutation = useSaveTechStackDraftMutation(ownerId, projectService)
   const completeTechStackMutation = useCompleteTechStackMutation(ownerId, projectService)
 
@@ -101,7 +109,7 @@ function TechStackWorkspaceSession({
     () => project.techStackDraft ?? null,
   )
   const [phase, setPhase] = useState<TechStackPhase>(() =>
-    project.techStackDraft ? 'workspace' : 'preparing',
+    project.techStackDraft || isReference ? 'workspace' : 'preparing',
   )
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(() =>
     project.techStackDraft ? 'saved' : 'idle',
@@ -171,6 +179,9 @@ function TechStackWorkspaceSession({
   }, [])
 
   const persistDraft = async (nextDraft: ProjectTechStackDraft): Promise<boolean> => {
+    if (isReference) {
+      return true
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       persistQueueRef.current = nextDraft
       setIsOffline(true)
@@ -262,6 +273,9 @@ function TechStackWorkspaceSession({
   }
 
   const runInitialRecommendation = () => {
+    if (isReference) {
+      return
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsOffline(true)
       setNetworkErrorVisible(true)
@@ -277,6 +291,9 @@ function TechStackWorkspaceSession({
 
   // Run initial recommendation cleanly on first visit when no saved stack draft exists
   useEffect(() => {
+    if (isReference) {
+      return
+    }
     if (project.techStackDraft) {
       return
     }
@@ -312,6 +329,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleChooseManuallyFromFailure = () => {
+    if (isReference) {
+      return
+    }
     recommendTokenRef.current += 1
     recommendAbortRef.current?.abort()
     const manualDraft = buildManualOnlyDraft({
@@ -326,6 +346,9 @@ function TechStackWorkspaceSession({
   }
 
   const commitDraftUpdate = (nextDraft: ProjectTechStackDraft) => {
+    if (isReference) {
+      return
+    }
     setValidationMessage(null)
     const evaluatedDraft: ProjectTechStackDraft = {
       ...nextDraft,
@@ -345,6 +368,9 @@ function TechStackWorkspaceSession({
     technologyId: string | null
     customTechnology?: TechnologyDefinition
   }) => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       return
@@ -398,6 +424,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleAddCategory = (category: StackCategoryDefinition) => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       return
@@ -442,6 +471,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleResetToRecommended = () => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       return
@@ -453,6 +485,9 @@ function TechStackWorkspaceSession({
   const handleApplyResolutionChanges = (
     changes: { categoryId: string; technologyId: string }[],
   ) => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       return
@@ -501,6 +536,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleRetryCategory = async (categoryId: string) => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       return
@@ -555,6 +593,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleRefreshRecommendations = async () => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       return
@@ -614,6 +655,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleSaveAndExit = async () => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     if (!current) {
       goBackToLibrary()
@@ -629,6 +673,9 @@ function TechStackWorkspaceSession({
   }
 
   const handleGenerateFeatures = async () => {
+    if (isReference) {
+      return
+    }
     if (phase === 'generating-features') {
       return
     }
@@ -807,17 +854,26 @@ function TechStackWorkspaceSession({
       mode={layoutMode}
       activeStage={activeStage}
       completedStages={completedStages}
-      persistenceStatus={persistenceStatus}
-      onExit={() => {
-        recommendTokenRef.current += 1
-        recommendAbortRef.current?.abort()
-        generateTokenRef.current += 1
-        generateAbortRef.current?.abort()
-        goBackToLibrary()
-      }}
-      onSaveAndExit={() => {
-        void handleSaveAndExit()
-      }}
+      persistenceStatus={isReference ? 'idle' : persistenceStatus}
+      referenceNavigation={isReference ? { onBack: () => onReferenceBack?.() } : undefined}
+      onExit={
+        isReference
+          ? undefined
+          : () => {
+              recommendTokenRef.current += 1
+              recommendAbortRef.current?.abort()
+              generateTokenRef.current += 1
+              generateAbortRef.current?.abort()
+              goBackToLibrary()
+            }
+      }
+      onSaveAndExit={
+        isReference
+          ? undefined
+          : () => {
+              void handleSaveAndExit()
+            }
+      }
       isSavingExit={isSavingExit}
       mainClassName={isCenteredPhase ? 'justify-center' : 'justify-start'}
     >
@@ -906,6 +962,7 @@ function TechStackWorkspaceSession({
             draft={draft}
             modifiedCount={modifiedCount}
             onResetToRecommended={handleResetToRecommended}
+            isResetDisabled={isReference}
           />
 
           {/* Responsive two-column Desktop/Tablet, single-column Mobile card grid */}
@@ -930,6 +987,7 @@ function TechStackWorkspaceSession({
                   isModified={modifiedCategoryIds.has(category.id)}
                   conflictIssue={conflictMap.get(category.id)}
                   isRetryingCategory={retryingCategoryId === category.id}
+                  disabled={isReference}
                   onChooseTechnology={() => setActiveSelectorCategoryId(category.id)}
                   onRetryCategory={() => {
                     void handleRetryCategory(category.id)
@@ -943,8 +1001,9 @@ function TechStackWorkspaceSession({
           <div>
             <button
               type="button"
+              disabled={isReference}
               onClick={() => setAddCategoryOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:no-underline"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               <span>Add technology</span>
@@ -956,6 +1015,7 @@ function TechStackWorkspaceSession({
           draft.selections.some((sel) => sel.technologyId !== null) ? (
             <CompatibilityPanel
               compatibility={draft.compatibility}
+              disabled={isReference}
               onReviewChoices={() => setResolutionOpen(true)}
             />
           ) : null}
@@ -972,7 +1032,12 @@ function TechStackWorkspaceSession({
 
           {/* Bottom navigation */}
           <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
-            <Button type="button" variant="secondary" onClick={goBackToDiscovery}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isReference}
+              onClick={goBackToDiscovery}
+            >
               <ArrowLeft className="size-3.5" aria-hidden="true" />
               <span>Back</span>
             </Button>
@@ -983,7 +1048,7 @@ function TechStackWorkspaceSession({
               onClick={() => {
                 void handleGenerateFeatures()
               }}
-              disabled={completeTechStackMutation.isPending}
+              disabled={isReference || completeTechStackMutation.isPending}
             >
               <span>Generate features</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -1035,12 +1100,16 @@ export function TechStackPage({
   projectService = mockProjectService,
   techStackService = mockTechStackService,
   planTier = 'free',
+  mode = 'planning',
+  onReferenceBack,
   onExitNavigate,
   onCompletedGeneration,
 }: TechStackPageProps) {
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
+  const referenceNavigation =
+    mode === 'reference' ? { onBack: () => onReferenceBack?.() } : undefined
 
   if (projectQuery.isLoading) {
     return (
@@ -1050,6 +1119,7 @@ export function TechStackPage({
         activeStage="tech-stack"
         completedStages={['idea', 'discovery']}
         mainClassName="justify-center"
+        referenceNavigation={referenceNavigation}
       >
         <div className="flex items-center gap-2 text-[14px] text-foreground-secondary">
           <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
@@ -1144,6 +1214,8 @@ export function TechStackPage({
       projectService={projectService}
       techStackService={techStackService}
       planTier={planTier}
+      mode={mode}
+      onReferenceBack={onReferenceBack}
       onExitNavigate={onExitNavigate}
       onCompletedGeneration={onCompletedGeneration}
     />

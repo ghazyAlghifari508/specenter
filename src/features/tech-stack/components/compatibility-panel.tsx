@@ -5,6 +5,8 @@ import type { CompatibilityResult } from '@/schemas/tech-stack'
 
 export interface CompatibilityPanelProps {
   compatibility: CompatibilityResult
+  /** Reference mode: keep the original panel but block the resolution workflow. */
+  disabled?: boolean
   onReviewChoices: () => void
 }
 
@@ -12,7 +14,11 @@ export interface CompatibilityPanelProps {
  * Automatically evaluated stack compatibility status. Local rules are evaluated
  * on every selection change, so the panel never asks for a manual check.
  */
-export function CompatibilityPanel({ compatibility, onReviewChoices }: CompatibilityPanelProps) {
+export function CompatibilityPanel({
+  compatibility,
+  disabled = false,
+  onReviewChoices,
+}: CompatibilityPanelProps) {
   if (compatibility.status === 'conflict') {
     const primaryIssue = compatibility.issues[0]
     return (
@@ -37,7 +43,13 @@ export function CompatibilityPanel({ compatibility, onReviewChoices }: Compatibi
           </div>
         </div>
 
-        <Button type="button" variant="primary" size="sm" onClick={onReviewChoices}>
+        <Button
+          type="button"
+          variant="primary"
+          size="sm"
+          disabled={disabled}
+          onClick={onReviewChoices}
+        >
           Review choices
         </Button>
       </section>

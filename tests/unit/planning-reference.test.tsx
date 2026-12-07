@@ -73,7 +73,7 @@ function completedProject(): ProjectRecord {
           sectionTitle: 'Project basics',
           prompt: 'What outcome should the app deliver?',
           displayValue: 'Save users time',
-          rawAnswer: { ...createEmptyAnswer('BL03'), freeText: 'Save users time' },
+          rawAnswer: { ...createEmptyAnswer('BL03'), selectedIds: ['save-time'] },
         },
       ],
       resolvedConflictIds: [],
@@ -88,6 +88,21 @@ function completedProject(): ProjectRecord {
       sourceFeatureRevision: 'feat_r1',
       criteria: [],
       generatedAt: now,
+    },
+    discoveryDraft: {
+      ideaText: 'A personal finance app for university students to record expenses.',
+      categoryKey: 'finance-fintrack',
+      inferredName: 'Fintrack',
+      analysisSummary: 'Confirmed student finance scope.',
+      currentQuestionIndex: 0,
+      currentSection: 'details',
+      viewMode: 'review',
+      questions: [],
+      answers: {
+        BL01: { ...answer, questionId: 'BL01' },
+        BL03: { ...createEmptyAnswer('BL03'), selectedIds: ['save-time'], questionId: 'BL03' },
+      },
+      updatedAt: now,
     },
     techStackDraft: {
       projectId: base.id,
@@ -232,15 +247,31 @@ describe('R38.5 planning reference pages', () => {
     expect(parseWorkspaceReturnTarget('https://evil.example')).toBeUndefined()
   })
 
-  it('renders confirmed Discovery answers read-only and returns to the originating artifact', async () => {
+  it('reuses the original Discovery review UI read-only and returns to the originating artifact', async () => {
     const router = await renderReference('discovery', 'prd')
 
-    expect(container.textContent).toContain('Discovery Summary')
-    expect(container.textContent).toContain('Who is the product for?')
+    // Original pre-planning review presentation, not a new reference design.
+    expect(container.textContent).toContain('Review your project details')
     expect(container.textContent).toContain('University students')
     expect(container.textContent).toContain('Save users time')
+    expect(container.querySelectorAll('article').length).toBeGreaterThan(0)
     expect(container.querySelector('textarea')).toBeNull()
-    expect(container.querySelector('[aria-label*="Edit"]')).toBeNull()
+
+    const editButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Edit"]'),
+    )
+    expect(editButtons.length).toBeGreaterThan(0)
+    expect(editButtons.every((button) => button.disabled)).toBe(true)
+
+    const chooseStack = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Choose tech stack'),
+    ) as HTMLButtonElement
+    expect(chooseStack.disabled).toBe(true)
+
+    // Reference navbar replaces the planning header instead of duplicating it.
+    expect(container.textContent).toContain('Back to workspace')
+    expect(container.textContent).not.toContain('Save & exit')
+    expect(container.textContent).not.toContain('Tech stack (upcoming)')
 
     const back = Array.from(container.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Back to workspace'),
@@ -252,16 +283,32 @@ describe('R38.5 planning reference pages', () => {
     expect(container.textContent).toContain('PRD workspace destination')
   })
 
-  it('renders confirmed technologies without selection controls and honours the AC return', async () => {
+  it('reuses the original Tech Stack UI with selections and generation disabled', async () => {
     const router = await renderReference('tech-stack', 'ac')
 
-    expect(container.textContent).toContain('Tech Stack')
+    // Original pre-planning tech stack presentation, not a new reference design.
+    expect(container.textContent).toContain('Choose your tech stack')
     expect(container.textContent).toContain('React')
     expect(container.textContent).toContain('PostgreSQL')
     expect(container.textContent).toContain('Confirmed web client.')
-    expect(container.querySelector('select')).toBeNull()
-    expect(container.querySelector('[role="combobox"]')).toBeNull()
-    expect(container.textContent).not.toContain('Generate Features')
+
+    const chooserButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Change technology"]'),
+    )
+    expect(chooserButtons.length).toBeGreaterThan(0)
+    expect(chooserButtons.every((button) => button.disabled)).toBe(true)
+
+    const addTechnology = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Add technology'),
+    ) as HTMLButtonElement
+    expect(addTechnology.disabled).toBe(true)
+
+    const generate = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Generate features'),
+    ) as HTMLButtonElement
+    expect(generate).toBeDefined()
+    expect(generate.disabled).toBe(true)
+    expect(container.textContent).not.toContain('Save & exit')
 
     const back = Array.from(container.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Back to workspace'),

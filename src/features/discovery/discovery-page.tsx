@@ -56,6 +56,9 @@ export interface DiscoveryPageProps {
   discoveryService?: DiscoveryService
   planTier?: PlanId
   resumedFromLibrary?: boolean
+  /** Planning keeps the editable workflow; reference reuses the same UI read-only. */
+  mode?: 'planning' | 'reference'
+  onReferenceBack?: () => void
   onSaveAndExitNavigate?: () => void
   onCompletedDiscovery?: (project: ProjectRecord) => void
 }
@@ -119,6 +122,27 @@ function initializeDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
   }
 }
 
+/** Reference mode always starts from the persisted confirmed answers used by the PRD. */
+function initializeReferenceDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
+  const base = initializeDiscoveryDraft(project)
+  const confirmed = project.confirmedDiscovery
+  if (!confirmed) {
+    return { ...base, currentSection: 'details', viewMode: 'review' }
+  }
+  const confirmedAnswers = Object.fromEntries(
+    confirmed.items.map((item) => [item.questionId, item.rawAnswer]),
+  )
+  return {
+    ...base,
+    ideaText: confirmed.ideaText || base.ideaText,
+    inferredName: confirmed.projectName || base.inferredName,
+    analysisSummary: confirmed.analysisSummary || base.analysisSummary,
+    answers: { ...base.answers, ...confirmedAnswers },
+    currentSection: 'details',
+    viewMode: 'review',
+  }
+}
+
 interface DiscoverySessionProps {
   project: ProjectRecord
   ownerId: string
@@ -126,6 +150,8 @@ interface DiscoverySessionProps {
   discoveryService: DiscoveryService
   planTier: PlanId
   resumedFromLibrary: boolean
+  mode?: 'planning' | 'reference'
+  onReferenceBack?: () => void
   onSaveAndExitNavigate?: () => void
   onCompletedDiscovery?: (project: ProjectRecord) => void
 }
@@ -137,14 +163,19 @@ function DiscoveryWorkspaceSession({
   discoveryService,
   planTier,
   resumedFromLibrary,
+  mode = 'planning',
+  onReferenceBack,
   onSaveAndExitNavigate,
   onCompletedDiscovery,
 }: DiscoverySessionProps) {
   const navigate = useNavigate()
+  const isReference = mode === 'reference'
   const saveDraftMutation = useSaveDiscoveryDraftMutation(ownerId, projectService)
   const completeDiscoveryMutation = useCompleteDiscoveryMutation(ownerId, projectService)
 
-  const [draft, setDraft] = useState<DiscoveryDraft>(() => initializeDiscoveryDraft(project))
+  const [draft, setDraft] = useState<DiscoveryDraft>(() =>
+    isReference ? initializeReferenceDiscoveryDraft(project) : initializeDiscoveryDraft(project),
+  )
 
   const [projectName, setProjectName] = useState(project.name)
   const [subPhase, setSubPhase] = useState<DiscoverySubPhase>('active')
@@ -235,6 +266,9 @@ function DiscoveryWorkspaceSession({
   const persistenceStatus: PersistenceStatus = isOffline ? 'offline' : saveState
 
   const persistDraft = async (nextDraft: DiscoveryDraft, nextName?: string): Promise<boolean> => {
+    if (isReference) {
+      return true
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsOffline(true)
       setSaveState('error')
@@ -395,6 +429,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleRecommendAnswer = async () => {
+    if (isReference) {
+      return
+    }
     if (isRecommending) {
       return
     }
@@ -500,6 +537,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleNextQuestion = async () => {
+    if (isReference) {
+      return
+    }
     if (questionActionInFlightRef.current || isSavingExit) {
       return
     }
@@ -700,6 +740,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleBackQuestion = () => {
+    if (isReference) {
+      return
+    }
     recommendationRequestRef.current += 1
     setIsRecommending(false)
     setRecommendationError(null)
@@ -739,6 +782,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleSaveReviewAnswer = async (questionId: string, nextAnswer: DiscoveryAnswer) => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     const answersAfterEdit = {
       ...current.answers,
@@ -810,6 +856,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleResolveConflict = async (conflictId: string) => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     const nextDraft: DiscoveryDraft = {
       ...current,
@@ -822,6 +871,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const runIdeaReanalysis = async (newIdeaText: string) => {
+    if (isReference) {
+      return
+    }
     const trimmed = newIdeaText.trim()
     if (trimmed.length === 0) {
       return
@@ -946,6 +998,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const requestIdeaUpdate = (candidateIdea: string) => {
+    if (isReference) {
+      return
+    }
     const trimmed = candidateIdea.trim()
     if (trimmed.length === 0) {
       return
@@ -958,6 +1013,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleSaveAndExit = async () => {
+    if (isReference) {
+      return
+    }
     setIsSavingExit(true)
     await adaptiveFollowUpPromiseRef.current
     const saved = await persistDraft(draftRef.current)
@@ -975,6 +1033,9 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleConfirmDiscovery = async () => {
+    if (isReference) {
+      return
+    }
     const current = draftRef.current
     const confirmedDiscovery = buildConfirmedDiscoveryContext({
       projectId: project.id,
@@ -1019,7 +1080,12 @@ function DiscoveryWorkspaceSession({
   )
   const activeQuestions =
     draft.currentSection === 'basics' ? contextualDefaultQuestions : draft.questions
-  const activeQuestion = activeQuestions[draft.currentQuestionIndex] ?? activeQuestions[0]!
+  const activeQuestion =
+    activeQuestions[draft.currentQuestionIndex] ??
+    activeQuestions[0] ??
+    contextualDefaultQuestions[0]!
+  // Reference mode always presents the confirmed answers through the original review UI.
+  const displayViewMode = isReference ? 'review' : draft.viewMode
 
   useEffect(() => {
     recommendationRequestRef.current += 1
@@ -1031,22 +1097,27 @@ function DiscoveryWorkspaceSession({
       mode="discovery"
       activeStage="discovery"
       completedStages={['idea']}
-      persistenceStatus={persistenceStatus}
-      onSaveAndExit={() => {
-        void handleSaveAndExit()
-      }}
+      persistenceStatus={isReference ? 'idle' : persistenceStatus}
+      referenceNavigation={isReference ? { onBack: () => onReferenceBack?.() } : undefined}
+      onSaveAndExit={
+        isReference
+          ? undefined
+          : () => {
+              void handleSaveAndExit()
+            }
+      }
       isSavingExit={isSavingExit}
       mainClassName={
-        subPhase === 'active' && draft.viewMode === 'review' ? 'justify-start' : 'justify-center'
+        subPhase === 'active' && displayViewMode === 'review' ? 'justify-start' : 'justify-center'
       }
     >
-      {showResumedBanner && subPhase === 'active' ? (
+      {showResumedBanner && subPhase === 'active' && !isReference ? (
         <div className="w-full max-w-[700px]">
           <ResumedDraftBanner onDismiss={() => setShowResumedBanner(false)} />
         </div>
       ) : null}
 
-      {isOffline && subPhase === 'active' ? (
+      {isOffline && subPhase === 'active' && !isReference ? (
         <div className="w-full max-w-[700px]">
           <NetworkInterruptionBanner
             onRetry={() => {
@@ -1059,12 +1130,15 @@ function DiscoveryWorkspaceSession({
         </div>
       ) : null}
 
-      {subPhase === 'followup-loading' ? <GenerationState operation="discovery" /> : null}
+      {subPhase === 'followup-loading' && !isReference ? (
+        <GenerationState operation="discovery" />
+      ) : null}
 
-      {subPhase === 'reanalyzing' ||
-      subPhase === 'reanalyze-failed' ||
-      subPhase === 'reanalyze-network' ||
-      subPhase === 'reanalyze-insufficient-usage' ? (
+      {!isReference &&
+      (subPhase === 'reanalyzing' ||
+        subPhase === 'reanalyze-failed' ||
+        subPhase === 'reanalyze-network' ||
+        subPhase === 'reanalyze-insufficient-usage') ? (
         <AnalysisState
           status={
             subPhase === 'reanalyzing'
@@ -1091,7 +1165,7 @@ function DiscoveryWorkspaceSession({
         />
       ) : null}
 
-      {subPhase === 'edit-idea' ? (
+      {subPhase === 'edit-idea' && !isReference ? (
         <section className="flex w-full max-w-[780px] flex-col items-center">
           <h1 className="text-center text-[24px] font-medium tracking-[-0.025em] text-foreground sm:text-[28px]">
             Refine your project idea
@@ -1124,7 +1198,7 @@ function DiscoveryWorkspaceSession({
         </section>
       ) : null}
 
-      {subPhase === 'active' && draft.viewMode === 'questions' ? (
+      {subPhase === 'active' && displayViewMode === 'questions' ? (
         <QuestionRenderer
           question={activeQuestion}
           sectionLabel={draft.currentSection === 'basics' ? 'Project basics' : 'Project details'}
@@ -1152,11 +1226,12 @@ function DiscoveryWorkspaceSession({
         />
       ) : null}
 
-      {subPhase === 'active' && draft.viewMode === 'review' ? (
+      {subPhase === 'active' && displayViewMode === 'review' ? (
         <ReviewSection
           draft={draft}
           reconciledChangedIds={reconciledChangedIds}
           isCompleting={completeDiscoveryMutation.isPending}
+          readOnly={isReference}
           onSaveAnswer={(questionId, nextAnswer) => {
             void handleSaveReviewAnswer(questionId, nextAnswer)
           }}
@@ -1212,6 +1287,8 @@ export function DiscoveryPage({
   discoveryService = mockDiscoveryService,
   planTier = 'free',
   resumedFromLibrary = false,
+  mode = 'planning',
+  onReferenceBack,
   onSaveAndExitNavigate,
   onCompletedDiscovery,
 }: DiscoveryPageProps) {
@@ -1227,6 +1304,9 @@ export function DiscoveryPage({
         activeStage="discovery"
         completedStages={['idea']}
         mainClassName="justify-center"
+        referenceNavigation={
+          mode === 'reference' ? { onBack: () => onReferenceBack?.() } : undefined
+        }
       >
         <div className="flex items-center gap-2 text-[14px] text-foreground-secondary">
           <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
@@ -1245,6 +1325,9 @@ export function DiscoveryPage({
         completedStages={[]}
         hideStageIndicator
         mainClassName="justify-center"
+        referenceNavigation={
+          mode === 'reference' ? { onBack: () => onReferenceBack?.() } : undefined
+        }
       >
         <MissingDraftRecoveryCard projectId={projectId} />
       </PreWorkspaceLayout>
@@ -1260,6 +1343,8 @@ export function DiscoveryPage({
       discoveryService={discoveryService}
       planTier={planTier}
       resumedFromLibrary={resumedFromLibrary}
+      mode={mode}
+      onReferenceBack={onReferenceBack}
       onSaveAndExitNavigate={onSaveAndExitNavigate}
       onCompletedDiscovery={onCompletedDiscovery}
     />

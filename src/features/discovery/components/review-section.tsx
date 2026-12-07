@@ -21,6 +21,8 @@ export interface ReviewSectionProps {
   draft: DiscoveryDraft
   reconciledChangedIds?: string[]
   isCompleting?: boolean
+  /** Read-only reference mode: keeps the original presentation but blocks every mutation. */
+  readOnly?: boolean
   onSaveAnswer: (questionId: string, nextAnswer: DiscoveryAnswer) => void
   onResolveConflict: (conflictId: string) => void
   onRequestUpdateIdea: (nextIdeaText: string) => void
@@ -78,6 +80,7 @@ export function ReviewSection({
   draft,
   reconciledChangedIds = [],
   isCompleting = false,
+  readOnly = false,
   onSaveAnswer,
   onResolveConflict,
   onRequestUpdateIdea,
@@ -110,6 +113,9 @@ export function ReviewSection({
     )
 
   const handleConfirmClick = () => {
+    if (readOnly) {
+      return
+    }
     if (missingRequiredQuestions.length > 0) {
       setValidationError(
         `Complete ${missingRequiredQuestions[0]!.sectionTitle} before choosing a tech stack.`,
@@ -165,6 +171,7 @@ export function ReviewSection({
               type="button"
               variant="ghost"
               size="sm"
+              disabled={readOnly}
               onClick={() => {
                 setEditingSectionId(conflict.questionId)
                 setValidationError(null)
@@ -176,6 +183,7 @@ export function ReviewSection({
               type="button"
               variant="secondary"
               size="sm"
+              disabled={readOnly}
               onClick={() => {
                 onResolveConflict(conflict.id)
                 setValidationError(null)
@@ -219,6 +227,7 @@ export function ReviewSection({
                 size="sm"
                 className="h-7 shrink-0 gap-1 px-2 text-[12px]"
                 aria-label="Edit Project idea"
+                disabled={readOnly}
                 onClick={() => {
                   setIdeaDraftText(draft.ideaText)
                   setEditingSectionId('idea')
@@ -343,6 +352,7 @@ export function ReviewSection({
                               size="sm"
                               className="h-7 gap-1 px-2 text-[12px]"
                               aria-label={`Edit ${question.prompt}`}
+                              disabled={readOnly}
                               onClick={() => setEditingSectionId(question.id)}
                             >
                               <Pencil className="size-3" aria-hidden="true" />
@@ -374,7 +384,7 @@ export function ReviewSection({
       </div>
 
       <div className="mt-8 flex items-center justify-between gap-3 border-t border-border/70 pt-5">
-        <Button type="button" variant="secondary" onClick={onBackToQuestions}>
+        <Button type="button" variant="secondary" disabled={readOnly} onClick={onBackToQuestions}>
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           <span>Back</span>
         </Button>
@@ -382,7 +392,7 @@ export function ReviewSection({
         <Button
           type="button"
           variant="primary"
-          disabled={isCompleting}
+          disabled={isCompleting || readOnly}
           onClick={handleConfirmClick}
         >
           <span>{isCompleting ? 'Saving...' : 'Choose tech stack'}</span>
