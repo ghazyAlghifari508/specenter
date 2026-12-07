@@ -13,6 +13,10 @@ import {
 } from '@/features/prd/domain/document-identity'
 import { buildFintrackSourcePrdContent } from '@/features/prd/domain/document-seed'
 import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
+import {
+  hasCommittedPrd,
+  PlanningWorkflowLockedError,
+} from '@/features/projects/domain/project-lifecycle'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type {
   CompleteDiscoveryRequest,
@@ -621,6 +625,9 @@ export function createMockProjectService(): ProjectService {
       }
 
       const existing = library.projects[targetIndex]!
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
+      }
       const nowIso = new Date().toISOString()
       const total = request.discoveryDraft.questions.length
       const questionPos = Math.min(request.discoveryDraft.currentQuestionIndex + 1, total)
@@ -667,6 +674,9 @@ export function createMockProjectService(): ProjectService {
       }
 
       const existing = library.projects[targetIndex]!
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
+      }
       const nowIso = new Date().toISOString()
       const updated: ProjectRecord = {
         ...existing,
@@ -708,6 +718,9 @@ export function createMockProjectService(): ProjectService {
       const existing = library.projects[targetIndex]!
       if (existing.lifecycle === 'archived') {
         throw new Error('Archived projects cannot be modified directly.')
+      }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
       }
 
       const nowIso = new Date().toISOString()
@@ -757,6 +770,9 @@ export function createMockProjectService(): ProjectService {
       if (existing.lifecycle === 'archived') {
         throw new Error('Archived projects cannot advance to feature generation.')
       }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
+      }
 
       const nowIso = new Date().toISOString()
       const moduleTitles = request.featureGenerationHandoff.seedNodes
@@ -804,6 +820,9 @@ export function createMockProjectService(): ProjectService {
       const existing = library.projects[targetIndex]!
       if (existing.lifecycle === 'archived') {
         throw new Error('Archived projects cannot be edited.')
+      }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
       }
 
       const nowIso = new Date().toISOString()
@@ -856,6 +875,9 @@ export function createMockProjectService(): ProjectService {
       const existing = library.projects[targetIndex]!
       if (existing.lifecycle === 'archived') {
         throw new Error('Archived projects cannot advance to PRD generation.')
+      }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
       }
 
       const nowIso = new Date().toISOString()
