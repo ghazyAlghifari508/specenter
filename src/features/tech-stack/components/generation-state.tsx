@@ -1,4 +1,5 @@
 import { AlertCircle, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
+import { GenerationErrorView } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { PlanId } from '@/features/pricing/pricing-content'
@@ -14,33 +15,18 @@ export function RecommendationFailureCard({
   onTryAgain: () => void
 }) {
   return (
-    <section
-      role="alert"
-      className="flex w-full max-w-[500px] flex-col items-center rounded-[12px] border border-border bg-surface px-6 py-8 text-center dark:bg-[#1C1C1C]"
-    >
-      <span className="flex size-10 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
-        <AlertCircle className="size-5" aria-hidden="true" />
-      </span>
-
-      <h1 className="mt-4 text-[20px] font-medium tracking-[-0.02em] text-foreground">
-        Couldn&apos;t recommend a tech stack
-      </h1>
-      <p className="mt-1.5 text-[14px] text-foreground-secondary">
-        Try again or choose your technologies manually.
-      </p>
-
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-        <Button type="button" variant="secondary" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="button" variant="secondary" onClick={onChooseManually}>
+    <GenerationErrorView
+      title="Couldn't generate a tech stack"
+      description="You can return to Discovery or try again."
+      backLabel="Back to Discovery"
+      onBack={onBack}
+      onRetry={onTryAgain}
+      secondaryAction={
+        <Button type="button" variant="ghost" onClick={onChooseManually}>
           Choose manually
         </Button>
-        <Button type="button" variant="primary" onClick={onTryAgain}>
-          Try again
-        </Button>
-      </div>
-    </section>
+      }
+    />
   )
 }
 
@@ -52,30 +38,13 @@ export function FeatureGenerationFailureCard({
   onTryAgain: () => void
 }) {
   return (
-    <section
-      role="alert"
-      className="flex w-full max-w-[500px] flex-col items-center rounded-[12px] border border-border bg-surface px-6 py-8 text-center dark:bg-[#1C1C1C]"
-    >
-      <span className="flex size-10 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
-        <AlertCircle className="size-5" aria-hidden="true" />
-      </span>
-
-      <h1 className="mt-4 text-[20px] font-medium tracking-[-0.02em] text-foreground">
-        Couldn&apos;t generate your features
-      </h1>
-      <p className="mt-1.5 text-[14px] text-foreground-secondary">
-        Your selected technologies and discovery answers are preserved.
-      </p>
-
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-        <Button type="button" variant="secondary" onClick={onBackToTechStack}>
-          Back to tech stack
-        </Button>
-        <Button type="button" variant="primary" onClick={onTryAgain}>
-          Try again
-        </Button>
-      </div>
-    </section>
+    <GenerationErrorView
+      title="Couldn't generate features"
+      description="You can return to your tech stack or try again."
+      backLabel="Back to tech stack"
+      onBack={onBackToTechStack}
+      onRetry={onTryAgain}
+    />
   )
 }
 

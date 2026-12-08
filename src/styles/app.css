@@ -840,3 +840,32 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --history-symbol-surface: #1c1c1c;
   --history-symbol: #77bccc;
 }
+
+/*
+ * Full-page generation error artwork ("Unfinished Document", R38.12): a source
+ * document interrupted before completion. Scoped tokens only; the Specenter cyan
+ * accent in the markup keeps the brand accent.
+ */
+.generation-error-art {
+  --error-art-paper-top: #ffffff;
+  --error-art-paper-bottom: #e9eef1;
+  --error-art-ground: #e5e8eb;
+  --error-art-outline: #b9c3cb;
+  --error-art-fold: #dbe3e9;
+  --error-art-heading: #647582;
+  --error-art-line: #b6c1c9;
+  --error-art-dashed: #c1cbd1;
+  --error-art-fragment: #e0e7ec;
+}
+
+.dark .generation-error-art {
+  --error-art-paper-top: #40454a;
+  --error-art-paper-bottom: #2b2f33;
+  --error-art-ground: #111111;
+  --error-art-outline: #67717a;
+  --error-art-fold: #252b30;
+  --error-art-heading: #afb8c0;
+  --error-art-line: #6b757d;
+  --error-art-dashed: #596168;
+  --error-art-fragment: #363e44;
+}

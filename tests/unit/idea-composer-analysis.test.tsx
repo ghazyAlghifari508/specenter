@@ -422,8 +422,8 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     await clickSubmitButton(app.container)
     await flushUi()
 
-    expect(app.container.textContent).toContain("Couldn't analyze your idea")
-    expect(app.container.textContent).toContain('Please try again or edit your description.')
+    expect(app.container.textContent).toContain("Couldn't generate discovery questions")
+    expect(app.container.textContent).toContain('Try again or return to your project idea.')
     expect(await projectService.listProjects({ ownerId: TEST_USER.id })).toHaveLength(0)
 
     shouldFail = false

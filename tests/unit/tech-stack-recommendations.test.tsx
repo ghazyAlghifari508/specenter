@@ -571,7 +571,7 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
       projectService,
       techStackService: failingService,
     })
-    expect(failedMount.container.textContent).toContain("Couldn't recommend a tech stack")
+    expect(failedMount.container.textContent).toContain("Couldn't generate a tech stack")
     await clickButton(failedMount.container, 'Choose manually')
     await flushUi()
 

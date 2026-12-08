@@ -456,7 +456,7 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
 
     await clickButton(genMount.container, 'Generate features')
     await flushUi()
-    expect(genMount.container.textContent).toContain("Couldn't generate your features")
+    expect(genMount.container.textContent).toContain("Couldn't generate features")
 
     failGen = false
     await clickButton(genMount.container, 'Try again')

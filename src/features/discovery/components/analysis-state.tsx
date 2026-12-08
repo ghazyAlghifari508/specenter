@@ -1,5 +1,5 @@
-import { AlertCircle, WifiOff } from 'lucide-react'
-import { GenerationState } from '@/components/brand'
+import { AlertCircle } from 'lucide-react'
+import { GenerationErrorView, GenerationState } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import type { PlanId } from '@/features/pricing/pricing-content'
@@ -66,38 +66,17 @@ export function AnalysisState({
   const isNetwork = status === 'network-interrupted'
 
   return (
-    <section
-      role="alert"
-      className={cn(
-        'flex w-full max-w-[480px] flex-col items-center rounded-[12px] border border-border bg-surface px-6 py-8 text-center dark:bg-[#1C1C1C]',
-        className,
-      )}
-    >
-      <span className="flex size-10 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400">
-        {isNetwork ? (
-          <WifiOff className="size-5" aria-hidden="true" />
-        ) : (
-          <AlertCircle className="size-5" aria-hidden="true" />
-        )}
-      </span>
-
-      <h1 className="mt-4 text-[20px] font-medium tracking-[-0.02em] text-foreground">
-        {isNetwork ? 'Connection interrupted' : "Couldn't analyze your idea"}
-      </h1>
-      <p className="mt-2 text-[14px] leading-[1.55] text-foreground-secondary">
-        {isNetwork
-          ? 'Connection lost. Your unsaved changes are still here.'
-          : 'Please try again or edit your description.'}
-      </p>
-
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-        <Button type="button" variant="secondary" onClick={onEditIdea}>
-          Edit idea
-        </Button>
-        <Button type="button" variant="primary" onClick={onRetry}>
-          {isNetwork ? 'Retry' : 'Try again'}
-        </Button>
-      </div>
-    </section>
+    <GenerationErrorView
+      className={className}
+      title={isNetwork ? 'Connection interrupted' : "Couldn't generate discovery questions"}
+      description={
+        isNetwork
+          ? 'Check your connection and try again.'
+          : 'Try again or return to your project idea.'
+      }
+      backLabel="Back"
+      onBack={onEditIdea}
+      onRetry={onRetry}
+    />
   )
 }

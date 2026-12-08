@@ -18,8 +18,11 @@ import {
 import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import { useToast } from '@/components/ui/toast'
-import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
-import { Button } from '@/components/ui/button'
+import {
+  GENERATION_STATE_VISIBILITY_DELAY_MS,
+  GenerationErrorView,
+  GenerationState,
+} from '@/components/brand'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { ProjectContextPanel } from '@/features/prd/context/project-context-panel'
 import {
@@ -116,6 +119,11 @@ interface TaskGenerationState {
   phase: 'generating' | 'error'
   operationId: string
   message?: string
+  /**
+   * Distinguishes a precondition guard or a persistence failure from a real
+   * generation failure so the error view never claims unsaved state is saved.
+   */
+  failureKind?: 'generation' | 'save-failed' | 'precondition'
 }
 
 interface AcGenerationState {
@@ -912,6 +920,7 @@ function AcWorkspaceSession({
       setTaskGeneration({
         phase: 'error',
         operationId: '',
+        failureKind: 'precondition',
         message: `Add acceptance criteria linked to these confirmed features before generating tasks: ${coverage.uncovered.map((feature) => feature.title).join(', ')}.`,
       })
       return
@@ -921,6 +930,7 @@ function AcWorkspaceSession({
       setTaskGeneration({
         phase: 'error',
         operationId: '',
+        failureKind: 'precondition',
         message: `Acceptance criteria need repair before task generation: ${blockingIssues.map((issue) => issue.message).join(' ')}`,
       })
       return
@@ -929,6 +939,7 @@ function AcWorkspaceSession({
       setTaskGeneration({
         phase: 'error',
         operationId: '',
+        failureKind: 'precondition',
         message: 'A confirmed PRD is required before generating tasks.',
       })
       return
@@ -987,6 +998,7 @@ function AcWorkspaceSession({
         setTaskGeneration({
           phase: 'error',
           operationId,
+          failureKind: 'save-failed',
           message:
             'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
         })
@@ -1012,6 +1024,7 @@ function AcWorkspaceSession({
           setTaskGeneration({
             phase: 'error',
             operationId,
+            failureKind: 'precondition',
             message:
               'The PRD or acceptance criteria changed during generation. The existing task artifact, if any, was preserved.',
           })
@@ -1209,26 +1222,16 @@ function AcWorkspaceSession({
         <GenerationState operation="acceptance-criteria" />
       ) : undefined
     ) : acGeneration ? (
-      <div className="w-full max-w-[480px] py-8 text-center">
-        <h1 className="text-[20px] font-medium text-foreground">
-          Could not generate acceptance criteria
-        </h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary" role="alert">
-          {acGeneration.message ?? 'The current workspace was preserved.'}
-        </p>
-        <div className="mt-5 flex justify-center gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setIsAcGenerationVisible(false)
-              setAcGeneration(null)
-            }}
-          >
-            Back to criteria
-          </Button>
-          <Button onClick={() => void handleGenerateFromPrd()}>Try again</Button>
-        </div>
-      </div>
+      <GenerationErrorView
+        title="Couldn't generate acceptance criteria"
+        description="Your PRD is saved. Try again or return to your document."
+        backLabel="Back to criteria"
+        onBack={() => {
+          setIsAcGenerationVisible(false)
+          setAcGeneration(null)
+        }}
+        onRetry={() => void handleGenerateFromPrd()}
+      />
     ) : undefined
   const taskGenerationContent =
     taskGeneration?.phase === 'generating' ? (
@@ -1236,20 +1239,20 @@ function AcWorkspaceSession({
         <GenerationState operation="tasks" />
       ) : undefined
     ) : taskGeneration ? (
-      <div className="w-full max-w-[480px] py-8 text-center">
-        <h1 className="text-[20px] font-medium text-foreground">
-          Could not generate implementation tasks
-        </h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-          {taskGeneration.message ?? 'The existing planning artifacts were preserved.'}
-        </p>
-        <div className="mt-5 flex justify-center gap-2">
-          <Button variant="secondary" onClick={resetTaskGeneration}>
-            Back to criteria
-          </Button>
-          <Button onClick={() => void startTaskGeneration()}>Try again</Button>
-        </div>
-      </div>
+      <GenerationErrorView
+        title="Couldn't generate tasks"
+        description={
+          taskGeneration.failureKind === 'save-failed'
+            ? 'Your acceptance criteria could not be saved. Retry the save, then try again.'
+            : taskGeneration.failureKind === 'precondition'
+              ? (taskGeneration.message ??
+                'Review your acceptance criteria before generating tasks.')
+              : 'Your acceptance criteria are saved. You can try again.'
+        }
+        backLabel="Back to AC"
+        onBack={resetTaskGeneration}
+        onRetry={() => void startTaskGeneration()}
+      />
     ) : undefined
   const artifactGenerationContent = acGenerationContent ?? taskGenerationContent
   const artifactGenerationActive = artifactGenerationContent !== undefined
