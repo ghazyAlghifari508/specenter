@@ -52,6 +52,12 @@ export interface FeatureCanvasPageProps {
   /** Read-only reference mode: view interactions only, no planning mutations or persistence. */
   referenceMode?: boolean
   onReferenceBack?: () => void
+  /**
+   * Supplied by the planning boundary that wraps this editable canvas: it owns the
+   * destination of a successful initial PRD commit, so the completion transition
+   * produces one navigation outcome instead of competing redirects.
+   */
+  onInitialPrdCommitted?: () => void
   projectService?: ProjectService
   techStackService?: TechStackService
   prdGenerationService?: PrdGenerationService
@@ -144,6 +150,7 @@ export function FeatureCanvasPage({
   returnTaskView,
   referenceMode = false,
   onReferenceBack,
+  onInitialPrdCommitted,
   projectService = mockProjectService,
   techStackService = mockTechStackService,
   prdGenerationService = mockPrdGenerationService,
@@ -612,6 +619,10 @@ export function FeatureCanvasPage({
         return
       }
 
+      // This commit completes initial planning. Report the transition before it
+      // lands, so the planning boundary navigates to the PRD workspace instead of
+      // its completed-planning reference redirect.
+      onInitialPrdCommitted?.()
       const savedProject = await completePrdMutation.mutateAsync({
         projectId: project.id,
         featureCanvasState: canvasState,
@@ -619,10 +630,13 @@ export function FeatureCanvasPage({
       })
       if (controller.signal.aborted) return
       markSaved(savedProject.updatedAt)
-      await navigate({
-        to: '/projects/$projectId/prd',
-        params: { projectId: project.id },
-      })
+      if (!onInitialPrdCommitted) {
+        // Without a planning boundary (isolated mounts) the canvas owns the transition.
+        await navigate({
+          to: '/projects/$projectId/prd',
+          params: { projectId: project.id },
+        })
+      }
       if (!controller.signal.aborted) setPrdPhase(null)
     } catch (err) {
       if (err instanceof PrdGenerationError) {
@@ -666,6 +680,7 @@ export function FeatureCanvasPage({
     effectivePlanTier,
     markSaved,
     navigate,
+    onInitialPrdCommitted,
     persistCanvasNow,
     prdDelayMs,
     prdGenerationService,

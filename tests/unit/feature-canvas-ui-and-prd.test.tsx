@@ -17,6 +17,8 @@ import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-c
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
 import type { ProjectRecord } from '@/schemas/project'
+import { PlanningStageGuard } from '@/features/planning-reference/planning-reference-page'
+import { ToastProvider } from '@/components/ui/toast'
 import { createMockPrdGenerationService } from '@/services/mock/prd-generation'
 import {
   clearMockProjectLibrary,
@@ -183,17 +185,34 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     prdDelayMs?: number
     simulatePrdOutcome?: PrdGenerationOutcome
     planTier?: 'free' | 'pro' | 'max'
+    /** Wraps the editable canvas in the completed-planning guard, like the app route does. */
+    withPlanningBoundary?: boolean
   }) {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
 
-    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const rootRoute = createRootRoute({
+      component: () => (
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      ),
+    })
     const featuresRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: '/projects/$projectId/features',
       component: () => {
         const { projectId } = featuresRoute.useParams()
+        if (options.withPlanningBoundary) {
+          return (
+            <PlanningStageGuard
+              projectId={projectId}
+              stage="features"
+              projectService={options.projectService}
+            />
+          )
+        }
         return (
           <FeatureCanvasPage
             projectId={projectId}
@@ -206,6 +225,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
           />
         )
       },
+    })
+    const referenceCanvasRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId/workspace/features',
+      component: () => <div data-testid="reference-canvas">Read-only canvas</div>,
     })
     const prdRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -222,7 +246,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
 
     const router = createRouter({
-      routeTree: rootRoute.addChildren([featuresRoute, prdRoute, appRoute]),
+      routeTree: rootRoute.addChildren([featuresRoute, referenceCanvasRoute, prdRoute, appRoute]),
       history: createMemoryHistory({ initialEntries: ['/projects/proj_f13_demo/features'] }),
     })
 
@@ -432,6 +456,61 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
     await flushUi(4)
     expect(container.textContent).toContain('Generate PRD')
+  })
+
+  it('opens the PRD workspace directly after the initial PRD commit instead of the read-only canvas', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
+    const projectService = createMockProjectService()
+    const prdService = createMockPrdGenerationService()
+
+    const { router } = await renderFeatureCanvasRoute({
+      projectService,
+      prdService,
+      withPlanningBoundary: true,
+    })
+
+    await clickElement(findButtonByText(container, 'Generate PRD'))
+    // The planning boundary renders the canvas with the default PRD service, whose
+    // generation delay applies; wait for the commit and the transition it owns.
+    const deadline = Date.now() + 6000
+    while (
+      router.state.location.pathname !== '/projects/proj_f13_demo/prd' &&
+      Date.now() < deadline
+    ) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 40))
+      })
+    }
+
+    // The completed-planning guard and the generation handler must produce one outcome:
+    // the PRD workspace, never the read-only Feature Canvas.
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
+    expect(container.querySelector('[data-testid="reference-canvas"]')).toBeNull()
+    expect(container.textContent).not.toContain(
+      'Generate acceptance criteria before opening this workspace.',
+    )
+
+    // Only the PRD artifact is committed, so the other workspace tabs stay locked.
+    const tabs = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('nav[aria-label="Workspace artifacts"] button'),
+    )
+    const isPrdTab = (tab: HTMLButtonElement) => (tab.textContent ?? '').startsWith('PRD')
+    const lockedTabs = tabs.filter((tab) => !isPrdTab(tab))
+    const prdTabs = tabs.filter(isPrdTab)
+    expect(prdTabs.length).toBeGreaterThan(0)
+    expect(prdTabs.every((tab) => !tab.disabled)).toBe(true)
+    expect(lockedTabs.length).toBeGreaterThan(0)
+    expect(lockedTabs.every((tab) => tab.disabled)).toBe(true)
+    // Locked tabs keep their artifact icon and add one small lock indicator.
+    expect(lockedTabs.every((tab) => tab.querySelectorAll('svg').length === 2)).toBe(true)
+    expect(prdTabs.every((tab) => tab.querySelectorAll('svg').length === 1)).toBe(true)
+
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    expect(saved?.planningStage).toBe('workspace')
+    expect(saved?.initialPrdHandoff ?? null).not.toBeNull()
   })
 
   it('aborts PRD generation cleanly when leaving the route without advancing planningStage', async () => {
