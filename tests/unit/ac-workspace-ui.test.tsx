@@ -243,7 +243,9 @@ describe('F15 AC workspace UI', () => {
   it('renders seeded Given/When/Then criteria and traceability reference', async () => {
     await renderWorkspace()
 
-    expect(container.textContent).toContain('Acceptance Criteria — Fintrack')
+    const banner = container.querySelector('[data-testid="ac-header-banner"]')
+    expect(banner?.textContent).toContain('Fintrack')
+    expect(banner?.textContent).toContain('Acceptance Criteria')
     expect(container.textContent).toContain('AC-1.1')
     expect(container.textContent).toContain('Record a valid expense')
     expect(container.textContent).toContain('The user is signed in.')
@@ -252,6 +254,31 @@ describe('F15 AC workspace UI', () => {
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
       'max-w-[800px]',
     )
+  })
+
+  it('reuses the shared document banner, typography frame and scroll-owned outline', async () => {
+    await renderWorkspace()
+
+    const banner = container.querySelector('[data-testid="ac-header-banner"]')
+    expect(banner).not.toBeNull()
+    // Banner holds only the project name, artifact subtitle and artwork.
+    expect(banner?.querySelector('h1')?.textContent).toBe('Fintrack')
+    expect(banner?.querySelectorAll('p')).toHaveLength(1)
+    expect(banner?.querySelector('p')?.textContent).toBe('Acceptance Criteria')
+    expect(banner?.querySelector('svg.ac-banner-art')).not.toBeNull()
+
+    const scrollRegion = container.querySelector('[data-testid="ac-editor-scroll-region"]')
+    expect(scrollRegion).not.toBeNull()
+    // The sticky outline shares the document scroll owner, so wheel input over it
+    // reaches the document instead of a separate outline scroll container.
+    const outline = scrollRegion?.querySelector('nav[aria-label="On this page"]')
+    expect(outline).not.toBeNull()
+    expect(outline?.textContent).toContain('Scope')
+    // Outline entries resolve to the document's own stable section anchors.
+    expect(outline?.querySelector('button')?.textContent).toBe('Scope')
+    expect(container.querySelector('#ac-scope')).not.toBeNull()
+    expect(scrollRegion?.querySelector('[data-testid="prd-document-frame"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="workspace-inline-outline"]')).toBeNull()
   })
 
   it('keeps the Tasks assistant mark free of the unrequested blue tile', async () => {

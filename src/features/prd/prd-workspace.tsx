@@ -880,7 +880,6 @@ function PrdWorkspaceSession({
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
-        tocOpen={false}
         generationContent={acGenerationContent}
         primaryActionLabel={artifactAvailability.ac ? 'Open AC' : 'Generate AC'}
         primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}

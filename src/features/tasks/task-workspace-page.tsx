@@ -492,7 +492,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}
       activePanel={visiblePanel}
-      tocOpen={false}
       implementationAvailable={readiness.available}
       implementationEntitled={implementationEntitled}
       implementationAccessLoading={billingQuery.isLoading}

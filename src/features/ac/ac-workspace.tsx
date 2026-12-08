@@ -87,6 +87,9 @@ import {
 import { ProposalDiffReview } from './components/proposal-diff-review'
 import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
+import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
+import { DocumentViewport } from '@/features/prd/components/document-viewport'
+import { AcBannerIllustration } from './components/ac-banner-illustration'
 import { useMockSessionStore } from '@/stores/mock-session'
 
 export interface AcWorkspacePageProps {
@@ -480,7 +483,7 @@ function AcWorkspaceSession({
   const [reviewNoticeOpen, setReviewNoticeOpen] = useState(false)
   const [reviewedCriterionIds, setReviewedCriterionIds] = useState<ReadonlySet<string>>(new Set())
   const [activeSectionId, setActiveSectionId] = useState<string | null>('ac-scope')
-  const documentScrollRef = useRef<HTMLElement | null>(null)
+  const documentScrollRef = useRef<HTMLDivElement | null>(null)
   const [historyVersionId, setHistoryVersionId] = useState<string | null>(null)
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
   const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null)
@@ -660,9 +663,11 @@ function AcWorkspaceSession({
 
   function selectDocumentSection(sectionId: string) {
     setActiveSectionId(sectionId)
-    globalThis.document
-      .getElementById(sectionId)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const target = globalThis.document.getElementById(sectionId)
+    if (!target) return
+    const reduceMotion =
+      globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   }
 
   function updateActiveDocumentSection() {
@@ -673,7 +678,7 @@ function AcWorkspaceSession({
       .filter((target): target is HTMLElement => target instanceof HTMLElement)
     if (targets.length === 0) return
 
-    const threshold = container.getBoundingClientRect().top + 56
+    const threshold = container.getBoundingClientRect().top + 48
     let activeId = targets[0]?.id ?? null
     for (const target of targets) {
       if (target.getBoundingClientRect().top <= threshold) activeId = target.id
@@ -1208,7 +1213,6 @@ function AcWorkspaceSession({
       />
     ) : null
 
-  const shownCriteria = historicalVersion?.criteria ?? workspaceState.criteria
   const shownGroups = historicalVersion
     ? groupHistoricalCriteria(historicalVersion.criteria)
     : allGroups
@@ -1267,13 +1271,6 @@ function AcWorkspaceSession({
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
-      tocOpen={
-        !artifactGenerationActive &&
-        shownCriteria.length > 0 &&
-        !reviewProposal &&
-        !compareVersion &&
-        !historicalVersion
-      }
       generationContent={artifactGenerationContent}
       primaryActionDisabled={
         Boolean(historicalVersion || compareVersion) ||
@@ -1281,22 +1278,6 @@ function AcWorkspaceSession({
       }
       primaryActionLabel={artifactAvailability.tasks ? 'Open tasks' : 'Generate tasks'}
       secondaryPanelContent={secondaryPanelContent}
-      tocContent={
-        <>
-          <PrdOutlinePicker
-            className="xl:hidden"
-            headings={tocHeadings}
-            activeSectionId={activeSectionId}
-            onSelectSection={selectDocumentSection}
-          />
-          <PrdTableOfContents
-            className="hidden xl:block"
-            headings={tocHeadings}
-            activeSectionId={activeSectionId}
-            onSelectSection={selectDocumentSection}
-          />
-        </>
-      }
       onTogglePanel={(panel) => {
         if (panel === 'ai') {
           setActivePanel(null)
@@ -1465,48 +1446,58 @@ function AcWorkspaceSession({
                 />
               ) : null}
 
-              <main
-                ref={documentScrollRef}
-                onScroll={updateActiveDocumentSection}
-                className="document-scroll-region min-h-0 flex-1 overflow-y-auto px-5 pb-12"
-              >
-                {reviewProposal ? (
+              {reviewProposal ? (
+                <main
+                  ref={documentScrollRef}
+                  className="document-scroll-region min-h-0 flex-1 overflow-y-auto px-5 pb-12"
+                >
                   <ProposalDiffReview
                     proposal={reviewProposal}
                     onApply={() => handleApplyProposal(reviewProposal.id)}
                     onDiscard={handleDiscardProposal}
                     onClose={() => setReviewProposalId(null)}
                   />
-                ) : workspaceState.criteria.length === 0 && !historicalVersion ? (
+                </main>
+              ) : workspaceState.criteria.length === 0 && !historicalVersion ? (
+                <main className="document-scroll-region min-h-0 flex-1 overflow-y-auto px-5 pb-12">
                   <AcEmptyArtifactState onGenerate={() => void handleGenerateFromPrd()} />
-                ) : (
-                  <PrdDocumentFrame className="text-[15px] leading-[1.68]">
-                    <article className="text-foreground">
-                      <header className="border-b border-border pb-5 pt-8">
-                        <h1 className="text-[30px] font-medium tracking-tight">
-                          Acceptance Criteria — {project.name}
-                        </h1>
-                        {!historicalVersion ? (
-                          <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                            {getPrdSectionText(
-                              document,
-                              requirementOptions.find((item) =>
-                                /^(scope|overview)$/i.test(item.label),
-                              )?.id,
-                            ) ||
-                              project.description ||
-                              'Criteria are mapped to confirmed project features and PRD requirements.'}
-                          </p>
-                        ) : null}
-                      </header>
+                </main>
+              ) : (
+                <DocumentViewport
+                  scrollRef={documentScrollRef}
+                  onScroll={updateActiveDocumentSection}
+                  scrollTestId="ac-editor-scroll-region"
+                  banner={
+                    <DocumentHeaderBanner
+                      testId="ac-header-banner"
+                      projectName={project.name}
+                      subtitle="Acceptance Criteria"
+                      artwork={<AcBannerIllustration className="h-full w-full" />}
+                      className="mb-10"
+                    />
+                  }
+                  outlinePicker={
+                    <PrdOutlinePicker
+                      headings={tocHeadings}
+                      activeSectionId={activeSectionId}
+                      onSelectSection={selectDocumentSection}
+                    />
+                  }
+                  tocContent={
+                    <PrdTableOfContents
+                      headings={tocHeadings}
+                      activeSectionId={activeSectionId}
+                      onSelectSection={selectDocumentSection}
+                    />
+                  }
+                >
+                  <PrdDocumentFrame>
+                    <article className="prd-document-body">
                       {!historicalVersion ? (
                         <>
-                          <section
-                            id="ac-scope"
-                            className="scroll-mt-5 border-b border-border py-5"
-                          >
-                            <h2 className="text-[18px] font-medium">Scope</h2>
-                            <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                          <section id="ac-scope" className="scroll-mt-5">
+                            <h2>Scope</h2>
+                            <p>
                               {getPrdSectionText(
                                 document,
                                 requirementOptions.find((item) =>
@@ -1517,12 +1508,9 @@ function AcWorkspaceSession({
                                 'This document projects requirements linked to confirmed product features.'}
                             </p>
                           </section>
-                          <section
-                            id="ac-glossary"
-                            className="scroll-mt-5 border-b border-border py-5"
-                          >
-                            <h2 className="text-[18px] font-medium">Glossary</h2>
-                            <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
+                          <section id="ac-glossary" className="scroll-mt-5">
+                            <h2>Glossary</h2>
+                            <p>
                               {getPrdSectionText(
                                 document,
                                 requirementOptions.find((item) => /^glossary$/i.test(item.label))
@@ -1542,24 +1530,20 @@ function AcWorkspaceSession({
                           <section
                             key={group.id}
                             id={getAcGroupAnchor(group.id)}
-                            className="scroll-mt-5 border-b border-border py-6"
+                            className="scroll-mt-5"
                           >
-                            <h2 className="text-[20px] font-medium">
+                            <h2>
                               {groupIndex + 1}. {group.title}
                             </h2>
                             {group.moduleTitle ? (
-                              <p className="mt-1 text-[11px] text-foreground-muted">
+                              <p className="text-[14px] leading-[22px] text-foreground-muted">
                                 {group.moduleTitle}
                               </p>
                             ) : null}
-                            {group.description ? (
-                              <p className="mt-2 text-[13px] leading-relaxed text-foreground-secondary">
-                                {group.description}
-                              </p>
-                            ) : null}
+                            {group.description ? <p>{group.description}</p> : null}
                             {historicalVersion ? (
                               sourceIds.length > 0 ? (
-                                <p className="mt-2 text-[12px] leading-relaxed text-foreground-secondary">
+                                <p className="text-[14px] leading-[22px] text-foreground-secondary">
                                   Linked requirements:{' '}
                                   {sourceIds
                                     .map(
@@ -1576,7 +1560,7 @@ function AcWorkspaceSession({
                                 return (
                                   <p
                                     key={sourceId}
-                                    className="mt-2 text-[12px] leading-relaxed text-foreground-secondary"
+                                    className="text-[14px] leading-[22px] text-foreground-secondary"
                                   >
                                     <span className="font-medium text-foreground">
                                       {preview.heading}:
@@ -1593,7 +1577,7 @@ function AcWorkspaceSession({
                                 )
                               })
                             )}
-                            <div className="mt-4 divide-y divide-border-subtle">
+                            <div>
                               {group.criteria.map((criterion, criterionIndex) => {
                                 const displayId = historicalVersion
                                   ? criterion.displayId ||
@@ -1605,10 +1589,10 @@ function AcWorkspaceSession({
                                     key={criterion.id}
                                     id={getAcCriterionAnchor(criterion.id)}
                                     data-criterion-id={criterion.id}
-                                    className="scroll-mt-5 py-4"
+                                    className="scroll-mt-5"
                                   >
-                                    <h3 className="flex items-baseline gap-2 text-[15px] font-medium">
-                                      <span className="font-mono text-[12px] text-foreground-muted">
+                                    <h3 className="flex items-baseline gap-2">
+                                      <span className="font-mono text-[13px] text-foreground-muted">
                                         {displayId}
                                       </span>
                                       <button
@@ -1623,13 +1607,13 @@ function AcWorkspaceSession({
                                     </h3>
                                     {!historicalVersion &&
                                     (sourceState === 'missing' || sourceState === 'changed') ? (
-                                      <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
+                                      <p className="text-[13px] leading-[21px] text-amber-700 dark:text-amber-200">
                                         {sourceState === 'missing'
                                           ? 'PRD source needs review.'
                                           : 'Source requirement changed.'}
                                       </p>
                                     ) : null}
-                                    <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
+                                    <div className="mt-2">
                                       <p>
                                         <strong className="font-medium text-foreground">
                                           Given
@@ -1666,16 +1650,16 @@ function AcWorkspaceSession({
                       })}
                       {!historicalVersion ? (
                         <>
-                          <section id="ac-nfr" className="scroll-mt-5 border-b border-border py-6">
-                            <h2 className="text-[20px] font-medium">Non-Functional Requirements</h2>
-                            <p className="mt-2 whitespace-pre-line text-[13px] leading-relaxed text-foreground-secondary">
+                          <section id="ac-nfr" className="scroll-mt-5">
+                            <h2>Non-Functional Requirements</h2>
+                            <p className="whitespace-pre-line">
                               {nonFunctionalText ||
                                 'No non-functional requirements are specified in the confirmed PRD.'}
                             </p>
                           </section>
-                          <section id="ac-definition-of-done" className="scroll-mt-5 py-6">
-                            <h2 className="text-[20px] font-medium">Definition of Done</h2>
-                            <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-foreground-secondary">
+                          <section id="ac-definition-of-done" className="scroll-mt-5">
+                            <h2>Definition of Done</h2>
+                            <ul>
                               <li>
                                 Each in-scope criterion in this document passes its stated
                                 verification.
@@ -1694,8 +1678,8 @@ function AcWorkspaceSession({
                       ) : null}
                     </article>
                   </PrdDocumentFrame>
-                )}
-              </main>
+                </DocumentViewport>
+              )}
             </div>
 
             {notice ? (

@@ -869,3 +869,44 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --error-art-dashed: #596168;
   --error-art-fragment: #363e44;
 }
+
+/*
+ * Acceptance Criteria banner artwork (R38.14): one rear document with simple
+ * lines and one front document with checklist items. Scoped tokens only.
+ */
+.ac-banner-art {
+  --ac-art-back-paper: #e1e8ed;
+  --ac-art-back-outline: #bdc9d0;
+  --ac-art-back-line: #abb9c2;
+
+  --ac-art-front-paper: #ffffff;
+  --ac-art-front-outline: #bcc9d1;
+  --ac-art-front-line: #b3bfc7;
+
+  --ac-art-accent: #00b8dd;
+  --ac-art-check-background: #e1f5f9;
+  --ac-art-check-stroke: #00a8ca;
+}
+
+.dark .ac-banner-art {
+  --ac-art-back-paper: #30383d;
+  --ac-art-back-outline: #59656c;
+  --ac-art-back-line: #68767e;
+
+  --ac-art-front-paper: #353d42;
+  --ac-art-front-outline: #68767e;
+  --ac-art-front-line: #819098;
+
+  --ac-art-accent: #00b8dd;
+  --ac-art-check-background: #25434a;
+  --ac-art-check-stroke: #00a8ca;
+}
+
+/*
+ * Acceptance Criteria document body: its sections wrap their headings, so the
+ * first heading would otherwise add a leading margin the PRD body does not have
+ * (there the first heading is the document's first child).
+ */
+.prd-document-body > :first-child > h2 {
+  margin-top: 0;
+}

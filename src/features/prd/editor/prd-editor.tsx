@@ -2,6 +2,7 @@ import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { PrdJsonNode, SelectedPrdContext } from '@/schemas/prd'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
+import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdHeaderBanner } from '@/features/prd/components/prd-header-banner'
 import { buildPrdEditorExtensions } from './editor-extensions'
 import { SelectionToolbar } from './selection-toolbar'
@@ -127,42 +128,26 @@ export function PrdEditor({
   }, [onActiveSectionChange])
 
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col overflow-hidden">
-      {outlinePicker ? (
-        <div className="shrink-0 px-6 pt-4 @min-[900px]:hidden">{outlinePicker}</div>
-      ) : null}
+    <DocumentViewport
+      scrollRef={scrollContainerRef}
+      scrollTestId="prd-editor-scroll-region"
+      banner={<PrdHeaderBanner projectName={projectName} className="mb-10" />}
+      outlinePicker={outlinePicker}
+      tocContent={tocContent}
+    >
+      <PrdDocumentFrame className="relative">
+        {showSelectionToolbar && onEditWithAi ? (
+          <SelectionToolbar
+            editor={editor}
+            projectId={projectId}
+            documentId={documentId}
+            baseRevision={documentRevision}
+            onEditWithAi={onEditWithAi}
+          />
+        ) : null}
 
-      <div
-        ref={scrollContainerRef}
-        data-testid="prd-editor-scroll-region"
-        className="document-scroll-region min-h-0 flex-1 overflow-y-auto"
-      >
-        <div className="mx-auto grid w-full grid-cols-1 gap-x-8 px-6 pt-8 pb-24 @min-[900px]:grid-cols-[minmax(0,800px)_210px] @min-[900px]:justify-center @min-[900px]:pt-14 @min-[1100px]:gap-x-[52px] @min-[1100px]:px-12">
-          <div className="min-w-0">
-            <PrdHeaderBanner projectName={projectName} className="mb-10" />
-
-            <PrdDocumentFrame className="relative">
-              {showSelectionToolbar && onEditWithAi ? (
-                <SelectionToolbar
-                  editor={editor}
-                  projectId={projectId}
-                  documentId={documentId}
-                  baseRevision={documentRevision}
-                  onEditWithAi={onEditWithAi}
-                />
-              ) : null}
-
-              <EditorContent editor={editor} />
-            </PrdDocumentFrame>
-          </div>
-
-          {tocContent ? (
-            <div className="document-scroll-region sticky top-6 hidden max-h-[calc(100dvh-7rem)] self-start overflow-y-auto pb-6 @min-[900px]:block">
-              {tocContent}
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </div>
+        <EditorContent editor={editor} />
+      </PrdDocumentFrame>
+    </DocumentViewport>
   )
 }
