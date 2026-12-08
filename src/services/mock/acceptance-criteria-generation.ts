@@ -2,8 +2,17 @@ import type {
   FeatureHierarchyNode,
   ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
+import {
+  buildAcDocument,
+  buildFeatureDetails,
+  collectRuleStatements,
+  hasFinancialConcepts,
+} from '@/features/ac/domain/generation/rich-content'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
-import { resolvePrdContext } from '@/features/prd/domain/generation/project-context'
+import {
+  resolvePrdContext,
+  significantTokens,
+} from '@/features/prd/domain/generation/project-context'
 import type {
   AcceptanceCriteriaGenerationResult,
   AcceptanceCriterionSeed,
@@ -40,6 +49,28 @@ function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
 
     signal?.addEventListener('abort', onAbort, { once: true })
   })
+}
+
+function filterFeatureStatements(statements: readonly string[]): string[] {
+  const result: string[] = []
+  let skipping = false
+  for (const statement of statements) {
+    const label = statement.replace(/\*+/g, '').trim().toLocaleLowerCase()
+    if (/^(capabilities|proposed behaviour \(pending confirmation\)|pending detail)$/.test(label)) {
+      skipping = true
+      continue
+    }
+    if (label === 'confirmed rules and decisions') {
+      skipping = false
+      continue
+    }
+    if (/^(priority|group)\b/.test(label) || label.endsWith(':')) {
+      continue
+    }
+    if (skipping) continue
+    result.push(statement)
+  }
+  return result
 }
 
 export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCriteriaGenerationService {
@@ -117,107 +148,210 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
       const hierarchyNodes = canvasState.nodes
       const nodeById = new Map(hierarchyNodes.map((n) => [n.id, n]))
 
-      const criteria: AcceptanceCriterionSeed[] = []
-      let acCounter = 1
-      const seenPairs = new Set<string>()
-      const coveredFeatureIds = new Set<string>()
-
+      const context = resolvePrdContext(request.project, canvasState)
+      const contentNodes = request.document.content.content ?? []
+      const statementsByFeature = new Map<string, string[]>()
+      const mappedSectionByFeature = new Map<string, string>()
       for (const mapping of mappedSections) {
         const heading = headingBySection.get(mapping.sectionId)
         if (!heading || heading.level < 2) continue
-        const statements = readSectionStatements(
-          request.document.content.content ?? [],
-          mapping.sectionId,
-        )
+        const statements = readSectionStatements(contentNodes, mapping.sectionId)
         const requirementText = statements.join('\n') || heading.text
         if (!requirementText.trim()) continue
-
-        for (const featureId of mapping.sourceFeatureIds) {
-          if (mapping.level < (deepestMappingByFeature.get(featureId) ?? mapping.level)) continue
-          const featureNode = nodeById.get(featureId)
-          if (!featureNode || featureNode.kind !== 'feature') continue
-          if (
-            /not confirmed yet|details require confirmation|no feature behavior/i.test(
-              requirementText,
-            )
-          ) {
-            continue
-          }
-          const moduleNode = featureNode.parentId ? nodeById.get(featureNode.parentId) : null
-          const featureStatements = statements.filter(
+        const featureStatements = filterFeatureStatements(
+          statements.filter(
             (statement) =>
               !/^\d+(?:\.\d+)*\s/.test(statement) &&
               !/^supported actions:?$/i.test(statement) &&
               !/not confirmed yet|details require confirmation|no feature behavior/i.test(
                 statement,
               ),
-          )
-          const actionScenarios = featureStatements.flatMap((statement) => {
-            const scenario = buildActionScenario(statement, featureNode.title, moduleNode?.title)
-            if (!scenario) return []
-            const pair = `${featureId}:${mapping.sectionId}:${scenario.title}`
-            if (seenPairs.has(pair)) return []
-            seenPairs.add(pair)
-            return [scenario]
-          })
-          const validationScenarios = featureStatements.flatMap((statement) =>
-            buildValidationScenarios(statement, featureNode.title, moduleNode?.title),
-          )
+          ),
+        )
+        for (const featureId of mapping.sourceFeatureIds) {
+          if (mapping.level < (deepestMappingByFeature.get(featureId) ?? mapping.level)) continue
+          const featureNode = nodeById.get(featureId)
+          if (!featureNode || featureNode.kind !== 'feature') continue
+          statementsByFeature.set(featureId, [
+            ...(statementsByFeature.get(featureId) ?? []),
+            ...featureStatements,
+          ])
+          mappedSectionByFeature.set(featureId, mapping.sectionId)
+        }
+      }
 
-          for (const scenario of [...actionScenarios, ...validationScenarios]) {
-            const code = `AC-${String(acCounter).padStart(2, '0')}`
-            acCounter += 1
-            coveredFeatureIds.add(featureId)
-            criteria.push({
-              id: code,
-              featureId,
-              moduleTitle: moduleNode?.kind === 'module' ? moduleNode.title : heading.text,
-              sourceRequirementIds: [mapping.sectionId],
+      const featureTokensById = new Map(
+        context.features.map((feature) => [
+          feature.id,
+          significantTokens(
+            [
+              feature.title,
+              feature.description,
+              ...(context.subfeaturesByFeature.get(feature.id) ?? []).map(
+                (child) => `${child.title} ${child.description}`,
+              ),
+            ].join(' '),
+          ),
+        ]),
+      )
+      const ruleOwner = new Map<string, { featureId: string; score: number }>()
+      for (const feature of context.features) {
+        const tokens = featureTokensById.get(feature.id) ?? []
+        const candidates = collectRuleStatements({
+          feature,
+          context,
+          statements: statementsByFeature.get(feature.id) ?? [],
+          consumedStatements: [],
+        })
+        for (const rule of candidates) {
+          const key = rule.toLocaleLowerCase()
+          const ruleTokens = new Set(significantTokens(rule))
+          const score = tokens.filter((token) => ruleTokens.has(token)).length
+          const current = ruleOwner.get(key)
+          if (!current || score > current.score) {
+            ruleOwner.set(key, { featureId: feature.id, score })
+          }
+        }
+      }
+
+      const criteria: AcceptanceCriterionSeed[] = []
+      const seenPairs = new Set<string>()
+      const withFinancialExample = hasFinancialConcepts(context)
+      let acCounter = 1
+
+      const pushCriterion = (
+        featureId: string,
+        moduleTitle: string,
+        sourceRequirementIds: string[],
+        partial: Omit<
+          AcceptanceCriterionSeed,
+          'id' | 'featureId' | 'moduleTitle' | 'sourceRequirementIds' | 'order'
+        >,
+      ) => {
+        criteria.push({
+          id: `AC-${String(acCounter).padStart(2, '0')}`,
+          featureId,
+          moduleTitle,
+          sourceRequirementIds,
+          order: criteria.length,
+          ...partial,
+        })
+        acCounter += 1
+      }
+
+      for (const feature of context.features) {
+        const moduleNode = feature.parentId ? nodeById.get(feature.parentId) : null
+        const moduleTitle = moduleNode?.kind === 'module' ? moduleNode.title : 'Ungrouped features'
+        const statements = statementsByFeature.get(feature.id) ?? []
+        const mappedSectionId = mappedSectionByFeature.get(feature.id)
+        const requirementIds = mappedSectionId
+          ? [mappedSectionId]
+          : deepestSectionByFeature.has(feature.id)
+            ? [deepestSectionByFeature.get(feature.id)!.sectionId]
+            : []
+        const firstIndex = criteria.length
+        const consumedStatements: string[] = []
+
+        for (const statement of statements) {
+          const action = buildActionScenario(statement, feature.title, moduleTitle)
+          if (action) {
+            const pair = `${feature.id}:${action.title}`
+            if (!seenPairs.has(pair)) {
+              seenPairs.add(pair)
+              consumedStatements.push(statement)
+              pushCriterion(feature.id, moduleTitle, requirementIds, {
+                title: action.title,
+                criterionKind: 'scenario',
+                statement: null,
+                details: [],
+                givenText: action.givenText,
+                whenText: action.whenText,
+                thenText: action.thenText,
+                additionalConditions: [],
+                scenarioType: action.scenarioType,
+              })
+            }
+          }
+          for (const scenario of buildValidationScenarios(statement, feature.title, moduleTitle)) {
+            const pair = `${feature.id}:${scenario.title}`
+            if (seenPairs.has(pair)) continue
+            seenPairs.add(pair)
+            consumedStatements.push(statement)
+            pushCriterion(feature.id, moduleTitle, requirementIds, {
               title: scenario.title,
+              criterionKind: 'scenario',
+              statement: null,
+              details: [],
               givenText: scenario.givenText,
               whenText: scenario.whenText,
               thenText: scenario.thenText,
               additionalConditions: [],
               scenarioType: scenario.scenarioType,
-              order: criteria.length,
             })
           }
         }
-      }
 
-      // Tolerant fallback: features whose PRD statements did not match the
-      // narrow sentence/verb patterns still receive contextual criteria built
-      // from their confirmed Feature Canvas data, so a normal project always
-      // reaches the Acceptance Criteria workspace.
-      const context = resolvePrdContext(request.project, canvasState)
-      for (const feature of context.features) {
-        if (coveredFeatureIds.has(feature.id)) continue
-        const moduleNode = feature.parentId ? nodeById.get(feature.parentId) : null
-        const moduleTitle = moduleNode?.kind === 'module' ? moduleNode.title : 'Ungrouped features'
-        const scenario = buildFallbackScenario(
+        const ruleStatements = collectRuleStatements({
           feature,
-          moduleTitle,
-          context.subfeaturesByFeature.get(feature.id) ?? [],
-        )
-        const pair = `${feature.id}:fallback:${scenario.title}`
-        if (seenPairs.has(pair)) continue
-        seenPairs.add(pair)
-        const requirement = deepestSectionByFeature.get(feature.id)
-        const code = `AC-${String(acCounter).padStart(2, '0')}`
-        acCounter += 1
-        criteria.push({
-          id: code,
-          featureId: feature.id,
-          moduleTitle,
-          sourceRequirementIds: requirement ? [requirement.sectionId] : [],
-          title: scenario.title,
-          givenText: scenario.givenText,
-          whenText: scenario.whenText,
-          thenText: scenario.thenText,
-          additionalConditions: [],
-          scenarioType: scenario.scenarioType,
-          order: criteria.length,
+          context,
+          statements,
+          consumedStatements,
         })
+        const ownsRule = (rule: string) =>
+          (ruleOwner.get(rule.toLocaleLowerCase())?.featureId ?? feature.id) === feature.id
+        let ruleCriterionIndex = -1
+        for (const rule of ruleStatements) {
+          if (!ownsRule(rule)) continue
+          const pair = `${feature.id}:rule:${rule}`
+          if (seenPairs.has(pair)) continue
+          seenPairs.add(pair)
+          if (ruleCriterionIndex === -1) ruleCriterionIndex = criteria.length
+          pushCriterion(feature.id, moduleTitle, requirementIds, {
+            title: titleCase(feature.title),
+            criterionKind: 'rule',
+            statement: rule,
+            details: [],
+            givenText: `The ${moduleTitle.toLocaleLowerCase()} workflow is available to the user.`,
+            whenText: `The user works with ${feature.title.toLocaleLowerCase()}.`,
+            thenText: rule,
+            additionalConditions: [],
+            scenarioType: null,
+          })
+        }
+
+        if (criteria.length === firstIndex) {
+          const scenario = buildFallbackScenario(
+            feature,
+            moduleTitle,
+            context.subfeaturesByFeature.get(feature.id) ?? [],
+          )
+          pushCriterion(feature.id, moduleTitle, requirementIds, {
+            title: scenario.title,
+            criterionKind: 'scenario',
+            statement: null,
+            details: [],
+            givenText: scenario.givenText,
+            whenText: scenario.whenText,
+            thenText: scenario.thenText,
+            additionalConditions: [],
+            scenarioType: scenario.scenarioType,
+          })
+        }
+
+        const details = buildFeatureDetails({
+          feature,
+          context,
+          statements,
+          ruleStatements: ruleStatements.filter(ownsRule),
+          includeFinancialExample: withFinancialExample,
+        })
+        if (details.length > 0) {
+          const targetIndex = ruleCriterionIndex === -1 ? firstIndex : ruleCriterionIndex
+          const target = criteria[targetIndex]
+          if (target) {
+            criteria[targetIndex] = { ...target, details }
+          }
+        }
       }
 
       if (criteria.length === 0) {
@@ -235,6 +369,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         sourceMeaningfulPrdRevision: request.document.meaningfulRevision,
         sourceFeatureRevision: request.document.sourceFeatureRevision,
         criteria,
+        document: buildAcDocument(context),
         generatedAt: new Date().toISOString(),
       }
     },

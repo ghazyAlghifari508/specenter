@@ -1,4 +1,10 @@
-import { AcScenarioTypeSchema, CriterionConditionSchema } from './ac'
+import {
+  AcBlockSchema,
+  AcGeneratedDocumentSchema,
+  AcceptanceCriterionKindSchema,
+  AcScenarioTypeSchema,
+  CriterionConditionSchema,
+} from './ac'
 import { z } from 'zod'
 
 export interface PrdJsonMark {
@@ -152,6 +158,9 @@ export const AcceptanceCriterionSeedSchema = z.object({
   moduleTitle: z.string().min(1),
   sourceRequirementIds: z.array(z.string()),
   title: z.string().min(1),
+  criterionKind: AcceptanceCriterionKindSchema.optional(),
+  statement: z.string().min(1).nullable().optional(),
+  details: z.array(AcBlockSchema).optional(),
   givenText: z.string().min(1),
   whenText: z.string().min(1),
   thenText: z.string().min(1),
@@ -169,6 +178,7 @@ export const AcceptanceCriteriaGenerationResultSchema = z.object({
   sourceMeaningfulPrdRevision: z.string().min(1),
   sourceFeatureRevision: z.string(),
   criteria: z.array(AcceptanceCriterionSeedSchema),
+  document: AcGeneratedDocumentSchema.nullable().optional(),
   generatedAt: z.string(),
 })
 export type AcceptanceCriteriaGenerationResult = z.infer<

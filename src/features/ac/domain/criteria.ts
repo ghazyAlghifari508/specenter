@@ -2,9 +2,12 @@ import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hier
 import type { PrdDocument } from '@/schemas/prd'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type {
+  AcBlock,
   AcCoverage,
   AcCriteriaGroup,
   AcFilterState,
+  AcGeneratedDocument,
+  AcListItem,
   AcScenarioType,
   AcValidationIssue,
   AcVersion,
@@ -103,6 +106,9 @@ function criterionIdentity(criterion: AcceptanceCriterion): string {
     criterion.moduleTitle,
     [...criterion.sourceRequirementIds].sort().join(''),
     criterion.title,
+    criterion.criterionKind ?? '',
+    criterion.statement ?? '',
+    canonicalValue(criterion.details),
     criterion.givenText,
     criterion.whenText,
     criterion.thenText,
@@ -462,6 +468,9 @@ export function createAcWorkspaceFromGeneration(
       moduleTitle: module?.title ?? criterion.moduleTitle,
       sourceRequirementIds: [...criterion.sourceRequirementIds],
       title: criterion.title,
+      criterionKind: criterion.criterionKind ?? 'scenario',
+      statement: criterion.statement ?? null,
+      details: (criterion.details ?? []).map((block) => ({ ...block })),
       givenText: criterion.givenText,
       whenText: criterion.whenText,
       thenText: criterion.thenText,
@@ -486,12 +495,14 @@ export function createAcWorkspaceFromGeneration(
     projectId,
     revision: computeAcRevision(criteria),
     criteria,
+    document: result.document ?? null,
     versions: [
       {
         id: `acver_${projectId}_generated`,
         projectId,
         revision: computeAcRevision(criteria),
         criteria: criteria.map((criterion) => ({ ...criterion })),
+        document: result.document ?? null,
         source: 'generated',
         title: 'Generated acceptance criteria',
         createdAt: nowIso,
@@ -729,6 +740,7 @@ export function restoreAcVersion(
           ...criterion,
           additionalConditions: cloneConditions(criterion.additionalConditions),
         })),
+        document: state.document ?? null,
         source: 'manual',
         title: 'Before restore',
         createdAt: nowIso,
@@ -751,6 +763,7 @@ export function restoreAcVersion(
       ...criterion,
       additionalConditions: cloneConditions(criterion.additionalConditions),
     })),
+    document: version.document ?? null,
     source: 'restored',
     title: `Restored ${version.title}`,
     createdAt: nowIso,
@@ -763,6 +776,7 @@ export function restoreAcVersion(
     ...state,
     criteria,
     revision,
+    document: version.document ?? null,
     nextDisplayNumber,
     versions: [
       ...state.versions,
@@ -786,6 +800,55 @@ function requirementLabel(id: string, document: PrdDocument | null): string {
   return heading ? `${heading.text} (${id})` : id
 }
 
+function escapeTableCell(value: string): string {
+  return value
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n+/g, ' ')
+    .trim()
+}
+
+function serializeAcListItem(item: AcListItem, depth: number): string[] {
+  const indent = '  '.repeat(depth)
+  return [
+    `${indent}- ${item.text}`,
+    ...item.children.flatMap((child) => serializeAcListItem(child, depth + 1)),
+  ]
+}
+
+/** Markdown representation of rich document blocks (tables, code, Mermaid, lists). */
+export function serializeAcBlocks(blocks: readonly AcBlock[]): string[] {
+  const lines: string[] = []
+  for (const block of blocks) {
+    if (block.kind === 'paragraph') {
+      lines.push(block.text, '')
+    } else if (block.kind === 'list') {
+      for (const item of block.items) {
+        lines.push(...serializeAcListItem(item, 0))
+      }
+      lines.push('')
+    } else if (block.kind === 'table') {
+      if (block.caption) {
+        lines.push(`**${block.caption}**`, '')
+      }
+      lines.push(
+        `| ${block.headers.map(escapeTableCell).join(' | ')} |`,
+        `| ${block.headers.map(() => '---').join(' | ')} |`,
+      )
+      for (const row of block.rows) {
+        lines.push(
+          `| ${block.headers.map((_, index) => escapeTableCell(row[index] ?? '')).join(' | ')} |`,
+        )
+      }
+      lines.push('')
+    } else if (block.kind === 'code') {
+      lines.push(`\`\`\`${block.language ?? ''}`, block.code, '```', '')
+    } else {
+      lines.push('```mermaid', block.source, '```', '')
+    }
+  }
+  return lines
+}
+
 export function serializeCriterionMarkdown(
   criterion: AcceptanceCriterion,
   document: PrdDocument | null = null,
@@ -793,11 +856,18 @@ export function serializeCriterionMarkdown(
 ): string {
   const index = buildHierarchyIndex(nodes)
   const lines = [`### ${criterion.displayId || criterion.id} - ${criterion.title}`, '']
-  lines.push(`- Given: ${criterion.givenText}`)
-  lines.push(`- When: ${criterion.whenText}`)
-  lines.push(`- Then: ${criterion.thenText}`)
-  for (const condition of criterion.additionalConditions) {
-    lines.push(`  - **And (${condition.phase}):** ${condition.text}`)
+  if (criterion.criterionKind === 'rule' && criterion.statement) {
+    lines.push(criterion.statement, '')
+  } else {
+    lines.push(`- Given: ${criterion.givenText}`)
+    lines.push(`- When: ${criterion.whenText}`)
+    lines.push(`- Then: ${criterion.thenText}`)
+    for (const condition of criterion.additionalConditions) {
+      lines.push(`  - **And (${condition.phase}):** ${condition.text}`)
+    }
+  }
+  if ((criterion.details?.length ?? 0) > 0) {
+    lines.push('', ...serializeAcBlocks(criterion.details ?? []))
   }
   const featureId = resolveFeatureId(criterion.featureId, index)
   if (criterion.featureId && !featureId) {
@@ -820,14 +890,37 @@ export function serializeAcToMarkdown(
   criteria: readonly AcceptanceCriterion[],
   document: PrdDocument | null = null,
   nodes: readonly FeatureHierarchyNode[] = [],
+  generated: AcGeneratedDocument | null = null,
 ): string {
   const lines = [`# ${projectName} - Acceptance Criteria`, '']
+  if (generated?.scope.length) {
+    lines.push('## Scope', '', ...serializeAcBlocks(generated.scope))
+  }
+  if (generated?.glossary) {
+    lines.push('## Glossary & Conventions', '', ...serializeAcBlocks([generated.glossary]))
+  }
   for (const group of groupCriteriaByModule(criteria, nodes)) {
     lines.push(`## ${group.title}`, '')
     for (const criterion of group.criteria) {
       lines.push(serializeCriterionMarkdown(criterion, document, nodes))
       lines.push('')
     }
+  }
+  if (generated?.calculationReference) {
+    lines.push(
+      '## Calculation Reference',
+      '',
+      ...serializeAcBlocks([generated.calculationReference]),
+    )
+  }
+  if (generated?.confirmedDecisions) {
+    lines.push('## Confirmed Decisions', '', ...serializeAcBlocks([generated.confirmedDecisions]))
+  }
+  if (generated?.nonFunctional.length) {
+    lines.push('## Non-Functional Requirements', '', ...serializeAcBlocks(generated.nonFunctional))
+  }
+  if (generated?.definitionOfDone.length) {
+    lines.push('## Definition of Done', '', ...serializeAcBlocks(generated.definitionOfDone))
   }
   return `${lines.join('\n').trim()}\n`
 }

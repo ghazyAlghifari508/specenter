@@ -335,6 +335,7 @@ export function applyAcProposal(
             ...condition,
           })),
         })),
+        document: state.document ?? null,
         source: 'ai-assisted',
         title: 'AI-assisted criterion changes',
         createdAt: nowIso,

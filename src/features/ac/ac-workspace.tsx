@@ -90,6 +90,7 @@ import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { AcBannerIllustration } from './components/ac-banner-illustration'
+import { AcDocumentBlocks } from './components/ac-rich-content'
 import { useMockSessionStore } from '@/stores/mock-session'
 
 export interface AcWorkspacePageProps {
@@ -619,12 +620,21 @@ function AcWorkspaceSession({
     const selectedVersion = workspaceState.versions.find(
       (version) => version.id === historyVersionId,
     )
-    const headings: ExtractedTocHeading[] = selectedVersion
-      ? []
-      : [
-          { sectionId: 'ac-scope', level: 2, text: 'Scope', index: 0 },
-          { sectionId: 'ac-glossary', level: 2, text: 'Glossary', index: 1 },
-        ]
+    const generatedDocument = selectedVersion ? null : (workspaceState.document ?? null)
+    const headings: ExtractedTocHeading[] = []
+    if (!selectedVersion) {
+      if (!generatedDocument || generatedDocument.scope.length > 0) {
+        headings.push({ sectionId: 'ac-scope', level: 2, text: 'Scope', index: headings.length })
+      }
+      if (!generatedDocument || generatedDocument.glossary) {
+        headings.push({
+          sectionId: 'ac-glossary',
+          level: 2,
+          text: generatedDocument ? 'Glossary & Conventions' : 'Glossary',
+          index: headings.length,
+        })
+      }
+    }
     const outlineGroups = selectedVersion
       ? groupHistoricalCriteria(selectedVersion.criteria)
       : allGroups
@@ -645,21 +655,41 @@ function AcWorkspaceSession({
       }
     }
     if (!selectedVersion) {
-      headings.push({
-        sectionId: 'ac-nfr',
-        level: 2,
-        text: 'Non-Functional Requirements',
-        index: headings.length,
-      })
-      headings.push({
-        sectionId: 'ac-definition-of-done',
-        level: 2,
-        text: 'Definition of Done',
-        index: headings.length,
-      })
+      if (generatedDocument?.calculationReference) {
+        headings.push({
+          sectionId: 'ac-calculation-reference',
+          level: 2,
+          text: 'Calculation Reference',
+          index: headings.length,
+        })
+      }
+      if (generatedDocument?.confirmedDecisions) {
+        headings.push({
+          sectionId: 'ac-confirmed-decisions',
+          level: 2,
+          text: 'Confirmed Decisions',
+          index: headings.length,
+        })
+      }
+      if (!generatedDocument || generatedDocument.nonFunctional.length > 0) {
+        headings.push({
+          sectionId: 'ac-nfr',
+          level: 2,
+          text: 'Non-Functional Requirements',
+          index: headings.length,
+        })
+      }
+      if (!generatedDocument || generatedDocument.definitionOfDone.length > 0) {
+        headings.push({
+          sectionId: 'ac-definition-of-done',
+          level: 2,
+          text: 'Definition of Done',
+          index: headings.length,
+        })
+      }
     }
     return headings
-  }, [allGroups, historyVersionId, workspaceState.versions])
+  }, [allGroups, historyVersionId, workspaceState.document, workspaceState.versions])
 
   function selectDocumentSection(sectionId: string) {
     setActiveSectionId(sectionId)
@@ -1216,6 +1246,19 @@ function AcWorkspaceSession({
   const shownGroups = historicalVersion
     ? groupHistoricalCriteria(historicalVersion.criteria)
     : allGroups
+  const generatedDocument = historicalVersion ? null : (workspaceState.document ?? null)
+  const legacyScopeText =
+    getPrdSectionText(
+      document,
+      requirementOptions.find((item) => /^(scope|overview)$/i.test(item.label))?.id,
+    ) ||
+    project.description ||
+    'This document projects requirements linked to confirmed product features.'
+  const legacyGlossaryText =
+    getPrdSectionText(
+      document,
+      requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
+    ) || 'No additional terms are defined in the confirmed PRD.'
   const nonFunctionalSectionId = requirementOptions.find((item) =>
     /non-functional requirements/i.test(item.label),
   )?.id
@@ -1497,27 +1540,28 @@ function AcWorkspaceSession({
                         <>
                           <section id="ac-scope" className="scroll-mt-5">
                             <h2>Scope</h2>
-                            <p>
-                              {getPrdSectionText(
-                                document,
-                                requirementOptions.find((item) =>
-                                  /^(scope|overview)$/i.test(item.label),
-                                )?.id,
-                              ) ||
-                                project.description ||
-                                'This document projects requirements linked to confirmed product features.'}
-                            </p>
+                            {generatedDocument && generatedDocument.scope.length > 0 ? (
+                              <AcDocumentBlocks blocks={generatedDocument.scope} className="mt-2" />
+                            ) : (
+                              <p>{legacyScopeText}</p>
+                            )}
                           </section>
-                          <section id="ac-glossary" className="scroll-mt-5">
-                            <h2>Glossary</h2>
-                            <p>
-                              {getPrdSectionText(
-                                document,
-                                requirementOptions.find((item) => /^glossary$/i.test(item.label))
-                                  ?.id,
-                              ) || 'No additional terms are defined in the confirmed PRD.'}
-                            </p>
-                          </section>
+                          {generatedDocument ? (
+                            generatedDocument.glossary ? (
+                              <section id="ac-glossary" className="scroll-mt-5">
+                                <h2>Glossary &amp; Conventions</h2>
+                                <AcDocumentBlocks
+                                  blocks={[generatedDocument.glossary]}
+                                  className="mt-2"
+                                />
+                              </section>
+                            ) : null
+                          ) : (
+                            <section id="ac-glossary" className="scroll-mt-5">
+                              <h2>Glossary</h2>
+                              <p>{legacyGlossaryText}</p>
+                            </section>
+                          )}
                         </>
                       ) : null}
                       {shownGroups.map((group, groupIndex) => {
@@ -1613,34 +1657,44 @@ function AcWorkspaceSession({
                                           : 'Source requirement changed.'}
                                       </p>
                                     ) : null}
-                                    <div className="mt-2">
-                                      <p>
-                                        <strong className="font-medium text-foreground">
-                                          Given
-                                        </strong>{' '}
-                                        {criterion.givenText}
-                                      </p>
-                                      <p>
-                                        <strong className="font-medium text-foreground">
-                                          When
-                                        </strong>{' '}
-                                        {criterion.whenText}
-                                      </p>
-                                      <p>
-                                        <strong className="font-medium text-foreground">
-                                          Then
-                                        </strong>{' '}
-                                        {criterion.thenText}
-                                      </p>
-                                      {criterion.additionalConditions.map((condition) => (
-                                        <p key={condition.id}>
+                                    {criterion.criterionKind === 'rule' && criterion.statement ? (
+                                      <p className="mt-2">{criterion.statement}</p>
+                                    ) : (
+                                      <div className="mt-2">
+                                        <p>
                                           <strong className="font-medium text-foreground">
-                                            And
+                                            Given
                                           </strong>{' '}
-                                          {condition.text}
+                                          {criterion.givenText}
                                         </p>
-                                      ))}
-                                    </div>
+                                        <p>
+                                          <strong className="font-medium text-foreground">
+                                            When
+                                          </strong>{' '}
+                                          {criterion.whenText}
+                                        </p>
+                                        <p>
+                                          <strong className="font-medium text-foreground">
+                                            Then
+                                          </strong>{' '}
+                                          {criterion.thenText}
+                                        </p>
+                                        {criterion.additionalConditions.map((condition) => (
+                                          <p key={condition.id}>
+                                            <strong className="font-medium text-foreground">
+                                              And
+                                            </strong>{' '}
+                                            {condition.text}
+                                          </p>
+                                        ))}
+                                      </div>
+                                    )}
+                                    {criterion.details && criterion.details.length > 0 ? (
+                                      <AcDocumentBlocks
+                                        blocks={criterion.details}
+                                        className="mt-3"
+                                      />
+                                    ) : null}
                                   </section>
                                 )
                               })}
@@ -1650,30 +1704,72 @@ function AcWorkspaceSession({
                       })}
                       {!historicalVersion ? (
                         <>
-                          <section id="ac-nfr" className="scroll-mt-5">
-                            <h2>Non-Functional Requirements</h2>
-                            <p className="whitespace-pre-line">
-                              {nonFunctionalText ||
-                                'No non-functional requirements are specified in the confirmed PRD.'}
-                            </p>
-                          </section>
-                          <section id="ac-definition-of-done" className="scroll-mt-5">
-                            <h2>Definition of Done</h2>
-                            <ul>
-                              <li>
-                                Each in-scope criterion in this document passes its stated
-                                verification.
-                              </li>
-                              <li>
-                                Feature and source requirement links remain valid for the accepted
-                                PRD revision.
-                              </li>
-                              <li>
-                                Implementation work is reviewed against the applicable project
-                                constraints.
-                              </li>
-                            </ul>
-                          </section>
+                          {generatedDocument?.calculationReference ? (
+                            <section id="ac-calculation-reference" className="scroll-mt-5">
+                              <h2>Calculation Reference</h2>
+                              <AcDocumentBlocks
+                                blocks={[generatedDocument.calculationReference]}
+                                className="mt-2"
+                              />
+                            </section>
+                          ) : null}
+                          {generatedDocument?.confirmedDecisions ? (
+                            <section id="ac-confirmed-decisions" className="scroll-mt-5">
+                              <h2>Confirmed Decisions</h2>
+                              <AcDocumentBlocks
+                                blocks={[generatedDocument.confirmedDecisions]}
+                                className="mt-2"
+                              />
+                            </section>
+                          ) : null}
+                          {generatedDocument ? (
+                            generatedDocument.nonFunctional.length > 0 ? (
+                              <section id="ac-nfr" className="scroll-mt-5">
+                                <h2>Non-Functional Requirements</h2>
+                                <AcDocumentBlocks
+                                  blocks={generatedDocument.nonFunctional}
+                                  className="mt-2"
+                                />
+                              </section>
+                            ) : null
+                          ) : (
+                            <section id="ac-nfr" className="scroll-mt-5">
+                              <h2>Non-Functional Requirements</h2>
+                              <p className="whitespace-pre-line">
+                                {nonFunctionalText ||
+                                  'No non-functional requirements are specified in the confirmed PRD.'}
+                              </p>
+                            </section>
+                          )}
+                          {generatedDocument ? (
+                            generatedDocument.definitionOfDone.length > 0 ? (
+                              <section id="ac-definition-of-done" className="scroll-mt-5">
+                                <h2>Definition of Done</h2>
+                                <AcDocumentBlocks
+                                  blocks={generatedDocument.definitionOfDone}
+                                  className="mt-2"
+                                />
+                              </section>
+                            ) : null
+                          ) : (
+                            <section id="ac-definition-of-done" className="scroll-mt-5">
+                              <h2>Definition of Done</h2>
+                              <ul>
+                                <li>
+                                  Each in-scope criterion in this document passes its stated
+                                  verification.
+                                </li>
+                                <li>
+                                  Feature and source requirement links remain valid for the accepted
+                                  PRD revision.
+                                </li>
+                                <li>
+                                  Implementation work is reviewed against the applicable project
+                                  constraints.
+                                </li>
+                              </ul>
+                            </section>
+                          )}
                         </>
                       ) : null}
                     </article>

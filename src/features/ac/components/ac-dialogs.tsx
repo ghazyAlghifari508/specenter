@@ -88,6 +88,7 @@ export function ExportAcDialog({
       workspace.criteria,
       prdDocument,
       featureNodes,
+      workspace.document ?? null,
     )
     if (typeof window !== 'undefined' && typeof URL.createObjectURL === 'function') {
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })

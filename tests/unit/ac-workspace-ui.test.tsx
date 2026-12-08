@@ -12,6 +12,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
+import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { UpstreamContextChangedBanner } from '@/features/prd/components/prd-recovery-states'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ProjectAssistantPanel } from '@/features/project-assistant/components/project-assistant-panel'
@@ -279,6 +280,101 @@ describe('F15 AC workspace UI', () => {
     expect(container.querySelector('#ac-scope')).not.toBeNull()
     expect(scrollRegion?.querySelector('[data-testid="prd-document-frame"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="workspace-inline-outline"]')).toBeNull()
+  })
+
+  it('renders adaptive rich sections and rule-based criteria from the generated document', async () => {
+    const [fixture] = createSourceProjectFixtures(TEST_USER.id)
+    const richGeneration: AcceptanceCriteriaGenerationResult = {
+      ...GENERATION,
+      criteria: [
+        ...GENERATION.criteria.map((criterion) => ({ ...criterion })),
+        {
+          id: 'AC-002',
+          featureId: null,
+          moduleTitle: 'Transactions',
+          sourceRequirementIds: ['sec_4_2'],
+          title: 'Transaction validation',
+          criterionKind: 'rule',
+          statement: 'The transaction amount must be greater than zero.',
+          details: [
+            {
+              kind: 'table',
+              caption: 'Transaction input fields',
+              headers: ['Input', 'Requirement'],
+              rows: [
+                ['Amount', 'Greater than zero'],
+                ['Category', 'Required'],
+              ],
+            },
+          ],
+          givenText: 'The transaction workflow is available.',
+          whenText: 'The user enters an amount.',
+          thenText: 'The transaction amount must be greater than zero.',
+          additionalConditions: [],
+          scenarioType: null,
+          order: 1,
+        },
+      ],
+      document: {
+        scope: [
+          { kind: 'paragraph', text: 'This specification covers the initial release of Fintrack.' },
+        ],
+        glossary: {
+          kind: 'table',
+          caption: 'Glossary and conventions',
+          headers: ['Term', 'Meaning'],
+          rows: [['Budget period', 'The configured calculation period.']],
+        },
+        calculationReference: {
+          kind: 'table',
+          caption: 'Calculation reference',
+          headers: ['Quantity', 'Calculation', 'Applicable scope'],
+          rows: [['Remaining budget', 'Budget limit - spending total', 'Budget period']],
+        },
+        confirmedDecisions: {
+          kind: 'table',
+          caption: 'Confirmed project decisions',
+          headers: ['Decision', 'Confirmed outcome'],
+          rows: [['Persistence', 'PostgreSQL (server)']],
+        },
+        nonFunctional: [{ kind: 'paragraph', text: 'The confirmed surfaces stay responsive.' }],
+        definitionOfDone: [{ kind: 'paragraph', text: 'Confirmed criteria are verified.' }],
+      },
+    }
+    const richWorkspace = createAcWorkspaceFromGeneration(
+      fixture!.id,
+      richGeneration,
+      '2026-12-08T00:00:00.000Z',
+      fixture!.featureCanvasState?.nodes ?? [],
+    )
+    let project: ProjectRecord = {
+      ...fixture!,
+      acceptanceCriteriaGenerationResult: richGeneration,
+      acWorkspaceState: richWorkspace,
+      downstreamArtifactStatus: {
+        acNeedsReview: false,
+        tasksNeedsReview: false,
+        affectedRequirementIds: [],
+      },
+    }
+    const prdSeed = initializePrdWorkspaceFromProject(project)
+    if (prdSeed.ok) project = { ...project, prdWorkspaceState: prdSeed.state }
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [project] })
+
+    await renderWorkspace()
+
+    expect(container.textContent).toContain(
+      'This specification covers the initial release of Fintrack.',
+    )
+    expect(container.textContent).toContain('Glossary & Conventions')
+    expect(container.textContent).toContain('Calculation Reference')
+    expect(container.textContent).toContain('Confirmed Decisions')
+    expect(container.textContent).toContain('Budget limit - spending total')
+    // Rule-based criterion renders its statement and attached table instead of GWT.
+    expect(container.textContent).toContain('The transaction amount must be greater than zero.')
+    expect(container.textContent).toContain('Transaction input fields')
+    expect(container.querySelector('.prd-table')).not.toBeNull()
+    expect(container.textContent).not.toContain('Given The transaction workflow is available.')
   })
 
   it('keeps the Tasks assistant mark free of the unrequested blue tile', async () => {

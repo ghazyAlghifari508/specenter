@@ -18,6 +18,62 @@ export const CriterionConditionSchema = z.object({
 })
 export type CriterionCondition = z.infer<typeof CriterionConditionSchema>
 
+/**
+ * Rich acceptance-criteria content. Blocks are specification content attached to
+ * a criterion or to a conditional document section; they never replace the
+ * canonical criterion metadata that downstream artifacts consume.
+ */
+export interface AcListItem {
+  text: string
+  children: AcListItem[]
+}
+
+export const AcListItemSchema: z.ZodType<AcListItem> = z.lazy(() =>
+  z.object({
+    text: z.string().min(1),
+    children: z.array(AcListItemSchema).default([]),
+  }),
+)
+
+export const AcBlockSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('paragraph'), text: z.string().min(1) }),
+  z.object({
+    kind: z.literal('list'),
+    ordered: z.boolean().default(false),
+    items: z.array(AcListItemSchema).min(1),
+  }),
+  z.object({
+    kind: z.literal('table'),
+    caption: z.string().min(1).nullable().default(null),
+    headers: z.array(z.string().min(1)).min(1),
+    rows: z.array(z.array(z.string())).default([]),
+  }),
+  z.object({
+    kind: z.literal('code'),
+    language: z.string().min(1).nullable().default(null),
+    code: z.string().min(1),
+  }),
+  z.object({ kind: z.literal('mermaid'), source: z.string().min(1) }),
+])
+export type AcBlock = z.infer<typeof AcBlockSchema>
+
+/**
+ * Conditional sections of an adaptive Acceptance Criteria document. Every
+ * section is optional and only rendered when it carries meaningful content.
+ */
+export const AcGeneratedDocumentSchema = z.object({
+  scope: z.array(AcBlockSchema).default([]),
+  glossary: AcBlockSchema.nullable().default(null),
+  calculationReference: AcBlockSchema.nullable().default(null),
+  confirmedDecisions: AcBlockSchema.nullable().default(null),
+  nonFunctional: z.array(AcBlockSchema).default([]),
+  definitionOfDone: z.array(AcBlockSchema).default([]),
+})
+export type AcGeneratedDocument = z.infer<typeof AcGeneratedDocumentSchema>
+
+export const AcceptanceCriterionKindSchema = z.enum(['scenario', 'rule'])
+export type AcceptanceCriterionKind = z.infer<typeof AcceptanceCriterionKindSchema>
+
 export const AcceptanceCriterionSchema = z.object({
   id: z.string().min(1),
   displayId: z.string().default(''),
@@ -26,6 +82,9 @@ export const AcceptanceCriterionSchema = z.object({
   moduleTitle: z.string().min(1),
   sourceRequirementIds: z.array(z.string()),
   title: z.string().min(1),
+  criterionKind: AcceptanceCriterionKindSchema.optional(),
+  statement: z.string().min(1).nullable().optional(),
+  details: z.array(AcBlockSchema).optional(),
   givenText: z.string().min(1),
   whenText: z.string().min(1),
   thenText: z.string().min(1),
@@ -126,6 +185,7 @@ export const AcVersionSchema = z.object({
   projectId: z.string().min(1),
   revision: z.string().min(1),
   criteria: z.array(AcceptanceCriterionSchema),
+  document: AcGeneratedDocumentSchema.nullable().optional(),
   source: AcVersionSourceSchema,
   title: z.string().min(1),
   createdAt: z.string(),
@@ -154,6 +214,7 @@ export const AcWorkspaceStateSchema = z.object({
   projectId: z.string().min(1),
   revision: z.string().min(1),
   criteria: z.array(AcceptanceCriterionSchema),
+  document: AcGeneratedDocumentSchema.nullable().optional(),
   versions: z.array(AcVersionSchema),
   conversations: z.array(AcConversationSchema),
   activeConversationId: z.string().min(1),

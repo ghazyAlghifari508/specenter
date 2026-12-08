@@ -258,6 +258,7 @@ export async function buildExportSnapshot(
       project.acWorkspaceState.criteria,
       project.prdWorkspaceState?.document ?? null,
       project.featureCanvasState?.nodes ?? [],
+      project.acWorkspaceState.document ?? null,
     )
   }
   if (manifest.selectedArtifacts.includes('tasks') && project.taskWorkspaceState) {

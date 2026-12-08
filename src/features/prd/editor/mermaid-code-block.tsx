@@ -55,7 +55,11 @@ function useDiagramTheme(): DiagramTheme {
   return theme
 }
 
-function MermaidDiagram({ source }: { source: string }) {
+/**
+ * Read-only Mermaid renderer shared by the PRD code block node view and the
+ * rich Acceptance Criteria document (R38.15).
+ */
+export function MermaidDiagram({ source }: { source: string }) {
   const theme = useDiagramTheme()
   const reactId = useId()
   const renderSequenceRef = useRef(0)
