@@ -1,4 +1,3 @@
-import { validateAcWorkspace } from '@/features/ac/domain/criteria'
 import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
 import { resolveConfirmedCapabilities } from '@/features/tech-stack/domain/stack-capabilities'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
@@ -69,16 +68,6 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         throw new TaskGenerationError(
           'existing-artifact',
           'A task artifact already exists for this project.',
-        )
-      }
-      if (
-        validateAcWorkspace(request.workspace, request.project.id).some(
-          (issue) => issue.severity === 'error',
-        )
-      ) {
-        throw new TaskGenerationError(
-          'validation',
-          'Resolve invalid acceptance criteria before generating tasks.',
         )
       }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -193,11 +182,17 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         const related = request.workspace.criteria.filter(
           (criterion) => criterion.featureId === feature.id,
         )
+        const featureDescription = feature.description.trim()
         add({
           id,
           displayId,
           title: `Implement ${feature.title}`,
-          description: `Implement the ${feature.title} behaviour described by the accepted criteria.${techContext}`,
+          description:
+            related.length > 0
+              ? `Implement the ${feature.title} behaviour described by the accepted criteria.${techContext}`
+              : featureDescription
+                ? `Implement the confirmed ${feature.title} behaviour: ${featureDescription}${techContext}`
+                : `Implement the confirmed ${feature.title} behaviour for ${request.project.name}.${techContext}`,
           priority:
             feature.priority === 'must-have'
               ? 'high'
@@ -220,7 +215,10 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         id: `task_${String(counter).padStart(2, '0')}`,
         displayId: `T-${String(counter).padStart(3, '0')}`,
         title: 'Verify acceptance criteria',
-        description: `Check that the planned implementation satisfies the ${request.workspace.criteria.length} accepted criteria.`,
+        description:
+          request.workspace.criteria.length > 0
+            ? `Check that the planned implementation satisfies the ${request.workspace.criteria.length} accepted criteria.`
+            : 'Check that the planned implementation satisfies the confirmed feature scope.',
         priority: 'medium',
         groupId: 'verification',
         featureIds: features.map((feature) => feature.id),

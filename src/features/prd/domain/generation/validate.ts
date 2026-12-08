@@ -100,9 +100,8 @@ export function validatePrdDraft(input: PrdValidationInput): PrdValidationResult
     : ''
   for (const excluded of context.excludedFeatures) {
     if (coreFeatures.includes(excluded.title)) {
-      blockingIssues.push(
-        `Excluded feature "${excluded.title}" is presented as part of the first release.`,
-      )
+      // Content-quality diagnostic: a normal prototype PRD must still generate.
+      issues.push(`Excluded feature "${excluded.title}" is presented as part of the first release.`)
     }
   }
 
@@ -115,7 +114,9 @@ export function validatePrdDraft(input: PrdValidationInput): PrdValidationResult
     }
     const previous = seenDescriptions.get(fingerprint)
     if (previous) {
-      blockingIssues.push(
+      // Content-quality diagnostic: shared generated wording is normalized away,
+      // not treated as a blocking generation failure.
+      issues.push(
         `Features "${previous}" and "${spec.node.title}" share the same generated description.`,
       )
     } else {

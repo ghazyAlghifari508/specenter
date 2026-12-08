@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
 import type {
   InitialPrdHandoff,
   PrdFeatureTraceability,
@@ -11,7 +12,12 @@ import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import type { ProjectRecord } from '@/schemas/project'
-import { fintrackFixture, staticPortfolioFixture, type PrdFixture } from './prd-generation.fixtures'
+import {
+  fintrackFixture,
+  spaceGameFixture,
+  staticPortfolioFixture,
+  type PrdFixture,
+} from './prd-generation.fixtures'
 
 function generate(fixture: PrdFixture) {
   return buildAdaptivePrd({
@@ -253,5 +259,84 @@ describe('adaptive PRD downstream compatibility', () => {
     expect(titles).toContain('Create project data models')
     expect(titles).toContain('Configure access and isolation')
     expect(titles).toContain('Implement Record transactions')
+  })
+
+  it('runs the full PRD -> AC -> Tasks pipeline for every confirmed capability set', async () => {
+    for (const fixture of [fintrackFixture(), staticPortfolioFixture(), spaceGameFixture()]) {
+      const built = generate(fixture)
+      expect(built.validation.blockingIssues).toEqual([])
+      const project = projectWithPrd(fixture, built.handoff)
+      const document = project.prdWorkspaceState!.document
+
+      // AC generation runs against the real PRD document (no prebuilt fixture).
+      const criteriaResult =
+        await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
+          operationId: `ac_op_${fixture.project.id}`,
+          project,
+          document,
+          delayMs: 0,
+        })
+
+      expect(criteriaResult.projectId).toBe(project.id)
+      expect(criteriaResult.criteria.length).toBeGreaterThan(0)
+
+      const headingIds = new Set(
+        extractTocHeadings(document.content).map((heading) => heading.sectionId),
+      )
+      const featureIds = new Set(
+        fixture.canvas.nodes.filter((node) => node.kind === 'feature').map((node) => node.id),
+      )
+      const criteriaFeatureIds = new Set(criteriaResult.criteria.map((c) => c.featureId))
+      const excludedFeatureIds = new Set(
+        built.context.excludedFeatures.map((feature) => feature.id),
+      )
+
+      for (const criterion of criteriaResult.criteria) {
+        expect(criterion.featureId).not.toBeNull()
+        expect(featureIds.has(criterion.featureId!)).toBe(true)
+        expect(excludedFeatureIds.has(criterion.featureId!)).toBe(false)
+        expect(criterion.title.length).toBeGreaterThan(0)
+        expect(criterion.givenText.length).toBeGreaterThan(0)
+        expect(criterion.whenText.length).toBeGreaterThan(0)
+        expect(criterion.thenText.length).toBeGreaterThan(0)
+        for (const requirementId of criterion.sourceRequirementIds) {
+          expect(headingIds.has(requirementId)).toBe(true)
+        }
+      }
+
+      // Every confirmed feature is covered, so no partial generation is reported.
+      for (const featureId of featureIds) {
+        if (excludedFeatureIds.has(featureId)) continue
+        expect(criteriaFeatureIds.has(featureId)).toBe(true)
+      }
+      expect(new Set(criteriaResult.criteria.map((c) => c.id)).size).toBe(
+        criteriaResult.criteria.length,
+      )
+
+      const workspace = createAcWorkspaceFromGeneration(
+        project.id,
+        criteriaResult,
+        '2026-12-07T00:00:00.000Z',
+        fixture.canvas.nodes,
+      )
+
+      const tasks = await createMockTaskGenerationService().generateTasks({
+        project,
+        workspace,
+        operationId: `task_op_${fixture.project.id}`,
+        projectId: project.id,
+        sourcePrdRevision: document.documentRevision,
+        sourceAcRevision: workspace.revision,
+        sourceFeatureRevision: fixture.canvas.hierarchyRevision,
+        sourceStackRevision: fixture.canvas.stackRevision,
+        delayMs: 0,
+      })
+
+      expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+      for (const featureId of featureIds) {
+        if (excludedFeatureIds.has(featureId)) continue
+        expect(tasks.tasks.some((task) => task.featureIds.includes(featureId))).toBe(true)
+      }
+    }
   })
 })

@@ -1,4 +1,9 @@
+import type {
+  FeatureHierarchyNode,
+  ProjectFeatureCanvasState,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
+import { resolvePrdContext } from '@/features/prd/domain/generation/project-context'
 import type {
   AcceptanceCriteriaGenerationResult,
   AcceptanceCriterionSeed,
@@ -79,20 +84,43 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         (mapping) => mapping.sourceFeatureIds.length > 0,
       )
       const deepestMappingByFeature = new Map<string, number>()
+      // Deepest PRD requirement section each feature is linked to. Fallback
+      // criteria cite it so every criterion keeps a real heading reference
+      // instead of a fabricated requirement id.
+      const deepestSectionByFeature = new Map<string, { sectionId: string; level: number }>()
       for (const mapping of mappedSections) {
         for (const featureId of mapping.sourceFeatureIds) {
           deepestMappingByFeature.set(
             featureId,
             Math.max(deepestMappingByFeature.get(featureId) ?? 0, mapping.level),
           )
+          const current = deepestSectionByFeature.get(featureId)
+          if (!current || mapping.level > current.level) {
+            deepestSectionByFeature.set(featureId, {
+              sectionId: mapping.sectionId,
+              level: mapping.level,
+            })
+          }
         }
       }
-      const hierarchyNodes = request.project.featureCanvasState?.nodes ?? []
+      const canvasState: ProjectFeatureCanvasState = request.project.featureCanvasState ?? {
+        projectId: request.project.id,
+        hierarchyRevision: '',
+        discoveryRevision: '',
+        stackRevision: '',
+        nodes: [],
+        positions: {},
+        hasInitialLayout: false,
+        collapsedIds: [],
+        updatedAt: '',
+      }
+      const hierarchyNodes = canvasState.nodes
       const nodeById = new Map(hierarchyNodes.map((n) => [n.id, n]))
 
       const criteria: AcceptanceCriterionSeed[] = []
       let acCounter = 1
       const seenPairs = new Set<string>()
+      const coveredFeatureIds = new Set<string>()
 
       for (const mapping of mappedSections) {
         const heading = headingBySection.get(mapping.sectionId)
@@ -139,6 +167,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
           for (const scenario of [...actionScenarios, ...validationScenarios]) {
             const code = `AC-${String(acCounter).padStart(2, '0')}`
             acCounter += 1
+            coveredFeatureIds.add(featureId)
             criteria.push({
               id: code,
               featureId,
@@ -156,10 +185,45 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         }
       }
 
+      // Tolerant fallback: features whose PRD statements did not match the
+      // narrow sentence/verb patterns still receive contextual criteria built
+      // from their confirmed Feature Canvas data, so a normal project always
+      // reaches the Acceptance Criteria workspace.
+      const context = resolvePrdContext(request.project, canvasState)
+      for (const feature of context.features) {
+        if (coveredFeatureIds.has(feature.id)) continue
+        const moduleNode = feature.parentId ? nodeById.get(feature.parentId) : null
+        const moduleTitle = moduleNode?.kind === 'module' ? moduleNode.title : 'Ungrouped features'
+        const scenario = buildFallbackScenario(
+          feature,
+          moduleTitle,
+          context.subfeaturesByFeature.get(feature.id) ?? [],
+        )
+        const pair = `${feature.id}:fallback:${scenario.title}`
+        if (seenPairs.has(pair)) continue
+        seenPairs.add(pair)
+        const requirement = deepestSectionByFeature.get(feature.id)
+        const code = `AC-${String(acCounter).padStart(2, '0')}`
+        acCounter += 1
+        criteria.push({
+          id: code,
+          featureId: feature.id,
+          moduleTitle,
+          sourceRequirementIds: requirement ? [requirement.sectionId] : [],
+          title: scenario.title,
+          givenText: scenario.givenText,
+          whenText: scenario.whenText,
+          thenText: scenario.thenText,
+          additionalConditions: [],
+          scenarioType: scenario.scenarioType,
+          order: criteria.length,
+        })
+      }
+
       if (criteria.length === 0) {
         throw new AcGenerationError(
           'failed',
-          'The confirmed PRD has no specific, feature-linked requirement details to turn into testable acceptance criteria. Add concrete behavior to a feature requirement and try again.',
+          'No confirmed feature or requirement is available to turn into acceptance criteria. Confirm at least one feature on the Feature Canvas and try again.',
         )
       }
 
@@ -360,6 +424,45 @@ function buildValidationScenarios(
       scenarioType: 'validation',
     },
   ]
+}
+
+/** Normalizes a confirmed canvas description into one readable sentence. */
+function ensureSentence(value: string): string {
+  const normalized = value.trim().replace(/\s+/g, ' ')
+  if (!normalized) return ''
+  const capitalized = normalized.charAt(0).toLocaleUpperCase() + normalized.slice(1)
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`
+}
+
+/**
+ * Contextual fallback criterion for a confirmed feature whose PRD statements did
+ * not match the narrow sentence/verb patterns. It reuses the confirmed canvas
+ * description (or the subfeature capability titles) so the criterion still
+ * describes the actual project instead of a generic template.
+ */
+function buildFallbackScenario(
+  feature: FeatureHierarchyNode,
+  moduleTitle: string,
+  children: readonly FeatureHierarchyNode[],
+): GeneratedScenario {
+  const title = titleCase(feature.title)
+  const description = feature.description.trim()
+  const capabilityTitles = children
+    .map((child) => child.title.trim())
+    .filter((capability) => capability.length > 0)
+  const moduleLabel = moduleTitle.toLocaleLowerCase()
+  const thenText =
+    ensureSentence(description) ||
+    (capabilityTitles.length > 0
+      ? `The confirmed steps are available: ${capabilityTitles.join(', ').toLocaleLowerCase()}.`
+      : `${title} is available and responds to the confirmed input for the ${moduleLabel} group.`)
+  return {
+    title,
+    givenText: `The ${moduleLabel} workflow is available to the user.`,
+    whenText: `The user opens ${title}.`,
+    thenText,
+    scenarioType: 'happy-path',
+  }
 }
 
 export const mockAcceptanceCriteriaGenerationService: AcceptanceCriteriaGenerationService =

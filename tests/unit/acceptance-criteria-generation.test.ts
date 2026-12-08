@@ -7,6 +7,7 @@ const requestContext = {
   project: {
     id: 'project-finance-test',
     name: 'LedgerLeaf',
+    description: 'Personal finance ledger for recording and reviewing transactions.',
     featureCanvasState: {
       nodes: [
         {
@@ -103,5 +104,37 @@ describe('mock acceptance criteria generation', () => {
     expect(result.criteria[0]?.thenText).toMatch(/saved|displays/i)
     expect(result.criteria[1]?.title).toMatch(/amount/i)
     expect(result.criteria[1]?.scenarioType).toBe('validation')
+  })
+
+  it('falls back to the confirmed Feature Canvas when no requirement sentence matches', async () => {
+    const service = createMockAcceptanceCriteriaGenerationService()
+    const source = requestContext.document as unknown as PrdDocument
+    const content = (source.content.content ?? []).slice(0, 3)
+    const paragraphNode = content[2]
+    if (paragraphNode?.content?.[0]) {
+      paragraphNode.content[0].text =
+        'Visitors browse the project summaries and open a detail view.'
+    }
+    const document = {
+      ...source,
+      content: { ...source.content, content },
+    }
+
+    const result = await service.generateAcceptanceCriteria({
+      operationId: 'ac-test-fallback',
+      project: requestContext.project,
+      document,
+      delayMs: 0,
+    })
+
+    expect(result.criteria.length).toBeGreaterThan(0)
+    for (const criterion of result.criteria) {
+      expect(criterion.featureId).toBe('feature-add-transaction')
+      expect(criterion.sourceRequirementIds).toEqual(['req-add-transaction'])
+      expect(criterion.givenText.length).toBeGreaterThan(0)
+      expect(criterion.whenText.length).toBeGreaterThan(0)
+      expect(criterion.thenText.length).toBeGreaterThan(0)
+    }
+    expect(result.criteria[0]?.title).toBe('Add Transaction')
   })
 })
