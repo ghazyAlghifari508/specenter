@@ -13,6 +13,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/toast'
 import { ProjectWorkspaceHandoffPage } from '@/features/discovery/project-resume-router'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { ThemeProvider } from '@/lib/theme'
 import { Route as UserLayoutRoute } from '@/routes/_user'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
@@ -129,6 +130,19 @@ describe('workspace boot continuity', () => {
       },
     }
   }
+
+  it('renders the branded workspace loader without a visible caption', async () => {
+    await act(async () => {
+      root.render(<WorkspaceBootScreen />)
+    })
+
+    expect(container.querySelector('.sp-logo')).not.toBeNull()
+    const caption = container.querySelector('.sp-logo-status > span')
+    expect(caption?.textContent).toBe('Loading workspace')
+    // Screen-reader only: the caption must not occupy visible space below the logo.
+    expect(caption?.className).toContain('sp-visually-hidden')
+    expect(caption?.className).not.toContain('sp-logo-status-label')
+  })
 
   function observeLoaderAdds() {
     const loaderAdds: Element[] = []

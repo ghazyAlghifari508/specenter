@@ -15,7 +15,9 @@ import { LogoSplash } from '@/components/brand'
 export function WorkspaceBootScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground-secondary">
-      <LogoSplash size={240} label="Loading workspace" showLabel />
+      {/* The branded animation alone carries the loading state; the caption stays
+          screen-reader only so no visible text offsets the centered logo. */}
+      <LogoSplash size={240} label="Loading workspace" />
     </div>
   )
 }
