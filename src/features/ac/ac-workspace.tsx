@@ -479,6 +479,10 @@ function AcWorkspaceSession({
     if (proposalId) setReviewProposalId(proposalId)
   }, [consumePendingReview, pendingReview])
   const [sourceRequirementId, setSourceRequirementId] = useState<string | null>(null)
+  // Visibility is tracked separately from the selection: the dialog stays mounted
+  // through its exit transition, so the selected requirement must keep resolving
+  // until the modal is gone. The last selection is simply retained for the next open.
+  const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [reviewNoticeOpen, setReviewNoticeOpen] = useState(false)
@@ -1612,7 +1616,10 @@ function AcWorkspaceSession({
                                     {preview.summary}{' '}
                                     <button
                                       type="button"
-                                      onClick={() => setSourceRequirementId(sourceId)}
+                                      onClick={() => {
+                                        setSourceRequirementId(sourceId)
+                                        setSourceDialogOpen(true)
+                                      }}
                                       className="text-accent hover:underline"
                                     >
                                       Source
@@ -1795,18 +1802,17 @@ function AcWorkspaceSession({
       </div>
 
       <SourceRequirementDialog
-        open={Boolean(sourceRequirementId)}
+        open={sourceDialogOpen}
         requirementId={sourceRequirementId}
         heading={sourceHeading}
         summary={sourcePreview?.summary ?? ''}
         state={sourcePreview?.state ?? 'missing'}
-        onOpenChange={(open) => !open && setSourceRequirementId(null)}
+        onOpenChange={setSourceDialogOpen}
         onOpenInPrd={() => {
-          const id = sourceRequirementId
-          setSourceRequirementId(null)
+          setSourceDialogOpen(false)
           navigateToArtifact(
             'prd',
-            sourcePreview?.state === 'missing' ? undefined : (id ?? undefined),
+            sourcePreview?.state === 'missing' ? undefined : (sourceRequirementId ?? undefined),
           )
         }}
       />

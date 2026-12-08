@@ -377,6 +377,123 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).not.toContain('Given The transaction workflow is available.')
   })
 
+  it('keeps the selected source requirement while the modal is closing', async () => {
+    // Seed a criterion whose source reference genuinely resolves, so the dialog
+    // shows real requirement content rather than the missing-source fallback.
+    clearMockProjectLibrary()
+    const [fixture] = createSourceProjectFixtures(TEST_USER.id)
+    const resolvingGeneration: AcceptanceCriteriaGenerationResult = {
+      ...GENERATION,
+      criteria: [
+        {
+          ...GENERATION.criteria[0]!,
+          id: 'AC-001',
+          featureId: null,
+          moduleTitle: 'Transactions',
+          sourceRequirementIds: ['sec_transaction_management'],
+        },
+      ],
+    }
+    const resolvingWorkspace = createAcWorkspaceFromGeneration(
+      fixture!.id,
+      resolvingGeneration,
+      '2026-12-08T00:00:00.000Z',
+      fixture!.featureCanvasState?.nodes ?? [],
+    )
+    let project: ProjectRecord = {
+      ...fixture!,
+      acceptanceCriteriaGenerationResult: resolvingGeneration,
+      acWorkspaceState: resolvingWorkspace,
+      downstreamArtifactStatus: {
+        acNeedsReview: false,
+        tasksNeedsReview: false,
+        affectedRequirementIds: [],
+      },
+    }
+    const prdSeed = initializePrdWorkspaceFromProject(project)
+    if (prdSeed.ok) project = { ...project, prdWorkspaceState: prdSeed.state }
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [project] })
+
+    await renderWorkspace()
+
+    const sourceButton = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Source',
+    )
+    expect(sourceButton).toBeDefined()
+    await act(async () => {
+      sourceButton!.click()
+    })
+    await flushUi(4)
+
+    const openDialog = document.querySelector('[role="dialog"]')
+    expect(openDialog?.textContent).toContain('sec_transaction_management')
+    expect(openDialog?.textContent).not.toContain('No linked requirement')
+    expect(openDialog?.textContent).not.toContain('Requirement no longer exists')
+
+    // jsdom has no animation engine, so the dialog primitive would unmount in the
+    // same commit. Emulate a running exit transition so the closing phase can be
+    // inspected: Base UI keeps the popup mounted until its animations finish.
+    const originalGetAnimations = Element.prototype.getAnimations
+    let animationsRunning = true
+    const pendingAnimations: Array<() => void> = []
+    Element.prototype.getAnimations = function getAnimations() {
+      if (!animationsRunning) return [] as unknown as Animation[]
+      const running = new Promise<void>((resolve) => {
+        pendingAnimations.push(resolve)
+      })
+      return [
+        {
+          effect: { getTiming: () => ({ duration: 150, iterations: 1 }) },
+          pending: false,
+          playState: 'running',
+          finished: running,
+        },
+      ] as unknown as Animation[]
+    } as typeof Element.prototype.getAnimations
+
+    try {
+      const closeButton = Array.from(openDialog!.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Close',
+      )
+      expect(closeButton).toBeDefined()
+      await act(async () => {
+        closeButton!.click()
+      })
+
+      // The popup is still mounted (closing transition active) and must keep the
+      // selected requirement instead of the missing-requirement fallback.
+      const closingDialog = document.querySelector('[role="dialog"]')
+      expect(closingDialog).not.toBeNull()
+      expect(closingDialog?.getAttribute('data-ending-style')).not.toBeNull()
+      expect(closingDialog?.textContent).toContain('sec_transaction_management')
+      expect(document.body.textContent).not.toContain('No linked requirement')
+      expect(document.body.textContent).not.toContain('Requirement no longer exists')
+
+      // Let the exit transition finish and the popup unmount.
+      animationsRunning = false
+      await act(async () => {
+        for (const resolve of pendingAnimations.splice(0)) resolve()
+      })
+      await flushUi(4)
+      expect(document.querySelector('[role="dialog"]')).toBeNull()
+    } finally {
+      if (originalGetAnimations) {
+        Element.prototype.getAnimations = originalGetAnimations
+      } else {
+        Reflect.deleteProperty(Element.prototype, 'getAnimations')
+      }
+    }
+
+    // Reopening the same reference still resolves the requirement.
+    await act(async () => {
+      sourceButton!.click()
+    })
+    await flushUi(4)
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'sec_transaction_management',
+    )
+  })
+
   it('keeps the Tasks assistant mark free of the unrequested blue tile', async () => {
     await act(async () => {
       root.render(
