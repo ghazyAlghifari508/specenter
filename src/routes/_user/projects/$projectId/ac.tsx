@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
+import { ArtifactRouteGuard } from '@/features/projects/components/artifact-route-guard'
 
 export const Route = createFileRoute('/_user/projects/$projectId/ac')({
   validateSearch: (search: Record<string, unknown>): { criterion?: string } => ({
@@ -14,5 +15,9 @@ export const Route = createFileRoute('/_user/projects/$projectId/ac')({
 function ProjectAcRoute() {
   const { projectId } = Route.useParams()
   const { criterion } = Route.useSearch()
-  return <AcWorkspacePage projectId={projectId} targetCriterionId={criterion} />
+  return (
+    <ArtifactRouteGuard projectId={projectId} artifact="ac">
+      <AcWorkspacePage projectId={projectId} targetCriterionId={criterion} />
+    </ArtifactRouteGuard>
+  )
 }

@@ -1,4 +1,7 @@
-import type { ProjectRecord } from '@/schemas/project'
+import {
+  resolveArtifactDestination,
+  type ArtifactAvailabilitySource,
+} from '@/features/projects/domain/artifact-availability'
 
 export type WorkspaceReturnTarget = 'prd' | 'ac' | 'tasks'
 
@@ -45,32 +48,14 @@ export function planningStageRoute(stage: WorkspaceReferenceStage): string {
 }
 
 /**
- * Validates a requested workspace return target against the project's available
- * artifacts. Falls back to the committed PRD, and never points at another project.
+ * Validates a requested workspace return target against the project's committed
+ * artifacts, using the same authoritative availability logic as the navbar and the
+ * workspace route guards. Falls back to the committed PRD, never to another project.
  */
 export function resolveWorkspaceReturnTarget(
-  project: Pick<
-    ProjectRecord,
-    | 'planningStage'
-    | 'acWorkspaceState'
-    | 'acceptanceCriteriaGenerationResult'
-    | 'taskWorkspaceState'
-    | 'taskGenerationResult'
-    | 'taskGraphPreview'
-  >,
+  project: ArtifactAvailabilitySource,
   requested?: WorkspaceReturnTarget,
 ): WorkspaceReturnTarget {
-  if (
-    requested === 'ac' &&
-    Boolean(project.acWorkspaceState ?? project.acceptanceCriteriaGenerationResult)
-  ) {
-    return 'ac'
-  }
-  if (
-    requested === 'tasks' &&
-    Boolean(project.taskWorkspaceState ?? project.taskGenerationResult ?? project.taskGraphPreview)
-  ) {
-    return 'tasks'
-  }
-  return 'prd'
+  const destination = resolveArtifactDestination(project, requested ?? 'prd')
+  return destination === 'initial-planning' ? 'prd' : destination
 }

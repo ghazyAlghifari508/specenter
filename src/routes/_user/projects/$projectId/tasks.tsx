@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { ArtifactRouteGuard } from '@/features/projects/components/artifact-route-guard'
 import { TaskWorkspacePage } from '@/features/tasks/task-workspace-page'
 
 export const Route = createFileRoute('/_user/projects/$projectId/tasks')({
@@ -17,5 +18,9 @@ export const Route = createFileRoute('/_user/projects/$projectId/tasks')({
 function ProjectTasksRoute() {
   const { projectId } = Route.useParams()
   const { view } = Route.useSearch()
-  return <TaskWorkspacePage projectId={projectId} initialView={view} />
+  return (
+    <ArtifactRouteGuard projectId={projectId} artifact="tasks">
+      <TaskWorkspacePage projectId={projectId} initialView={view} />
+    </ArtifactRouteGuard>
+  )
 }

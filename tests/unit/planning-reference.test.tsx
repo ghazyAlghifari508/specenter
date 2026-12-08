@@ -235,14 +235,23 @@ async function renderReference(kind: 'discovery' | 'tech-stack', from?: string) 
 }
 
 describe('R38.5 planning reference pages', () => {
-  it('validates return targets against available artifacts and falls back to PRD', () => {
+  it('validates return targets against committed artifacts and falls back to the closest predecessor', () => {
     const project = completedProject()
     expect(resolveWorkspaceReturnTarget(project, 'ac')).toBe('ac')
-    expect(resolveWorkspaceReturnTarget(project, 'tasks')).toBe('tasks')
-    expect(resolveWorkspaceReturnTarget({ ...project, taskGraphPreview: null }, 'tasks')).toBe(
-      'prd',
-    )
+    // The fixture stores a task preview but no committed task artifact, so Tasks is
+    // unavailable and the fallback is the committed Acceptance Criteria workspace.
+    expect(resolveWorkspaceReturnTarget(project, 'tasks')).toBe('ac')
     expect(resolveWorkspaceReturnTarget(project)).toBe('prd')
+    expect(
+      resolveWorkspaceReturnTarget(
+        {
+          ...project,
+          acWorkspaceState: null,
+          acceptanceCriteriaGenerationResult: null,
+        },
+        'ac',
+      ),
+    ).toBe('prd')
     expect(parseWorkspaceReturnTarget('tasks')).toBe('tasks')
     expect(parseWorkspaceReturnTarget('https://evil.example')).toBeUndefined()
   })

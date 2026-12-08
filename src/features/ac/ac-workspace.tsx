@@ -36,6 +36,7 @@ import {
   useSaveAcWorkspaceMutation,
   useSaveTaskGenerationResultMutation,
 } from '@/features/projects/hooks/use-projects'
+import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
 import {
   computeAcRevision,
   computeCoverage,
@@ -424,6 +425,8 @@ function AcWorkspaceSession({
     [project.featureCanvasState?.nodes],
   )
   const document = project.prdWorkspaceState?.document ?? null
+  // Authoritative committed-artifact availability shared with the route guards and navbar.
+  const artifactAvailability = resolveArtifactAvailability(project)
 
   const initialState = useMemo<AcWorkspaceState>(() => {
     if (project.acWorkspaceState) {
@@ -1255,11 +1258,9 @@ function AcWorkspaceSession({
     <WorkspaceLayout
       projectName={project.name}
       activeArtifact="ac"
-      hasAc={shownCriteria.length > 0}
+      hasAc={artifactAvailability.ac}
       acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview) || drift.hasDrift}
-      hasTasks={Boolean(
-        project.taskWorkspaceState ?? project.taskGenerationResult ?? project.taskGraphPreview,
-      )}
+      hasTasks={artifactAvailability.tasks}
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
@@ -1273,13 +1274,9 @@ function AcWorkspaceSession({
       generationContent={artifactGenerationContent}
       primaryActionDisabled={
         Boolean(historicalVersion || compareVersion) ||
-        (!project.taskWorkspaceState &&
-          !project.taskGenerationResult &&
-          workspaceState.criteria.length === 0)
+        (!artifactAvailability.tasks && workspaceState.criteria.length === 0)
       }
-      primaryActionLabel={
-        project.taskWorkspaceState || project.taskGenerationResult ? 'Open tasks' : 'Generate tasks'
-      }
+      primaryActionLabel={artifactAvailability.tasks ? 'Open tasks' : 'Generate tasks'}
       secondaryPanelContent={secondaryPanelContent}
       tocContent={
         <>
@@ -1316,7 +1313,11 @@ function AcWorkspaceSession({
         setHistoryVersionId(null)
         setCompareVersionId(null)
       }}
-      onSelectArtifact={(artifact) => navigateToArtifact(artifact)}
+      onSelectArtifact={(artifact) => {
+        // Locked tabs are genuinely disabled; protect against stale callbacks only.
+        if (!artifactAvailability[artifact]) return
+        navigateToArtifact(artifact)
+      }}
       onNavigateFeatureCanvas={() =>
         void navigate({
           to: '/projects/$projectId/workspace/features',

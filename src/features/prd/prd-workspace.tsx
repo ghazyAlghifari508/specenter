@@ -8,6 +8,7 @@ import type { ProjectAssistantArtifactTarget } from '@/schemas/project-assistant
 import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspaceArtifactId } from '@/components/layout/main-workspace/artifact-tabs'
+import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
 import {
@@ -179,6 +180,9 @@ function PrdWorkspaceSession({
   }, [activateArtifact])
   const saveMutation = useSavePrdWorkspaceMutation(ownerId, projectService)
   const generateAcMutation = useCompletePrdAndGenerateAcMutation(ownerId, projectService)
+  // Authoritative committed-artifact availability: the single source shared with the
+  // route guards and the workspace navbar.
+  const artifactAvailability = resolveArtifactAvailability(project)
 
   const [workspaceState, setWorkspaceState] = useState<ProjectPrdWorkspaceState>(initialState)
   const workspaceRef = useRef<ProjectPrdWorkspaceState>(initialState)
@@ -227,7 +231,6 @@ function PrdWorkspaceSession({
   }, [consumePendingReview, pendingReview])
 
   const [exportOpen, setExportOpen] = useState(false)
-  const [noticeToast, setNoticeToast] = useState<string | null>(null)
   const [acPhase, setAcPhase] = useState<AcGenerationUiPhase | null>(null)
   const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
   const acAbortRef = useRef<AbortController | null>(null)
@@ -547,7 +550,7 @@ function PrdWorkspaceSession({
   // Acceptance Criteria Generation Transition (Sections 67-71)
   const executeGenerateAc = useCallback(async () => {
     if (activeAcOpIdRef.current) return
-    if (project.acceptanceCriteriaGenerationResult) {
+    if (resolveArtifactAvailability(project).ac) {
       await navigate({
         to: '/projects/$projectId/ac',
         params: { projectId: project.id },
@@ -871,15 +874,15 @@ function PrdWorkspaceSession({
       <WorkspaceLayout
         projectName={project.name}
         activeArtifact="prd"
-        hasAc={Boolean(project.acceptanceCriteriaGenerationResult)}
+        hasAc={artifactAvailability.ac}
         acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview)}
-        hasTasks={Boolean(project.taskGraphPreview)}
+        hasTasks={artifactAvailability.tasks}
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
         tocOpen={false}
         generationContent={acGenerationContent}
-        primaryActionLabel={project.acceptanceCriteriaGenerationResult ? 'Open AC' : 'Generate AC'}
+        primaryActionLabel={artifactAvailability.ac ? 'Open AC' : 'Generate AC'}
         primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}
         secondaryPanelContent={secondaryPanel}
         onTogglePanel={handleTogglePanel}
@@ -890,24 +893,9 @@ function PrdWorkspaceSession({
           setCompareVersionId(null)
         }}
         onSelectArtifact={(artifact: WorkspaceArtifactId) => {
-          if (artifact === 'prd') return
-          if (
-            artifact === 'ac' &&
-            !project.acWorkspaceState &&
-            !project.acceptanceCriteriaGenerationResult
-          ) {
-            setNoticeToast('Generate acceptance criteria before opening this workspace.')
-            return
-          }
-          if (
-            artifact === 'tasks' &&
-            !project.taskWorkspaceState &&
-            !project.taskGenerationResult &&
-            !project.taskGraphPreview
-          ) {
-            setNoticeToast('Generate implementation tasks before opening this workspace.')
-            return
-          }
+          // Locked tabs are genuinely disabled; this guard only protects against a
+          // stale callback and never announces the unavailable artifact.
+          if (artifact === 'prd' || !artifactAvailability[artifact]) return
           navigateToArtifact(artifact)
         }}
         onNavigateFeatureCanvas={() =>
@@ -977,22 +965,6 @@ function PrdWorkspaceSession({
               )
             }}
           />
-        ) : null}
-
-        {noticeToast ? (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-2 border-b border-border bg-surface-subtle px-4 py-1.5 text-[12px] text-foreground-secondary"
-          >
-            <span>{noticeToast}</span>
-            <button
-              type="button"
-              onClick={() => setNoticeToast(null)}
-              className="text-foreground underline underline-offset-2"
-            >
-              Dismiss
-            </button>
-          </div>
         ) : null}
 
         {/* Active Center View */}

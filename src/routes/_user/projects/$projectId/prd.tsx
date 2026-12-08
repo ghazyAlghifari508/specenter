@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { ArtifactRouteGuard } from '@/features/projects/components/artifact-route-guard'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 
 export const Route = createFileRoute('/_user/projects/$projectId/prd')({
@@ -14,5 +15,9 @@ export const Route = createFileRoute('/_user/projects/$projectId/prd')({
 function ProjectPrdWorkspaceRoute() {
   const { projectId } = Route.useParams()
   const { section } = Route.useSearch()
-  return <PrdWorkspacePage projectId={projectId} targetSectionId={section} />
+  return (
+    <ArtifactRouteGuard projectId={projectId} artifact="prd">
+      <PrdWorkspacePage projectId={projectId} targetSectionId={section} />
+    </ArtifactRouteGuard>
+  )
 }

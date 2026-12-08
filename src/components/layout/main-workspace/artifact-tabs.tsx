@@ -1,7 +1,8 @@
-import { FileText, ListChecks, Workflow } from 'lucide-react'
+import { FileText, ListChecks, Lock, Workflow } from 'lucide-react'
+import type { ProjectArtifactId } from '@/features/projects/domain/artifact-availability'
 import { cn } from '@/lib/cn'
 
-export type WorkspaceArtifactId = 'prd' | 'ac' | 'tasks'
+export type WorkspaceArtifactId = ProjectArtifactId
 
 export interface ArtifactTabsProps {
   activeArtifact: WorkspaceArtifactId
@@ -36,6 +37,7 @@ export function ArtifactTabs({
   compact = false,
 }: ArtifactTabsProps) {
   const tabs = ARTIFACT_TABS.map((tab) => {
+    // The PRD tab is only rendered by a workspace that already has a committed PRD.
     const available = tab.id === 'prd' ? true : tab.id === 'ac' ? hasAc : hasTasks
     const needsReview =
       tab.id === 'ac'
@@ -61,17 +63,23 @@ export function ArtifactTabs({
           <button
             key={tab.id}
             type="button"
+            disabled={!tab.available}
             aria-current={isActive ? 'page' : undefined}
             aria-label={tab.needsReview ? `${tab.label}, needs review` : undefined}
             title={tab.needsReview ? 'Needs review' : undefined}
-            onClick={() => onSelectArtifact(tab.id)}
+            onClick={() => {
+              if (!tab.available) {
+                return
+              }
+              onSelectArtifact(tab.id)
+            }}
             className={cn(
               'inline-flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[14px] leading-5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent',
               isActive
                 ? 'bg-surface text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:bg-surface-selected'
                 : tab.available
                   ? 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground'
-                  : 'text-foreground-muted hover:bg-surface-hover hover:text-foreground-secondary',
+                  : 'cursor-not-allowed text-foreground-muted',
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -83,6 +91,7 @@ export function ArtifactTabs({
                 <span className="lg:hidden">{tab.shortLabel}</span>
               </>
             )}
+            {tab.available ? null : <Lock className="size-3 shrink-0" aria-hidden="true" />}
           </button>
         )
       })}

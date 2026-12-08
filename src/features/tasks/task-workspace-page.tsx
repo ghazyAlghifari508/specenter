@@ -31,6 +31,7 @@ import {
   useProjectQuery,
   useSaveTaskWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
+import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { TaskVersion } from '@/schemas/task'
 import {
@@ -385,11 +386,12 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     }
   }
 
+  // Authoritative committed-artifact availability shared with the route guards and navbar.
+  const artifactAvailability = resolveArtifactAvailability(project)
   const readiness = getImplementationReadiness(project, workspace?.tasks ?? [])
   const implementationEntitled = Boolean(
     billingQuery.data && hasActivePaidEntitlement(billingQuery.data.subscription),
   )
-  const hasTasks = Boolean(project?.taskWorkspaceState ?? project?.taskGenerationResult)
   const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
   const selectedTask = workspace?.tasks.find((task) => task.id === workspace.selectedTaskId)
@@ -484,12 +486,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     <WorkspaceLayout
       projectName={project?.name ?? 'Project'}
       activeArtifact="tasks"
-      hasAc={Boolean(
-        project?.acceptanceCriteriaGenerationResult ||
-        (project?.acWorkspaceState?.criteria.length ?? 0) > 0,
-      )}
+      hasAc={artifactAvailability.ac}
       acNeedsReview={Boolean(project?.downstreamArtifactStatus?.acNeedsReview)}
-      hasTasks={hasTasks}
+      hasTasks={artifactAvailability.tasks}
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}
       activePanel={visiblePanel}
@@ -616,7 +615,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         }
       }}
     >
-      {!hasTasks && (!workspace || storeProjectId !== projectId) ? (
+      {!artifactAvailability.tasks && (!workspace || storeProjectId !== projectId) ? (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
           <span className="flex size-11 items-center justify-center rounded-[11px] border border-border bg-surface-elevated">
             <ListChecks className="size-5 text-foreground-muted" aria-hidden="true" />
