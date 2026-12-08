@@ -582,6 +582,16 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
     expect(app.container.textContent).toContain('No projects yet')
     expect(app.container.textContent).toContain('Create a project to start planning your software.')
 
+    // The no-projects state uses the approved folder artwork (no outer card).
+    const emptyArtwork = app.container.querySelector('[data-testid="project-empty-artwork"]')!
+    expect(emptyArtwork).not.toBeNull()
+    expect(emptyArtwork.getAttribute('viewBox')).toBe('0 0 300 215')
+    expect(emptyArtwork.getAttribute('class')).toContain('project-empty-art')
+    expect(emptyArtwork.querySelector('.sp-part-a')).not.toBeNull()
+    expect(emptyArtwork.querySelector('.sp-center')).not.toBeNull()
+    expect(emptyArtwork.querySelector('linearGradient')).not.toBeNull()
+    expect(app.container.querySelector('main a[href="/projects/new"]')).not.toBeNull()
+
     const archivedLink = app.container.querySelector('a[href="/app/archived"]') as HTMLAnchorElement
     await act(async () => {
       archivedLink.click()
@@ -590,6 +600,8 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
 
     expect(app.container.textContent).toContain('No archived projects')
     expect(app.container.textContent).toContain('Projects you archive will appear here.')
+    // Unrelated empty states keep their existing presentation.
+    expect(app.container.querySelector('[data-testid="project-empty-artwork"]')).toBeNull()
     expect(app.container.querySelector('main a[href="/projects/new"]')).toBeNull()
   })
 

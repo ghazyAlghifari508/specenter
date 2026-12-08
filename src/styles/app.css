@@ -684,6 +684,65 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --spec-illustration-accent: #00b8dd;
 }
 
+/*
+ * Project empty-state artwork (`/app` no-projects state): one folder with a
+ * partially visible specification document and the Specenter mark on the front.
+ * Scoped tokens only; no global theme tokens are changed.
+ */
+.project-empty-art {
+  --project-art-folder-top: #f0f4f6;
+  --project-art-folder-bottom: #dce4e9;
+
+  --project-art-paper-top: #ffffff;
+  --project-art-paper-bottom: #f3f6f8;
+
+  --project-art-shadow: #e8edef;
+
+  --project-art-folder-back: #d9e1e6;
+  --project-art-folder-back-outline: #b5c4cd;
+
+  --project-art-paper-outline: #b9c7cf;
+  --project-art-paper-fold: #e3eaee;
+  --project-art-paper-heading: #657782;
+  --project-art-paper-line: #bcc8ce;
+  --project-art-placeholder: #b7c7d0;
+
+  --project-art-folder-outline: #b5c4cd;
+  --project-art-folder-highlight: #ffffff;
+
+  --project-art-brand-ink: #8da0ac;
+}
+
+.dark .project-empty-art {
+  --project-art-folder-top: #353e44;
+  --project-art-folder-bottom: #282e32;
+
+  --project-art-paper-top: #3b4349;
+  --project-art-paper-bottom: #2b3338;
+
+  --project-art-shadow: #121212;
+
+  --project-art-folder-back: #242a2e;
+  --project-art-folder-back-outline: #53616a;
+
+  --project-art-paper-outline: #677780;
+  --project-art-paper-fold: #252e33;
+  --project-art-paper-heading: #bac7ce;
+  --project-art-paper-line: #64737b;
+  --project-art-placeholder: #5b6972;
+
+  --project-art-folder-outline: #677780;
+  --project-art-folder-highlight: #89959d;
+
+  --project-art-brand-ink: #8a9ba5;
+}
+
+/* The canonical mark geometry inherits its ink color here and keeps the brand cyan. */
+.project-empty-art-mark {
+  color: var(--project-art-brand-ink);
+  --sp-logo-accent: #00b8dd;
+}
+
 @keyframes specenter-generation-progress {
   0% {
     transform: translateX(-110%);

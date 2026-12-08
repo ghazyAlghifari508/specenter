@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { AlertCircle, Plus } from 'lucide-react'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
+import { ProjectEmptyArtwork } from './project-empty-artwork'
 
 export function EmptyStateIllustration() {
   return (
@@ -59,7 +60,7 @@ export function EmptyStateIllustration() {
 export function EmptyProjectLibraryState() {
   return (
     <div className="flex min-h-[460px] flex-col items-center justify-center gap-3.5 py-10 text-center">
-      <EmptyStateIllustration />
+      <ProjectEmptyArtwork />
       <h2 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
         No projects yet
       </h2>
