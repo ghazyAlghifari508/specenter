@@ -11,7 +11,6 @@ import {
 import type { ReactNode } from 'react'
 import { getPreHydrationThemeScript, ThemeProvider } from '@/lib/theme'
 import { useMockSessionHydration } from '@/stores/mock-session'
-import { PublicLayout } from '@/components/layout/public/public-layout'
 import { ToastProvider } from '@/components/ui/toast'
 import { PublicNotFound } from '@/features/errors/public-not-found'
 import appCss from '../styles/app.css?url'
@@ -60,11 +59,8 @@ function RootNotFoundComponent() {
       </div>
     )
   }
-  return (
-    <PublicLayout>
-      <PublicNotFound />
-    </PublicLayout>
-  )
+  // Standalone not-found presentation: no marketing navbar, footer, or badge.
+  return <PublicNotFound />
 }
 
 function RootComponent() {

@@ -67,12 +67,7 @@ function createF08TestRouter(options?: { initialEntry?: string; withThemeHarness
         <Outlet />
       </ThemeProvider>
     ),
-    notFoundComponent: () =>
-      wrap(
-        <PublicLayout>
-          <PublicNotFound />
-        </PublicLayout>,
-      ),
+    notFoundComponent: () => wrap(<PublicNotFound />),
   })
 
   const publicLayoutRoute = createRoute({
@@ -83,7 +78,6 @@ function createF08TestRouter(options?: { initialEntry?: string; withThemeHarness
         <Outlet />
       </PublicLayout>
     ),
-    notFoundComponent: () => wrap(<PublicNotFound />),
   })
 
   const homeRoute = createRoute({
@@ -112,7 +106,6 @@ function createF08TestRouter(options?: { initialEntry?: string; withThemeHarness
       return { slug: article.slug }
     },
     component: () => wrap(<div data-testid="help-article-route">Help article page</div>),
-    notFoundComponent: () => wrap(<PublicNotFound />),
   })
   const changelogRoute = createRoute({
     getParentRoute: () => publicLayoutRoute,
@@ -395,32 +388,42 @@ describe('F08 Legal pages, shared template, navigation, TOC, and Public 404', ()
     const app = await mountF08App({ initialEntry: '/unknown-public-page' })
     cleanups.push(app.unmount)
 
-    expect(app.container.querySelectorAll('header')).toHaveLength(1)
+    // Standalone error page: no marketing chrome, no badge, no generic illustration.
+    expect(app.container.querySelectorAll('header')).toHaveLength(0)
     expect(app.container.querySelectorAll('main')).toHaveLength(1)
-    expect(app.container.querySelectorAll('footer')).toHaveLength(1)
+    expect(app.container.querySelectorAll('footer')).toHaveLength(0)
 
-    const notFoundSection = app.container.querySelector('[data-testid="public-404-page"]')!
-    expect(notFoundSection).not.toBeNull()
-    expect(notFoundSection.textContent).toContain('ERROR 404')
-    expect(notFoundSection.textContent).toContain('Page not found')
-    expect(notFoundSection.textContent).toContain(
-      "The page you're looking for may have been moved or no longer exists.",
+    const notFoundPage = app.container.querySelector('[data-testid="public-404-page"]')!
+    expect(notFoundPage).not.toBeNull()
+    expect(notFoundPage.textContent).not.toContain('ERROR 404')
+    expect(notFoundPage.textContent).toContain('Page not found')
+    expect(notFoundPage.textContent).toContain(
+      "The page you're looking for doesn't exist or may have been moved.",
     )
     expect(
       app.container.querySelector('[data-testid="missing-document-illustration-desktop"]'),
-    ).not.toBeNull()
+    ).toBeNull()
     expect(
       app.container.querySelector('[data-testid="missing-document-illustration-mobile"]'),
-    ).not.toBeNull()
+    ).toBeNull()
 
-    // Footer legal links are present
-    const footer = app.container.querySelector('footer')!
-    expect(footer.querySelector('a[href="/privacy"]')).not.toBeNull()
-    expect(footer.querySelector('a[href="/terms"]')).not.toBeNull()
-    expect(footer.querySelector('a[href="/refund"]')).not.toBeNull()
+    // The artwork is 4 + authentic Specenter mark + 4.
+    const artwork = app.container.querySelector('[data-testid="not-found-artwork"]')!
+    expect(artwork.getAttribute('viewBox')).toBe('0 0 420 164')
+    expect(artwork.getAttribute('aria-label')).toBe('404')
+    const digitPaths = Array.from(artwork.querySelectorAll('path')).map((path) =>
+      path.getAttribute('d'),
+    )
+    expect(digitPaths).toContain('M64 16H88L36 100H82V70H104V100H124V120H104V154H82V120H10V101Z')
+    expect(digitPaths).toContain(
+      'M350 16H374L322 100H368V70H390V100H410V120H390V154H368V120H296V101Z',
+    )
+    expect(artwork.querySelector('.sp-part-a')).not.toBeNull()
+    expect(artwork.querySelector('.sp-part-b')).not.toBeNull()
+    expect(artwork.querySelector('.sp-center')).not.toBeNull()
 
-    // Navigate via Help center recovery button
-    const helpBtn = Array.from(notFoundSection.querySelectorAll('a')).find(
+    // Navigate via the Help center text link
+    const helpBtn = Array.from(notFoundPage.querySelectorAll('a')).find(
       (a) => a.textContent?.trim() === 'Help center',
     )!
     await act(async () => {
@@ -429,21 +432,22 @@ describe('F08 Legal pages, shared template, navigation, TOC, and Public 404', ()
     expect(app.router.state.location.pathname).toBe('/help')
     expect(app.container.querySelector('[data-testid="help-route"]')).not.toBeNull()
 
-    // Unknown /help/$slug uses route loader notFound() and still renders 1 navbar + 1 footer
+    // Unknown /help/$slug resolves through the root not-found boundary: standalone, no chrome
     await act(async () => {
       await app.router.navigate({ to: '/help/$slug', params: { slug: 'does-not-exist' } })
     })
-    expect(app.container.querySelectorAll('header')).toHaveLength(1)
-    expect(app.container.querySelectorAll('footer')).toHaveLength(1)
+    expect(app.container.querySelectorAll('header')).toHaveLength(0)
+    expect(app.container.querySelectorAll('footer')).toHaveLength(0)
     expect(app.container.querySelector('[data-testid="public-404-page"]')).not.toBeNull()
 
-    // Extra segment under existing public route (e.g. /privacy/extra) hits _public.notFoundComponent once inside PublicLayout
+    // Extra segment under an existing public route renders the same standalone page
     await act(async () => {
       await app.router.navigate({ to: '/privacy/extra' as '/' })
     })
-    expect(app.container.querySelectorAll('header')).toHaveLength(1)
-    expect(app.container.querySelectorAll('footer')).toHaveLength(1)
+    expect(app.container.querySelectorAll('header')).toHaveLength(0)
+    expect(app.container.querySelectorAll('footer')).toHaveLength(0)
     expect(app.container.querySelector('[data-testid="public-404-page"]')).not.toBeNull()
+    expect(app.container.querySelector('[data-testid="not-found-artwork"]')).not.toBeNull()
 
     // Navigate via Back to home recovery action
     const homeBtn = Array.from(

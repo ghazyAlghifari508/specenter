@@ -1,5 +1,4 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { PublicNotFound } from '@/features/errors/public-not-found'
 import { findHelpArticleBySlug } from '@/features/help/content/article-catalog'
 import { HelpArticlePage } from '@/features/help/help-article-page'
 
@@ -25,7 +24,6 @@ export const Route = createFileRoute('/_public/help/$slug')({
     }
   },
   component: HelpArticleRouteComponent,
-  notFoundComponent: PublicNotFound,
 })
 
 function HelpArticleRouteComponent() {
