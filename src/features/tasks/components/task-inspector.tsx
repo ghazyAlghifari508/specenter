@@ -1,9 +1,18 @@
 import { AlertTriangle, ExternalLink, MessageSquareText, X } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/button'
+import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { acknowledgeTaskReview } from '../domain/task-commands'
-import { getGroupLabel, getUnfinishedPrerequisiteIds } from '../domain/task-selectors'
+import { resolveTaskOwner } from '../domain/task-list-groups'
+import {
+  getGroupLabel,
+  getTaskPhases,
+  getTaskStatusLabel,
+  getUnfinishedPrerequisiteIds,
+  resolveTaskPhase,
+} from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskPriorityIndicator } from './task-priority-indicator'
+import { TaskStatusIndicator } from './task-status-indicator'
 
 export interface RequirementReference {
   id: string
@@ -14,15 +23,24 @@ export interface TaskInspectorProps {
   onEditWithAI: (taskId: string) => void
   onNavigateRequirement: (reference: RequirementReference) => void
   onClose: () => void
+  hierarchyNodes?: readonly FeatureHierarchyNode[]
 }
 
+/**
+ * Shared Task Detail surface for Canvas, List, and Kanban (R38.20 §31).
+ * Renders only canonical task metadata that exists: actual feature/subfeature
+ * ownership, phase, priority, status, objective, implementation scope,
+ * dependencies, verification, and source references.
+ */
 export function TaskInspector({
   onEditWithAI,
   onNavigateRequirement,
   onClose,
+  hierarchyNodes = [],
 }: TaskInspectorProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const runCommand = useTaskWorkspaceStore((state) => state.runCommand)
+  const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   if (!workspace?.selectedTaskId) {
     return null
   }
@@ -38,6 +56,11 @@ export function TaskInspector({
     ...task.sourceCriterionIds.map((id) => ({ id, type: 'Acceptance criterion' as const })),
     ...task.featureIds.map((id) => ({ id, type: 'Feature' as const })),
   ]
+  const owner = resolveTaskOwner(task, hierarchyNodes)
+  const ownerPath = [owner.featureTitle ?? owner.ownerTitle, owner.subfeatureTitle]
+    .filter(Boolean)
+    .join(' / ')
+  const phase = resolveTaskPhase(task, getTaskPhases(workspace))
 
   return (
     <aside
@@ -46,7 +69,7 @@ export function TaskInspector({
     >
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
         <div>
-          <p className="font-mono text-[10px] tracking-[0.06em] text-foreground-muted">
+          <p className="font-mono text-[11px] tracking-[0.06em] text-foreground-muted">
             {task.displayId}
           </p>
           <h2 className="mt-0.5 text-[14px] font-semibold text-foreground">Task details</h2>
@@ -56,23 +79,22 @@ export function TaskInspector({
         </IconButton>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4">
         <div>
-          <h3 className="text-[13px] leading-[19px] font-medium text-foreground">{task.title}</h3>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="inline-flex h-[28px] items-center rounded-[6px] border border-border-strong px-2 text-[11px] text-foreground-secondary">
-              {task.status}
+          <h3 className="text-[15px] leading-[21px] font-semibold text-foreground">{task.title}</h3>
+          <p className="mt-1 text-[13px] leading-[18px] text-foreground-secondary">{ownerPath}</p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <TaskStatusIndicator
+              status={task.status}
+              className="text-[12px] font-medium text-foreground-secondary"
+            />
+            <span className="text-[12px] text-foreground-muted">
+              {phase?.title ?? getGroupLabel(task.groupId)}
             </span>
-            <span className="rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-muted">
-              {getGroupLabel(task.groupId)}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-foreground-secondary">
-              <TaskPriorityIndicator priority={task.priority} />
-              {task.priority ?? 'medium'} priority
-            </span>
+            <TaskPriorityIndicator priority={task.priority} showLabel />
           </div>
           {unfinished.length > 0 ? (
-            <div className="mt-2 flex items-start gap-1.5 rounded-[8px] border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[11px] text-warning-text">
+            <div className="mt-2.5 flex items-start gap-1.5 rounded-[8px] border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[12px] text-warning-text">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>
                 {unfinished.length} prerequisite{unfinished.length === 1 ? '' : 's'} not done:{' '}
@@ -81,7 +103,7 @@ export function TaskInspector({
             </div>
           ) : null}
           {task.reviewState.required ? (
-            <div className="mt-2 rounded-[8px] border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[11px] text-warning-text">
+            <div className="mt-2.5 rounded-[8px] border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[12px] text-warning-text">
               <p>
                 Needs review:{' '}
                 {task.reviewState.reasons.join('; ') || 'Source requirements changed.'}
@@ -106,68 +128,101 @@ export function TaskInspector({
           ) : null}
         </div>
 
-        <InspectorSection title="Objective">
-          <p className="text-[12px] leading-[18px] text-foreground-secondary">{task.description}</p>
-        </InspectorSection>
+        {task.description.trim() ? (
+          <InspectorSection title="Objective">
+            <p className="text-[13px] leading-[20px] text-foreground-secondary">
+              {task.description}
+            </p>
+          </InspectorSection>
+        ) : null}
 
-        <InspectorSection title="Implementation scope">
-          {task.implementationScope.length === 0 ? (
-            <p className="text-[12px] text-foreground-muted">Not specified</p>
-          ) : (
-            <ul className="list-disc space-y-1 pl-4 text-[12px] leading-[18px] text-foreground-secondary">
+        {task.implementationScope.length > 0 ? (
+          <InspectorSection title="Implementation details">
+            <ul className="list-disc space-y-1 pl-4 text-[13px] leading-[20px] text-foreground-secondary">
               {task.implementationScope.map((item, index) => (
                 <li key={`${item}-${index}`}>{item}</li>
               ))}
             </ul>
-          )}
-        </InspectorSection>
+          </InspectorSection>
+        ) : null}
 
-        <InspectorSection title="Prerequisites">
-          {task.prerequisiteTaskIds.length === 0 ? (
-            <p className="text-[12px] text-foreground-muted">No prerequisites</p>
-          ) : (
+        {task.prerequisiteTaskIds.length > 0 ? (
+          <InspectorSection title="Dependencies">
             <ul className="space-y-1">
               {task.prerequisiteTaskIds.map((id) => {
                 const prerequisite = byId.get(id)
-                return (
-                  <li key={id} className="flex items-center justify-between text-[12px]">
+                const label = (
+                  <>
+                    <span className="font-mono text-[11px] text-foreground-muted">
+                      {prerequisite?.displayId ?? id}
+                    </span>{' '}
                     <span className="text-foreground-secondary">
-                      {prerequisite?.displayId ?? id} — {prerequisite?.title ?? 'Missing task'}
+                      {prerequisite?.title ?? 'Missing task'}
                     </span>
-                    <span className="text-[10px] text-foreground-muted">
-                      {prerequisite?.status ?? '—'}
+                  </>
+                )
+                return (
+                  <li key={id} className="flex items-center justify-between gap-2 text-[13px]">
+                    {prerequisite ? (
+                      <button
+                        type="button"
+                        className="min-w-0 truncate text-left hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+                        onClick={() => selectTask(prerequisite.id)}
+                      >
+                        {label}
+                      </button>
+                    ) : (
+                      <span className="min-w-0 truncate">{label}</span>
+                    )}
+                    <span className="shrink-0 text-[12px] text-foreground-muted">
+                      {prerequisite ? getTaskStatusLabel(prerequisite.status) : '—'}
                     </span>
                   </li>
                 )
               })}
             </ul>
-          )}
-        </InspectorSection>
+          </InspectorSection>
+        ) : null}
 
-        <InspectorSection title="Dependent tasks">
-          {dependents.length === 0 ? (
-            <p className="text-[12px] text-foreground-muted">No dependent tasks</p>
-          ) : (
+        {dependents.length > 0 ? (
+          <InspectorSection title="Dependent tasks">
             <ul className="space-y-1">
               {dependents.map((dependent) => (
-                <li key={dependent.id} className="text-[12px] text-foreground-secondary">
-                  {dependent.displayId} — {dependent.title}
+                <li key={dependent.id} className="text-[13px]">
+                  <button
+                    type="button"
+                    className="min-w-0 truncate text-left text-foreground-secondary hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+                    onClick={() => selectTask(dependent.id)}
+                  >
+                    <span className="font-mono text-[11px] text-foreground-muted">
+                      {dependent.displayId}
+                    </span>{' '}
+                    {dependent.title}
+                  </button>
                 </li>
               ))}
             </ul>
-          )}
-        </InspectorSection>
+          </InspectorSection>
+        ) : null}
 
-        <InspectorSection title="Related requirements">
-          {references.length === 0 ? (
-            <p className="text-[12px] text-foreground-muted">No linked source items</p>
-          ) : (
+        {task.verificationRequirements.length > 0 ? (
+          <InspectorSection title="Verification">
+            <ul className="list-disc space-y-1 pl-4 text-[13px] leading-[20px] text-foreground-secondary">
+              {task.verificationRequirements.map((item, index) => (
+                <li key={`${item}-${index}`}>{item}</li>
+              ))}
+            </ul>
+          </InspectorSection>
+        ) : null}
+
+        {references.length > 0 ? (
+          <InspectorSection title="Source references">
             <ul className="space-y-1">
               {references.map((reference) => (
                 <li key={`${reference.type}-${reference.id}`}>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 text-[12px] text-accent-text hover:underline"
+                    className="inline-flex items-center gap-1 text-[13px] text-accent-text hover:underline"
                     onClick={() => onNavigateRequirement(reference)}
                   >
                     <span className="text-foreground-muted">{reference.type}:</span> {reference.id}
@@ -176,24 +231,12 @@ export function TaskInspector({
                 </li>
               ))}
             </ul>
-          )}
-        </InspectorSection>
-
-        <InspectorSection title="Verification requirements">
-          {task.verificationRequirements.length === 0 ? (
-            <p className="text-[12px] text-foreground-muted">Not specified</p>
-          ) : (
-            <ul className="list-disc space-y-1 pl-4 text-[12px] leading-[18px] text-foreground-secondary">
-              {task.verificationRequirements.map((item, index) => (
-                <li key={`${item}-${index}`}>{item}</li>
-              ))}
-            </ul>
-          )}
-        </InspectorSection>
+          </InspectorSection>
+        ) : null}
 
         {task.lastStatusUpdate ? (
           <InspectorSection title="Last status update">
-            <p className="text-[12px] text-foreground-secondary">
+            <p className="text-[13px] leading-[20px] text-foreground-secondary">
               {task.lastStatusUpdate.source === 'cli' ? 'CLI' : 'Workspace'} —{' '}
               {new Date(task.lastStatusUpdate.updatedAt).toLocaleString()}
               {task.lastStatusUpdate.eventId ? ` — ${task.lastStatusUpdate.eventId}` : ''}
@@ -216,7 +259,7 @@ function InspectorSection({ title, children }: { title: string; children: React.
   return (
     <section>
       <div className="mb-1.5 flex items-center justify-between">
-        <h4 className="text-[11px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
+        <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-foreground-secondary">
           {title}
         </h4>
       </div>

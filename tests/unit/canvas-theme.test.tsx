@@ -9,6 +9,7 @@ import { TaskListView } from '@/features/tasks/components/task-list-view'
 import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
 import { TaskPhaseNavigation } from '@/features/tasks/components/task-phase-navigation'
 import { initializeTaskWorkspace, setTaskStatus } from '@/features/tasks/domain/task-commands'
+import { TaskInspector } from '@/features/tasks/components/task-inspector'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { ThemeProvider, useTheme } from '@/lib/theme'
 
@@ -35,6 +36,8 @@ function ThemeControls() {
 
 function TaskWorkspaceViews() {
   const activeView = useTaskWorkspaceStore((state) => state.workspace?.activeView)
+  const selectedTaskId = useTaskWorkspaceStore((state) => state.workspace?.selectedTaskId)
+  const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   return (
     <div className="flex h-[400px] w-full flex-col">
       <TaskWorkspaceToolbar />
@@ -42,6 +45,13 @@ function TaskWorkspaceViews() {
       {activeView === 'canvas' ? <TaskCanvas /> : null}
       {activeView === 'list' ? <TaskListView /> : null}
       {activeView === 'kanban' ? <TaskKanbanView /> : null}
+      {selectedTaskId ? (
+        <TaskInspector
+          onEditWithAI={() => undefined}
+          onNavigateRequirement={() => undefined}
+          onClose={() => selectTask(null)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -330,6 +340,43 @@ describe('planning canvas theme resolution', () => {
     )
     expect(container.textContent).not.toContain('Theme a canvas node')
     expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual(['task_theme_2'])
+    expect(container.textContent).not.toContain('Group by')
+    expect(container.textContent).toContain('Not started')
+    expect(container.textContent).toContain('Project foundation')
+    expect(container.querySelector('[aria-label="Select Not started tasks"]')).not.toBeNull()
+    const cardCheckbox = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Select Search transaction tasks"]',
+    )
+    act(() => cardCheckbox?.click())
+    expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual([
+      'task_theme_2',
+      'task_theme_3',
+    ])
+    // Card checkbox toggles selection only; it must not open Task Detail.
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId ?? null).toBeNull()
+    const columnCheckbox = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Select Not started tasks"]',
+    )
+    act(() => columnCheckbox?.click())
+    // Column deselect is scoped to this column + phase; task_theme_2 is preserved.
+    expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual(['task_theme_2'])
+    const cardButton = container.querySelector<HTMLButtonElement>(
+      '[aria-label="View task details: Search transaction tasks"]',
+    )
+    act(() => cardButton?.click())
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBe('task_theme_3')
+    const inspector = container.querySelector('[aria-label="Task details"]')
+    expect(inspector?.textContent).toContain('Search transaction tasks')
+    expect(inspector?.textContent).toContain('Project foundation')
+    expect(inspector?.textContent).toContain('Not started')
+    expect(inspector?.textContent).toContain('Product features')
+    expect(inspector?.textContent).toContain('Important')
+    expect(inspector?.textContent).toContain('Dependencies')
+    const prerequisiteButton = Array.from(inspector?.querySelectorAll('button') ?? []).find(
+      (button) => button.textContent?.includes('Connect the canvas dependency'),
+    )
+    act(() => prerequisiteButton?.click())
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBe('task_theme_2')
 
     const canvasTab = Array.from(
       container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),

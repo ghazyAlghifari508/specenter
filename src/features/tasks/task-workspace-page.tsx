@@ -721,6 +721,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
           {workspace.selectedTaskId ? (
             <TaskInspector
+              hierarchyNodes={project?.featureCanvasState?.nodes ?? []}
               onEditWithAI={openEditWithAI}
               onNavigateRequirement={navigateRequirement}
               onClose={() => selectTask(null)}
