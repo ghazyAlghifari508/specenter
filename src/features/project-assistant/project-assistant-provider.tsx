@@ -22,6 +22,7 @@ import {
   createProjectAssistantConversation,
   migrateProjectAssistantConversations,
 } from '@/features/project-assistant/domain/project-assistant'
+import { normalizeLegacyConversationTitles } from '@/features/project-assistant/domain/conversation-title'
 import {
   applyProjectAssistantProposal,
   discardProjectAssistantProposal,
@@ -128,6 +129,7 @@ export function ProjectAssistantProvider({
   const initializationRef = useRef<Promise<void> | null>(null)
   const initializedProjectRef = useRef<string | null>(null)
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const legacyTitlePersistRef = useRef<ProjectAssistantState | null>(null)
   const currentArtifactRef = useRef<ProjectAssistantArtifactTarget | null>(null)
   const [activeArtifact, setActiveArtifact] = useState<ProjectAssistantArtifactTarget | null>(null)
   const [target, setTargetState] = useState<ProjectAssistantArtifactTarget>('prd')
@@ -160,15 +162,6 @@ export function ProjectAssistantProvider({
     }),
     [project],
   )
-
-  useEffect(() => {
-    const savedState = project?.projectAssistantState
-    if (savedState && stateRef.current !== savedState) {
-      stateRef.current = savedState
-      setState(savedState)
-      initializedProjectRef.current = projectId
-    }
-  }, [project?.projectAssistantState, projectId])
 
   const persistState = useCallback(
     async (
@@ -208,6 +201,31 @@ export function ProjectAssistantProvider({
     [projectId, saveMutation],
   )
 
+  // Adopts a persisted state, replacing legacy generic conversation titles
+  // ("Conversation 2", …) with contextual ones derived from each
+  // conversation's own messages. The normalization is idempotent and is
+  // persisted at most once per loaded source state; ids and timestamps are
+  // never touched.
+  const adoptLoadedState = useCallback(
+    async (savedState: ProjectAssistantState, persistNormalizedTitle: boolean) => {
+      const normalized = normalizeLegacyConversationTitles(savedState)
+      stateRef.current = normalized
+      setState(normalized)
+      initializedProjectRef.current = projectId
+      if (!persistNormalizedTitle || normalized === savedState) return
+      if (legacyTitlePersistRef.current === savedState) return
+      legacyTitlePersistRef.current = savedState
+      await persistState(normalized).catch(() => undefined)
+    },
+    [persistState, projectId],
+  )
+
+  useEffect(() => {
+    const savedState = project?.projectAssistantState
+    if (!savedState || stateRef.current === savedState) return
+    void adoptLoadedState(savedState, true)
+  }, [adoptLoadedState, project?.projectAssistantState])
+
   const ensureInitialized = useCallback(
     async (preferredTarget: ProjectAssistantArtifactTarget) => {
       if (initializedProjectRef.current === projectId && stateRef.current) return
@@ -217,9 +235,7 @@ export function ProjectAssistantProvider({
         project
       if (!latestProject) return
       if (latestProject.projectAssistantState) {
-        stateRef.current = latestProject.projectAssistantState
-        setState(latestProject.projectAssistantState)
-        initializedProjectRef.current = projectId
+        await adoptLoadedState(latestProject.projectAssistantState, true)
         return
       }
 
@@ -247,7 +263,7 @@ export function ProjectAssistantProvider({
         initializationRef.current = null
       }
     },
-    [ownerId, persistState, project, projectId, queryClient],
+    [adoptLoadedState, ownerId, persistState, project, projectId, queryClient],
   )
 
   const setTarget = useCallback((nextTarget: ProjectAssistantArtifactTarget) => {
@@ -283,6 +299,12 @@ export function ProjectAssistantProvider({
   const createConversation = useCallback(async () => {
     const current = stateRef.current
     if (!current) return
+    // Reuse the current empty conversation instead of stacking up
+    // indistinguishable empty "New chat" entries.
+    if (getActiveProjectAssistantConversation(current)?.messages.length === 0) {
+      setError(null)
+      return
+    }
     const next = createProjectAssistantConversation(
       current,
       targetRef.current,

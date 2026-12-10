@@ -7,6 +7,12 @@ import type {
 } from '@/schemas/project-assistant'
 import { SelectedPrdContextSchema } from '@/schemas/prd'
 import { ProjectAssistantStateSchema } from '@/schemas/project-assistant'
+import {
+  deriveConversationTitleFromMessages,
+  isGenericConversationTitle,
+  NEW_CHAT_TITLE,
+  resolveConversationTitle,
+} from './conversation-title'
 
 export interface LegacyAssistantMessage {
   id: string
@@ -83,7 +89,10 @@ export function migrateProjectAssistantConversations(
       conversations.push({
         id,
         projectId,
-        title: legacyConversation.title ?? 'Conversation',
+        title: resolveConversationTitle({
+          title: legacyConversation.title ?? NEW_CHAT_TITLE,
+          messages,
+        }),
         originTarget: target,
         messages,
         createdAt: legacyConversation.createdAt,
@@ -106,7 +115,7 @@ export function migrateProjectAssistantConversations(
     conversations.push({
       id,
       projectId,
-      title: 'New conversation',
+      title: NEW_CHAT_TITLE,
       originTarget: preferredTarget,
       messages: [],
       createdAt,
@@ -151,15 +160,20 @@ export function appendProjectAssistantMessage(
 ): ProjectAssistantState {
   return {
     ...state,
-    conversations: state.conversations.map((conversation) =>
-      conversation.id === conversationId
-        ? {
-            ...conversation,
-            messages: [...conversation.messages, message],
-            updatedAt: message.createdAt,
-          }
-        : conversation,
-    ),
+    conversations: state.conversations.map((conversation) => {
+      if (conversation.id !== conversationId) return conversation
+      const title =
+        message.role === 'user' && isGenericConversationTitle(conversation.title)
+          ? (deriveConversationTitleFromMessages([...conversation.messages, message]) ??
+            conversation.title)
+          : conversation.title
+      return {
+        ...conversation,
+        title,
+        messages: [...conversation.messages, message],
+        updatedAt: message.createdAt,
+      }
+    }),
   }
 }
 
@@ -172,7 +186,7 @@ export function createProjectAssistantConversation(
   const conversation: ProjectAssistantConversation = {
     id,
     projectId: state.projectId,
-    title: `Conversation ${state.conversations.length + 1}`,
+    title: NEW_CHAT_TITLE,
     originTarget: target,
     messages: [],
     createdAt,
