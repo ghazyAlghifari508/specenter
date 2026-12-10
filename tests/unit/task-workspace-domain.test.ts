@@ -235,7 +235,7 @@ describe('F16 dependency invariants and canonical seed', () => {
     useTaskWorkspaceStore.getState().resetTaskStore()
   })
 
-  it('keeps priority through task edits, AI proposal review, and unique Kanban groupings', () => {
+  it('keeps priority through task edits, AI proposal review, and unique Kanban status columns', () => {
     const state = makeWorkspace(
       defaultSeeds().map((task, index) => ({
         ...task,
@@ -308,11 +308,18 @@ describe('F16 dependency invariants and canonical seed', () => {
       {},
       NOW,
     ).state
-    for (const grouping of ['status', 'priority'] as const) {
-      const groups = getKanbanGroups(mixedStatus.tasks, mixedStatus.kanbanOrder, grouping)
-      const groupedIds = groups.flatMap((group) => group.tasks.map((task) => task.id))
-      expect(groupedIds.sort()).toEqual(mixedStatus.tasks.map((task) => task.id).sort())
-      expect(new Set(groupedIds).size).toBe(groupedIds.length)
+    const groups = getKanbanGroups(mixedStatus.tasks, mixedStatus.kanbanOrder)
+    expect(groups.map((group) => group.status)).toEqual([
+      'To do',
+      'In progress',
+      'In review',
+      'Done',
+    ])
+    const groupedIds = groups.flatMap((group) => group.tasks.map((task) => task.id))
+    expect(groupedIds.sort()).toEqual(mixedStatus.tasks.map((task) => task.id).sort())
+    expect(new Set(groupedIds).size).toBe(groupedIds.length)
+    for (const group of groups) {
+      expect(group.tasks.every((task) => task.status === group.status)).toBe(true)
     }
   })
 

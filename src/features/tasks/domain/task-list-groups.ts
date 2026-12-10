@@ -10,6 +10,84 @@ export interface TaskListGroup {
   totalCount: number
 }
 
+export interface TaskOwnerResolution {
+  ownerId: string | null
+  /** Primary owner for compact surfaces: parent feature for subfeature-owned tasks. */
+  ownerTitle: string
+  featureTitle: string | null
+  subfeatureTitle: string | null
+  isProjectLevel: boolean
+}
+
+interface OwnerContext {
+  nodeById: Map<string, FeatureHierarchyNode>
+  nodeIndex: Map<string, number>
+  root: FeatureHierarchyNode | undefined
+}
+
+function buildOwnerContext(
+  hierarchyNodes: readonly FeatureHierarchyNode[],
+): OwnerContext {
+  return {
+    nodeById: new Map(hierarchyNodes.map((node) => [node.id, node])),
+    nodeIndex: new Map(hierarchyNodes.map((node, index) => [node.id, index])),
+    root: hierarchyNodes.find((node) => node.kind === 'project'),
+  }
+}
+
+/**
+ * Resolves a task's canonical feature ownership (R38.20 §18): valid
+ * subfeature ownership keeps the specific subfeature for detail surfaces and
+ * rolls compact surfaces up to the parent feature; valid feature/module
+ * ownership resolves to that node; anything else is project-level.
+ */
+export function resolveTaskOwner(
+  task: ImplementationTask,
+  hierarchyNodes: readonly FeatureHierarchyNode[],
+): TaskOwnerResolution {
+  const { nodeById, root } = buildOwnerContext(hierarchyNodes)
+  for (const subfeatureId of task.subfeatureIds ?? []) {
+    const subfeature = nodeById.get(subfeatureId)
+    if (subfeature?.kind !== 'subfeature') continue
+    const parent = subfeature.parentId ? nodeById.get(subfeature.parentId) : undefined
+    if (parent?.kind === 'feature') {
+      return {
+        ownerId: parent.id,
+        ownerTitle: parent.title,
+        featureTitle: parent.title,
+        subfeatureTitle: subfeature.title,
+        isProjectLevel: false,
+      }
+    }
+  }
+  for (const featureId of task.featureIds) {
+    const node = nodeById.get(featureId)
+    if (node?.kind === 'feature' || node?.kind === 'module') {
+      return {
+        ownerId: node.id,
+        ownerTitle: node.title,
+        featureTitle: node.kind === 'feature' ? node.title : null,
+        isProjectLevel: false,
+        subfeatureTitle: null,
+      }
+    }
+  }
+  return {
+    ownerId: root?.id ?? null,
+    ownerTitle: root?.title ?? 'Project foundation',
+    featureTitle: null,
+    subfeatureTitle: null,
+    isProjectLevel: true,
+  }
+}
+
+/** Compact owner label for cards and other dense surfaces. */
+export function getTaskOwnerTitle(
+  task: ImplementationTask,
+  hierarchyNodes: readonly FeatureHierarchyNode[],
+): string {
+  return resolveTaskOwner(task, hierarchyNodes).ownerTitle
+}
 interface ResolvedGroup {
   key: string
   ownerId: string | null
@@ -29,42 +107,24 @@ export function buildTaskListGroups(
   tasks: readonly ImplementationTask[],
   hierarchyNodes: readonly FeatureHierarchyNode[],
 ): TaskListGroup[] {
-  const nodeById = new Map(hierarchyNodes.map((node) => [node.id, node]))
-  const nodeIndex = new Map(hierarchyNodes.map((node, index) => [node.id, index]))
-  const root = hierarchyNodes.find((node) => node.kind === 'project')
-  const projectGroup: ResolvedGroup = {
-    key: `project:${root?.id ?? 'project'}`,
-    ownerId: root?.id ?? null,
-    title: root?.title ?? 'Project foundation',
-    sortIndex: -1,
-  }
-
+  const { nodeIndex } = buildOwnerContext(hierarchyNodes)
   const resolveGroup = (task: ImplementationTask): ResolvedGroup => {
-    for (const subfeatureId of task.subfeatureIds ?? []) {
-      const subfeature = nodeById.get(subfeatureId)
-      if (subfeature?.kind !== 'subfeature') continue
-      const parent = subfeature.parentId ? nodeById.get(subfeature.parentId) : undefined
-      if (parent?.kind === 'feature') {
-        return {
-          key: `owner:${parent.id}`,
-          ownerId: parent.id,
-          title: parent.title,
-          sortIndex: nodeIndex.get(parent.id) ?? Number.MAX_SAFE_INTEGER,
-        }
+    const owner = resolveTaskOwner(task, hierarchyNodes)
+    const isProject = owner.isProjectLevel
+    if (isProject) {
+      return {
+        key: `project:${owner.ownerId ?? 'project'}`,
+        ownerId: owner.ownerId,
+        title: owner.ownerTitle,
+        sortIndex: -1,
       }
     }
-    for (const featureId of task.featureIds) {
-      const node = nodeById.get(featureId)
-      if (node?.kind === 'feature' || node?.kind === 'module') {
-        return {
-          key: `owner:${node.id}`,
-          ownerId: node.id,
-          title: node.title,
-          sortIndex: nodeIndex.get(node.id) ?? Number.MAX_SAFE_INTEGER,
-        }
-      }
+    return {
+      key: `owner:${owner.ownerId}`,
+      ownerId: owner.ownerId,
+      title: owner.ownerTitle,
+      sortIndex: nodeIndex.get(owner.ownerId ?? '') ?? Number.MAX_SAFE_INTEGER,
     }
-    return projectGroup
   }
 
   const buckets = new Map<string, { resolved: ResolvedGroup; tasks: ImplementationTask[] }>()

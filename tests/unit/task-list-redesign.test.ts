@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import { buildTaskListGroups, getTaskSelectionState } from '@/features/tasks/domain/task-list-groups'
+import {
+  buildTaskListGroups,
+  getTaskOwnerTitle,
+  getTaskSelectionState,
+  resolveTaskOwner,
+} from '@/features/tasks/domain/task-list-groups'
 import {
   getActivePhaseId,
   getTaskPhases,
@@ -115,6 +120,38 @@ describe('feature-grouped task list derivation (R38.19)', () => {
       'stale_task',
     ])
     expect(byTitle.get('Pulseboard')).toMatchObject({ doneCount: 1, totalCount: 2 })
+  })
+
+  it('resolves compact card owner and detailed ownership path from canonical metadata', () => {
+    const subfeatureTask = makeTask({
+      id: 'mfa_card',
+      featureIds: ['feat_auth'],
+      subfeatureIds: ['sub_mfa'],
+    })
+    expect(resolveTaskOwner(subfeatureTask, hierarchy)).toEqual({
+      ownerId: 'feat_auth',
+      ownerTitle: 'Authentication',
+      featureTitle: 'Authentication',
+      subfeatureTitle: 'MFA enrollment',
+      isProjectLevel: false,
+    })
+    // Compact Kanban cards roll subfeatures up to the parent feature (R38.20 §18).
+    expect(getTaskOwnerTitle(subfeatureTask, hierarchy)).toBe('Authentication')
+
+    const moduleTask = makeTask({ id: 'module_card', featureIds: ['mod_platform'] })
+    expect(resolveTaskOwner(moduleTask, hierarchy)).toMatchObject({
+      ownerTitle: 'Platform',
+      featureTitle: null,
+      subfeatureTitle: null,
+      isProjectLevel: false,
+    })
+
+    const projectTask = makeTask({ id: 'project_card', featureIds: [] })
+    expect(resolveTaskOwner(projectTask, hierarchy)).toMatchObject({
+      ownerTitle: 'Pulseboard',
+      isProjectLevel: true,
+    })
+    expect(getTaskOwnerTitle(projectTask, [])).toBe('Project foundation')
   })
 
   it('counts only the phase-scoped tasks handed to the grouper', () => {

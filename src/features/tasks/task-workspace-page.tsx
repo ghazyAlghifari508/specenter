@@ -714,7 +714,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             {workspace.activeView === 'list' ? (
               <TaskListView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
             ) : null}
-            {workspace.activeView === 'kanban' ? <TaskKanbanView /> : null}
+            {workspace.activeView === 'kanban' ? (
+              <TaskKanbanView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
+            ) : null}
           </div>
 
           {workspace.selectedTaskId ? (

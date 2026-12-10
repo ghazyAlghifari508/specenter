@@ -70,19 +70,22 @@ export function getPrerequisiteOptions(
   return state.tasks.filter((task) => !descendants.has(task.id))
 }
 
-export type TaskKanbanGroupBy = 'status' | 'priority'
-
 export interface TaskKanbanGroup {
   id: string
+  status: TaskImplementationStatus
   label: string
   tasks: ImplementationTask[]
 }
 
-/** Builds a unique view over canonical tasks, repairing stale ordering entries in presentation only. */
+/**
+ * Builds the status columns over canonical tasks, repairing stale ordering
+ * entries in presentation only. Kanban grouping is always by canonical
+ * execution status (R38.20 §6); the `kanbanOrder` artifact field is consumed
+ * read-only here and maintained by task commands.
+ */
 export function getKanbanGroups(
   tasks: readonly ImplementationTask[],
   kanbanOrder: TaskWorkspaceState['kanbanOrder'],
-  groupBy: TaskKanbanGroupBy,
 ): TaskKanbanGroup[] {
   const taskById = new Map(tasks.map((task) => [task.id, task]))
   const seen = new Set<string>()
@@ -90,20 +93,6 @@ export function getKanbanGroups(
     if (seen.has(task.id)) return
     seen.add(task.id)
     group.push(task)
-  }
-
-  if (groupBy === 'priority') {
-    const groups = [
-      { id: 'high', label: 'High', tasks: [] as ImplementationTask[] },
-      { id: 'medium', label: 'Medium', tasks: [] as ImplementationTask[] },
-      { id: 'low', label: 'Low', tasks: [] as ImplementationTask[] },
-    ]
-    const groupById = new Map(groups.map((group) => [group.id, group]))
-    for (const task of [...tasks].sort((a, b) => a.order - b.order)) {
-      const group = groupById.get(task.priority ?? 'medium')
-      if (group) addOnce(group.tasks, task)
-    }
-    return groups
   }
 
   return TASK_STATUSES.map((status) => {
@@ -115,7 +104,7 @@ export function getKanbanGroups(
     for (const task of [...tasks].sort((a, b) => a.order - b.order)) {
       if (task.status === status) addOnce(group, task)
     }
-    return { id: status, label: status, tasks: group }
+    return { id: status, status, label: status, tasks: group }
   })
 }
 
