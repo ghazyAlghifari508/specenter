@@ -1,0 +1,346 @@
+import { describe, expect, it } from 'vitest'
+import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
+import type { InitialPrdHandoff } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { buildAdaptivePrd } from '@/features/prd/domain/generation/build-prd'
+import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
+import { serializeTasksToMarkdown } from '@/features/project-export/domain/tasks-markdown'
+import {
+  initializeTaskWorkspace,
+  needsTaskWorkspaceNormalization,
+  normalizeTaskWorkspace,
+} from '@/features/tasks/domain/task-commands'
+import {
+  getOwnerTaskCounts,
+  getProjectLevelTasks,
+  getTaskPhases,
+  getTaskPrimaryOwnerId,
+  getTaskPriorityLabel,
+  getTasksByFeature,
+  getTasksBySubfeature,
+} from '@/features/tasks/domain/task-selectors'
+import type { ProjectRecord } from '@/schemas/project'
+import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
+import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
+import { createMockTaskGenerationService } from '@/services/mock/task-generation'
+import {
+  fintrackFixture,
+  spaceGameFixture,
+  staticPortfolioFixture,
+  type PrdFixture,
+} from './prd-generation.fixtures'
+
+const NOW = '2026-12-07T00:00:00.000Z'
+
+function projectWithPrd(fixture: PrdFixture, handoff: InitialPrdHandoff): ProjectRecord {
+  const seeded = initializePrdWorkspaceFromProject({
+    ...fixture.project,
+    initialPrdHandoff: handoff,
+  })
+  if (!seeded.ok) {
+    throw new Error(`Expected the PRD workspace to seed: ${seeded.error}`)
+  }
+  return {
+    ...fixture.project,
+    featureCanvasState: fixture.canvas,
+    initialPrdHandoff: handoff,
+    prdWorkspaceState: seeded.state,
+  }
+}
+
+interface ManualCriterion {
+  id: string
+  featureId: string
+  moduleTitle: string
+  sourceRequirementIds: string[]
+  title: string
+  givenText: string
+  whenText: string
+  thenText: string
+  additionalConditions: Array<{ id: string; phase: 'given' | 'when' | 'then'; text: string }>
+  scenarioType: 'happy-path' | 'validation' | 'error-handling' | 'access-control' | null
+  order: number
+}
+
+async function generateTasksFor(
+  fixture: PrdFixture,
+  manualCriteria?: ManualCriterion[],
+) {
+  const built = buildAdaptivePrd({
+    project: fixture.project,
+    canvasState: fixture.canvas,
+    operationId: 'prd_op_decomposition',
+    generatedAt: NOW,
+  })
+  const project = projectWithPrd(fixture, built.handoff)
+  const document = project.prdWorkspaceState!.document
+
+  const criteriaResult: AcceptanceCriteriaGenerationResult =
+    manualCriteria !== undefined
+      ? {
+          operationId: 'ac_op_decomposition_manual',
+          projectId: project.id,
+          projectName: project.name,
+          sourcePrdRevision: document.documentRevision,
+          sourceMeaningfulPrdRevision: document.meaningfulRevision,
+          sourceFeatureRevision: document.sourceFeatureRevision,
+          criteria: manualCriteria,
+          generatedAt: NOW,
+        }
+      : await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
+          operationId: 'ac_op_decomposition',
+          project,
+          document,
+          delayMs: 0,
+        })
+
+  const workspace = createAcWorkspaceFromGeneration(
+    project.id,
+    criteriaResult,
+    NOW,
+    fixture.canvas.nodes,
+  )
+  const tasks = await createMockTaskGenerationService().generateTasks({
+    project,
+    workspace,
+    operationId: 'task_op_decomposition',
+    projectId: project.id,
+    sourcePrdRevision: document.documentRevision,
+    sourceAcRevision: workspace.revision,
+    sourceFeatureRevision: fixture.canvas.hierarchyRevision,
+    sourceStackRevision: fixture.canvas.stackRevision,
+    delayMs: 0,
+  })
+  return { project, tasks }
+}
+
+const recordTransactionCriterion: ManualCriterion = {
+  id: 'AC-01',
+  featureId: 'feat_record_transactions',
+  moduleTitle: 'Transactions',
+  sourceRequirementIds: ['sec_core_features'],
+  title: 'Record a transaction',
+  givenText: 'A signed-in user opens the transaction form',
+  whenText: 'A valid amount, category, and date are submitted',
+  thenText: 'The transaction is stored and appears in history',
+  additionalConditions: [],
+  scenarioType: 'happy-path',
+  order: 0,
+}
+
+describe('R38.17 adaptive task decomposition', () => {
+  it('decomposes a complex feature into concrete subfeature and slot tasks', async () => {
+    const fixture = fintrackFixture()
+    const { project, tasks } = await generateTasksFor(fixture, [recordTransactionCriterion])
+
+    expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+    const titles = tasks.tasks.map((task) => task.title)
+    expect(titles).not.toContain('Implement Record transactions')
+
+    const recordTasks = tasks.tasks.filter((task) =>
+      task.featureIds.includes('feat_record_transactions'),
+    )
+    expect(recordTasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ title: 'Enter amount' }),
+        expect.objectContaining({ title: 'Select category' }),
+        expect.objectContaining({ title: 'Choose transaction date' }),
+        expect.objectContaining({ title: 'Implement transactions validation' }),
+        expect.objectContaining({ title: 'Connect transactions to PostgreSQL' }),
+        expect.objectContaining({ title: 'Implement transactions calculations' }),
+        expect.objectContaining({ title: 'Integrate transactions workflow' }),
+      ]),
+    )
+
+    const subfeatureIds = new Set(
+      fixture.canvas.nodes
+        .filter((node) => node.kind === 'subfeature' && node.parentId === 'feat_record_transactions')
+        .map((node) => node.id),
+    )
+    for (const task of recordTasks.filter((task) => (task.subfeatureIds ?? []).length > 0)) {
+      expect(task.subfeatureIds).toHaveLength(1)
+      expect(subfeatureIds.has(task.subfeatureIds![0]!)).toBe(true)
+      expect(task.featureIds).toEqual(['feat_record_transactions'])
+    }
+
+    const integration = recordTasks.find((task) => task.title === 'Integrate transactions workflow')
+    const subTaskIds = recordTasks
+      .filter((task) => (task.subfeatureIds ?? []).length > 0)
+      .map((task) => task.id)
+    for (const subTaskId of subTaskIds) {
+      expect(integration?.prerequisiteTaskIds).toContain(subTaskId)
+    }
+    expect(titles).toContain('Create project data models')
+    expect(titles).toContain('Configure access and isolation')
+
+    // Phases: dense order, foundation first, verification last, all covered.
+    expect(tasks.phases?.length).toBeGreaterThan(0)
+    expect(tasks.phases![0]!.title).toBe('Foundation')
+    expect(tasks.phases!.at(-1)!.title).toBe('Integration & Verification')
+    expect(tasks.phases!.map((phase) => phase.order)).toEqual(
+      tasks.phases!.map((_, index) => index + 1),
+    )
+    const phaseIds = new Set(tasks.phases!.map((phase) => phase.id))
+    for (const task of tasks.tasks) {
+      expect(task.phaseId).toBeTruthy()
+      expect(phaseIds.has(task.phaseId!)).toBe(true)
+    }
+  })
+
+  it('keeps mandatory slots and optional-feature priorities meaningful', async () => {
+    const { tasks } = await generateTasksFor(fintrackFixture(), [recordTransactionCriterion])
+    const validation = tasks.tasks.find((task) => task.title === 'Implement transactions validation')
+    expect(validation?.priority).not.toBe('low')
+    expect(tasks.tasks.every((task) => task.priority !== 'high')).toBe(false)
+
+    const optionalPrimary = tasks.tasks.find(
+      (task) =>
+        task.featureIds.includes('feat_recurring_transactions') &&
+        (task.subfeatureIds ?? []).length === 0,
+    )
+    expect(optionalPrimary?.priority).toBe('low')
+    expect(getTaskPriorityLabel('high')).toBe('Critical')
+    expect(getTaskPriorityLabel('medium')).toBe('Important')
+    expect(getTaskPriorityLabel('low')).toBe('Supporting')
+  })
+
+  it('does not invent backend work for the static portfolio', async () => {
+    const { project, tasks } = await generateTasksFor(staticPortfolioFixture())
+
+    expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+    const taskText = tasks.tasks
+      .map((task) => `${task.title} ${task.description}`)
+      .join('\n')
+      .toLocaleLowerCase()
+    expect(taskText).not.toMatch(/postgres|sql|migration|database|backend|authentication/)
+    expect(tasks.tasks.map((task) => task.title)).not.toContain('Create project data models')
+
+    const showcaseTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_showcase'))
+    expect(showcaseTasks.map((task) => task.title)).toEqual(
+      expect.arrayContaining(['List project summaries', 'Present project details']),
+    )
+    expect(
+      showcaseTasks.some((task) => task.title.includes('workflow')),
+    ).toBe(true)
+  })
+
+  it('uses device persistence for the browser game without inventing a server database', async () => {
+    const { project, tasks } = await generateTasksFor(spaceGameFixture())
+
+    expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+    const titles = tasks.tasks.map((task) => task.title)
+    expect(titles).toContain('Prepare local storage persistence')
+    expect(titles).not.toContain('Create project data models')
+    const taskText = tasks.tasks
+      .map((task) => `${task.title} ${task.description}`)
+      .join('\n')
+    expect(taskText).not.toMatch(/PostgreSQL|relational database/i)
+    const saveTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_save_progress'))
+    expect(saveTasks.some((task) => /local storage/i.test(task.title))).toBe(true)
+    expect(saveTasks.map((task) => task.title)).toEqual(
+      expect.arrayContaining(['Restore last ship position and rotation', 'Restore seen planets']),
+    )
+  })
+
+  it('still generates a usable plan when acceptance criteria are sparse', async () => {
+    const { project, tasks } = await generateTasksFor(staticPortfolioFixture(), [])
+    expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+    expect(tasks.tasks.map((task) => task.title)).toContain('Provide contact details')
+    expect(tasks.tasks.length).toBeGreaterThan(0)
+  })
+
+  it('runs the real PRD -> AC -> Tasks pipeline and covers every confirmed feature', async () => {
+    const fixture = spaceGameFixture()
+    const { project, tasks } = await generateTasksFor(fixture)
+    expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+
+    const excluded = new Set<string>()
+    for (const node of fixture.canvas.nodes.filter((node) => node.kind === 'feature')) {
+      const covered = tasks.tasks.some((task) => task.featureIds.includes(node.id))
+      expect({ featureId: node.id, covered, excluded: excluded.has(node.id) }).toMatchObject({
+        covered: true,
+      })
+    }
+  })
+
+  it('exposes ownership selectors and project-level foundation tasks', async () => {
+    const fixture = fintrackFixture()
+    const { project, tasks } = await generateTasksFor(fixture, [recordTransactionCriterion])
+    const workspace = initializeTaskWorkspace(project.id, tasks, NOW)
+
+    expect(workspace.phases?.map((phase) => phase.title)).toEqual(
+      tasks.phases!.map((phase) => phase.title),
+    )
+    expect(getTaskPhases(workspace).map((phase) => phase.order)).toEqual(
+      workspace.phases!.map((phase) => phase.order),
+    )
+
+    const firstSubfeature = fixture.canvas.nodes.find(
+      (node) => node.kind === 'subfeature' && node.parentId === 'feat_record_transactions',
+    )!
+    const subTasks = getTasksBySubfeature(workspace.tasks, firstSubfeature.id)
+    expect(subTasks).toHaveLength(1)
+    expect(getTaskPrimaryOwnerId(subTasks[0]!)).toBe(firstSubfeature.id)
+    expect(getOwnerTaskCounts(workspace.tasks, firstSubfeature.id)).toEqual({
+      total: 1,
+      done: 0,
+    })
+    expect(getTasksByFeature(workspace.tasks, 'feat_record_transactions').length).toBeGreaterThan(1)
+
+    const projectLevelTitles = getProjectLevelTasks(workspace.tasks).map((task) => task.title)
+    expect(projectLevelTitles).toContain('Initialize Fintrack application')
+    expect(projectLevelTitles).toContain('Verify acceptance criteria')
+    expect(projectLevelTitles).toContain('Create project data models')
+  })
+
+  it('keeps legacy workspaces without phases readable and normalizable', async () => {
+    const { project, tasks } = await generateTasksFor(fintrackFixture(), [recordTransactionCriterion])
+    const workspace = initializeTaskWorkspace(project.id, tasks, NOW)
+
+    const legacy = {
+      ...workspace,
+      phases: undefined,
+      tasks: workspace.tasks.map((task) => ({
+        ...task,
+        phaseId: undefined,
+        subfeatureIds: undefined,
+      })),
+    }
+    const derived = getTaskPhases(legacy)
+    expect(derived.map((phase) => phase.title)).toContain('Foundation')
+    expect(derived.map((phase) => phase.id)).toContain('phase-foundation')
+
+    // Orphaned phaseIds without stored phases are repaired by normalization.
+    const orphaned = {
+      ...workspace,
+      phases: undefined,
+      tasks: workspace.tasks.map((task, index) =>
+        index === 0 ? { ...task, phaseId: 'phase-1' } : { ...task, phaseId: undefined },
+      ),
+    }
+    expect(needsTaskWorkspaceNormalization(orphaned)).toBe(true)
+    const normalized = normalizeTaskWorkspace(orphaned, project.id, NOW)
+    expect(normalized.phases?.length).toBeGreaterThan(0)
+    const phaseIds = new Set(normalized.phases!.map((phase) => phase.id))
+    for (const task of normalized.tasks) {
+      if (task.phaseId) {
+        expect(phaseIds.has(task.phaseId)).toBe(true)
+      }
+    }
+  })
+
+  it('preserves phase, ownership, scope, and verification in Markdown export', async () => {
+    const { project, tasks } = await generateTasksFor(fintrackFixture(), [recordTransactionCriterion])
+    const workspace = initializeTaskWorkspace(project.id, tasks, NOW)
+    const markdown = serializeTasksToMarkdown(project.name, workspace)
+
+    expect(markdown).toContain('- Phase: Foundation')
+    expect(markdown).toContain('- Implementation phase: Foundation')
+    const subfeatureId = tasks.tasks.find((task) => (task.subfeatureIds ?? []).length > 0)?.subfeatureIds![0]
+    expect(subfeatureId).toBeTruthy()
+    expect(markdown).toContain(`Subfeatures: ${subfeatureId}`)
+    expect(markdown).toContain('- Enter amount')
+    expect(markdown).toContain('Verify record a transaction')
+    expect(markdown).toContain('- Prerequisites:')
+  })
+})

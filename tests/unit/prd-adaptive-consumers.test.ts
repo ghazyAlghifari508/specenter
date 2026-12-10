@@ -203,7 +203,10 @@ describe('adaptive PRD downstream compatibility', () => {
     expect(tasks.tasks.map((task) => task.title)).not.toContain('Create project data models')
     expect(tasks.tasks.map((task) => task.title)).not.toContain('Configure access and isolation')
     expect(taskText).not.toMatch(/postgres|sql|migration|database schema|backend|authentication/)
-    expect(tasks.tasks.some((task) => task.title === 'Implement Showcase projects')).toBe(true)
+    expect(tasks.tasks.map((task) => task.title)).not.toContain('Implement Showcase projects')
+    const showcaseTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_showcase'))
+    expect(showcaseTasks.length).toBeGreaterThan(0)
+    expect(showcaseTasks.some((task) => (task.subfeatureIds ?? []).length > 0)).toBe(true)
   })
 
   it('keeps data and access tasks for a project that confirms them', async () => {
@@ -258,7 +261,10 @@ describe('adaptive PRD downstream compatibility', () => {
     const titles = tasks.tasks.map((task) => task.title)
     expect(titles).toContain('Create project data models')
     expect(titles).toContain('Configure access and isolation')
-    expect(titles).toContain('Implement Record transactions')
+    expect(titles).not.toContain('Implement Record transactions')
+    const recordTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_record_transactions'))
+    expect(recordTasks.map((task) => task.title)).toEqual(expect.arrayContaining(['Enter amount', 'Select category', 'Choose transaction date']))
+    expect(recordTasks.some((task) => (task.subfeatureIds ?? []).length > 0)).toBe(true)
   })
 
   it('runs the full PRD -> AC -> Tasks pipeline for every confirmed capability set', async () => {

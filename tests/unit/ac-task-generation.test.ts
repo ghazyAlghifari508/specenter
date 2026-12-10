@@ -251,7 +251,9 @@ describe('F15 task generation transition', () => {
     // The fixture project confirms no persistence or account boundary, so the
     // data-model and access tasks are not invented and the shell task is the only
     // foundation prerequisite.
-    expect(featureTask?.prerequisiteTaskIds).toEqual(['task_05'])
+    const shellTask = generated.tasks.find((task) => task.title === 'Build application shell')
+    expect(shellTask?.id).toBeTruthy()
+    expect(featureTask?.prerequisiteTaskIds).toEqual([shellTask!.id])
     const titles = generated.tasks.map((task) => task.title)
     expect(titles).not.toContain('Create project data models')
     expect(titles).not.toContain('Configure access and isolation')
