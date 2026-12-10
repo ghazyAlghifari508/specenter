@@ -5,7 +5,7 @@ import {
   type UsageBalance,
 } from './billing-schema'
 
-const PLAN_RANK: Record<BillingPlanId, number> = { free: 0, pro: 1, max: 2 }
+const PLAN_RANK: Record<BillingPlanId, number> = { free: 0, starter: 1, pro: 2, max: 3 }
 
 export type PlanAction = 'current' | 'upgrade' | 'downgrade' | 'renew' | 'unavailable'
 

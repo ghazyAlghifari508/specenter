@@ -95,7 +95,12 @@ export function CurrentPlanCard({
         request: {
           accountId: billing.accountId,
           purpose: 'renew',
-          targetPlanId: subscription.planId === 'max' ? 'max' : 'pro',
+          targetPlanId:
+            subscription.planId === 'max'
+              ? 'max'
+              : subscription.planId === 'starter'
+                ? 'starter'
+                : 'pro',
           billingInterval: subscription.billingInterval,
           expectedSubscriptionRevision: subscription.revision,
           returnDestination: '/settings/billing',

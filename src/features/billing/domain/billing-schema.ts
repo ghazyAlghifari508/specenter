@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const BillingPlanIdSchema = z.enum(['free', 'pro', 'max'])
+export const BillingPlanIdSchema = z.enum(['free', 'starter', 'pro', 'max'])
 export type BillingPlanId = z.infer<typeof BillingPlanIdSchema>
 
 export const BillingIntervalSchema = z.enum(['monthly', 'yearly'])
@@ -121,7 +121,7 @@ export const CheckoutQuoteSchema = z
     subtotal: MoneySchema,
     tax: MoneySchema,
     total: MoneySchema,
-    targetPlanId: z.enum(['pro', 'max']).nullable(),
+    targetPlanId: z.enum(['starter', 'pro', 'max']).nullable(),
     billingInterval: z.enum(['monthly', 'yearly']).nullable(),
     extraUsageQuantity: z.number().int().positive().nullable(),
     createdAt: z.string(),

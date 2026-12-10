@@ -17,7 +17,7 @@ export const CheckoutIntentSchema = z
     accountId: z.string().min(1),
     purpose: CheckoutPurposeSchema,
     subscriptionRevision: z.number().int().min(0),
-    targetPlanId: z.enum(['pro', 'max']).nullable(),
+    targetPlanId: z.enum(['starter', 'pro', 'max']).nullable(),
     billingInterval: z.enum(['monthly', 'yearly']).nullable(),
     extraUsagePackageId: z.string().min(1).nullable(),
     extraUsageQuantity: z.number().int().positive().nullable(),
@@ -76,7 +76,7 @@ function getCheckoutStorage(): Storage | null {
   }
 }
 
-const PLAN_RANK: Record<BillingPlanId, number> = { free: 0, pro: 1, max: 2 }
+const PLAN_RANK: Record<BillingPlanId, number> = { free: 0, starter: 1, pro: 2, max: 3 }
 let checkoutSequence = 0
 
 function resolveReturnDestination(raw: string | undefined): string {
@@ -94,7 +94,7 @@ export type CreateCheckoutIntentRequest =
   | {
       accountId: string
       purpose: 'subscribe' | 'upgrade' | 'renew'
-      targetPlanId: 'pro' | 'max'
+      targetPlanId: 'starter' | 'pro' | 'max'
       billingInterval: BillingInterval | null
       expectedSubscriptionRevision: number
       returnDestination?: string
@@ -143,7 +143,7 @@ export function createCheckoutIntent(input: {
 
   const target = request.targetPlanId
   const current = billing.subscription
-  const targetIsPaid = target === 'pro' || target === 'max'
+  const targetIsPaid = target === 'starter' || target === 'pro' || target === 'max'
   if (!targetIsPaid) {
     throw new CheckoutIntentError('invalid-target-plan')
   }
@@ -160,11 +160,8 @@ export function createCheckoutIntent(input: {
       throw new CheckoutIntentError('invalid-target-plan')
     }
   } else {
-    if (
-      !hasActivePaidEntitlement(current) ||
-      current.status !== 'active' ||
-      current.scheduledPlanId !== null
-    ) {
+    const canUpgrade = hasActivePaidEntitlement(current) || current.planId === 'starter'
+    if (!canUpgrade || current.status !== 'active' || current.scheduledPlanId !== null) {
       throw new CheckoutIntentError('ineligible-account')
     }
     if (PLAN_RANK[target] <= PLAN_RANK[current.planId]) {

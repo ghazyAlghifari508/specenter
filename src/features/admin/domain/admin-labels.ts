@@ -3,6 +3,7 @@ import type { AdminAccountStatus, AdminSubscriptionSource } from './admin-schema
 
 export const ADMIN_PLAN_LABELS: Record<BillingPlanId, string> = {
   free: 'Free',
+  starter: 'Starter',
   pro: 'Pro',
   max: 'Max',
 }

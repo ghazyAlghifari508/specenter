@@ -16,7 +16,7 @@ export const MOCK_ACCOUNT_SUBSCRIPTIONS_STORAGE_KEY = BILLING_STORAGE_KEY
 
 export const AccountSubscriptionSchema = z.object({
   accountId: z.string().min(1),
-  plan: z.enum(['free', 'pro', 'max']),
+  plan: z.enum(['free', 'starter', 'pro', 'max']),
   status: z.enum(['active', 'none', 'canceled', 'past_due', 'free', 'ending', 'expired']),
   billingPeriod: z.enum(['monthly', 'yearly']).nullable(),
   updatedAt: z.string(),

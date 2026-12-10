@@ -1,4 +1,4 @@
-import { PLAN_CATALOG, type BillingPeriod } from '@/features/pricing/pricing-content'
+import { PLAN_CATALOG, PLAN_ORDER, type BillingPeriod } from '@/features/pricing/pricing-content'
 import type { BillingPlanId, Money } from './billing-schema'
 
 /**
@@ -8,12 +8,13 @@ import type { BillingPlanId, Money } from './billing-schema'
  */
 export const BILLING_DEMO_MONTHLY_ALLOWANCE: Record<BillingPlanId, number> = {
   free: 100,
+  starter: 100,
   pro: 100,
   max: 250,
 }
 
-/** Plan universe of the mock Plan & Billing prototype (F19). */
-export const BILLING_PLAN_ORDER: readonly BillingPlanId[] = ['free', 'pro', 'max']
+/** Plan universe of the mock billing prototype; same order as public pricing. */
+export const BILLING_PLAN_ORDER: readonly BillingPlanId[] = PLAN_ORDER
 
 /** Subscription amount charged for a plan and interval, from the shared pricing catalog. */
 export function getPlanSubscriptionPrice(planId: BillingPlanId, interval: BillingPeriod): Money {

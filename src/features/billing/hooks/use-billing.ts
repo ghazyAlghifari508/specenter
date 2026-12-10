@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { AccountBillingRecord } from '@/features/billing/domain/billing-schema'
+import type { AccountBillingRecord, BillingPlanId } from '@/features/billing/domain/billing-schema'
 import type { CheckoutIntent } from '@/features/billing/domain/checkout-intent'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
@@ -131,7 +131,7 @@ export function useSchedulePlanChangeMutation(
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
-    mutationFn: (input: { targetPlanId: 'free' | 'pro' | 'max'; expectedRevision: number }) =>
+    mutationFn: (input: { targetPlanId: BillingPlanId; expectedRevision: number }) =>
       billingService.schedulePlanChange({
         accountId,
         targetPlanId: input.targetPlanId,

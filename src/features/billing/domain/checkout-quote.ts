@@ -1,3 +1,4 @@
+import { PLAN_CATALOG } from '@/features/pricing/pricing-content'
 import { formatMoney, getExtraUsagePackage, getPlanSubscriptionPrice } from './billing-catalog'
 import type { AccountBillingRecord, CheckoutQuote, Money } from './billing-schema'
 import type { CheckoutIntent } from './checkout-intent'
@@ -58,7 +59,7 @@ export function buildCheckoutQuote(input: {
   }
   const billingInterval = intent.billingInterval ?? 'monthly'
   const price = getPlanSubscriptionPrice(targetPlanId, billingInterval)
-  const planLabel = targetPlanId === 'max' ? 'Max' : 'Pro'
+  const planLabel = PLAN_CATALOG[targetPlanId].name
   const intervalLabel = billingInterval === 'yearly' ? 'Yearly' : 'Monthly'
 
   return {

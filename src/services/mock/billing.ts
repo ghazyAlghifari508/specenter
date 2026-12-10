@@ -313,7 +313,7 @@ export function createMockBillingService(options: MockBillingServiceOptions = {}
               : {
                   accountId: request.accountId,
                   purpose: intent.purpose,
-                  targetPlanId: intent.targetPlanId === 'max' ? 'max' : 'pro',
+                  targetPlanId: intent.targetPlanId ?? 'pro',
                   billingInterval: intent.billingInterval,
                   expectedSubscriptionRevision: intent.subscriptionRevision,
                 },

@@ -23,6 +23,7 @@ import { BillingMutationError } from './billing-recovery'
 function allowanceLabel(planId: BillingPlanId): string {
   if (planId === 'max') return 'Highest monthly allowance'
   if (planId === 'pro') return 'Pro monthly allowance'
+  if (planId === 'starter') return 'Starter monthly allowance'
   return 'Free plan'
 }
 
@@ -53,8 +54,8 @@ export function PlanChangeDialog({
   const isUpgrade = mode === 'upgrade'
 
   function handleUpgrade() {
-    setErrorMessage(null)
-    const target = targetPlanId === 'max' ? 'max' : 'pro'
+    if (targetPlanId === 'free') return
+    const target = targetPlanId
     try {
       const intent = createCheckoutIntent({
         billing,
@@ -64,7 +65,7 @@ export function PlanChangeDialog({
           targetPlanId: target,
           billingInterval,
           expectedSubscriptionRevision: current.revision,
-          returnDestination: '/settings/billing/plans',
+          returnDestination: '/settings/billing',
         },
       })
       writeCheckoutIntent(intent)
