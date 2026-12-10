@@ -34,6 +34,26 @@ export function validateTaskGenerationResult(
     displayIds.add(task.displayId)
   }
 
+  if (result.phases) {
+    const phaseIds = new Set<string>()
+    const phaseOrders = new Set<number>()
+    for (const phase of result.phases) {
+      if (phaseIds.has(phase.id)) {
+        add('phases', `Duplicate phase identity ${phase.id}.`)
+      }
+      if (phaseOrders.has(phase.order)) {
+        add('phases', `Duplicate phase order ${phase.order}.`)
+      }
+      phaseIds.add(phase.id)
+      phaseOrders.add(phase.order)
+    }
+    for (const task of result.tasks) {
+      if (task.phaseId && !phaseIds.has(task.phaseId)) {
+        add('phaseId', `Phase ${task.phaseId} does not exist in the seed.`, task.id)
+      }
+    }
+  }
+
   for (const task of result.tasks) {
     const seenPrerequisites = new Set<string>()
     for (const prerequisiteId of task.prerequisiteTaskIds) {

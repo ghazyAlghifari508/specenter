@@ -1,7 +1,7 @@
 import type { ImplementationTask, TaskWorkspaceState } from '@/schemas/task'
 import { isValidDependencyGraph } from '@/features/tasks/domain/dependency-validation'
 import { computeRecommendedOrder } from '@/features/tasks/domain/topological-order'
-import { getGroupLabel } from '@/features/tasks/domain/task-selectors'
+import { getGroupLabel, getTaskPhases, resolveTaskPhase } from '@/features/tasks/domain/task-selectors'
 
 function listOrNone(items: readonly string[]): string[] {
   return items.length > 0 ? items.map((item) => `- ${item}`) : ['- None']
@@ -18,6 +18,9 @@ function taskReferenceLines(task: ImplementationTask): string[] {
   if (task.featureIds.length > 0) {
     references.push(`Features: ${task.featureIds.join(', ')}`)
   }
+  if ((task.subfeatureIds ?? []).length > 0) {
+    references.push(`Subfeatures: ${(task.subfeatureIds ?? []).join(', ')}`)
+  }
   return references.length > 0 ? references : ['None']
 }
 
@@ -30,6 +33,7 @@ export function serializeTasksToMarkdown(
   if (tasks.length === 0) {
     return `# ${name} - Implementation Tasks\n\nNo tasks are currently committed.\n`
   }
+  const phases = getTaskPhases(workspace)
   const validGraph = isValidDependencyGraph(tasks, workspace.projectId)
   const byId = new Map(tasks.map((task) => [task.id, task]))
   const recommended = validGraph
@@ -57,6 +61,7 @@ export function serializeTasksToMarkdown(
     lines.push(heading, '')
     lines.push(`- Task ID: ${task.id}`)
     lines.push(`- Phase: ${getGroupLabel(task.groupId)}`)
+    lines.push(`- Implementation phase: ${resolveTaskPhase(task, phases)?.title ?? getGroupLabel(task.groupId)}`)
     lines.push(`- Status: ${task.status}`)
     lines.push(
       `- Priority: ${(task.priority ?? 'medium').replace(/^./, (letter) => letter.toUpperCase())}`,

@@ -1,12 +1,14 @@
 import type {
   ImplementationTask,
   TaskImplementationStatus,
+  TaskPhase,
   TaskPlanProposal,
   TaskProgressEvent,
   TaskPriority,
   TaskWorkspaceState,
 } from '@/schemas/task'
 import { collectDependencyIssues, isValidDependencyGraph } from './dependency-validation'
+import { deriveTaskPhases } from './task-selectors'
 import { runTaskDagreLayout } from '../canvas/dagre-layout'
 
 export type TaskHistoryKind = 'semantic' | 'presentation' | 'progress'
@@ -18,6 +20,8 @@ export interface TaskDraft {
   implementationScope: string[]
   verificationRequirements: string[]
   featureIds: string[]
+  subfeatureIds?: string[]
+  phaseId?: string
   sourceRequirementIds: string[]
   sourceCriterionIds: string[]
   prerequisiteTaskIds: string[]
@@ -53,6 +57,7 @@ function cloneTask(task: ImplementationTask, nowIso: string): ImplementationTask
   return {
     ...task,
     featureIds: [...task.featureIds],
+    subfeatureIds: [...(task.subfeatureIds ?? [])],
     sourceRequirementIds: [...task.sourceRequirementIds],
     sourceCriterionIds: [...task.sourceCriterionIds],
     prerequisiteTaskIds: [...task.prerequisiteTaskIds],
@@ -121,6 +126,10 @@ type ImportTaskSeed = {
   featureIds: string[]
   sourceRequirementIds: string[]
   sourceCriterionIds: string[]
+  phaseId?: string
+  subfeatureIds?: string[]
+  implementationScope?: string[]
+  verificationRequirements?: string[]
   prerequisiteTaskIds: string[]
   status: TaskImplementationStatus
   priority?: TaskPriority
@@ -139,8 +148,10 @@ function fromSeed(
     title: seed.title,
     description: seed.description,
     status: 'To do',
-    implementationScope: [],
-    verificationRequirements: [],
+    ...(seed.phaseId ? { phaseId: seed.phaseId } : {}),
+    subfeatureIds: [...(seed.subfeatureIds ?? [])],
+    implementationScope: [...(seed.implementationScope ?? [])],
+    verificationRequirements: [...(seed.verificationRequirements ?? [])],
     order,
     reviewState: { required: false, reasons: [] },
     lastStatusUpdate: null,
@@ -160,6 +171,7 @@ export function initializeTaskWorkspace(
     sourceStackRevision: string
     generatedAt: string
     tasks: ImportTaskSeed[]
+    phases?: TaskPhase[]
   },
   nowIso = new Date().toISOString(),
 ): TaskWorkspaceState {
@@ -178,6 +190,7 @@ export function initializeTaskWorkspace(
     progressRevision: 'progress-1',
     nextDisplayNumber: maxDisplay + 1,
     tasks,
+    phases: generation.phases,
     positions: initialPositions,
     viewport: { x: 0, y: 0, zoom: 1 },
     viewportInitialized: false,
@@ -247,6 +260,9 @@ export function normalizeTaskWorkspace(
       const clone = cloneTask(task, nowIso)
       clone.status = STATUS_ORDER.includes(clone.status) ? clone.status : 'To do'
       clone.priority = clone.priority ?? 'medium'
+      if (clone.phaseId && !state.phases?.length) {
+        clone.phaseId = `phase-${clone.groupId}`
+      }
       clone.prerequisiteTaskIds = clone.prerequisiteTaskIds.filter(
         (id, index, all) => id !== clone.id && all.indexOf(id) === index,
       )
@@ -270,6 +286,12 @@ export function normalizeTaskWorkspace(
     artifactId: state.artifactId || `tasks:${projectId}`,
     layoutVersion: 2,
     tasks,
+    phases:
+      state.phases?.length
+        ? state.phases
+        : tasks.some((task) => task.phaseId)
+          ? deriveTaskPhases(tasks)
+          : state.phases,
     viewportInitialized:
       missingInitialLayout || needsLayoutRefresh ? false : (state.viewportInitialized ?? false),
     positions: recoveredLayout?.ok ? recoveredLayout.positions : savedPositions,
@@ -290,6 +312,7 @@ export function needsTaskWorkspaceNormalization(state: TaskWorkspaceState): bool
   return (
     state.layoutVersion !== 2 ||
     (state.tasks.length > 0 && Object.keys(state.positions).length === 0) ||
+    (state.tasks.some((task) => task.phaseId) && !state.phases?.length) ||
     state.tasks.some((task) => !task.priority)
   )
 }
@@ -334,6 +357,8 @@ export function addTask(
     description: draft.description.trim(),
     groupId: draft.groupId,
     featureIds: [...draft.featureIds],
+    subfeatureIds: [...(draft.subfeatureIds ?? [])],
+    ...(draft.phaseId ? { phaseId: draft.phaseId } : {}),
     sourceRequirementIds: [...draft.sourceRequirementIds],
     sourceCriterionIds: [...draft.sourceCriterionIds],
     prerequisiteTaskIds: [...new Set(draft.prerequisiteTaskIds)],
@@ -401,13 +426,17 @@ export function updateTask(
     }
     for (const field of [
       'featureIds',
+      'subfeatureIds',
       'sourceRequirementIds',
       'sourceCriterionIds',
       'prerequisiteTaskIds',
     ] as const) {
       if (patch[field] !== undefined) {
-        next[field] = [...patch[field]]
+        next[field] = [...(patch[field] ?? [])]
       }
+    }
+    if (patch.phaseId !== undefined) {
+      next.phaseId = patch.phaseId
     }
     return next
   })
@@ -525,6 +554,8 @@ export function splitTask(
     description: item.description.trim(),
     groupId: item.groupId ?? original.groupId,
     featureIds: [...original.featureIds],
+    subfeatureIds: [...(original.subfeatureIds ?? [])],
+    ...(original.phaseId ? { phaseId: original.phaseId } : {}),
     sourceRequirementIds: [...original.sourceRequirementIds],
     sourceCriterionIds: [...original.sourceCriterionIds],
     priority: original.priority ?? 'medium',

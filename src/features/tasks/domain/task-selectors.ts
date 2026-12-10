@@ -2,6 +2,8 @@ import type {
   ImplementationStatusCounts,
   ImplementationTask,
   TaskImplementationStatus,
+  TaskPhase,
+  TaskPriority,
   TaskWorkspaceState,
 } from '@/schemas/task'
 import { computeImplementationProgress, getStatusCounts } from './implementation-progress'
@@ -100,6 +102,8 @@ export function getVisibleTasks(state: TaskWorkspaceState): ImplementationTask[]
       task.groupId,
       getGroupLabel(task.groupId),
       ...task.featureIds,
+      ...(task.subfeatureIds ?? []),
+      task.phaseId ?? '',
       ...task.implementationScope,
       ...task.verificationRequirements,
       ...task.sourceRequirementIds,
@@ -205,4 +209,99 @@ export function getStatusTone(status: ImplementationTask['status']): string {
     Done: 'success',
   }
   return tones[status] ?? TASK_STATUSES[0]!
+}
+
+const CANONICAL_GROUP_PHASE_ORDER = ['foundation', 'core-services', 'product-features', 'verification']
+
+/** Legacy derivation (R38.17 §35): phases from groupId when none are stored. */
+export function deriveTaskPhases(tasks: readonly ImplementationTask[]): TaskPhase[] {
+  const present = [...new Set(tasks.map((task) => task.groupId))]
+  const ordered = [
+    ...CANONICAL_GROUP_PHASE_ORDER.filter((groupId) => present.includes(groupId)),
+    ...present
+      .filter((groupId) => !CANONICAL_GROUP_PHASE_ORDER.includes(groupId))
+      .sort((a, b) => a.localeCompare(b)),
+  ]
+  return ordered.map((groupId, index) => ({
+    id: `phase-${groupId}`,
+    order: index + 1,
+    title: getGroupLabel(groupId),
+  }))
+}
+
+/** Stored phases win when they cover every referenced phaseId; otherwise derive. */
+export function getTaskPhases(
+  state: Pick<TaskWorkspaceState, 'phases' | 'tasks'>,
+): TaskPhase[] {
+  const stored = state.phases ?? []
+  const storedIds = new Set(stored.map((phase) => phase.id))
+  const covered = state.tasks.every((task) => !task.phaseId || storedIds.has(task.phaseId))
+  return stored.length > 0 && covered ? stored : deriveTaskPhases(state.tasks)
+}
+
+export function resolveTaskPhase(
+  task: ImplementationTask,
+  phases: readonly TaskPhase[],
+): TaskPhase | undefined {
+  if (task.phaseId) {
+    const byId = phases.find((phase) => phase.id === task.phaseId)
+    if (byId) {
+      return byId
+    }
+  }
+  return phases.find((phase) => phase.id === `phase-${task.groupId}`) ?? deriveTaskPhases([task])[0]
+}
+
+export function getTaskPriorityLabel(priority: TaskPriority): string {
+  const labels: Record<TaskPriority, string> = {
+    high: 'Critical',
+    medium: 'Important',
+    low: 'Supporting',
+  }
+  return labels[priority]
+}
+
+/** Primary owner: first subfeature, else first feature, else project-level. */
+export function getTaskPrimaryOwnerId(task: ImplementationTask): string | null {
+  return task.subfeatureIds?.[0] ?? task.featureIds[0] ?? null
+}
+
+export function getTasksByFeature(
+  tasks: readonly ImplementationTask[],
+  featureId: string,
+): ImplementationTask[] {
+  return tasks.filter((task) => task.featureIds.includes(featureId))
+}
+
+export function getTasksBySubfeature(
+  tasks: readonly ImplementationTask[],
+  subfeatureId: string,
+): ImplementationTask[] {
+  return tasks.filter((task) => (task.subfeatureIds ?? []).includes(subfeatureId))
+}
+
+/** Foundation and verification tasks have no feature owner (R38.17 §14). */
+export function getProjectLevelTasks(
+  tasks: readonly ImplementationTask[],
+): ImplementationTask[] {
+  return tasks.filter((task) => getTaskPrimaryOwnerId(task) === null)
+}
+
+/** Counts each task once, under its primary owner only (R38.17 §12). */
+export function getOwnerTaskCounts(
+  tasks: readonly ImplementationTask[],
+  ownerId: string,
+): { total: number; done: number } {
+  let total = 0
+  let done = 0
+  for (const task of tasks) {
+    if (getTaskPrimaryOwnerId(task) !== ownerId) {
+      continue
+    }
+    total += 1
+    if (task.status === 'Done') {
+      done += 1
+    }
+  }
+  return { total, done }
 }

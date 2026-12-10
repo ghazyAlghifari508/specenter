@@ -2,6 +2,7 @@ import type { ProjectRecord } from '@/schemas/project'
 import type {
   TaskCliStatus,
   TaskImplementationStatus,
+  TaskPriority,
   TaskStatusUpdate,
   TaskWorkspaceState,
 } from '@/schemas/task'
@@ -18,6 +19,9 @@ export interface F17TaskReadModel {
   title: string
   objective: string
   groupId: string
+  priority: TaskPriority
+  phaseId: string | null
+  subfeatureIds: string[]
   status: TaskImplementationStatus
   prerequisiteTaskIds: string[]
   implementationScope: string[]
@@ -88,6 +92,9 @@ export function buildF17HandoffModel(
       title: task.title,
       objective: task.description,
       groupId: task.groupId,
+      priority: task.priority ?? 'medium',
+      phaseId: task.phaseId ?? null,
+      subfeatureIds: [...(task.subfeatureIds ?? [])],
       status: task.status,
       prerequisiteTaskIds: [...task.prerequisiteTaskIds],
       implementationScope: [...task.implementationScope],

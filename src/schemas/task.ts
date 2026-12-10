@@ -7,6 +7,14 @@ export type ImplementationStatusCounts = Record<TaskImplementationStatus, number
 export const TaskPrioritySchema = z.enum(['high', 'medium', 'low'])
 export type TaskPriority = z.infer<typeof TaskPrioritySchema>
 
+export const TaskPhaseSchema = z.object({
+  id: z.string().min(1),
+  order: z.number().int().min(1),
+  title: z.string().min(1),
+  description: z.string().optional(),
+})
+export type TaskPhase = z.infer<typeof TaskPhaseSchema>
+
 export const TaskSeedSchema = z.object({
   id: z.string().min(1),
   displayId: z.string().min(1),
@@ -19,6 +27,14 @@ export const TaskSeedSchema = z.object({
   prerequisiteTaskIds: z.array(z.string()),
   status: TaskImplementationStatusSchema.default('To do'),
   priority: TaskPrioritySchema.optional(),
+  // R38.17 — explicit implementation phase and subfeature ownership. Optional
+  // so legacy seeds/artifacts remain readable; the mock generator always emits
+  // them, and selectors derive group-based phases for older tasks.
+  phaseId: z.string().min(1).optional(),
+  subfeatureIds: z.array(z.string()).optional(),
+  // Carried from generation into the canonical artifact (see ImplementationTask).
+  implementationScope: z.array(z.string()).optional(),
+  verificationRequirements: z.array(z.string()).optional(),
 })
 export type TaskSeed = z.infer<typeof TaskSeedSchema>
 
@@ -30,6 +46,8 @@ export const TaskGenerationResultSchema = z.object({
   sourceFeatureRevision: z.string(),
   sourceStackRevision: z.string(),
   tasks: z.array(TaskSeedSchema),
+  // R38.17 adaptive implementation phases. Optional for legacy results.
+  phases: z.array(TaskPhaseSchema).optional(),
   generatedAt: z.string(),
 })
 export type TaskGenerationResult = z.infer<typeof TaskGenerationResultSchema>
@@ -225,6 +243,9 @@ export const TaskWorkspaceStateSchema = z.object({
   progressRevision: z.string().min(1),
   nextDisplayNumber: z.number().int(),
   tasks: z.array(ImplementationTaskSchema),
+  // R38.17 explicit implementation phases; absent on legacy workspaces, where
+  // selectors derive presentation phases from task groups.
+  phases: z.array(TaskPhaseSchema).optional(),
   positions: z.record(z.string(), TaskNodePositionSchema),
   viewport: TaskViewportSchema,
   /** True after the user or fit-view has established a persisted viewport. */

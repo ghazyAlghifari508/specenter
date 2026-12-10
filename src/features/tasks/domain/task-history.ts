@@ -41,6 +41,7 @@ export function captureTaskSnapshot(state: TaskWorkspaceState): TaskHistorySnaps
     tasks: state.tasks.map((task) => ({
       ...task,
       featureIds: [...task.featureIds],
+      subfeatureIds: [...(task.subfeatureIds ?? [])],
       sourceRequirementIds: [...task.sourceRequirementIds],
       sourceCriterionIds: [...task.sourceCriterionIds],
       prerequisiteTaskIds: [...task.prerequisiteTaskIds],
@@ -65,6 +66,8 @@ function equivalentTaskScope(left: ImplementationTask, right: ImplementationTask
       verificationRequirements: task.verificationRequirements,
       featureIds: [...task.featureIds].sort(),
       sourceRequirementIds: [...task.sourceRequirementIds].sort(),
+      phaseId: task.phaseId ?? null,
+      subfeatureIds: [...(task.subfeatureIds ?? [])].sort(),
       sourceCriterionIds: [...task.sourceCriterionIds].sort(),
       prerequisiteTaskIds: [...task.prerequisiteTaskIds].sort(),
     })
@@ -80,6 +83,7 @@ function clonePlanTask(task: ImplementationTask): ImplementationTask {
   return {
     ...task,
     featureIds: [...task.featureIds],
+    subfeatureIds: [...(task.subfeatureIds ?? [])],
     sourceRequirementIds: [...task.sourceRequirementIds],
     sourceCriterionIds: [...task.sourceCriterionIds],
     prerequisiteTaskIds: [...task.prerequisiteTaskIds],
@@ -335,6 +339,8 @@ type TaskPlanField =
   | 'implementationScope'
   | 'verificationRequirements'
   | 'featureIds'
+  | 'phaseId'
+  | 'subfeatureIds'
   | 'sourceRequirementIds'
   | 'sourceCriterionIds'
   | 'prerequisiteTaskIds'
@@ -348,6 +354,8 @@ const TASK_PLAN_FIELDS: ReadonlyArray<{ field: TaskPlanField; label: string }> =
   { field: 'implementationScope', label: 'Implementation scope' },
   { field: 'verificationRequirements', label: 'Verification' },
   { field: 'featureIds', label: 'Features' },
+  { field: 'phaseId', label: 'Implementation phase' },
+  { field: 'subfeatureIds', label: 'Subfeatures' },
   { field: 'sourceRequirementIds', label: 'Requirements' },
   { field: 'sourceCriterionIds', label: 'Acceptance criteria' },
   { field: 'prerequisiteTaskIds', label: 'Prerequisites' },
@@ -376,6 +384,7 @@ function taskFieldValue(
   const entries = value.map(String)
   if (
     field === 'featureIds' ||
+    field === 'subfeatureIds' ||
     field === 'sourceRequirementIds' ||
     field === 'sourceCriterionIds'
   ) {
