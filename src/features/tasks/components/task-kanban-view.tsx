@@ -8,8 +8,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import {
+  getActivePhaseId,
   getGroupLabel,
   getKanbanGroups,
+  getTaskPhases,
+  getTasksByPhase,
   type TaskKanbanGroupBy,
 } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
@@ -19,11 +22,17 @@ export function TaskKanbanView() {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const [groupBy, setGroupBy] = useState<TaskKanbanGroupBy>('status')
+  const phaseId = useTaskWorkspaceStore((state) => state.phaseId)
 
   const groups = useMemo(() => {
     if (!workspace) return []
-    return getKanbanGroups(workspace.tasks, workspace.kanbanOrder, groupBy)
-  }, [workspace, groupBy])
+    const phases = getTaskPhases(workspace)
+    return getKanbanGroups(
+      getTasksByPhase(workspace.tasks, phases, getActivePhaseId(phases, phaseId)),
+      workspace.kanbanOrder,
+      groupBy,
+    )
+  }, [workspace, groupBy, phaseId])
 
   if (!workspace) return null
 

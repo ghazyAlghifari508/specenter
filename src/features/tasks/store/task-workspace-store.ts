@@ -38,6 +38,10 @@ export interface TaskWorkspaceStoreState {
   proposalReviewId: string | null
   cliBusy: boolean
   lastHistoryLabel: string | null
+  /** Presentation-only phase scope for List/Kanban; null means all phases. */
+  phaseId: string | null
+  /** Presentation-only multi-selection of task ids (List); never persisted. */
+  selectedTaskIds: string[]
 
   initializeProjectTasks: (projectId: string, state: TaskWorkspaceState) => void
   resetTaskStore: () => void
@@ -47,6 +51,10 @@ export interface TaskWorkspaceStoreState {
   ) => boolean
   setActiveView: (view: TaskViewId) => void
   selectTask: (taskId: string | null) => void
+  setPhaseId: (phaseId: string | null) => void
+  toggleTaskSelected: (taskId: string) => void
+  setTasksSelected: (taskIds: readonly string[], selected: boolean) => void
+  clearTaskSelection: () => void
   setViewport: (viewport: TaskWorkspaceState['viewport']) => void
   undo: () => boolean
   redo: () => boolean
@@ -81,6 +89,8 @@ const INITIAL = {
   proposalReviewId: null,
   cliBusy: false,
   lastHistoryLabel: null,
+  phaseId: null,
+  selectedTaskIds: [],
 }
 
 let assistantController: AbortController | null = null
@@ -209,6 +219,36 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
           }
         : {},
     )
+  },
+
+  setPhaseId(phaseId) {
+    set({ phaseId })
+  },
+
+  toggleTaskSelected(taskId) {
+    set((store) => ({
+      selectedTaskIds: store.selectedTaskIds.includes(taskId)
+        ? store.selectedTaskIds.filter((id) => id !== taskId)
+        : [...store.selectedTaskIds, taskId],
+    }))
+  },
+
+  setTasksSelected(taskIds, selected) {
+    set((store) => {
+      if (selected) {
+        const next = [...store.selectedTaskIds]
+        for (const id of taskIds) {
+          if (!next.includes(id)) next.push(id)
+        }
+        return { selectedTaskIds: next }
+      }
+      const removing = new Set(taskIds)
+      return { selectedTaskIds: store.selectedTaskIds.filter((id) => !removing.has(id)) }
+    })
+  },
+
+  clearTaskSelection() {
+    set({ selectedTaskIds: [] })
   },
 
 

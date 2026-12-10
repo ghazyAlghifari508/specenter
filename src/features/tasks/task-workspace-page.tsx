@@ -48,6 +48,7 @@ import { TaskInspector, type RequirementReference } from './components/task-insp
 import { TaskKanbanView } from './components/task-kanban-view'
 import { TaskListView } from './components/task-list-view'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
+import { TaskPhaseNavigation } from './components/task-phase-navigation'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
 import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
 import { collectDependencyIssues } from './domain/dependency-validation'
@@ -656,6 +657,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <TaskWorkspaceToolbar />
+            {workspace.activeView !== 'canvas' ? <TaskPhaseNavigation /> : null}
             {graphIssues.length > 0 ? (
               <div className="border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-[11px] text-warning-text">
                 <p className="font-medium">Dependency repair required</p>
@@ -709,7 +711,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
                 <TaskCanvas hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
               </Suspense>
             ) : null}
-            {workspace.activeView === 'list' ? <TaskListView /> : null}
+            {workspace.activeView === 'list' ? (
+              <TaskListView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
+            ) : null}
             {workspace.activeView === 'kanban' ? <TaskKanbanView /> : null}
           </div>
 

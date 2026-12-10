@@ -255,3 +255,28 @@ export function getOwnerTaskCounts(
   }
   return { total, done }
 }
+
+/** Effective phase scope: a remembered id that no longer resolves means all phases. */
+export function getActivePhaseId(
+  phases: readonly TaskPhase[],
+  phaseId: string | null,
+): string | null {
+  return phaseId && phases.some((phase) => phase.id === phaseId) ? phaseId : null
+}
+
+/** Presentation scope shared by List and Kanban; canonical tasks are never changed. */
+export function getTasksByPhase(
+  tasks: readonly ImplementationTask[],
+  phases: readonly TaskPhase[],
+  phaseId: string | null,
+): ImplementationTask[] {
+  if (!phaseId) {
+    return [...tasks]
+  }
+  return tasks.filter((task) => resolveTaskPhase(task, phases)?.id === phaseId)
+}
+
+/** Display label only; the canonical status value stays `To do`. */
+export function getTaskStatusLabel(status: ImplementationTask['status']): string {
+  return status === 'To do' ? 'Not started' : status
+}
