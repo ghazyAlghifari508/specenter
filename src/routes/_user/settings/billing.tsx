@@ -4,6 +4,7 @@ import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 
 export interface BillingSearch {
   returnTo?: string
+  pricing?: 'open'
 }
 
 export const Route = createFileRoute('/_user/settings/billing')({
@@ -11,7 +12,11 @@ export const Route = createFileRoute('/_user/settings/billing')({
     const returnTo = sanitizeInternalRedirect(
       typeof search.returnTo === 'string' ? search.returnTo : null,
     )
-    return returnTo ? { returnTo } : {}
+    const pricing = search.pricing === 'open' ? ('open' as const) : undefined
+    return {
+      ...(returnTo ? { returnTo } : {}),
+      ...(pricing ? { pricing } : {}),
+    }
   },
   head: () => ({
     meta: [{ title: 'Plan & billing — Specenter' }],
@@ -20,6 +25,6 @@ export const Route = createFileRoute('/_user/settings/billing')({
 })
 
 function BillingRoute() {
-  const { returnTo } = Route.useSearch()
-  return <BillingPage returnTo={returnTo} />
+  const { returnTo, pricing } = Route.useSearch()
+  return <BillingPage returnTo={returnTo} openPricing={pricing === 'open'} />
 }

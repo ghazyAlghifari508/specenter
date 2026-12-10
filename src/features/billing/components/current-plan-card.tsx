@@ -19,6 +19,7 @@ import { BillingMutationError } from './billing-recovery'
 import { CancelSubscriptionDialog } from './cancel-subscription-dialog'
 import { ExtraUsageDialog } from './extra-usage-dialog'
 import { ManagePlanMenu } from './manage-plan-menu'
+import { PricingModal } from './pricing-modal'
 import { UsageMeter } from './usage-meter'
 
 function planName(planId: AccountBillingRecord['subscription']['planId']): string {
@@ -68,6 +69,7 @@ export function CurrentPlanCard({
   const resumeMutation = useResumeSubscriptionMutation(billing.accountId, billingService)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [extraOpen, setExtraOpen] = useState(false)
+  const [pricingOpen, setPricingOpen] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const subscription = billing.subscription
@@ -84,7 +86,7 @@ export function CurrentPlanCard({
   const monthlyExhausted = numbers !== null && numbers.monthlyRemaining === 0
 
   function goToPlans() {
-    void navigate({ to: '/settings/billing/plans' })
+    setPricingOpen(true)
   }
 
   function handleRenew() {
@@ -299,6 +301,11 @@ export function CurrentPlanCard({
       {extraOpen ? (
         <ExtraUsageDialog billing={billing} onClose={() => setExtraOpen(false)} />
       ) : null}
+      <PricingModal
+        open={pricingOpen}
+        onOpenChange={setPricingOpen}
+        billingService={billingService}
+      />
     </section>
   )
 }

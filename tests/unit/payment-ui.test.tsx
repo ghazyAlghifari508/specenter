@@ -116,11 +116,6 @@ function buildRouter({
       <InvoicePage invoiceId={useTrailingSegment()} billingService={billingService} />
     ),
   })
-  const plansRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: '/settings/billing/plans',
-    component: () => <div>Plan selection</div>,
-  })
 
   return createRouter({
     routeTree: rootRoute.addChildren([
@@ -129,7 +124,6 @@ function buildRouter({
       historyRoute,
       paymentRoute,
       invoiceRoute,
-      plansRoute,
     ]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
   })

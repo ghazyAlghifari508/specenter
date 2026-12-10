@@ -22,6 +22,7 @@ import {
 } from './domain/implementation-readiness'
 import { buildImplementationPrompt } from '@/features/project-handoff/domain/implementation-prompt'
 import { ImplementationPromptDialog } from '@/features/project-handoff/components/implementation-prompt-dialog'
+import { PricingModal } from '@/features/billing/components/pricing-modal'
 import {
   downloadPreparedProjectArchive,
   prepareProjectArchive,
@@ -125,6 +126,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const [isRestoringVersion, setIsRestoringVersion] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [implementationPromptOpen, setImplementationPromptOpen] = useState(false)
+  const [pricingModalOpen, setPricingModalOpen] = useState(false)
   const [implementationPromptState, setImplementationPromptState] = useState<{
     prompt: string | null
     error: string | null
@@ -320,7 +322,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
   function openImplementationPrompt() {
     if (!implementationEntitled) {
-      void navigate({ to: '/settings/billing/plans' })
+      setPricingModalOpen(true)
       return
     }
     if (!readiness.available || !project) {
@@ -750,6 +752,13 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         }}
         onConfirm={() => void confirmTaskVersionRestore(restoreVersion)}
       />
+      <PricingModal
+        open={pricingModalOpen}
+        onOpenChange={setPricingModalOpen}
+        title="Upgrade your plan"
+        description="Unlock implementation with your AI coding agent."
+      />
+
       <ImplementationPromptDialog
         key={projectId}
         open={implementationPromptOpen}

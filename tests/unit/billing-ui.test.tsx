@@ -17,7 +17,7 @@ import { ToastProvider } from '@/components/ui/toast'
 import { BillingPage } from '@/features/billing/components/billing-page'
 import { BillingHistoryPage } from '@/features/billing/components/billing-history-page'
 import { CheckoutPage } from '@/features/billing/components/checkout-page'
-import { PlanSelectionPage } from '@/features/billing/components/plan-selection-page'
+import { PricingModal } from '@/features/billing/components/pricing-modal'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import {
   BILLING_DEMO_NOW,
@@ -87,10 +87,12 @@ function createBillingRouter({
     component: () => <BillingPage billingService={billingService} />,
   })
 
-  const plansRoute = createRoute({
+  const pricingModalRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/settings/billing/plans',
-    component: () => <PlanSelectionPage billingService={billingService} />,
+    path: '/pricing-modal',
+    component: () => (
+      <PricingModal open onOpenChange={() => undefined} billingService={billingService} />
+    ),
   })
 
   const checkoutRoute = createRoute({
@@ -131,7 +133,7 @@ function createBillingRouter({
 
   const routeTree = rootRoute.addChildren([
     settingsRoute.addChildren([billingRoute]),
-    plansRoute,
+    pricingModalRoute,
     checkoutRoute,
     historyRoute,
     paymentRoute,
@@ -213,7 +215,10 @@ function seed(scenario: BillingFixtureScenario): AccountBillingRecord {
 }
 
 function dialog(): HTMLElement {
-  const element = document.body.querySelector('[role="dialog"]')
+  // A PlanChangeDialog opened from the pricing modal portals after it, so the
+  // topmost (last) dialog is the one under interaction.
+  const dialogs = document.body.querySelectorAll('[role="dialog"]')
+  const element = dialogs[dialogs.length - 1]
   if (!(element instanceof HTMLElement)) {
     throw new Error('Dialog missing')
   }
@@ -493,15 +498,21 @@ describe('F19 extra usage and plan changes', () => {
     expect(readBillingRecord(USER.id)?.transactions).toEqual(before.transactions)
   })
 
-  it('shows the approved shared prices on the plan selection page for both billing cycles', async () => {
+  it('shows the approved shared prices in the pricing modal for both billing cycles', async () => {
     seed('free')
-    await mount({ initialEntry: '/settings/billing/plans' })
+    await mount({ initialEntry: '/pricing-modal' })
 
     let body = document.body.textContent ?? ''
     expect(body).toContain('$0')
     expect(body).toContain('forever')
     expect(body).toContain('$5')
     expect(body).toContain('$10')
+    expect(body).toContain('Starter')
+    const starterCard = Array.from(document.body.querySelectorAll('article')).find((card) =>
+      card.textContent?.startsWith('Starter'),
+    )
+    expect(starterCard).toBeDefined()
+    expect(findButton('Upgrade', starterCard ?? undefined)).not.toBeNull()
     expect(body).not.toContain('price at checkout')
 
     await mounted?.unmount()
@@ -514,7 +525,7 @@ describe('F19 extra usage and plan changes', () => {
         selectedAt: new Date().toISOString(),
       }),
     )
-    await mount({ initialEntry: '/settings/billing/plans' })
+    await mount({ initialEntry: '/pricing-modal' })
 
     body = document.body.textContent ?? ''
     expect(body).toContain('$4.17')
@@ -522,9 +533,9 @@ describe('F19 extra usage and plan changes', () => {
     expect(body).toContain('Yearly billing is charged once for twelve months of access')
   })
 
-  it('derives plan-selection actions and creates an upgrade intent', async () => {
+  it('derives pricing-modal actions and creates an upgrade intent', async () => {
     seed('pro-active')
-    await mount({ initialEntry: '/settings/billing/plans' })
+    await mount({ initialEntry: '/pricing-modal' })
 
     expect(document.body.textContent).toContain('Choose your plan')
     const maxCard = Array.from(document.body.querySelectorAll('article')).find((card) =>
@@ -544,7 +555,7 @@ describe('F19 extra usage and plan changes', () => {
 
   it('schedules a downgrade while keeping the current effective plan', async () => {
     seed('max-active')
-    await mount({ initialEntry: '/settings/billing/plans' })
+    await mount({ initialEntry: '/pricing-modal' })
 
     const proCard = Array.from(document.body.querySelectorAll('article')).find((card) =>
       card.textContent?.startsWith('Pro'),
@@ -562,7 +573,7 @@ describe('F19 extra usage and plan changes', () => {
 
   it('subscribes a Free account through an upgrade intent', async () => {
     seed('free')
-    await mount({ initialEntry: '/settings/billing/plans' })
+    await mount({ initialEntry: '/pricing-modal' })
 
     const proCard = Array.from(document.body.querySelectorAll('article')).find((card) =>
       card.textContent?.startsWith('Pro'),

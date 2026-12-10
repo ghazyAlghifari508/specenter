@@ -207,8 +207,8 @@ export function CheckoutPage({
   const quoteResult =
     intent && query.data ? buildCheckoutQuote({ intent, billing: query.data }) : null
 
-  const backTo = intent?.purpose === 'extra-usage' ? '/settings/billing' : '/settings/billing/plans'
-  const backLabel = intent?.purpose === 'extra-usage' ? 'Back to billing' : 'Back to plans'
+  const backTo = '/settings/billing' as const
+  const backLabel = 'Back to billing'
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { UsageLimitDialog } from './usage-limit-dialog'
+import { PricingModal } from './pricing-modal'
 
 /**
  * Shared contextual recovery action for AI workflows that already reported an
@@ -21,6 +22,7 @@ export function UsageLimitAction({
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [open, setOpen] = useState(false)
+  const [pricingOpen, setPricingOpen] = useState(false)
 
   if (!query.data) {
     return (
@@ -55,7 +57,7 @@ export function UsageLimitAction({
           }}
           onViewPlans={() => {
             setOpen(false)
-            void navigate({ to: '/settings/billing/plans' })
+            setPricingOpen(true)
           }}
           onRenew={() => {
             setOpen(false)
@@ -69,6 +71,7 @@ export function UsageLimitAction({
           }}
         />
       ) : null}
+      <PricingModal open={pricingOpen} onOpenChange={setPricingOpen} />
     </>
   )
 }

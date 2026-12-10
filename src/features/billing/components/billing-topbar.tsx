@@ -7,7 +7,7 @@ export function BillingTopbar({
   backTo = '/settings/billing',
   backLabel = 'Back to billing',
 }: {
-  backTo?: '/settings/billing' | '/settings/billing/plans' | '/app'
+  backTo?: '/settings/billing' | '/app'
   backLabel?: string
 }) {
   return (
