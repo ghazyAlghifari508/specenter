@@ -3,11 +3,9 @@ import type { TaskMessage, TaskViewId, TaskWorkspaceState } from '@/schemas/task
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
 import { mockCliProgressService } from '@/services/mock/cli-progress'
 import type { TaskAssistantResponse } from '@/services/task-assistant'
-import { runTaskDagreLayout } from '../canvas/dagre-layout'
 import {
   applyCliProgressEvent,
   applyProposalChanges,
-  commitTaskPositions,
   normalizeTaskWorkspace,
   needsTaskWorkspaceNormalization,
   setTaskStatus,
@@ -39,7 +37,6 @@ export interface TaskWorkspaceStoreState {
   assistantCanTopUp: boolean
   proposalReviewId: string | null
   cliBusy: boolean
-  layoutError: string | null
   lastHistoryLabel: string | null
 
   initializeProjectTasks: (projectId: string, state: TaskWorkspaceState) => void
@@ -56,7 +53,6 @@ export interface TaskWorkspaceStoreState {
     value: TaskWorkspaceState['filters'][K],
   ) => void
   setViewport: (viewport: TaskWorkspaceState['viewport']) => void
-  autoLayout: () => boolean
   undo: () => boolean
   redo: () => boolean
   acknowledgeWarning: () => void
@@ -89,7 +85,6 @@ const INITIAL = {
   assistantCanTopUp: false,
   proposalReviewId: null,
   cliBusy: false,
-  layoutError: null,
   lastHistoryLabel: null,
 }
 
@@ -261,23 +256,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
           }
         : {},
     )
-  },
-
-  autoLayout() {
-    const current = get().workspace
-    if (!current) {
-      return false
-    }
-    const result = runTaskDagreLayout(current.tasks, current.projectId)
-    if (!result.ok) {
-      set({ layoutError: result.reason ?? 'Automatic layout failed.' })
-      return false
-    }
-    const ok = get().runCommand('Auto layout', (state) =>
-      commitTaskPositions(state, result.positions, 'presentation'),
-    )
-    set({ layoutError: ok ? null : 'Automatic layout could not be applied.' })
-    return ok
   },
 
   undo() {
@@ -552,6 +530,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
   },
 
   clearError() {
-    set({ errorMessage: null, saveError: null, assistantError: null, layoutError: null })
+    set({ errorMessage: null, saveError: null, assistantError: null })
   },
 }))

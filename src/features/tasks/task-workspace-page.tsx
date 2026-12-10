@@ -702,11 +702,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               <Suspense
                 fallback={
                   <div className="flex min-h-0 flex-1 items-center justify-center text-[12px] text-foreground-muted">
-                    Loading dependency canvas…
+                    Loading task board…
                   </div>
                 }
               >
-                <TaskCanvas />
+                <TaskCanvas hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
               </Suspense>
             ) : null}
             {workspace.activeView === 'list' ? <TaskListView /> : null}

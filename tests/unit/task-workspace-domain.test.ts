@@ -683,31 +683,6 @@ describe('F16 canvas projection and Dagre layout', () => {
     expect(state.tasks[1]!.status).toBe('To do')
   })
 
-  it('creates one presentation history entry per successful auto layout', () => {
-    const store = useTaskWorkspaceStore.getState()
-    store.resetTaskStore()
-    store.initializeProjectTasks(PROJECT, {
-      ...makeWorkspace(),
-      positions: { task_001: { x: 0, y: 0 } },
-    })
-    expect(store.autoLayout()).toBe(true)
-    const afterFirst = useTaskWorkspaceStore.getState()
-    expect(afterFirst.history.entries).toHaveLength(1)
-    expect(afterFirst.history.entries[0]?.kind).toBe('presentation')
-    expect(afterFirst.history.entries[0]?.label).toBe('Auto layout')
-    expect(afterFirst.history.entries[0]?.after.positions).toEqual(afterFirst.workspace!.positions)
-
-    expect(afterFirst.autoLayout()).toBe(false)
-    expect(useTaskWorkspaceStore.getState().history.entries).toHaveLength(1)
-    expect(useTaskWorkspaceStore.getState().workspace!.tasks.map((task) => task.status)).toEqual([
-      'To do',
-      'To do',
-      'To do',
-      'To do',
-    ])
-    useTaskWorkspaceStore.getState().resetTaskStore()
-  })
-
   it('filtered projection has no orphan edges and phase anchors exclude presentation labels', () => {
     const state = makeWorkspace()
     const positioned = commitTaskPositions(state, {

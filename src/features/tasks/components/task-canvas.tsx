@@ -1,114 +1,275 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 import {
-  Handle,
-  MarkerType,
   MiniMap,
-  Position,
-  ReactFlow,
-  ReactFlowProvider,
   type Edge,
   type Node,
-  type NodeProps,
+  ReactFlow,
+  ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react'
-import { AlertTriangle } from 'lucide-react'
+import { Check } from 'lucide-react'
 import {
   CanvasZoomControls,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
 } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { FeatureCanvasNode } from '@/features/feature-canvas/components/nodes/feature-node'
+import { ModuleCanvasNode } from '@/features/feature-canvas/components/nodes/module-node'
+import { ProjectCanvasNode } from '@/features/feature-canvas/components/nodes/project-node'
+import { SubfeatureCanvasNode } from '@/features/feature-canvas/components/nodes/subfeature-node'
+import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
+import {
+  computeHierarchyCounts,
+  computeNodeBranchCounts,
+  getVisibleHierarchyProjection,
+} from '@/features/feature-canvas/domain/hierarchy-selectors'
+import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
 import type { CanvasToolMode } from '@/features/feature-canvas/store/feature-canvas-store'
-import { cn } from '@/lib/cn'
-import type { ImplementationTask } from '@/schemas/task'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { useTheme } from '@/lib/theme'
-import { measureTaskNode } from '../canvas/dagre-layout'
-import { getDependencyWarnings } from '../domain/task-selectors'
+import { buildTaskHierarchyGraph } from '../canvas/task-hierarchy-graph'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
-import { TaskPriorityIndicator } from './task-priority-indicator'
+import { TasksContainerNode } from './tasks-container-node'
 
-interface TaskNodeData extends Record<string, unknown> {
-  task: ImplementationTask
-  warning: boolean
+const NODE_TYPES = {
+  project: ProjectCanvasNode,
+  module: ModuleCanvasNode,
+  feature: FeatureCanvasNode,
+  subfeature: SubfeatureCanvasNode,
+  'tasks-container': TasksContainerNode,
+} as const
+
+export interface TaskCanvasProps {
+  /** Confirmed Feature Canvas hierarchy; defaults to an empty hierarchy
+   * (project-level tasks still render as a standalone container). */
+  hierarchyNodes?: readonly FeatureHierarchyNode[]
 }
 
-type TaskFlowNode = Node<TaskNodeData, 'task'>
-
-const TASK_NODE_TYPES = { task: TaskNode }
-
-export function TaskCanvas() {
+export function TaskCanvas(props: TaskCanvasProps) {
   return (
     <ReactFlowProvider>
-      <TaskCanvasInner />
+      <TaskCanvasInner {...props} />
     </ReactFlowProvider>
   )
 }
 
-function TaskCanvasInner() {
+function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   const { resolvedTheme } = useTheme()
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const setViewport = useTaskWorkspaceStore((state) => state.setViewport)
-  const autoLayout = useTaskWorkspaceStore((state) => state.autoLayout)
-  const layoutError = useTaskWorkspaceStore((state) => state.layoutError)
   const [toolMode, setToolMode] = useState<CanvasToolMode>('select')
-  const reactFlow = useReactFlow<TaskFlowNode>()
+  const [collapsedIds, setCollapsedIds] = useState<readonly string[]>([])
+  const [selectedNodeIds, setSelectedNodeIds] = useState<readonly string[]>([])
+  const [viewAllContainerId, setViewAllContainerId] = useState<string | null>(null)
+  const reactFlow = useReactFlow()
 
-  const { nodes, edges } = useMemo(() => {
-    if (!workspace) return { nodes: [] as TaskFlowNode[], edges: [] as Edge[] }
-    const warnings = new Set(
-      getDependencyWarnings(workspace.tasks).flatMap((warning) => warning.prerequisiteIds),
+  const handleToggleCollapse = useCallback((nodeId: string) => {
+    setCollapsedIds((current) =>
+      current.includes(nodeId)
+        ? current.filter((id) => id !== nodeId)
+        : [...current, nodeId],
     )
-    const taskIds = new Set(workspace.tasks.map((task) => task.id))
-    const flowNodes: TaskFlowNode[] = workspace.tasks.map((task) => {
-      const dimension = measureTaskNode(task)
+  }, [])
+
+  const handleOpenTask = useCallback(
+    (taskId: string) => {
+      selectTask(taskId)
+    },
+    [selectTask],
+  )
+
+  const graph = useMemo(
+    () => buildTaskHierarchyGraph(hierarchyNodes, workspace?.tasks ?? []),
+    [hierarchyNodes, workspace?.tasks],
+  )
+
+  const projection = useMemo(
+    () => getVisibleHierarchyProjection([...hierarchyNodes], collapsedIds),
+    [hierarchyNodes, collapsedIds],
+  )
+
+  const { flowNodes, flowEdges } = useMemo(() => {
+    if (!workspace) {
+      return { flowNodes: [] as Node[], flowEdges: [] as Edge[] }
+    }
+
+    const counts = computeHierarchyCounts([...hierarchyNodes])
+    const collapsedSet = new Set(collapsedIds)
+    const selectedSet = new Set(selectedNodeIds)
+    const hierarchyIdSet = new Set(hierarchyNodes.map((node) => node.id))
+    const visibleIdSet = new Set(projection.visibleNodes.map((node) => node.id))
+    const visibleContainers = graph.containers.filter(
+      (container) => !hierarchyIdSet.has(container.ownerId) || visibleIdSet.has(container.ownerId),
+    )
+
+    const layoutNodes = [
+      ...projection.visibleNodes.map((node) => ({
+        id: node.id,
+        kind: node.kind,
+        parentId: node.parentId,
+        order: node.order,
+      })),
+      ...visibleContainers.map((container) => ({
+        id: container.id,
+        kind: 'tasks-container',
+        parentId: container.ownerId,
+        order: 0,
+      })),
+    ]
+    const positions = computeHierarchyLayoutPositions(layoutNodes, graph.dimensions)
+    const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
+
+    const hierarchyFlowNodes: Node[] = projection.visibleNodes.map((node) => {
+      const isSelected = selectedSet.has(node.id)
+      if (node.kind === 'project') {
+        return {
+          id: node.id,
+          type: 'project',
+          position: positionOf(node.id),
+          selected: isSelected,
+          data: {
+            nodeId: node.id,
+            title: node.title,
+            moduleCount: counts.moduleCount,
+            featureCount: counts.featureCount,
+            isSelected,
+            isSearchMatch: false,
+          },
+        }
+      }
+      if (node.kind === 'module') {
+        const branchCounts = computeNodeBranchCounts([...hierarchyNodes], node.id)
+        return {
+          id: node.id,
+          type: 'module',
+          position: positionOf(node.id),
+          selected: isSelected,
+          data: {
+            nodeId: node.id,
+            title: node.title,
+            featureCount: branchCounts.featureCount,
+            subfeatureCount: branchCounts.subfeatureCount,
+            isCollapsed: collapsedSet.has(node.id),
+            isSelected,
+            isSearchMatch: false,
+            onToggleCollapse: handleToggleCollapse,
+          },
+        }
+      }
+      if (node.kind === 'feature') {
+        const branchCounts = computeNodeBranchCounts([...hierarchyNodes], node.id)
+        return {
+          id: node.id,
+          type: 'feature',
+          position: positionOf(node.id),
+          selected: isSelected,
+          data: {
+            nodeId: node.id,
+            title: node.title,
+            priority: node.priority,
+            subfeatureCount: branchCounts.subfeatureCount,
+            isCollapsed: collapsedSet.has(node.id),
+            isSelected,
+            isSearchMatch: false,
+            onToggleCollapse: handleToggleCollapse,
+          },
+        }
+      }
       return {
-        id: task.id,
-        type: 'task',
-        position: workspace.positions[task.id] ?? { x: 40, y: 40 },
-        width: dimension.width,
-        height: dimension.height,
-        selected: workspace.selectedTaskId === task.id,
+        id: node.id,
+        type: 'subfeature',
+        position: positionOf(node.id),
+        selected: isSelected,
         data: {
-          task,
-          warning: warnings.has(task.id) || task.reviewState.required,
+          nodeId: node.id,
+          title: node.title,
+          priority: node.priority,
+          isSelected,
+          isSearchMatch: false,
         },
       }
     })
-    const edgeIds = new Set<string>()
-    const flowEdges: Edge[] = workspace.tasks.flatMap((task) =>
-      task.prerequisiteTaskIds.flatMap((prerequisiteId) => {
-        const id = `${prerequisiteId}->${task.id}`
-        if (!taskIds.has(prerequisiteId) || edgeIds.has(id)) return []
-        edgeIds.add(id)
-        return [
-          {
-            id,
-            source: prerequisiteId,
-            target: task.id,
-            type: 'smoothstep',
-            style: { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 },
-            markerEnd: {
-              type: MarkerType.ArrowClosed,
-              width: 14,
-              height: 14,
-              color: 'var(--canvas-edge)',
-            },
-          },
-        ]
-      }),
-    )
-    return { nodes: flowNodes, edges: flowEdges }
-  }, [workspace])
+
+    const containerFlowNodes: Node[] = visibleContainers.map((container) => {
+      const dimension = graph.dimensions[container.id]!
+      return {
+        id: container.id,
+        type: 'tasks-container',
+        position: positionOf(container.id),
+        width: dimension.width,
+        height: dimension.height,
+        selected: selectedSet.has(container.id),
+        data: {
+          containerId: container.id,
+          ownerId: container.ownerId,
+          ownerTitle: container.ownerTitle,
+          doneCount: container.doneCount,
+          totalCount: container.totalCount,
+          previewTasks: container.previewTasks,
+          hasMore: container.totalCount > container.previewTasks.length,
+          isSelected: selectedSet.has(container.id),
+          onOpenTask: handleOpenTask,
+          onViewAll: setViewAllContainerId,
+        },
+      }
+    })
+
+    const kindById = new Map(projection.visibleNodes.map((node) => [node.id, node.kind]))
+    const edgeStyle = { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 }
+    const hierarchyEdges = projection.edges.map((edge) => ({
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: kindById.get(edge.source) === 'project' ? 'bezier' : 'straight',
+      selectable: false,
+      focusable: false,
+      style: edgeStyle,
+    }))
+    const containerEdges = visibleContainers
+      .filter((container) => visibleIdSet.has(container.ownerId))
+      .map((container) => ({
+        id: `e_${container.ownerId}__${container.id}`,
+        source: container.ownerId,
+        target: container.id,
+        type: container.ownerKind === 'project' ? 'bezier' : 'straight',
+        selectable: false,
+        focusable: false,
+        style: edgeStyle,
+      }))
+
+    return {
+      flowNodes: [...hierarchyFlowNodes, ...containerFlowNodes] as Node[],
+      flowEdges: [...hierarchyEdges, ...containerEdges] as Edge[],
+    }
+  }, [
+    workspace,
+    hierarchyNodes,
+    projection,
+    graph,
+    collapsedIds,
+    selectedNodeIds,
+    handleToggleCollapse,
+    handleOpenTask,
+  ])
+
+  const viewAllContainer =
+    graph.containers.find((container) => container.id === viewAllContainerId) ?? null
 
   if (!workspace) return null
 
-  const selectedNodeIds = nodes.filter((node) => node.selected).map((node) => node.id)
   const panMode = toolMode === 'pan'
 
   function zoomToSelection() {
-    const selected = reactFlow.getNodes().filter((node) => node.selected)
+    const selected = reactFlow.getNodes().filter((node) => selectedNodeIds.includes(node.id))
     if (selected.length > 0) {
       void reactFlow.fitView({ nodes: selected, padding: 0.35, maxZoom: 1.25, duration: 220 })
     }
@@ -118,9 +279,9 @@ function TaskCanvasInner() {
     <div className="feature-canvas-surface relative min-h-0 flex-1 overflow-hidden">
       <div className="feature-canvas-dot-grid" aria-hidden="true" />
       <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={TASK_NODE_TYPES}
+        nodes={flowNodes}
+        edges={flowEdges}
+        nodeTypes={NODE_TYPES}
         forceColorMode={resolvedTheme}
         minZoom={MIN_CANVAS_ZOOM}
         maxZoom={MAX_CANVAS_ZOOM}
@@ -137,10 +298,22 @@ function TaskCanvasInner() {
         fitView={!workspace.viewportInitialized}
         defaultViewport={workspace.viewportInitialized ? workspace.viewport : undefined}
         fitViewOptions={{ padding: 0.18 }}
-        className="task-flow"
+        className="feature-flow"
         proOptions={{ hideAttribution: true }}
-        onNodeClick={(_, node) => selectTask(node.id)}
-        onPaneClick={() => selectTask(null)}
+        onNodeClick={(_, node) => setSelectedNodeIds([node.id])}
+        onPaneClick={() => {
+          setSelectedNodeIds([])
+          selectTask(null)
+        }}
+        onSelectionChange={({ nodes: rfSelected }) => {
+          const nextIds = rfSelected.map((node) => node.id)
+          if (
+            nextIds.length !== selectedNodeIds.length ||
+            nextIds.some((id, index) => id !== selectedNodeIds[index])
+          ) {
+            setSelectedNodeIds(nextIds)
+          }
+        }}
         onMoveEnd={(_, viewport) => setViewport(viewport)}
       >
         <MiniMap
@@ -151,7 +324,9 @@ function TaskCanvasInner() {
           maskStrokeColor="var(--feature-minimap-mask-stroke)"
           maskStrokeWidth={1}
           nodeStrokeColor={(node) =>
-            node.selected ? 'var(--accent)' : 'var(--feature-minimap-node-stroke)'
+            selectedNodeIds.includes(node.id)
+              ? 'var(--accent)'
+              : 'var(--feature-minimap-node-stroke)'
           }
           nodeBorderRadius={4}
           style={{
@@ -162,7 +337,9 @@ function TaskCanvasInner() {
             borderRadius: '10px',
             overflow: 'hidden',
           }}
-          nodeColor={(node) => (node.selected ? 'var(--accent)' : 'var(--feature-minimap-node)')}
+          nodeColor={(node) =>
+            selectedNodeIds.includes(node.id) ? 'var(--accent)' : 'var(--feature-minimap-node)'
+          }
           className="hidden sm:block"
         />
       </ReactFlow>
@@ -185,56 +362,55 @@ function TaskCanvasInner() {
           />
         </div>
       </div>
-      {layoutError ? (
-        <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-[8px] border border-warning/40 bg-surface-elevated px-2.5 py-2 text-[11px] text-warning-text">
-          <AlertTriangle className="size-3.5" aria-hidden="true" />
-          <span>{layoutError}</span>
-          <button type="button" className="underline" onClick={autoLayout}>
-            Retry layout
-          </button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
 
-function TaskNode({ data, selected }: NodeProps<TaskFlowNode>) {
-  const { task, warning } = data
-  return (
-    <div
-      role="group"
-      aria-label={`${task.displayId} — ${task.title}. Priority: ${task.priority ?? 'medium'}. ${task.status}${task.reviewState.required ? '. Needs review' : ''}`}
-      className={cn(
-        'group w-[224px] rounded-[10px] border bg-surface-elevated px-3 py-2.5 text-foreground transition-opacity',
-        selected
-          ? 'border-foreground-muted ring-1 ring-foreground-muted/20'
-          : 'border-border-strong',
-      )}
-      data-task-id={task.id}
-    >
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!size-2 !border !border-canvas-edge !bg-canvas-surface"
-      />
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] tracking-[0.04em] text-foreground-muted">
-          {task.displayId}
-        </span>
-        <TaskPriorityIndicator priority={task.priority} />
-      </div>
-      <p className="mt-1.5 line-clamp-2 text-[12px] leading-[17px] font-medium text-foreground">
-        {task.title}
-      </p>
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-border-subtle pt-1.5 text-[10px] text-foreground-secondary">
-        <span>{task.status}</span>
-        {warning ? <span className="text-warning-text">Needs review</span> : null}
-      </div>
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!size-2 !border !border-canvas-edge !bg-canvas-surface"
-      />
+      <Dialog
+        open={viewAllContainer !== null}
+        onOpenChange={(open) => !open && setViewAllContainerId(null)}
+      >
+        <DialogContent className="w-[440px]">
+          <DialogHeader>
+            <DialogTitle>
+              {viewAllContainer ? `${viewAllContainer.ownerTitle} tasks` : 'Tasks'}
+            </DialogTitle>
+            <DialogDescription>
+              {viewAllContainer
+                ? `${viewAllContainer.doneCount} of ${viewAllContainer.totalCount} completed. Select a task to inspect it.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          {viewAllContainer ? (
+            <ul className="max-h-[50vh] space-y-1 overflow-y-auto rounded-[8px] border border-border bg-surface p-2">
+              {viewAllContainer.tasks.map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+                    onClick={() => {
+                      setViewAllContainerId(null)
+                      selectTask(task.id)
+                    }}
+                  >
+                    {task.status === 'Done' ? (
+                      <Check className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                    ) : (
+                      <span className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span className="shrink-0 font-mono text-[10px] text-foreground-muted">
+                      {task.displayId}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
+                      {task.title}
+                    </span>
+                    <span className="shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-muted">
+                      {task.status}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -200,9 +200,11 @@ describe('planning canvas theme resolution', () => {
     expect(container.querySelector('button[aria-label="Add task"]')).toBeNull()
     expect(container.textContent).not.toContain('Change status')
     expect(container.querySelector('[aria-label="Delete task"]')).toBeNull()
-    expect(
-      container.querySelector('.react-flow__node [role="img"][aria-label="Priority: Medium"]'),
-    ).not.toBeNull()
+    const taskContainerNode = Array.from(container.querySelectorAll('.react-flow__node')).find(
+      (node) => node.textContent?.includes('Theme a canvas node'),
+    )
+    expect(taskContainerNode).not.toBeNull()
+    expect(taskContainerNode?.textContent).toContain('0/3')
     expect(container.querySelector('[data-testid="task-list"]')?.textContent).toContain('T-001')
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(
@@ -275,13 +277,12 @@ describe('planning canvas theme resolution', () => {
     expect(toolbar?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('33')
     expect(toolbar?.textContent).toContain('1/3')
 
-    const taskNodes = Array.from(container.querySelectorAll('.task-flow [data-task-id]'))
-    expect(taskNodes.map((node) => node.getAttribute('data-task-id'))).toEqual([
-      'task_theme_1',
-      'task_theme_2',
-      'task_theme_3',
-    ])
-    expect(taskNodes.every((node) => !node.classList.contains('opacity-35'))).toBe(true)
+    const updatedContainerNode = Array.from(container.querySelectorAll('.react-flow__node')).find(
+      (node) => node.textContent?.includes('Theme a canvas node'),
+    )
+    expect(updatedContainerNode?.textContent).toContain('1/3')
+    expect(updatedContainerNode?.textContent).toContain('Connect the canvas dependency')
+    expect(updatedContainerNode?.textContent).toContain('Search transaction tasks')
 
     const listTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
       (tab) => tab.textContent?.includes('List'),
@@ -318,7 +319,7 @@ describe('planning canvas theme resolution', () => {
     ).find((tab) => tab.textContent?.includes('Canvas'))
     act(() => canvasTab?.click())
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
-    expect(container.querySelectorAll('.task-flow [data-task-id]')).toHaveLength(3)
+    expect(container.querySelector('[data-testid="tasks-container-project"]')).not.toBeNull()
     expect(toolbar?.textContent).toContain('1/3')
   })
 })
