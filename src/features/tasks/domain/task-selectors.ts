@@ -70,52 +70,6 @@ export function getPrerequisiteOptions(
   return state.tasks.filter((task) => !descendants.has(task.id))
 }
 
-export function getVisibleTasks(state: TaskWorkspaceState): ImplementationTask[] {
-  const query = state.search.trim().toLowerCase()
-  const byId = new Map(state.tasks.map((task) => [task.id, task]))
-  return state.tasks.filter((task) => {
-    if (state.filters.status && task.status !== state.filters.status) {
-      return false
-    }
-    if (state.filters.priority && (task.priority ?? 'medium') !== state.filters.priority) {
-      return false
-    }
-    if (state.filters.groupId && task.groupId !== state.filters.groupId) {
-      return false
-    }
-    if (state.filters.needsReview && !task.reviewState.required) {
-      return false
-    }
-    if (
-      state.filters.unfinishedPrerequisites &&
-      getUnfinishedPrerequisiteIds(state.tasks, task.id).length === 0
-    ) {
-      return false
-    }
-    if (!query) {
-      return true
-    }
-    const haystack = [
-      task.displayId,
-      task.title,
-      task.description,
-      task.groupId,
-      getGroupLabel(task.groupId),
-      ...task.featureIds,
-      ...(task.subfeatureIds ?? []),
-      task.phaseId ?? '',
-      ...task.implementationScope,
-      ...task.verificationRequirements,
-      ...task.sourceRequirementIds,
-      ...task.sourceCriterionIds,
-      ...task.prerequisiteTaskIds.map((id) => byId.get(id)?.displayId ?? id),
-    ]
-      .join(' ')
-      .toLowerCase()
-    return haystack.includes(query)
-  })
-}
-
 export type TaskKanbanGroupBy = 'status' | 'priority'
 
 export interface TaskKanbanGroup {
@@ -183,10 +137,6 @@ export function getProgressSummary(tasks: readonly ImplementationTask[]): {
     active: progress.inProgress + progress.inReview,
     columns: getStatusCounts(tasks),
   }
-}
-
-export function getGroupOptions(tasks: readonly ImplementationTask[]): string[] {
-  return [...new Set(tasks.map((task) => task.groupId))].sort((a, b) => a.localeCompare(b))
 }
 
 export function getGroupLabel(groupId: string): string {

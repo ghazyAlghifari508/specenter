@@ -216,12 +216,8 @@ describe('planning canvas theme resolution', () => {
       (tab) => tab.textContent?.includes('List'),
     )
     act(() => listTab?.click())
-    expect(container.querySelector<HTMLInputElement>('[aria-label="Search tasks"]')).not.toBeNull()
-    const filterButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Filter'),
-    )
-    act(() => filterButton?.click())
-    expect(document.body.textContent).toContain('Priority')
+    expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
+    expect(container.textContent).toContain('Theme a canvas node')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.click())
     expectTheme('dark')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(3)')?.click())
@@ -234,12 +230,7 @@ describe('planning canvas theme resolution', () => {
     expectTheme('dark')
   })
 
-  it('keeps Canvas complete and uses canonical progress while List and Kanban retain filters', () => {
-    act(() => {
-      const store = useTaskWorkspaceStore.getState()
-      store.setSearch('transaction')
-      store.setFilter('status', 'To do')
-    })
+  it('keeps Canvas complete and uses canonical progress without search or filter controls', () => {
 
     act(() => {
       root.render(
@@ -288,28 +279,30 @@ describe('planning canvas theme resolution', () => {
       (tab) => tab.textContent?.includes('List'),
     )
     act(() => listTab?.click())
-    expect(container.querySelector<HTMLInputElement>('[aria-label="Search tasks"]')?.value).toBe(
-      'transaction',
+    expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Filter'),
+      ),
+    ).toBe(false)
+    expect(container.textContent).toContain('Theme a canvas node')
+    expect(container.textContent).toContain('Connect the canvas dependency')
+    expect(container.textContent).toContain('Search transaction tasks')
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
+      '33',
     )
-    expect(container.textContent).toContain('T-003')
-    expect(container.textContent).not.toContain('T-001')
-    expect(container.textContent).toContain('1 of 3 tasks')
-    expect(useTaskWorkspaceStore.getState().workspace?.filters.status).toBe('To do')
 
     const kanbanTab = Array.from(
       container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
     ).find((tab) => tab.textContent?.includes('Kanban'))
     act(() => kanbanTab?.click())
-    expect(container.querySelector<HTMLInputElement>('[aria-label="Search tasks"]')?.value).toBe(
-      'transaction',
-    )
+    expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(
       Array.from(container.querySelectorAll('button')).some((button) =>
         button.textContent?.includes('Filter'),
       ),
-    ).toBe(true)
-    expect(container.textContent).toContain('T-003')
-    expect(container.textContent).not.toContain('T-001')
+    ).toBe(false)
+    expect(container.textContent).toContain('Search transaction tasks')
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
       '33',
     )

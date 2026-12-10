@@ -47,11 +47,6 @@ export interface TaskWorkspaceStoreState {
   ) => boolean
   setActiveView: (view: TaskViewId) => void
   selectTask: (taskId: string | null) => void
-  setSearch: (search: string) => void
-  setFilter: <K extends keyof TaskWorkspaceState['filters']>(
-    key: K,
-    value: TaskWorkspaceState['filters'][K],
-  ) => void
   setViewport: (viewport: TaskWorkspaceState['viewport']) => void
   undo: () => boolean
   redo: () => boolean
@@ -216,31 +211,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     )
   },
 
-  setSearch(search) {
-    set((store) =>
-      store.workspace
-        ? {
-            workspace: { ...store.workspace, search, updatedAt: new Date().toISOString() },
-            saveStatus: 'dirty',
-          }
-        : {},
-    )
-  },
-
-  setFilter(key, value) {
-    set((store) =>
-      store.workspace
-        ? {
-            workspace: {
-              ...store.workspace,
-              filters: { ...store.workspace.filters, [key]: value },
-              updatedAt: new Date().toISOString(),
-            },
-            saveStatus: 'dirty',
-          }
-        : {},
-    )
-  },
 
   setViewport(viewport) {
     set((store) =>

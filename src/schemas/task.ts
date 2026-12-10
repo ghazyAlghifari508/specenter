@@ -95,15 +95,6 @@ export type TaskViewport = z.infer<typeof TaskViewportSchema>
 export const TaskViewIdSchema = z.enum(['canvas', 'list', 'kanban'])
 export type TaskViewId = z.infer<typeof TaskViewIdSchema>
 
-export const TaskFilterStateSchema = z.object({
-  status: TaskImplementationStatusSchema.nullable().default(null),
-  priority: TaskPrioritySchema.nullable().optional(),
-  groupId: z.string().nullable().default(null),
-  needsReview: z.boolean().default(false),
-  unfinishedPrerequisites: z.boolean().default(false),
-})
-export type TaskFilterState = z.infer<typeof TaskFilterStateSchema>
-
 export const TaskMessageSchema = z.object({
   id: z.string().min(1),
   role: z.enum(['user', 'assistant']),
@@ -253,8 +244,6 @@ export const TaskWorkspaceStateSchema = z.object({
   selectedTaskId: z.string().nullable(),
   activeView: TaskViewIdSchema,
   kanbanOrder: z.record(TaskImplementationStatusSchema, z.array(z.string())),
-  search: z.string(),
-  filters: TaskFilterStateSchema,
   source: TaskWorkspaceSourceSchema,
   conversations: z.array(TaskConversationSchema),
   activeConversationId: z.string().nullable(),

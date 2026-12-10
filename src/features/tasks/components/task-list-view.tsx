@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { cn } from '@/lib/cn'
 import type { ImplementationTask } from '@/schemas/task'
-import { getGroupLabel, getVisibleTasks } from '../domain/task-selectors'
+import { getGroupLabel } from '../domain/task-selectors'
 import { computeRecommendedOrder } from '../domain/topological-order'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskPriorityIndicator } from './task-priority-indicator'
@@ -30,16 +30,13 @@ export function TaskListView() {
     })
     .map((id) => byId.get(id))
     .filter((task): task is ImplementationTask => Boolean(task))
-  const visibleIds = new Set(getVisibleTasks(workspace).map((task) => task.id))
-  const visibleOrdered = ordered.filter((task) => visibleIds.has(task.id))
+  const visibleOrdered = ordered
   const groups = [...new Set(visibleOrdered.map((task) => task.groupId))]
 
   if (groups.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-[13px] text-foreground-secondary">
-        {workspace.search || Object.values(workspace.filters).some(Boolean)
-          ? 'No tasks match the current search and filters.'
-          : 'No tasks in this plan yet.'}
+        No tasks in this plan yet.
       </div>
     )
   }

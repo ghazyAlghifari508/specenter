@@ -59,7 +59,6 @@ import {
   getProgressSummary,
   getPrerequisiteOptions,
   getRecommendedOrder,
-  getVisibleTasks,
 } from '@/features/tasks/domain/task-selectors'
 import { computeRecommendedOrder } from '@/features/tasks/domain/topological-order'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
@@ -315,11 +314,6 @@ describe('F16 dependency invariants and canonical seed', () => {
       expect(groupedIds.sort()).toEqual(mixedStatus.tasks.map((task) => task.id).sort())
       expect(new Set(groupedIds).size).toBe(groupedIds.length)
     }
-    const lowPriority = getVisibleTasks({
-      ...state,
-      filters: { ...state.filters, priority: 'low' },
-    })
-    expect(lowPriority.map((task) => task.id)).toEqual(['task_003'])
   })
 
   it('allocates stable unique identities and never reuses taken IDs or display IDs', () => {
@@ -683,7 +677,7 @@ describe('F16 canvas projection and Dagre layout', () => {
     expect(state.tasks[1]!.status).toBe('To do')
   })
 
-  it('filtered projection has no orphan edges and phase anchors exclude presentation labels', () => {
+  it('projection has no orphan edges and phase anchors exclude presentation labels', () => {
     const state = makeWorkspace()
     const positioned = commitTaskPositions(state, {
       task_001: { x: 40, y: 10 },
@@ -691,24 +685,13 @@ describe('F16 canvas projection and Dagre layout', () => {
       task_003: { x: 600, y: 10 },
       task_004: { x: 40, y: 200 },
     }).state
-    const visibleIds = new Set(getVisibleTasks(positioned).map((task) => task.id))
+    const visibleIds = new Set(positioned.tasks.map((task) => task.id))
     const visibleEdges = flowEdges(positioned.tasks).filter(
       (edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target),
     )
     expect(
       visibleEdges.every((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target)),
     ).toBe(true)
-    const filtered: TaskWorkspaceState = {
-      ...positioned,
-      filters: { ...positioned.filters, status: 'To do' },
-      search: 'documentation',
-    }
-    const filteredIds = new Set(getVisibleTasks(filtered).map((task) => task.id))
-    const filteredEdges = flowEdges(filtered.tasks).filter(
-      (edge) => filteredIds.has(edge.source) && filteredIds.has(edge.target),
-    )
-    expect(filteredIds).toEqual(new Set(['task_004']))
-    expect(filteredEdges).toEqual([])
 
     const anchors = computePhaseAnchors(positioned.tasks, positioned.positions)
     expect(anchors.map((anchor) => anchor.groupId)).toEqual([
@@ -862,7 +845,7 @@ describe('F16 status, warnings and progress', () => {
     expect(restored?.kanbanOrder['To do']).toContain('task_002')
   })
 
-  it('progress uses the canonical collection regardless of filters and review state', () => {
+  it('progress uses the canonical collection regardless of review state', () => {
     const state = makeWorkspace()
     const done = setTaskStatus(state, 'task_001', 'Done', {}, NOW)
     const reviewed = markRequirementsChanged(done.state, ['req_1'], NOW)
@@ -873,13 +856,6 @@ describe('F16 status, warnings and progress', () => {
     expect(computeImplementationProgress(reviewed.state.tasks).needsReview).toBe(flagged.length)
     expect(computeImplementationProgress(reviewed.state.tasks).doneAndNeedsReview).toBe(1)
 
-    const filtered: TaskWorkspaceState = {
-      ...reviewed.state,
-      search: 'no-such-task',
-      filters: { ...reviewed.state.filters, status: 'In review', needsReview: true },
-    }
-    expect(getVisibleTasks(filtered)).toHaveLength(0)
-    expect(getProgressSummary(filtered.tasks)).toEqual(getProgressSummary(reviewed.state.tasks))
     expect(getProgressSummary(reviewed.state.tasks).percent).toBe(25)
   })
 

@@ -10,7 +10,6 @@ import { cn } from '@/lib/cn'
 import {
   getGroupLabel,
   getKanbanGroups,
-  getVisibleTasks,
   type TaskKanbanGroupBy,
 } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
@@ -23,7 +22,7 @@ export function TaskKanbanView() {
 
   const groups = useMemo(() => {
     if (!workspace) return []
-    return getKanbanGroups(getVisibleTasks(workspace), workspace.kanbanOrder, groupBy)
+    return getKanbanGroups(workspace.tasks, workspace.kanbanOrder, groupBy)
   }, [workspace, groupBy])
 
   if (!workspace) return null

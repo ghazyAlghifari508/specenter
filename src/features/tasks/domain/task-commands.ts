@@ -197,14 +197,6 @@ export function initializeTaskWorkspace(
     selectedTaskId: null,
     activeView: 'canvas',
     kanbanOrder: { 'To do': [], 'In progress': [], 'In review': [], Done: [] },
-    search: '',
-    filters: {
-      status: null,
-      priority: null,
-      groupId: null,
-      needsReview: false,
-      unfinishedPrerequisites: false,
-    },
     source: {
       prdRevision: generation.sourcePrdRevision,
       acRevision: generation.sourceAcRevision,
