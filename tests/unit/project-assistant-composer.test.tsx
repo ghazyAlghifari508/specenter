@@ -208,4 +208,59 @@ describe('assistant composer auto-growth', () => {
     await render({ draft: '' })
     expect(field.style.height).toBe(`${COMPOSER_TEXTAREA_MIN_HEIGHT}px`)
   })
+  it('shows sorted conversations with activity timestamps in the header menu', async () => {
+    const now = Date.now()
+    const older = {
+      id: 'older',
+      projectId: 'project-1',
+      title: 'Conversation 2',
+      originTarget: 'prd' as const,
+      messages: [
+        {
+          id: 'older-user-1',
+          role: 'user' as const,
+          content: 'Review transaction requirements',
+          createdAt: new Date(now - 2 * 60 * 60_000 - 30_000).toISOString(),
+        },
+      ],
+      createdAt: new Date(now - 2 * 60 * 60_000).toISOString(),
+      updatedAt: new Date(now - 2 * 60 * 60_000 - 30_000).toISOString(),
+    }
+    const active = {
+      id: 'active',
+      projectId: 'project-1',
+      title: 'Monthly budget validation',
+      originTarget: 'ac' as const,
+      messages: [],
+      createdAt: new Date(now - 60_000).toISOString(),
+      updatedAt: new Date(now - 30_000).toISOString(),
+    }
+    await render({ conversation: active, conversations: [older, active] })
+
+    const trigger = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('AI assistant'),
+    )!
+    await act(async () => {
+      trigger.click()
+    })
+
+    const menuItems = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    expect(document.body.textContent).toContain('Conversations')
+    expect(menuItems.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Monthly budget validation'),
+      expect.stringContaining('Review transaction requirements'),
+      expect.stringContaining('New chat'),
+    ])
+    expect(menuItems[0]?.textContent).toContain('Just now')
+    expect(menuItems[1]?.textContent).toContain('2 hours ago')
+    expect(menuItems[1]?.textContent).not.toContain('PRD')
+    expect(menuItems[0]?.getAttribute('aria-current')).toBe('true')
+    expect(menuItems[0]?.className).toContain('bg-surface-selected')
+
+    await act(async () => {
+      menuItems[2]!.click()
+    })
+    expect(handlers.onNewConversation).toHaveBeenCalledTimes(1)
+    expect(handlers.onSelectConversation).not.toHaveBeenCalled()
+  })
 })

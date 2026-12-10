@@ -6,6 +6,7 @@ import {
   FileText,
   GitCompare,
   ListChecks,
+  MessageSquare,
   PanelLeftClose,
   PenLine,
   Plus,
@@ -30,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type {
@@ -43,6 +45,11 @@ import {
   findArtifactCommand,
   type ArtifactCommandRange,
 } from '@/features/project-assistant/domain/project-assistant'
+import {
+  formatConversationLastActivity,
+  resolveConversationTitle,
+  sortConversationsByActivity,
+} from '@/features/project-assistant/domain/conversation-title'
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
 import {
@@ -234,6 +241,11 @@ export function ProjectAssistantPanel({
     )
   }, [commandRange?.query])
 
+  const sortedConversations = useMemo(
+    () => sortConversationsByActivity(conversations),
+    [conversations],
+  )
+
   useEffect(() => {
     if (!menuOpen) return
     function dismissOutside(event: PointerEvent) {
@@ -413,22 +425,58 @@ export function ProjectAssistantPanel({
             ) : null}
           </DropdownMenuTrigger>
           {conversations.length > 1 ? (
-            <DropdownMenuContent align="start" className="max-h-[300px] w-[260px] overflow-y-auto">
-              {conversations.map((item) => (
-                <DropdownMenuItem
-                  key={item.id}
-                  onClick={() => onSelectConversation(item.id)}
-                  className="flex items-start gap-2"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] leading-5">{item.title}</span>
-                    <span className="block text-[12px] text-foreground-muted">
-                      {item.originTarget ? targetLabel(item.originTarget) : 'Project conversation'}
-                    </span>
-                  </span>
-                  {item.id === conversation?.id ? <Check className="mt-0.5 size-3.5" /> : null}
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuContent
+              align="start"
+              sideOffset={8}
+              className="flex max-h-[380px] w-[300px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-[12px] p-2"
+            >
+              <div className="px-3 pt-1.5 pb-2 text-[13px] leading-[18px] font-medium text-foreground-secondary">
+                Conversations
+              </div>
+              <div className="conversation-menu-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto">
+                {sortedConversations.map((item) => {
+                  const isActive = item.id === conversation?.id
+                  const title = resolveConversationTitle(item)
+                  return (
+                    <DropdownMenuItem
+                      key={item.id}
+                      aria-current={isActive ? true : undefined}
+                      onClick={() => onSelectConversation(item.id)}
+                      className={`!h-auto !items-start !gap-2.5 !px-3 min-h-[52px] rounded-[8px] py-2.5 ${isActive ? 'bg-surface-selected' : ''}`}
+                    >
+                      <MessageSquare
+                        className="mt-[3px] size-4 shrink-0 text-foreground-secondary"
+                        aria-hidden="true"
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                        <span
+                          title={title}
+                          className={`line-clamp-2 text-[14px] leading-[20px] break-words ${isActive ? 'font-medium' : 'font-normal'} text-foreground`}
+                        >
+                          {title}
+                        </span>
+                        <span className="text-[12px] leading-[16px] text-foreground-muted">
+                          {formatConversationLastActivity(item.updatedAt || item.createdAt)}
+                        </span>
+                      </span>
+                      {isActive ? (
+                        <Check
+                          className="mt-[3px] size-4 shrink-0 text-foreground"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </DropdownMenuItem>
+                  )
+                })}
+              </div>
+              <DropdownMenuSeparator className="my-2 shrink-0" />
+              <DropdownMenuItem
+                onClick={onNewConversation}
+                className="!h-auto !gap-2.5 !px-3 items-center rounded-[8px] py-2.5"
+              >
+                <Plus className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
+                <span className="text-[14px] leading-[20px] font-medium">New chat</span>
+              </DropdownMenuItem>
             </DropdownMenuContent>
           ) : null}
         </DropdownMenu>
