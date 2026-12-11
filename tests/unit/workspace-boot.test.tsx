@@ -137,8 +137,11 @@ describe('workspace boot continuity', () => {
     })
 
     expect(container.querySelector('.sp-logo')).not.toBeNull()
+    // Animated mark only: the loading variant loop, never the lockup wordmark.
+    expect(container.querySelector('.sp-loop--loading')).not.toBeNull()
+    expect(container.querySelector('.sp-wordmark')).toBeNull()
     const caption = container.querySelector('.sp-logo-status > span')
-    expect(caption?.textContent).toBe('Loading workspace')
+    expect(caption?.textContent).toBe('Loading Specenter')
     // Screen-reader only: the caption must not occupy visible space below the logo.
     expect(caption?.className).toContain('sp-visually-hidden')
     expect(caption?.className).not.toContain('sp-logo-status-label')
@@ -182,9 +185,9 @@ describe('workspace boot continuity', () => {
     observed.stop()
 
     // One branded loader, mounted once for session init + access check + record
-    // hydration, labelled "Loading workspace".
+    // hydration, labelled "Loading Specenter" (screen-reader only).
     expect(observed.loaderAdds).toHaveLength(1)
-    expect(observed.loaderAdds[0]?.textContent).toContain('Loading workspace')
+    expect(observed.loaderAdds[0]?.textContent).toContain('Loading Specenter')
     expect(observed.loaderAdds[0]?.querySelector('svg')).not.toBeNull()
     // No generic full-page spinner in any frame of the boot.
     expect(observed.rejectedAdds).toEqual([])

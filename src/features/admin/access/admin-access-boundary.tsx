@@ -1,8 +1,8 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { AccessDenied } from './access-denied'
 import { resolveMockAdminAccess } from './admin-access-policy'
 
@@ -32,14 +32,7 @@ export function AdminAccessBoundary({ children }: { children: ReactNode }) {
   }, [access.state, navigate, safeRedirect])
 
   if (access.state === 'loading' || access.state === 'unauthenticated') {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-5 text-foreground-secondary">
-        <div className="flex items-center gap-2.5 text-[14px]">
-          <Loader2 className="size-4 motion-safe:animate-spin text-accent" aria-hidden="true" />
-          <span>Resolving administrative access...</span>
-        </div>
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (access.state === 'denied') {

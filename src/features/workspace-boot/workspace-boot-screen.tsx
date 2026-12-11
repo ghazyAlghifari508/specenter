@@ -1,23 +1,27 @@
-import { LogoSplash } from '@/components/brand'
+import { LogoLoader } from '@/components/brand'
 
 /**
- * The single full-page loading presentation for workspace initialization.
+ * The single shared full-page loading presentation for application
+ * initialization and workspace hydration.
  *
- * It reuses the branded Specenter splash verbatim — logo geometry, reveal
- * animation, wordmark, typography, text positioning, dimensions, centering,
- * light/dark appearance — so that every initializing boundary of the signed-in
- * application (session hydration, account-access check, project record
- * hydration) is covered by one screen that stays mounted continuously instead
- * of a sequence of separate loaders.
+ * It renders only the animated Specenter mark (`LogoLoader` loading
+ * variant) centered on the theme-aware application background: no
+ * wordmark, no visible loading caption, no second spinner, and no
+ * artificial delay. The accessible loading label stays screen-reader
+ * only via the `LogoLoader` default.
  *
- * The workspace shell owns the lifecycle; see `UserProtectedLayoutRoute`.
+ * The caller owns the lifecycle (for example `UserProtectedLayoutRoute`
+ * in `_user`, which reports session initialization, account-access
+ * checks, and project hydration into one boot condition), so this
+ * screen stays mounted continuously instead of a sequence of separate
+ * loaders, and unmounts as soon as the required state is ready.
+ * Route-level pages must reuse this component instead of presenting
+ * their own full-page spinner or caption.
  */
 export function WorkspaceBootScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground-secondary">
-      {/* The branded animation alone carries the loading state; the caption stays
-          screen-reader only so no visible text offsets the centered logo. */}
-      <LogoSplash size={240} label="Loading workspace" />
+      <LogoLoader size={96} />
     </div>
   )
 }

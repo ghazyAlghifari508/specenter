@@ -1,10 +1,10 @@
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import {
   useCompleteFeaturesGeneratePrdMutation,
   useProjectQuery,
@@ -733,14 +733,7 @@ export function FeatureCanvasPage({
 
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-foreground-secondary">
-        <div className="flex items-center gap-2 text-[14px]">
-          <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-          <span>Loading feature canvas...</span>
-        </div>
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (projectQuery.isError) {

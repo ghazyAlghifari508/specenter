@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Loader2 } from 'lucide-react'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { useAccountRestrictionQuery } from '../hooks/use-account-restriction'
 import { AccountRestrictedScreen } from './account-restricted-screen'
 
@@ -22,14 +22,7 @@ export function AccountRestrictionGate({
   }
 
   if (query.isPending) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-5 text-foreground-secondary">
-        <div className="flex items-center gap-2.5 text-[14px]">
-          <Loader2 className="size-4 motion-safe:animate-spin text-accent" aria-hidden="true" />
-          <span>Checking account access...</span>
-        </div>
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (query.data) {

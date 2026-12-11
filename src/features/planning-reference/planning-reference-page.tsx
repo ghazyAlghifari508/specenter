@@ -10,6 +10,7 @@ import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import {
   planningStageRoute,
   resolveWorkspaceReturnTarget,
@@ -132,11 +133,7 @@ export function PlanningStageGuard({
   }
 
   if (projectQuery.isLoading && !project) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-foreground-secondary">
-        <LoadingReference label="Loading project..." />
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (!project) {

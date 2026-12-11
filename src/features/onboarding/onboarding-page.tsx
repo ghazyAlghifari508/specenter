@@ -9,6 +9,7 @@ import {
 import { resolvePendingIdeaDestination } from '@/lib/pending-idea'
 import { mockOnboardingService, type OnboardingService } from '@/services/mock/onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { OnboardingLayout } from './components/onboarding-layout'
 import { OnboardingProgress } from './components/onboarding-progress'
 import { getOnboardingStepMeta } from './onboarding-options'
@@ -81,14 +82,7 @@ export function OnboardingPage({
   }, [destination, navigate, onboardingStatus, safeRedirect, status])
 
   if (status === 'initializing') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground-secondary">
-        <div className="flex items-center gap-2.5 text-[14px]">
-          <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
-          <span>Restoring session...</span>
-        </div>
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (
