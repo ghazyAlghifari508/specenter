@@ -9,6 +9,7 @@ import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspaceArtifactId } from '@/components/layout/main-workspace/artifact-tabs'
 import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
+import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
 import {
@@ -350,7 +351,11 @@ function PrdWorkspaceSession({
   const tocVersion = previewVersionId
     ? workspaceState.versions.find((version) => version.id === previewVersionId)
     : undefined
-  const displayedPrdContent = tocVersion?.content ?? workspaceState.document.content
+  const projectedCurrentContent = useMemo(
+    () => projectLegacySpecContent(workspaceState.document.content),
+    [workspaceState.document.content],
+  )
+  const displayedPrdContent = tocVersion?.content ?? projectedCurrentContent
   const tocHeadings = useMemo(() => extractTocHeadings(displayedPrdContent), [displayedPrdContent])
 
   const upstreamDrift = useMemo(
@@ -1081,8 +1086,8 @@ function PrdWorkspaceSession({
           <DialogHeader>
             <DialogTitle>Leave without saving latest edits?</DialogTitle>
             <DialogDescription>
-              We couldn&apos;t save your latest edits right now. Stay in the Spec to retry saving, or
-              leave and return later.
+              We couldn&apos;t save your latest edits right now. Stay in the Spec to retry saving,
+              or leave and return later.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

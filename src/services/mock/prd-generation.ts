@@ -9,13 +9,13 @@ import {
 function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) {
     return signal?.aborted
-      ? Promise.reject(new PrdGenerationError('cancelled', 'PRD generation cancelled.'))
+      ? Promise.reject(new PrdGenerationError('cancelled', 'Spec generation cancelled.'))
       : Promise.resolve()
   }
 
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new PrdGenerationError('cancelled', 'PRD generation cancelled.'))
+      reject(new PrdGenerationError('cancelled', 'Spec generation cancelled.'))
       return
     }
 
@@ -26,7 +26,7 @@ function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
 
     function onAbort() {
       clearTimeout(timer)
-      reject(new PrdGenerationError('cancelled', 'PRD generation cancelled.'))
+      reject(new PrdGenerationError('cancelled', 'Spec generation cancelled.'))
     }
 
     signal?.addEventListener('abort', onAbort, { once: true })
@@ -48,20 +48,20 @@ export function createMockPrdGenerationService(): PrdGenerationService {
       await waitWithAbort(delayMs, request.signal)
 
       if (request.signal?.aborted) {
-        throw new PrdGenerationError('cancelled', 'PRD generation cancelled.')
+        throw new PrdGenerationError('cancelled', 'Spec generation cancelled.')
       }
 
       if (request.simulateOutcome === 'failed') {
         throw new PrdGenerationError(
           'failed',
-          "Couldn't generate your PRD. Review your feature structure and try again.",
+          "Couldn't generate your Spec. Review your feature structure and try again.",
         )
       }
 
       if (request.simulateOutcome === 'network-interrupted') {
         throw new PrdGenerationError(
           'network-interrupted',
-          'Connection interrupted while generating your PRD. Your hierarchy changes remain saved.',
+          'Connection interrupted while generating your Spec. Your hierarchy changes remain saved.',
         )
       }
 
@@ -70,7 +70,7 @@ export function createMockPrdGenerationService(): PrdGenerationService {
         throw new PrdGenerationError(
           'insufficient-usage',
           isFreePlan
-            ? 'Not enough AI usage remaining on your Free plan to generate the initial PRD.'
+            ? 'Not enough AI usage remaining on your Free plan to generate the initial Spec.'
             : 'Usage limit reached for this billing window. Retry later or check your workspace usage status.',
           isFreePlan,
         )
@@ -85,7 +85,7 @@ export function createMockPrdGenerationService(): PrdGenerationService {
       if (built.validation.blockingIssues.length > 0) {
         throw new PrdGenerationError(
           'failed',
-          "Couldn't generate a consistent PRD from the confirmed planning context. Review your feature structure and try again.",
+          "Couldn't generate a consistent Spec from the confirmed planning context. Review your feature structure and try again.",
         )
       }
 

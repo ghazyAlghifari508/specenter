@@ -12,7 +12,7 @@ export interface DocumentBlock {
 }
 
 export interface ShowcaseDocument {
-  /** File label shown in the document chrome, e.g. `prd.md`. */
+  /** File label shown in the document chrome, e.g. `spec.md`. */
   readonly file: string
   /** Illustrative project the document belongs to. */
   readonly project: string
@@ -94,7 +94,7 @@ const AC_BLOCKS: readonly DocumentBlock[] = [
 ]
 
 export const PRODUCT_REQUIREMENTS_DOCUMENT: ShowcaseDocument = {
-  file: 'prd.md',
+  file: 'spec.md',
   project: 'Expense Tracker',
   title: 'Expense Tracker',
   blocks: PRD_BLOCKS,

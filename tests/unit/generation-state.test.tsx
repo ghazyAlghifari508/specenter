@@ -31,7 +31,7 @@ describe('shared generation presentation', () => {
     ['discovery', 'Preparing your questions'],
     ['tech-stack', 'Preparing your tech stack'],
     ['features', 'Generating your features'],
-    ['prd', 'Generating your PRD'],
+    ['prd', 'Generating your Spec'],
     ['acceptance-criteria', 'Generating acceptance criteria'],
     ['tasks', 'Generating implementation tasks'],
   ] as const)('uses the shared progress state for %s', async (operation, label) => {
@@ -78,7 +78,7 @@ describe('shared generation presentation', () => {
     await act(async () => {
       root?.render(
         <GenerationErrorView
-          title="Couldn't generate your PRD"
+          title="Couldn't generate your Spec"
           description="Your feature plan is saved. You can try again."
           backLabel="Back to features"
           onBack={onBack}

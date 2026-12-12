@@ -179,7 +179,7 @@ describe('comparison storyboard', () => {
   it('hands the agent the planning documents before it answers', () => {
     const final = runSteps()
     expect(toolLabels(final.specenter.blocks)).toEqual([
-      'read prd.md',
+      'read spec.md',
       'read ac.md',
       'load implementation tasks',
     ])

@@ -206,7 +206,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
       ),
     ).not.toBeNull()
     expect(container.querySelector('[data-testid="prd-header-banner"]')?.textContent).toContain(
-      'Product Requirements Document',
+      'Product Specification',
     )
     expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
@@ -226,7 +226,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
 
     // Proposal created WITHOUT directly mutating PRD yet
     expect(container.textContent).toContain('prepared changes to the transaction requirements')
-    expect(container.textContent).toContain('PRD revision')
+    expect(container.textContent).toContain('Spec revision')
 
     // Open Unified Diff Review & switch to Side-by-side
     await clickElement(findButtonByText(container, 'Review'))
@@ -242,7 +242,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     // Apply changes -> persists AI-assisted revision & marks card Applied to PRD
     await clickElement(findButtonByText(container, 'Apply changes'))
     await flushUi(8)
-    expect(container.textContent).toContain('Applied to PRD')
+    expect(container.textContent).toContain('Applied to Spec')
     expect(container.textContent).toContain('configurable intervals')
 
     // Open Version History -> preview Initial PRD (Read-only) -> Restore
@@ -253,7 +253,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     await flushUi(4)
     expect(container.textContent).toContain('Version history')
 
-    await clickElement(findButtonByText(container, 'Initial PRD'))
+    await clickElement(findButtonByText(container, 'Initial Spec'))
     await flushUi(4)
     expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()

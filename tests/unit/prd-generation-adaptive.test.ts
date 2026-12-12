@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { buildAdaptivePrd } from '@/features/prd/domain/generation/build-prd'
+import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
+import type { PrdJsonNode } from '@/schemas/prd'
 import { createMockPrdGenerationService } from '@/services/mock/prd-generation'
 import {
+  discoveryItem,
   externalApiFixture,
   fintrackFixture,
   padelBookingFixture,
@@ -183,8 +186,8 @@ describe('adaptive PRD document structure', () => {
     const architecture = generated.section('sec_architecture')
 
     expect(apiContracts).toContain('Weather API')
-    expect(apiContracts).toContain('unresolved')
-    expect(apiContracts).toContain('Error handling')
+    expect(apiContracts).not.toContain('unresolved')
+    expect(apiContracts).toContain('Failure behaviour')
     expect(architecture).not.toContain('Server application')
     expect(architecture).not.toContain('Persistence:')
     expect(generated.fullText).not.toContain('erDiagram')
@@ -251,5 +254,130 @@ describe('adaptive PRD document structure', () => {
     })
     expect(handoff.sections.map((section) => section.heading)).toEqual(generate(fixture).headings)
     expect(handoff.status).toBe('ready')
+  })
+
+  describe('Spec content quality (R38.30)', () => {
+    const fillerSentences = [
+      'are not described in the confirmed feature canvas',
+      'does not describe its behaviour yet',
+      'are not itemised in the confirmed feature canvas',
+      'No confirmed Discovery decision describes',
+      'does not name a specific audience yet',
+      'The intended users are not described in the confirmed Discovery answers',
+      'No measurable objective was confirmed in Discovery',
+      'No explicit objective was confirmed in Discovery',
+      'No measurable success criterion was confirmed',
+      'No explicit business rule or validation requirement is confirmed',
+      'No measurable non-functional target is confirmed',
+      'No external integration is included in the confirmed first-release scope',
+      'No capability was explicitly excluded from the confirmed first-release scope',
+      'Every confirmed requirement is resolved against the selected planning artifacts',
+      'No additional discovery framing is recorded',
+      'not part of the confirmed scope.',
+      '**Priority:**',
+      '**Group:**',
+      '**Pending detail**',
+      'are carried from the Feature Canvas; they describe importance',
+    ]
+
+    it('emits no known filler across generation fixtures', () => {
+      for (const fixture of [
+        fintrackFixture(),
+        padelBookingFixture(),
+        spaceGameFixture(),
+        staticPortfolioFixture(),
+        externalApiFixture(),
+      ]) {
+        const text = generate(fixture).fullText
+        for (const filler of fillerSentences) {
+          expect(text, filler).not.toContain(filler)
+        }
+      }
+    })
+
+    it('respects explicit exclusions over a conflicting audience answer', () => {
+      const base = fintrackFixture()
+      const project = {
+        ...base.project,
+        confirmedDiscovery: {
+          ...base.project.confirmedDiscovery!,
+          items: [
+            discoveryItem(
+              'BL01',
+              'Project basics',
+              'Who are you building this for, and what problem do they face?',
+              'People in a shared household workspace managing shared finance.',
+            ),
+            discoveryItem(
+              'BL02',
+              'Project basics',
+              'What personal finance scope is excluded from the first release?',
+              'Exclude shared household accounts and shared household records from the first release.',
+            ),
+          ],
+        },
+      }
+      const generated = generate({ ...base, project })
+      const overview = generated.section('sec_overview')
+      const requirements = generated.section('sec_requirements')
+      expect(overview).not.toContain('is intended for People in a shared household workspace')
+      expect(requirements).toContain('Audience conflict')
+      expect(requirements).toContain('Open questions')
+      expect(requirements).not.toContain('Unresolved decisions')
+      expect(requirements).toContain('Exclude shared household accounts')
+    })
+
+    it('keeps a frontend-only game free of invented server logic', () => {
+      const text = generate(spaceGameFixture()).fullText
+      expect(text).not.toContain('Server-side application logic is confirmed')
+      expect(text).not.toMatch(/PostgreSQL|MySQL|MongoDB/)
+    })
+
+    it('projects legacy filler out of display without mutating stored content', () => {
+      const paragraph = (text: string): PrdJsonNode => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text }],
+      })
+      const doc: PrdJsonNode = {
+        type: 'doc',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 2 },
+            content: [{ type: 'text', text: '1. Overview' }],
+          },
+          paragraph(
+            'No measurable objective was confirmed in Discovery, so no success target is assumed.',
+          ),
+          paragraph('**Priority:** High\n**Group:** Accounts'),
+          paragraph('Proposed behaviour (pending confirmation)'),
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  paragraph(
+                    'The interaction outcome and state transitions for Record transactions are not described in the confirmed feature canvas.',
+                  ),
+                ],
+              },
+            ],
+          },
+          paragraph('Users record income and expense transactions.'),
+        ],
+      }
+      const projected = projectLegacySpecContent(doc)
+      const texts = (projected.content ?? []).map((node) =>
+        node.type === 'text'
+          ? node.text
+          : (node.content ?? []).map((child) => child.text ?? '').join(''),
+      )
+      expect(texts.join('\n')).not.toContain('No measurable objective was confirmed')
+      expect(texts.join('\n')).not.toContain('Priority:')
+      expect(texts.join('\n')).not.toContain('Proposed behaviour (pending confirmation)')
+      expect(texts.join('\n')).toContain('Users record income and expense transactions.')
+      expect(doc.content).toHaveLength(6)
+    })
   })
 })

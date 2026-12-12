@@ -130,7 +130,6 @@ export interface FeatureSpecification {
   capabilities: string[]
   confirmedRules: string[]
   proposedBehaviour: string[]
-  pending: string[]
   priority: FeaturePriority | null
 }
 
@@ -211,9 +210,7 @@ function proposedBehaviourFor(action: FeatureAction, title: string, moduleTitle:
         `${title} writes the confirmed state through the confirmed storage capability and restores it when the session starts, falling back to the confirmed defaults when nothing valid is stored.`,
       ]
     default:
-      return [
-        `The interaction outcome and state transitions for ${title} are not described in the confirmed feature canvas.`,
-      ]
+      return []
   }
 }
 
@@ -242,7 +239,9 @@ export function buildFeatureSpecification(
 
   const purpose = description
     ? sentenceValue(description)
-    : `${node.title} is confirmed in the ${moduleTitle} group, but the feature canvas does not describe its behaviour yet.`
+    : children.length > 0
+      ? `${node.title} covers ${children.map((child) => child.title).join(', ')}.`
+      : `${node.title} is part of the ${moduleTitle} group.`
 
   const capabilities = children.map((child) =>
     child.description.trim() ? `${child.title}: ${sentenceValue(child.description)}` : child.title,
@@ -261,17 +260,6 @@ export function buildFeatureSpecification(
         ]
       : []),
   ]
-
-  const pending: string[] = []
-  if (children.length === 0) {
-    pending.push(
-      `The individual inputs and validation rules of ${node.title} are not itemised in the confirmed feature canvas.`,
-    )
-  }
-  if (confirmedRules.length === 0 && description.length === 0) {
-    pending.push(`No confirmed Discovery decision describes ${node.title} yet.`)
-  }
-
   return {
     node,
     module,
@@ -282,7 +270,6 @@ export function buildFeatureSpecification(
     capabilities,
     confirmedRules,
     proposedBehaviour,
-    pending,
     priority: node.priority,
   }
 }

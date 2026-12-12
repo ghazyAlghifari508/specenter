@@ -621,7 +621,7 @@ describe('F15 AC workspace UI', () => {
     )?.textContent
     expect(acUserMessage).toContain('failure scenarios')
 
-    await clickButton(container, 'PRD')
+    await clickButton(container, 'Spec')
     await flushUi(16)
     expect(container.textContent).toContain(acUserMessage)
 
@@ -662,18 +662,18 @@ describe('F15 AC workspace UI', () => {
       'textarea[aria-label="Ask anything about your project"]',
     )
     expect(textarea).not.toBeNull()
-    await setTextareaValue(textarea!, '@PRD')
+    await setTextareaValue(textarea!, '@Spec')
     await flushUi(3)
 
     const prdOption = Array.from(container.querySelectorAll<HTMLElement>('[role="option"]')).find(
-      (option) => option.textContent?.includes('PRD'),
+      (option) => option.textContent?.includes('Spec'),
     )
     expect(prdOption).not.toBeNull()
     await act(async () => prdOption?.click())
     await flushUi(3)
     expect(textarea?.value).toBe('')
 
-    const instruction = 'Add support for recurring transactions to the PRD.'
+    const instruction = 'Add support for recurring transactions to the Spec.'
     await setTextareaValue(textarea!, instruction)
     const sendButton = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Send message"]',
@@ -686,9 +686,9 @@ describe('F15 AC workspace UI', () => {
       '[data-testid="project-assistant-conversation"] .flex.justify-end',
     )
     expect(userBubble?.textContent).toBe(instruction)
-    expect(userBubble?.textContent).not.toContain('@PRD')
+    expect(userBubble?.textContent).not.toContain('@Spec')
     expect(container.textContent).toContain('Acceptance Criteria')
-    expect(container.textContent).toContain('PRD revision')
+    expect(container.textContent).toContain('Spec revision')
 
     await clickButton(container, 'Apply')
     await flushUi(28)

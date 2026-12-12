@@ -3,6 +3,7 @@ import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 import type { TaskWorkspaceState } from '@/schemas/task'
 import { isValidDependencyGraph } from '@/features/tasks/domain/dependency-validation'
 import { serializePrdJsonToMarkdown } from '@/features/prd/editor/editor-extensions'
+import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
 import { serializeAcToMarkdown } from '@/features/ac/domain/criteria'
 import {
   combinedFilename,
@@ -251,7 +252,7 @@ export async function buildExportSnapshot(
 
   const contents: Partial<Record<ExportArtifactKind, string>> = {}
   if (manifest.selectedArtifacts.includes('prd') && project.prdWorkspaceState?.document) {
-    contents.prd = `${serializePrdJsonToMarkdown(project.prdWorkspaceState.document.content).trim()}\n`
+    contents.prd = `${serializePrdJsonToMarkdown(projectLegacySpecContent(project.prdWorkspaceState.document.content)).trim()}\n`
   }
   if (manifest.selectedArtifacts.includes('ac') && project.acWorkspaceState) {
     contents.ac = serializeAcToMarkdown(

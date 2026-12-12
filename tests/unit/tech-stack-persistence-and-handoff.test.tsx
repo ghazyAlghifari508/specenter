@@ -463,7 +463,7 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
     await flushUi()
 
     expect(genMount.router.state.location.pathname).toBe(`/projects/${created.id}/features`)
-    expect(genMount.container.textContent).toContain('Generate PRD')
+    expect(genMount.container.textContent).toContain('Generate Spec')
     expect(genMount.container.textContent).toContain('Accounts')
 
     const finalProject = await projectService.getProject({

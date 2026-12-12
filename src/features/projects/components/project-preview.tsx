@@ -1,4 +1,5 @@
 import type { ProjectRecord, ProjectTaskGraphPreview } from '@/schemas/project'
+import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 
 function MiniatureTaskGraph({ graph }: { graph: ProjectTaskGraphPreview }) {
   return (
@@ -43,6 +44,8 @@ function MiniatureTaskGraph({ graph }: { graph: ProjectTaskGraphPreview }) {
 export function ProjectCardPreview({ project }: { project: ProjectRecord }) {
   const { mainPreview, acceptancePreview, taskGraphPreview } = project
   const featureItems = mainPreview.featureItems ?? []
+  const documentLabel =
+    mainPreview.kind === 'prd' ? ARTIFACT_DISPLAY_LABELS.prd.label : mainPreview.documentLabel
 
   return (
     <div
@@ -56,7 +59,7 @@ export function ProjectCardPreview({ project }: { project: ProjectRecord }) {
               {project.name}
             </p>
             <p className="mt-0.5 text-[11px] leading-[14px] text-foreground-muted">
-              {mainPreview.documentLabel}
+              {documentLabel}
             </p>
             <div className="my-2 h-px bg-border-subtle" />
             <p className="line-clamp-2 text-[11px] leading-[15px] text-foreground-secondary">
@@ -75,7 +78,7 @@ export function ProjectCardPreview({ project }: { project: ProjectRecord }) {
                 {project.name}
               </p>
               <span className="shrink-0 font-mono text-[10px] font-medium tracking-[0.04em] text-accent">
-                {mainPreview.documentLabel}
+                {documentLabel}
               </span>
             </div>
             <div className="my-1.5 h-px bg-border-subtle" />

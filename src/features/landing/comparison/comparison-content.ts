@@ -147,7 +147,7 @@ export const SPECENTER_SCRIPT: readonly SpecenterScriptEntry[] = [
   },
   { kind: 'answer-selected', questionId: 'specenter-question-duration' },
   { kind: 'artifacts' },
-  { kind: 'tool', id: 'specenter-tool-1', tool: 'read', target: 'prd.md' },
+  { kind: 'tool', id: 'specenter-tool-1', tool: 'read', target: 'spec.md' },
   { kind: 'tool', id: 'specenter-tool-2', tool: 'read', target: 'ac.md' },
   { kind: 'tool', id: 'specenter-tool-3', tool: 'load', target: 'implementation tasks' },
   {
@@ -158,7 +158,7 @@ export const SPECENTER_SCRIPT: readonly SpecenterScriptEntry[] = [
 ]
 
 export const SPECENTER_ARTIFACTS = [
-  { id: 'prd', kind: 'document', name: 'prd.md', label: 'Product requirements' },
+  { id: 'prd', kind: 'document', name: 'spec.md', label: 'Product Specification' },
   { id: 'ac', kind: 'document', name: 'ac.md', label: 'Acceptance criteria' },
   {
     id: 'tasks',

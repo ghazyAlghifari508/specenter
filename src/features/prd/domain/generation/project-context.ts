@@ -211,6 +211,34 @@ export function resolvePrdContext(
 
   const facts = (project.confirmedDiscovery?.items ?? []).map(classifyDiscoveryFact)
 
+  // Explicit confirmed exclusions take precedence over audience/outcome
+  // answers that describe the excluded subject (for example an audience
+  // inferred from a prompt that also excludes that subject). Conflicting
+  // facts are dropped here and surfaced as open questions instead of being
+  // restated as confirmed scope.
+  const exclusionFacts = facts.filter((fact) => fact.isExclusion)
+  const conflicts: string[] = []
+  const resolvedFacts = facts.filter((fact) => {
+    if (!fact.isAudience && !fact.isOutcome) {
+      return true
+    }
+    const factTokens = new Set(significantTokens(fact.value))
+    const conflicting = exclusionFacts.find(
+      (exclusion) =>
+        significantTokens(exclusion.value).filter((token) => factTokens.has(token)).length >= 2 ||
+        factTokens.has(normalizeForMatch(exclusion.value).trim()) ||
+        normalizeForMatch(exclusion.value).includes(normalizeForMatch(fact.value).trim()),
+    )
+    if (!conflicting) {
+      return true
+    }
+    const kind = fact.isAudience ? 'audience' : 'outcome'
+    conflicts.push(
+      `${kind === 'audience' ? 'Audience' : 'Outcome'} conflict: the confirmed ${kind} (${fact.value}) overlaps the confirmed exclusion (${conflicting.value}); confirm the intended ${kind} for the first release.`,
+    )
+    return false
+  })
+
   const capabilitiesResolved = resolveConfirmedCapabilities(project, nodes)
   const selections = resolveConfirmedTechnologySelections(project)
   const unconfirmedCategoryNames = capabilitiesResolved.unconfirmedCategoryNames
@@ -241,7 +269,7 @@ export function resolvePrdContext(
   const { features, excludedFeatures, exclusions } = applyConfirmedExclusions(
     allFeatures,
     subfeaturesByFeature,
-    facts,
+    resolvedFacts,
   )
 
   const moduleIds = new Set(features.map((feature) => feature.parentId).filter(Boolean))
@@ -250,6 +278,7 @@ export function resolvePrdContext(
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 
   const unresolved: string[] = []
+  unresolved.push(...conflicts)
   if (unconfirmedCategoryNames.length > 0) {
     unresolved.push(`Technology selection pending: ${unconfirmedCategoryNames.join(', ')}.`)
   }
@@ -293,7 +322,7 @@ export function resolvePrdContext(
     ideaSource,
     discoveryCategory: project.confirmedDiscovery?.categoryKey ?? null,
     discoveryAnalysis: project.confirmedDiscovery?.analysisSummary?.trim() || null,
-    facts,
+    facts: resolvedFacts,
     selections,
     unconfirmedCategoryNames,
     capabilities: capabilitiesResolved,

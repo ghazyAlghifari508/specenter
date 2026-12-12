@@ -258,7 +258,7 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
     expect(app.container.textContent).toContain('6 projects')
     expect(app.container.textContent).toContain('Fintrack')
     expect(app.container.textContent).toContain('Booknest')
-    expect(app.container.textContent).toContain('Continue discovery to generate features and PRD')
+    expect(app.container.textContent).toContain('Continue discovery to generate features and Spec')
     expect(app.container.textContent).toContain('Tasks not generated')
     expect(app.container.textContent).toContain('Acceptance criteria not generated')
     expect(app.container.textContent).toContain('Jordan Lee')

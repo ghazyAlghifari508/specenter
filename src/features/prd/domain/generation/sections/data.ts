@@ -385,10 +385,9 @@ export function buildApiContractsContent(
         : '',
       integration.description &&
       /api|http|rest|graphql/i.test(`${integration.description} ${integration.technologyName}`)
-        ? '**Known operation:** the confirmed selection names an HTTP-style API; the exact endpoint and method are not recorded yet.'
-        : '**Known operation:** the exact endpoint or SDK operation is not recorded in the confirmed planning artifacts.',
-      '**Input and output data:** unresolved — mark the request and response shape as proposed until the integration contract is confirmed.',
-      '**Error handling:** unresolved — confirm timeout, retry, and user-facing failure behavior with the integration contract.',
+        ? '**Known operation:** the confirmed selection names an HTTP-style API for this integration.'
+        : '',
+      '**Failure behaviour:** keep the user-facing error explicit when the integration fails; do not fabricate a successful result.',
       '**Authentication:** only required when the confirmed integration contract requires it; no credential is assumed here.',
     ]
       .filter(Boolean)
@@ -399,8 +398,6 @@ export function buildApiContractsContent(
       [
         `### ${sectionNumber}.${integrations.length + 1} ${context.capabilities.fileStorage.technologyName}`,
         '**Purpose:** confirmed external file storage.',
-        '**Input and output data:** unresolved — confirm accepted content types, size limits, and returned file references.',
-        '**Error handling:** unresolved — confirm partial upload and retry behavior.',
         '**Authentication:** follows the confirmed storage provider contract; no credential is assumed here.',
       ].join('\n\n'),
     )

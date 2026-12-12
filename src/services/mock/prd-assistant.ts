@@ -191,7 +191,7 @@ export function createMockPrdAssistantService(): PrdAssistantService {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new PrdAssistantError(
           'offline',
-          "You're offline. Manual PRD editing remains available locally.",
+          "You're offline. Manual Spec editing remains available locally.",
         )
       }
 
@@ -204,7 +204,7 @@ export function createMockPrdAssistantService(): PrdAssistantService {
       if (request.simulateOutcome === 'offline') {
         throw new PrdAssistantError(
           'offline',
-          "You're offline. Manual PRD editing remains available locally.",
+          "You're offline. Manual Spec editing remains available locally.",
         )
       }
 
@@ -267,8 +267,8 @@ export function createMockPrdAssistantService(): PrdAssistantService {
           kind: 'informational',
           assistantMessage:
             moduleNames.length > 0
-              ? `Scope consistency check: Feature Canvas defines ${moduleNames.length} modules (${moduleNames.join(', ')}), while your PRD currently contains ${headings.length} sections.`
-              : `Scope consistency check: Your PRD currently contains ${headings.length} sections. Open Project Context to inspect confirmed tech stack and discovery scope.`,
+              ? `Scope consistency check: Feature Canvas defines ${moduleNames.length} modules (${moduleNames.join(', ')}), while your Spec currently contains ${headings.length} sections.`
+              : `Scope consistency check: Your Spec currently contains ${headings.length} sections. Open Project Context to inspect confirmed tech stack and discovery scope.`,
         }
       }
 
@@ -279,7 +279,7 @@ export function createMockPrdAssistantService(): PrdAssistantService {
           return {
             kind: 'informational',
             assistantMessage:
-              'Select a specific paragraph or requirement inside the PRD first so I can propose a scoped revision.',
+              'Select a specific paragraph or requirement inside the Spec first so I can propose a scoped revision.',
           }
         }
         const proposal = createProposalObject(request, ctxResult.nextDoc, ctxResult.summary)
@@ -294,7 +294,7 @@ export function createMockPrdAssistantService(): PrdAssistantService {
         return {
           kind: 'informational',
           assistantMessage:
-            'Select any text or section in the PRD and click "Edit with AI" (or mention the section name) to review a targeted improvement proposal.',
+            'Select any text or section in the Spec and click "Edit with AI" (or mention the section name) to review a targeted improvement proposal.',
         }
       }
 
@@ -309,7 +309,7 @@ export function createMockPrdAssistantService(): PrdAssistantService {
           return {
             kind: 'informational',
             assistantMessage:
-              'All current Feature Canvas module names already appear in your PRD outline. Review specific updated features directly if their acceptance details changed.',
+              'All current Feature Canvas module names already appear in your Spec outline. Review specific updated features directly if their acceptance details changed.',
           }
         }
         children.push({

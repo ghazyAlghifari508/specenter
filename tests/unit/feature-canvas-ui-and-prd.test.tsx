@@ -282,7 +282,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).not.toContain('Fintrack')
     expect(container.querySelector('[data-testid="canvas-hierarchy-counts"]')).toBeNull()
     expect(container.textContent).not.toContain('Revise with AI')
-    expect(container.textContent).toContain('Generate PRD')
+    expect(container.textContent).toContain('Generate Spec')
     expect(container.querySelector('[contenteditable="true"]')).toBeNull()
     expect(container.querySelector('#inspector-node-title')).toBeNull()
     expect(findButtonByText(container, 'Add module')).toBeNull()
@@ -387,7 +387,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Some features need a valid parent')
 
     // Invalid hierarchy cannot pass to PRD generation. Recovery uses the feature generator.
-    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(4)
     expect(container.textContent).toContain('Fix the invalid hierarchy')
     expect(findButtonByText(container, 'Apply fixes')).toBeNull()
@@ -425,7 +425,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       planTier: 'pro',
     })
 
-    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(10)
 
     expect(container.textContent).toContain('Usage limit reached')
@@ -433,7 +433,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
     await flushUi(4)
-    expect(container.textContent).toContain('Generate PRD')
+    expect(container.textContent).toContain('Generate Spec')
   })
 
   it('shows View plans on Free plan insufficient AI usage', async () => {
@@ -448,14 +448,14 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       planTier: 'free',
     })
 
-    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(8)
     expect(container.textContent).toContain('Not enough AI usage')
     expect(container.textContent).toContain('View usage options')
 
     await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
     await flushUi(4)
-    expect(container.textContent).toContain('Generate PRD')
+    expect(container.textContent).toContain('Generate Spec')
   })
 
   it('opens the PRD workspace directly after the initial PRD commit instead of the read-only canvas', async () => {
@@ -469,7 +469,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       withPlanningBoundary: true,
     })
 
-    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await clickElement(findButtonByText(container, 'Generate Spec'))
     // The planning boundary renders the canvas with the default PRD service, whose
     // generation delay applies; wait for the commit and the transition it owns.
     const deadline = Date.now() + 6000
@@ -494,7 +494,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const tabs = Array.from(
       container.querySelectorAll<HTMLButtonElement>('nav[aria-label="Workspace artifacts"] button'),
     )
-    const isPrdTab = (tab: HTMLButtonElement) => (tab.textContent ?? '').startsWith('PRD')
+    const isPrdTab = (tab: HTMLButtonElement) => (tab.textContent ?? '').startsWith('Spec')
     const lockedTabs = tabs.filter((tab) => !isPrdTab(tab))
     const prdTabs = tabs.filter(isPrdTab)
     expect(prdTabs.length).toBeGreaterThan(0)
@@ -523,11 +523,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       prdService,
       prdDelayMs: 1200,
     })
-    await clickElement(findButtonByText(container, 'Generate PRD'))
+    await clickElement(findButtonByText(container, 'Generate Spec'))
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 420))
     })
-    expect(container.textContent).toContain('Generating your PRD')
+    expect(container.textContent).toContain('Generating your Spec')
 
     await act(async () => {
       await router.navigate({ to: '/app' })

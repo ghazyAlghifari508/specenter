@@ -121,7 +121,7 @@ export const LANDING_FAQ_ITEMS: readonly FaqEntry[] = [
     id: 'export-formats',
     question: 'What can I export?',
     answer:
-      'You can export your full planning set as plain Markdown artifacts: prd.md, acceptance-criteria.md, and an ordered tasks/ directory ready to commit into a repository.',
+      'You can export your full planning set as plain Markdown artifacts: spec.md, acceptance-criteria.md, and an ordered tasks/ directory ready to commit into a repository.',
   },
   {
     id: 'existing-codebase',

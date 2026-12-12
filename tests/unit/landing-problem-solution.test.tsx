@@ -144,7 +144,7 @@ describe('problem–solution showcase', () => {
       'Do all services have the same duration?',
       'No, each service has its own duration.',
       'Planning artifacts',
-      'Product requirements',
+      'Product Specification',
       'Acceptance criteria',
       'Implementation tasks',
       'Structured implementation plan',
@@ -172,7 +172,7 @@ describe('problem–solution showcase', () => {
       text.indexOf('Agent handoff'),
       text.indexOf("I'll implement appointment scheduling"),
     )
-    expectOrder(handoff, ['prd.md', 'ac.md', 'implementation tasks'])
+    expectOrder(handoff, ['spec.md', 'ac.md', 'implementation tasks'])
   })
 
   it('holds the finished comparison, restarts the same storyboard, and keeps the panel frames', async () => {

@@ -161,7 +161,7 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
         </div>
       </div>
       <figcaption className="sr-only">
-        PH-03 Preview of exported prd.md, acceptance-criteria.md, and tasks/ artifacts.
+        PH-03 Preview of exported spec.md, acceptance-criteria.md, and tasks/ artifacts.
       </figcaption>
     </figure>
   )

@@ -305,7 +305,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     // Hero copy and the approved search placeholder
     expect(text).toContain('How can we help?')
     expect(text).toContain('Find answers and learn how to use Specenter.')
-    expect(searchInput.getAttribute('placeholder')).toBe('Search projects, PRD, credits...')
+    expect(searchInput.getAttribute('placeholder')).toBe('Search projects, Spec, credits...')
     const pageSections = Array.from(app.container.querySelectorAll('main section[aria-labelledby]'))
     expect(pageSections.every((section) => !/\bborder-[tb]\b/.test(section.className))).toBe(true)
     expect(text).not.toContain('Ctrl K')
@@ -347,7 +347,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     ])
     // Product previews are real static compositions, not empty skeletons.
     expect(text).toContain('An expense tracker for freelancers')
-    expect(text).toContain('Product Requirements Document')
+    expect(text).toContain('Product Specification')
     expect(text).toContain('acceptance-criteria.md')
 
     // Six topic categories with genuine articles and a working "View all articles" anchor
@@ -391,7 +391,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     const diffSvg = topicSvgs[0]
     const handoffSvg = topicSvgs[1]
     expect(diffSvg?.getAttribute('viewBox')).toBe('0 0 160 120')
-    expect(diffSvg?.textContent).toContain('prd.md')
+    expect(diffSvg?.textContent).toContain('spec.md')
     expect(diffSvg?.textContent).toContain('Apply')
     expect(handoffSvg?.getAttribute('viewBox')).toBe('0 0 160 120')
     expect(handoffSvg?.textContent).toContain('tasks.md')
@@ -503,7 +503,7 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     expect(text).toContain('Specenter / New project')
     expect(text).toContain('Fintrack — Feature Canvas')
     expect(text).toContain('Exported planning artifacts (Markdown)')
-    expect(text).toContain('Review your Feature Canvas before generating the PRD.')
+    expect(text).toContain('Review your Feature Canvas before generating the Spec.')
 
     // First article has Next article ("How the planning workflow works") and NO Previous article
     const nav = app.container.querySelector('nav[aria-label="Article navigation"]')!

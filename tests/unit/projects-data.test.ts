@@ -57,7 +57,7 @@ describe('F10 Project Data Foundation, Search & Sorting', () => {
     const booknest = projects.find((item) => item.id === 'proj_booknest')
     expect(booknest?.mainPreview.kind).toBe('brief')
     expect(booknest?.mainPreview.guidanceText).toBe(
-      'Continue discovery to generate features and PRD',
+      'Continue discovery to generate features and Spec',
     )
     expect(booknest?.isDraft).toBe(true)
     expect(fintrack?.featureCanvasState?.nodes.some((node) => node.id === 'feat_add_tx')).toBe(true)
