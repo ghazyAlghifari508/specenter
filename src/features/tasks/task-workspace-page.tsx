@@ -21,7 +21,10 @@ import {
   useProjectQuery,
   useSaveTaskWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
-import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
+import {
+  resolveArtifactAvailability,
+  resolveDesignApplicability,
+} from '@/features/projects/domain/artifact-availability'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { TaskVersion } from '@/schemas/task'
 import {
@@ -239,14 +242,16 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     setAssistantOpen(true)
   }
 
-  function navigateToArtifact(artifact: 'prd' | 'ac' | 'tasks') {
+  function navigateToArtifact(artifact: 'prd' | 'ac' | 'design' | 'tasks') {
     void navigate({
       to:
         artifact === 'prd'
           ? '/projects/$projectId/prd'
           : artifact === 'ac'
             ? '/projects/$projectId/ac'
-            : '/projects/$projectId/tasks',
+            : artifact === 'design'
+              ? '/projects/$projectId/design'
+              : '/projects/$projectId/tasks',
       params: { projectId },
     })
   }
@@ -291,6 +296,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
   // Authoritative committed-artifact availability shared with the route guards and navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
+  const designNotApplicable = project
+    ? resolveDesignApplicability(project) === 'not-applicable'
+    : false
   const implementationActions = useWorkspaceImplementationActions(project, {
     tasks: workspace?.tasks,
     onExportUnavailable: () => navigateToArtifact('prd'),
@@ -389,6 +397,8 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       activeArtifact="tasks"
       hasAc={artifactAvailability.ac}
       acNeedsReview={Boolean(project?.downstreamArtifactStatus?.acNeedsReview)}
+      hasDesign={artifactAvailability.design}
+      designNotApplicable={designNotApplicable}
       hasTasks={artifactAvailability.tasks}
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}

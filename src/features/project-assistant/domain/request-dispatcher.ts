@@ -48,7 +48,7 @@ export interface ProjectAssistantDispatchResult {
 export class ProjectAssistantTargetUnavailableError extends Error {
   constructor(target: ProjectAssistantArtifactTarget) {
     super(
-      `${target === 'prd' ? 'Spec' : target === 'ac' ? 'Acceptance Criteria' : 'Tasks'} has not been generated yet.`,
+      `${target === 'prd' ? 'Spec' : target === 'ac' ? 'Acceptance Criteria' : target === 'design' ? 'Design' : 'Tasks'} has not been generated yet.`,
     )
     this.name = 'ProjectAssistantTargetUnavailableError'
   }
@@ -68,8 +68,30 @@ export async function dispatchProjectAssistantRequest(
       return dispatchPrd(project, request, services.prd)
     case 'ac':
       return dispatchAc(project, request, services.ac)
+    case 'design':
+      return dispatchDesign(project, request)
     case 'tasks':
       return dispatchTasks(project, request, services.tasks)
+  }
+}
+
+/**
+ * Design has no assistant revision service in R38.33 (that arrives in
+ * R38.35). The Design target is honest: it never claims a revision was
+ * generated or applied, and it never mutates the committed artifact.
+ */
+function dispatchDesign(
+  project: ProjectRecord,
+  _request: LockedProjectAssistantRequest,
+): ProjectAssistantDispatchResult {
+  if ((project.designGenerationResult?.screens.length ?? 0) === 0) {
+    throw new ProjectAssistantTargetUnavailableError('design')
+  }
+  return {
+    content:
+      'Design revision with the assistant is not available yet. You can review the generated screens in the Design workspace.',
+    proposalId: null,
+    limited: true,
   }
 }
 

@@ -5,11 +5,14 @@ export const Route = createFileRoute('/_user/projects/$projectId/features')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
-    returnTo?: 'prd' | 'ac' | 'tasks'
+    returnTo?: 'prd' | 'ac' | 'design' | 'tasks'
     view?: 'canvas' | 'list' | 'kanban'
   } => ({
     returnTo:
-      search.returnTo === 'prd' || search.returnTo === 'ac' || search.returnTo === 'tasks'
+      search.returnTo === 'prd' ||
+      search.returnTo === 'ac' ||
+      search.returnTo === 'design' ||
+      search.returnTo === 'tasks'
         ? search.returnTo
         : undefined,
     view:

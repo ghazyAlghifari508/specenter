@@ -1,4 +1,4 @@
-import { FileText, ListChecks, Lock, Workflow } from 'lucide-react'
+import { FileText, ListChecks, Lock, PanelsTopLeft, Workflow } from 'lucide-react'
 import type { ProjectArtifactId } from '@/features/projects/domain/artifact-availability'
 import { cn } from '@/lib/cn'
 import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
@@ -9,6 +9,7 @@ export interface ArtifactTabsProps {
   activeArtifact: WorkspaceArtifactId
   hasAc: boolean
   acNeedsReview: boolean
+  hasDesign?: boolean
   hasTasks: boolean
   tasksNeedsReview: boolean
   onSelectArtifact: (artifact: WorkspaceArtifactId) => void
@@ -36,6 +37,12 @@ const ARTIFACT_TABS: readonly ArtifactTabDefinition[] = [
     icon: ListChecks,
   },
   {
+    id: 'design',
+    label: ARTIFACT_DISPLAY_LABELS.design.label,
+    shortLabel: ARTIFACT_DISPLAY_LABELS.design.shortLabel,
+    icon: PanelsTopLeft,
+  },
+  {
     id: 'tasks',
     label: ARTIFACT_DISPLAY_LABELS.tasks.label,
     shortLabel: ARTIFACT_DISPLAY_LABELS.tasks.shortLabel,
@@ -47,6 +54,7 @@ export function ArtifactTabs({
   activeArtifact,
   hasAc,
   acNeedsReview,
+  hasDesign = false,
   hasTasks,
   tasksNeedsReview,
   onSelectArtifact,
@@ -54,7 +62,8 @@ export function ArtifactTabs({
 }: ArtifactTabsProps) {
   const tabs = ARTIFACT_TABS.map((tab) => {
     // The PRD tab is only rendered by a workspace that already has a committed PRD.
-    const available = tab.id === 'prd' ? true : tab.id === 'ac' ? hasAc : hasTasks
+    const available =
+      tab.id === 'prd' ? true : tab.id === 'ac' ? hasAc : tab.id === 'design' ? hasDesign : hasTasks
     const needsReview =
       tab.id === 'ac'
         ? hasAc && acNeedsReview

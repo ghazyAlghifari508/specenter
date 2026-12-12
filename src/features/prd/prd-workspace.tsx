@@ -8,7 +8,10 @@ import type { ProjectAssistantArtifactTarget } from '@/schemas/project-assistant
 import type { Editor } from '@tiptap/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WorkspaceArtifactId } from '@/components/layout/main-workspace/artifact-tabs'
-import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
+import {
+  resolveArtifactAvailability,
+  resolveDesignApplicability,
+} from '@/features/projects/domain/artifact-availability'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
@@ -180,6 +183,7 @@ function PrdWorkspaceSession({
   // Authoritative committed-artifact availability: the single source shared with the
   // route guards and the workspace navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
+  const designNotApplicable = resolveDesignApplicability(project) === 'not-applicable'
   const implementationActions = useWorkspaceImplementationActions(project)
 
   const [workspaceState, setWorkspaceState] = useState<ProjectPrdWorkspaceState>(initialState)
@@ -690,7 +694,9 @@ function PrdWorkspaceSession({
             ? '/projects/$projectId/prd'
             : target === 'ac'
               ? '/projects/$projectId/ac'
-              : '/projects/$projectId/tasks',
+              : target === 'design'
+                ? '/projects/$projectId/design'
+                : '/projects/$projectId/tasks',
         params: { projectId: project.id },
       })
     }
@@ -877,6 +883,8 @@ function PrdWorkspaceSession({
         activeArtifact="prd"
         hasAc={artifactAvailability.ac}
         acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview)}
+        hasDesign={artifactAvailability.design}
+        designNotApplicable={designNotApplicable}
         hasTasks={artifactAvailability.tasks}
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}

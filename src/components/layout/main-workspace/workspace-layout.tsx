@@ -19,6 +19,8 @@ export interface WorkspaceLayoutProps {
   activeArtifact: WorkspaceArtifactId
   hasAc: boolean
   acNeedsReview: boolean
+  hasDesign?: boolean
+  designNotApplicable?: boolean
   hasTasks: boolean
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
@@ -51,6 +53,8 @@ export function WorkspaceLayout({
   activeArtifact,
   hasAc,
   acNeedsReview,
+  hasDesign = false,
+  designNotApplicable = false,
   hasTasks,
   tasksNeedsReview,
   saveState,
@@ -95,6 +99,8 @@ export function WorkspaceLayout({
   const primaryActionKind = resolveWorkspacePrimaryAction({
     activeArtifact,
     hasAc,
+    hasDesign,
+    designNotApplicable,
     hasTasks,
   })
   const primaryActionLabel =
@@ -109,10 +115,11 @@ export function WorkspaceLayout({
         activeArtifact={activeArtifact}
         hasAc={hasAc}
         acNeedsReview={acNeedsReview}
+        hasDesign={hasDesign}
+        designNotApplicable={designNotApplicable}
         hasTasks={hasTasks}
         tasksNeedsReview={tasksNeedsReview}
         saveState={saveState}
-        implementationAvailable={implementationAvailable}
         implementationEntitled={implementationEntitled}
         implementationAccessLoading={implementationAccessLoading}
         implementationTriggerRef={implementationTriggerRef}

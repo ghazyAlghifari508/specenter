@@ -4,15 +4,22 @@ import type { WorkspaceArtifactId } from './artifact-tabs'
  * The single workspace primary action for the current lifecycle state.
  *
  * - `generate-ac`: Spec is committed, acceptance criteria are not.
- * - `open-ac`: acceptance criteria are committed but tasks are not; the Spec
- *   workspace offers navigation to the existing artifact.
- * - `generate-tasks`: acceptance criteria are committed, tasks are not.
+ * - `open-ac`: acceptance criteria are committed but design/tasks are not;
+ *   the Spec workspace offers navigation to the existing artifact.
+ * - `generate-design`: AC is committed, tasks are not, and Design does not
+ *   exist yet for an applicable (UI-bearing) project.
+ * - `open-design`: Design is committed but tasks are not; the AC workspace
+ *   offers navigation to the existing artifact.
+ * - `generate-tasks`: AC is committed (and Design is committed or not
+ *   applicable), tasks are not.
  * - `implementation`: tasks are committed; replaces every earlier action in
- *   all three workspaces.
+ *   all workspaces.
  */
 export type WorkspacePrimaryActionKind =
   | 'generate-ac'
   | 'open-ac'
+  | 'generate-design'
+  | 'open-design'
   | 'generate-tasks'
   | 'implementation'
 
@@ -20,6 +27,10 @@ export interface WorkspacePrimaryActionInput {
   activeArtifact: WorkspaceArtifactId
   /** Committed acceptance criteria, from canonical artifact availability. */
   hasAc: boolean
+  /** Committed Design, from canonical artifact availability. */
+  hasDesign?: boolean
+  /** Confirmed non-UI stack: Design is skipped and Tasks follow AC directly. */
+  designNotApplicable?: boolean
   /** Committed tasks, from canonical artifact availability. */
   hasTasks: boolean
   /** In-progress generation hides workspace actions entirely. */
@@ -35,6 +46,8 @@ export interface WorkspacePrimaryActionInput {
 export function resolveWorkspacePrimaryAction({
   activeArtifact,
   hasAc,
+  hasDesign = false,
+  designNotApplicable = false,
   hasTasks,
   generationPending = false,
 }: WorkspacePrimaryActionInput): WorkspacePrimaryActionKind | null {
@@ -48,6 +61,12 @@ export function resolveWorkspacePrimaryAction({
     return hasAc ? 'open-ac' : 'generate-ac'
   }
   if (activeArtifact === 'ac') {
+    if (hasDesign) {
+      return 'open-design'
+    }
+    return designNotApplicable ? 'generate-tasks' : 'generate-design'
+  }
+  if (activeArtifact === 'design') {
     return 'generate-tasks'
   }
   return null
@@ -60,5 +79,7 @@ export const WORKSPACE_PRIMARY_ACTION_LABELS: Record<
 > = {
   'generate-ac': 'Generate AC',
   'open-ac': 'Open AC',
+  'generate-design': 'Generate Design',
+  'open-design': 'Open Design',
   'generate-tasks': 'Generate tasks',
 }

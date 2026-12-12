@@ -34,6 +34,8 @@ export interface WorkspaceTopbarProps {
   activeArtifact: WorkspaceArtifactId
   hasAc: boolean
   acNeedsReview: boolean
+  hasDesign?: boolean
+  designNotApplicable?: boolean
   hasTasks: boolean
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
@@ -76,6 +78,8 @@ export function WorkspaceTopbar({
   activeArtifact,
   hasAc,
   acNeedsReview,
+  hasDesign = false,
+  designNotApplicable = false,
   hasTasks,
   tasksNeedsReview,
   saveState,
@@ -121,6 +125,8 @@ export function WorkspaceTopbar({
   const primaryActionKind = resolveWorkspacePrimaryAction({
     activeArtifact,
     hasAc,
+    hasDesign,
+    designNotApplicable,
     hasTasks,
     generationPending,
   })
@@ -216,6 +222,7 @@ export function WorkspaceTopbar({
             activeArtifact={activeArtifact}
             hasAc={hasAc}
             acNeedsReview={acNeedsReview}
+            hasDesign={hasDesign}
             hasTasks={hasTasks}
             tasksNeedsReview={tasksNeedsReview}
             onSelectArtifact={onSelectArtifact}
@@ -321,7 +328,7 @@ export function WorkspaceTopbar({
               className="hidden h-8 gap-1.5 px-3 text-[14px] leading-5 md:inline-flex"
             >
               {primaryActionLabel}
-              {primaryActionKind === 'open-ac' ? (
+              {primaryActionKind === 'open-ac' || primaryActionKind === 'open-design' ? (
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               ) : null}
             </Button>
@@ -423,6 +430,7 @@ export function WorkspaceTopbar({
           activeArtifact={activeArtifact}
           hasAc={hasAc}
           acNeedsReview={acNeedsReview}
+          hasDesign={hasDesign}
           hasTasks={hasTasks}
           tasksNeedsReview={tasksNeedsReview}
           onSelectArtifact={onSelectArtifact}

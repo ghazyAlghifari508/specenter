@@ -139,10 +139,13 @@ describe('project assistant request routing', () => {
       findProjectAssistantProposal('ac-proposal-1', {
         prd: [{ id: 'prd-proposal-1', target: 'prd' as const }],
         ac: [proposal],
+        design: [],
         tasks: [],
       }),
     ).toEqual({ target: 'ac', proposal })
-    expect(findProjectAssistantProposal('missing', { prd: [], ac: [], tasks: [] })).toBeNull()
+    expect(
+      findProjectAssistantProposal('missing', { prd: [], ac: [], design: [], tasks: [] }),
+    ).toBeNull()
   })
 })
 

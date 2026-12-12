@@ -15,6 +15,7 @@ import { useMockSessionStore } from '@/stores/mock-session'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
+import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
 import { DiscoveryPage } from './discovery-page'
 
 export interface ProjectWorkspaceHandoffPageProps {
@@ -136,6 +137,15 @@ export function ProjectWorkspaceHandoffPage({
     return (
       <FeatureCanvasPage key={project.id} projectId={project.id} projectService={projectService} />
     )
+  }
+
+  // R38.33: a project whose Design is committed but Tasks are not resumes on
+  // the Design workspace instead of the Spec. Every other landing is unchanged.
+  if (!stageParam) {
+    const availability = resolveArtifactAvailability(project)
+    if (availability.design && !availability.tasks) {
+      return <Navigate to="/projects/$projectId/design" params={{ projectId }} replace />
+    }
   }
 
   return <PrdWorkspacePage projectId={project.id} projectService={projectService} />

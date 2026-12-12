@@ -48,7 +48,7 @@ import { useFeatureCanvasStore } from './store/feature-canvas-store'
 
 export interface FeatureCanvasPageProps {
   projectId: string
-  returnTo?: 'prd' | 'ac' | 'tasks'
+  returnTo?: 'prd' | 'ac' | 'design' | 'tasks'
   returnTaskView?: 'canvas' | 'list' | 'kanban'
   /** Read-only reference mode: view interactions only, no planning mutations or persistence. */
   referenceMode?: boolean
@@ -718,7 +718,12 @@ export function FeatureCanvasPage({
       return
     }
     await navigate({
-      to: returnTo === 'ac' ? '/projects/$projectId/ac' : '/projects/$projectId/prd',
+      to:
+        returnTo === 'ac'
+          ? '/projects/$projectId/ac'
+          : returnTo === 'design'
+            ? '/projects/$projectId/design'
+            : '/projects/$projectId/prd',
       params: { projectId },
     })
   }, [

@@ -3,12 +3,14 @@ import {
   type ArtifactAvailabilitySource,
 } from '@/features/projects/domain/artifact-availability'
 
-export type WorkspaceReturnTarget = 'prd' | 'ac' | 'tasks'
+export type WorkspaceReturnTarget = 'prd' | 'ac' | 'design' | 'tasks'
 
 export type WorkspaceReferenceStage = 'discovery' | 'tech-stack' | 'features'
 
 export function parseWorkspaceReturnTarget(value: unknown): WorkspaceReturnTarget | undefined {
-  return value === 'prd' || value === 'ac' || value === 'tasks' ? value : undefined
+  return value === 'prd' || value === 'ac' || value === 'design' || value === 'tasks'
+    ? value
+    : undefined
 }
 
 /** Routes a return target to the matching artifact workspace route. */
@@ -16,6 +18,8 @@ export function workspaceArtifactRoute(target: WorkspaceReturnTarget): string {
   switch (target) {
     case 'ac':
       return '/projects/$projectId/ac'
+    case 'design':
+      return '/projects/$projectId/design'
     case 'tasks':
       return '/projects/$projectId/tasks'
     default:

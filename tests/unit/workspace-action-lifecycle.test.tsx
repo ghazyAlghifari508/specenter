@@ -23,14 +23,44 @@ describe('resolveWorkspacePrimaryAction', () => {
     ).toBe('open-ac')
   })
 
-  it('maps AC without committed Tasks to Generate Tasks', () => {
+  it('maps AC without committed Design to Generate Design', () => {
     expect(
       resolveWorkspacePrimaryAction({ activeArtifact: 'ac', hasAc: true, hasTasks: false }),
+    ).toBe('generate-design')
+  })
+
+  it('maps AC with committed Design to Open Design', () => {
+    expect(
+      resolveWorkspacePrimaryAction({
+        activeArtifact: 'ac',
+        hasAc: true,
+        hasDesign: true,
+        hasTasks: false,
+      }),
+    ).toBe('open-design')
+  })
+
+  it('maps AC to Generate Tasks only when Design is committed or not applicable', () => {
+    expect(
+      resolveWorkspacePrimaryAction({
+        activeArtifact: 'ac',
+        hasAc: true,
+        designNotApplicable: true,
+        hasTasks: false,
+      }),
+    ).toBe('generate-tasks')
+    expect(
+      resolveWorkspacePrimaryAction({
+        activeArtifact: 'design',
+        hasAc: true,
+        hasDesign: true,
+        hasTasks: false,
+      }),
     ).toBe('generate-tasks')
   })
 
   it('lets committed Tasks take precedence in every workspace', () => {
-    for (const activeArtifact of ['prd', 'ac', 'tasks'] as const) {
+    for (const activeArtifact of ['prd', 'ac', 'design', 'tasks'] as const) {
       expect(resolveWorkspacePrimaryAction({ activeArtifact, hasAc: true, hasTasks: true })).toBe(
         'implementation',
       )
@@ -58,14 +88,18 @@ describe('resolveWorkspacePrimaryAction', () => {
     expect(WORKSPACE_PRIMARY_ACTION_LABELS).toEqual({
       'generate-ac': 'Generate AC',
       'open-ac': 'Open AC',
+      'generate-design': 'Generate Design',
+      'open-design': 'Open Design',
       'generate-tasks': 'Generate tasks',
     })
   })
 })
 
 interface TopbarRenderOptions {
-  activeArtifact: 'prd' | 'ac' | 'tasks'
+  activeArtifact: 'prd' | 'ac' | 'design' | 'tasks'
   hasAc: boolean
+  hasDesign?: boolean
+  designNotApplicable?: boolean
   hasTasks: boolean
   generationPending?: boolean
   implementationEntitled?: boolean
@@ -95,6 +129,8 @@ describe('workspace topbar lifecycle actions', () => {
   function renderTopbar({
     activeArtifact,
     hasAc,
+    hasDesign,
+    designNotApplicable,
     hasTasks,
     generationPending,
     implementationEntitled,
@@ -111,6 +147,8 @@ describe('workspace topbar lifecycle actions', () => {
           activeArtifact={activeArtifact}
           hasAc={hasAc}
           acNeedsReview={false}
+          hasDesign={hasDesign}
+          designNotApplicable={designNotApplicable}
           hasTasks={hasTasks}
           tasksNeedsReview={false}
           saveState="saved"
@@ -165,15 +203,29 @@ describe('workspace topbar lifecycle actions', () => {
     expect(onPrimaryAction).toHaveBeenCalledTimes(1)
   })
 
-  it('shows Generate Tasks only in the AC workspace before Tasks commit', () => {
+  it('shows Generate Design in the AC workspace before Design commit', () => {
     renderTopbar({ activeArtifact: 'ac', hasAc: true, hasTasks: false })
-    expect(buttonByText('Generate tasks')).toBeTruthy()
+    expect(buttonByText('Generate Design')).toBeTruthy()
+    expect(buttonByText('Generate tasks')).toBeUndefined()
     expect(buttonByText('Open AC')).toBeUndefined()
     expect(buttonByText('Export')).toBeUndefined()
     expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
   })
 
-  it.each(['prd', 'ac', 'tasks'] as const)(
+  it('shows Generate Tasks in the AC workspace for non-UI projects, and in Design once committed', () => {
+    renderTopbar({ activeArtifact: 'ac', hasAc: true, designNotApplicable: true, hasTasks: false })
+    expect(buttonByText('Generate tasks')).toBeTruthy()
+    expect(buttonByText('Generate Design')).toBeUndefined()
+  })
+
+  it('shows Generate Tasks in the Design workspace once Design is committed', () => {
+    renderTopbar({ activeArtifact: 'design', hasAc: true, hasDesign: true, hasTasks: false })
+    expect(buttonByText('Generate tasks')).toBeTruthy()
+    expect(buttonByText('Generate Design')).toBeUndefined()
+    expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
+  })
+
+  it.each(['prd', 'ac', 'design', 'tasks'] as const)(
     'shows the same Implementation dropdown (no primary action, no standalone Export) in the %s workspace after Tasks commit',
     async (activeArtifact) => {
       const onImplementWithAI = vi.fn()

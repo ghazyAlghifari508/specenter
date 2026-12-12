@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CriterionConditionSchema } from './ac'
 import { SelectedPrdContextSchema } from './prd'
 
-export const ProjectAssistantArtifactTargetSchema = z.enum(['prd', 'ac', 'tasks'])
+export const ProjectAssistantArtifactTargetSchema = z.enum(['prd', 'ac', 'design', 'tasks'])
 export type ProjectAssistantArtifactTarget = z.infer<typeof ProjectAssistantArtifactTargetSchema>
 
 export const SelectedProjectAssistantContextSchema = z.discriminatedUnion('target', [

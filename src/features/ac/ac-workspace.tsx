@@ -37,9 +37,14 @@ import {
   useCompletePrdAndGenerateAcMutation,
   useProjectQuery,
   useSaveAcWorkspaceMutation,
+  useSaveDesignGenerationResultMutation,
   useSaveTaskGenerationResultMutation,
 } from '@/features/projects/hooks/use-projects'
-import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
+import { resolveWorkspacePrimaryAction } from '@/components/layout/main-workspace/workspace-actions'
+import {
+  resolveArtifactAvailability,
+  resolveDesignApplicability,
+} from '@/features/projects/domain/artifact-availability'
 import {
   computeAcRevision,
   computeCoverage,
@@ -63,7 +68,9 @@ import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/accepta
 import { mockAcAssistantService } from '@/services/mock/ac-assistant'
 import { mockProjectService } from '@/services/mock/projects'
 import { mockTaskGenerationService } from '@/services/mock/task-generation'
+import { mockDesignGenerationService } from '@/services/mock/design-generation'
 import type { ProjectService } from '@/services/projects'
+import type { DesignGenerationService } from '@/services/design-generation'
 import type { TaskGenerationService } from '@/services/task-generation'
 import type {
   AcChangeField,
@@ -97,8 +104,12 @@ export interface AcWorkspacePageProps {
   assistantService?: AcAssistantService
   acGenerationService?: AcceptanceCriteriaGenerationService
   taskGenerationService?: TaskGenerationService
+  designGenerationService?: DesignGenerationService
   assistantDelayMs?: number
   taskGenerationDelayMs?: number
+  designGenerationDelayMs?: number
+  /** Design-page intent: start the existing task-generation controller once. */
+  generateTasksOnMount?: boolean
   planTier?: string
 }
 
@@ -109,8 +120,11 @@ interface AcWorkspaceSessionProps {
   projectService: ProjectService
   acGenerationService: AcceptanceCriteriaGenerationService
   taskGenerationService: TaskGenerationService
+  designGenerationService: DesignGenerationService
   assistantDelayMs?: number
   taskGenerationDelayMs?: number
+  designGenerationDelayMs?: number
+  generateTasksOnMount?: boolean
   planTier?: string
 }
 
@@ -122,6 +136,13 @@ interface TaskGenerationState {
    * Distinguishes a precondition guard or a persistence failure from a real
    * generation failure so the error view never claims unsaved state is saved.
    */
+  failureKind?: 'generation' | 'save-failed' | 'precondition'
+}
+
+interface DesignGenerationState {
+  phase: 'generating' | 'error'
+  operationId: string
+  message?: string
   failureKind?: 'generation' | 'save-failed' | 'precondition'
 }
 
@@ -415,8 +436,11 @@ function AcWorkspaceSession({
   projectService,
   acGenerationService,
   taskGenerationService,
+  designGenerationService,
   assistantDelayMs,
   taskGenerationDelayMs,
+  designGenerationDelayMs,
+  generateTasksOnMount,
   planTier,
 }: AcWorkspaceSessionProps) {
   const navigate = useNavigate()
@@ -425,6 +449,7 @@ function AcWorkspaceSession({
   const saveMutation = useSaveAcWorkspaceMutation(ownerId, projectService)
   const generateAcMutation = useCompletePrdAndGenerateAcMutation(ownerId, projectService)
   const saveTaskMutation = useSaveTaskGenerationResultMutation(ownerId, projectService)
+  const saveDesignMutation = useSaveDesignGenerationResultMutation(ownerId, projectService)
 
   const featureNodes = useMemo<FeatureHierarchyNode[]>(
     () => project.featureCanvasState?.nodes ?? [],
@@ -433,6 +458,7 @@ function AcWorkspaceSession({
   const document = project.prdWorkspaceState?.document ?? null
   // Authoritative committed-artifact availability shared with the route guards and navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
+  const designNotApplicable = resolveDesignApplicability(project) === 'not-applicable'
   const implementationActions = useWorkspaceImplementationActions(project)
 
   const initialState = useMemo<AcWorkspaceState>(() => {
@@ -491,27 +517,37 @@ function AcWorkspaceSession({
   const [applyFailureProposalId, setApplyFailureProposalId] = useState<string | null>(null)
   const [acGeneration, setAcGeneration] = useState<AcGenerationState | null>(null)
   const [taskGeneration, setTaskGeneration] = useState<TaskGenerationState | null>(null)
+  const [designGeneration, setDesignGeneration] = useState<DesignGenerationState | null>(null)
   const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
   const [isTaskGenerationVisible, setIsTaskGenerationVisible] = useState(false)
+  const [isDesignGenerationVisible, setIsDesignGenerationVisible] = useState(false)
   const [taskReviewOpen, setTaskReviewOpen] = useState(false)
   const taskAbortRef = useRef<AbortController | null>(null)
   const taskSeqRef = useRef(0)
   const taskStartRef = useRef(false)
+  const designAbortRef = useRef<AbortController | null>(null)
+  const designSeqRef = useRef(0)
+  const designStartRef = useRef(false)
+  const generateTasksIntentConsumedRef = useRef(false)
   const acAbortRef = useRef<AbortController | null>(null)
   const acGenerationVisibilityTimerRef = useRef<number | null>(null)
   const taskGenerationVisibilityTimerRef = useRef<number | null>(null)
+  const designGenerationVisibilityTimerRef = useRef<number | null>(null)
 
   useEffect(
     () => () => {
       taskSeqRef.current += 1
+      designSeqRef.current += 1
       acAbortRef.current?.abort()
       taskAbortRef.current?.abort()
+      designAbortRef.current?.abort()
       if (acGenerationVisibilityTimerRef.current) {
         clearTimeout(acGenerationVisibilityTimerRef.current)
       }
       if (taskGenerationVisibilityTimerRef.current) {
         clearTimeout(taskGenerationVisibilityTimerRef.current)
       }
+      clearTimeout(designGenerationVisibilityTimerRef.current ?? undefined)
     },
     [],
   )
@@ -1136,14 +1172,178 @@ function AcWorkspaceSession({
     setTaskGeneration(null)
   }
 
-  function navigateToArtifact(artifact: 'prd' | 'ac' | 'tasks', sectionId?: string) {
+  async function startDesignGeneration() {
+    if (designStartRef.current || designGeneration?.phase === 'generating') return
+    if (project.designGenerationResult) {
+      await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+      return
+    }
+    if (!document) {
+      setDesignGeneration({
+        phase: 'error',
+        operationId: '',
+        failureKind: 'precondition',
+        message: 'A confirmed Spec is required before generating design.',
+      })
+      return
+    }
+    if (workspaceRef.current.criteria.length === 0) {
+      setDesignGeneration({
+        phase: 'error',
+        operationId: '',
+        failureKind: 'precondition',
+        message: 'Generate acceptance criteria before generating design.',
+      })
+      return
+    }
+    await runDesignGeneration(document)
+  }
+
+  async function runDesignGeneration(activeDocument: PrdDocument) {
+    if (designStartRef.current) return
+    if (project.designGenerationResult) {
+      await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+      return
+    }
+    designStartRef.current = true
+    const operationId = `designgen_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    const requestId = designSeqRef.current + 1
+    designSeqRef.current = requestId
+    const snapshot = workspaceRef.current
+    const controller = new AbortController()
+    designAbortRef.current = controller
+    setDesignGeneration({ phase: 'generating', operationId })
+    setIsDesignGenerationVisible(false)
+    clearTimeout(designGenerationVisibilityTimerRef.current ?? undefined)
+    designGenerationVisibilityTimerRef.current = window.setTimeout(() => {
+      designGenerationVisibilityTimerRef.current = null
+      if (
+        !controller.signal.aborted &&
+        requestId === designSeqRef.current &&
+        designAbortRef.current === controller
+      ) {
+        setIsDesignGenerationVisible(true)
+      }
+    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
+    try {
+      const isPersisted = await persistNow(snapshot)
+      if (requestId !== designSeqRef.current || controller.signal.aborted) return
+      if (!isPersisted) {
+        designStartRef.current = false
+        setDesignGeneration({
+          phase: 'error',
+          operationId,
+          failureKind: 'save-failed',
+          message:
+            'Acceptance criteria could not be saved before design generation. Retry the save, then try again.',
+        })
+        return
+      }
+
+      const result = await designGenerationService.generateDesign({
+        operationId,
+        project,
+        document: activeDocument,
+        acWorkspace: snapshot,
+        signal: controller.signal,
+        delayMs: designGenerationDelayMs,
+      })
+      if (
+        requestId !== designSeqRef.current ||
+        controller.signal.aborted ||
+        result.projectId !== project.id ||
+        result.sourceReferences.specificationVersionId !== activeDocument.documentRevision ||
+        result.sourceReferences.acceptanceCriteriaVersionId !== snapshot.revision
+      ) {
+        if (!controller.signal.aborted && requestId === designSeqRef.current) {
+          setDesignGeneration({
+            phase: 'error',
+            operationId,
+            failureKind: 'precondition',
+            message:
+              'The Spec or acceptance criteria changed during generation. The existing design artifact, if any, was preserved.',
+          })
+          designStartRef.current = false
+        }
+        return
+      }
+      const latestProject = await projectService.getProject({ ownerId, projectId: project.id })
+      if (requestId !== designSeqRef.current || controller.signal.aborted) return
+      if (latestProject?.designGenerationResult) {
+        designStartRef.current = false
+        await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+        if (requestId === designSeqRef.current && !controller.signal.aborted) {
+          setDesignGeneration(null)
+          setIsDesignGenerationVisible(false)
+        }
+        return
+      }
+      await saveDesignMutation.mutateAsync({ projectId: project.id, result })
+      if (requestId !== designSeqRef.current || controller.signal.aborted) return
+      designStartRef.current = false
+      await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+      if (requestId === designSeqRef.current && !controller.signal.aborted) {
+        setDesignGeneration(null)
+        setIsDesignGenerationVisible(false)
+      }
+    } catch (error) {
+      if (requestId !== designSeqRef.current || controller.signal.aborted) {
+        return
+      }
+      setDesignGeneration({
+        phase: 'error',
+        operationId,
+        message: error instanceof Error ? error.message : undefined,
+      })
+      designStartRef.current = false
+    } finally {
+      if (designGenerationVisibilityTimerRef.current) {
+        clearTimeout(designGenerationVisibilityTimerRef.current)
+        designGenerationVisibilityTimerRef.current = null
+      }
+      if (designAbortRef.current === controller) designAbortRef.current = null
+    }
+  }
+
+  function resetDesignGeneration() {
+    designSeqRef.current += 1
+    designAbortRef.current?.abort()
+    designAbortRef.current = null
+    designStartRef.current = false
+    if (designGenerationVisibilityTimerRef.current) {
+      clearTimeout(designGenerationVisibilityTimerRef.current)
+      designGenerationVisibilityTimerRef.current = null
+    }
+    setIsDesignGenerationVisible(false)
+    setDesignGeneration(null)
+  }
+
+  // Design-page "Generate tasks" intent: consumed once, and only once the
+  // Design gate has been satisfied (Design committed, or legitimately not
+  // applicable). The existing task controller owns validation and errors.
+  useEffect(() => {
+    if (!generateTasksOnMount || generateTasksIntentConsumedRef.current) return
+    generateTasksIntentConsumedRef.current = true
+    if (artifactAvailability.design || artifactAvailability.tasks || designNotApplicable) {
+      void startTaskGeneration()
+    }
+  }, [
+    generateTasksOnMount,
+    artifactAvailability.design,
+    artifactAvailability.tasks,
+    designNotApplicable,
+  ])
+
+  function navigateToArtifact(artifact: 'prd' | 'ac' | 'design' | 'tasks', sectionId?: string) {
     void navigate({
       to:
         artifact === 'prd'
           ? '/projects/$projectId/prd'
           : artifact === 'ac'
             ? '/projects/$projectId/ac'
-            : '/projects/$projectId/tasks',
+            : artifact === 'design'
+              ? '/projects/$projectId/design'
+              : '/projects/$projectId/tasks',
       params: { projectId: project.id },
       search: artifact === 'prd' && sectionId ? { section: sectionId } : {},
     })
@@ -1318,7 +1518,29 @@ function AcWorkspaceSession({
         onRetry={() => void startTaskGeneration()}
       />
     ) : undefined
-  const artifactGenerationContent = acGenerationContent ?? taskGenerationContent
+  const designGenerationContent =
+    designGeneration?.phase === 'generating' ? (
+      isDesignGenerationVisible ? (
+        <GenerationState operation="design" />
+      ) : undefined
+    ) : designGeneration ? (
+      <GenerationErrorView
+        title="Couldn't generate design"
+        description={
+          designGeneration.failureKind === 'save-failed'
+            ? 'Your acceptance criteria could not be saved. Retry the save, then try again.'
+            : designGeneration.failureKind === 'precondition'
+              ? (designGeneration.message ??
+                'Review your acceptance criteria before generating design.')
+              : 'Your Spec and acceptance criteria are saved. You can try again.'
+        }
+        backLabel="Back to AC"
+        onBack={resetDesignGeneration}
+        onRetry={() => void startDesignGeneration()}
+      />
+    ) : undefined
+  const artifactGenerationContent =
+    acGenerationContent ?? taskGenerationContent ?? designGenerationContent
   const artifactGenerationActive = artifactGenerationContent !== undefined
 
   return (
@@ -1327,6 +1549,8 @@ function AcWorkspaceSession({
       activeArtifact="ac"
       hasAc={artifactAvailability.ac}
       acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview) || drift.hasDrift}
+      hasDesign={artifactAvailability.design}
+      designNotApplicable={designNotApplicable}
       hasTasks={artifactAvailability.tasks}
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
@@ -1390,7 +1614,24 @@ function AcWorkspaceSession({
       onBackToProjects={() => void navigate({ to: '/app' })}
       onOpenExport={implementationActions.exportProjectZip}
       onImplementWithAI={implementationActions.openImplementationPrompt}
-      onPrimaryAction={() => void startTaskGeneration()}
+      onPrimaryAction={() => {
+        const kind = resolveWorkspacePrimaryAction({
+          activeArtifact: 'ac',
+          hasAc: artifactAvailability.ac,
+          hasDesign: artifactAvailability.design,
+          designNotApplicable,
+          hasTasks: artifactAvailability.tasks,
+        })
+        if (kind === 'generate-design') {
+          void startDesignGeneration()
+          return
+        }
+        if (kind === 'open-design') {
+          navigateToArtifact('design')
+          return
+        }
+        void startTaskGeneration()
+      }}
       onRetrySave={() => void persistNow(workspaceRef.current)}
     >
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -1885,8 +2126,11 @@ function AcWorkspacePageContent({
   projectService = mockProjectService,
   acGenerationService = mockAcceptanceCriteriaGenerationService,
   taskGenerationService = mockTaskGenerationService,
+  designGenerationService = mockDesignGenerationService,
   assistantDelayMs,
   taskGenerationDelayMs,
+  designGenerationDelayMs,
+  generateTasksOnMount,
   planTier,
 }: AcWorkspacePageProps) {
   const user = useMockSessionStore((state) => state.user)
@@ -1915,8 +2159,11 @@ function AcWorkspacePageContent({
       projectService={projectService}
       acGenerationService={acGenerationService}
       taskGenerationService={taskGenerationService}
+      designGenerationService={designGenerationService}
       assistantDelayMs={assistantDelayMs}
       taskGenerationDelayMs={taskGenerationDelayMs}
+      designGenerationDelayMs={designGenerationDelayMs}
+      generateTasksOnMount={generateTasksOnMount}
       planTier={planTier}
     />
   )

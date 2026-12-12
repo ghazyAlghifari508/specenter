@@ -8,6 +8,7 @@ import {
   ListChecks,
   MessageSquare,
   PanelLeftClose,
+  PanelsTopLeft,
   PenLine,
   Plus,
   Search,
@@ -83,6 +84,7 @@ const TARGET_OPTIONS: Array<{
     icon: FileText,
   },
   { target: 'ac', label: 'AC', description: 'Acceptance Criteria', icon: ListChecks },
+  { target: 'design', label: 'Design', description: 'Design', icon: PanelsTopLeft },
   { target: 'tasks', label: 'Tasks', description: 'Implementation Tasks', icon: Workflow },
 ]
 
@@ -139,6 +141,9 @@ const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
       icon: GitCompare,
     },
   ],
+  // No design shortcuts: design revision with the assistant arrives in
+  // R38.35; until then the Design target answers with an honest limitation.
+  design: [],
   // No tasks shortcuts: the mock assistant only supports free-form requests
   // such as a split proposal for the selected task (R38.27).
   tasks: [],

@@ -47,6 +47,7 @@ import { mockProjectService } from '@/services/mock/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
 
 export interface ProjectAssistantFailure {
   message: string
@@ -163,6 +164,9 @@ export function ProjectAssistantProvider({
     () => ({
       prd: Boolean(project?.prdWorkspaceState?.document),
       ac: Boolean(project?.acWorkspaceState || project?.acceptanceCriteriaGenerationResult),
+      // Design follows the same committed-artifact rule as the navbar and route
+      // guards: available only once a Design artifact is committed.
+      design: project ? resolveArtifactAvailability(project).design : false,
       tasks: Boolean(project?.taskWorkspaceState || project?.taskGenerationResult),
     }),
     [project],
@@ -371,7 +375,9 @@ export function ProjectAssistantProvider({
               ? 'Generate the Spec before asking for a revision.'
               : requestTarget === 'ac'
                 ? 'Generate acceptance criteria before asking for a revision.'
-                : 'Generate tasks before asking for a revision.',
+                : requestTarget === 'design'
+                  ? 'Generate design before asking for a revision.'
+                  : 'Generate tasks before asking for a revision.',
         })
         return
       }
@@ -680,6 +686,7 @@ function getArtifactBaseRevision(
       ''
     )
   }
+  if (target === 'design') return project.designGenerationResult?.versionId ?? ''
   return (
     project.taskWorkspaceState?.planRevision ??
     (project.taskGenerationResult

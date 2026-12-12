@@ -52,7 +52,7 @@ function baseProps(handlers: ReturnType<typeof createHandlers>): ProjectAssistan
     conversation: null,
     conversations: [],
     target: 'prd',
-    availableTargets: { prd: true, ac: true, tasks: true },
+    availableTargets: { prd: true, ac: true, design: true, tasks: true },
     draft: '',
     isGenerating: false,
     error: null,
