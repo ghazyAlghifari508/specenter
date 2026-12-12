@@ -97,14 +97,44 @@ describe('adaptive rich-content acceptance criteria generation', () => {
     expect(result.document?.glossary?.kind).toBe('table')
     expect(result.document?.confirmedDecisions?.kind).toBe('table')
 
-    const workedExample = result.criteria
+    // Financial example renders as structured tables, not a plain code block:
+    // calculation rules, a worked example and conditional behaviour.
+    const detailTables = result.criteria
       .flatMap((criterion) => criterion.details ?? [])
-      .find((block) => block.kind === 'code')
-    expect(workedExample?.kind).toBe('code')
-    if (workedExample?.kind === 'code') {
-      expect(workedExample.code).toContain('Remaining budget')
-      expect(workedExample.code).toContain('= 350,000')
+      .filter((block) => block.kind === 'table')
+    const formulaTable = detailTables.find(
+      (block) => block.kind === 'table' && block.headers.join('|') === 'Metric|Formula',
+    )
+    expect(formulaTable?.kind).toBe('table')
+    if (formulaTable?.kind === 'table') {
+      expect(formulaTable.rows.some((row) => row[0] === 'Remaining budget')).toBe(true)
     }
+    const workedExample = detailTables.find(
+      (block) => block.kind === 'table' && block.headers.join('|') === 'Item|Value',
+    )
+    expect(workedExample?.kind).toBe('table')
+    if (workedExample?.kind === 'table') {
+      expect(workedExample.rows).toContainEqual(['Remaining budget', '350,000'])
+      expect(workedExample.rows).toContainEqual(['Monthly budget', '1,000,000'])
+    }
+    const conditionalTable = detailTables.find(
+      (block) => block.kind === 'table' && block.headers.join('|') === 'Condition|Expected result',
+    )
+    expect(conditionalTable?.kind).toBe('table')
+    if (conditionalTable?.kind === 'table') {
+      expect(conditionalTable.rows.some((row) => /exceeds/i.test(row[0] ?? ''))).toBe(true)
+    }
+    expect(
+      result.criteria
+        .flatMap((criterion) => criterion.details ?? [])
+        .some((block) => block.kind === 'code' && /remaining budget/i.test(block.code)),
+    ).toBe(false)
+
+    // Generator commentary about missing confirmed detail never becomes
+    // acceptance criteria or document content.
+    expect(flattenText(result)).not.toMatch(
+      /not described in the confirmed|not itemi[sz]ed|does not describe its behaviou?r yet|no confirmed .* decision describes/i,
+    )
 
     // Feature-specific wording instead of one repeated description.
     const titles = result.criteria.map((criterion) => criterion.title)
@@ -118,6 +148,9 @@ describe('adaptive rich-content acceptance criteria generation', () => {
     expect(result.document?.calculationReference ?? null).toBeNull()
     expect(result.document?.glossary ?? null).toBeNull()
     expect(result.document?.confirmedDecisions ?? null).toBeNull()
+    // No confirmed capability produces a verifiable non-functional
+    // requirement, so the section content is empty and gets omitted.
+    expect(result.document?.nonFunctional).toEqual([])
 
     const text = flattenText(result)
     expect(text).not.toMatch(/postgres|database schema|sql|migration/)
@@ -141,6 +174,15 @@ describe('adaptive rich-content acceptance criteria generation', () => {
     expect(result.document?.calculationReference ?? null).toBeNull()
     expect(result.document?.glossary ?? null).toBeNull()
     expect(result.document?.definitionOfDone.length).toBeGreaterThan(0)
+    // Browser-local persistence is a real capability, so its verifiable
+    // non-functional requirement stays — without generic platform filler.
+    const nonFunctionalText = (result.document?.nonFunctional ?? [])
+      .map((block) => (block.kind === 'list' ? block.items.map((item) => item.text).join(' ') : ''))
+      .join(' ')
+    expect(nonFunctionalText).toMatch(/survive a page refresh/i)
+    expect(nonFunctionalText).not.toMatch(
+      /no account boundary|client application|responsive viewport/i,
+    )
   })
 
   it('represents confirmed state transitions for a fullstack booking rule', async () => {
@@ -245,7 +287,7 @@ describe('adaptive rich-content acceptance criteria generation', () => {
     expect(markdown).toContain('## Confirmed Decisions')
     expect(markdown).toContain('| Input | Requirement |')
     expect(markdown).toContain('| Amount | Greater than zero |')
-    expect(markdown).toContain('Remaining budget = Budget limit - Spending total')
+    expect(markdown).toContain('| Remaining budget | Budget limit')
 
     // Code fences and Mermaid source survive export instead of being flattened.
     expect(

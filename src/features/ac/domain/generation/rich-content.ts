@@ -43,7 +43,7 @@ const STATE_TRANSITIONS: Record<string, ReadonlyArray<readonly [string, string]>
   draft: [['publish', 'published']],
 }
 
-const FINANCIAL_LIMIT_HINT = /\blimit\b/i
+const FINANCIAL_LIMIT_HINT = /\blimits?\b/i
 const FINANCIAL_AMOUNT_HINT = /\b(spending|expense|expenses|income|total)\b/i
 
 export function isRuleStatement(statement: string): boolean {
@@ -126,7 +126,7 @@ function buildFieldTable(
     if (rows.length >= 2) {
       return {
         kind: 'table',
-        caption: `${feature.title} input fields`,
+        caption: `${feature.title} input fields and validation`,
         headers: ['Input', 'Requirement'],
         rows,
       }
@@ -184,21 +184,39 @@ function buildFinancialExample(feature: FeatureHierarchyNode): AcBlock[] | null 
       text: 'Proposed calculation behaviour. The illustrative values below are examples, not confirmed user data or configured thresholds.',
     },
     {
-      kind: 'code',
-      language: null,
-      code: [
-        'Remaining budget = Budget limit - Spending total',
-        'Budget utilization = Spending total / Budget limit x 100%',
-        '',
-        'Budget limit      = 1,000,000',
-        'Eligible expenses = 650,000',
-        'Remaining budget  = 1,000,000 - 650,000 = 350,000',
-        'Utilization       = 650,000 / 1,000,000 x 100% = 65%',
-      ].join('\n'),
+      kind: 'table',
+      caption: 'Calculation rules',
+      headers: ['Metric', 'Formula'],
+      rows: [
+        ['Total spending', 'Sum of eligible expenses within the budget period'],
+        ['Remaining budget', 'Budget limit − total spending'],
+        ['Budget utilization', 'Total spending ÷ budget limit × 100%'],
+      ],
     },
     {
       kind: 'paragraph',
-      text: 'With these illustrative values the remaining budget is 350,000 and budget utilization is 65%. A zero budget limit must be handled explicitly rather than by dividing by zero.',
+      text: 'Budget utilization must only use a valid positive budget limit.',
+    },
+    {
+      kind: 'table',
+      caption: 'Worked example',
+      headers: ['Item', 'Value'],
+      rows: [
+        ['Monthly budget', '1,000,000'],
+        ['Total spending', '650,000'],
+        ['Remaining budget', '350,000'],
+        ['Utilization', '65%'],
+      ],
+    },
+    {
+      kind: 'table',
+      caption: 'Expected behaviour',
+      headers: ['Condition', 'Expected result'],
+      rows: [
+        ['Spending below the limit', 'Display the remaining budget'],
+        ['Spending equals the limit', 'Display a fully utilized budget'],
+        ['Spending exceeds the limit', 'Display the exceeded amount'],
+      ],
     },
   ]
 }
@@ -360,18 +378,10 @@ function buildGlossary(context: ResolvedPrdContext): AcBlock | null {
 function buildNonFunctional(context: ResolvedPrdContext): AcBlock[] {
   const items: AcListItem[] = []
   const capabilities = context.capabilities
-  if (!capabilities.serverApplication && !capabilities.managedBackend) {
-    items.push({
-      text: 'All application logic runs in the confirmed client application; no server-side execution is part of the confirmed scope.',
-      children: [],
-    })
-  }
-  if (capabilities.platform === 'web' || capabilities.platform === 'cross-platform') {
-    items.push({
-      text: 'The confirmed surfaces must remain usable across the responsive viewport range supported by the selected client technology.',
-      children: [],
-    })
-  }
+  // Only capability-derived requirements with verifiable behaviour are listed.
+  // The absence of a capability is scope, not a non-functional requirement,
+  // and generic platform statements are filler; with no such items the
+  // section is omitted entirely by the caller.
   if (capabilities.persistence.some((item) => item.kind === 'browser-local-storage')) {
     items.push({
       text: 'Confirmed persisted state must survive a page refresh and be readable after the application reloads.',
@@ -381,11 +391,6 @@ function buildNonFunctional(context: ResolvedPrdContext): AcBlock[] {
   if (capabilities.authentication) {
     items.push({
       text: 'Product data must be scoped to the confirmed signed-in account before it is read or written.',
-      children: [],
-    })
-  } else {
-    items.push({
-      text: 'No account boundary is confirmed for the first release; do not add sign-in or credential handling to the scope.',
       children: [],
     })
   }

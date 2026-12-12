@@ -617,6 +617,9 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 .prd-prosemirror table.prd-table {
   width: 100%;
   border-collapse: collapse;
+  /* Balanced column widths, as in the EVVibe document table; the wrapper
+     (border, radius, horizontal scroll) stays the outer treatment. */
+  table-layout: fixed;
   font-size: 14px;
   line-height: 22px;
 }
@@ -630,7 +633,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 .prd-prosemirror table.prd-table td {
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
-  padding: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
   text-align: left;
   vertical-align: top;
   word-break: break-word;
@@ -643,6 +646,11 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 .prd-prosemirror table.prd-table th:last-child,
 .prd-prosemirror table.prd-table td:last-child {
   border-right: 0;
+}
+
+/* Numeric cells are right-aligned by the AC rich-content renderer. */
+.prd-prosemirror table.prd-table td.text-right {
+  text-align: right;
 }
 
 .prd-prosemirror table.prd-table th {

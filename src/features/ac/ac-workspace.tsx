@@ -625,12 +625,23 @@ function AcWorkspaceSession({
       (version) => version.id === historyVersionId,
     )
     const generatedDocument = selectedVersion ? null : (workspaceState.document ?? null)
+    // Legacy artifacts have no generated document; their optional sections
+    // render only when the linked PRD section actually carries text, so the
+    // TOC must use the same condition instead of listing phantom sections.
+    const legacyGlossaryText = getPrdSectionText(
+      document,
+      requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
+    )
+    const legacyNonFunctionalText = getPrdSectionText(
+      document,
+      requirementOptions.find((item) => /non-functional requirements/i.test(item.label))?.id,
+    )
     const headings: ExtractedTocHeading[] = []
     if (!selectedVersion) {
       if (!generatedDocument || generatedDocument.scope.length > 0) {
         headings.push({ sectionId: 'ac-scope', level: 2, text: 'Scope', index: headings.length })
       }
-      if (!generatedDocument || generatedDocument.glossary) {
+      if (generatedDocument?.glossary || (!generatedDocument && legacyGlossaryText)) {
         headings.push({
           sectionId: 'ac-glossary',
           level: 2,
@@ -675,7 +686,9 @@ function AcWorkspaceSession({
           index: headings.length,
         })
       }
-      if (!generatedDocument || generatedDocument.nonFunctional.length > 0) {
+      if (
+        generatedDocument ? generatedDocument.nonFunctional.length > 0 : legacyNonFunctionalText
+      ) {
         headings.push({
           sectionId: 'ac-nfr',
           level: 2,
@@ -683,7 +696,7 @@ function AcWorkspaceSession({
           index: headings.length,
         })
       }
-      if (!generatedDocument || generatedDocument.definitionOfDone.length > 0) {
+      if (generatedDocument && generatedDocument.definitionOfDone.length > 0) {
         headings.push({
           sectionId: 'ac-definition-of-done',
           level: 2,
@@ -693,7 +706,14 @@ function AcWorkspaceSession({
       }
     }
     return headings
-  }, [allGroups, historyVersionId, workspaceState.document, workspaceState.versions])
+  }, [
+    allGroups,
+    document,
+    historyVersionId,
+    requirementOptions,
+    workspaceState.document,
+    workspaceState.versions,
+  ])
 
   function selectDocumentSection(sectionId: string) {
     setActiveSectionId(sectionId)
@@ -1258,11 +1278,10 @@ function AcWorkspaceSession({
     ) ||
     project.description ||
     'This document projects requirements linked to confirmed product features.'
-  const legacyGlossaryText =
-    getPrdSectionText(
-      document,
-      requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
-    ) || 'No additional terms are defined in the confirmed PRD.'
+  const legacyGlossaryText = getPrdSectionText(
+    document,
+    requirementOptions.find((item) => /^glossary$/i.test(item.label))?.id,
+  )
   const nonFunctionalSectionId = requirementOptions.find((item) =>
     /non-functional requirements/i.test(item.label),
   )?.id
@@ -1560,12 +1579,12 @@ function AcWorkspaceSession({
                                 />
                               </section>
                             ) : null
-                          ) : (
+                          ) : legacyGlossaryText ? (
                             <section id="ac-glossary" className="scroll-mt-5">
                               <h2>Glossary</h2>
-                              <p>{legacyGlossaryText}</p>
+                              <p className="whitespace-pre-line">{legacyGlossaryText}</p>
                             </section>
-                          )}
+                          ) : null}
                         </>
                       ) : null}
                       {shownGroups.map((group, groupIndex) => {
@@ -1739,15 +1758,12 @@ function AcWorkspaceSession({
                                 />
                               </section>
                             ) : null
-                          ) : (
+                          ) : nonFunctionalText ? (
                             <section id="ac-nfr" className="scroll-mt-5">
                               <h2>Non-Functional Requirements</h2>
-                              <p className="whitespace-pre-line">
-                                {nonFunctionalText ||
-                                  'No non-functional requirements are specified in the confirmed PRD.'}
-                              </p>
+                              <p className="whitespace-pre-line">{nonFunctionalText}</p>
                             </section>
-                          )}
+                          ) : null}
                           {generatedDocument ? (
                             generatedDocument.definitionOfDone.length > 0 ? (
                               <section id="ac-definition-of-done" className="scroll-mt-5">
@@ -1758,25 +1774,7 @@ function AcWorkspaceSession({
                                 />
                               </section>
                             ) : null
-                          ) : (
-                            <section id="ac-definition-of-done" className="scroll-mt-5">
-                              <h2>Definition of Done</h2>
-                              <ul>
-                                <li>
-                                  Each in-scope criterion in this document passes its stated
-                                  verification.
-                                </li>
-                                <li>
-                                  Feature and source requirement links remain valid for the accepted
-                                  PRD revision.
-                                </li>
-                                <li>
-                                  Implementation work is reviewed against the applicable project
-                                  constraints.
-                                </li>
-                              </ul>
-                            </section>
-                          )}
+                          ) : null}
                         </>
                       ) : null}
                     </article>

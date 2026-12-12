@@ -24,6 +24,13 @@ export function AcDocumentBlocks({
   )
 }
 
+const NUMERIC_CELL_PATTERN =
+  /^-?[\d.,]+(?:\s*[-−/]\s*[\d.,]+)?\s*(%|x|days?|hours?|minutes?|seconds?)?$/i
+
+function cellClassName(value: string): string | undefined {
+  return NUMERIC_CELL_PATTERN.test(value.trim()) ? 'text-right' : undefined
+}
+
 function AcBlockView({ block }: { block: AcBlock }) {
   if (block.kind === 'paragraph') {
     return <p>{block.text}</p>
@@ -33,16 +40,17 @@ function AcBlockView({ block }: { block: AcBlock }) {
   }
   if (block.kind === 'table') {
     return (
-      <div className="pt-1">
-        {block.caption ? (
-          <p className="text-[14px] leading-[22px] text-foreground-secondary">{block.caption}</p>
-        ) : null}
+      <>
+        {block.caption ? <p>{block.caption}</p> : null}
         <div className="tableWrapper">
-          <table className="prd-table">
+          <table
+            className="prd-table"
+            style={block.headers.length > 3 ? { minWidth: 560 } : undefined}
+          >
             <thead>
               <tr>
-                {block.headers.map((header) => (
-                  <th key={header} scope="col">
+                {block.headers.map((header, index) => (
+                  <th key={index} className={cellClassName(header)}>
                     {header}
                   </th>
                 ))}
@@ -51,15 +59,17 @@ function AcBlockView({ block }: { block: AcBlock }) {
             <tbody>
               {block.rows.map((row, rowIndex) => (
                 <tr key={rowIndex}>
-                  {block.headers.map((_, cellIndex) => (
-                    <td key={cellIndex}>{row[cellIndex] ?? ''}</td>
+                  {row.map((cell, cellIndex) => (
+                    <td key={cellIndex} className={cellClassName(cell)}>
+                      {cell}
+                    </td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </>
     )
   }
   if (block.kind === 'code') {

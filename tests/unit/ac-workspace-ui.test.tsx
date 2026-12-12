@@ -255,6 +255,20 @@ describe('F15 AC workspace UI', () => {
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
       'max-w-[800px]',
     )
+    // Legacy artifact (no generated document): sections render only from real
+    // PRD text. The seeded PRD has a non-functional section with actual
+    // content but no glossary, so NFR renders that text while Glossary and
+    // Definition of Done (no legacy source) stay absent — in document and TOC.
+    expect(container.textContent).not.toContain(
+      'No non-functional requirements are specified in the confirmed PRD.',
+    )
+    expect(container.textContent).not.toContain('No additional terms are defined')
+    expect(container.querySelector('#ac-nfr')?.textContent).toContain('Responsive editing')
+    expect(container.querySelector('#ac-glossary')).toBeNull()
+    expect(container.querySelector('#ac-definition-of-done')).toBeNull()
+    const outline = container.querySelector('nav[aria-label="On this page"]')
+    expect(outline?.textContent).toContain('Non-Functional Requirements')
+    expect(outline?.textContent).not.toContain('Definition of Done')
   })
 
   it('reuses the shared document banner, typography frame and scroll-owned outline', async () => {

@@ -51,6 +51,14 @@ function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+/**
+ * Meta-statements about missing confirmed detail (from the PRD generator's
+ * pending/proposed fallbacks). These describe the generator's limitations, not
+ * product behaviour, so they must never become acceptance criteria.
+ */
+const GENERATOR_COMMENTARY_PATTERN =
+  /not confirmed yet|details require confirmation|no feature behavior|not described in the confirmed feature canvas|are not itemised|not itemised in the confirmed feature canvas|does not describe its behaviour yet|no confirmed .* decision describes/i
+
 function filterFeatureStatements(statements: readonly string[]): string[] {
   const result: string[] = []
   let skipping = false
@@ -67,7 +75,7 @@ function filterFeatureStatements(statements: readonly string[]): string[] {
     if (/^(priority|group)\b/.test(label) || label.endsWith(':')) {
       continue
     }
-    if (skipping) continue
+    if (skipping || GENERATOR_COMMENTARY_PATTERN.test(statement)) continue
     result.push(statement)
   }
   return result
@@ -163,9 +171,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
             (statement) =>
               !/^\d+(?:\.\d+)*\s/.test(statement) &&
               !/^supported actions:?$/i.test(statement) &&
-              !/not confirmed yet|details require confirmation|no feature behavior/i.test(
-                statement,
-              ),
+              !GENERATOR_COMMENTARY_PATTERN.test(statement),
           ),
         )
         for (const featureId of mapping.sourceFeatureIds) {
