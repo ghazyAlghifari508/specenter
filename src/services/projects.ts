@@ -141,6 +141,19 @@ export interface SaveDesignGenerationResultRequest {
   result: ProjectDesignArtifact
   delayMs?: number
 }
+export interface UpdateDesignLayoutRequest {
+  ownerId: string
+  projectId: string
+  /** Per-screen layout patches: position and/or device. Identity and HTML stay untouched. */
+  screens?: readonly {
+    id: string
+    position?: { x: number; y: number }
+    device?: 'desktop' | 'tablet' | 'mobile'
+  }[]
+  /** Layout-only canvas viewport/selection state (never a content revision). */
+  canvasState?: ProjectDesignArtifact['canvasState']
+  delayMs?: number
+}
 export interface SaveTaskWorkspaceRequest {
   ownerId: string
   projectId: string
@@ -173,6 +186,7 @@ export interface ProjectService {
   saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>
+  updateDesignLayout: (request: UpdateDesignLayoutRequest) => Promise<ProjectRecord>
   saveTaskWorkspace: (request: SaveTaskWorkspaceRequest) => Promise<ProjectRecord>
   saveProjectAssistantState: (request: SaveProjectAssistantStateRequest) => Promise<ProjectRecord>
 }

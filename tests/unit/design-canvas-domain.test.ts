@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest'
+import {
+  clampZoom,
+  computeFitView,
+  computeFocusView,
+  computeInitialPositions,
+  deviceForViewport,
+  DESIGN_CANVAS_PADDING_PX,
+  DESIGN_DEVICE_VIEWPORTS,
+  DESIGN_FRAME_HEADER_PX,
+  resolveFrameBounds,
+  resolveScreenViewport,
+  screenDeltaToCanvas,
+  zoomAtPoint,
+  type FrameBounds,
+} from '@/features/design/domain/canvas-layout'
+import { classifyWheelGesture, normalizeWheelDelta } from '@/features/design/domain/canvas-gesture'
+import type { DesignScreen } from '@/schemas/design'
+
+const NOW = '2026-12-12T10:00:00.000Z'
+
+function screen(overrides: Partial<DesignScreen> = {}): DesignScreen {
+  return {
+    id: 'screen_1',
+    name: 'Screen',
+    featureIds: [],
+    acceptanceCriterionIds: [],
+    screenType: 'application',
+    viewport: { width: 1440, height: 900 },
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  }
+}
+
+function overlaps(a: FrameBounds, b: FrameBounds): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+describe('initial placement and frame bounds', () => {
+  it('places mixed-size frames without overlap, header included', () => {
+    const positions = computeInitialPositions([
+      { id: 'desktop', width: 1440, height: 900 },
+      { id: 'mobile', width: 390, height: 844 },
+      { id: 'tablet', width: 768, height: 1024 },
+      { id: 'desktop-2', width: 1440, height: 900 },
+    ])
+
+    expect(positions.get('desktop')).toEqual({
+      x: DESIGN_CANVAS_PADDING_PX,
+      y: DESIGN_CANVAS_PADDING_PX,
+    })
+
+    const bounds: FrameBounds[] = [
+      {
+        screenId: 'desktop',
+        x: positions.get('desktop')!.x,
+        y: positions.get('desktop')!.y,
+        width: 1440,
+        height: DESIGN_FRAME_HEADER_PX + 900,
+      },
+      {
+        screenId: 'mobile',
+        x: positions.get('mobile')!.x,
+        y: positions.get('mobile')!.y,
+        width: 390,
+        height: DESIGN_FRAME_HEADER_PX + 844,
+      },
+      {
+        screenId: 'tablet',
+        x: positions.get('tablet')!.x,
+        y: positions.get('tablet')!.y,
+        width: 768,
+        height: DESIGN_FRAME_HEADER_PX + 1024,
+      },
+      {
+        screenId: 'desktop-2',
+        x: positions.get('desktop-2')!.x,
+        y: positions.get('desktop-2')!.y,
+        width: 1440,
+        height: DESIGN_FRAME_HEADER_PX + 900,
+      },
+    ]
+    for (let i = 0; i < bounds.length; i += 1) {
+      for (let j = i + 1; j < bounds.length; j += 1) {
+        expect(overlaps(bounds[i]!, bounds[j]!)).toBe(false)
+      }
+    }
+  })
+
+  it('keeps stored positions and lets the device preference resize the frame', () => {
+    const bounds = resolveFrameBounds([
+      screen({ id: 'stored', position: { x: 500, y: 700 }, device: 'mobile' }),
+      screen({ id: 'fresh' }),
+    ])
+
+    const stored = bounds.find((b) => b.screenId === 'stored')!
+    expect(stored.x).toBe(500)
+    expect(stored.y).toBe(700)
+    expect(stored.width).toBe(DESIGN_DEVICE_VIEWPORTS.mobile.width)
+    expect(stored.height).toBe(DESIGN_FRAME_HEADER_PX + DESIGN_DEVICE_VIEWPORTS.mobile.height)
+
+    const fresh = bounds.find((b) => b.screenId === 'fresh')!
+    expect(fresh.width).toBe(1440)
+    expect(fresh.height).toBe(DESIGN_FRAME_HEADER_PX + 900)
+  })
+
+  it('resolves the viewport device-first and classifies stored viewports', () => {
+    expect(
+      resolveScreenViewport(screen({ device: 'tablet', viewport: { width: 390, height: 844 } })),
+    ).toEqual(DESIGN_DEVICE_VIEWPORTS.tablet)
+    expect(resolveScreenViewport(screen({ viewport: { width: 390, height: 844 } }))).toEqual({
+      width: 390,
+      height: 844,
+    })
+    expect(deviceForViewport({ width: 390, height: 844 })).toBe('mobile')
+    expect(deviceForViewport({ width: 768, height: 1024 })).toBe('tablet')
+    expect(deviceForViewport({ width: 1440, height: 900 })).toBe('desktop')
+  })
+})
+
+describe('fit, focus, and zoom math', () => {
+  const bounds: FrameBounds[] = [
+    { screenId: 'a', x: 96, y: 96, width: 1440, height: 928 },
+    { screenId: 'b', x: 1592, y: 96, width: 390, height: 872 },
+  ]
+  const available = { width: 1600, height: 1000 }
+
+  it('fits every frame inside the visible canvas', () => {
+    const view = computeFitView(bounds, available)
+    for (const bound of bounds) {
+      const left = bound.x * view.zoom + view.pan.x
+      const top = bound.y * view.zoom + view.pan.y
+      const right = left + bound.width * view.zoom
+      const bottom = top + bound.height * view.zoom
+      expect(left).toBeGreaterThanOrEqual(0)
+      expect(top).toBeGreaterThanOrEqual(0)
+      expect(right).toBeLessThanOrEqual(available.width)
+      expect(bottom).toBeLessThanOrEqual(available.height)
+    }
+  })
+
+  it('fits an empty canvas at identity view', () => {
+    expect(computeFitView([], available)).toEqual({ zoom: 1, pan: { x: 0, y: 0 } })
+  })
+
+  it('focuses a frame centred without moving it and caps zoom-in', () => {
+    const target = bounds[1]!
+    const view = computeFocusView(target, available)
+    const centreX = (target.x + target.width / 2) * view.zoom + view.pan.x
+    const centreY = (target.y + target.height / 2) * view.zoom + view.pan.y
+    expect(centreX).toBeCloseTo(available.width / 2)
+    expect(centreY).toBeCloseTo(available.height / 2)
+    expect(view.zoom).toBeLessThanOrEqual(1.25)
+  })
+
+  it('keeps the content point under the pointer fixed while zooming', () => {
+    const view = { zoom: 0.5, pan: { x: 120, y: -40 } }
+    const point = { x: 640, y: 380 }
+    const contentX = (point.x - view.pan.x) / view.zoom
+    const contentY = (point.y - view.pan.y) / view.zoom
+
+    const zoomed = zoomAtPoint(view, point, 1.25)
+    expect(contentX * zoomed.zoom + zoomed.pan.x).toBeCloseTo(point.x)
+    expect(contentY * zoomed.zoom + zoomed.pan.y).toBeCloseTo(point.y)
+    expect(zoomed.zoom).toBe(1.25)
+
+    // Zoom requests are clamped to the canonical limits.
+    expect(zoomAtPoint(view, point, 99).zoom).toBe(2)
+    expect(zoomAtPoint(view, point, 0.01).zoom).toBe(0.25)
+  })
+
+  it('converts screen drag deltas at any zoom level', () => {
+    expect(screenDeltaToCanvas({ x: 100, y: -50 }, 0.5)).toEqual({ x: 200, y: -100 })
+    expect(screenDeltaToCanvas({ x: 100, y: -50 }, 2)).toEqual({ x: 50, y: -25 })
+    expect(screenDeltaToCanvas({ x: 10, y: 10 }, 0)).toEqual({ x: 10, y: 10 })
+    expect(clampZoom(0)).toBe(0.25)
+    expect(clampZoom(3)).toBe(2)
+  })
+})
+
+describe('wheel gesture classification (pan xor zoom)', () => {
+  const cases: Array<{
+    event: Parameters<typeof classifyWheelGesture>[0]
+    expected: 'pan' | 'zoom'
+    label: string
+  }> = [
+    {
+      label: 'pinch / ctrl+wheel zooms',
+      event: { deltaX: 0, deltaY: -12, deltaMode: 0, ctrlKey: true },
+      expected: 'zoom',
+    },
+    {
+      label: 'cmd+wheel zooms',
+      event: { deltaX: 0, deltaY: -12, deltaMode: 0, metaKey: true },
+      expected: 'zoom',
+    },
+    {
+      label: 'fractional trackpad scroll pans',
+      event: { deltaX: 0, deltaY: 12.5, deltaMode: 0 },
+      expected: 'pan',
+    },
+    {
+      label: 'discrete mouse notch zooms',
+      event: { deltaX: 0, deltaY: 120, deltaMode: 0 },
+      expected: 'zoom',
+    },
+    {
+      label: 'negative notch zooms',
+      event: { deltaX: 0, deltaY: -120, deltaMode: 0 },
+      expected: 'zoom',
+    },
+    {
+      label: 'small integer micro-step pans',
+      event: { deltaX: 0, deltaY: 10, deltaMode: 0 },
+      expected: 'pan',
+    },
+    {
+      label: 'horizontal scroll pans',
+      event: { deltaX: 40, deltaY: 4, deltaMode: 0 },
+      expected: 'pan',
+    },
+    {
+      label: 'pure horizontal pans',
+      event: { deltaX: -30, deltaY: 0, deltaMode: 0 },
+      expected: 'pan',
+    },
+    {
+      label: 'line-mode vertical zooms',
+      event: { deltaX: 0, deltaY: 3, deltaMode: 1 },
+      expected: 'zoom',
+    },
+    {
+      label: 'line-mode horizontal pans',
+      event: { deltaX: 3, deltaY: 0, deltaMode: 1 },
+      expected: 'pan',
+    },
+    {
+      label: 'page-mode vertical zooms',
+      event: { deltaX: 0, deltaY: 1, deltaMode: 2 },
+      expected: 'zoom',
+    },
+  ]
+
+  for (const { label, event, expected } of cases) {
+    it(label, () => {
+      expect(classifyWheelGesture(event)).toBe(expected)
+    })
+  }
+
+  it('normalises line/page deltas to pixels', () => {
+    expect(normalizeWheelDelta(3, 1, 800)).toBe(48)
+    expect(normalizeWheelDelta(1, 2, 800)).toBe(800)
+    expect(normalizeWheelDelta(12.5, 0, 800)).toBe(12.5)
+  })
+})

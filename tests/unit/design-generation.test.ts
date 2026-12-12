@@ -257,9 +257,33 @@ describe('mock design generation', () => {
     expect(addTransaction.acceptanceCriterionIds).toEqual(expect.arrayContaining(expectedForAdd))
     expect(addTransaction.acceptanceCriterionIds).toHaveLength(expectedForAdd.length)
 
-    // R38.33 foundation: no generated HTML yet (R38.34 isolated frames).
+    // R38.34: every screen carries its canonical HTML document, built from
+    // the resolved Design Direction, with non-overlapping initial bounds.
     for (const screen of result.screens) {
-      expect(screen.html).toBeUndefined()
+      expect(screen.html).toContain('<!DOCTYPE html>')
+      expect(screen.html).toContain(screen.name)
+      expect(screen.html).toContain(result.designDirection.colorPalette.primary)
+      expect(screen.html).not.toContain('<script')
+      expect(screen.position).toBeDefined()
+    }
+    const boxes = result.screens.map((screen) => {
+      const x = screen.position!.x
+      const y = screen.position!.y
+      return {
+        left: x,
+        top: y,
+        right: x + screen.viewport.width,
+        bottom: y + 28 + screen.viewport.height,
+      }
+    })
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i]!
+        const b = boxes[j]!
+        expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(
+          false,
+        )
+      }
     }
   })
 
@@ -382,5 +406,55 @@ describe('mock design generation', () => {
         delayMs: 0,
       }),
     ).rejects.toThrow('A design artifact already exists for this project.')
+  })
+
+  it('persists frame position, device, and canvas viewport without touching content', async () => {
+    const currentProject = project()
+    seedMockProjectLibrary({ ownerId: OWNER, projects: [currentProject] })
+    const projectService = createMockProjectService()
+
+    const result = await service.generateDesign({
+      operationId: 'designgen_test_8',
+      project: currentProject,
+      document: document(),
+      acWorkspace: workspace(),
+      delayMs: 0,
+    })
+    await projectService.saveDesignGenerationResult({
+      ownerId: OWNER,
+      projectId: currentProject.id,
+      result,
+      delayMs: 0,
+    })
+
+    const first = result.screens[0]!
+    const second = result.screens[1]!
+    const updated = await projectService.updateDesignLayout({
+      ownerId: OWNER,
+      projectId: currentProject.id,
+      screens: [{ id: first.id, position: { x: 321, y: 654 }, device: 'mobile' }],
+      canvasState: {
+        viewport: { zoom: 0.5, pan: { x: 12, y: -34 } },
+        selectedScreenId: first.id,
+      },
+      delayMs: 0,
+    })
+
+    const artifact = updated.designGenerationResult!
+    const patched = artifact.screens.find((screen) => screen.id === first.id)!
+    expect(patched.position).toEqual({ x: 321, y: 654 })
+    expect(patched.device).toBe('mobile')
+    // Content identity is preserved: html, criteria links, updatedAt.
+    expect(patched.html).toBe(first.html)
+    expect(patched.acceptanceCriterionIds).toEqual(first.acceptanceCriterionIds)
+    expect(patched.updatedAt).toBe(first.updatedAt)
+    // Untouched screens keep their generated layout.
+    const untouched = artifact.screens.find((screen) => screen.id === second.id)!
+    expect(untouched.position).toEqual(second.position)
+    expect(untouched.device).toBeUndefined()
+    expect(artifact.canvasState).toEqual({
+      viewport: { zoom: 0.5, pan: { x: 12, y: -34 } },
+      selectedScreenId: first.id,
+    })
   })
 })

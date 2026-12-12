@@ -102,6 +102,7 @@ export function createMockDesignGenerationService(): DesignGenerationService {
         featureCanvasState: project.featureCanvasState,
         criteria: acWorkspace.criteria,
         platform,
+        direction: designDirection,
         nowIso,
       })
       if (screens.length === 0) {

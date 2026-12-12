@@ -37,6 +37,19 @@ export const DesignViewportSchema = z.object({
   height: z.number().int().positive(),
 })
 export type DesignViewport = z.infer<typeof DesignViewportSchema>
+export const DesignDeviceSchema = z.enum(['desktop', 'tablet', 'mobile'])
+export type DesignDevice = z.infer<typeof DesignDeviceSchema>
+
+export const DesignCanvasStateSchema = z.object({
+  viewport: z
+    .object({
+      zoom: z.number().positive(),
+      pan: z.object({ x: z.number(), y: z.number() }),
+    })
+    .optional(),
+  selectedScreenId: z.string().nullable().optional(),
+})
+export type DesignCanvasState = z.infer<typeof DesignCanvasStateSchema>
 
 export const DesignScreenSchema = z.object({
   id: z.string().min(1),
@@ -46,9 +59,13 @@ export const DesignScreenSchema = z.object({
   acceptanceCriterionIds: z.array(z.string()),
   screenType: z.string().min(1),
   viewport: DesignViewportSchema,
-  // Reserved for the future isolated-frame renderer (R38.34). The mock
-  // generator omits this; it must never be injected into the app DOM.
+  // Canonical document rendered inside the isolated frame (R38.34). When
+  // absent, the workspace builds an equivalent local document from the
+  // Design Direction at render time; it is never injected into the app DOM.
   html: z.string().optional(),
+  // Preferred preview device for this frame (R38.34). Switching devices
+  // resizes the live frame viewport; identity and HTML are unchanged.
+  device: DesignDeviceSchema.optional(),
   position: z
     .object({
       x: z.number(),
@@ -74,6 +91,9 @@ export const ProjectDesignArtifactSchema = z.object({
   sourceReferences: ProjectDesignSourceReferencesSchema,
   designDirection: ProjectDesignDirectionSchema,
   screens: z.array(DesignScreenSchema),
+  // Layout-only canvas state (R38.34): viewport and last selection. This is
+  // presentation state, never a content revision of the screens.
+  canvasState: DesignCanvasStateSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

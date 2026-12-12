@@ -25,6 +25,7 @@ import type {
   CompletePrdAndGenerateAcRequest,
   CompleteTechStackRequest,
   SaveDesignGenerationResultRequest,
+  UpdateDesignLayoutRequest,
   CreateDraftProjectRequest,
   GetProjectRequest,
   ListProjectsRequest,
@@ -1192,6 +1193,52 @@ export function createMockProjectService(): ProjectService {
         ...existing,
         updatedAt: nowIso,
         designGenerationResult: request.result,
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
+      return { ...updated }
+    },
+
+    async updateDesignLayout(request: UpdateDesignLayoutRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      const artifact = existing.designGenerationResult
+      if (!artifact) {
+        throw new Error('No design artifact exists for this project.')
+      }
+
+      // Layout patches only (§25): positions, device preferences, and the
+      // canvas viewport/selection. Screen identity, HTML, criteria links,
+      // and content timestamps are never rewritten by layout changes.
+      const patches = new Map((request.screens ?? []).map((patch) => [patch.id, patch]))
+      const screens = artifact.screens.map((screen) => {
+        const patch = patches.get(screen.id)
+        if (!patch) return screen
+        return {
+          ...screen,
+          ...(patch.position ? { position: patch.position } : {}),
+          ...(patch.device ? { device: patch.device } : {}),
+        }
+      })
+      const nowIso = new Date().toISOString()
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        designGenerationResult: {
+          ...artifact,
+          screens,
+          ...(request.canvasState !== undefined ? { canvasState: request.canvasState } : {}),
+          updatedAt: nowIso,
+        },
       }
       const nextProjects = [...library.projects]
       nextProjects[targetIndex] = updated
