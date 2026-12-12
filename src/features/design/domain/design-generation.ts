@@ -10,7 +10,7 @@ import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
 import { computeInitialPositions } from './canvas-layout'
-import { buildScreenHtml } from './frame-document'
+import { buildScreenHtml, resolveFrameDisplaySize } from './frame-document'
 
 type DesignDirectionSource = Pick<
   ProjectRecord,
@@ -155,11 +155,10 @@ export function buildDesignScreens({
     })
 
   const positions = computeInitialPositions(
-    screens.map((screen) => ({
-      id: screen.id,
-      width: screen.viewport.width,
-      height: screen.viewport.height,
-    })),
+    screens.map((screen) => {
+      const displaySize = resolveFrameDisplaySize(screen, screen.html ?? '')
+      return { id: screen.id, width: displaySize.width, height: displaySize.height }
+    }),
   )
   return screens.map((screen) => ({
     ...screen,

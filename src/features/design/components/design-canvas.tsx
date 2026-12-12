@@ -7,8 +7,9 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Hand, MousePointer2, Palette } from 'lucide-react'
+import { Palette } from 'lucide-react'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
+import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
 import type {
   DesignCanvasState,
   DesignDevice,
@@ -21,6 +22,10 @@ import {
   computeFitView,
   computeFocusView,
   deviceForViewport,
+  computeInitialPositions,
+  hasOverlappingFrames,
+  isLegacySeedLayout,
+  labelScaleForZoom,
   resolveFrameBounds,
   resolveScreenViewport,
   screenDeltaToCanvas,
@@ -35,7 +40,7 @@ import {
   isEditableTarget,
   normalizeWheelDelta,
 } from '../domain/canvas-gesture'
-import { resolveScreenHtml } from '../domain/frame-document'
+import { resolveFrameDisplaySize, resolveScreenHtml } from '../domain/frame-document'
 import { DesignFrame } from './design-frame'
 import { FrameToolbar } from './frame-toolbar'
 import { DesignFrameCodeDialog, DesignFramePreviewDialog } from './frame-dialogs'
@@ -126,10 +131,6 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
     [artifact.screens, positionOverrides, deviceOverrides],
   )
 
-  const bounds = useMemo(() => resolveFrameBounds(effectiveScreens), [effectiveScreens])
-  const boundsRef = useRef(bounds)
-  boundsRef.current = bounds
-
   const htmlByScreenId = useMemo(() => {
     const map = new Map<string, string>()
     for (const screen of effectiveScreens) {
@@ -145,6 +146,24 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
     }
     return map
   }, [effectiveScreens, artifact.designDirection])
+
+  // Actual rendered size per frame (R38.35.1 Part B): responsive width ×
+  // trusted full-page height (document screens) or device viewport height
+  // (app-shell screens) — derived from the same canonical document.
+  const displaySizes = useMemo(() => {
+    const map = new Map<string, { width: number; height: number }>()
+    for (const screen of effectiveScreens) {
+      map.set(screen.id, resolveFrameDisplaySize(screen, htmlByScreenId.get(screen.id) ?? ''))
+    }
+    return map
+  }, [effectiveScreens, htmlByScreenId])
+
+  const bounds = useMemo(
+    () => resolveFrameBounds(effectiveScreens, displaySizes),
+    [effectiveScreens, displaySizes],
+  )
+  const boundsRef = useRef(bounds)
+  boundsRef.current = bounds
 
   const [dragPositions, setDragPositions] = useState<Record<string, CanvasPoint>>({})
   const [draggingId, setDraggingId] = useState<string | null>(null)
@@ -445,6 +464,45 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
     onPersistLayout({ screens: [{ id: screenId, device }] })
   }
 
+  /**
+   * Explicit Arrange frames (R38.35.1 §7/§11): deterministic
+   * non-overlapping arrangement from actual display sizes, persisted
+   * layout-only (positions only — no content/version change). Manual
+   * drag stays free at all times; this is the recovery path when a
+   * resize or older layout leaves frames intersecting.
+   */
+  const arrangeAllFrames = useCallback(() => {
+    const positions = computeInitialPositions(
+      effectiveScreens.map((screen) => {
+        const size = displaySizes.get(screen.id) ?? resolveScreenViewport(screen)
+        return { id: screen.id, width: size.width, height: size.height }
+      }),
+    )
+    const overrides: Record<string, CanvasPoint> = {}
+    const patch: { id: string; position: CanvasPoint }[] = []
+    for (const screen of effectiveScreens) {
+      const position = positions.get(screen.id)
+      if (!position) continue
+      overrides[screen.id] = position
+      patch.push({ id: screen.id, position })
+    }
+    setPositionOverrides(overrides)
+    onPersistLayout({ screens: patch })
+  }, [displaySizes, effectiveScreens, onPersistLayout])
+
+  // One-time legacy-layout correction (R38.35.1 §7): projects whose
+  // frames still sit on the pre-R38.34 automatic seed grid and overlap
+  // are arranged once, layout-only. Anything else is treated as
+  // intentional manual placement and never rewritten automatically.
+  const legacyCorrectedRef = useRef(false)
+  useEffect(() => {
+    if (legacyCorrectedRef.current) return
+    legacyCorrectedRef.current = true
+    if (!isLegacySeedLayout(artifact.screens)) return
+    if (!hasOverlappingFrames(resolveFrameBounds(artifact.screens, displaySizes))) return
+    arrangeAllFrames()
+  }, [artifact.screens, arrangeAllFrames, displaySizes])
+
   const screenById = useMemo(
     () => new Map(effectiveScreens.map((screen) => [screen.id, screen])),
     [effectiveScreens],
@@ -495,10 +553,12 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
               selected={selected}
               dragging={draggingId === bound.screenId}
               panMode={panMode}
+              labelScale={labelScaleForZoom(currentZoom)}
               onSelectRequest={() => setSelectedId(bound.screenId)}
               toolbar={
                 <FrameToolbar
                   screenName={screen.name}
+                  zoom={currentZoom}
                   device={screen.device ?? deviceForViewport(resolveScreenViewport(screen))}
                   onPreview={() => setPreviewId(bound.screenId)}
                   onDeviceChange={(device) => handleDeviceChange(bound.screenId, device)}
@@ -511,54 +571,38 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
         })}
       </div>
 
-      {/* Tool palette (§15): Select (V) / Hand (H), right-centre. */}
-      <div
-        className="absolute top-1/2 right-3 z-30 flex -translate-y-1/2 flex-col gap-1 rounded-[10px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
-        onPointerDown={(event) => event.stopPropagation()}
-        role="group"
-        aria-label="Canvas tools"
-      >
-        <button
-          type="button"
-          title="Select tool (V)"
-          aria-label="Select tool (V)"
-          aria-pressed={tool === 'select' && !spacePan}
-          onClick={() => setTool('select')}
-          className={`inline-flex size-9 items-center justify-center rounded-[8px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent ${tool === 'select' && !spacePan ? 'bg-surface-hover' : ''}`}
-        >
-          <MousePointer2 className="size-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          title="Hand tool (H)"
-          aria-label="Hand tool (H)"
-          aria-pressed={tool === 'hand' || spacePan}
-          onClick={() => setTool('hand')}
-          className={`inline-flex size-9 items-center justify-center rounded-[8px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent ${tool === 'hand' || spacePan ? 'bg-surface-hover' : ''}`}
-        >
-          <Hand className="size-4" aria-hidden="true" />
-        </button>
+      {/* Canvas tools (R38.35.1 §12–§14): the shared Feature/Task Canvas
+          FloatingTools component itself, at the same top-left position —
+          plus the Design-only Arrange frames recovery action. */}
+      <div className="pointer-events-none absolute top-4 left-4 z-20">
+        <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
+          <FloatingTools
+            toolMode={panMode ? 'pan' : 'select'}
+            onChangeToolMode={(mode) => setTool(mode === 'pan' ? 'hand' : 'select')}
+            onArrangeFrames={arrangeAllFrames}
+          />
+        </div>
       </div>
 
-      {/* Zoom controls (§17): −, percentage presets, +, Fit (@Focus). */}
-      <div
-        className="absolute right-3 bottom-3 z-30"
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <CanvasZoomControls
-          zoom={currentZoom}
-          hasSelection={selectedId !== null}
-          onZoomIn={() => zoomAtCenter(currentZoom + 0.15)}
-          onZoomOut={() => zoomAtCenter(currentZoom - 0.15)}
-          onSelectZoomPreset={(preset) => zoomAtCenter(preset)}
-          onFitToView={applyFit}
-          onZoomToSelection={applyFocusToSelected}
-        />
+      {/* Zoom controls (§17, R38.35.1 §12–§14): the shared Feature/Task
+          Canvas controls at the same bottom-centre position. */}
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
+          <CanvasZoomControls
+            zoom={currentZoom}
+            hasSelection={selectedId !== null}
+            onZoomIn={() => zoomAtCenter(currentZoom + 0.15)}
+            onZoomOut={() => zoomAtCenter(currentZoom - 0.15)}
+            onSelectZoomPreset={(preset) => zoomAtCenter(preset)}
+            onFitToView={applyFit}
+            onZoomToSelection={applyFocusToSelected}
+          />
+        </div>
       </div>
 
       {/* Design Direction reference (§26): read-only, inspectable. */}
       <div
-        className="absolute bottom-3 left-3 z-30"
+        className="absolute bottom-4 left-4 z-30"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <button
@@ -600,7 +644,7 @@ function DesignDirectionPanel({ direction }: { direction: ProjectDesignDirection
   return (
     <section
       aria-label="Design direction"
-      className="absolute bottom-12 left-0 w-[320px] max-w-[calc(100vw-2rem)] rounded-[10px] border border-border bg-surface-elevated p-4 shadow-[var(--shadow-composer)]"
+      className="absolute bottom-14 left-0 w-[320px] max-w-[calc(100vw-2rem)] rounded-[10px] border border-border bg-surface-elevated p-4 shadow-[var(--shadow-composer)]"
     >
       <h2 className="text-[14px] font-semibold text-foreground">Design direction</h2>
       <dl className="mt-3 space-y-2 text-[13px]">

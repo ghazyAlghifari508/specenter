@@ -3,6 +3,7 @@ import { AlertTriangle, Monitor, Smartphone, Tablet } from 'lucide-react'
 import type { DesignScreen } from '@/schemas/design'
 import {
   DESIGN_DEVICE_LABELS,
+  DESIGN_FRAME_HEADER_PX,
   deviceForViewport,
   resolveScreenViewport,
   type FrameBounds,
@@ -22,6 +23,8 @@ export interface DesignFrameProps {
   selected: boolean
   dragging: boolean
   panMode: boolean
+  /** Label counter-scale for current zoom (R38.35.1 §1): ≥1, capped. */
+  labelScale: number
   onSelectRequest: () => void
   toolbar?: ReactNode
 }
@@ -44,6 +47,7 @@ export const DesignFrame = memo(function DesignFrame({
   selected,
   dragging,
   panMode,
+  labelScale,
   onSelectRequest,
   toolbar,
 }: DesignFrameProps) {
@@ -51,6 +55,9 @@ export const DesignFrame = memo(function DesignFrame({
   const device = screen.device ?? deviceForViewport(viewport)
   const DeviceIcon = DEVICE_ICONS[device]
   const hasDocument = html.trim().length > 0
+  // Actual rendered content size (R38.35.1 Part B): bounds height includes
+  // the label header; the rest is the frame surface (full-page or viewport).
+  const contentHeight = bounds.height - DESIGN_FRAME_HEADER_PX
 
   return (
     <article
@@ -68,7 +75,10 @@ export const DesignFrame = memo(function DesignFrame({
     >
       {selected ? toolbar : null}
 
-      <div className="flex h-7 items-center justify-between gap-2 px-0.5">
+      <div
+        className="flex h-7 items-center justify-between gap-2 px-0.5"
+        style={{ transform: `scale(${labelScale})`, transformOrigin: '0 100%' }}
+      >
         <button
           type="button"
           data-canvas-gesture-surface=""
@@ -84,7 +94,7 @@ export const DesignFrame = memo(function DesignFrame({
           <span className="truncate">{screen.name}</span>
         </button>
         <span className="shrink-0 text-[11px] text-foreground-secondary">
-          {DESIGN_DEVICE_LABELS[device]} · {viewport.width}×{viewport.height}
+          {DESIGN_DEVICE_LABELS[device]} · {bounds.width}×{contentHeight}
         </span>
       </div>
 
@@ -92,7 +102,7 @@ export const DesignFrame = memo(function DesignFrame({
         className={`relative overflow-hidden rounded-[10px] border bg-white ${
           selected ? 'border-accent outline-2 outline-offset-2 outline-accent' : 'border-border'
         }`}
-        style={{ width: viewport.width, height: viewport.height }}
+        style={{ width: bounds.width, height: contentHeight }}
       >
         {hasDocument ? (
           <iframe
@@ -101,7 +111,7 @@ export const DesignFrame = memo(function DesignFrame({
             srcDoc={html}
             data-testid="design-frame-iframe"
             className="pointer-events-none absolute inset-0 block border-0 bg-white"
-            style={{ width: viewport.width, height: viewport.height }}
+            style={{ width: bounds.width, height: contentHeight }}
           />
         ) : (
           // One failed frame never takes the canvas down (§28): concise,

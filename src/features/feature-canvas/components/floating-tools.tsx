@@ -1,13 +1,19 @@
-import { Hand, MousePointer2 } from 'lucide-react'
+import { Hand, LayoutGrid, MousePointer2 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { CanvasToolMode } from '../store/feature-canvas-store'
 
 export interface FloatingToolsProps {
   toolMode: CanvasToolMode
   onChangeToolMode: (mode: CanvasToolMode) => void
+  /**
+   * Optional canvas-specific recovery action rendered below a divider
+   * (Design Canvas "Arrange frames", R38.35.1 §7). Canvases that omit it
+   * render exactly the Select/Pan tools.
+   */
+  onArrangeFrames?: () => void
 }
 
-export function FloatingTools({ toolMode, onChangeToolMode }: FloatingToolsProps) {
+export function FloatingTools({ toolMode, onChangeToolMode, onArrangeFrames }: FloatingToolsProps) {
   return (
     <div
       role="toolbar"
@@ -45,6 +51,20 @@ export function FloatingTools({ toolMode, onChangeToolMode }: FloatingToolsProps
       >
         <Hand className="size-4" aria-hidden="true" />
       </button>
+      {onArrangeFrames ? (
+        <>
+          <div className="mx-auto h-px w-6 bg-border" aria-hidden="true" />
+          <button
+            type="button"
+            aria-label="Arrange frames"
+            title="Arrange frames"
+            onClick={onArrangeFrames}
+            className="inline-flex size-8 items-center justify-center rounded-[7px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <LayoutGrid className="size-4" aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
     </div>
   )
 }

@@ -16,6 +16,7 @@ import { createMockDesignGenerationService } from '@/services/mock/design-genera
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { createMockProjectService, seedMockProjectLibrary } from '@/services/mock/projects'
 import { buildStackDraft } from './prd-generation.fixtures'
+import { resolveFrameDisplaySize } from '@/features/design/domain/frame-document'
 
 const NOW = '2026-12-12T10:00:00.000Z'
 const OWNER = 'owner_design_gen'
@@ -269,11 +270,14 @@ describe('mock design generation', () => {
     const boxes = result.screens.map((screen) => {
       const x = screen.position!.x
       const y = screen.position!.y
+      // R38.35.1: generated positions come from ACTUAL display sizes
+      // (trusted full-page heights), so non-overlap is checked truthfully.
+      const displaySize = resolveFrameDisplaySize(screen, screen.html ?? '')
       return {
         left: x,
         top: y,
-        right: x + screen.viewport.width,
-        bottom: y + 28 + screen.viewport.height,
+        right: x + displaySize.width,
+        bottom: y + 28 + displaySize.height,
       }
     })
     for (let i = 0; i < boxes.length; i += 1) {

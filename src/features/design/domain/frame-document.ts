@@ -1,4 +1,5 @@
-import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
+import type { DesignDevice, DesignScreen, ProjectDesignDirection } from '@/schemas/design'
+import { DESIGN_DEVICE_VIEWPORTS, deviceForViewport, resolveScreenViewport } from './canvas-layout'
 
 /**
  * Deterministic local HTML-document builder for Design frames (R38.34,
@@ -122,12 +123,17 @@ function pageShell(
   direction: ProjectDesignDirection,
   archetype: ScreenArchetype,
   bodyHtml: string,
+  documentHeights: Record<DesignDevice, number>,
 ): string {
+  const heightMetas = (Object.entries(documentHeights) as [DesignDevice, number][])
+    .map(([device, height]) => `<meta name="specenter-height-${device}" content="${height}">`)
+    .join('\n')
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${heightMetas}
 <title>${escapeHtml(screen.name)}</title>
 <style>${directionCss(direction)}</style>
 </head>
@@ -337,6 +343,271 @@ ${featureTitles.length > 1 ? `<div style="display:flex;gap:8px;flex-wrap:wrap;ma
 </main>`
 }
 
+/**
+ * Archetypes whose canvas frame shows the full document height instead
+ * of the device viewport height (R38.35.1 §9). Dashboard and auth are
+ * intentionally viewport-constrained app-shell screens and keep the
+ * device viewport height.
+ */
+export const FULL_PAGE_ARCHETYPES: Record<ScreenArchetype, boolean> = {
+  landing: true,
+  list: true,
+  detail: true,
+  form: true,
+  settings: true,
+  custom: true,
+  dashboard: false,
+  auth: false,
+}
+
+function documentFontPx(input: ScreenDocumentInput): number {
+  const token = input.direction.tokens['font-size-base']
+  const parsed = token ? Number.parseFloat(token) : Number.NaN
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 16
+}
+
+/** Estimated wrapped line count for `text` in `availableWidthPx`. */
+function textLines(text: string, availableWidthPx: number, fontPx: number): number {
+  const charsPerLine = Math.max(6, Math.floor(availableWidthPx / (fontPx * 0.52)))
+  return Math.max(1, Math.ceil(Math.max(1, text.length) / charsPerLine))
+}
+
+function sidebarItemCount(input: ScreenDocumentInput): number {
+  const titles = [input.screen.name, ...input.featureTitles.filter((t) => t !== input.screen.name)]
+  return Math.min(6, titles.length)
+}
+
+/** Sidebar block height when the shell stacks vertically (≤640px). */
+function stackedSidebarHeight(input: ScreenDocumentInput): number {
+  return 40 + 42 + sidebarItemCount(input) * 37
+}
+
+/**
+ * Trusted full-page height model (R38.35.1 §10): a deterministic block
+ * layout estimate derived from the same structured input the builder
+ * renders — NOT a measurement. It mirrors each body builder's paddings,
+ * rows, and the ≤640px stacking media query, so heights grow correctly
+ * at narrow widths. The builder embeds the result per device as
+ * `specenter-height-*` meta tags; the canvas never needs DOM access into
+ * the sandboxed frame (scripts stay disabled, §8/§10).
+ */
+export function estimateDocumentHeight(
+  archetype: ScreenArchetype,
+  input: ScreenDocumentInput,
+  width: number,
+): number {
+  const { screen, featureTitles, criteriaTitles } = input
+  const fontPx = documentFontPx(input)
+  const line = fontPx * 1.5
+  const stacked = width <= 640
+  const mainWidth = stacked ? width : width - 240
+  const contentWidth = Math.max(120, mainWidth - 56)
+  const sidebar = stacked ? stackedSidebarHeight(input) : 0
+  let main = 0
+
+  switch (archetype) {
+    case 'form': {
+      const labels = (criteriaTitles.length > 0 ? criteriaTitles : featureTitles)
+        .slice(0, 5)
+        .map((t) => truncate(t, 48))
+      const fields = labels.length > 0 ? labels : ['Name', 'Email', 'Notes']
+      const description = screen.description ?? 'Fill in the details below.'
+      const header =
+        36 + 6 + textLines(description, Math.min(contentWidth, 640), fontPx) * line + 24
+      const fieldsHeight = fields.reduce((sum, _label, i) => {
+        const control = i === fields.length - 1 && fields.length > 2 ? 94 : 46
+        return sum + 27 + control + 16
+      }, 0)
+      main = 56 + header + 40 + fieldsHeight + 52
+      break
+    }
+    case 'list': {
+      const labels = (criteriaTitles.length > 0 ? criteriaTitles : featureTitles).slice(0, 8)
+      const items = labels.length > 0 ? labels : [screen.name]
+      const description = screen.description ?? 'All records in one place.'
+      const header = 36 + 4 + textLines(description, contentWidth, fontPx) * line
+      const tableWidth = Math.max(120, contentWidth - 8)
+      const itemCol = (tableWidth - 40) * 0.45
+      const collectionCol = (tableWidth - 40) * 0.3
+      const rowsHeight = items.reduce((sum, label) => {
+        const lines = Math.max(
+          textLines(truncate(label, 60), itemCol, fontPx * 0.9),
+          textLines(screen.name, collectionCol, fontPx * 0.9),
+          1,
+        )
+        return sum + 20 + lines * fontPx * 0.9 * 1.5
+      }, 0)
+      main = 56 + header + 22 + 16 + 41 + rowsHeight
+      break
+    }
+    case 'detail': {
+      const facts = criteriaTitles.slice(0, 6)
+      const factLines = (text: string) => textLines(text, Math.max(120, contentWidth - 70), fontPx)
+      const factsHeight =
+        facts.length > 0
+          ? facts.reduce((sum, fact) => sum + 16 + factLines(truncate(fact, 80)) * line, 0)
+          : 16 + factLines(screen.description ?? 'Details for this item.') * line
+      const chipText = featureTitles
+        .slice(0, 5)
+        .map((t) => truncate(t, 32).length + 4)
+        .reduce((a, b) => a + b, 0)
+      const chipsHeight =
+        featureTitles.length > 1
+          ? 18 + Math.max(1, Math.ceil(chipText / Math.max(6, contentWidth / (fontPx * 0.52)))) * 30
+          : 0
+      const description = screen.description ?? 'Everything about this item.'
+      main =
+        56 +
+        29 +
+        textLines(screen.name, contentWidth, fontPx * 1.6) * fontPx * 1.6 * 1.5 +
+        8 +
+        textLines(description, Math.min(contentWidth, 640), fontPx) * line +
+        22 +
+        68 +
+        40 +
+        31 +
+        factsHeight +
+        chipsHeight
+      break
+    }
+    case 'settings': {
+      const labels = [...featureTitles.filter((t) => t !== screen.name), ...criteriaTitles].slice(
+        0,
+        6,
+      )
+      const rows = labels.length > 0 ? labels : [screen.name]
+      const description = screen.description ?? 'Manage your preferences.'
+      const header =
+        36 + 6 + textLines(description, Math.min(contentWidth, 680), fontPx) * line + 24
+      const rowsHeight = rows.reduce(
+        (sum, label) =>
+          sum +
+          28 +
+          textLines(truncate(label, 56), Math.max(120, contentWidth - 100), fontPx) * line +
+          21,
+        0,
+      )
+      main = 56 + header + 40 + rowsHeight + 62
+      break
+    }
+    case 'landing': {
+      const cards = featureTitles.slice(0, 3)
+      const description = screen.description ?? 'A focused workspace for your team.'
+      const hero =
+        120 +
+        46 +
+        textLines(screen.name, Math.min(Math.max(120, width - 48), 760), fontPx * 2.4) *
+          fontPx *
+          2.4 *
+          1.15 +
+        16 +
+        textLines(description, Math.min(Math.max(120, width - 48), 560), fontPx) * line +
+        28 +
+        44
+      let cardsHeight = 0
+      if (cards.length > 0) {
+        const cardWidth = stacked
+          ? Math.max(120, width - 48)
+          : Math.max(120, (Math.min(width, 1000) - 48 - 32) / 3)
+        const cardTexts = cards.map(
+          (title) =>
+            40 +
+            32 +
+            textLines(truncate(title, 40), Math.max(80, cardWidth - 40), fontPx) * line +
+            8 +
+            textLines(
+              `Built for ${truncate(screen.name.toLowerCase(), 32)} workflows.`,
+              Math.max(80, cardWidth - 40),
+              fontPx * 0.9,
+            ) *
+              fontPx *
+              0.9 *
+              1.5,
+        )
+        const cardHeight = Math.max(...cardTexts)
+        const rows = stacked ? cards.length : 1
+        cardsHeight = rows * cardHeight + (rows - 1) * 16 + 64
+      }
+      main = 74 + hero + cardsHeight
+      break
+    }
+    case 'custom': {
+      const items = criteriaTitles.slice(0, 6)
+      const avail = Math.max(120, Math.min(width, 820) - 72)
+      const description = screen.description ?? 'Application screen.'
+      const chipText = featureTitles
+        .map((t) => truncate(t, 34).length + 4)
+        .reduce((a, b) => a + b, 0)
+      const chipsHeight =
+        featureTitles.length > 1
+          ? Math.max(1, Math.ceil(chipText / Math.max(6, avail / (fontPx * 0.52)))) * 30 + 22
+          : 0
+      const listHeight =
+        items.length > 0
+          ? items.reduce(
+              (sum, item) => sum + 16 + textLines(truncate(item, 80), avail - 40, fontPx) * line,
+              0,
+            )
+          : textLines(description, avail - 40, fontPx) * line
+      main =
+        72 +
+        textLines(screen.name, avail, fontPx * 1.7) * fontPx * 1.7 * 1.5 +
+        10 +
+        textLines(description, avail, fontPx) * line +
+        24 +
+        chipsHeight +
+        40 +
+        listHeight +
+        66
+      break
+    }
+    default:
+      // App-shell archetypes (dashboard/auth) are viewport-constrained;
+      // their meta height is never used for display (see policy below).
+      return DESIGN_DEVICE_VIEWPORTS[deviceForViewport({ width, height: 0 })].height
+  }
+
+  return Math.ceil(main + (archetype === 'landing' ? 0 : sidebar) + 16)
+}
+
+/** Archetype marker emitted by the builder on `<body>`; null for foreign HTML. */
+export function parseScreenArchetype(html: string): ScreenArchetype | null {
+  const match = /data-screen-archetype="([a-z]+)"/.exec(html)
+  if (!match) return null
+  const archetype = match[1] as ScreenArchetype
+  return archetype in FULL_PAGE_ARCHETYPES ? archetype : null
+}
+
+/** Trusted per-device document height meta emitted by the builder. */
+export function parseDocumentHeightMeta(html: string, device: DesignDevice): number | null {
+  const pattern = new RegExp(`<meta name="specenter-height-${device}" content="(\\d+)">`)
+  const match = pattern.exec(html)
+  if (!match) return null
+  const rawHeight = match[1]
+  if (!rawHeight) return null
+  const height = Number.parseInt(rawHeight, 10)
+  return Number.isFinite(height) && height > 0 ? height : null
+}
+
+/**
+ * Actual canvas display size for a frame (R38.35.1 Part B): responsive
+ * device width always; document-style screens show their trusted
+ * full-page height for that device, app-shell screens keep the device
+ * viewport height. Foreign/legacy HTML without trusted meta falls back
+ * to the viewport height — never a fabricated measurement.
+ */
+export function resolveFrameDisplaySize(
+  screen: DesignScreen,
+  html: string,
+): { width: number; height: number } {
+  const viewport = resolveScreenViewport(screen)
+  const device = screen.device ?? deviceForViewport(viewport)
+  const archetype = html ? parseScreenArchetype(html) : null
+  const metaHeight =
+    archetype && FULL_PAGE_ARCHETYPES[archetype] ? parseDocumentHeightMeta(html, device) : null
+  return { width: viewport.width, height: metaHeight ?? viewport.height }
+}
+
 const ARCHETYPE_BODY: Record<ScreenArchetype, (input: ScreenDocumentInput) => string> = {
   dashboard: dashboardBody,
   auth: authBody,
@@ -359,7 +630,18 @@ export function buildScreenHtml(input: ScreenDocumentInput): string {
     description: input.screen.description,
     featureTitles: input.featureTitles,
   })
-  return pageShell(input.screen, input.direction, archetype, ARCHETYPE_BODY[archetype](input))
+  const documentHeights: Record<DesignDevice, number> = {
+    desktop: estimateDocumentHeight(archetype, input, DESIGN_DEVICE_VIEWPORTS.desktop.width),
+    tablet: estimateDocumentHeight(archetype, input, DESIGN_DEVICE_VIEWPORTS.tablet.width),
+    mobile: estimateDocumentHeight(archetype, input, DESIGN_DEVICE_VIEWPORTS.mobile.width),
+  }
+  return pageShell(
+    input.screen,
+    input.direction,
+    archetype,
+    ARCHETYPE_BODY[archetype](input),
+    documentHeights,
+  )
 }
 
 /**

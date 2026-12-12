@@ -7,10 +7,18 @@ import {
   deviceForViewport,
   DESIGN_CANVAS_PADDING_PX,
   DESIGN_DEVICE_VIEWPORTS,
+  DESIGN_FRAME_GAP_PX,
   DESIGN_FRAME_HEADER_PX,
+  DESIGN_FRAME_ROW_GAP_PX,
+  DESIGN_LEGACY_SEED_COLUMN_STEP_PX,
+  DESIGN_LEGACY_SEED_ROW_STEP_PX,
+  hasOverlappingFrames,
+  isLegacySeedLayout,
+  labelScaleForZoom,
   resolveFrameBounds,
   resolveScreenViewport,
   screenDeltaToCanvas,
+  toolbarScaleForZoom,
   zoomAtPoint,
   type FrameBounds,
 } from '@/features/design/domain/canvas-layout'
@@ -50,6 +58,23 @@ describe('initial placement and frame bounds', () => {
       x: DESIGN_CANVAS_PADDING_PX,
       y: DESIGN_CANVAS_PADDING_PX,
     })
+
+    // §6 gaps from ACTUAL sizes: neighbour x-advance = width + 88.
+    expect(positions.get('mobile')).toEqual({
+      x: DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_GAP_PX,
+      y: DESIGN_CANVAS_PADDING_PX,
+    })
+    expect(positions.get('tablet')!.y).toBe(DESIGN_CANVAS_PADDING_PX)
+    // desktop-2 wraps: new row below tallest row-1 frame (tablet
+    // 28+1024) plus the 160px group gap, top-aligned at the padding.
+    expect(positions.get('desktop-2')).toEqual({
+      x: DESIGN_CANVAS_PADDING_PX,
+      y: DESIGN_CANVAS_PADDING_PX + DESIGN_FRAME_HEADER_PX + 1024 + DESIGN_FRAME_ROW_GAP_PX,
+    })
+    expect(DESIGN_FRAME_GAP_PX).toBeGreaterThanOrEqual(64)
+    expect(DESIGN_FRAME_GAP_PX).toBeLessThanOrEqual(96)
+    expect(DESIGN_FRAME_ROW_GAP_PX).toBeGreaterThanOrEqual(120)
+    expect(DESIGN_FRAME_ROW_GAP_PX).toBeLessThanOrEqual(180)
 
     const bounds: FrameBounds[] = [
       {
@@ -116,6 +141,70 @@ describe('initial placement and frame bounds', () => {
     expect(deviceForViewport({ width: 390, height: 844 })).toBe('mobile')
     expect(deviceForViewport({ width: 768, height: 1024 })).toBe('tablet')
     expect(deviceForViewport({ width: 1440, height: 900 })).toBe('desktop')
+  })
+})
+
+describe('display sizes, overlap detection, and legacy seed layouts (R38.35.1)', () => {
+  it('uses actual display sizes over viewport sizes in bounds', () => {
+    const displaySizes = new Map([
+      ['screen_1', { width: 1440, height: 2600 }],
+      ['screen_2', { width: 390, height: 1700 }],
+    ])
+    const bounds = resolveFrameBounds(
+      [screen({ id: 'screen_1' }), screen({ id: 'screen_2' })],
+      displaySizes,
+    )
+    expect(bounds[0]).toMatchObject({
+      width: 1440,
+      height: DESIGN_FRAME_HEADER_PX + 2600,
+    })
+    expect(bounds[1]).toMatchObject({
+      width: 390,
+      height: DESIGN_FRAME_HEADER_PX + 1700,
+    })
+    // Second frame sits beside the first using its DISPLAY width + gap.
+    expect(bounds[1]!.x).toBe(DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_GAP_PX)
+  })
+
+  it('detects overlap and treats merely touching edges as adjacent', () => {
+    const a: FrameBounds = { screenId: 'a', x: 0, y: 0, width: 100, height: 100 }
+    const touching: FrameBounds = { screenId: 'b', x: 100, y: 0, width: 100, height: 100 }
+    const overlapping: FrameBounds = { screenId: 'c', x: 99, y: 0, width: 100, height: 100 }
+    expect(hasOverlappingFrames([a, touching])).toBe(false)
+    expect(hasOverlappingFrames([a, overlapping])).toBe(true)
+    expect(hasOverlappingFrames([a])).toBe(false)
+    expect(hasOverlappingFrames([])).toBe(false)
+  })
+
+  it('recognises only the exact legacy seed grid as an automatic layout', () => {
+    const seeded = [0, 1, 2, 3].map((i) =>
+      screen({
+        id: `screen_${i + 1}`,
+        position: {
+          x: (i % 3) * DESIGN_LEGACY_SEED_COLUMN_STEP_PX,
+          y: Math.floor(i / 3) * DESIGN_LEGACY_SEED_ROW_STEP_PX,
+        },
+      }),
+    )
+    expect(isLegacySeedLayout(seeded)).toBe(true)
+
+    const shifted = seeded.map((s, i) =>
+      i === 3 ? { ...s, position: { x: 1, y: s.position!.y } } : s,
+    )
+    expect(isLegacySeedLayout(shifted)).toBe(false)
+    expect(isLegacySeedLayout([screen({ id: 'screen_1' })])).toBe(false)
+    expect(isLegacySeedLayout([])).toBe(false)
+  })
+
+  it('counter-scales toolbar and labels so they stay readable at low zoom', () => {
+    expect(toolbarScaleForZoom(0.25)).toBe(4)
+    expect(toolbarScaleForZoom(1)).toBe(1)
+    expect(toolbarScaleForZoom(2)).toBe(0.5)
+    expect(toolbarScaleForZoom(0)).toBe(1)
+    expect(labelScaleForZoom(0.25)).toBe(3)
+    expect(labelScaleForZoom(0.5)).toBe(2)
+    expect(labelScaleForZoom(1)).toBe(1)
+    expect(labelScaleForZoom(2)).toBe(1)
   })
 })
 

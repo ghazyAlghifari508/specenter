@@ -3,7 +3,11 @@ import {
   buildScreenHtml,
   detectScreenArchetype,
   escapeHtml,
+  estimateDocumentHeight,
   finalizeFrameDocument,
+  parseDocumentHeightMeta,
+  parseScreenArchetype,
+  resolveFrameDisplaySize,
   resolveScreenHtml,
   type ScreenDocumentInput,
 } from '@/features/design/domain/frame-document'
@@ -151,5 +155,67 @@ describe('finalizeFrameDocument and resolveScreenHtml', () => {
     const fragment = resolveScreenHtml(input({ screen: screen({ html: '<main>Fragment</main>' }) }))
     expect(fragment).toContain('<main>Fragment</main>')
     expect(fragment).toContain('<!DOCTYPE html>')
+  })
+})
+
+describe('document height metadata and display size (R38.35.1 Part B)', () => {
+  function landingInput(): ScreenDocumentInput {
+    return input({
+      screen: screen({
+        name: 'Acme landing page',
+        description: 'Grow faster with calm, focused tooling for every team.',
+      }),
+      featureTitles: ['Acme landing page', 'Analytics', 'Reports'],
+      criteriaTitles: [],
+    })
+  }
+
+  it('embeds trusted per-device height metas and the archetype marker', () => {
+    const html = buildScreenHtml(landingInput())
+    expect(parseScreenArchetype(html)).toBe('landing')
+    for (const device of ['desktop', 'tablet', 'mobile'] as const) {
+      expect(parseDocumentHeightMeta(html, device)).toBeGreaterThan(0)
+    }
+  })
+
+  it('estimates a taller document at mobile width than at desktop width', () => {
+    const doc = landingInput()
+    expect(estimateDocumentHeight('landing', doc, 390)).toBeGreaterThan(
+      estimateDocumentHeight('landing', doc, 1440),
+    )
+  })
+
+  it('shows full-page height for document screens and viewport height for app shells', () => {
+    const landing = landingInput()
+    const landingHtml = buildScreenHtml(landing)
+    const landingSize = resolveFrameDisplaySize(landing.screen, landingHtml)
+    expect(landingSize.width).toBe(1440)
+    expect(landingSize.height).toBe(parseDocumentHeightMeta(landingHtml, 'desktop'))
+
+    // Dashboard is an app-shell archetype: viewport height stands even
+    // though its document carries height metas too.
+    const dashboardHtml = buildScreenHtml(input())
+    expect(parseScreenArchetype(dashboardHtml)).toBe('dashboard')
+    expect(resolveFrameDisplaySize(screen(), dashboardHtml).height).toBe(900)
+  })
+
+  it('device switch updates the actual size without changing the document', () => {
+    const landing = landingInput()
+    const html = buildScreenHtml(landing)
+    const desktop = resolveFrameDisplaySize(screen({ name: 'Acme landing page' }), html)
+    const mobile = resolveFrameDisplaySize(
+      screen({ name: 'Acme landing page', device: 'mobile' }),
+      html,
+    )
+    expect(mobile.width).toBe(390)
+    expect(mobile.height).toBe(parseDocumentHeightMeta(html, 'mobile'))
+    expect(mobile.height).not.toBe(desktop.height)
+  })
+
+  it('falls back to viewport height for foreign html without trusted meta', () => {
+    expect(
+      resolveFrameDisplaySize(screen(), '<html><body><p>Foreign</p></body></html>').height,
+    ).toBe(900)
+    expect(resolveFrameDisplaySize(screen(), '').height).toBe(900)
   })
 })

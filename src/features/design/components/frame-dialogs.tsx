@@ -14,6 +14,7 @@ import {
   deviceForViewport,
   resolveScreenViewport,
 } from '../domain/canvas-layout'
+import { resolveFrameDisplaySize } from '../domain/frame-document'
 
 export interface DesignFramePreviewDialogProps {
   screen: DesignScreen | null
@@ -28,7 +29,9 @@ export interface DesignFramePreviewDialogProps {
  * trigger on close; canvas state is untouched.
  */
 export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFramePreviewDialogProps) {
-  const viewport = screen ? resolveScreenViewport(screen) : null
+  // Actual rendered size (R38.35.1 Part B): full-page height for
+  // document-style screens, device viewport for app-shell screens.
+  const displaySize = screen ? resolveFrameDisplaySize(screen, html) : null
   const deviceLabel = screen
     ? DESIGN_DEVICE_LABELS[screen.device ?? deviceForViewport(resolveScreenViewport(screen))]
     : ''
@@ -44,13 +47,13 @@ export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFrameP
         data-testid="frame-preview-dialog"
         className="max-h-[calc(100vh-3rem)] w-auto max-w-[calc(100vw-2rem)] overflow-hidden"
       >
-        {screen && viewport ? (
+        {screen && displaySize ? (
           <>
             <DialogHeader>
               <DialogTitle>{screen.name}</DialogTitle>
               <DialogDescription>
-                {deviceLabel} · {viewport.width}×{viewport.height} · preview is isolated from the
-                workspace
+                {deviceLabel} · {displaySize.width}×{displaySize.height} · preview is isolated from
+                the workspace
               </DialogDescription>
             </DialogHeader>
             <div className="min-h-0 overflow-auto rounded-[8px] border border-border">
@@ -60,7 +63,7 @@ export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFrameP
                 srcDoc={html}
                 data-testid="frame-preview-iframe"
                 className="block border-0 bg-white"
-                style={{ width: viewport.width, height: viewport.height }}
+                style={{ width: displaySize.width, height: displaySize.height }}
               />
             </div>
           </>

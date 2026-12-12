@@ -2,7 +2,11 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DesignCanvas } from '@/features/design/components/design-canvas'
+import {
+  DesignCanvas,
+  type DesignCanvasLayoutPatch,
+} from '@/features/design/components/design-canvas'
+import { resolveFrameDisplaySize } from '@/features/design/domain/frame-document'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -184,5 +188,105 @@ describe('DesignCanvas', () => {
     const source = document.body.querySelector('[data-testid="frame-html-source"]')
     expect(source).not.toBeNull()
     expect(source!.textContent).toBe(STORED_HTML)
+  })
+  it('uses the shared Feature/Task Canvas tools and zoom placement (R38.35.1)', () => {
+    renderCanvas()
+    const selectTool = container.querySelector('[aria-label="Select tool"]')
+    const panTool = container.querySelector('[aria-label="Pan tool"]')
+    expect(selectTool).not.toBeNull()
+    expect(panTool).not.toBeNull()
+    // Tools sit top-left like Feature/Task Canvas; zoom sits bottom-centre.
+    expect(selectTool!.closest('.top-4')).not.toBeNull()
+    const zoomWrapper = [...container.querySelectorAll('*')].find(
+      (el) => el.classList.contains('-translate-x-1/2') && el.classList.contains('bottom-4'),
+    )
+    expect(zoomWrapper).toBeDefined()
+    expect(
+      zoomWrapper!.contains(container.querySelector('[aria-label="Canvas zoom controls"]')),
+    ).toBe(true)
+    expect(container.querySelector('[aria-label="Arrange frames"]')).not.toBeNull()
+  })
+
+  it('counter-scales the selected toolbar and frame label at fit zoom', () => {
+    renderCanvas()
+    pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
+    const toolbar = container.querySelector<HTMLElement>('[data-testid="frame-toolbar"]')
+    expect(toolbar).not.toBeNull()
+    const toolbarScale = Number.parseFloat(
+      /scale\(([\d.]+)\)/.exec(toolbar!.style.transform)?.[1] ?? '',
+    )
+    expect(toolbarScale).toBeGreaterThan(1)
+
+    const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_stored"]')!
+    const labelRow = frame.children[1] as HTMLElement
+    expect(labelRow.style.transform).toContain('scale(')
+  })
+
+  it('sizes a built document frame from its trusted full-page height', () => {
+    renderCanvas()
+    const builtFrame = container.querySelector('[data-frame-id="screen_built"]')!
+    const iframe = builtFrame.querySelector<HTMLIFrameElement>('iframe')!
+    const expected = resolveFrameDisplaySize(artifact().screens[1]!, iframe.srcdoc)
+    expect(iframe.style.height).toBe(`${expected.height}px`)
+    expect(iframe.style.width).toBe(`${expected.width}px`)
+  })
+
+  it('Arrange frames persists a non-overlapping arrangement layout-only', () => {
+    const base = artifact()
+    const overlapping = {
+      ...base,
+      screens: [
+        { ...base.screens[0]!, position: { x: 10, y: 10 } },
+        { ...base.screens[1]!, position: { x: 20, y: 20 } },
+      ],
+    }
+    const patches: DesignCanvasLayoutPatch[] = []
+    act(() => {
+      root.render(
+        <DesignCanvas artifact={overlapping} onPersistLayout={(patch) => patches.push(patch)} />,
+      )
+    })
+    click(container.querySelector('[aria-label="Arrange frames"]')!)
+    const arrangePatch = patches.find((patch) =>
+      patch.screens?.some((entry) => entry.position !== undefined),
+    )
+    expect(arrangePatch).toBeDefined()
+    const positions = new Map(
+      (arrangePatch!.screens ?? []).map((entry) => [entry.id, entry.position]),
+    )
+    expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
+    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 88, y: 96 })
+  })
+
+  it('auto-corrects a legacy seed layout once on mount without touching content', () => {
+    const base = artifact()
+    const legacy = {
+      ...base,
+      screens: [
+        { ...base.screens[0]!, viewport: { width: 1440, height: 900 }, position: { x: 0, y: 0 } },
+        {
+          ...base.screens[1]!,
+          viewport: { width: 1440, height: 900 },
+          position: { x: 480, y: 0 },
+        },
+      ],
+    }
+    const patches: DesignCanvasLayoutPatch[] = []
+    act(() => {
+      root.render(
+        <DesignCanvas artifact={legacy} onPersistLayout={(patch) => patches.push(patch)} />,
+      )
+    })
+    const correction = patches.find((patch) =>
+      patch.screens?.some((entry) => entry.position !== undefined),
+    )
+    expect(correction).toBeDefined()
+    const positions = new Map(
+      (correction!.screens ?? []).map((entry) => [entry.id, entry.position]),
+    )
+    expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
+    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 88, y: 96 })
+    const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_built"]')!
+    expect(frame.style.left).toBe(`${96 + 1440 + 88}px`)
   })
 })

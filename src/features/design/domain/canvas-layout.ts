@@ -13,11 +13,28 @@ export const DESIGN_CANVAS_MAX_ZOOM = 2
 
 /** Label row rendered above every frame (name + device label). */
 export const DESIGN_FRAME_HEADER_PX = 28
-/** Clearance between neighbouring frames, including label space. */
-export const DESIGN_FRAME_GAP_PX = 56
+/**
+ * Horizontal clearance between neighbouring frames in reading order
+ * (R38.35.1 §6: ~64–96px at 100% world scale — the empty canvas between
+ * frames is the separator; no cards or cables are drawn around frames).
+ */
+export const DESIGN_FRAME_GAP_PX = 88
+/**
+ * Vertical clearance between arrangement rows (§6: ~120–180px between
+ * unrelated screen groups), sized for labels and the frame toolbar.
+ */
+export const DESIGN_FRAME_ROW_GAP_PX = 160
 export const DESIGN_CANVAS_PADDING_PX = 96
 /** Width of the initial-placement page; rows wrap inside it. */
 export const DESIGN_INITIAL_PAGE_WIDTH_PX = 3456
+/**
+ * Legacy automatic seed grid (pre-R38.34 generation): column step 480px,
+ * row step 360px — frames sized 1440×900 necessarily overlapped on it.
+ * Layouts matching this pattern exactly are treated as invalid automatic
+ * layouts (R38.35.1 §7) and corrected without regenerating content.
+ */
+export const DESIGN_LEGACY_SEED_COLUMN_STEP_PX = 480
+export const DESIGN_LEGACY_SEED_ROW_STEP_PX = 360
 
 export interface CanvasPoint {
   x: number
@@ -71,10 +88,15 @@ export function clampZoom(zoom: number): number {
 }
 
 /**
- * Deterministic initial placement (§11): left-to-right in reading order,
- * wrapping into rows, sized from each frame's ACTUAL viewport plus the
- * label header and a consistent gap. Mixed sizes never overlap and never
- * inherit a fixed grid cell.
+ * Deterministic arrangement (R38.35.1 §4–§6, Google Stitch-style): frames
+ * flow left-to-right in reading order along a consistent top edge, each
+ * sized from its ACTUAL display dimensions (never an arbitrary fixed
+ * stride). Neighbours keep the related-frame gap; wrapped rows start
+ * below the tallest frame of the preceding row plus the group gap.
+ * Mixed widths/heights are fine — the result never overlaps. Related
+ * variants stay adjacent simply by reading order when both exist as
+ * screens; this canvas keeps one canonical record per screen (§11), so
+ * no variant records are synthesized for arrangement.
  */
 export function computeInitialPositions(
   frames: readonly { id: string; width: number; height: number }[],
@@ -92,7 +114,7 @@ export function computeInitialPositions(
       cursorX + totalWidth > DESIGN_CANVAS_PADDING_PX + DESIGN_INITIAL_PAGE_WIDTH_PX
     ) {
       cursorX = DESIGN_CANVAS_PADDING_PX
-      cursorY += rowHeight + DESIGN_FRAME_GAP_PX
+      cursorY += rowHeight + DESIGN_FRAME_ROW_GAP_PX
       rowHeight = 0
     }
     positions.set(frame.id, { x: cursorX, y: cursorY })
@@ -105,27 +127,99 @@ export function computeInitialPositions(
 
 /**
  * Frame bounds for rendering: stored positions always win (§11 — never
- * rearrange previously positioned frames); frames without a position get
- * their deterministic initial slot.
+ * rearrange previously positioned frames on visit; R38.35.1 §7/§8 — manual
+ * placement, including deliberate overlap, is preserved); frames without
+ * a position get their deterministic arranged slot.
+ *
+ * `displaySizes` carries the actual rendered frame size per screen
+ * (responsive width × full-page or viewport height, R38.35.1 Part B) when
+ * known; without it the device viewport stands. Bounds height always
+ * includes the label header row.
  */
-export function resolveFrameBounds(screens: readonly DesignScreen[]): FrameBounds[] {
+export function resolveFrameBounds(
+  screens: readonly DesignScreen[],
+  displaySizes?: ReadonlyMap<string, { width: number; height: number }>,
+): FrameBounds[] {
+  const sizeOf = (screen: DesignScreen) =>
+    displaySizes?.get(screen.id) ?? resolveScreenViewport(screen)
   const initial = computeInitialPositions(
     screens.map((screen) => {
-      const viewport = resolveScreenViewport(screen)
-      return { id: screen.id, width: viewport.width, height: viewport.height }
+      const size = sizeOf(screen)
+      return { id: screen.id, width: size.width, height: size.height }
     }),
   )
   return screens.map((screen) => {
-    const viewport = resolveScreenViewport(screen)
+    const size = sizeOf(screen)
     const position = screen.position ?? initial.get(screen.id) ?? { x: 0, y: 0 }
     return {
       screenId: screen.id,
       x: position.x,
       y: position.y,
-      width: viewport.width,
-      height: DESIGN_FRAME_HEADER_PX + viewport.height,
+      width: size.width,
+      height: DESIGN_FRAME_HEADER_PX + size.height,
     }
   })
+}
+
+/** True when any two frame rectangles intersect (shared edges do not count). */
+export function hasOverlappingFrames(bounds: readonly FrameBounds[]): boolean {
+  for (let i = 0; i < bounds.length; i++) {
+    for (let j = i + 1; j < bounds.length; j++) {
+      const a = bounds[i]
+      const b = bounds[j]
+      if (!a || !b) continue
+      if (
+        a.x < b.x + b.width &&
+        b.x < a.x + a.width &&
+        a.y < b.y + b.height &&
+        b.y < a.y + a.height
+      ) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
+ * True when every screen carries exactly the pre-R38.34 automatic seed
+ * position for its reading-order index. Such layouts are invalid
+ * automatic layouts (R38.35.1 §7), not user customization, so they may be
+ * corrected layout-only; anything else is treated as intentional manual
+ * placement and left alone (the explicit Arrange frames action remains
+ * available for it).
+ */
+export function isLegacySeedLayout(screens: readonly DesignScreen[]): boolean {
+  if (screens.length === 0) return false
+  return screens.every((screen, index) => {
+    const position = screen.position
+    return (
+      position !== undefined &&
+      position.x === (index % 3) * DESIGN_LEGACY_SEED_COLUMN_STEP_PX &&
+      position.y === Math.floor(index / 3) * DESIGN_LEGACY_SEED_ROW_STEP_PX
+    )
+  })
+}
+
+/**
+ * Constant screen-space size for the selected-frame toolbar (R38.35.1 §1):
+ * inside the transformed canvas layer it counter-scales by the inverse
+ * zoom so it stays readable at fit zoom instead of shrinking with the
+ * world. Zoom is clamped to [0.25, 2], so the scale stays within [0.5, 4].
+ */
+export function toolbarScaleForZoom(zoom: number): number {
+  const safeZoom = zoom > 0 ? zoom : 1
+  return 1 / clampZoom(safeZoom)
+}
+
+/**
+ * Frame labels counter-scale like the toolbar but never shrink below
+ * their world size and never exceed 3×, so names stay readable at low
+ * zoom without exploding at minimum zoom (R38.35.1 §1).
+ */
+export function labelScaleForZoom(zoom: number): number {
+  const safeZoom = zoom > 0 ? zoom : 1
+  return Math.min(3, Math.max(1, 1 / clampZoom(safeZoom)))
 }
 
 export interface ContentBox {
