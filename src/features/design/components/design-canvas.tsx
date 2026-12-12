@@ -7,7 +7,9 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Palette } from 'lucide-react'
+import { ChevronDown, Palette } from 'lucide-react'
+import { getButtonClassName } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
 import type {
@@ -173,7 +175,7 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
 
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [codeId, setCodeId] = useState<string | null>(null)
-  const [directionOpen, setDirectionOpen] = useState(false)
+  const [designSystemOpen, setDesignSystemOpen] = useState(false)
 
   // ---- Canvas viewport persistence (debounced, layout-only) ----
   const persistTimerRef = useRef<number | undefined>(undefined)
@@ -600,22 +602,34 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
         </div>
       </div>
 
-      {/* Design Direction reference (§26): read-only, inspectable. */}
-      <div
-        className="absolute bottom-4 left-4 z-30"
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <button
-          type="button"
-          aria-label="Design direction"
-          aria-pressed={directionOpen}
-          title="Design direction"
-          onClick={() => setDirectionOpen((open) => !open)}
-          className="inline-flex size-9 items-center justify-center rounded-[10px] border border-border bg-canvas-surface text-foreground shadow-[var(--shadow-composer)] transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <Palette className="size-4" aria-hidden="true" />
-        </button>
-        {directionOpen ? <DesignDirectionPanel direction={artifact.designDirection} /> : null}
+      {/* Design system reference (R38.35.2): labeled secondary control in the
+          stationary canvas overlay; opens the visual design-system popover. */}
+      <div className="pointer-events-none absolute top-4 right-4 z-20">
+        <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
+          <Popover open={designSystemOpen} onOpenChange={setDesignSystemOpen}>
+            <PopoverTrigger
+              type="button"
+              aria-label="Design system"
+              className={getButtonClassName({ variant: 'secondary', size: 'sm' })}
+            >
+              <Palette className="size-4" aria-hidden="true" />
+              Design system
+              <ChevronDown
+                className={`size-3.5 shrink-0 text-foreground-muted transition-transform ${designSystemOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              sideOffset={8}
+              onPointerDown={(event) => event.stopPropagation()}
+              className="w-[320px] max-w-[calc(100vw-2rem)] p-4"
+            >
+              <DesignSystemPanel direction={artifact.designDirection} />
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       <DesignFramePreviewDialog
@@ -632,76 +646,136 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
   )
 }
 
-function DesignDirectionPanel({ direction }: { direction: ProjectDesignDirection }) {
-  const palette = [
-    ['Primary', direction.colorPalette.primary],
-    ['Background', direction.colorPalette.background],
-    ['Surface', direction.colorPalette.surface],
-    ['On surface', direction.colorPalette.onSurface],
+/**
+ * Human-facing names for recorded design-system presets. Internal preset ids
+ * (e.g. `web-app-default`) are never rendered to users (R38.35.2 §1).
+ */
+const PRESET_DISPLAY_NAMES: Record<string, string> = {
+  'web-app-default': 'Web App',
+  'mobile-app-default': 'Mobile App',
+  'cross-platform-default': 'Cross-Platform',
+  'app-default': 'App',
+}
+
+function designSystemDisplayName(presetId: string): string {
+  const known = PRESET_DISPLAY_NAMES[presetId]
+  if (known) return known
+  const words = presetId
+    .replace(/[-_]+/g, ' ')
+    .split(' ')
+    .map((word) => word.trim())
+    .filter((word) => word.length > 0 && word.toLowerCase() !== 'default')
+  if (words.length === 0) return 'Design system'
+  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+}
+
+function DesignSystemPanel({ direction }: { direction: ProjectDesignDirection }) {
+  const { colorPalette, typography, tokens } = direction
+  const fontFamily = typography.fallback
+    ? `'${typography.primary}', ${typography.fallback}`
+    : `'${typography.primary}', sans-serif`
+  const radiusToken = tokens.radius ?? ''
+  const radius = /^\d+(\.\d+)?(px|rem|%)$/.test(radiusToken) ? radiusToken : '8px'
+  const baseSizeToken = tokens['font-size-base'] ?? ''
+  const baseFontSize = /^\d+(\.\d+)?px$/.test(baseSizeToken) ? baseSizeToken : undefined
+  const paletteRoles = [
+    ['Primary', colorPalette.primary],
+    ['Background', colorPalette.background],
+    ['Surface', colorPalette.surface],
+    ['Text', colorPalette.onSurface],
   ] as const
-  const tokenEntries = Object.entries(direction.tokens)
+  const lineColor = `color-mix(in srgb, ${colorPalette.onSurface} 14%, ${colorPalette.surface})`
 
   return (
-    <section
-      aria-label="Design direction"
-      className="absolute bottom-14 left-0 w-[320px] max-w-[calc(100vw-2rem)] rounded-[10px] border border-border bg-surface-elevated p-4 shadow-[var(--shadow-composer)]"
-    >
-      <h2 className="text-[14px] font-semibold text-foreground">Design direction</h2>
-      <dl className="mt-3 space-y-2 text-[13px]">
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="text-foreground-secondary">Preset</dt>
-          <dd className="font-medium text-foreground">{direction.designSystemPreset}</dd>
-          <dd className="text-foreground-secondary">
-            ({direction.source === 'selected' ? 'Selected direction' : 'Default direction'})
-          </dd>
-        </div>
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="text-foreground-secondary">Template</dt>
-          <dd className="font-medium text-foreground">
-            {direction.websiteTemplate ?? 'None recorded'}
-          </dd>
-        </div>
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="text-foreground-secondary">Typography</dt>
-          <dd className="text-foreground">
-            {direction.typography.primary}
-            <span className="text-foreground-secondary">
-              {' '}
-              · fallback {direction.typography.fallback}
-            </span>
-          </dd>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <dt className="text-foreground-secondary">Palette</dt>
-          {palette.map(([label, value]) => (
-            <dd key={label} className="flex items-center gap-1.5">
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-[14px] font-semibold text-foreground">Design system</h2>
+        <p className="mt-2 text-[15px] leading-5 font-semibold text-foreground">
+          {designSystemDisplayName(direction.designSystemPreset)}
+        </p>
+        <p className="mt-0.5 text-[12px] leading-4 text-foreground-secondary">
+          {direction.source === 'selected' ? 'Selected design system' : 'Default design system'}
+        </p>
+      </div>
+
+      <div className="border-t border-border" aria-hidden="true" />
+
+      <section aria-label="Typography">
+        <h3 className="text-[12px] font-medium text-foreground-secondary">Typography</h3>
+        <p
+          aria-hidden="true"
+          className="mt-2 text-[34px] leading-none text-foreground"
+          style={{ fontFamily }}
+        >
+          Aa
+        </p>
+        <p className="mt-1.5 text-[13px] font-medium text-foreground">{typography.primary}</p>
+      </section>
+
+      <div className="border-t border-border" aria-hidden="true" />
+
+      <section aria-label="Color palette">
+        <h3 className="text-[12px] font-medium text-foreground-secondary">Color palette</h3>
+        <ul className="mt-2 grid grid-cols-4 gap-2">
+          {paletteRoles.map(([label, value]) => (
+            <li key={label}>
               <span
                 aria-hidden="true"
-                className="inline-block size-3.5 rounded-full border border-border"
+                className="block h-9 rounded-[6px] border border-border"
                 style={{ backgroundColor: value }}
               />
-              <span className="text-foreground">
-                {label} <span className="text-foreground-secondary">{value}</span>
+              <span className="mt-1 block text-center text-[11px] leading-4 text-foreground-secondary">
+                {label}
               </span>
-            </dd>
-          ))}
-        </div>
-        {tokenEntries.length > 0 ? (
-          <div className="flex flex-wrap gap-x-2">
-            <dt className="text-foreground-secondary">Tokens</dt>
-            <dd className="text-foreground">
-              {tokenEntries.map(([name, value]) => `${name}: ${value}`).join(' · ')}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-      {direction.guidelines.length > 0 ? (
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-foreground-secondary">
-          {direction.guidelines.map((guideline) => (
-            <li key={guideline}>{guideline}</li>
+            </li>
           ))}
         </ul>
-      ) : null}
-    </section>
+      </section>
+
+      <div className="border-t border-border" aria-hidden="true" />
+
+      <section aria-label="Components">
+        <h3 className="text-[12px] font-medium text-foreground-secondary">Components</h3>
+        <div className="mt-2 flex items-center gap-2">
+          <span
+            className="inline-flex items-center px-3 py-1.5 text-[13px] leading-4 font-semibold"
+            style={{
+              fontFamily,
+              backgroundColor: colorPalette.primary,
+              color: '#ffffff',
+              borderRadius: radius,
+            }}
+          >
+            Primary
+          </span>
+          <span
+            className="inline-flex items-center px-3 py-1.5 text-[13px] leading-4 font-semibold"
+            style={{
+              fontFamily,
+              backgroundColor: colorPalette.surface,
+              color: colorPalette.onSurface,
+              border: `1px solid ${lineColor}`,
+              borderRadius: radius,
+            }}
+          >
+            Secondary
+          </span>
+        </div>
+        <div
+          aria-hidden="true"
+          className="mt-2 px-3 py-2 text-[13px] leading-4"
+          style={{
+            fontFamily,
+            fontSize: baseFontSize,
+            backgroundColor: colorPalette.surface,
+            color: `color-mix(in srgb, ${colorPalette.onSurface} 55%, ${colorPalette.surface})`,
+            border: `1px solid ${lineColor}`,
+            borderRadius: radius,
+          }}
+        >
+          Input field
+        </div>
+      </section>
+    </div>
   )
 }

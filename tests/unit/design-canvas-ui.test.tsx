@@ -289,4 +289,44 @@ describe('DesignCanvas', () => {
     const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_built"]')!
     expect(frame.style.left).toBe(`${96 + 1440 + 88}px`)
   })
+
+  it('shows a labeled Design system control in the top-right overlay, not the floating palette icon (R38.35.2)', () => {
+    renderCanvas()
+    expect(container.querySelector('[aria-label="Design direction"]')).toBeNull()
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Design system"]',
+    )!
+    expect(trigger.textContent).toContain('Design system')
+    expect(trigger.classList.contains('size-9')).toBe(false)
+    const positioned = [...container.querySelectorAll('div')].find(
+      (element) => element.classList.contains('top-4') && element.classList.contains('right-4'),
+    )
+    expect(positioned).toBeDefined()
+    expect(positioned!.contains(trigger)).toBe(true)
+  })
+
+  it('opens a visual design-system popover from the committed direction without raw preset ids (R38.35.2)', () => {
+    renderCanvas()
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Design system"]',
+    )!
+    click(trigger)
+    const popupText = document.body.textContent ?? ''
+    expect(popupText).toContain('Web App')
+    expect(popupText).toContain('Default design system')
+    expect(popupText).not.toContain('web-app-default')
+    expect(popupText).not.toContain('None recorded')
+    expect(popupText).toContain('Typography')
+    expect(popupText).toContain('Inter')
+    expect(popupText).toContain('Color palette')
+    for (const role of ['Primary', 'Background', 'Surface', 'Text']) {
+      expect(popupText).toContain(role)
+    }
+    expect(popupText).toContain('Components')
+    expect(popupText).toContain('Input field')
+    const swatchColors = [...document.querySelectorAll<HTMLElement>('span')]
+      .map((element) => element.style.backgroundColor)
+      .filter((value) => value.length > 0)
+    expect(swatchColors.some((value) => value.includes('37, 99, 235'))).toBe(true)
+  })
 })

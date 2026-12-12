@@ -900,17 +900,21 @@ function AssistantMessage({
 function targetLabel(target: ProjectAssistantArtifactTarget): string {
   if (target === 'prd') return ARTIFACT_DISPLAY_LABELS.prd.label
   if (target === 'ac') return 'Acceptance Criteria'
-  return 'Tasks'
+  if (target === 'design') return ARTIFACT_DISPLAY_LABELS.design.label
+  return ARTIFACT_DISPLAY_LABELS.tasks.label
 }
 
 function emptyStateTitle(target: ProjectAssistantArtifactTarget): string {
   if (target === 'prd') return 'What are we writing?'
   if (target === 'ac') return 'What are we checking?'
+  if (target === 'design') return 'What are we designing?'
   return 'What are we planning?'
 }
 
 function emptyStateDescription(target: ProjectAssistantArtifactTarget): string {
   if (target === 'prd') return 'Shape your Spec with a focused prompt, or ask your own question.'
   if (target === 'ac') return 'Make your criteria clearer, or ask your own question.'
+  if (target === 'design')
+    return 'Shape your screens and design system with a focused prompt, or ask your own question.'
   return 'Strengthen your task plan with a focused prompt, or ask your own question.'
 }

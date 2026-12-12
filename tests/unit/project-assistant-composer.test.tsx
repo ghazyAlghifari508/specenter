@@ -110,6 +110,22 @@ describe('assistant composer auto-growth', () => {
     expect(resolveComposerMaxHeight(0)).toBe(COMPOSER_TEXTAREA_MAX_HEIGHT)
   })
 
+  it('shows design-specific empty-state copy for the Design target (R38.35.2)', async () => {
+    await render({ target: 'design' })
+    const empty = container.querySelector('[data-testid="project-assistant-empty-state"]')!
+    expect(empty.textContent).toContain('What are we designing?')
+    expect(empty.textContent).toContain('Shape your screens and design system')
+    expect(empty.textContent).not.toContain('task plan')
+    expect(empty.textContent).not.toContain('What are we planning?')
+  })
+
+  it('keeps task empty-state copy for the Tasks target', async () => {
+    await render({ target: 'tasks' })
+    const empty = container.querySelector('[data-testid="project-assistant-empty-state"]')!
+    expect(empty.textContent).toContain('What are we planning?')
+    expect(empty.textContent).toContain('Strengthen your task plan')
+  })
+
   it('starts compact, grows with the content and caps with internal scrolling', async () => {
     await render()
     const field = textarea()
