@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   ChevronDown,
   ClipboardList,
   Download,
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import { ArtifactTabs, type WorkspaceArtifactId } from './artifact-tabs'
+import { resolveWorkspacePrimaryAction, WORKSPACE_PRIMARY_ACTION_LABELS } from './workspace-actions'
 
 export type WorkspaceSaveState = 'saved' | 'saving' | 'error' | 'offline'
 
@@ -42,7 +44,6 @@ export interface WorkspaceTopbarProps {
   exportPending?: boolean
   showProjectContext?: boolean
   generationPending?: boolean
-  primaryActionLabel?: string
   primaryActionDisabled?: boolean
   onSelectArtifact: (artifact: WorkspaceArtifactId) => void
   onOpenProjectContext: () => void
@@ -85,7 +86,6 @@ export function WorkspaceTopbar({
   exportPending = false,
   showProjectContext = true,
   generationPending = false,
-  primaryActionLabel = 'Generate AC',
   primaryActionDisabled = false,
   onSelectArtifact,
   onOpenProjectContext,
@@ -116,6 +116,18 @@ export function WorkspaceTopbar({
   const showProlongedSaving =
     saveState === 'saving' && saveIndicatorState.state === 'saving' && saveIndicatorState.prolonged
   const showSaveStatus = saveState === 'error' || saveState === 'offline' || showProlongedSaving
+
+  // Lifecycle-aware primary action from committed artifact availability.
+  const primaryActionKind = resolveWorkspacePrimaryAction({
+    activeArtifact,
+    hasAc,
+    hasTasks,
+    generationPending,
+  })
+  const primaryActionLabel =
+    primaryActionKind && primaryActionKind !== 'implementation'
+      ? WORKSPACE_PRIMARY_ACTION_LABELS[primaryActionKind]
+      : null
 
   return (
     <header className="shrink-0 border-b border-border bg-surface">
@@ -238,14 +250,13 @@ export function WorkspaceTopbar({
             </button>
           ) : null}
 
-          {onImplementWithAI ? (
+          {primaryActionKind === 'implementation' && onImplementWithAI ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 ref={implementationTriggerRef}
                 aria-label="Implementation actions"
                 className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 text-[14px] leading-5 text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
               >
-                <Terminal className="size-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Implementation</span>
                 <ChevronDown className="size-3 text-foreground-muted" aria-hidden="true" />
               </DropdownMenuTrigger>
@@ -297,28 +308,22 @@ export function WorkspaceTopbar({
             </DropdownMenu>
           ) : null}
 
-          {activeArtifact !== 'tasks' ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onOpenExport}
-              className="hidden h-8 px-2.5 text-[14px] leading-5 md:inline-flex"
-            >
-              Export
-            </Button>
-          ) : null}
-
-          {onPrimaryAction ? (
+          {primaryActionKind &&
+          primaryActionKind !== 'implementation' &&
+          onPrimaryAction &&
+          primaryActionLabel ? (
             <Button
               type="button"
               variant="primary"
               size="sm"
               disabled={primaryActionDisabled}
               onClick={onPrimaryAction}
-              className="hidden h-8 px-3 text-[14px] leading-5 md:inline-flex"
+              className="hidden h-8 gap-1.5 px-3 text-[14px] leading-5 md:inline-flex"
             >
               {primaryActionLabel}
+              {primaryActionKind === 'open-ac' ? (
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              ) : null}
             </Button>
           ) : null}
 
@@ -331,12 +336,30 @@ export function WorkspaceTopbar({
               <SlidersHorizontal className="size-4" aria-hidden="true" />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" sideOffset={6} className="w-[208px]">
-              {activeArtifact !== 'tasks' ? (
-                <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenExport}>
-                  Export Spec (.md)
-                </DropdownMenuItem>
-              ) : null}
-              {onPrimaryAction ? (
+              {primaryActionKind === 'implementation' && onImplementWithAI ? (
+                <>
+                  <DropdownMenuItem
+                    className="text-[14px] leading-5"
+                    disabled={
+                      implementationAccessLoading ||
+                      (implementationEntitled && !implementationAvailable)
+                    }
+                    onClick={onImplementWithAI}
+                  >
+                    Implement with AI
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[14px] leading-5"
+                    disabled={exportPending}
+                    onClick={onOpenExport}
+                  >
+                    Export ZIP
+                  </DropdownMenuItem>
+                </>
+              ) : primaryActionKind &&
+                primaryActionKind !== 'implementation' &&
+                onPrimaryAction &&
+                primaryActionLabel ? (
                 <DropdownMenuItem
                   className="text-[14px] leading-5"
                   disabled={primaryActionDisabled}

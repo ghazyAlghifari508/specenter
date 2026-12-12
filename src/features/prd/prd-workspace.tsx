@@ -38,7 +38,6 @@ import {
 } from '@/features/projects/hooks/use-projects'
 import type {
   PrdConversation,
-  PrdJsonNode,
   PrdVersion,
   ProjectPrdWorkspaceState,
   SelectedPrdContext,
@@ -58,7 +57,7 @@ import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { useToast } from '@/components/ui/toast'
 import { AcGenerationStageView, type AcGenerationUiPhase } from './components/ac-generation-state'
-import { ExportPrdDialog } from './components/export-dialog'
+import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import {
   DocumentLoadingSkeleton,
   DownstreamNeedsReviewBanner,
@@ -93,7 +92,6 @@ export interface PrdWorkspacePageProps {
   simulateAssistantOutcome?: PrdAssistantOutcome
   simulateAcOutcome?: AcGenerationOutcome
   planTier?: 'free' | 'pro' | 'max' | string
-  onExportComplete?: (filename: string, markdown: string) => void
   targetSectionId?: string
 }
 
@@ -107,7 +105,6 @@ interface PrdWorkspaceSessionProps {
   acDelayMs?: number
   simulateAcOutcome?: AcGenerationOutcome
   planTier: string
-  onExportComplete?: (filename: string, markdown: string) => void
   targetSectionId?: string
 }
 
@@ -167,7 +164,6 @@ function PrdWorkspaceSession({
   acDelayMs,
   simulateAcOutcome,
   planTier,
-  onExportComplete,
   targetSectionId,
 }: PrdWorkspaceSessionProps) {
   const navigate = useNavigate()
@@ -184,6 +180,7 @@ function PrdWorkspaceSession({
   // Authoritative committed-artifact availability: the single source shared with the
   // route guards and the workspace navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
+  const implementationActions = useWorkspaceImplementationActions(project)
 
   const [workspaceState, setWorkspaceState] = useState<ProjectPrdWorkspaceState>(initialState)
   const workspaceRef = useRef<ProjectPrdWorkspaceState>(initialState)
@@ -231,7 +228,6 @@ function PrdWorkspaceSession({
     if (proposalId) setReviewProposalId(proposalId)
   }, [consumePendingReview, pendingReview])
 
-  const [exportOpen, setExportOpen] = useState(false)
   const [acPhase, setAcPhase] = useState<AcGenerationUiPhase | null>(null)
   const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
   const acAbortRef = useRef<AbortController | null>(null)
@@ -886,7 +882,11 @@ function PrdWorkspaceSession({
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
         generationContent={acGenerationContent}
-        primaryActionLabel={artifactAvailability.ac ? 'Open AC' : 'Generate AC'}
+        implementationAvailable={implementationActions.implementationAvailable}
+        implementationEntitled={implementationActions.implementationEntitled}
+        implementationAccessLoading={implementationActions.implementationAccessLoading}
+        implementationTriggerRef={implementationActions.implementationTriggerRef}
+        exportPending={implementationActions.exportPending}
         primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}
         secondaryPanelContent={secondaryPanel}
         onTogglePanel={handleTogglePanel}
@@ -933,7 +933,8 @@ function PrdWorkspaceSession({
           )
         }
         onBackToProjects={() => handleGuardedNavigation(() => void navigate({ to: '/app' }))}
-        onOpenExport={() => setExportOpen(true)}
+        onOpenExport={implementationActions.exportProjectZip}
+        onImplementWithAI={implementationActions.openImplementationPrompt}
         onPrimaryAction={() => void executeGenerateAc()}
         onRetrySave={() => void persistStateNow(workspaceRef.current)}
       >
@@ -1048,17 +1049,7 @@ function PrdWorkspaceSession({
         )}
       </WorkspaceLayout>
 
-      <ExportPrdDialog
-        open={exportOpen}
-        projectName={project.name}
-        getCurrentContent={() =>
-          editorRef.current
-            ? normalizeBlockIdentities(editorRef.current.getJSON() as PrdJsonNode)
-            : workspaceRef.current.document.content
-        }
-        onOpenChange={setExportOpen}
-        onExportComplete={onExportComplete}
-      />
+      {implementationActions.dialogs}
 
       <RestoreArtifactVersionDialog
         open={Boolean(restoreTargetVersion)}
@@ -1148,7 +1139,6 @@ function PrdWorkspacePageContent({
   acDelayMs,
   simulateAcOutcome,
   planTier,
-  onExportComplete,
 }: PrdWorkspacePageProps) {
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -1228,7 +1218,6 @@ function PrdWorkspacePageContent({
       simulateAcOutcome={simulateAcOutcome}
       planTier={effectivePlan}
       targetSectionId={targetSectionId}
-      onExportComplete={onExportComplete}
     />
   )
 }

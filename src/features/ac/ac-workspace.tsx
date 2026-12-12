@@ -79,11 +79,8 @@ import {
   AcPartialGenerationState,
   AcSaveRecoveryBanner,
 } from './components/ac-recovery-state'
-import {
-  ExportAcDialog,
-  SourceRequirementDialog,
-  TaskGenerationReviewDialog,
-} from './components/ac-dialogs'
+import { SourceRequirementDialog, TaskGenerationReviewDialog } from './components/ac-dialogs'
+import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import { ProposalDiffReview } from './components/proposal-diff-review'
 import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
@@ -103,7 +100,6 @@ export interface AcWorkspacePageProps {
   assistantDelayMs?: number
   taskGenerationDelayMs?: number
   planTier?: string
-  onExportComplete?: (filename: string, markdown: string) => void
 }
 
 interface AcWorkspaceSessionProps {
@@ -116,7 +112,6 @@ interface AcWorkspaceSessionProps {
   assistantDelayMs?: number
   taskGenerationDelayMs?: number
   planTier?: string
-  onExportComplete?: (filename: string, markdown: string) => void
 }
 
 interface TaskGenerationState {
@@ -423,7 +418,6 @@ function AcWorkspaceSession({
   assistantDelayMs,
   taskGenerationDelayMs,
   planTier,
-  onExportComplete,
 }: AcWorkspaceSessionProps) {
   const navigate = useNavigate()
   const toast = useToast()
@@ -439,6 +433,7 @@ function AcWorkspaceSession({
   const document = project.prdWorkspaceState?.document ?? null
   // Authoritative committed-artifact availability shared with the route guards and navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
+  const implementationActions = useWorkspaceImplementationActions(project)
 
   const initialState = useMemo<AcWorkspaceState>(() => {
     if (project.acWorkspaceState) {
@@ -483,7 +478,6 @@ function AcWorkspaceSession({
   // through its exit transition, so the selected requirement must keep resolving
   // until the modal is gone. The last selection is simply retained for the next open.
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
-  const [exportOpen, setExportOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [reviewNoticeOpen, setReviewNoticeOpen] = useState(false)
   const [reviewedCriterionIds, setReviewedCriterionIds] = useState<ReadonlySet<string>>(new Set())
@@ -1338,11 +1332,15 @@ function AcWorkspaceSession({
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
       generationContent={artifactGenerationContent}
+      implementationAvailable={implementationActions.implementationAvailable}
+      implementationEntitled={implementationActions.implementationEntitled}
+      implementationAccessLoading={implementationActions.implementationAccessLoading}
+      implementationTriggerRef={implementationActions.implementationTriggerRef}
+      exportPending={implementationActions.exportPending}
       primaryActionDisabled={
         Boolean(historicalVersion || compareVersion) ||
         (!artifactAvailability.tasks && workspaceState.criteria.length === 0)
       }
-      primaryActionLabel={artifactAvailability.tasks ? 'Open tasks' : 'Generate tasks'}
       secondaryPanelContent={secondaryPanelContent}
       onTogglePanel={(panel) => {
         if (panel === 'ai') {
@@ -1390,7 +1388,8 @@ function AcWorkspaceSession({
         })
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
-      onOpenExport={() => setExportOpen(true)}
+      onOpenExport={implementationActions.exportProjectZip}
+      onImplementWithAI={implementationActions.openImplementationPrompt}
       onPrimaryAction={() => void startTaskGeneration()}
       onRetrySave={() => void persistNow(workspaceRef.current)}
     >
@@ -1481,8 +1480,8 @@ function AcWorkspaceSession({
                         </ul>
                       ) : (
                         <p className="text-[11px] text-foreground-secondary">
-                          No criterion is linked to the changed requirements. Review the Spec section
-                          mappings.
+                          No criterion is linked to the changed requirements. Review the Spec
+                          section mappings.
                         </p>
                       )}
                       <button
@@ -1814,15 +1813,7 @@ function AcWorkspaceSession({
           )
         }}
       />
-      <ExportAcDialog
-        open={exportOpen}
-        projectName={project.name}
-        workspace={workspaceState}
-        prdDocument={document}
-        featureNodes={featureNodes}
-        onOpenChange={setExportOpen}
-        onExportComplete={onExportComplete}
-      />
+      {implementationActions.dialogs}
       <RestoreArtifactVersionDialog
         open={Boolean(restoreVersion)}
         artifactName="Acceptance Criteria"
@@ -1897,7 +1888,6 @@ function AcWorkspacePageContent({
   assistantDelayMs,
   taskGenerationDelayMs,
   planTier,
-  onExportComplete,
 }: AcWorkspacePageProps) {
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -1928,7 +1918,6 @@ function AcWorkspacePageContent({
       assistantDelayMs={assistantDelayMs}
       taskGenerationDelayMs={taskGenerationDelayMs}
       planTier={planTier}
-      onExportComplete={onExportComplete}
     />
   )
 }

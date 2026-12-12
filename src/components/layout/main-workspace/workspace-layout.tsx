@@ -12,6 +12,7 @@ import { cn } from '@/lib/cn'
 import type { WorkspaceArtifactId } from './artifact-tabs'
 import { WorkspaceRail, type WorkspacePanelId } from './workspace-rail'
 import { type WorkspaceSaveState, WorkspaceTopbar } from './workspace-topbar'
+import { resolveWorkspacePrimaryAction, WORKSPACE_PRIMARY_ACTION_LABELS } from './workspace-actions'
 
 export interface WorkspaceLayoutProps {
   projectName: string
@@ -29,7 +30,6 @@ export interface WorkspaceLayoutProps {
   showProjectContext?: boolean
   generationContent?: ReactNode
   activePanel: WorkspacePanelId
-  primaryActionLabel?: string
   primaryActionDisabled?: boolean
   secondaryPanelContent?: ReactNode
   onTogglePanel: (panel: Exclude<WorkspacePanelId, null>) => void
@@ -62,7 +62,6 @@ export function WorkspaceLayout({
   showProjectContext = true,
   generationContent,
   activePanel,
-  primaryActionLabel,
   primaryActionDisabled,
   secondaryPanelContent,
   onTogglePanel,
@@ -92,6 +91,17 @@ export function WorkspaceLayout({
   const panelContent = secondaryPanelContent ?? retainedPanelContent
   const panelOpen = Boolean(activePanel && secondaryPanelContent)
 
+  // Same lifecycle-aware action resolution as the topbar, for the mobile menu.
+  const primaryActionKind = resolveWorkspacePrimaryAction({
+    activeArtifact,
+    hasAc,
+    hasTasks,
+  })
+  const primaryActionLabel =
+    primaryActionKind && primaryActionKind !== 'implementation'
+      ? WORKSPACE_PRIMARY_ACTION_LABELS[primaryActionKind]
+      : null
+
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
       <WorkspaceTopbar
@@ -109,7 +119,6 @@ export function WorkspaceLayout({
         exportPending={exportPending}
         showProjectContext={showProjectContext && !hasGenerationContent}
         generationPending={hasGenerationContent}
-        primaryActionLabel={primaryActionLabel}
         primaryActionDisabled={primaryActionDisabled}
         onSelectArtifact={onSelectArtifact}
         onOpenProjectContext={() => onTogglePanel('context')}
@@ -223,10 +232,30 @@ export function WorkspaceLayout({
                 Version History
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenExport}>
-                Export (.md)
-              </DropdownMenuItem>
-              {onPrimaryAction ? (
+              {primaryActionKind === 'implementation' && onImplementWithAI ? (
+                <>
+                  <DropdownMenuItem
+                    className="text-[14px] leading-5"
+                    disabled={
+                      implementationAccessLoading ||
+                      (implementationEntitled && !implementationAvailable)
+                    }
+                    onClick={onImplementWithAI}
+                  >
+                    Implement with AI
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[14px] leading-5"
+                    disabled={exportPending}
+                    onClick={onOpenExport}
+                  >
+                    Export ZIP
+                  </DropdownMenuItem>
+                </>
+              ) : primaryActionKind &&
+                primaryActionKind !== 'implementation' &&
+                onPrimaryAction &&
+                primaryActionLabel ? (
                 <DropdownMenuItem
                   className="text-[14px] leading-5"
                   disabled={primaryActionDisabled}

@@ -12,21 +12,9 @@ import { ArtifactVersionDiff } from '@/components/layout/main-workspace/artifact
 import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import { useToast } from '@/components/ui/toast'
-import { useBillingQuery } from '@/features/billing/hooks/use-billing'
-import { hasActivePaidEntitlement } from '@/features/billing/domain/billing-schema'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
-import {
-  getExportAvailability,
-  getImplementationReadiness,
-} from './domain/implementation-readiness'
-import { buildImplementationPrompt } from '@/features/project-handoff/domain/implementation-prompt'
-import { ImplementationPromptDialog } from '@/features/project-handoff/components/implementation-prompt-dialog'
-import { PricingModal } from '@/features/billing/components/pricing-modal'
-import {
-  downloadPreparedProjectArchive,
-  prepareProjectArchive,
-} from '@/features/project-export/domain/file-generation'
+import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import {
   useProjectQuery,
@@ -74,7 +62,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
-  const billingQuery = useBillingQuery(user?.id)
   const refetchProject = projectQuery.refetch
   const project = projectQuery.data
   const saveMutation = useSaveTaskWorkspaceMutation(ownerId)
@@ -124,16 +111,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const [restoreVersionId, setRestoreVersionId] = useState<string | null>(null)
   const [isRestoringVersion, setIsRestoringVersion] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
-  const [implementationPromptOpen, setImplementationPromptOpen] = useState(false)
-  const [pricingModalOpen, setPricingModalOpen] = useState(false)
-  const [implementationPromptState, setImplementationPromptState] = useState<{
-    prompt: string | null
-    error: string | null
-  }>({ prompt: null, error: null })
-  const [exportPending, setExportPending] = useState(false)
   const restoreInFlightRef = useRef(false)
-  const exportInFlightRef = useRef(false)
-  const implementationTriggerRef = useRef<HTMLButtonElement>(null)
   const initializedRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -296,83 +274,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     })
   }
 
-  function prepareImplementationPrompt() {
-    if (!project) {
-      setImplementationPromptState({
-        prompt: null,
-        error: 'This project is no longer available.',
-      })
-      return
-    }
-    try {
-      const prompt = buildImplementationPrompt(project.name)
-      if (!prompt.trim()) {
-        throw new Error('The implementation prompt is empty.')
-      }
-      setImplementationPromptState({ prompt, error: null })
-    } catch (error) {
-      setImplementationPromptState({
-        prompt: null,
-        error: error instanceof Error ? error.message : 'Could not prepare the prompt.',
-      })
-    }
-  }
-
-  function openImplementationPrompt() {
-    if (!implementationEntitled) {
-      setPricingModalOpen(true)
-      return
-    }
-    if (!readiness.available || !project) {
-      return
-    }
-    prepareImplementationPrompt()
-    setImplementationPromptOpen(true)
-  }
-
-  function changeImplementationPromptOpen(open: boolean) {
-    setImplementationPromptOpen(open)
-    if (!open) {
-      setImplementationPromptState({ prompt: null, error: null })
-    }
-  }
-
-  async function exportProjectZip() {
-    if (exportInFlightRef.current) {
-      return
-    }
-    if (!project) {
-      toast.add({
-        type: 'error',
-        title: "Couldn't export this project.",
-        description: 'Project is no longer available.',
-        timeout: 6000,
-      })
-      return
-    }
-    if (!getExportAvailability(project).available) {
-      navigateToArtifact('prd')
-      return
-    }
-    exportInFlightRef.current = true
-    setExportPending(true)
-    try {
-      const prepared = await prepareProjectArchive(project)
-      downloadPreparedProjectArchive(prepared)
-      toast.add({ title: 'Project export download started.', timeout: 3500 })
-    } catch (error) {
-      toast.add({
-        type: 'error',
-        title: "Couldn't export this project.",
-        description: error instanceof Error ? error.message : 'The archive could not be prepared.',
-        timeout: 6000,
-      })
-    } finally {
-      exportInFlightRef.current = false
-      setExportPending(false)
-    }
-  }
-
   function togglePanel(panel: Exclude<WorkspacePanelId, null>) {
     if (panel === 'ai') {
       setActivePanel(null)
@@ -389,10 +290,10 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
   // Authoritative committed-artifact availability shared with the route guards and navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
-  const readiness = getImplementationReadiness(project, workspace?.tasks ?? [])
-  const implementationEntitled = Boolean(
-    billingQuery.data && hasActivePaidEntitlement(billingQuery.data.subscription),
-  )
+  const implementationActions = useWorkspaceImplementationActions(project, {
+    tasks: workspace?.tasks,
+    onExportUnavailable: () => navigateToArtifact('prd'),
+  })
   const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
   const providerTaskContext =
@@ -491,14 +392,13 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}
       activePanel={visiblePanel}
-      implementationAvailable={readiness.available}
-      implementationEntitled={implementationEntitled}
-      implementationAccessLoading={billingQuery.isLoading}
-      implementationTriggerRef={implementationTriggerRef}
-      exportPending={exportPending}
+      implementationAvailable={implementationActions.implementationAvailable}
+      implementationEntitled={implementationActions.implementationEntitled}
+      implementationAccessLoading={implementationActions.implementationAccessLoading}
+      implementationTriggerRef={implementationActions.implementationTriggerRef}
+      exportPending={implementationActions.exportPending}
       showProjectContext={false}
-      onImplementWithAI={openImplementationPrompt}
-      primaryActionDisabled={true}
+      onImplementWithAI={implementationActions.openImplementationPrompt}
       secondaryPanelContent={
         visiblePanel === 'ai' ? (
           <ProjectAssistantWorkspacePanel
@@ -565,7 +465,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         })
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
-      onOpenExport={() => void exportProjectZip()}
+      onOpenExport={implementationActions.exportProjectZip}
       onRetrySave={() => {
         clearError()
         if (workspace) {
@@ -726,22 +626,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         }}
         onConfirm={() => void confirmTaskVersionRestore(restoreVersion)}
       />
-      <PricingModal
-        open={pricingModalOpen}
-        onOpenChange={setPricingModalOpen}
-        title="Upgrade your plan"
-        description="Unlock implementation with your AI coding agent."
-      />
-
-      <ImplementationPromptDialog
-        key={projectId}
-        open={implementationPromptOpen}
-        prompt={implementationPromptState.prompt}
-        preparationError={implementationPromptState.error}
-        finalFocus={implementationTriggerRef}
-        onOpenChange={changeImplementationPromptOpen}
-        onRetry={prepareImplementationPrompt}
-      />
+      {implementationActions.dialogs}
     </WorkspaceLayout>
   )
 }

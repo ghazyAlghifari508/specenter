@@ -7,10 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import type { PrdDocument } from '@/schemas/prd'
-import type { AcWorkspaceState } from '@/schemas/ac'
-import { createAcFilename, serializeAcToMarkdown } from '../domain/criteria'
 export interface SourceRequirementDialogProps {
   open: boolean
   requirementId: string | null
@@ -60,74 +56,6 @@ export function SourceRequirementDialog({
     </Dialog>
   )
 }
-
-export interface ExportAcDialogProps {
-  open: boolean
-  projectName: string
-  prdDocument: PrdDocument | null
-  featureNodes: FeatureHierarchyNode[]
-  workspace: AcWorkspaceState
-  onOpenChange: (open: boolean) => void
-  onExportComplete?: (filename: string, markdown: string) => void
-}
-
-export function ExportAcDialog({
-  open,
-  projectName,
-  workspace,
-  prdDocument,
-  featureNodes,
-  onOpenChange,
-  onExportComplete,
-}: ExportAcDialogProps) {
-  const filename = createAcFilename(projectName)
-
-  function handleExport() {
-    const markdown = serializeAcToMarkdown(
-      projectName,
-      workspace.criteria,
-      prdDocument,
-      featureNodes,
-      workspace.document ?? null,
-    )
-    if (typeof window !== 'undefined' && typeof URL.createObjectURL === 'function') {
-      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-      const objectUrl = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = filename
-      anchor.style.display = 'none'
-      document.body.appendChild(anchor)
-      anchor.click()
-      document.body.removeChild(anchor)
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 250)
-    }
-    onExportComplete?.(filename, markdown)
-    onOpenChange(false)
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[340px]">
-        <DialogHeader>
-          <DialogTitle>Export</DialogTitle>
-          <DialogDescription>Acceptance criteria as Markdown</DialogDescription>
-        </DialogHeader>
-        <div className="rounded-[9px] border border-accent bg-accent-soft/20 px-3 py-2.5">
-          <p className="text-[13px] font-medium text-foreground">Markdown (.md)</p>
-          <p className="text-[11px] text-foreground-secondary">{filename}</p>
-        </div>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={handleExport}>Export</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export interface TaskGenerationReviewDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void

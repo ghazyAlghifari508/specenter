@@ -1,0 +1,256 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  resolveWorkspacePrimaryAction,
+  WORKSPACE_PRIMARY_ACTION_LABELS,
+} from '@/components/layout/main-workspace/workspace-actions'
+import { WorkspaceTopbar } from '@/components/layout/main-workspace/workspace-topbar'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+describe('resolveWorkspacePrimaryAction', () => {
+  it('maps Spec only to Generate AC', () => {
+    expect(
+      resolveWorkspacePrimaryAction({ activeArtifact: 'prd', hasAc: false, hasTasks: false }),
+    ).toBe('generate-ac')
+  })
+
+  it('maps Spec with committed AC to Open AC', () => {
+    expect(
+      resolveWorkspacePrimaryAction({ activeArtifact: 'prd', hasAc: true, hasTasks: false }),
+    ).toBe('open-ac')
+  })
+
+  it('maps AC without committed Tasks to Generate Tasks', () => {
+    expect(
+      resolveWorkspacePrimaryAction({ activeArtifact: 'ac', hasAc: true, hasTasks: false }),
+    ).toBe('generate-tasks')
+  })
+
+  it('lets committed Tasks take precedence in every workspace', () => {
+    for (const activeArtifact of ['prd', 'ac', 'tasks'] as const) {
+      expect(resolveWorkspacePrimaryAction({ activeArtifact, hasAc: true, hasTasks: true })).toBe(
+        'implementation',
+      )
+    }
+  })
+
+  it('never exposes Implementation before Tasks commit or during generation', () => {
+    expect(
+      resolveWorkspacePrimaryAction({ activeArtifact: 'ac', hasAc: true, hasTasks: false }),
+    ).not.toBe('implementation')
+    expect(
+      resolveWorkspacePrimaryAction({
+        activeArtifact: 'prd',
+        hasAc: false,
+        hasTasks: true,
+        generationPending: true,
+      }),
+    ).toBeNull()
+    expect(
+      resolveWorkspacePrimaryAction({ activeArtifact: 'tasks', hasAc: true, hasTasks: false }),
+    ).toBeNull()
+  })
+
+  it('keeps the approved primary labels', () => {
+    expect(WORKSPACE_PRIMARY_ACTION_LABELS).toEqual({
+      'generate-ac': 'Generate AC',
+      'open-ac': 'Open AC',
+      'generate-tasks': 'Generate tasks',
+    })
+  })
+})
+
+interface TopbarRenderOptions {
+  activeArtifact: 'prd' | 'ac' | 'tasks'
+  hasAc: boolean
+  hasTasks: boolean
+  generationPending?: boolean
+  implementationEntitled?: boolean
+  onPrimaryAction?: () => void
+  onImplementWithAI?: () => void
+  onOpenExport?: () => void
+}
+
+describe('workspace topbar lifecycle actions', () => {
+  let container: HTMLDivElement
+  const roots: ReturnType<typeof createRoot>[] = []
+
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+  })
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) {
+      act(() => root.unmount())
+    }
+    container.remove()
+    // Radix portals outlive the container; clear them so menus never leak across tests.
+    document.body.replaceChildren()
+  })
+
+  function renderTopbar({
+    activeArtifact,
+    hasAc,
+    hasTasks,
+    generationPending,
+    implementationEntitled,
+    onPrimaryAction = vi.fn(),
+    onImplementWithAI = vi.fn(),
+    onOpenExport = vi.fn(),
+  }: TopbarRenderOptions) {
+    const root = createRoot(container)
+    roots.push(root)
+    act(() => {
+      root.render(
+        <WorkspaceTopbar
+          projectName="Lifecycle Project"
+          activeArtifact={activeArtifact}
+          hasAc={hasAc}
+          acNeedsReview={false}
+          hasTasks={hasTasks}
+          tasksNeedsReview={false}
+          saveState="saved"
+          generationPending={generationPending}
+          implementationAvailable
+          implementationEntitled={implementationEntitled}
+          onSelectArtifact={() => {}}
+          onOpenProjectContext={() => {}}
+          onNavigateFeatureCanvas={() => {}}
+          onNavigateTechStack={() => {}}
+          onNavigateDiscovery={() => {}}
+          onBackToProjects={() => {}}
+          onOpenExport={onOpenExport}
+          onImplementWithAI={onImplementWithAI}
+          onPrimaryAction={onPrimaryAction}
+        />,
+      )
+    })
+    return root
+  }
+
+  function visibleButtons(): HTMLButtonElement[] {
+    return Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
+  }
+
+  function buttonByText(text: string): HTMLButtonElement | undefined {
+    return visibleButtons().find((button) => button.textContent?.trim() === text)
+  }
+
+  it('shows Generate AC only when Spec exists alone, with no standalone Export', () => {
+    renderTopbar({ activeArtifact: 'prd', hasAc: false, hasTasks: false })
+    expect(buttonByText('Generate AC')).toBeTruthy()
+    expect(buttonByText('Export')).toBeUndefined()
+    expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
+  })
+
+  it('shows Open AC with a trailing right arrow when AC is committed and Tasks is not', () => {
+    const onPrimaryAction = vi.fn()
+    renderTopbar({
+      activeArtifact: 'prd',
+      hasAc: true,
+      hasTasks: false,
+      onPrimaryAction,
+    })
+    const openAc = buttonByText('Open AC')
+    expect(openAc).toBeTruthy()
+    // Exactly one icon (the right arrow after the label); no terminal/external-link icon.
+    expect(openAc?.querySelectorAll('svg')).toHaveLength(1)
+    expect(buttonByText('Export')).toBeUndefined()
+    expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
+    act(() => openAc?.click())
+    expect(onPrimaryAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows Generate Tasks only in the AC workspace before Tasks commit', () => {
+    renderTopbar({ activeArtifact: 'ac', hasAc: true, hasTasks: false })
+    expect(buttonByText('Generate tasks')).toBeTruthy()
+    expect(buttonByText('Open AC')).toBeUndefined()
+    expect(buttonByText('Export')).toBeUndefined()
+    expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
+  })
+
+  it.each(['prd', 'ac', 'tasks'] as const)(
+    'shows the same Implementation dropdown (no primary action, no standalone Export) in the %s workspace after Tasks commit',
+    async (activeArtifact) => {
+      const onImplementWithAI = vi.fn()
+      const onOpenExport = vi.fn()
+      renderTopbar({
+        activeArtifact,
+        hasAc: true,
+        hasTasks: true,
+        onImplementWithAI,
+        onOpenExport,
+      })
+
+      const trigger = container.querySelector<HTMLButtonElement>(
+        '[aria-label="Implementation actions"]',
+      )!
+      expect(trigger).toBeTruthy()
+      expect(trigger.textContent?.trim()).toBe('Implementation')
+      // Text + chevron only: the single svg is the chevron, no terminal icon.
+      expect(trigger.querySelectorAll('svg')).toHaveLength(1)
+      expect(buttonByText('Generate AC')).toBeUndefined()
+      expect(buttonByText('Open AC')).toBeUndefined()
+      expect(buttonByText('Generate tasks')).toBeUndefined()
+      expect(buttonByText('Export')).toBeUndefined()
+
+      await act(async () => {
+        trigger.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      const menuItems = Array.from(document.body.querySelectorAll('[role="menuitem"]'))
+      expect(menuItems.map((item) => item.textContent?.trim())).toEqual([
+        'Implement with AI',
+        'Export ZIP',
+      ])
+      act(() => (menuItems[0] as HTMLElement).click())
+      expect(onImplementWithAI).toHaveBeenCalledTimes(1)
+
+      await act(async () => {
+        trigger.click()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+      const exportItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find(
+        (item) => item.textContent?.trim() === 'Export ZIP',
+      )!
+      act(() => (exportItem as HTMLElement).click())
+      expect(onOpenExport).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('does not expose Implementation while generation is in progress', () => {
+    renderTopbar({
+      activeArtifact: 'ac',
+      hasAc: true,
+      hasTasks: true,
+      generationPending: true,
+    })
+    expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
+  })
+
+  it('keeps Implement with AI selectable for unentitled plans so the upgrade flow can open', async () => {
+    const onImplementWithAI = vi.fn()
+    renderTopbar({
+      activeArtifact: 'prd',
+      hasAc: true,
+      hasTasks: true,
+      implementationEntitled: false,
+      onImplementWithAI,
+    })
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Implementation actions"]',
+    )!
+    await act(async () => {
+      trigger.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const implementItem = document.body.querySelector<HTMLElement>('[role="menuitem"]')!
+    expect(implementItem.getAttribute('aria-disabled')).toBeNull()
+    act(() => implementItem.click())
+    expect(onImplementWithAI).toHaveBeenCalledTimes(1)
+  })
+})
