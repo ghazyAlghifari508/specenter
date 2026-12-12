@@ -18,8 +18,9 @@ import {
   type ProjectArtifactId,
 } from '@/features/projects/domain/artifact-availability'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
+import { useUpdateDesignLayoutMutation } from '@/features/projects/hooks/use-projects'
+import { DesignCanvas } from './components/design-canvas'
 import { useMockSessionStore } from '@/stores/mock-session'
-import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectService } from '@/services/projects'
 
 export interface DesignWorkspacePageProps {
@@ -28,12 +29,13 @@ export interface DesignWorkspacePageProps {
 }
 
 /**
- * Design workspace (R38.33 foundation): the canonical Design artifact made
- * visible as a neutral screen collection plus its read-only Design
- * Direction. No canvas, dragging, frame editing, or HTML rendering —
- * isolated-frame rendering arrives in R38.34. Generation itself is owned by
- * the AC workspace controller; this page only presents the committed
- * artifact and hands "Generate tasks" back to that controller.
+ * Design workspace (R38.34): the canonical Design artifact presented as a
+ * functional HTML Design Canvas — committed screens rendered as live,
+ * isolated frames with pan/zoom/drag, device switching, Preview, and
+ * read-only Code inspection. Generation itself is owned by the AC
+ * workspace controller; this page presents the artifact, persists layout
+ * state through the project record, and hands "Generate tasks" back to
+ * that controller.
  */
 export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
   return (
@@ -56,6 +58,7 @@ function DesignWorkspacePageContent({ projectId, projectService }: DesignWorkspa
     void activateArtifact('design')
   }, [activateArtifact])
 
+  const updateDesignLayout = useUpdateDesignLayoutMutation(ownerId, projectService)
   const implementationActions = useWorkspaceImplementationActions(project)
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
@@ -193,7 +196,10 @@ function DesignWorkspacePageContent({ projectId, projectService }: DesignWorkspa
           <p className="text-[13px] text-foreground-secondary">Loading design…</p>
         </div>
       ) : artifact && hasScreens ? (
-        <DesignArtifactView artifact={artifact} />
+        <DesignCanvas
+          artifact={artifact}
+          onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
+        />
       ) : (
         <div className="flex h-full items-center justify-center p-6">
           <EmptyState
@@ -204,108 +210,5 @@ function DesignWorkspacePageContent({ projectId, projectService }: DesignWorkspa
         </div>
       )}
     </WorkspaceLayout>
-  )
-}
-
-function DesignArtifactView({ artifact }: { artifact: ProjectDesignArtifact }) {
-  const direction = artifact.designDirection
-  const palette = [
-    ['Primary', direction.colorPalette.primary],
-    ['Background', direction.colorPalette.background],
-    ['Surface', direction.colorPalette.surface],
-    ['On surface', direction.colorPalette.onSurface],
-  ] as const
-  const tokenEntries = Object.entries(direction.tokens)
-
-  return (
-    <section aria-label="Design" className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-[860px] px-5 py-6 sm:px-6">
-        <h1 className="text-[20px] font-semibold tracking-[-0.01em] text-foreground">Design</h1>
-        <p className="mt-1 text-[12px] text-foreground-secondary">
-          From Spec version {artifact.sourceReferences.specificationVersionId} · Acceptance Criteria
-          version {artifact.sourceReferences.acceptanceCriteriaVersionId}
-        </p>
-
-        <section
-          aria-label="Design direction"
-          className="mt-5 rounded-[8px] border border-border bg-background p-4"
-        >
-          <h2 className="text-[14px] font-semibold text-foreground">Design direction</h2>
-          <dl className="mt-3 space-y-2 text-[13px]">
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-foreground-secondary">Preset</dt>
-              <dd className="font-medium text-foreground">{direction.designSystemPreset}</dd>
-              <dd className="text-foreground-secondary">
-                ({direction.source === 'selected' ? 'Selected direction' : 'Default direction'})
-              </dd>
-            </div>
-            <div className="flex flex-wrap gap-x-2">
-              <dt className="text-foreground-secondary">Typography</dt>
-              <dd className="text-foreground">
-                {direction.typography.primary}
-                <span className="text-foreground-secondary">
-                  {' '}
-                  · fallback {direction.typography.fallback}
-                </span>
-              </dd>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-              <dt className="text-foreground-secondary">Palette</dt>
-              {palette.map(([label, value]) => (
-                <dd key={label} className="flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="inline-block size-3.5 rounded-full border border-border"
-                    style={{ backgroundColor: value }}
-                  />
-                  <span className="text-foreground">
-                    {label} <span className="text-foreground-secondary">{value}</span>
-                  </span>
-                </dd>
-              ))}
-            </div>
-            {tokenEntries.length > 0 ? (
-              <div className="flex flex-wrap gap-x-2">
-                <dt className="text-foreground-secondary">Tokens</dt>
-                <dd className="text-foreground">
-                  {tokenEntries.map(([name, value]) => `${name}: ${value}`).join(' · ')}
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-          {direction.guidelines.length > 0 ? (
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-foreground-secondary">
-              {direction.guidelines.map((guideline) => (
-                <li key={guideline}>{guideline}</li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-
-        <h2 className="mt-7 text-[15px] font-semibold text-foreground">Application screens</h2>
-        <ul className="mt-3 space-y-2.5">
-          {artifact.screens.map((screen) => (
-            <li
-              key={screen.id}
-              className="flex items-start justify-between gap-4 rounded-[8px] border border-border bg-background p-4"
-            >
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-foreground">{screen.name}</p>
-                {screen.description ? (
-                  <p className="mt-1 text-[13px] text-foreground-secondary">{screen.description}</p>
-                ) : null}
-                <p className="mt-1.5 text-[12px] text-foreground-secondary">
-                  {screen.screenType} · {screen.viewport.width}×{screen.viewport.height}
-                </p>
-              </div>
-              <p className="shrink-0 whitespace-nowrap text-[12px] text-foreground-secondary">
-                {screen.featureIds.length} features · {screen.acceptanceCriterionIds.length}{' '}
-                criteria
-              </p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
   )
 }
