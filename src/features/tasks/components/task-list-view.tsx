@@ -9,11 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import type {
-  ImplementationTask,
-  TaskImplementationStatus,
-  TaskPhase,
-} from '@/schemas/task'
+import type { ImplementationTask, TaskImplementationStatus, TaskPhase } from '@/schemas/task'
 import { setTaskStatus } from '../domain/task-commands'
 import {
   buildTaskListGroups,
@@ -109,88 +105,96 @@ export function TaskListView({
   }
 
   return (
-    <div className="task-list-scroll min-h-0 min-w-0 flex-1 overflow-auto px-3 py-3 lg:px-5">
-      {order.hasCycle ? (
-        <p className="mb-2 text-[12px] text-warning-text" role="status">
-          Dependency repair required — recommended order is unavailable.
-        </p>
-      ) : null}
-      {selectedInScope > 0 ? (
-        <div className="mb-2 flex items-center gap-3 text-[12px] text-foreground-secondary">
-          <span>{selectedInScope} selected</span>
-          <button
-            type="button"
-            onClick={clearTaskSelection}
-            className="font-medium text-foreground hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            Deselect all
-          </button>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {order.hasCycle || selectedInScope > 0 ? (
+        <div className="shrink-0 px-3 pt-3 lg:px-5">
+          <div className="flex flex-col gap-2">
+            {order.hasCycle ? (
+              <p className="text-[12px] text-warning-text" role="status">
+                Dependency repair required — recommended order is unavailable.
+              </p>
+            ) : null}
+            {selectedInScope > 0 ? (
+              <div className="flex items-center gap-3 text-[12px] text-foreground-secondary">
+                <span>{selectedInScope} selected</span>
+                <button
+                  type="button"
+                  onClick={clearTaskSelection}
+                  className="font-medium text-foreground hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  Deselect all
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : null}
-      <div className="min-w-[680px]">
-        <table className="w-full border-collapse border-spacing-0 text-left">
-          <thead>
-            <tr className="border-b border-border">
-              <th scope="col" className="sticky top-0 z-10 w-10 bg-surface px-3 py-2.5">
-                <Checkbox
-                  aria-label="Select all tasks"
-                  checked={headerSelection === 'all'}
-                  indeterminate={headerSelection === 'some'}
-                  onCheckedChange={(checked) => setTasksSelected(scopedIds, checked)}
+      <div className="task-list-scroll min-h-0 min-w-0 flex-1 overflow-auto px-3 pb-3 lg:px-5">
+        <div className="min-w-[680px]">
+          <table className="w-full border-collapse border-spacing-0 text-left">
+            <thead>
+              <tr className="border-b border-border">
+                <th scope="col" className="sticky top-0 z-10 w-10 bg-surface px-3 py-2.5">
+                  <Checkbox
+                    aria-label="Select all tasks"
+                    checked={headerSelection === 'all'}
+                    indeterminate={headerSelection === 'some'}
+                    onCheckedChange={(checked) => setTasksSelected(scopedIds, checked)}
+                  />
+                </th>
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary"
+                >
+                  Task
+                </th>
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 hidden w-[140px] bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary md:table-cell"
+                >
+                  Phase
+                </th>
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 w-[168px] bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary"
+                >
+                  Status
+                </th>
+                <th
+                  scope="col"
+                  className="sticky top-0 z-10 w-[168px] bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary"
+                >
+                  Priority
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) => (
+                <TaskGroupRows
+                  key={group.key}
+                  group={group}
+                  collapsed={collapsedGroups.has(group.key)}
+                  phases={phases}
+                  selectedTaskIds={selectedTaskIds}
+                  onToggleGroup={() => toggleGroup(group.key)}
+                  onToggleTask={toggleTaskSelected}
+                  onSetGroupSelected={(selected) =>
+                    setTasksSelected(
+                      group.tasks.map((task) => task.id),
+                      selected,
+                    )
+                  }
+                  onOpenTask={selectTask}
+                  onChangeStatus={(task, status) =>
+                    runCommand('Update task status', (current) =>
+                      setTaskStatus(current, task.id, status),
+                    )
+                  }
                 />
-              </th>
-              <th
-                scope="col"
-                className="sticky top-0 z-10 bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary"
-              >
-                Task
-              </th>
-              <th
-                scope="col"
-                className="sticky top-0 z-10 hidden w-[140px] bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary md:table-cell"
-              >
-                Phase
-              </th>
-              <th
-                scope="col"
-                className="sticky top-0 z-10 w-[168px] bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary"
-              >
-                Status
-              </th>
-              <th
-                scope="col"
-                className="sticky top-0 z-10 w-[168px] bg-surface px-3 py-2.5 text-[13px] font-medium text-foreground-secondary"
-              >
-                Priority
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((group) => (
-              <TaskGroupRows
-                key={group.key}
-                group={group}
-                collapsed={collapsedGroups.has(group.key)}
-                phases={phases}
-                selectedTaskIds={selectedTaskIds}
-                onToggleGroup={() => toggleGroup(group.key)}
-                onToggleTask={toggleTaskSelected}
-                onSetGroupSelected={(selected) =>
-                  setTasksSelected(
-                    group.tasks.map((task) => task.id),
-                    selected,
-                  )
-                }
-                onOpenTask={selectTask}
-                onChangeStatus={(task, status) =>
-                  runCommand('Update task status', (current) =>
-                    setTaskStatus(current, task.id, status),
-                  )
-                }
-              />
-            ))}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   )
@@ -291,10 +295,7 @@ function TaskGroupRows({
                   {phase?.title ?? ''}
                 </td>
                 <td className="px-3 py-3.5 align-middle">
-                  <TaskStatusMenu
-                    task={task}
-                    onChange={(status) => onChangeStatus(task, status)}
-                  />
+                  <TaskStatusMenu task={task} onChange={(status) => onChangeStatus(task, status)} />
                 </td>
                 <td className="px-3 py-3.5 align-middle">
                   <TaskPriorityIndicator priority={task.priority} showLabel />

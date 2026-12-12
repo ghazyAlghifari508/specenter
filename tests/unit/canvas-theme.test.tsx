@@ -246,7 +246,6 @@ describe('planning canvas theme resolution', () => {
   })
 
   it('keeps Canvas complete and uses canonical progress without search or filter controls', () => {
-
     act(() => {
       root.render(
         <ThemeProvider defaultPreference="light">
@@ -316,10 +315,15 @@ describe('planning canvas theme resolution', () => {
     act(() => taskCheckbox?.click())
     expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual(['task_theme_2'])
     expect(container.textContent).toContain('1 selected')
-    const phaseButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Product features'),
+    const phaseTrigger = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.getAttribute('aria-label')?.startsWith('Implementation phase'),
     )
-    act(() => phaseButton?.click())
+    act(() => phaseTrigger?.click())
+    const phaseOption = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+    ).find((item) => item.textContent?.includes('Product features'))
+    expect(phaseOption).not.toBeUndefined()
+    act(() => phaseOption?.click())
     expect(useTaskWorkspaceStore.getState().phaseId).toBe('phase-features')
     expect(container.textContent).toContain('Search transaction tasks')
     expect(container.textContent).not.toContain('Theme a canvas node')
