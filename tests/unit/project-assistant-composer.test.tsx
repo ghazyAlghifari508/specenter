@@ -11,6 +11,21 @@ import {
   ProjectAssistantPanel,
   type ProjectAssistantPanelProps,
 } from '@/features/project-assistant/components/project-assistant-panel'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  ProjectAssistantProvider,
+  useProjectAssistant,
+  type ProjectAssistantContextValue,
+} from '@/features/project-assistant/project-assistant-provider'
+import {
+  clearMockProjectLibrary,
+  createMockProjectService,
+  seedMockProjectLibrary,
+} from '@/services/mock/projects'
+import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
+import { useMockSessionStore } from '@/stores/mock-session'
+import type { TaskAssistantRequest, TaskAssistantResponse } from '@/services/task-assistant'
+import type { ProjectRecord } from '@/schemas/project'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -262,5 +277,248 @@ describe('assistant composer auto-growth', () => {
     })
     expect(handlers.onNewConversation).toHaveBeenCalledTimes(1)
     expect(handlers.onSelectConversation).not.toHaveBeenCalled()
+  })
+  it('shows the selected task inside the composer with a contextual placeholder and focus', async () => {
+    await render({
+      target: 'tasks',
+      draft: '',
+      selectedContext: {
+        target: 'tasks',
+        context: { projectId: 'project-1', selectedTaskIds: ['task_1'] },
+      },
+      contextLabel: 'Implement Monthly budget',
+    })
+    const field = textarea()
+    expect(field.value).toBe('')
+    expect(field.placeholder).toBe('What would you like to change?')
+    expect(composer().textContent).toContain('Implement Monthly budget')
+    expect(composer().querySelector('button[aria-label="Remove task context"]')).not.toBeNull()
+    const title = composer().querySelector<HTMLElement>('[title="Implement Monthly budget"]')
+    expect(title?.className).toContain('truncate')
+    const buttonLabels = [...container.querySelectorAll('button')].map((button) =>
+      button.textContent?.trim(),
+    )
+    expect(buttonLabels).not.toContain('Clarify')
+    expect(buttonLabels).not.toContain('Split')
+    expect(buttonLabels).not.toContain('Dependencies')
+    expect(buttonLabels).not.toContain('Estimate')
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+    expect(document.activeElement).toBe(field)
+  })
+  it('removing the task context clears only the context and preserves the draft', async () => {
+    await render({
+      target: 'tasks',
+      draft: 'Split into two flows',
+      selectedContext: {
+        target: 'tasks',
+        context: { projectId: 'project-1', selectedTaskIds: ['task_1'] },
+      },
+      contextLabel: 'Implement Monthly budget',
+    })
+    const remove = composer().querySelector<HTMLButtonElement>(
+      'button[aria-label="Remove task context"]',
+    )!
+    await act(async () => {
+      remove.click()
+    })
+    expect(handlers.onClearContext).toHaveBeenCalledTimes(1)
+    expect(handlers.onDraftChange).not.toHaveBeenCalled()
+    expect(textarea().value).toBe('Split into two flows')
+    expect(textarea().placeholder).toBe('What would you like to change?')
+  })
+  it('uses the default placeholder without a task context', async () => {
+    await render({ target: 'tasks', draft: '' })
+    expect(textarea().placeholder).toBe('Ask anything about your project...')
+    expect(composer().querySelector('button[aria-label="Remove task context"]')).toBeNull()
+  })
+})
+
+describe('project assistant explicit composer target (R38.27)', () => {
+  const USER = {
+    id: 'owner-r3827',
+    displayName: 'R38 Tester',
+    email: 'r3827@example.com',
+    provider: 'google' as const,
+  }
+  let container: HTMLElement
+  let root: Root
+  let project: ProjectRecord
+  let assistantValue: ProjectAssistantContextValue | null = null
+
+  function Probe() {
+    assistantValue = useProjectAssistant()
+    return null
+  }
+
+  beforeEach(() => {
+    clearMockProjectLibrary()
+    useMockSessionStore.getState().signInMock(USER, { onboardingStatus: 'completed' })
+    assistantValue = null
+    const [fixture] = createSourceProjectFixtures(USER.id)
+    project = {
+      ...fixture!,
+      taskGenerationResult: {
+        operationId: 'op_r3827_tasks',
+        projectId: fixture!.id,
+        sourcePrdRevision: 'rev_prd',
+        sourceAcRevision: 'rev_ac',
+        sourceFeatureRevision: '',
+        sourceStackRevision: '',
+        tasks: [
+          {
+            id: 'task_1',
+            displayId: 'T-001',
+            title: 'Implement Monthly budget',
+            description: 'Monthly budget objective',
+            groupId: 'product-features',
+            featureIds: [],
+            sourceRequirementIds: [],
+            sourceCriterionIds: [],
+            status: 'To do',
+            prerequisiteTaskIds: [],
+          },
+        ],
+        generatedAt: '2026-12-01T00:00:00.000Z',
+      },
+    }
+    seedMockProjectLibrary({ ownerId: USER.id, projects: [project] })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount()
+    })
+    container.remove()
+    clearMockProjectLibrary()
+  })
+
+  async function renderProvider(services?: {
+    tasks: { askTask: (request: TaskAssistantRequest) => Promise<TaskAssistantResponse> }
+  }) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ProjectAssistantProvider
+            projectId={project.id}
+            projectService={createMockProjectService()}
+            services={services}
+          >
+            <Probe />
+          </ProjectAssistantProvider>
+        </QueryClientProvider>,
+      )
+    })
+    await vi.waitFor(() => {
+      expect(assistantValue?.project?.id).toBe(project.id)
+    })
+  }
+
+  it('preserves the explicit Tasks target and context across artifact navigation', async () => {
+    await renderProvider()
+    const explicitContext = {
+      target: 'tasks' as const,
+      context: { projectId: project.id, selectedTaskIds: ['task_1'] },
+    }
+    await act(async () => {
+      assistantValue!.setTarget('tasks')
+      assistantValue!.setSelectedContext(explicitContext)
+      assistantValue!.setDraft('Split this task into two')
+    })
+    await act(async () => {
+      await assistantValue!.activateArtifact('prd')
+    })
+    expect(assistantValue!.activeArtifact).toBe('prd')
+    expect(assistantValue!.target).toBe('tasks')
+    expect(assistantValue!.selectedContext).toEqual(explicitContext)
+    expect(assistantValue!.draft).toBe('Split this task into two')
+
+    await act(async () => {
+      assistantValue!.setTarget('prd')
+    })
+    expect(assistantValue!.selectedContext).toBeNull()
+    expect(assistantValue!.draft).toBe('Split this task into two')
+
+    await act(async () => {
+      assistantValue!.setDraft('')
+    })
+    await act(async () => {
+      await assistantValue!.activateArtifact('ac')
+    })
+    expect(assistantValue!.target).toBe('ac')
+  })
+
+  it('honors an explicit null context and locks the submitted request target', async () => {
+    const capturedTaskIds: string[][] = []
+    const resolvers: Array<{
+      promise: Promise<TaskAssistantResponse>
+      resolve: (value: TaskAssistantResponse) => void
+    }> = []
+    const askTask = (request: TaskAssistantRequest) => {
+      capturedTaskIds.push([...(request.selectedTaskIds ?? [])])
+      const deferred: {
+        promise: Promise<TaskAssistantResponse>
+        resolve: (value: TaskAssistantResponse) => void
+      } = {} as {
+        promise: Promise<TaskAssistantResponse>
+        resolve: (value: TaskAssistantResponse) => void
+      }
+      deferred.promise = new Promise<TaskAssistantResponse>((resolve) => {
+        deferred.resolve = resolve
+      })
+      resolvers.push(deferred)
+      return deferred.promise
+    }
+    await renderProvider({ tasks: { askTask } })
+    await act(async () => {
+      assistantValue!.setTarget('tasks')
+      assistantValue!.setSelectedContext({
+        target: 'tasks',
+        context: { projectId: project.id, selectedTaskIds: ['task_1'] },
+      })
+    })
+
+    const firstSubmit = assistantValue!.submit('Split this task', {
+      target: 'tasks',
+      context: null,
+    })
+    await vi.waitFor(() => {
+      expect(capturedTaskIds).toHaveLength(1)
+    })
+    expect(capturedTaskIds[0]).toEqual([])
+    await act(async () => {
+      resolvers[0]!.resolve({ content: 'No proposal', proposal: null, limited: false })
+      await firstSubmit
+    })
+
+    const secondSubmit = assistantValue!.submit('Split this task again', { target: 'tasks' })
+    await vi.waitFor(() => {
+      expect(capturedTaskIds).toHaveLength(2)
+    })
+    expect(capturedTaskIds[1]).toEqual(['task_1'])
+    await act(async () => {
+      assistantValue!.setTarget('prd')
+    })
+    await act(async () => {
+      resolvers[1]!.resolve({ content: 'Proposal ready', proposal: null, limited: false })
+      await secondSubmit
+    })
+    const messages = assistantValue!.conversation!.messages
+    expect(messages.filter((message) => message.role === 'assistant').map((m) => m.target)).toEqual(
+      ['tasks', 'tasks'],
+    )
+    expect(messages.filter((message) => message.role === 'user').map((m) => m.target)).toEqual([
+      'tasks',
+      'tasks',
+    ])
   })
 })

@@ -60,7 +60,7 @@ export interface ProjectAssistantSubmitOptions {
   contextualAction?: string
 }
 
-interface ProjectAssistantContextValue {
+export interface ProjectAssistantContextValue {
   project: ProjectRecord | null
   state: ProjectAssistantState | null
   conversation: ProjectAssistantConversation | null
@@ -134,7 +134,12 @@ export function ProjectAssistantProvider({
   const [activeArtifact, setActiveArtifact] = useState<ProjectAssistantArtifactTarget | null>(null)
   const [target, setTargetState] = useState<ProjectAssistantArtifactTarget>('prd')
   const targetRef = useRef<ProjectAssistantArtifactTarget>('prd')
-  const [draft, setDraft] = useState('')
+  const [draft, setDraftState] = useState('')
+  const draftRef = useRef('')
+  const setDraft = useCallback((value: string) => {
+    draftRef.current = value
+    setDraftState(value)
+  }, [])
   const [selectedContext, setSelectedContextState] =
     useState<SelectedProjectAssistantContext | null>(null)
   const selectedContextRef = useRef<SelectedProjectAssistantContext | null>(null)
@@ -286,10 +291,17 @@ export function ProjectAssistantProvider({
 
   const activateArtifact = useCallback(
     async (nextArtifact: ProjectAssistantArtifactTarget) => {
+      // Artifact navigation must not silently retarget an explicit composer
+      // state (attached context or typed draft) to the newly opened artifact;
+      // only an explicit composer target change does that (R38.27).
+      const hasExplicitComposerState =
+        selectedContextRef.current !== null || draftRef.current.trim() !== ''
       if (currentArtifactRef.current !== nextArtifact) {
         currentArtifactRef.current = nextArtifact
         setActiveArtifact(nextArtifact)
-        setTarget(nextArtifact)
+        if (!hasExplicitComposerState) {
+          setTarget(nextArtifact)
+        }
       }
       await ensureInitialized(nextArtifact)
     },
@@ -365,7 +377,10 @@ export function ProjectAssistantProvider({
       }
 
       const baseRevision = getArtifactBaseRevision(projectSnapshot, requestTarget)
-      const selectedContext = options.context ?? selectedContextRef.current
+      // An explicit null context (cleared in the composer) must win over the
+      // stored context; only an omitted option falls back to it.
+      const selectedContext =
+        options.context === undefined ? selectedContextRef.current : options.context
       const requestContext = selectedContext?.target === requestTarget ? selectedContext : null
       const requestId = createId('request')
       const controller = new AbortController()
@@ -468,6 +483,7 @@ export function ProjectAssistantProvider({
       projectId,
       queryClient,
       services,
+      setDraft,
     ],
   )
 
@@ -584,6 +600,7 @@ export function ProjectAssistantProvider({
       selectedContext,
       assistantOpen,
       pendingReview,
+      setDraft,
       setTarget,
       setSelectedContext,
       clearSelectedContext,

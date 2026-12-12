@@ -107,7 +107,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     setAssistantOpen,
     setTarget,
     setSelectedContext,
-    setDraft,
   } = assistant
   useEffect(() => {
     void activateArtifact('tasks')
@@ -258,7 +257,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       target: 'tasks',
       context: { projectId, selectedTaskIds: [taskId] },
     })
-    setDraft('Suggest a focused improvement for this task, with clear acceptance details.')
     setAssistantOpen(true)
   }
 
@@ -397,13 +395,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   )
   const graphIssues = workspace ? collectDependencyIssues(workspace.tasks, projectId) : []
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
-  const selectedTask = workspace?.tasks.find((task) => task.id === workspace.selectedTaskId)
-  const selectedAssistantContext = selectedTask
-    ? {
-        target: 'tasks' as const,
-        context: { projectId, selectedTaskIds: [selectedTask.id] },
-      }
-    : null
+  const providerTaskContext =
+    assistant.selectedContext?.target === 'tasks' ? assistant.selectedContext : null
+  const contextTask = providerTaskContext
+    ? workspace?.tasks.find((task) => task.id === providerTaskContext.context.selectedTaskIds[0])
+    : undefined
   const selectedHistoryView =
     historyView.projectId === projectId
       ? historyView
@@ -507,31 +503,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         visiblePanel === 'ai' ? (
           <ProjectAssistantWorkspacePanel
             artifactTarget="tasks"
-            selectedContext={selectedAssistantContext}
-            contextLabel={selectedTask ? `${selectedTask.displayId} · ${selectedTask.title}` : null}
-            contextualActions={[
-              {
-                label: 'Clarify',
-                action: 'clarify',
-                prompt: 'Clarify this task and its completion criteria.',
-              },
-              {
-                label: 'Split',
-                action: 'split',
-                prompt: 'Suggest a smaller, well-scoped breakdown of this task.',
-              },
-              {
-                label: 'Dependencies',
-                action: 'dependencies',
-                prompt: 'Review this task for missing dependencies.',
-              },
-              {
-                label: 'Estimate',
-                action: 'estimate',
-                prompt: 'Suggest an effort estimate with a short rationale.',
-              },
-            ]}
-            onClearContext={() => selectTask(null)}
+            selectedContext={providerTaskContext}
+            contextLabel={providerTaskContext ? (contextTask?.title ?? 'Selected task') : null}
+            onClearContext={() => assistant.clearSelectedContext()}
             onReviewProposal={(proposalId) => {
               if (saveStatus === 'saved' && assistant.project?.taskWorkspaceState) {
                 initialize(projectId, assistant.project.taskWorkspaceState)

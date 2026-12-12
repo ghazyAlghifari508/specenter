@@ -130,32 +130,9 @@ const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
       icon: GitCompare,
     },
   ],
-  tasks: [
-    {
-      title: 'Review dependencies',
-      description: 'Review prerequisites and dependencies',
-      prompt: 'Review prerequisites and dependencies in the task plan.',
-      icon: Workflow,
-    },
-    {
-      title: 'Improve task order',
-      description: 'Check the implementation sequence',
-      prompt: 'Check whether the implementation sequence is appropriate.',
-      icon: ListChecks,
-    },
-    {
-      title: 'Refine a task',
-      description: 'Improve implementation details',
-      prompt: 'Help me improve the implementation details of a specific task.',
-      icon: PenLine,
-    },
-    {
-      title: 'Check completeness',
-      description: 'Compare with the PRD and acceptance criteria',
-      prompt: 'Identify missing implementation work based on the PRD and acceptance criteria.',
-      icon: GitCompare,
-    },
-  ],
+  // No tasks shortcuts: the mock assistant only supports free-form requests
+  // such as a split proposal for the selected task (R38.27).
+  tasks: [],
 }
 
 export interface ProjectAssistantPanelProps {
@@ -232,6 +209,9 @@ export function ProjectAssistantPanel({
   const [showScrollButton, setShowScrollButton] = useState(false)
 
   const shortcuts = SHORTCUTS[target]
+  const taskContext = selectedContext?.target === 'tasks' ? selectedContext : null
+  const taskContextKey = taskContext ? taskContext.context.selectedTaskIds.join(',') : null
+  const previousTaskContextKeyRef = useRef<string | null>(null)
   const hasMessages = Boolean(conversation?.messages.length)
   const selectedTarget = TARGET_OPTIONS.find((option) => option.target === target)!
   const visibleTargets = useMemo(() => {
@@ -311,6 +291,14 @@ export function ProjectAssistantPanel({
       textarea.setSelectionRange(textarea.value.length, textarea.value.length)
     }, 0)
   }
+
+  useEffect(() => {
+    const previousTaskContextKey = previousTaskContextKeyRef.current
+    previousTaskContextKeyRef.current = taskContextKey
+    if (taskContextKey && taskContextKey !== previousTaskContextKey) {
+      focusComposerAtEnd()
+    }
+  }, [taskContextKey])
 
   function openTargetMenu(event?: MouseEvent<HTMLButtonElement>) {
     event?.stopPropagation()
@@ -617,7 +605,7 @@ export function ProjectAssistantPanel({
         onSubmit={handleSubmit}
         className="relative z-10 shrink-0 bg-surface px-2.5 pb-2.5 pt-1"
       >
-        {selectedContext || contextLabel ? (
+        {!taskContext && (selectedContext || contextLabel) ? (
           <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[12px] text-foreground-muted">
             <span className="min-w-0 flex-1 truncate">
               {contextLabel ?? 'Selected project context'}
@@ -655,6 +643,22 @@ export function ProjectAssistantPanel({
           className="relative rounded-[14px] bg-surface-secondary p-3"
           data-testid="project-assistant-composer"
         >
+          {taskContext ? (
+            <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-0.5 text-[13px] leading-[18px] text-foreground-secondary">
+              <ListChecks className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate" title={contextLabel ?? undefined}>
+                {contextLabel ?? 'Selected task'}
+              </span>
+              <button
+                type="button"
+                aria-label="Remove task context"
+                onClick={onClearContext}
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           <textarea
             ref={textareaRef}
             aria-label="Ask anything about your project"
@@ -673,7 +677,9 @@ export function ProjectAssistantPanel({
               }
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Ask anything about your project..."
+            placeholder={
+              taskContext ? 'What would you like to change?' : 'Ask anything about your project...'
+            }
             rows={1}
             style={{
               minHeight: COMPOSER_TEXTAREA_MIN_HEIGHT,

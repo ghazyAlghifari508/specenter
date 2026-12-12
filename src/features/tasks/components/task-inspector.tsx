@@ -1,4 +1,4 @@
-import { AlertTriangle, ExternalLink, MessageSquareText, X } from 'lucide-react'
+import { Check, ChevronRight, ExternalLink, MessageSquareText, X } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/button'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { acknowledgeTaskReview } from '../domain/task-commands'
@@ -7,7 +7,6 @@ import {
   getGroupLabel,
   getTaskPhases,
   getTaskStatusLabel,
-  getUnfinishedPrerequisiteIds,
   resolveTaskPhase,
 } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
@@ -49,7 +48,9 @@ export function TaskInspector({
     return null
   }
   const byId = new Map(workspace.tasks.map((item) => [item.id, item]))
-  const unfinished = getUnfinishedPrerequisiteIds(workspace.tasks, task.id)
+  const completedPrerequisites = task.prerequisiteTaskIds.filter(
+    (id) => byId.get(id)?.status === 'Done',
+  ).length
   const dependents = workspace.tasks.filter((item) => item.prerequisiteTaskIds.includes(task.id))
   const references: RequirementReference[] = [
     ...task.sourceRequirementIds.map((id) => ({ id, type: 'Requirement' as const })),
@@ -93,15 +94,6 @@ export function TaskInspector({
             </span>
             <TaskPriorityIndicator priority={task.priority} showLabel />
           </div>
-          {unfinished.length > 0 ? (
-            <div className="mt-2.5 flex items-start gap-1.5 rounded-[8px] border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[12px] text-warning-text">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              <span>
-                {unfinished.length} prerequisite{unfinished.length === 1 ? '' : 's'} not done:{' '}
-                {unfinished.map((id) => byId.get(id)?.displayId ?? id).join(', ')}
-              </span>
-            </div>
-          ) : null}
           {task.reviewState.required ? (
             <div className="mt-2.5 rounded-[8px] border border-warning/30 bg-warning-subtle px-2 py-1.5 text-[12px] text-warning-text">
               <p>
@@ -147,36 +139,62 @@ export function TaskInspector({
         ) : null}
 
         {task.prerequisiteTaskIds.length > 0 ? (
-          <InspectorSection title="Dependencies">
-            <ul className="space-y-1">
+          <InspectorSection
+            title="Dependencies"
+            meta={`${completedPrerequisites} of ${task.prerequisiteTaskIds.length} complete`}
+          >
+            <ul className="space-y-0.5">
               {task.prerequisiteTaskIds.map((id) => {
                 const prerequisite = byId.get(id)
-                const label = (
+                const completed = prerequisite?.status === 'Done'
+                const indicator = completed ? (
+                  <Check className="size-3.5 text-foreground-secondary" aria-hidden="true" />
+                ) : (
+                  <span className="size-3 rounded-full border border-foreground-muted" />
+                )
+                const rowContent = (
                   <>
-                    <span className="font-mono text-[11px] text-foreground-muted">
-                      {prerequisite?.displayId ?? id}
-                    </span>{' '}
-                    <span className="text-foreground-secondary">
-                      {prerequisite?.title ?? 'Missing task'}
+                    <span
+                      aria-hidden="true"
+                      className="mt-[3px] flex size-4 shrink-0 items-center justify-center"
+                    >
+                      {indicator}
                     </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className="block truncate text-[13px] leading-[18px] text-foreground"
+                        title={prerequisite?.title ?? 'Missing task'}
+                      >
+                        {prerequisite?.title ?? 'Missing task'}
+                      </span>
+                      <span className="mt-0.5 block text-[12px] leading-[16px] text-foreground-muted">
+                        {prerequisite?.displayId ?? id} ·{' '}
+                        {prerequisite ? getTaskStatusLabel(prerequisite.status) : 'Missing'}
+                      </span>
+                    </span>
+                    {prerequisite ? (
+                      <ChevronRight
+                        className="mt-1 size-3.5 shrink-0 text-foreground-muted"
+                        aria-hidden="true"
+                      />
+                    ) : null}
                   </>
                 )
                 return (
-                  <li key={id} className="flex items-center justify-between gap-2 text-[13px]">
+                  <li key={id}>
                     {prerequisite ? (
                       <button
                         type="button"
-                        className="min-w-0 truncate text-left hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+                        className="flex w-full min-w-0 items-start gap-2.5 rounded-[6px] px-1.5 py-1.5 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
                         onClick={() => selectTask(prerequisite.id)}
                       >
-                        {label}
+                        {rowContent}
                       </button>
                     ) : (
-                      <span className="min-w-0 truncate">{label}</span>
+                      <span className="flex min-w-0 items-start gap-2.5 px-1.5 py-1.5">
+                        {rowContent}
+                      </span>
                     )}
-                    <span className="shrink-0 text-[12px] text-foreground-muted">
-                      {prerequisite ? getTaskStatusLabel(prerequisite.status) : '—'}
-                    </span>
                   </li>
                 )
               })}
@@ -255,13 +273,22 @@ export function TaskInspector({
   )
 }
 
-function InspectorSection({ title, children }: { title: string; children: React.ReactNode }) {
+function InspectorSection({
+  title,
+  meta,
+  children,
+}: {
+  title: string
+  meta?: string
+  children: React.ReactNode
+}) {
   return (
     <section>
-      <div className="mb-1.5 flex items-center justify-between">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
         <h4 className="text-[12px] font-semibold uppercase tracking-[0.06em] text-foreground-secondary">
           {title}
         </h4>
+        {meta ? <span className="text-[12px] text-foreground-muted">{meta}</span> : null}
       </div>
       {children}
     </section>
