@@ -59,12 +59,34 @@ describe('resolveWorkspacePrimaryAction', () => {
     ).toBe('generate-tasks')
   })
 
-  it('lets committed Tasks take precedence in every workspace', () => {
-    for (const activeArtifact of ['prd', 'ac', 'design', 'tasks'] as const) {
+  it('lets committed Tasks take precedence outside the legacy AC case', () => {
+    for (const activeArtifact of ['prd', 'design', 'tasks'] as const) {
       expect(resolveWorkspacePrimaryAction({ activeArtifact, hasAc: true, hasTasks: true })).toBe(
         'implementation',
       )
     }
+    expect(
+      resolveWorkspacePrimaryAction({
+        activeArtifact: 'ac',
+        hasAc: true,
+        hasDesign: true,
+        hasTasks: true,
+      }),
+    ).toBe('implementation')
+    expect(
+      resolveWorkspacePrimaryAction({
+        activeArtifact: 'ac',
+        hasAc: true,
+        designNotApplicable: true,
+        hasTasks: true,
+      }),
+    ).toBe('implementation')
+  })
+
+  it('still offers Generate Design on AC for legacy Tasks without Design', () => {
+    expect(
+      resolveWorkspacePrimaryAction({ activeArtifact: 'ac', hasAc: true, hasTasks: true }),
+    ).toBe('generate-design')
   })
 
   it('never exposes Implementation before Tasks commit or during generation', () => {
@@ -225,7 +247,7 @@ describe('workspace topbar lifecycle actions', () => {
     expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
   })
 
-  it.each(['prd', 'ac', 'design', 'tasks'] as const)(
+  it.each(['prd', 'design', 'tasks'] as const)(
     'shows the same Implementation dropdown (no primary action, no standalone Export) in the %s workspace after Tasks commit',
     async (activeArtifact) => {
       const onImplementWithAI = vi.fn()
@@ -273,6 +295,12 @@ describe('workspace topbar lifecycle actions', () => {
       expect(onOpenExport).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('shows Generate Design instead of Implementation on AC for legacy Tasks without Design', () => {
+    renderTopbar({ activeArtifact: 'ac', hasAc: true, hasTasks: true })
+    expect(buttonByText('Generate Design')).toBeTruthy()
+    expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
+  })
 
   it('does not expose Implementation while generation is in progress', () => {
     renderTopbar({

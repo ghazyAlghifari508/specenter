@@ -6,14 +6,16 @@ import type { WorkspaceArtifactId } from './artifact-tabs'
  * - `generate-ac`: Spec is committed, acceptance criteria are not.
  * - `open-ac`: acceptance criteria are committed but design/tasks are not;
  *   the Spec workspace offers navigation to the existing artifact.
- * - `generate-design`: AC is committed, tasks are not, and Design does not
- *   exist yet for an applicable (UI-bearing) project.
+ * - `generate-design`: AC is committed and Design does not exist yet for an
+ *   applicable (UI-bearing) project. On the AC tab it also wins over committed
+ *   Tasks for legacy projects whose Tasks predate Design: Tasks stay reachable
+ *   without a fabricated Design, but creating one must remain possible.
  * - `open-design`: Design is committed but tasks are not; the AC workspace
  *   offers navigation to the existing artifact.
  * - `generate-tasks`: AC is committed (and Design is committed or not
  *   applicable), tasks are not.
  * - `implementation`: tasks are committed; replaces every earlier action in
- *   all workspaces.
+ *   all workspaces except the AC tab described above.
  */
 export type WorkspacePrimaryActionKind =
   | 'generate-ac'
@@ -41,7 +43,8 @@ export interface WorkspacePrimaryActionInput {
  * Resolves the workspace primary action from committed artifact availability
  * (never from the active route alone, in-progress generation, streaming
  * partials, previews, or unapproved proposals). A committed Tasks artifact
- * takes precedence over every earlier generation/navigation action.
+ * takes precedence over every earlier generation/navigation action, except
+ * Generate Design on the AC tab of an eligible legacy project (below).
  */
 export function resolveWorkspacePrimaryAction({
   activeArtifact,
@@ -53,6 +56,12 @@ export function resolveWorkspacePrimaryAction({
 }: WorkspacePrimaryActionInput): WorkspacePrimaryActionKind | null {
   if (generationPending) {
     return null
+  }
+  // Legacy pre-Design projects hold committed Tasks while Design was never
+  // generated (see resolveArtifactAvailability). On the AC tab they must still
+  // be able to generate Design; elsewhere committed Tasks keep precedence.
+  if (activeArtifact === 'ac' && hasAc && !hasDesign && !designNotApplicable) {
+    return 'generate-design'
   }
   if (hasTasks) {
     return 'implementation'
