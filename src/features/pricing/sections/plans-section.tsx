@@ -3,11 +3,9 @@ import { ArrowDown } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { getButtonClassName } from '@/components/ui/button'
 import { BillingPeriodSelector } from '@/features/pricing/components/billing-period-selector'
-import { PricingPlanCard } from '@/features/pricing/components/pricing-plan-card'
+import { PricingMatrix } from '@/features/pricing/components/pricing-matrix'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
-import { PLAN_CATALOG, PLAN_ORDER, type BillingPeriod } from '@/features/pricing/pricing-content'
-import { useInView } from '@/features/landing/lib/use-in-view'
-import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
+import { type BillingPeriod } from '@/features/pricing/pricing-content'
 import { cn } from '@/lib/cn'
 
 export interface PlansSectionProps {
@@ -21,14 +19,6 @@ export interface PlansSectionProps {
  * components also used by the pricing modal.
  */
 export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSectionProps) {
-  const prefersReducedMotion = usePrefersReducedMotion()
-  const { ref: gridRef, inView } = useInView<HTMLDivElement>({
-    threshold: 0.1,
-    triggerOnce: true,
-    fallbackInView: true,
-  })
-  const revealed = inView || prefersReducedMotion
-
   return (
     <section
       aria-labelledby="pricing-page-heading"
@@ -56,40 +46,25 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
         </div>
 
         {/* Two columns on tablet, four connected columns on desktop, stacked on mobile */}
-        <div
-          ref={gridRef}
-          className="mt-8 grid grid-cols-1 gap-5 md:mt-10 md:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-border lg:overflow-hidden lg:rounded-[12px] lg:border lg:border-border lg:bg-surface"
-        >
-          {PLAN_ORDER.map((planId, planIndex) => {
-            const tier = PLAN_CATALOG[planId]
-
-            return (
-              <PricingPlanCard
-                key={tier.id}
-                planId={tier.id}
-                billingPeriod={billingPeriod}
-                revealed={revealed}
-                transitionDelay={prefersReducedMotion ? '0ms' : `${planIndex * 80}ms`}
-                className="lg:rounded-none lg:border-0"
-                action={
-                  <Link
-                    to="/register"
-                    onClick={() => saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-cards')}
-                    className={cn(
-                      getButtonClassName({
-                        variant: tier.highlighted ? 'primary' : 'secondary',
-                        size: 'md',
-                      }),
-                      'w-full justify-center',
-                    )}
-                  >
-                    {tier.ctaLabel}
-                  </Link>
-                }
-              />
-            )
-          })}
-        </div>
+        <PricingMatrix
+          billingPeriod={billingPeriod}
+          className="mt-8 md:mt-10"
+          renderPlanAction={(tier, { variant }) => (
+            <Link
+              to="/register"
+              onClick={() => saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-cards')}
+              className={cn(
+                getButtonClassName({
+                  variant,
+                  size: 'md',
+                }),
+                'w-full justify-center',
+              )}
+            >
+              {tier.ctaLabel}
+            </Link>
+          )}
+        />
 
         {/* Compare plans anchor link */}
         <div className="mt-5 flex justify-end">

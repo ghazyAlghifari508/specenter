@@ -1,5 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowDown } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,7 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/loading'
 import { BillingPeriodSelector } from '@/features/pricing/components/billing-period-selector'
-import { PricingPlanCard } from '@/features/pricing/components/pricing-plan-card'
+import { PricingMatrix } from '@/features/pricing/components/pricing-matrix'
 import { readSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
 import type { BillingPeriod } from '@/features/pricing/pricing-content'
 import type {
@@ -19,7 +18,6 @@ import type {
   BillingInterval,
   BillingPlanId,
 } from '@/features/billing/domain/billing-schema'
-import { BILLING_PLAN_ORDER } from '@/features/billing/domain/billing-catalog'
 import {
   createCheckoutIntent,
   writeCheckoutIntent,
@@ -57,12 +55,11 @@ export function PricingModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!w-[1152px] max-h-[90dvh] !gap-0 overflow-hidden p-6 md:p-8">
+      <DialogContent className="!w-[min(1152px,calc(100vw-3rem))] max-h-[calc(100dvh-3rem)] !gap-0 overflow-hidden p-6 md:p-8">
         <PricingModalContent
           billingService={billingService}
           title={title}
           description={description}
-          onClose={() => onOpenChange(false)}
         />
       </DialogContent>
     </Dialog>
@@ -93,12 +90,10 @@ function PricingModalContent({
   billingService,
   title,
   description,
-  onClose,
 }: {
   billingService: BillingService
   title: string
   description?: string
-  onClose: () => void
 }) {
   const navigate = useNavigate()
   const user = useMockSessionStore((state) => state.user)
@@ -154,7 +149,7 @@ function PricingModalContent({
 
   return (
     <>
-      <div className="pricing-modal-scroll min-h-0 overflow-y-auto">
+      <div className="pricing-modal-scroll min-h-0 flex-1 overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="!text-[26px] !font-medium !leading-[1.25]">{title}</DialogTitle>
           {description ? (
@@ -170,12 +165,10 @@ function PricingModalContent({
               Loading plans.
             </p>
             <Skeleton className="mx-auto h-10 w-[220px]" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Skeleton className="h-[420px] rounded-[12px]" />
-              <Skeleton className="h-[420px] rounded-[12px]" />
-              <Skeleton className="h-[420px] rounded-[12px]" />
-              <Skeleton className="h-[420px] rounded-[12px]" />
-            </div>
+            <PricingMatrix
+              billingPeriod={interval}
+              renderPlanAction={() => <Skeleton className="h-10 w-full" />}
+            />
           </div>
         ) : query.isError || !billing || !user ? (
           <div className="mt-6">
@@ -187,7 +180,7 @@ function PricingModalContent({
             />
           </div>
         ) : (
-          <div className="mt-6 flex flex-col">
+          <div className="mt-5 flex flex-col">
             <BillingPeriodSelector
               billingPeriod={interval}
               onBillingPeriodChange={setPeriodOverride}
@@ -215,51 +208,34 @@ function PricingModalContent({
               </div>
             ) : null}
 
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {BILLING_PLAN_ORDER.map((planId) => {
+            <PricingMatrix
+              billingPeriod={interval}
+              className="mt-5"
+              renderPlanAction={(tier, { variant }) => {
+                const planId = tier.id
                 const action = resolveAction(billing, planId)
                 const scheduled =
                   billing.subscription.scheduledPlanId === planId && action === 'unavailable'
                 const disabled = action === 'current' || action === 'unavailable'
-                const emphasized = action === 'upgrade' || action === 'renew'
 
                 return (
-                  <PricingPlanCard
-                    key={planId}
-                    planId={planId}
-                    billingPeriod={interval}
-                    action={
-                      <Button
-                        variant={emphasized ? 'primary' : 'secondary'}
-                        size="md"
-                        className="w-full justify-center"
-                        disabled={disabled}
-                        title={
-                          action === 'unavailable'
-                            ? 'Manage your current subscription before changing plans.'
-                            : undefined
-                        }
-                        onClick={() => handleChoose(planId, action)}
-                      >
-                        {scheduled ? 'Scheduled' : actionLabel(action)}
-                      </Button>
+                  <Button
+                    variant={variant}
+                    size="md"
+                    className="w-full justify-center"
+                    disabled={disabled}
+                    title={
+                      action === 'unavailable'
+                        ? 'Manage your current subscription before changing plans.'
+                        : undefined
                     }
-                  />
+                    onClick={() => handleChoose(planId, action)}
+                  >
+                    {scheduled ? 'Scheduled' : actionLabel(action)}
+                  </Button>
                 )
-              })}
-            </div>
-
-            <div className="mt-6 flex justify-center">
-              <Link
-                to="/pricing"
-                hash="compare-plans"
-                onClick={onClose}
-                className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-foreground transition-colors hover:text-accent-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-              >
-                <span>Compare all features</span>
-                <ArrowDown className="size-3.5 text-foreground-secondary" aria-hidden="true" />
-              </Link>
-            </div>
+              }}
+            />
           </div>
         )}
       </div>
