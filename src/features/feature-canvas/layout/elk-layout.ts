@@ -20,6 +20,7 @@ export interface HierarchyLayoutNode {
 }
 
 export const TASKS_CONTAINER_KIND = 'tasks-container'
+export const SUBFEATURES_CONTAINER_KIND = 'subfeatures-container'
 
 const ROOT_TO_MODULE_Y = 80
 const MODULE_TO_FEATURE_Y = 34
@@ -59,9 +60,7 @@ function childrenOfKind(
   parentId: string,
   kind: string,
 ): HierarchyLayoutNode[] {
-  return nodes
-    .filter((n) => n.parentId === parentId && n.kind === kind)
-    .sort(sortByOrder)
+  return nodes.filter((n) => n.parentId === parentId && n.kind === kind).sort(sortByOrder)
 }
 
 /**

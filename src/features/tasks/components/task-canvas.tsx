@@ -8,7 +8,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react'
-import { Check } from 'lucide-react'
+import { Check, Layers } from 'lucide-react'
 import {
   CanvasZoomControls,
   MAX_CANVAS_ZOOM,
@@ -18,14 +18,19 @@ import { FloatingTools } from '@/features/feature-canvas/components/floating-too
 import { FeatureCanvasNode } from '@/features/feature-canvas/components/nodes/feature-node'
 import { ModuleCanvasNode } from '@/features/feature-canvas/components/nodes/module-node'
 import { ProjectCanvasNode } from '@/features/feature-canvas/components/nodes/project-node'
-import { SubfeatureCanvasNode } from '@/features/feature-canvas/components/nodes/subfeature-node'
-import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
+import type {
+  FeatureHierarchyNode,
+  FeaturePriority,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
 import {
   computeHierarchyCounts,
   computeNodeBranchCounts,
   getVisibleHierarchyProjection,
 } from '@/features/feature-canvas/domain/hierarchy-selectors'
-import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
+import {
+  SUBFEATURES_CONTAINER_KIND,
+  TASKS_CONTAINER_KIND,
+} from '@/features/feature-canvas/layout/elk-layout'
 import type { CanvasToolMode } from '@/features/feature-canvas/store/feature-canvas-store'
 import {
   Dialog,
@@ -35,15 +40,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useTheme } from '@/lib/theme'
-import { buildTaskHierarchyGraph } from '../canvas/task-hierarchy-graph'
+import { buildTaskHierarchyGraph, resolveTaskDirectOwner } from '../canvas/task-hierarchy-graph'
+import { computeTaskCanvasLayoutPositions } from '../canvas/task-canvas-layout'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TasksContainerNode } from './tasks-container-node'
+import { SubfeaturesContainerNode } from './subfeatures-container-node'
 
 const NODE_TYPES = {
   project: ProjectCanvasNode,
   module: ModuleCanvasNode,
   feature: FeatureCanvasNode,
-  subfeature: SubfeatureCanvasNode,
+  'subfeatures-container': SubfeaturesContainerNode,
   'tasks-container': TasksContainerNode,
 } as const
 
@@ -61,6 +68,19 @@ export function TaskCanvas(props: TaskCanvasProps) {
   )
 }
 
+function getPriorityShortLabel(priority: FeaturePriority | null): string | null {
+  switch (priority) {
+    case 'must-have':
+      return 'Must'
+    case 'should-have':
+      return 'Should'
+    case 'optional':
+      return 'Optional'
+    default:
+      return null
+  }
+}
+
 function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   const { resolvedTheme } = useTheme()
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
@@ -70,13 +90,15 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   const [collapsedIds, setCollapsedIds] = useState<readonly string[]>([])
   const [selectedNodeIds, setSelectedNodeIds] = useState<readonly string[]>([])
   const [viewAllContainerId, setViewAllContainerId] = useState<string | null>(null)
+  const [selectedSubfeatureId, setSelectedSubfeatureId] = useState<string | null>(null)
+  const [viewAllSubfeaturesContainerId, setViewAllSubfeaturesContainerId] = useState<string | null>(
+    null,
+  )
   const reactFlow = useReactFlow()
 
   const handleToggleCollapse = useCallback((nodeId: string) => {
     setCollapsedIds((current) =>
-      current.includes(nodeId)
-        ? current.filter((id) => id !== nodeId)
-        : [...current, nodeId],
+      current.includes(nodeId) ? current.filter((id) => id !== nodeId) : [...current, nodeId],
     )
   }, [])
 
@@ -87,6 +109,10 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     [selectTask],
   )
 
+  const handleInspectSubfeature = useCallback((subfeatureId: string) => {
+    setSelectedSubfeatureId(subfeatureId)
+  }, [])
+
   const graph = useMemo(
     () => buildTaskHierarchyGraph(hierarchyNodes, workspace?.tasks ?? []),
     [hierarchyNodes, workspace?.tasks],
@@ -95,6 +121,11 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   const projection = useMemo(
     () => getVisibleHierarchyProjection([...hierarchyNodes], collapsedIds),
     [hierarchyNodes, collapsedIds],
+  )
+
+  const hierarchyNodeById = useMemo(
+    () => new Map(hierarchyNodes.map((node) => [node.id, node])),
+    [hierarchyNodes],
   )
 
   const { flowNodes, flowEdges } = useMemo(() => {
@@ -110,62 +141,78 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     const visibleContainers = graph.containers.filter(
       (container) => !hierarchyIdSet.has(container.ownerId) || visibleIdSet.has(container.ownerId),
     )
+    const visibleSubfeatureContainers = graph.subfeatureContainers.filter((container) =>
+      visibleIdSet.has(container.featureId),
+    )
 
     const layoutNodes = [
-      ...projection.visibleNodes.map((node) => ({
-        id: node.id,
-        kind: node.kind,
-        parentId: node.parentId,
-        order: node.order,
+      ...projection.visibleNodes
+        .filter((node) => node.kind !== 'subfeature')
+        .map((node) => ({
+          id: node.id,
+          kind: node.kind,
+          parentId: node.parentId,
+          order: node.order,
+        })),
+      ...visibleSubfeatureContainers.map((container) => ({
+        id: container.id,
+        kind: SUBFEATURES_CONTAINER_KIND,
+        parentId: container.featureId,
+        order: 0,
       })),
       ...visibleContainers.map((container) => ({
         id: container.id,
-        kind: 'tasks-container',
+        kind: TASKS_CONTAINER_KIND,
         parentId: container.ownerId,
         order: 0,
       })),
     ]
-    const positions = computeHierarchyLayoutPositions(layoutNodes, graph.dimensions)
+    const positions = computeTaskCanvasLayoutPositions(layoutNodes, graph.dimensions)
     const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
 
-    const hierarchyFlowNodes: Node[] = projection.visibleNodes.map((node) => {
-      const isSelected = selectedSet.has(node.id)
-      if (node.kind === 'project') {
-        return {
-          id: node.id,
-          type: 'project',
-          position: positionOf(node.id),
-          selected: isSelected,
-          data: {
-            nodeId: node.id,
-            title: node.title,
-            moduleCount: counts.moduleCount,
-            featureCount: counts.featureCount,
-            isSelected,
-            isSearchMatch: false,
-          },
+    const hierarchyFlowNodes: Node[] = projection.visibleNodes
+      .filter(
+        (node): node is FeatureHierarchyNode & { kind: 'project' | 'module' | 'feature' } =>
+          node.kind !== 'subfeature',
+      )
+      .map((node) => {
+        const isSelected = selectedSet.has(node.id)
+        if (node.kind === 'project') {
+          return {
+            id: node.id,
+            type: 'project',
+            position: positionOf(node.id),
+            selected: isSelected,
+            data: {
+              nodeId: node.id,
+              title: node.title,
+              moduleCount: counts.moduleCount,
+              featureCount: counts.featureCount,
+              isSelected,
+              isSearchMatch: false,
+            },
+          }
         }
-      }
-      if (node.kind === 'module') {
-        const branchCounts = computeNodeBranchCounts([...hierarchyNodes], node.id)
-        return {
-          id: node.id,
-          type: 'module',
-          position: positionOf(node.id),
-          selected: isSelected,
-          data: {
-            nodeId: node.id,
-            title: node.title,
-            featureCount: branchCounts.featureCount,
-            subfeatureCount: branchCounts.subfeatureCount,
-            isCollapsed: collapsedSet.has(node.id),
-            isSelected,
-            isSearchMatch: false,
-            onToggleCollapse: handleToggleCollapse,
-          },
+        if (node.kind === 'module') {
+          const branchCounts = computeNodeBranchCounts([...hierarchyNodes], node.id)
+          return {
+            id: node.id,
+            type: 'module',
+            position: positionOf(node.id),
+            selected: isSelected,
+            data: {
+              nodeId: node.id,
+              title: node.title,
+              featureCount: branchCounts.featureCount,
+              subfeatureCount: branchCounts.subfeatureCount,
+              isCollapsed: collapsedSet.has(node.id),
+              isSelected,
+              isSearchMatch: false,
+              onToggleCollapse: handleToggleCollapse,
+            },
+          }
         }
-      }
-      if (node.kind === 'feature') {
+        // The filter above leaves only feature nodes at this fallthrough.
         const branchCounts = computeNodeBranchCounts([...hierarchyNodes], node.id)
         return {
           id: node.id,
@@ -183,21 +230,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
             onToggleCollapse: handleToggleCollapse,
           },
         }
-      }
-      return {
-        id: node.id,
-        type: 'subfeature',
-        position: positionOf(node.id),
-        selected: isSelected,
-        data: {
-          nodeId: node.id,
-          title: node.title,
-          priority: node.priority,
-          isSelected,
-          isSearchMatch: false,
-        },
-      }
-    })
+      })
 
     const containerFlowNodes: Node[] = visibleContainers.map((container) => {
       const dimension = graph.dimensions[container.id]!
@@ -223,32 +256,84 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
       }
     })
 
+    const subfeatureContainerFlowNodes: Node[] = visibleSubfeatureContainers.map((container) => {
+      const dimension = graph.dimensions[container.id]!
+      return {
+        id: container.id,
+        type: 'subfeatures-container',
+        position: positionOf(container.id),
+        width: dimension.width,
+        height: dimension.height,
+        selected: selectedSet.has(container.id),
+        data: {
+          containerId: container.id,
+          featureId: container.featureId,
+          featureTitle: container.featureTitle,
+          previewSubfeatures: container.previewSubfeatures,
+          totalCount: container.totalCount,
+          hasMore: container.totalCount > container.previewSubfeatures.length,
+          isSelected: selectedSet.has(container.id),
+          selectedSubfeatureId,
+          onInspectSubfeature: handleInspectSubfeature,
+          onViewAllSubfeatures: setViewAllSubfeaturesContainerId,
+        },
+      }
+    })
+
     const kindById = new Map(projection.visibleNodes.map((node) => [node.id, node.kind]))
     const edgeStyle = { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 }
-    const hierarchyEdges = projection.edges.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      type: kindById.get(edge.source) === 'project' ? 'bezier' : 'straight',
+    const hierarchyEdges = projection.edges
+      .filter(
+        (edge) =>
+          kindById.get(edge.source) !== 'subfeature' && kindById.get(edge.target) !== 'subfeature',
+      )
+      .map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: kindById.get(edge.source) === 'project' ? 'bezier' : 'straight',
+        selectable: false,
+        focusable: false,
+        style: edgeStyle,
+      }))
+    const visibleSubfeatureContainerByFeature = new Map(
+      visibleSubfeatureContainers.map((container) => [container.featureId, container]),
+    )
+    const subfeatureContainerEdges = visibleSubfeatureContainers.map((container) => ({
+      id: `e_${container.featureId}__${container.id}`,
+      source: container.featureId,
+      target: container.id,
+      type: 'straight' as const,
       selectable: false,
       focusable: false,
       style: edgeStyle,
     }))
     const containerEdges = visibleContainers
       .filter((container) => visibleIdSet.has(container.ownerId))
-      .map((container) => ({
-        id: `e_${container.ownerId}__${container.id}`,
-        source: container.ownerId,
-        target: container.id,
-        type: container.ownerKind === 'project' ? 'bezier' : 'straight',
-        selectable: false,
-        focusable: false,
-        style: edgeStyle,
-      }))
+      .map((container) => {
+        const subContainer =
+          container.ownerKind === 'feature'
+            ? visibleSubfeatureContainerByFeature.get(container.ownerId)
+            : undefined
+        const source = subContainer ? subContainer.id : container.ownerId
+        return {
+          id: `e_${source}__${container.id}`,
+          source,
+          target: container.id,
+          type: container.ownerKind === 'project' ? ('bezier' as const) : ('straight' as const),
+          selectable: false,
+          focusable: false,
+          style: edgeStyle,
+        }
+      })
 
     return {
-      flowNodes: [...hierarchyFlowNodes, ...containerFlowNodes] as Node[],
-      flowEdges: [...hierarchyEdges, ...containerEdges] as Edge[],
+      flowNodes: [
+        ...hierarchyFlowNodes,
+        ...subfeatureContainerFlowNodes,
+        ...containerFlowNodes,
+      ] as Node[],
+      flowEdges: [...hierarchyEdges, ...subfeatureContainerEdges, ...containerEdges] as Edge[],
     }
   }, [
     workspace,
@@ -257,12 +342,29 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     graph,
     collapsedIds,
     selectedNodeIds,
+    selectedSubfeatureId,
     handleToggleCollapse,
     handleOpenTask,
+    handleInspectSubfeature,
   ])
 
   const viewAllContainer =
     graph.containers.find((container) => container.id === viewAllContainerId) ?? null
+
+  const viewAllSubfeaturesContainer =
+    graph.subfeatureContainers.find(
+      (container) => container.id === viewAllSubfeaturesContainerId,
+    ) ?? null
+
+  const viewAllTaskOwnerLabels = new Map<string, string>()
+  if (viewAllContainer) {
+    for (const task of viewAllContainer.tasks) {
+      const direct = resolveTaskDirectOwner(task, hierarchyNodeById)
+      if (direct?.kind === 'subfeature') {
+        viewAllTaskOwnerLabels.set(task.id, direct.title)
+      }
+    }
+  }
 
   if (!workspace) return null
 
@@ -303,6 +405,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
         onNodeClick={(_, node) => setSelectedNodeIds([node.id])}
         onPaneClick={() => {
           setSelectedNodeIds([])
+          setSelectedSubfeatureId(null)
           selectTask(null)
         }}
         onSelectionChange={({ nodes: rfSelected }) => {
@@ -401,12 +504,66 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
                     <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
                       {task.title}
                     </span>
+                    {viewAllTaskOwnerLabels.get(task.id) ? (
+                      <span className="max-w-[35%] shrink-0 truncate text-[10px] text-foreground-muted">
+                        {viewAllTaskOwnerLabels.get(task.id)}
+                      </span>
+                    ) : null}
                     <span className="shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-muted">
                       {task.status}
                     </span>
                   </button>
                 </li>
               ))}
+            </ul>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={viewAllSubfeaturesContainer !== null}
+        onOpenChange={(open) => !open && setViewAllSubfeaturesContainerId(null)}
+      >
+        <DialogContent className="w-[440px]">
+          <DialogHeader>
+            <DialogTitle>
+              {viewAllSubfeaturesContainer
+                ? `${viewAllSubfeaturesContainer.featureTitle} subfeatures`
+                : 'Subfeatures'}
+            </DialogTitle>
+            <DialogDescription>
+              {viewAllSubfeaturesContainer
+                ? `${viewAllSubfeaturesContainer.totalCount} confirmed subfeatures. Select a subfeature to inspect it.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          {viewAllSubfeaturesContainer ? (
+            <ul className="max-h-[50vh] space-y-1 overflow-y-auto rounded-[8px] border border-border bg-surface p-2">
+              {viewAllSubfeaturesContainer.subfeatures.map((subfeature) => {
+                const priorityLabel = getPriorityShortLabel(subfeature.priority)
+                return (
+                  <li key={subfeature.id}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+                      onClick={() => {
+                        setViewAllSubfeaturesContainerId(null)
+                        setSelectedSubfeatureId(subfeature.id)
+                      }}
+                    >
+                      <Layers className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">
+                        {subfeature.title}
+                      </span>
+                      {priorityLabel ? (
+                        <span className="shrink-0 rounded-full border border-border-subtle px-2 py-0.5 text-[10px] text-foreground-muted">
+                          {priorityLabel}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           ) : null}
         </DialogContent>
