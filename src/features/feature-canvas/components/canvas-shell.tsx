@@ -155,7 +155,7 @@ export function CanvasShell({
                     className="h-8 gap-1.5 px-2.5 text-[12px]"
                   >
                     <FileText className="size-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Generate PRD</span>
+                    <span className="hidden sm:inline">Generate Spec</span>
                   </Button>
                 ) : null}
                 <button

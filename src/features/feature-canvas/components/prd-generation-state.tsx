@@ -65,7 +65,7 @@ export function PrdGenerationStateView({
             title={
               phase.status === 'network-interrupted'
                 ? 'Connection interrupted'
-                : "Couldn't generate your PRD"
+                : "Couldn't generate your Spec"
             }
             description={
               phase.status === 'network-interrupted'

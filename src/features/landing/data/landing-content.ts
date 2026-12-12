@@ -91,13 +91,13 @@ export const LANDING_FAQ_ITEMS: readonly FaqEntry[] = [
     id: 'what-is-specenter',
     question: 'What is Specenter?',
     answer:
-      'A planning workspace. You describe an app idea, answer a short set of discovery questions, and Specenter produces a feature breakdown, a PRD, acceptance criteria, and ordered implementation tasks.',
+      'A planning workspace. You describe an app idea, answer a short set of discovery questions, and Specenter produces a feature breakdown, a product specification, acceptance criteria, and ordered implementation tasks.',
   },
   {
     id: 'source-code',
     question: 'Does Specenter generate source code?',
     answer:
-      'No. Specenter focuses purely on planning artifacts—Feature Canvas, PRD, acceptance criteria, and ordered implementation tasks—so your coding agent receives clear specifications rather than premature boilerplate.',
+      'No. Specenter focuses purely on planning artifacts—Feature Canvas, Spec, acceptance criteria, and ordered implementation tasks—so your coding agent receives clear specifications rather than premature boilerplate.',
   },
   {
     id: 'coding-tools',

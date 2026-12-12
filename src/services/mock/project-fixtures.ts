@@ -1,5 +1,6 @@
 import type { ProjectRecord } from '@/schemas/project'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
@@ -160,7 +161,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       archivedAt: null,
       mainPreview: {
         kind: 'prd',
-        documentLabel: 'PRD',
+        documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
         overviewHeading: '01. Product overview',
         secondaryHeading: '02. Core features',
         featureItems: [
@@ -199,7 +200,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       archivedAt: null,
       mainPreview: {
         kind: 'prd',
-        documentLabel: 'PRD',
+        documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
         overviewHeading: '01. Product overview',
         secondaryHeading: '02. Core features',
         featureItems: ['Student events', 'Org directories', 'Event registration', 'Announcements'],
@@ -232,7 +233,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       archivedAt: null,
       mainPreview: {
         kind: 'prd',
-        documentLabel: 'PRD',
+        documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
         overviewHeading: '01. Product overview',
         secondaryHeading: '02. Core features',
         featureItems: ['Course catalog', 'Video lessons', 'Learning progress', 'Quizzes'],
@@ -282,7 +283,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       archivedAt: null,
       mainPreview: {
         kind: 'prd',
-        documentLabel: 'PRD',
+        documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
         overviewHeading: '01. Product overview',
         secondaryHeading: '02. Core features',
         featureItems: ['Project workspaces', 'Task boards', 'Milestones', 'Status filters'],
@@ -305,7 +306,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       mainPreview: {
         kind: 'brief',
         documentLabel: 'Initial project brief',
-        guidanceText: 'Continue discovery to generate features and PRD',
+        guidanceText: 'Continue discovery to generate features and Spec',
       },
       acceptancePreview: null,
       taskGraphPreview: null,
@@ -324,7 +325,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       archivedAt: isoAgo(nowMs, 6 * DAY_MS),
       mainPreview: {
         kind: 'prd',
-        documentLabel: 'PRD',
+        documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
         overviewHeading: '01. Product overview',
         secondaryHeading: '02. Core features',
         featureItems: ['Release logs', 'Checklist items', 'Incident notes', 'Export markdown'],
@@ -357,7 +358,7 @@ export function createSourceProjectFixtures(ownerId: string, nowMs = Date.now())
       archivedAt: isoAgo(nowMs, 8 * DAY_MS),
       mainPreview: {
         kind: 'prd',
-        documentLabel: 'PRD',
+        documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
         overviewHeading: '01. Product overview',
         secondaryHeading: '02. Core features',
         featureItems: ['Weekly planner', 'Recipe cards', 'Grocery lists', 'Prep steps'],

@@ -32,7 +32,7 @@ function createBaseProject(overrides?: Partial<ProjectRecord>): ProjectRecord {
     createdAt: '2026-04-01T10:00:00.000Z',
     updatedAt: '2026-04-01T10:00:00.000Z',
     archivedAt: null,
-    mainPreview: { kind: 'prd', documentLabel: 'PRD' },
+    mainPreview: { kind: 'prd', documentLabel: 'Spec' },
     acceptancePreview: null,
     taskGraphPreview: null,
     initialPrdHandoff: {
@@ -319,7 +319,7 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
       /\|\s*Accounts\s*\|\s*Sign in, profile management, account settings\s*\|/,
     )
 
-    expect(createSafePrdFilename('Fintrack Pro!')).toBe('fintrack-pro-prd.md')
+    expect(createSafePrdFilename('Fintrack Pro!')).toBe('fintrack-pro-spec.md')
     expect(isSafeLinkUrl('https://specenter.dev/docs')).toBe(true)
     expect(isSafeLinkUrl('javascript:alert(1)')).toBe(false)
   })

@@ -25,6 +25,7 @@ const GREETING_WORDS: Record<string, true> = {
 
 const ARTIFACT_COMMAND_WORDS: Record<string, true> = {
   prd: true,
+  spec: true,
   ac: true,
   tasks: true,
   task: true,

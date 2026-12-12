@@ -27,6 +27,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { BrandMark } from '@/components/shared/brand-mark'
+import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -70,9 +71,16 @@ const TARGET_OPTIONS: Array<{
   target: ProjectAssistantArtifactTarget
   label: string
   description: string
+  keywords?: string
   icon: typeof FileText
 }> = [
-  { target: 'prd', label: 'PRD', description: 'Product Requirements', icon: FileText },
+  {
+    target: 'prd',
+    label: ARTIFACT_DISPLAY_LABELS.prd.label,
+    description: ARTIFACT_DISPLAY_LABELS.prd.fullLabel,
+    keywords: 'prd product specification requirements document',
+    icon: FileText,
+  },
   { target: 'ac', label: 'AC', description: 'Acceptance Criteria', icon: ListChecks },
   { target: 'tasks', label: 'Tasks', description: 'Implementation Tasks', icon: Workflow },
 ]
@@ -81,8 +89,8 @@ const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
   prd: [
     {
       title: 'Review requirements',
-      description: 'Review the current PRD',
-      prompt: 'Review the current PRD and identify unclear requirements.',
+      description: 'Review the current Spec',
+      prompt: 'Review the current Spec and identify unclear requirements.',
       icon: Search,
     },
     {
@@ -94,13 +102,13 @@ const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
     {
       title: 'Refine a section',
       description: 'Improve a specific section',
-      prompt: 'Help me refine a specific section of the PRD.',
+      prompt: 'Help me refine a specific section of the Spec.',
       icon: PenLine,
     },
     {
       title: 'Check consistency',
       description: 'Compare with confirmed project requirements',
-      prompt: 'Check whether the PRD is consistent with the confirmed project requirements.',
+      prompt: 'Check whether the Spec is consistent with the confirmed project requirements.',
       icon: GitCompare,
     },
   ],
@@ -125,8 +133,8 @@ const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
     },
     {
       title: 'Check alignment',
-      description: 'Compare criteria with the current PRD',
-      prompt: 'Compare the acceptance criteria with the current PRD.',
+      description: 'Compare criteria with the current Spec',
+      prompt: 'Compare the acceptance criteria with the current Spec.',
       icon: GitCompare,
     },
   ],
@@ -217,7 +225,9 @@ export function ProjectAssistantPanel({
   const visibleTargets = useMemo(() => {
     const query = commandRange?.query.toLocaleLowerCase() ?? ''
     return TARGET_OPTIONS.filter((option) =>
-      `${option.label} ${option.description}`.toLocaleLowerCase().includes(query),
+      `${option.label} ${option.description} ${option.keywords ?? ''}`
+        .toLocaleLowerCase()
+        .includes(query),
     )
   }, [commandRange?.query])
 
@@ -879,7 +889,7 @@ function AssistantMessage({
 }
 
 function targetLabel(target: ProjectAssistantArtifactTarget): string {
-  if (target === 'prd') return 'PRD'
+  if (target === 'prd') return ARTIFACT_DISPLAY_LABELS.prd.label
   if (target === 'ac') return 'Acceptance Criteria'
   return 'Tasks'
 }
@@ -891,7 +901,7 @@ function emptyStateTitle(target: ProjectAssistantArtifactTarget): string {
 }
 
 function emptyStateDescription(target: ProjectAssistantArtifactTarget): string {
-  if (target === 'prd') return 'Shape your PRD with a focused prompt, or ask your own question.'
+  if (target === 'prd') return 'Shape your Spec with a focused prompt, or ask your own question.'
   if (target === 'ac') return 'Make your criteria clearer, or ask your own question.'
   return 'Strengthen your task plan with a focused prompt, or ask your own question.'
 }

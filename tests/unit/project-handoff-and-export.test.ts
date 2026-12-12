@@ -37,7 +37,7 @@ function prdDocument(): PrdDocument {
         {
           type: 'heading',
           attrs: { level: 1 },
-          content: [{ type: 'text', text: 'Fintrack PRD' }],
+          content: [{ type: 'text', text: 'Fintrack Spec' }],
         },
         {
           type: 'paragraph',
@@ -137,7 +137,7 @@ function projectFixture(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
     createdAt: NOW,
     updatedAt: NOW,
     archivedAt: null,
-    mainPreview: { kind: 'prd', documentLabel: 'PRD' },
+    mainPreview: { kind: 'prd', documentLabel: 'Spec' },
     acceptancePreview: null,
     taskGraphPreview: null,
     confirmedDiscovery: {
@@ -230,7 +230,7 @@ describe('F17 implementation handoff', () => {
     const manifest = buildExportManifest(project, ['prd', 'ac', 'tasks'], 'zip')
     expect(manifest.filename).toBe('fintrack-unicode-plan.zip')
     expect(manifest.files.map((file) => file.path)).toEqual([
-      'fintrack-unicode/prd.md',
+      'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
       'fintrack-unicode/tasks.md',
     ])
@@ -238,7 +238,7 @@ describe('F17 implementation handoff', () => {
 
     const direct = buildExportManifest(project, ['prd'], 'zip')
     expect(direct.format).toBe('markdown')
-    expect(direct.filename).toBe('fintrack-unicode-prd.md')
+    expect(direct.filename).toBe('fintrack-unicode-spec.md')
     expect(direct.fileCount).toBe(1)
 
     const combined = buildExportManifest(project, ['prd', 'ac'], 'markdown')
@@ -313,11 +313,11 @@ describe('F17 implementation handoff', () => {
     const bytes = createZipBytes(snapshot)
     const unpacked = unzipSync(bytes)
     expect(Object.keys(unpacked)).toEqual([
-      'fintrack-unicode/prd.md',
+      'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
       'fintrack-unicode/tasks.md',
     ])
-    expect(strFromU8(unpacked['fintrack-unicode/prd.md']!)).toContain('Fintrack PRD')
+    expect(strFromU8(unpacked['fintrack-unicode/spec.md']!)).toContain('Fintrack Spec')
     expect(strFromU8(unpacked['fintrack-unicode/acceptance-criteria.md']!)).toContain('AC-001')
     expect(strFromU8(unpacked['fintrack-unicode/tasks.md']!)).toContain('T-001')
   })
@@ -331,7 +331,7 @@ describe('F17 implementation handoff', () => {
     expect(prepared.snapshot.format).toBe('zip')
     expect(prepared.snapshot.selectedArtifacts).toEqual(['prd', 'ac', 'tasks'])
     expect(Object.keys(unzipSync(prepared.zipBytes!))).toEqual([
-      'fintrack-unicode/prd.md',
+      'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
       'fintrack-unicode/tasks.md',
     ])
@@ -345,9 +345,9 @@ describe('F17 implementation handoff', () => {
     const project = projectFixture({ acWorkspaceState: null, taskWorkspaceState: null })
     const prepared = await prepareProjectArchive(project)
     expect(prepared.snapshot.format).toBe('zip')
-    expect(Object.keys(unzipSync(prepared.zipBytes!))).toEqual(['fintrack-unicode/prd.md'])
-    expect(strFromU8(unzipSync(prepared.zipBytes!)['fintrack-unicode/prd.md']!)).toContain(
-      'Fintrack PRD',
+    expect(Object.keys(unzipSync(prepared.zipBytes!))).toEqual(['fintrack-unicode/spec.md'])
+    expect(strFromU8(unzipSync(prepared.zipBytes!)['fintrack-unicode/spec.md']!)).toContain(
+      'Fintrack Spec',
     )
   })
 
@@ -356,7 +356,7 @@ describe('F17 implementation handoff', () => {
     const snapshot = await buildExportSnapshot(project, ['prd', 'ac'], 'zip')
     const unpacked = unzipSync(createZipBytes(snapshot))
     expect(Object.keys(unpacked)).toEqual([
-      'fintrack-unicode/prd.md',
+      'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
     ])
     expect(Object.keys(unpacked)).not.toContain('fintrack-unicode/tasks.md')
@@ -367,7 +367,7 @@ describe('F17 implementation handoff', () => {
     const snapshot = await buildExportSnapshot(project, ['prd', 'tasks'], 'markdown')
     expect(snapshot.files).toHaveLength(1)
     const content = snapshot.files[0]!.content
-    expect(content).toContain('Fintrack PRD')
+    expect(content).toContain('Fintrack Spec')
     expect(content).toContain('Implementation Tasks')
     expect(content).not.toContain('Acceptance Criteria')
   })

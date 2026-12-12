@@ -271,7 +271,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
       if (!request.project.prdWorkspaceState) {
         throw new TaskGenerationError(
           'validation',
-          'A confirmed PRD is required before task generation.',
+          'A confirmed Spec is required before task generation.',
         )
       }
       if (request.project.taskGenerationResult) {
@@ -475,7 +475,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
               ? 'Create project data models'
               : `Prepare ${devicePersistenceLabel(persistence)} persistence`,
             description: serverScope
-              ? `Define the ${displayName} data structures, relationships, migrations, and serialization contracts needed by the confirmed PRD and acceptance criteria.`
+              ? `Define the ${displayName} data structures, relationships, migrations, and serialization contracts needed by the confirmed Spec and acceptance criteria.`
               : `Prepare ${displayName} persistence for confirmed project data. Basis: ${persistence.basis.slice(0, 160)}`,
             priority: 'high',
             groupId: 'core-services',

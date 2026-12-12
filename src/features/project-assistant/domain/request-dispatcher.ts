@@ -48,7 +48,7 @@ export interface ProjectAssistantDispatchResult {
 export class ProjectAssistantTargetUnavailableError extends Error {
   constructor(target: ProjectAssistantArtifactTarget) {
     super(
-      `${target === 'prd' ? 'PRD' : target === 'ac' ? 'Acceptance Criteria' : 'Tasks'} has not been generated yet.`,
+      `${target === 'prd' ? 'Spec' : target === 'ac' ? 'Acceptance Criteria' : 'Tasks'} has not been generated yet.`,
     )
     this.name = 'ProjectAssistantTargetUnavailableError'
   }

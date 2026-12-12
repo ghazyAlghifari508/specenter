@@ -105,7 +105,7 @@ export function FilePreviewPage({
                   </option>
                   {editableKinds.map((kind) => (
                     <option key={kind} value={kind}>
-                      {kind === 'prd' ? 'PRD' : kind === 'ac' ? 'Acceptance Criteria' : 'Tasks'}
+                      {kind === 'prd' ? 'Spec' : kind === 'ac' ? 'Acceptance Criteria' : 'Tasks'}
                     </option>
                   ))}
                 </select>

@@ -131,10 +131,10 @@ export function HelpArticleIllustration({ kind }: { kind: ArticleIllustrationKey
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-border-subtle bg-surface-subtle px-3.5 py-2.5 bg-surface-subtle">
           <div className="flex items-center gap-2.5">
             <FileText className="size-4 text-foreground-secondary" aria-hidden="true" />
-            <span className="font-mono text-[13px] font-medium text-foreground">prd.md</span>
+            <span className="font-mono text-[13px] font-medium text-foreground">spec.md</span>
           </div>
           <span className="text-[12px] text-foreground-secondary">
-            Product Requirements Document for Fintrack
+            Product Specification for Fintrack
           </span>
         </div>
 

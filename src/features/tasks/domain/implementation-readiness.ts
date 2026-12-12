@@ -57,7 +57,7 @@ export function getImplementationReadiness(
     reasons.push('No technology stack is selected.')
   }
   if (!hasPrd(project)) {
-    reasons.push('PRD is unavailable.')
+    reasons.push('Spec is unavailable.')
   }
   if (!hasAc(project)) {
     reasons.push('Acceptance criteria are unavailable.')

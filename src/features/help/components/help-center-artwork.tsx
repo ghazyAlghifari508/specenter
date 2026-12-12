@@ -182,7 +182,7 @@ function IterationArtwork() {
         fontSize="8"
         fontFamily="ui-monospace, monospace"
       >
-        prd.md
+        spec.md
       </text>
       <path d="M28 36.5H132" stroke="var(--border)" />
       <rect x="36" y="44" width="88" height="18" rx="2" fill="var(--diff-remove-bg)" />
@@ -248,7 +248,7 @@ function HandoffArtwork() {
         fontSize="7.5"
         fontFamily="ui-monospace, monospace"
       >
-        prd.md
+        spec.md
       </text>
       <rect
         x="14"

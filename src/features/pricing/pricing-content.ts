@@ -64,7 +64,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     features: ['1 project', 'Core planning artifacts', 'AI-assisted revisions', 'Markdown export'],
     landingPreviewFeatures: [
       '1 active project',
-      'Feature Canvas, PRD, AC, and tasks',
+      'Feature Canvas, Spec, AC, and tasks',
       'Markdown export',
     ],
   },
@@ -257,7 +257,7 @@ export const AI_USAGE_OPERATIONS: readonly UsageOperationItem[] = [
   {
     id: 'feature-spec-gen',
     title: 'Feature and specification generation',
-    description: 'Discovery, Feature Canvas, PRD, and acceptance criteria',
+    description: 'Discovery, Feature Canvas, Spec, and acceptance criteria',
     usageLabel: 'uses AI usage',
     consumesAiUsage: true,
   },

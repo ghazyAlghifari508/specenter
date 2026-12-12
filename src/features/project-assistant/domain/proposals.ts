@@ -68,7 +68,7 @@ export function getProjectAssistantProposalViews(
       views[proposal.id] = {
         id: proposal.id,
         target: 'prd',
-        label: 'PRD revision',
+        label: 'Spec revision',
         status: proposal.status,
         summary:
           proposal.affectedSections.map((section) => section.heading).join(', ') ||

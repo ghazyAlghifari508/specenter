@@ -27,7 +27,7 @@ const FIELD_LABELS: Record<AcChangeField, string> = {
   thenText: 'Then',
   additionalConditions: 'Additional conditions',
   scenarioType: 'Scenario type',
-  sourcePrdRevision: 'Source PRD revision',
+  sourcePrdRevision: 'Source Spec revision',
 }
 
 export function getAcFieldLabel(field: AcChangeField): string {

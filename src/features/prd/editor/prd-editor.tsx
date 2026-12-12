@@ -48,7 +48,7 @@ export function PrdEditor({
       editable: false,
       editorProps: {
         attributes: {
-          'aria-label': `${projectName} Product Requirements Document editor`,
+          'aria-label': `${projectName} Product Specification editor`,
           class: 'prd-prosemirror focus:outline-none min-h-[420px]',
         },
       },

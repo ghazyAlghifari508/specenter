@@ -29,7 +29,7 @@ import { mockAdminService } from '@/services/mock/admin'
 const OPERATION_NAMES = [
   'Discovery analysis',
   'Tech stack recommendation',
-  'PRD generation',
+  'Spec generation',
   'Acceptance criteria generation',
   'Task decomposition',
 ] as const

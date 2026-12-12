@@ -245,7 +245,7 @@ export function validateAcceptanceCriterion(
   }
   for (const requirementId of criterion.sourceRequirementIds) {
     if (validRequirementIds && !validRequirementIds.has(requirementId)) {
-      add('sourceRequirementIds', `PRD requirement ${requirementId} no longer resolves.`, 'review')
+      add('sourceRequirementIds', `Spec requirement ${requirementId} no longer resolves.`, 'review')
     }
   }
   return issues

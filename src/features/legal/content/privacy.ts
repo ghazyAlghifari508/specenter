@@ -38,7 +38,7 @@ export const PRIVACY_DOCUMENT: LegalDocument = {
         },
         {
           type: 'paragraph',
-          text: 'Planning inputs and structured outputs you create within Specenter, including guided discovery answers, Feature Canvas hierarchies, Product Requirements Documents, Acceptance Criteria, and Task Canvas items.',
+          text: 'Planning inputs and structured outputs you create within Specenter, including guided discovery answers, Feature Canvas hierarchies, Product Specifications, Acceptance Criteria, and Task Canvas items.',
         },
         {
           type: 'unordered-list',

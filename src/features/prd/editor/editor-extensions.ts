@@ -158,5 +158,5 @@ export function createSafePrdFilename(projectName: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'project'
-  return `${slug}-prd.md`
+  return `${slug}-spec.md`
 }

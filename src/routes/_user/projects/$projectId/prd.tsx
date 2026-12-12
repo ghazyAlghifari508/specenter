@@ -7,7 +7,7 @@ export const Route = createFileRoute('/_user/projects/$projectId/prd')({
     section: typeof search.section === 'string' ? search.section : undefined,
   }),
   head: () => ({
-    meta: [{ title: 'PRD Workspace — Specenter' }],
+    meta: [{ title: 'Spec Workspace — Specenter' }],
   }),
   component: ProjectPrdWorkspaceRoute,
 })

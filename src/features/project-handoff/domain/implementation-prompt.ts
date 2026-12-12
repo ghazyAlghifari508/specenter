@@ -3,7 +3,7 @@ export function buildImplementationPrompt(projectName: string): string {
   return [
     `Implement the ${name} project using its approved Specenter planning artifacts.`,
     '',
-    'Retrieve the current PRD, acceptance criteria, and structured implementation tasks through the configured Specenter CLI, if available. Otherwise, use the exported planning files provided with this instruction.',
+    'Retrieve the current Spec, acceptance criteria, and structured implementation tasks through the configured Specenter CLI, if available. Otherwise, use the exported planning files provided with this instruction.',
     '',
     'Read and understand the project requirements, selected technology stack, scope boundaries, and task dependencies before beginning implementation.',
     '',

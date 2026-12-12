@@ -1,4 +1,5 @@
 import type { ProjectRecord } from '@/schemas/project'
+import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 import type { TaskWorkspaceState } from '@/schemas/task'
 import { isValidDependencyGraph } from '@/features/tasks/domain/dependency-validation'
 import { serializePrdJsonToMarkdown } from '@/features/prd/editor/editor-extensions'
@@ -53,9 +54,9 @@ const ARTIFACT_META: Record<
 > = {
   prd: {
     kind: 'prd',
-    label: 'PRD',
-    packageFilename: 'prd.md',
-    directFilenameSuffix: 'prd',
+    label: ARTIFACT_DISPLAY_LABELS.prd.label,
+    packageFilename: 'spec.md',
+    directFilenameSuffix: 'spec',
   },
   ac: {
     kind: 'ac',
@@ -87,7 +88,7 @@ export function getExportArtifactInventory(
     {
       ...ARTIFACT_META.prd,
       available: prdAvailable,
-      reason: prdAvailable ? undefined : 'PRD has not been generated yet.',
+      reason: prdAvailable ? undefined : 'Spec has not been generated yet.',
     },
     {
       ...ARTIFACT_META.ac,
@@ -228,7 +229,7 @@ function combineSelectedMarkdown(
 ): string {
   const sections: string[] = [`# ${projectName.trim() || 'Project'} — Project Plan`, '']
   const sectionTitles: Record<ExportArtifactKind, string> = {
-    prd: 'Product Requirements Document',
+    prd: ARTIFACT_DISPLAY_LABELS.prd.fullLabel,
     ac: 'Acceptance Criteria',
     tasks: 'Implementation Tasks',
   }

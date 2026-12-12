@@ -24,7 +24,7 @@ export function ClosingSection() {
             Start with the idea you already have
           </h2>
           <p className="mx-auto mt-3 max-w-[540px] text-[16px] leading-[1.55] text-foreground-secondary md:text-[17px]">
-            You will get a feature breakdown first. The PRD and tasks follow once you confirm it.
+            You will get a feature breakdown first. The Spec and tasks follow once you confirm it.
           </p>
 
           <div className="mt-8">

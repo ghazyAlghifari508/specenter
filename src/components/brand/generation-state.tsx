@@ -17,7 +17,7 @@ const GENERATION_OPERATION_LABELS = {
   discovery: 'Preparing your questions',
   'tech-stack': 'Preparing your tech stack',
   features: 'Generating your features',
-  prd: 'Generating your PRD',
+  prd: 'Generating your Spec',
   'acceptance-criteria': 'Generating acceptance criteria',
   tasks: 'Generating implementation tasks',
 } satisfies Record<GenerationOperation, string>

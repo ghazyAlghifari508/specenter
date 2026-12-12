@@ -34,8 +34,8 @@ export function SourceRequirementDialog({
     state === 'missing'
       ? 'Requirement no longer exists - review the AC source reference.'
       : state === 'changed'
-        ? 'Source changed after these criteria were created - review current PRD content.'
-        : 'Current PRD content.'
+        ? 'Source changed after these criteria were created - review current Spec content.'
+        : 'Current Spec content.'
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[420px]">
@@ -53,7 +53,7 @@ export function SourceRequirementDialog({
             Close
           </Button>
           <Button onClick={onOpenInPrd}>
-            {state === 'missing' ? 'Open PRD' : 'Open in PRD →'}
+            {state === 'missing' ? 'Open Spec' : 'Open in Spec →'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -147,7 +147,7 @@ export function TaskGenerationReviewDialog({
         <DialogHeader>
           <DialogTitle>Review source changes before generating tasks</DialogTitle>
           <DialogDescription>
-            The PRD changed after these acceptance criteria were prepared.
+            The Spec changed after these acceptance criteria were prepared.
           </DialogDescription>
         </DialogHeader>
         <p className="text-[12px] leading-[19px] text-foreground-secondary">

@@ -75,7 +75,7 @@ export function PrdLoadFailureCard({
           <div className="mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-[10px] bg-danger-soft text-danger-text">
             <AlertCircle className="size-5" aria-hidden="true" />
           </div>
-          <h1 className="text-[17px] font-medium text-foreground">Couldn&apos;t load your PRD</h1>
+          <h1 className="text-[17px] font-medium text-foreground">Couldn&apos;t load your Spec</h1>
           <p className="mt-1.5 text-[13px] leading-[19px] text-foreground-secondary">
             {message || "We couldn't load this document. Your project data is safe."}
           </p>
@@ -204,7 +204,7 @@ export function DownstreamNeedsReviewBanner() {
     >
       <AlertTriangle className="size-3.5 shrink-0 text-amber-500" aria-hidden="true" />
       <span>
-        Acceptance criteria need review — changes to the PRD may affect existing acceptance
+        Acceptance criteria need review — changes to the Spec may affect existing acceptance
         criteria.
       </span>
     </div>

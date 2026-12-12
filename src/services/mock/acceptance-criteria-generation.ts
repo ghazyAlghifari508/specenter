@@ -89,7 +89,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new AcGenerationError(
           'offline',
-          'Connection interrupted. Your PRD content and history remain preserved.',
+          'Connection interrupted. Your Spec content and history remain preserved.',
         )
       }
 
@@ -102,7 +102,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
       if (request.simulateOutcome === 'offline' || request.simulateOutcome === 'failed') {
         throw new AcGenerationError(
           request.simulateOutcome,
-          'Your PRD content and revision history are preserved.',
+          'Your Spec content and revision history are preserved.',
         )
       }
 
@@ -112,7 +112,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
           'insufficient-usage',
           isFree
             ? 'Not enough AI usage remaining on your Free plan to generate acceptance criteria.'
-            : 'Usage limit reached for this billing window. Your PRD remains saved.',
+            : 'Usage limit reached for this billing window. Your Spec remains saved.',
           isFree,
         )
       }

@@ -1,6 +1,7 @@
 import { FileText, ListChecks, Lock, Workflow } from 'lucide-react'
 import type { ProjectArtifactId } from '@/features/projects/domain/artifact-availability'
 import { cn } from '@/lib/cn'
+import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 
 export type WorkspaceArtifactId = ProjectArtifactId
 
@@ -22,9 +23,24 @@ interface ArtifactTabDefinition {
 }
 
 const ARTIFACT_TABS: readonly ArtifactTabDefinition[] = [
-  { id: 'prd', label: 'PRD', shortLabel: 'PRD', icon: FileText },
-  { id: 'ac', label: 'Acceptance Criteria', shortLabel: 'AC', icon: ListChecks },
-  { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: Workflow },
+  {
+    id: 'prd',
+    label: ARTIFACT_DISPLAY_LABELS.prd.label,
+    shortLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
+    icon: FileText,
+  },
+  {
+    id: 'ac',
+    label: ARTIFACT_DISPLAY_LABELS.ac.label,
+    shortLabel: ARTIFACT_DISPLAY_LABELS.ac.shortLabel,
+    icon: ListChecks,
+  },
+  {
+    id: 'tasks',
+    label: ARTIFACT_DISPLAY_LABELS.tasks.label,
+    shortLabel: ARTIFACT_DISPLAY_LABELS.tasks.shortLabel,
+    icon: Workflow,
+  },
 ]
 
 export function ArtifactTabs({

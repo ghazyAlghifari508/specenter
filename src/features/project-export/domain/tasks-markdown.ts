@@ -10,7 +10,7 @@ function listOrNone(items: readonly string[]): string[] {
 function taskReferenceLines(task: ImplementationTask): string[] {
   const references: string[] = []
   if (task.sourceRequirementIds.length > 0) {
-    references.push(`PRD: ${task.sourceRequirementIds.join(', ')}`)
+    references.push(`Spec: ${task.sourceRequirementIds.join(', ')}`)
   }
   if (task.sourceCriterionIds.length > 0) {
     references.push(`Acceptance criteria: ${task.sourceCriterionIds.join(', ')}`)

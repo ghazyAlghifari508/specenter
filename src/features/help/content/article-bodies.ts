@@ -71,7 +71,7 @@ const CREATE_FIRST_PROJECT_DOC: HelpArticleDocument = {
         'Specenter organizes your application into a hierarchy of modules, features, and subfeatures. In the Fintrack example, Accounts, Expenses, and Budgets each break down into concrete user actions. Review the tree, add anything that is missing, and remove items that are out of scope before you generate documents.',
       ],
       illustration: 'ph-02',
-      callout: 'Review your Feature Canvas before generating the PRD.',
+      callout: 'Review your Feature Canvas before generating the Spec.',
     },
     {
       id: 'generate-your-planning-artifacts',
@@ -81,7 +81,7 @@ const CREATE_FIRST_PROJECT_DOC: HelpArticleDocument = {
         'When the Feature Canvas looks right, generate the planning documents and export them as Markdown context for your coding tools:',
       ],
       orderedItems: [
-        'Product Requirements Document — scope, user flows, and functional details.',
+        'Product Specification — scope, user flows, and functional details.',
         'Acceptance Criteria — Given, When, Then scenarios linked to each feature.',
         'Implementation tasks — ordered tasks with dependencies in the Task Canvas.',
       ],
@@ -92,7 +92,7 @@ const CREATE_FIRST_PROJECT_DOC: HelpArticleDocument = {
       heading: '6. Review before you implement',
       tocLabel: 'Review before you implement',
       paragraphs: [
-        'Review the generated PRD, acceptance criteria, and task list before you start building or export anything. This is the best time to catch missing requirements or scope creep. Learn more about [the planning workflow](/help/how-the-planning-workflow-works) and [exporting your plan](/help/export-your-plan).',
+        'Review the generated Spec, acceptance criteria, and task list before you start building or export anything. This is the best time to catch missing requirements or scope creep. Learn more about [the planning workflow](/help/how-the-planning-workflow-works) and [exporting your plan](/help/export-your-plan).',
       ],
     },
   ],
@@ -121,7 +121,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
           'Answer discovery questions to pin down users and scope.',
           'Confirm or adjust the technology stack.',
           'Organize modules, features, and subfeatures on the Feature Canvas.',
-          'Generate the PRD, acceptance criteria, and ordered tasks.',
+          'Generate the Spec, acceptance criteria, and ordered tasks.',
           'Review the results, then export them as Markdown.',
         ],
       },
@@ -130,7 +130,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '3. How the documents fit together',
         tocLabel: 'How the documents fit together',
         paragraphs: [
-          'The pieces reinforce each other. The Feature Canvas defines what you are building; the PRD explains the requirements in detail; acceptance criteria make those requirements verifiable; and the Task Canvas orders the work needed to implement them.',
+          'The pieces reinforce each other. The Feature Canvas defines what you are building; the Spec explains the requirements in detail; acceptance criteria make those requirements verifiable; and the Task Canvas orders the work needed to implement them.',
         ],
       },
       {
@@ -264,7 +264,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '6. How choices flow downstream',
         tocLabel: 'How choices flow downstream',
         paragraphs: [
-          'The stack you confirm is recorded in the PRD and carried into the implementation tasks, so the plan and the build stay consistent.',
+          'The stack you confirm is recorded in the Spec and carried into the implementation tasks, so the plan and the build stay consistent.',
         ],
       },
     ],
@@ -323,18 +323,18 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
     sections: [
       {
         id: 'what-prd-is',
-        heading: '1. What a PRD is',
-        tocLabel: 'What a PRD is',
+        heading: '1. What a Spec is',
+        tocLabel: 'What a Spec is',
         paragraphs: [
-          'The Product Requirements Document (PRD) is the detailed specification for your product. It captures what you are building and why, so contributors and coding agents share one source of truth.',
+          'The Product Specification (Spec) is the detailed specification for your product — often called a PRD in the wider industry. It captures what you are building and why, so contributors and coding agents share one source of truth.',
         ],
       },
       {
         id: 'prd-structure',
-        heading: '2. How your PRD is organized',
-        tocLabel: 'How your PRD is organized',
+        heading: '2. How your Spec is organized',
+        tocLabel: 'How your Spec is organized',
         paragraphs: [
-          'A generated PRD is organized into numbered sections. Your document typically includes:',
+          'A generated Spec is organized into numbered sections. Your document typically includes:',
         ],
         bullets: [
           'Product overview — what the product is and the problem it solves.',
@@ -374,7 +374,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '4. Before implementation',
         tocLabel: 'Before implementation',
         paragraphs: [
-          'Review the requirements for unresolved details before implementing. If a requirement is unclear, request an AI revision in the PRD workspace and review the proposal before applying it. See [Revise requirements with AI](/help/revise-requirements-with-ai).',
+          'Review the requirements for unresolved details before implementing. If a requirement is unclear, request an AI revision in the Spec workspace and review the proposal before applying it. See [Revise requirements with AI](/help/revise-requirements-with-ai).',
         ],
       },
     ],
@@ -518,7 +518,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
           'Depending on your selection, the export is delivered as individual files, one combined file, or a ZIP package.',
         ],
         bullets: [
-          '`prd.md` — the Product Requirements Document.',
+          '`spec.md` — the Product Specification.',
           '`acceptance-criteria.md` — the acceptance criteria.',
           '`tasks.md` — the ordered implementation tasks.',
         ],
@@ -531,9 +531,9 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
           'Export filenames are built from your project name. For a project named Fintrack:',
         ],
         bullets: [
-          'One artifact — `fintrack-prd.md`, `fintrack-acceptance-criteria.md`, or `fintrack-tasks.md`.',
+          'One artifact — `fintrack-spec.md`, `fintrack-acceptance-criteria.md`, or `fintrack-tasks.md`.',
           'Multiple artifacts as Markdown — a combined `fintrack-plan.md`.',
-          'Multiple artifacts as a ZIP — `fintrack-plan.zip`, containing a `fintrack/` folder with `prd.md`, `acceptance-criteria.md`, and `tasks.md`.',
+          'Multiple artifacts as a ZIP — `fintrack-plan.zip`, containing a `fintrack/` folder with `spec.md`, `acceptance-criteria.md`, and `tasks.md`.',
         ],
       },
       {
@@ -564,7 +564,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         heading: '1. Planning artifacts are read-only',
         tocLabel: 'Read-only artifacts',
         paragraphs: [
-          'Feature Canvas, PRD, acceptance criteria, and implementation tasks are read-only in Specenter. Describe a requested change to the AI assistant so it can prepare a proposal for review.',
+          'Feature Canvas, Spec, acceptance criteria, and implementation tasks are read-only in Specenter. Describe a requested change to the AI assistant so it can prepare a proposal for review.',
         ],
       },
       {
@@ -729,7 +729,7 @@ const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
         paragraphs: ['Credit-consuming operations include:'],
         bullets: [
           'Generating features and specifications on the Feature Canvas.',
-          'Generating your PRD and acceptance criteria.',
+          'Generating your Spec and acceptance criteria.',
           'Generating implementation tasks.',
           'Requesting AI-assisted revisions.',
         ],

@@ -576,11 +576,11 @@ export function FeatureCanvasPage({
       return
     }
     if (!validation.valid) {
-      setInlineToast('Fix the invalid hierarchy before generating the PRD.')
+      setInlineToast('Fix the invalid hierarchy before generating the Spec.')
       return
     }
     if (counts.moduleCount === 0) {
-      setInlineToast('Regenerate the feature hierarchy before generating the PRD.')
+      setInlineToast('Regenerate the feature hierarchy before generating the Spec.')
       return
     }
 
@@ -663,7 +663,7 @@ export function FeatureCanvasPage({
 
       setPrdPhase({
         status: 'failed',
-        message: err instanceof Error ? err.message : "Couldn't generate your PRD.",
+        message: err instanceof Error ? err.message : "Couldn't generate your Spec.",
       })
     } finally {
       prdGenerationInFlightRef.current = false
@@ -836,8 +836,8 @@ export function FeatureCanvasPage({
         ? 'Feature hierarchy is incomplete'
         : 'Some features need a valid parent',
       description: validation.valid
-        ? 'Generate a complete hierarchy from the project requirements before creating a PRD.'
-        : 'Regenerate the hierarchy from confirmed requirements before creating a PRD.',
+        ? 'Generate a complete hierarchy from the project requirements before creating a Spec.'
+        : 'Regenerate the hierarchy from confirmed requirements before creating a Spec.',
       actionLabel: 'Regenerate hierarchy',
       onAction: () => void handleRegenerateHierarchy(),
       actionBusy: isRegeneratingFeatures,

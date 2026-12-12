@@ -442,8 +442,8 @@ export function createAgentSimulationEvents(): readonly SimulationEvent[] {
   push({
     kind: 'document-read',
     hold: 780,
-    status: { label: 'Reading planning documents', detail: 'prd.md', state: 'working' },
-    activity: { tool: 'read', target: 'prd.md', status: 'success' },
+    status: { label: 'Reading planning documents', detail: 'spec.md', state: 'working' },
+    activity: { tool: 'read', target: 'spec.md', status: 'success' },
   })
   push({
     kind: 'document-read',

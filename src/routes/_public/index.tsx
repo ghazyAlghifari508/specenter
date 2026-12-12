@@ -8,7 +8,7 @@ export const Route = createFileRoute('/_public/')({
       {
         name: 'description',
         content:
-          'Specenter turns a rough idea into a structured feature breakdown, a PRD, acceptance criteria, and ordered implementation tasks you can hand to your coding agent.',
+          'Specenter turns a rough idea into a structured feature breakdown, a product specification, acceptance criteria, and ordered implementation tasks you can hand to your coding agent.',
       },
     ],
   }),

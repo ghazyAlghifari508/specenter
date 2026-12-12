@@ -135,7 +135,7 @@ export function detectUpstreamContextDrift(
   }
 
   if (reasons.length === 0) {
-    reasons.push('Upstream planning context changed since this PRD was acknowledged')
+    reasons.push('Upstream planning context changed since this Spec was acknowledged')
   }
 
   return {

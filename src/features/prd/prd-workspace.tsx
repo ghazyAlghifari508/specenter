@@ -598,7 +598,7 @@ function PrdWorkspaceSession({
       if (result.projectId !== project.id || result.sourcePrdRevision !== targetPrdRevision) {
         setAcPhase({
           status: 'failed',
-          message: 'Project requirements changed during generation. Your PRD was preserved.',
+          message: 'Project requirements changed during generation. Your Spec was preserved.',
         })
         return
       }
@@ -640,7 +640,7 @@ function PrdWorkspaceSession({
       }
       setAcPhase({
         status: 'failed',
-        message: 'Your PRD content and revision history are preserved.',
+        message: 'Your Spec content and revision history are preserved.',
       })
     } finally {
       clearAcGenerationVisibilityTimer()
@@ -757,7 +757,7 @@ function PrdWorkspaceSession({
         artifactTarget="prd"
         selectedContext={selectedContext ? { target: 'prd', context: selectedContext } : null}
         contextLabel={
-          selectedContext ? `Selected PRD section: ${selectedContext.sectionTitle}` : null
+          selectedContext ? `Selected Spec section: ${selectedContext.sectionTitle}` : null
         }
         contextualActions={[
           {
@@ -959,7 +959,7 @@ function PrdWorkspaceSession({
               assistant.setTarget('prd')
               assistant.setAssistantOpen(true)
               void assistant.submit(
-                `Review upstream project context updates (${upstreamDrift.reasons.join('; ')}) and propose updates to this PRD.`,
+                `Review upstream project context updates (${upstreamDrift.reasons.join('; ')}) and propose updates to this Spec.`,
                 { target: 'prd' },
               )
             }}
@@ -1057,7 +1057,7 @@ function PrdWorkspaceSession({
 
       <RestoreArtifactVersionDialog
         open={Boolean(restoreTargetVersion)}
-        artifactName="PRD"
+        artifactName="Spec"
         versionTitle={restoreTargetVersion?.title ?? ''}
         isRestoring={isRestoringVersion}
         errorMessage={restoreError}
@@ -1081,7 +1081,7 @@ function PrdWorkspaceSession({
           <DialogHeader>
             <DialogTitle>Leave without saving latest edits?</DialogTitle>
             <DialogDescription>
-              We couldn&apos;t save your latest edits right now. Stay in the PRD to retry saving, or
+              We couldn&apos;t save your latest edits right now. Stay in the Spec to retry saving, or
               leave and return later.
             </DialogDescription>
           </DialogHeader>
@@ -1091,7 +1091,7 @@ function PrdWorkspaceSession({
               variant="secondary"
               onClick={() => setPendingNavConfirmation(null)}
             >
-              Stay on PRD
+              Stay on Spec
             </Button>
             <Button
               type="button"
@@ -1185,7 +1185,7 @@ function PrdWorkspacePageContent({
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center text-foreground">
         <h1 className="text-[18px] font-medium">{project.name} is archived</h1>
         <p className="mt-1.5 max-w-[420px] text-[13px] text-foreground-secondary">
-          Restore this project from Archived projects before editing its PRD workspace.
+          Restore this project from Archived projects before editing its Spec workspace.
         </p>
         <div className="mt-5 flex gap-2.5">
           <Link to="/app/archived" className={getButtonClassName({ variant: 'primary' })}>
@@ -1203,7 +1203,7 @@ function PrdWorkspacePageContent({
     return (
       <PrdLoadFailureCard
         projectName={project.name}
-        message={initResult ? initResult.error : "Couldn't initialize PRD document."}
+        message={initResult ? initResult.error : "Couldn't initialize Spec document."}
         onRetry={() => void projectQuery.refetch()}
         featureCanvasProjectId={project.id}
       />

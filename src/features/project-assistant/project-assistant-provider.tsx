@@ -368,7 +368,7 @@ export function ProjectAssistantProvider({
         setError({
           message:
             requestTarget === 'prd'
-              ? 'Generate the PRD before asking for a revision.'
+              ? 'Generate the Spec before asking for a revision.'
               : requestTarget === 'ac'
                 ? 'Generate acceptance criteria before asking for a revision.'
                 : 'Generate tasks before asking for a revision.',

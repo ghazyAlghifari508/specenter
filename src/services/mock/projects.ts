@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 import {
   PersistedProjectLibrarySchema,
   ProjectRecordSchema,
@@ -874,7 +875,7 @@ export function createMockProjectService(): ProjectService {
 
       const existing = library.projects[targetIndex]!
       if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot advance to PRD generation.')
+        throw new Error('Archived projects cannot advance to Spec generation.')
       }
       if (hasCommittedPrd(existing)) {
         throw new PlanningWorkflowLockedError()
@@ -901,7 +902,7 @@ export function createMockProjectService(): ProjectService {
         },
         mainPreview: {
           kind: 'prd',
-          documentLabel: 'PRD',
+          documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
           overviewHeading: request.initialPrdHandoff.sections[0]?.heading ?? 'Overview',
           featureItems: request.initialPrdHandoff.featureTraceability
             .slice(0, 4)
@@ -975,7 +976,7 @@ export function createMockProjectService(): ProjectService {
         downstreamArtifactStatus: nextDownstream,
         mainPreview: {
           kind: 'prd',
-          documentLabel: 'PRD',
+          documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
           overviewHeading: headings[0]?.text ?? 'Product overview',
           secondaryHeading: headings[1]?.text,
           featureItems: headings.slice(0, 4).map((h) => h.text),
@@ -1282,7 +1283,7 @@ export function createMockProjectService(): ProjectService {
           : (previous ?? null)
         mainPreview = {
           kind: 'prd',
-          documentLabel: 'PRD',
+          documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
           overviewHeading: headings[0]?.text ?? 'Product overview',
           secondaryHeading: headings[1]?.text,
           featureItems: headings.slice(0, 4).map((heading) => heading.text),

@@ -51,7 +51,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
   {
     id: 'specifications-tasks',
     title: 'Specifications & tasks',
-    description: 'Work with your PRD, acceptance criteria, and implementation tasks.',
+    description: 'Work with your Spec, acceptance criteria, and implementation tasks.',
     icon: 'file-text',
   },
   {
@@ -139,9 +139,9 @@ export const HELP_ARTICLES: readonly HelpArticleSummary[] = [
     id: 'understand-your-prd',
     slug: 'understand-your-prd',
     topicId: 'specifications-tasks',
-    title: 'Understand your PRD',
-    description: 'Learn how your PRD is organized and review requirements before implementation.',
-    keywords: ['prd', 'product requirements document', 'requirements', 'scope', 'structure'],
+    title: 'Understand your Spec',
+    description: 'Learn how your Spec is organized and review requirements before implementation.',
+    keywords: ['spec', 'prd', 'product specification', 'product requirements document', 'requirements', 'scope', 'structure'],
     contentStatus: 'provisional',
   },
   {

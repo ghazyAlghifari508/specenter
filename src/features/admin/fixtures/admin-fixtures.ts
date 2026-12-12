@@ -622,7 +622,7 @@ function buildAiOperations(users: AdminUserRecord[]): AdminAiOperationRecord[] {
   const names = [
     'Discovery analysis',
     'Tech stack recommendation',
-    'PRD generation',
+    'Spec generation',
     'Acceptance criteria generation',
     'Task decomposition',
   ] as const

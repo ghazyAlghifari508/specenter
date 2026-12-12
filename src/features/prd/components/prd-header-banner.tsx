@@ -15,7 +15,7 @@ export function PrdHeaderBanner({ projectName, className }: PrdHeaderBannerProps
     <DocumentHeaderBanner
       testId="prd-header-banner"
       projectName={projectName}
-      subtitle="Product Requirements Document"
+      subtitle="Product Specification"
       artwork={<PrdPlanningIllustration className="h-full w-full" />}
       className={className}
     />

@@ -115,7 +115,7 @@ export function buildAdaptivePrd(input: BuildAdaptivePrdInput): AdaptivePrdBuilt
     discoveryRevision: canvasState.discoveryRevision,
     stackRevision: canvasState.stackRevision,
     status: 'ready',
-    summary: `${context.projectName} PRD generated from ${context.modules.length} confirmed group${
+    summary: `${context.projectName} Spec generated from ${context.modules.length} confirmed group${
       context.modules.length === 1 ? '' : 's'
     } and ${context.features.length} confirmed feature${
       context.features.length === 1 ? '' : 's'

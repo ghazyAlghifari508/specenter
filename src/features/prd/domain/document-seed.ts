@@ -266,7 +266,7 @@ export function initializePrdWorkspaceFromProject(project: ProjectRecord): PrdIn
     if (!validated.success) {
       return {
         ok: false,
-        error: "Couldn't parse saved PRD workspace state. Your project backup remains intact.",
+        error: "Couldn't parse saved Spec workspace state. Your project backup remains intact.",
       }
     }
     return { ok: true, state: validated.data, seededNow: false }
@@ -278,7 +278,7 @@ export function initializePrdWorkspaceFromProject(project: ProjectRecord): PrdIn
   if (!canSeedFromHandoff && !isWorkspaceFixture) {
     return {
       ok: false,
-      error: 'Generate your initial PRD from Feature Canvas before opening the PRD Workspace.',
+      error: 'Generate your initial Spec from Feature Canvas before opening the Spec Workspace.',
     }
   }
 
@@ -312,14 +312,14 @@ export function initializePrdWorkspaceFromProject(project: ProjectRecord): PrdIn
     content,
     sectionMappings,
     source: 'generated',
-    title: 'Initial PRD',
+    title: 'Initial Spec',
     createdAt: nowIso,
   }
 
   const initialConversation: PrdConversation = {
     id: `conv_${project.id}_default`,
     projectId: project.id,
-    title: 'PRD Assistant',
+    title: 'Spec Assistant',
     messages: [],
     proposals: [],
     createdAt: nowIso,

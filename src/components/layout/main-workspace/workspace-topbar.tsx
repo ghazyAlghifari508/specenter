@@ -333,7 +333,7 @@ export function WorkspaceTopbar({
             <DropdownMenuContent side="bottom" align="end" sideOffset={6} className="w-[208px]">
               {activeArtifact !== 'tasks' ? (
                 <DropdownMenuItem className="text-[14px] leading-5" onClick={onOpenExport}>
-                  Export PRD (.md)
+                  Export Spec (.md)
                 </DropdownMenuItem>
               ) : null}
               {onPrimaryAction ? (

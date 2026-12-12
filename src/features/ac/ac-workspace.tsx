@@ -300,7 +300,7 @@ function requirementPreview(
   if (!heading) {
     return {
       heading: sectionId,
-      summary: 'The source section no longer exists in this PRD.',
+      summary: 'The source section no longer exists in this Spec.',
       state: 'missing',
     }
   }
@@ -905,7 +905,7 @@ function AcWorkspaceSession({
       setAcGeneration({
         phase: 'error',
         operationId: '',
-        message: 'A confirmed PRD is required before generating criteria.',
+        message: 'A confirmed Spec is required before generating criteria.',
       })
       return
     }
@@ -948,7 +948,7 @@ function AcWorkspaceSession({
       if (controller.signal.aborted) return
       setAcGeneration(null)
       setIsAcGenerationVisible(false)
-      setNotice('Acceptance criteria generated from the PRD.')
+      setNotice('Acceptance criteria generated from the Spec.')
     } catch (error) {
       if (controller.signal.aborted) {
         setAcGeneration(null)
@@ -999,7 +999,7 @@ function AcWorkspaceSession({
         phase: 'error',
         operationId: '',
         failureKind: 'precondition',
-        message: 'A confirmed PRD is required before generating tasks.',
+        message: 'A confirmed Spec is required before generating tasks.',
       })
       return
     }
@@ -1085,7 +1085,7 @@ function AcWorkspaceSession({
             operationId,
             failureKind: 'precondition',
             message:
-              'The PRD or acceptance criteria changed during generation. The existing task artifact, if any, was preserved.',
+              'The Spec or acceptance criteria changed during generation. The existing task artifact, if any, was preserved.',
           })
           taskStartRef.current = false
         }
@@ -1294,7 +1294,7 @@ function AcWorkspaceSession({
     ) : acGeneration ? (
       <GenerationErrorView
         title="Couldn't generate acceptance criteria"
-        description="Your PRD is saved. Try again or return to your document."
+        description="Your Spec is saved. Try again or return to your document."
         backLabel="Back to criteria"
         onBack={() => {
           setIsAcGenerationVisible(false)
@@ -1481,7 +1481,7 @@ function AcWorkspaceSession({
                         </ul>
                       ) : (
                         <p className="text-[11px] text-foreground-secondary">
-                          No criterion is linked to the changed requirements. Review the PRD section
+                          No criterion is linked to the changed requirements. Review the Spec section
                           mappings.
                         </p>
                       )}
@@ -1493,7 +1493,7 @@ function AcWorkspaceSession({
                         }}
                         className="mt-2 text-[11px] font-medium text-accent hover:underline"
                       >
-                        Acknowledge review for this PRD revision
+                        Acknowledge review for this Spec revision
                       </button>
                     </div>
                   ) : null}
@@ -1679,7 +1679,7 @@ function AcWorkspaceSession({
                                     (sourceState === 'missing' || sourceState === 'changed') ? (
                                       <p className="text-[13px] leading-[21px] text-amber-700 dark:text-amber-200">
                                         {sourceState === 'missing'
-                                          ? 'PRD source needs review.'
+                                          ? 'Spec source needs review.'
                                           : 'Source requirement changed.'}
                                       </p>
                                     ) : null}

@@ -56,7 +56,7 @@ export function ExportPrdDialog({
       <DialogContent className="w-[340px]">
         <DialogHeader>
           <DialogTitle>Export</DialogTitle>
-          <DialogDescription>Product Requirements Document</DialogDescription>
+          <DialogDescription>Product Specification</DialogDescription>
         </DialogHeader>
 
         <div className="flex items-center justify-between rounded-[9px] border border-accent bg-accent-soft/20 px-3 py-2.5">

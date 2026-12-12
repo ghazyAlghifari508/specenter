@@ -22,7 +22,7 @@ export const TERMS_DOCUMENT: LegalDocument = {
       blocks: [
         {
           type: 'paragraph',
-          text: 'Specenter is an AI-powered software planning and specification workspace built for greenfield software planning. It helps users organize guided discovery, Feature Canvas hierarchies, Product Requirements Documents, Acceptance Criteria, and dependency-based Task Canvas items before implementation.',
+          text: 'Specenter is an AI-powered software planning and specification workspace built for greenfield software planning. It helps users organize guided discovery, Feature Canvas hierarchies, Product Specifications, Acceptance Criteria, and dependency-based Task Canvas items before implementation.',
         },
         {
           type: 'paragraph',

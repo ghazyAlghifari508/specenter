@@ -50,8 +50,8 @@ export function AcGenerationStageView({
       ) : (
         <GenerationErrorView
           title="Couldn't generate acceptance criteria"
-          description="Your PRD is saved. Try again or return to your document."
-          backLabel="Back to PRD"
+          description="Your Spec is saved. Try again or return to your document."
+          backLabel="Back to Spec"
           onBack={onBackToPrd}
           onRetry={onRetry}
         />

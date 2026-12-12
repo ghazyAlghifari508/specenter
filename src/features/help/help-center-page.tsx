@@ -120,7 +120,7 @@ export function HelpCenterPage() {
               <HelpSearch
                 query={searchQuery}
                 onQueryChange={setSearchQuery}
-                placeholder="Search projects, PRD, credits..."
+                placeholder="Search projects, Spec, credits..."
               />
             </div>
 

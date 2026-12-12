@@ -219,7 +219,7 @@ function informationalResponse(request: AcAssistantRequest): AcAssistantResponse
   return {
     kind: 'informational',
     assistantMessage:
-      'I can explain this artifact or prepare a structured proposal for validation scenarios grounded in linked PRD requirements. I cannot verify real product behaviour.',
+      'I can explain this artifact or prepare a structured proposal for validation scenarios grounded in linked Spec requirements. I cannot verify real product behaviour.',
   }
 }
 

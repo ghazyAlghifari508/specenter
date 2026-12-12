@@ -32,7 +32,7 @@ function PrdPreview() {
       className="flex h-full w-full flex-col overflow-hidden rounded-[6px] border border-border bg-surface px-3.5 py-3 text-left"
     >
       <p className="text-[11.5px] font-semibold tracking-[-0.01em] text-foreground">Fintrack</p>
-      <p className="mt-0.5 text-[9.5px] text-foreground-secondary">Product Requirements Document</p>
+      <p className="mt-0.5 text-[9.5px] text-foreground-secondary">Product Specification</p>
 
       <div className="mt-2.5 border-t border-border-subtle pt-2.5">
         <p className="text-[10px] font-medium text-foreground">1. Product overview</p>
@@ -51,7 +51,7 @@ function PrdPreview() {
   )
 }
 
-const EXPORTED_FILES = ['prd.md', 'acceptance-criteria.md', 'tasks/'] as const
+const EXPORTED_FILES = ['spec.md', 'acceptance-criteria.md', 'tasks/'] as const
 const CODING_AGENTS = ['Claude Code', 'Codex', 'Cursor'] as const
 
 function ExportPreview() {
