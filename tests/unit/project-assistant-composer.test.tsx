@@ -114,7 +114,9 @@ describe('assistant composer auto-growth', () => {
     await render({ target: 'design' })
     const empty = container.querySelector('[data-testid="project-assistant-empty-state"]')!
     expect(empty.textContent).toContain('What are we designing?')
-    expect(empty.textContent).toContain('Shape your screens and design system')
+    expect(empty.textContent).toContain(
+      'Refine your screens or describe the changes you want to make.',
+    )
     expect(empty.textContent).not.toContain('task plan')
     expect(empty.textContent).not.toContain('What are we planning?')
   })

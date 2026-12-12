@@ -657,10 +657,8 @@ const PRESET_DISPLAY_NAMES: Record<string, string> = {
   'app-default': 'App',
 }
 
-function designSystemDisplayName(presetId: string): string {
-  const known = PRESET_DISPLAY_NAMES[presetId]
-  if (known) return known
-  const words = presetId
+function humanizeIdentifier(identifier: string): string {
+  const words = identifier
     .replace(/[-_]+/g, ' ')
     .split(' ')
     .map((word) => word.trim())
@@ -669,7 +667,30 @@ function designSystemDisplayName(presetId: string): string {
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
 }
 
+function designSystemDisplayName(presetId: string): string {
+  return PRESET_DISPLAY_NAMES[presetId] ?? humanizeIdentifier(presetId)
+}
+
+/**
+ * User-facing source presentation for the recorded direction (§9/§10):
+ * never misrepresent an automatically resolved direction as a selected
+ * preset, and never render internal preset/template ids raw.
+ */
+function designSystemSourcePresentation(direction: ProjectDesignDirection): {
+  name: string
+  caption: string
+} {
+  if (direction.websiteTemplate) {
+    return { name: humanizeIdentifier(direction.websiteTemplate), caption: 'Website reference' }
+  }
+  if (direction.source === 'deterministic-default') {
+    return { name: 'Automatic', caption: 'Project visual direction' }
+  }
+  return { name: designSystemDisplayName(direction.designSystemPreset), caption: 'Design system' }
+}
+
 function DesignSystemPanel({ direction }: { direction: ProjectDesignDirection }) {
+  const sourcePresentation = designSystemSourcePresentation(direction)
   const { colorPalette, typography, tokens } = direction
   const fontFamily = typography.fallback
     ? `'${typography.primary}', ${typography.fallback}`
@@ -691,10 +712,10 @@ function DesignSystemPanel({ direction }: { direction: ProjectDesignDirection })
       <div>
         <h2 className="text-[14px] font-semibold text-foreground">Design system</h2>
         <p className="mt-2 text-[15px] leading-5 font-semibold text-foreground">
-          {designSystemDisplayName(direction.designSystemPreset)}
+          {sourcePresentation.name}
         </p>
         <p className="mt-0.5 text-[12px] leading-4 text-foreground-secondary">
-          {direction.source === 'selected' ? 'Selected design system' : 'Default design system'}
+          {sourcePresentation.caption}
         </p>
       </div>
 
@@ -726,6 +747,9 @@ function DesignSystemPanel({ direction }: { direction: ProjectDesignDirection })
               />
               <span className="mt-1 block text-center text-[11px] leading-4 text-foreground-secondary">
                 {label}
+              </span>
+              <span className="block text-center text-[11px] leading-4 text-foreground-muted">
+                {value}
               </span>
             </li>
           ))}

@@ -100,9 +100,12 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')
 })
 
-function renderCanvas(onPersistLayout: (patch: unknown) => void = () => undefined) {
+function renderCanvas(
+  onPersistLayout: (patch: unknown) => void = () => undefined,
+  canvasArtifact: ProjectDesignArtifact = artifact(),
+) {
   act(() => {
-    root.render(<DesignCanvas artifact={artifact()} onPersistLayout={onPersistLayout} />)
+    root.render(<DesignCanvas artifact={canvasArtifact} onPersistLayout={onPersistLayout} />)
   })
 }
 
@@ -312,8 +315,12 @@ describe('DesignCanvas', () => {
     )!
     click(trigger)
     const popupText = document.body.textContent ?? ''
-    expect(popupText).toContain('Web App')
-    expect(popupText).toContain('Default design system')
+    expect(popupText).toContain('Automatic')
+    expect(popupText).toContain('Project visual direction')
+    expect(popupText).not.toContain('Default design system')
+    for (const hex of ['#2563eb', '#ffffff', '#f8fafc', '#0f172a']) {
+      expect(popupText).toContain(hex)
+    }
     expect(popupText).not.toContain('web-app-default')
     expect(popupText).not.toContain('None recorded')
     expect(popupText).toContain('Typography')
@@ -328,5 +335,34 @@ describe('DesignCanvas', () => {
       .map((element) => element.style.backgroundColor)
       .filter((value) => value.length > 0)
     expect(swatchColors.some((value) => value.includes('37, 99, 235'))).toBe(true)
+  })
+
+  it('names a selected preset with the Design system caption (R38.35.2 §9/§10)', () => {
+    const selected = artifact()
+    selected.designDirection = {
+      ...selected.designDirection,
+      source: 'selected',
+      designSystemPreset: 'web-app-default',
+    }
+    renderCanvas(() => undefined, selected)
+    click(container.querySelector<HTMLButtonElement>('button[aria-label="Design system"]')!)
+    const popupText = document.body.textContent ?? ''
+    expect(popupText).toContain('Web App')
+    expect(popupText).not.toContain('web-app-default')
+  })
+
+  it('names a website template with the Website reference caption (R38.35.2 §9/§10)', () => {
+    const templated = artifact()
+    templated.designDirection = {
+      ...templated.designDirection,
+      source: 'selected',
+      websiteTemplate: 'notion-inspired',
+    }
+    renderCanvas(() => undefined, templated)
+    click(container.querySelector<HTMLButtonElement>('button[aria-label="Design system"]')!)
+    const popupText = document.body.textContent ?? ''
+    expect(popupText).toContain('Notion Inspired')
+    expect(popupText).toContain('Website reference')
+    expect(popupText).not.toContain('notion-inspired')
   })
 })

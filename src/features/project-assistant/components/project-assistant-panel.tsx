@@ -914,7 +914,6 @@ function emptyStateTitle(target: ProjectAssistantArtifactTarget): string {
 function emptyStateDescription(target: ProjectAssistantArtifactTarget): string {
   if (target === 'prd') return 'Shape your Spec with a focused prompt, or ask your own question.'
   if (target === 'ac') return 'Make your criteria clearer, or ask your own question.'
-  if (target === 'design')
-    return 'Shape your screens and design system with a focused prompt, or ask your own question.'
+  if (target === 'design') return 'Refine your screens or describe the changes you want to make.'
   return 'Strengthen your task plan with a focused prompt, or ask your own question.'
 }
