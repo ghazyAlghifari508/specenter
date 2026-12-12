@@ -13,7 +13,6 @@ import {
   subfeaturesContainerNodeId,
   tasksContainerNodeId,
 } from '@/features/tasks/canvas/task-hierarchy-graph'
-import { computeTaskCanvasLayoutPositions } from '@/features/tasks/canvas/task-canvas-layout'
 import { buildCanvas } from './prd-generation.fixtures'
 
 function makeTask(overrides: Partial<ImplementationTask> & { id: string }): ImplementationTask {
@@ -188,7 +187,7 @@ describe('task hierarchy graph derivation', () => {
       ownerTitle: 'Project',
       totalCount: 1,
     })
-    const positions = computeTaskCanvasLayoutPositions(graph.layoutNodes, graph.dimensions)
+    const positions = computeHierarchyLayoutPositions(graph.layoutNodes, graph.dimensions)
     expect(positions['tasks:project']).toBeDefined()
   })
 
@@ -295,7 +294,7 @@ describe('task hierarchy graph derivation', () => {
     expect(nodes).toHaveLength(8)
   })
 
-  it('lays out independent side-by-side feature branches with no overlapping nodes', () => {
+  it('lays out independent left-to-right feature branches as vertical sibling rows with no overlaps', () => {
     const { nodes, rootId, signInId } = hierarchyFixture()
     const tasks = [
       makeTask({ id: 'root_task', featureIds: [] }),
@@ -305,8 +304,8 @@ describe('task hierarchy graph derivation', () => {
       makeTask({ id: 'bill1', featureIds: ['feat_billing'] }),
     ]
     const graph = buildTaskHierarchyGraph(nodes, tasks)
-    const positions = computeTaskCanvasLayoutPositions(graph.layoutNodes, graph.dimensions)
-    expect(computeTaskCanvasLayoutPositions(graph.layoutNodes, graph.dimensions)).toEqual(positions)
+    const positions = computeHierarchyLayoutPositions(graph.layoutNodes, graph.dimensions)
+    expect(computeHierarchyLayoutPositions(graph.layoutNodes, graph.dimensions)).toEqual(positions)
 
     const dimensionOf = (node: FeatureHierarchyNode | { id: string; kind: string }) =>
       graph.dimensions[node.id] ??
@@ -316,15 +315,14 @@ describe('task hierarchy graph derivation', () => {
       const dim = dimensionOf(graph.layoutNodes.find((n) => n.id === id)!)
       return { x: pos.x, y: pos.y, width: dim.width, height: dim.height }
     }
+    const centerY = (id: string) => rect(id).y + rect(id).height / 2
 
-    // Every parent sits strictly above each child (vertical top-to-bottom flow).
+    // Flow runs left → right: every child starts strictly right of its parent.
     for (const node of graph.layoutNodes) {
       if (!node.parentId) continue
-      const parent = positions[node.parentId]
-      const child = positions[node.id]
-      expect(parent, `missing parent ${node.parentId}`).toBeDefined()
-      expect(child, `missing child ${node.id}`).toBeDefined()
-      expect(child!.y).toBeGreaterThan(parent!.y)
+      const parent = rect(node.parentId)
+      const child = rect(node.id)
+      expect(child.x).toBeGreaterThan(parent.x + parent.width)
     }
 
     const rects = graph.layoutNodes.map((node) => ({ id: node.id, ...rect(node.id) }))
@@ -341,29 +339,35 @@ describe('task hierarchy graph derivation', () => {
     const moduleTasksId = tasksContainerNodeId(platformId)
     const projectTasksId = tasksContainerNodeId(rootId)
 
-    // Exactly one grouped subfeatures container, stacked feature -> subs -> tasks.
+    // Exactly one grouped subfeatures container, flowing feature → subs → tasks.
     expect(graph.layoutNodes.filter((n) => n.kind === 'subfeatures-container')).toHaveLength(1)
-    expect(positions[subContainerId]!.y).toBeGreaterThan(positions['feat_auth']!.y)
-    expect(positions[authTasksId]!.y).toBeGreaterThan(positions[subContainerId]!.y)
-    // Billing has no subfeatures: its tasks container sits directly below it.
-    expect(positions[billingTasksId]!.y).toBeGreaterThan(positions['feat_billing']!.y)
+    expect(rect(subContainerId).x).toBeGreaterThan(rect('feat_auth').x)
+    expect(rect(authTasksId).x).toBeGreaterThan(rect(subContainerId).x)
+    // Billing has no subfeatures: tasks attach directly right of the feature.
+    expect(rect(billingTasksId).x).toBeGreaterThan(rect('feat_billing').x)
 
-    // Sibling features share one baseline; branch bands are horizontally disjoint.
-    expect(positions['feat_billing']!.y).toBe(positions['feat_auth']!.y)
-    const authRight = Math.max(
-      ...['feat_auth', subContainerId, authTasksId].map((id) => rect(id).x + rect(id).width),
+    // Every member of a branch is vertically centered in the same band.
+    expect(Math.abs(centerY('feat_auth') - centerY(subContainerId))).toBeLessThanOrEqual(1)
+    expect(Math.abs(centerY('feat_auth') - centerY(authTasksId))).toBeLessThanOrEqual(1)
+    expect(Math.abs(centerY('feat_billing') - centerY(billingTasksId))).toBeLessThanOrEqual(1)
+
+    // Sibling features share one column; branch bands are vertically disjoint rows.
+    expect(positions['feat_billing']!.x).toBe(positions['feat_auth']!.x)
+    const authBandBottom = Math.max(
+      ...['feat_auth', subContainerId, authTasksId].map((id) => rect(id).y + rect(id).height),
     )
-    const billingLeft = Math.min(...['feat_billing', billingTasksId].map((id) => rect(id).x))
-    expect(authRight).toBeLessThanOrEqual(billingLeft)
+    const billingBandTop = Math.min(...['feat_billing', billingTasksId].map((id) => rect(id).y))
+    expect(authBandBottom).toBeLessThanOrEqual(billingBandTop)
 
-    // Module-level tasks form their own column before the features, never between them.
-    expect(rect(moduleTasksId).x).toBeLessThan(rect('feat_auth').x)
-    // Project-level tasks form their own supporting branch before the modules.
-    expect(rect(projectTasksId).x).toBeLessThan(rect(platformId).x)
+    // Supporting collections live in the tasks column, in their own rows above
+    // the module/feature branches they belong to.
+    expect(rect(moduleTasksId).x).toBe(rect(authTasksId).x)
+    expect(rect(moduleTasksId).y).toBeLessThan(rect('feat_auth').y)
+    expect(rect(projectTasksId).x).toBe(rect(authTasksId).x)
+    expect(rect(projectTasksId).y).toBeLessThan(rect(platformId).y)
 
-    // Module centered over its complete branch arrangement.
-    const platformRects = [
-      platformId,
+    // Module is vertically centered over its complete branch band.
+    const platformBandRects = [
       moduleTasksId,
       'feat_auth',
       subContainerId,
@@ -371,21 +375,28 @@ describe('task hierarchy graph derivation', () => {
       'feat_billing',
       billingTasksId,
     ].map((id) => rect(id))
-    const platformLeft = Math.min(...platformRects.map((r) => r.x))
-    const platformRight = Math.max(...platformRects.map((r) => r.x + r.width))
-    const moduleCenter = rect(platformId).x + rect(platformId).width / 2
-    expect(Math.abs(moduleCenter - (platformLeft + platformRight) / 2)).toBeLessThanOrEqual(2)
+    const bandTop = Math.min(...platformBandRects.map((r) => r.y))
+    const bandBottom = Math.max(...platformBandRects.map((r) => r.y + r.height))
+    expect(Math.abs(centerY(platformId) - (bandTop + bandBottom) / 2)).toBeLessThanOrEqual(2)
 
-    // Project root centered above the complete arrangement.
+    // Project root is vertically centered against the complete arrangement.
     const allRects = graph.layoutNodes.filter((n) => n.id !== rootId).map((n) => rect(n.id))
-    const totalLeft = Math.min(...allRects.map((r) => r.x))
-    const totalRight = Math.max(...allRects.map((r) => r.x + r.width))
-    const rootCenter = rect(rootId).x + rect(rootId).width / 2
-    expect(Math.abs(rootCenter - (totalLeft + totalRight) / 2)).toBeLessThanOrEqual(2)
+    const totalTop = Math.min(...allRects.map((r) => r.y))
+    const totalBottom = Math.max(...allRects.map((r) => r.y + r.height))
+    expect(Math.abs(centerY(rootId) - (totalTop + totalBottom) / 2)).toBeLessThanOrEqual(2)
     expect(positions[rootId]).toBeDefined()
+
+    // A status-only change (same aggregation) must not move any node.
+    const statusChanged = tasks.map((task) =>
+      task.id === 'bill1' ? { ...task, status: 'Done' as const } : task,
+    )
+    const changedGraph = buildTaskHierarchyGraph(nodes, statusChanged)
+    expect(
+      computeHierarchyLayoutPositions(changedGraph.layoutNodes, changedGraph.dimensions),
+    ).toEqual(positions)
   })
 
-  it('keeps the original Feature Canvas sequential layout unchanged', () => {
+  it('uses the shared engine for the Feature Canvas canonical hierarchy, grouping subfeatures', () => {
     const { nodes } = hierarchyFixture()
     const positions = computeHierarchyLayoutPositions(
       nodes.map((node) => ({
@@ -397,8 +408,19 @@ describe('task hierarchy graph derivation', () => {
     )
     const signIn = nodes.find((node) => node.title === 'Sign in')!
     const billing = nodes.find((node) => node.title === 'Billing')!
-    // Feature Canvas still stacks siblings sequentially in one centered column.
-    expect(positions[billing.id]!.y).toBeGreaterThan(positions[signIn.id]!.y)
+
+    // One synthesized subfeatures container right of its feature; none for
+    // features without subfeatures.
+    const containerId = subfeaturesContainerNodeId('feat_auth')
+    expect(positions[containerId]).toBeDefined()
+    expect(positions[containerId]!.x).toBeGreaterThan(positions['feat_auth']!.x)
+    expect(positions[subfeaturesContainerNodeId('feat_billing')]).toBeUndefined()
+
+    // Canonical subfeatures keep positions inside the container column.
+    expect(positions[signIn.id]!.x).toBe(positions[containerId]!.x)
+
+    // Sibling features share the feature column as independent vertical rows.
     expect(positions[billing.id]!.x).toBe(positions['feat_auth']!.x)
+    expect(positions[billing.id]!.y).toBeGreaterThan(positions[signIn.id]!.y)
   })
 })

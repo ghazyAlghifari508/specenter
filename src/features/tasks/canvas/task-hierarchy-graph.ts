@@ -7,39 +7,23 @@ import {
   type NodeDimensionsMap,
   SUBFEATURES_CONTAINER_KIND,
   TASKS_CONTAINER_KIND,
+  measureSubfeaturesContainer,
+  measureTasksContainer,
+  subfeaturesContainerNodeId,
+  MAX_CONTAINER_PREVIEW_TASKS,
+  tasksContainerNodeId,
 } from '@/features/feature-canvas/layout/elk-layout'
 import type { ImplementationTask } from '@/schemas/task'
 
-export const TASKS_CONTAINER_WIDTH = 224
-export const SUBFEATURES_CONTAINER_WIDTH = 224
-export const MAX_CONTAINER_PREVIEW_TASKS = 3
-
-// Fixed internal metrics shared by TasksContainerNode and
-// SubfeaturesContainerNode; the layout measures from these so node heights
-// always match the rendered content.
-const CONTAINER_PADDING_Y = 16
-const CONTAINER_HEADER_HEIGHT = 14
-const PREVIEW_LIST_MARGIN_TOP = 6
-const PREVIEW_ROW_HEIGHT = 18
-const VIEW_ALL_SECTION_HEIGHT = 27
-
-function measureContainer(width: number, totalCount: number): { width: number; height: number } {
-  const visibleRows = Math.min(Math.max(totalCount, 0), MAX_CONTAINER_PREVIEW_TASKS)
-  const height =
-    CONTAINER_PADDING_Y +
-    CONTAINER_HEADER_HEIGHT +
-    (visibleRows > 0 ? PREVIEW_LIST_MARGIN_TOP + visibleRows * PREVIEW_ROW_HEIGHT : 0) +
-    (totalCount > MAX_CONTAINER_PREVIEW_TASKS ? VIEW_ALL_SECTION_HEIGHT : 0)
-  return { width, height }
-}
-
-export function measureTasksContainer(totalCount: number): { width: number; height: number } {
-  return measureContainer(TASKS_CONTAINER_WIDTH, totalCount)
-}
-
-export function measureSubfeaturesContainer(totalCount: number): { width: number; height: number } {
-  return measureContainer(SUBFEATURES_CONTAINER_WIDTH, totalCount)
-}
+export {
+  MAX_CONTAINER_PREVIEW_TASKS,
+  SUBFEATURES_CONTAINER_WIDTH,
+  TASKS_CONTAINER_WIDTH,
+  measureSubfeaturesContainer,
+  measureTasksContainer,
+  subfeaturesContainerNodeId,
+  tasksContainerNodeId,
+} from '@/features/feature-canvas/layout/elk-layout'
 
 export interface TaskContainerPreviewTask {
   id: string
@@ -96,14 +80,6 @@ export interface TaskHierarchyGraph {
   /** Hierarchy nodes (subfeatures grouped away) plus container pseudo-nodes. */
   layoutNodes: HierarchyLayoutNode[]
   dimensions: NodeDimensionsMap
-}
-
-export function tasksContainerNodeId(ownerId: string): string {
-  return `tasks:${ownerId}`
-}
-
-export function subfeaturesContainerNodeId(featureId: string): string {
-  return `subfeatures:${featureId}`
 }
 
 export interface TaskDirectOwner {

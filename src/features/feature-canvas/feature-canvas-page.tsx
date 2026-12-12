@@ -40,6 +40,7 @@ import {
   buildInitialCanvasStateFromHandoff,
   computeHierarchyCounts,
   getAncestorIds,
+  getVisibleHierarchyProjection,
 } from './domain/hierarchy-selectors'
 import { validateHierarchy } from './domain/hierarchy-validation'
 import { runAutoLayoutInWorker } from './layout/layout-worker'
@@ -277,7 +278,7 @@ export function FeatureCanvasPage({
       const result = await runAutoLayoutInWorker({
         operationId: opId,
         hierarchyRevision: expectedRevision,
-        nodes: current.nodes,
+        nodes: getVisibleHierarchyProjection(current.nodes, current.collapsedIds).visibleNodes,
       })
       const applied = applyAutoLayoutResult(
         result.operationId,

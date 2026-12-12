@@ -3,7 +3,7 @@ import { ChevronRight, Layers } from 'lucide-react'
 import { memo } from 'react'
 import type { FeaturePriority } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { cn } from '@/lib/cn'
-import type { SubfeaturePreviewItem } from '../canvas/task-hierarchy-graph'
+import type { SubfeaturePreviewItem } from '@/features/tasks/canvas/task-hierarchy-graph'
 
 export interface SubfeaturesContainerNodeData extends Record<string, unknown> {
   containerId: string
@@ -57,7 +57,7 @@ export const SubfeaturesContainerNode = memo(function SubfeaturesContainerNode({
     >
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         isConnectable={false}
         className="!h-1.5 !w-1.5 !border-0 !bg-canvas-edge opacity-0"
       />
@@ -125,7 +125,7 @@ export const SubfeaturesContainerNode = memo(function SubfeaturesContainerNode({
 
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         isConnectable={false}
         className="!h-1.5 !w-1.5 !border-0 !bg-canvas-edge opacity-0"
       />

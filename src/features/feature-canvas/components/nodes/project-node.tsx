@@ -43,7 +43,7 @@ export const ProjectCanvasNode = memo(function ProjectCanvasNode({
 
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         isConnectable={false}
         className="!h-1.5 !w-1.5 !border-0 !bg-canvas-edge opacity-0"
       />

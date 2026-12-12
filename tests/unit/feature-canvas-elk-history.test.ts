@@ -84,7 +84,12 @@ describe('F13 ELK Layout & Undo/Redo Store', () => {
       nodes,
     })
 
-    expect(Object.keys(result.positions)).toHaveLength(nodes.length)
+    // Every canonical node gets a position; synthesized subfeatures
+    // containers additionally carry their own layout entries.
+    for (const node of nodes) {
+      expect(result.positions[node.id]).toBeDefined()
+    }
+    expect(result.positions['subfeatures:feat_0']).toBeDefined()
 
     // Verify no pair of nodes overlaps across the entire large graph
     for (let i = 0; i < nodes.length; i += 1) {

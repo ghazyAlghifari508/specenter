@@ -40,11 +40,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useTheme } from '@/lib/theme'
+import { SubfeaturesContainerNode } from '@/features/feature-canvas/components/nodes/subfeatures-container-node'
+import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
 import { buildTaskHierarchyGraph, resolveTaskDirectOwner } from '../canvas/task-hierarchy-graph'
-import { computeTaskCanvasLayoutPositions } from '../canvas/task-canvas-layout'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TasksContainerNode } from './tasks-container-node'
-import { SubfeaturesContainerNode } from './subfeatures-container-node'
 
 const NODE_TYPES = {
   project: ProjectCanvasNode,
@@ -167,7 +167,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
         order: 0,
       })),
     ]
-    const positions = computeTaskCanvasLayoutPositions(layoutNodes, graph.dimensions)
+    const positions = computeHierarchyLayoutPositions(layoutNodes, graph.dimensions)
     const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
 
     const hierarchyFlowNodes: Node[] = projection.visibleNodes
@@ -291,7 +291,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        type: kindById.get(edge.source) === 'project' ? 'bezier' : 'straight',
+        type: 'default' as const,
         selectable: false,
         focusable: false,
         style: edgeStyle,
@@ -299,14 +299,15 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     const visibleSubfeatureContainerByFeature = new Map(
       visibleSubfeatureContainers.map((container) => [container.featureId, container]),
     )
+    const dashedEdgeStyle = { ...edgeStyle, strokeDasharray: '5 5', opacity: 0.65 }
     const subfeatureContainerEdges = visibleSubfeatureContainers.map((container) => ({
       id: `e_${container.featureId}__${container.id}`,
       source: container.featureId,
       target: container.id,
-      type: 'straight' as const,
+      type: 'default' as const,
       selectable: false,
       focusable: false,
-      style: edgeStyle,
+      style: dashedEdgeStyle,
     }))
     const containerEdges = visibleContainers
       .filter((container) => visibleIdSet.has(container.ownerId))
@@ -316,14 +317,15 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
             ? visibleSubfeatureContainerByFeature.get(container.ownerId)
             : undefined
         const source = subContainer ? subContainer.id : container.ownerId
+        const isProjectOwned = source === container.ownerId && container.ownerKind === 'project'
         return {
           id: `e_${source}__${container.id}`,
           source,
           target: container.id,
-          type: container.ownerKind === 'project' ? ('bezier' as const) : ('straight' as const),
+          type: 'default' as const,
           selectable: false,
           focusable: false,
-          style: edgeStyle,
+          style: isProjectOwned ? edgeStyle : dashedEdgeStyle,
         }
       })
 

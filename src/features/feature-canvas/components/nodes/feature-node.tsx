@@ -48,7 +48,7 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
     >
       <Handle
         type="target"
-        position={Position.Top}
+        position={Position.Left}
         isConnectable={false}
         className="!h-1.5 !w-1.5 !border-0 !bg-canvas-edge opacity-0"
       />
@@ -98,7 +98,7 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
 
       <Handle
         type="source"
-        position={Position.Bottom}
+        position={Position.Right}
         isConnectable={false}
         className="!h-1.5 !w-1.5 !border-0 !bg-canvas-edge opacity-0"
       />

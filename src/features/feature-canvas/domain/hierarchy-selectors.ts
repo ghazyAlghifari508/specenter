@@ -2,12 +2,12 @@ import type { Edge } from '@xyflow/react'
 import type { ProjectRecord } from '@/schemas/project'
 import {
   computeHierarchyRevision,
-  NODE_DIMENSIONS_BY_KIND,
   type FeatureHierarchyNode,
   type NodePosition,
   type ProjectFeatureCanvasState,
 } from './hierarchy-schema'
 import { getDescendantIds, validateHierarchy } from './hierarchy-validation'
+import { computeHierarchyLayoutPositions } from '../layout/elk-layout'
 
 export interface HierarchyCounts {
   moduleCount: number
@@ -176,64 +176,13 @@ const FINTRACK_DESCRIPTION_MAP: Record<string, string> = {
 }
 
 /**
- * Deterministic fallback/initial top-down branch layout matching FigCraft 32931
- * so first paint and headless JSDOM render without overlaps before ELK worker layout updates.
+ * Deterministic fallback/initial layout: delegates to the shared hierarchy
+ * layout engine so first paint matches the auto-layout arrangement exactly.
  */
 export function computeDeterministicHierarchyPositions(
   nodes: readonly FeatureHierarchyNode[],
 ): Record<string, NodePosition> {
-  const positions: Record<string, NodePosition> = {}
-  const root = nodes.find((n) => n.kind === 'project')
-  if (!root) {
-    return positions
-  }
-
-  const modules = nodes
-    .filter((n) => n.kind === 'module' && n.parentId === root.id)
-    .sort((a, b) => a.order - b.order)
-
-  const colWidth = 236
-  const totalWidth = Math.max(modules.length * colWidth - 36, NODE_DIMENSIONS_BY_KIND.project.width)
-  positions[root.id] = {
-    x: Math.round(totalWidth / 2 - NODE_DIMENSIONS_BY_KIND.project.width / 2),
-    y: 0,
-  }
-
-  const moduleY = 112
-  modules.forEach((mod, modIdx) => {
-    const modX = modIdx * colWidth
-    positions[mod.id] = { x: modX, y: moduleY }
-
-    const features = nodes
-      .filter((n) => n.kind === 'feature' && n.parentId === mod.id)
-      .sort((a, b) => a.order - b.order)
-
-    let cursorY = moduleY + 92
-    for (const feat of features) {
-      positions[feat.id] = { x: modX + 12, y: cursorY }
-      cursorY += 74
-
-      const subfeatures = nodes
-        .filter((n) => n.kind === 'subfeature' && n.parentId === feat.id)
-        .sort((a, b) => a.order - b.order)
-
-      for (const sub of subfeatures) {
-        positions[sub.id] = { x: modX + 32, y: cursorY }
-        cursorY += 46
-      }
-    }
-  })
-
-  // Fallback coordinates for orphaned nodes during recovery rendering
-  let orphanY = 112
-  for (const node of nodes) {
-    if (!positions[node.id]) {
-      positions[node.id] = { x: modules.length * colWidth + 40, y: orphanY }
-      orphanY += 72
-    }
-  }
-
-  return positions
+  return computeHierarchyLayoutPositions(nodes)
 }
 
 export function buildInitialCanvasStateFromHandoff(
