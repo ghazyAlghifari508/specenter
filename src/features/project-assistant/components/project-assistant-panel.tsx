@@ -35,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { EmptyState } from '@/components/ui/empty-state'
 import type {
   ProjectAssistantArtifactTarget,
   ProjectAssistantConversation,
@@ -774,9 +775,12 @@ export function ProjectAssistantPanel({
                 )
               })}
               {visibleTargets.length === 0 ? (
-                <p className="px-3 py-2 text-[13px] text-foreground-muted">
-                  No matching artifacts.
-                </p>
+                <EmptyState
+                  size="inline"
+                  align="start"
+                  className="px-3 py-2"
+                  title="No matching artifacts."
+                />
               ) : null}
             </div>
           ) : null}

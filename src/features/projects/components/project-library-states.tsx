@@ -1,108 +1,47 @@
 import { Link } from '@tanstack/react-router'
 import { AlertCircle, Plus } from 'lucide-react'
 import { Button, getButtonClassName } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/loading'
-import { ProjectEmptyArtwork } from './project-empty-artwork'
-
-export function EmptyStateIllustration() {
-  return (
-    <div aria-hidden="true" className="relative h-[148px] w-[260px] shrink-0 select-none">
-      <svg
-        viewBox="0 0 260 148"
-        fill="none"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-      >
-        <path
-          d="M126 42 H154 M154 42 V108 M126 108 H154"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          className="text-accent/45"
-        />
-        <circle cx="126" cy="42" r="2.5" className="fill-accent" />
-        <circle cx="154" cy="42" r="2.5" className="fill-accent" />
-        <circle cx="154" cy="108" r="2.5" className="fill-accent" />
-      </svg>
-
-      {/* Mini PRD */}
-      <div className="absolute top-[14px] left-[10px] flex h-[120px] w-[116px] flex-col gap-[7px] rounded-[8px] border border-border bg-surface p-3 dark:bg-[#1C1C1C]">
-        <div className="h-[6px] w-[42px] rounded-[2px] bg-accent" />
-        <div className="h-[5px] w-[84px] rounded-[2px] bg-foreground/80" />
-        <div className="h-[4px] w-[72px] rounded-[2px] bg-foreground/15" />
-        <div className="h-[4px] w-[88px] rounded-[2px] bg-foreground/15" />
-        <div className="h-[4px] w-[64px] rounded-[2px] bg-foreground/15" />
-        <div className="h-[4px] w-[78px] rounded-[2px] bg-foreground/10" />
-      </div>
-
-      {/* Mini AC */}
-      <div className="absolute top-[14px] right-[10px] flex h-[54px] w-[96px] flex-col justify-center gap-1.5 rounded-[8px] border border-border bg-surface px-2.5 py-2 dark:bg-[#1C1C1C]">
-        <div className="flex items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-[2px] bg-accent" />
-          <span className="h-[4px] w-[56px] rounded-[2px] bg-foreground/20" />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="size-2 shrink-0 rounded-[2px] bg-surface-selected dark:bg-[#2A2A2A]" />
-          <span className="h-[4px] w-[56px] rounded-[2px] bg-foreground/20" />
-        </div>
-      </div>
-
-      {/* Mini Task Graph */}
-      <div className="absolute right-[10px] bottom-[14px] flex h-[54px] w-[96px] flex-col items-center justify-between rounded-[8px] border border-border bg-surface px-2.5 py-2 dark:bg-[#1C1C1C]">
-        <span className="h-[9px] w-[30px] rounded-[2px] border border-accent bg-[#E2F3F8] dark:bg-[#0D2C36]" />
-        <div className="flex w-full justify-between px-1">
-          <span className="h-[9px] w-[28px] rounded-[2px] border border-border bg-surface-subtle dark:bg-[#242424]" />
-          <span className="h-[9px] w-[28px] rounded-[2px] border border-border bg-surface-subtle dark:bg-[#242424]" />
-        </div>
-      </div>
-    </div>
-  )
-}
 
 export function EmptyProjectLibraryState() {
   return (
-    <div className="flex min-h-[460px] flex-col items-center justify-center gap-3.5 py-10 text-center">
-      <ProjectEmptyArtwork />
-      <h2 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
-        No projects yet
-      </h2>
-      <p className="text-[14px] text-foreground-secondary">
-        Create a project to start planning your software.
-      </p>
-      <Link to="/projects/new" className={getButtonClassName({ variant: 'primary', size: 'md' })}>
-        <Plus className="size-4" aria-hidden="true" />
-        <span>Create project</span>
-      </Link>
-    </div>
+    <EmptyState
+      className="min-h-[460px] py-10"
+      title="No projects yet"
+      description="Create a project to start planning your software."
+      action={
+        <Link to="/projects/new" className={getButtonClassName({ variant: 'primary', size: 'md' })}>
+          <Plus className="size-4" aria-hidden="true" />
+          <span>Create project</span>
+        </Link>
+      }
+    />
   )
 }
 
 export function EmptyArchiveState() {
   return (
-    <div className="flex min-h-[460px] flex-col items-center justify-center gap-3.5 py-10 text-center">
-      <EmptyStateIllustration />
-      <h2 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
-        No archived projects
-      </h2>
-      <p className="text-[14px] text-foreground-secondary">
-        Projects you archive will appear here.
-      </p>
-    </div>
+    <EmptyState
+      className="min-h-[460px] py-10"
+      title="No archived projects"
+      description="Projects you archive will appear here."
+    />
   )
 }
 
 export function NoSearchResultsState({ onClearSearch }: { onClearSearch: () => void }) {
   return (
-    <div className="flex min-h-[460px] flex-col items-center justify-center gap-3.5 py-10 text-center">
-      <EmptyStateIllustration />
-      <h2 className="text-[18px] font-medium tracking-[-0.01em] text-foreground">
-        No matching projects
-      </h2>
-      <p className="text-[14px] text-foreground-secondary">
-        Try another search or clear your search.
-      </p>
-      <Button type="button" variant="secondary" size="sm" onClick={onClearSearch}>
-        Clear search
-      </Button>
-    </div>
+    <EmptyState
+      className="min-h-[460px] py-10"
+      title="No matching projects"
+      description="Try another search or clear your search."
+      action={
+        <Button type="button" variant="secondary" size="sm" onClick={onClearSearch}>
+          Clear search
+        </Button>
+      }
+    />
   )
 }
 

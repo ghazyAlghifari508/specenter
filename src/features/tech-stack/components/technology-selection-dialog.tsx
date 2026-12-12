@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   getCategoryComparisonTable,
@@ -233,12 +234,12 @@ function SelectorBody({
 
       <div className="max-h-[340px] space-y-4 overflow-y-auto pr-0.5">
         {filteredTechs.length === 0 ? (
-          <div className="rounded-[10px] border border-border bg-surface-subtle/50 px-4 py-6 text-center dark:bg-[#222226]">
-            <p className="text-[14px] font-medium text-foreground">No matching technologies</p>
-            <p className="mt-1 text-[13px] text-foreground-secondary">
-              Try another search or add it as a custom technology.
-            </p>
-          </div>
+          <EmptyState
+            size="inline"
+            className="px-4 py-6"
+            title="No matching technologies"
+            description="Try another search or add it as a custom technology."
+          />
         ) : (
           <>
             {recommendedTech ? (

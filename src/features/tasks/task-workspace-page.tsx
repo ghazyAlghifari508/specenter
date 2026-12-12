@@ -5,7 +5,7 @@ import {
   useProjectAssistant,
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
-import { AlertTriangle, ListChecks, X } from 'lucide-react'
+import { AlertTriangle, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
 import { ArtifactVersionDiff } from '@/components/layout/main-workspace/artifact-version-diff'
@@ -14,6 +14,7 @@ import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-
 import { useToast } from '@/components/ui/toast'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import {
@@ -492,20 +493,16 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       }}
     >
       {!artifactAvailability.tasks && (!workspace || storeProjectId !== projectId) ? (
-        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-          <span className="flex size-11 items-center justify-center rounded-[11px] border border-border bg-surface-elevated">
-            <ListChecks className="size-5 text-foreground-muted" aria-hidden="true" />
-          </span>
-          <h1 className="text-[18px] font-semibold text-foreground">No task artifact yet</h1>
-          <p className="max-w-[420px] text-[12px] text-foreground-secondary">
-            Generate tasks from confirmed acceptance criteria to open the implementation workspace.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
+        <EmptyState
+          className="h-full px-6"
+          title="No task artifact yet"
+          description="Generate tasks from confirmed acceptance criteria to open the implementation workspace."
+          action={
             <Button size="sm" onClick={() => navigateToArtifact('ac')}>
               Go to acceptance criteria
             </Button>
-          </div>
-        </div>
+          }
+        />
       ) : !workspace ? (
         <div className="flex h-full items-center justify-center text-[13px] text-foreground-secondary">
           Loading task workspace…

@@ -7,9 +7,9 @@ import { EmptyState } from '@/components/ui/empty-state'
 export function EmptyPlatform() {
   return (
     <EmptyState
+      className="py-10"
       title="Empty Platform"
       description="No platform activity yet. Metrics and transactions will appear once users register and subscribe."
-      className="items-start px-5 py-6 text-left"
     />
   )
 }

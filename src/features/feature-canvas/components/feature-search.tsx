@@ -1,6 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
+import { EmptyState } from '@/components/ui/empty-state'
 import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
 import { searchHierarchyNodes } from '../domain/hierarchy-selectors'
 
@@ -96,12 +97,13 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
           className="absolute right-0 z-50 mt-1.5 max-h-[280px] w-[264px] overflow-y-auto rounded-[10px] border border-border bg-surface-elevated p-1.5 shadow-[var(--shadow-composer)] sm:w-[300px]"
         >
           {results.length === 0 ? (
-            <div className="px-2.5 py-2 text-left">
-              <p className="text-[12px] font-medium text-foreground">No matching features</p>
-              <p className="mt-0.5 text-[11px] text-foreground-muted">
-                Try a different feature name.
-              </p>
-            </div>
+            <EmptyState
+              size="inline"
+              align="start"
+              className="px-2.5 py-2"
+              title="No matching features"
+              description="Try a different feature name."
+            />
           ) : (
             results.slice(0, 24).map(({ node, contextLabel }) => (
               <button

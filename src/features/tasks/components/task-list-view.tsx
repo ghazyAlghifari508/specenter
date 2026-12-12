@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
+import { EmptyState } from '@/components/ui/empty-state'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -96,11 +97,15 @@ export function TaskListView({
 
   if (scopedTasks.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-[13px] text-foreground-secondary">
-        {workspace.tasks.length === 0
-          ? 'No tasks in this plan yet.'
-          : 'No tasks in this phase yet.'}
-      </div>
+      <EmptyState
+        size={workspace.tasks.length === 0 ? 'full' : 'compact'}
+        className="min-h-0 flex-1 px-6"
+        title={
+          workspace.tasks.length === 0
+            ? 'No tasks in this plan yet.'
+            : 'No tasks in this phase yet.'
+        }
+      />
     )
   }
 

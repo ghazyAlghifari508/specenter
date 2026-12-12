@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
+import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ImplementationTask, TaskPhase } from '@/schemas/task'
@@ -153,7 +154,7 @@ function KanbanColumn({
       </header>
       <div className="task-kanban-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto">
         {group.tasks.length === 0 ? (
-          <p className="px-1 pt-1 text-[12px] text-foreground-muted">No tasks</p>
+          <EmptyState size="inline" title="No tasks" className="px-1 pt-1" />
         ) : null}
         {group.tasks.map((task) => (
           <TaskCard

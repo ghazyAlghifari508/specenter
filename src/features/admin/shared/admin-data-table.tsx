@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 
 export interface AdminTableColumn<T> {
@@ -123,16 +124,13 @@ export function AdminDataTable<T>({
             </tr>
           ) : rows.length === 0 ? (
             <tr>
-              <td colSpan={columnCount} className="px-4 py-8 text-center">
-                <p className="text-[14px] leading-[21px] font-medium text-foreground">
-                  {emptyState?.title ?? 'No records.'}
-                </p>
-                {emptyState?.description ? (
-                  <p className="mt-1 text-[12px] leading-[18px] text-foreground-secondary">
-                    {emptyState.description}
-                  </p>
-                ) : null}
-                {emptyState?.action ? <div className="mt-3">{emptyState.action}</div> : null}
+              <td colSpan={columnCount} className="px-4 py-8">
+                <EmptyState
+                  size="inline"
+                  title={emptyState?.title ?? 'No records.'}
+                  description={emptyState?.description}
+                  action={emptyState?.action}
+                />
               </td>
             </tr>
           ) : (

@@ -600,8 +600,10 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
 
     expect(app.container.textContent).toContain('No archived projects')
     expect(app.container.textContent).toContain('Projects you archive will appear here.')
-    // Unrelated empty states keep their existing presentation.
-    expect(app.container.querySelector('[data-testid="project-empty-artwork"]')).toBeNull()
+    // Archived uses the same approved folder artwork as All projects, with no create CTA.
+    const archivedArtwork = app.container.querySelector('[data-testid="project-empty-artwork"]')!
+    expect(archivedArtwork).not.toBeNull()
+    expect(archivedArtwork.getAttribute('viewBox')).toBe('0 0 300 215')
     expect(app.container.querySelector('main a[href="/projects/new"]')).toBeNull()
   })
 

@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router'
-import { AlertCircle, Layers, RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import { SpecenterLogo } from '@/components/brand'
 import { Button, getButtonClassName } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 
 export interface EmptyHierarchyStateProps {
   projectName: string
@@ -10,16 +11,15 @@ export interface EmptyHierarchyStateProps {
 export function EmptyHierarchyState({ projectName }: EmptyHierarchyStateProps) {
   return (
     <div className="flex h-full w-full items-center justify-center p-6">
-      <div className="max-w-[420px] rounded-[14px] border border-border bg-surface-elevated p-6 text-center shadow-[var(--shadow-composer)]">
-        <div className="mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-[10px] bg-accent-soft text-accent">
-          <Layers className="size-5" aria-hidden="true" />
-        </div>
-        <h2 className="text-[16px] font-medium text-foreground">No modules or features yet</h2>
-        <p className="mt-1.5 text-[13px] leading-[19px] text-foreground-secondary">
-          AI-generated modules and features for{' '}
-          <span className="font-medium text-foreground">{projectName}</span> will appear here.
-        </p>
-      </div>
+      <EmptyState
+        title="No modules or features yet"
+        description={
+          <>
+            AI-generated modules and features for{' '}
+            <span className="font-medium text-foreground">{projectName}</span> will appear here.
+          </>
+        }
+      />
     </div>
   )
 }

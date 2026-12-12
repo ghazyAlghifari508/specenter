@@ -2,6 +2,7 @@ import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/ui/empty-state'
 import { ADDITIONAL_CATEGORIES } from '@/features/tech-stack/content/technology-catalog'
 import type { StackCategoryDefinition } from '@/schemas/tech-stack'
 
@@ -172,9 +173,11 @@ export function AddCategoryDialog({
                 ))}
               </div>
             ) : (
-              <p className="rounded-[10px] border border-border px-3.5 py-4 text-center text-[13px] text-foreground-secondary">
-                No matching additional categories available.
-              </p>
+              <EmptyState
+                size="inline"
+                className="py-4"
+                title="No matching additional categories available."
+              />
             )}
 
             <button

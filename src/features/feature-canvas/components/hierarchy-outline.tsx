@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, FolderKanban, Layers } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { EmptyState } from '@/components/ui/empty-state'
 import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
 
 export interface HierarchyOutlineProps {
@@ -56,8 +57,8 @@ export function HierarchyOutline({
         ) : null}
 
         {modules.length === 0 ? (
-          <div className="rounded-[10px] border border-dashed border-border bg-canvas-surface p-6 text-center text-[13px] text-foreground-secondary">
-            No modules have been generated yet.
+          <div className="rounded-[10px] border border-dashed border-border bg-canvas-surface p-6 text-center">
+            <EmptyState size="inline" title="No modules have been generated yet." />
           </div>
         ) : (
           modules.map((module) => {

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
 import { getButtonClassName } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { ChangelogReleaseArtwork } from '@/features/changelog/components/release-artwork'
 import {
   CHANGELOG_FILTERS,
@@ -133,25 +134,19 @@ export function ChangelogPage({
 
         {/* Initial empty catalog state vs filtered empty state vs timeline */}
         {releases.length === 0 ? (
-          <div
+          <EmptyState
             data-testid="changelog-initial-empty"
-            className="mx-auto my-12 max-w-[646px] rounded-[12px] border border-border bg-surface px-6 py-10 text-center"
-          >
-            <h2 className="text-[18px] font-medium text-foreground">No updates yet</h2>
-            <p className="mt-1.5 text-[14px] text-foreground-secondary">
-              Product updates will appear here as they are released.
-            </p>
-          </div>
+            className="mx-auto my-12 max-w-[646px]"
+            title="No updates yet"
+            description="Product updates will appear here as they are released."
+          />
         ) : visibleReleases.length === 0 ? (
-          <div
+          <EmptyState
             data-testid="changelog-filtered-empty"
-            className="mx-auto my-12 max-w-[646px] rounded-[12px] border border-border bg-surface px-6 py-10 text-center"
-          >
-            <h2 className="text-[18px] font-medium text-foreground">No updates in this category</h2>
-            <p className="mt-1.5 text-[14px] text-foreground-secondary">
-              Browse all product updates.
-            </p>
-            <div className="mt-5">
+            className="mx-auto my-12 max-w-[646px]"
+            title="No updates in this category"
+            description="Browse all product updates."
+            action={
               <button
                 type="button"
                 onClick={() => setActiveFilter('all')}
@@ -159,8 +154,8 @@ export function ChangelogPage({
               >
                 View all
               </button>
-            </div>
-          </div>
+            }
+          />
         ) : (
           <>
             {/* CL03 — Release Timeline */}

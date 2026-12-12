@@ -1,5 +1,6 @@
 import { PanelLeftClose } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { EmptyState } from '@/components/ui/empty-state'
 
 export interface WorkspaceVersionSummary {
   id: string
@@ -88,91 +89,13 @@ export function VersionHistoryPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
         {groups.length === 0 ? (
-          <div
+          <EmptyState
             data-testid="version-history-empty-state"
-            className="flex min-h-full flex-col items-center justify-center px-3.5 py-6 text-center"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 112 112"
-              fill="none"
-              aria-hidden="true"
-              className="history-empty-art size-[108px] shrink-0"
-            >
-              <path
-                d="M31 15H65L83 33V87
-                   C83 90.3 80.3 93 77 93
-                   H31
-                   C27.7 93 25 90.3 25 87
-                   V21
-                   C25 17.7 27.7 15 31 15Z"
-                fill="var(--history-paper)"
-                stroke="var(--history-outline)"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d="M65 15V28
-                   C65 30.8 67.2 33 70 33
-                   H83"
-                fill="var(--history-fold)"
-                stroke="var(--history-outline)"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d="M36 30H52"
-                stroke="var(--history-heading)"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-
-              <path
-                d="M36 44H71
-                   M36 53H66
-                   M36 62H70
-                   M36 71H56
-                   M36 80H49"
-                stroke="var(--history-line)"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-
-              <circle cx="82" cy="81" r="20" fill="var(--history-symbol-surface)" />
-
-              <path
-                d="M72 76
-                   A11 11 0 1 1 73 88"
-                stroke="var(--history-symbol)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-
-              <path
-                d="M71 70V77H78"
-                stroke="var(--history-symbol)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              <path
-                d="M83 74V81L88 84"
-                stroke="var(--history-symbol)"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <h3 className="mt-4 text-[18px] leading-[26px] font-medium text-foreground">
-              No revisions yet
-            </h3>
-            <p className="mt-2 max-w-[250px] text-[14px] leading-[22px] text-foreground-secondary">
-              {EMPTY_STATE_DESCRIPTION[artifact]}
-            </p>
-          </div>
+            size="compact"
+            className="min-h-full px-3.5 py-6"
+            title="No revisions yet"
+            description={EMPTY_STATE_DESCRIPTION[artifact]}
+          />
         ) : (
           <>
             <button

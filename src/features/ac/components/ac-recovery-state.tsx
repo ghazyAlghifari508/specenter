@@ -1,17 +1,15 @@
 import { FileWarning, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 
 export function AcEmptyArtifactState({ onGenerate }: { onGenerate: () => void }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-      <p className="text-[15px] font-medium text-foreground">No acceptance criteria yet</p>
-      <p className="mt-1.5 max-w-[380px] text-[12px] leading-[19px] text-foreground-secondary">
-        Generate acceptance criteria from your confirmed Spec.
-      </p>
-      <Button className="mt-4" onClick={onGenerate}>
-        Generate acceptance criteria
-      </Button>
-    </div>
+    <EmptyState
+      className="px-6 py-12"
+      title="No acceptance criteria yet"
+      description="Generate acceptance criteria from your confirmed Spec."
+      action={<Button onClick={onGenerate}>Generate acceptance criteria</Button>}
+    />
   )
 }
 

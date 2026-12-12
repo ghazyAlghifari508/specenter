@@ -2,6 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import { SettingsResponsiveNavigation } from '@/components/layout/settings/settings-navigation'
 import { Skeleton } from '@/components/ui/loading'
+import { EmptyState } from '@/components/ui/empty-state'
 import { formatMoney } from '@/features/billing/domain/billing-catalog'
 import type {
   BillingTransaction,
@@ -160,7 +161,7 @@ export function BillingHistoryPage({
           />
         ) : transactions.length === 0 ? (
           <div className="rounded-[10px] border border-border bg-surface px-5 py-4">
-            <p className="text-[13px] text-foreground-secondary">No transactions yet.</p>
+            <EmptyState size="inline" align="start" title="No transactions yet." />
           </div>
         ) : (
           <>
