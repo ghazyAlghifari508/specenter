@@ -8,7 +8,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { act } from 'react'
+import { StrictMode, act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
@@ -23,6 +23,7 @@ import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/documen
 import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import { createMockAcAssistantService } from '@/services/mock/ac-assistant'
+import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import {
   clearMockProjectLibrary,
   createMockProjectService,
@@ -712,5 +713,150 @@ describe('F15 AC workspace UI', () => {
     )
     expect(savedProject?.downstreamArtifactStatus?.acNeedsReview).toBe(true)
     expect(container.textContent).toContain('Acceptance Criteria')
+  })
+
+  it('runs mount-intent task generation under a StrictMode remount', async () => {
+    const seeded = await createMockProjectService().getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    if (!seeded) throw new Error('Expected seeded project')
+    const seededDocument = seeded.prdWorkspaceState?.document
+    const alignedGeneration: AcceptanceCriteriaGenerationResult = {
+      ...GENERATION,
+      sourcePrdRevision: seededDocument?.documentRevision ?? GENERATION.sourcePrdRevision,
+      sourceMeaningfulPrdRevision:
+        seededDocument?.meaningfulRevision ?? GENERATION.sourceMeaningfulPrdRevision,
+      sourceFeatureRevision:
+        seeded.featureCanvasState?.hierarchyRevision ?? GENERATION.sourceFeatureRevision,
+    }
+    seedMockProjectLibrary({
+      ownerId: TEST_USER.id,
+      projects: [
+        {
+          ...seeded,
+          acceptanceCriteriaGenerationResult: alignedGeneration,
+          featureCanvasState: seeded.featureCanvasState
+            ? { ...seeded.featureCanvasState, nodes: [] }
+            : seeded.featureCanvasState,
+          designGenerationResult: {
+            id: 'design_proj_fintrack_op_fixture',
+            projectId: 'proj_fintrack',
+            versionId: 'designver_proj_fintrack_1',
+            sourceReferences: {
+              specificationVersionId: 'prd_r1',
+              acceptanceCriteriaVersionId: 'ac_r1',
+            },
+            designDirection: {
+              id: 'direction_proj_fintrack_default',
+              source: 'deterministic-default',
+              designSystemPreset: 'app-default',
+              websiteTemplate: null,
+              typography: { primary: 'Inter', fallback: 'system-ui, sans-serif' },
+              colorPalette: {
+                primary: '#2563eb',
+                background: '#ffffff',
+                surface: '#f8fafc',
+                onSurface: '#0f172a',
+              },
+              tokens: {},
+              guidelines: [],
+            },
+            screens: [
+              {
+                id: 'screen_proj_fintrack_feature',
+                name: 'Transactions',
+                featureIds: [],
+                acceptanceCriterionIds: [],
+                screenType: 'application',
+                viewport: { width: 1440, height: 900 },
+                createdAt: '2026-11-29T10:00:00.000Z',
+                updatedAt: '2026-11-29T10:00:00.000Z',
+              },
+            ],
+            createdAt: '2026-11-29T10:00:00.000Z',
+            updatedAt: '2026-11-29T10:00:00.000Z',
+          },
+        },
+      ],
+    })
+
+    const projectService = createMockProjectService()
+    const generateTasks = vi.fn(createMockTaskGenerationService().generateTasks)
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    const rootRoute = createRootRoute({
+      component: () => (
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      ),
+    })
+    const projectRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId',
+      component: () => {
+        const { projectId } = projectRoute.useParams()
+        return (
+          <ProjectAssistantProvider
+            key={projectId}
+            projectId={projectId}
+            projectService={projectService}
+          >
+            <Outlet />
+          </ProjectAssistantProvider>
+        )
+      },
+    })
+    const acRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'ac',
+      component: () => {
+        const { projectId } = acRoute.useParams()
+        return (
+          <AcWorkspacePage
+            projectId={projectId}
+            projectService={projectService}
+            assistantService={createMockAcAssistantService()}
+            assistantDelayMs={0}
+            generateTasksOnMount
+            taskGenerationService={{ generateTasks }}
+            taskGenerationDelayMs={0}
+          />
+        )
+      },
+    })
+    const tasksRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'tasks',
+      component: () => <div>Tasks workspace placeholder</div>,
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([projectRoute.addChildren([acRoute, tasksRoute])]),
+      history: createMemoryHistory({ initialEntries: ['/projects/proj_fintrack/ac'] }),
+    })
+
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <ThemeProvider>
+            <QueryClientProvider client={queryClient}>
+              <RouterProvider router={router} />
+            </QueryClientProvider>
+          </ThemeProvider>
+        </StrictMode>,
+      )
+    })
+    await flushUi(30)
+    await flushUi(30)
+
+    expect(generateTasks).toHaveBeenCalled()
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    expect(saved?.taskGenerationResult).not.toBeNull()
+    expect(container.textContent).toContain('Tasks workspace placeholder')
   })
 })

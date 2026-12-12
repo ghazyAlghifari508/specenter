@@ -540,6 +540,13 @@ function AcWorkspaceSession({
       designSeqRef.current += 1
       acAbortRef.current?.abort()
       taskAbortRef.current?.abort()
+      // The unmount abort also kills a mount-intent task generation that is
+      // still in flight (StrictMode remount, session remount). Un-consume
+      // the intent so the remounted session can start it again instead of
+      // stranding the user on AC with the intent silently spent.
+      if (generateTasksIntentConsumedRef.current) {
+        generateTasksIntentConsumedRef.current = false
+      }
       designAbortRef.current?.abort()
       if (acGenerationVisibilityTimerRef.current) {
         clearTimeout(acGenerationVisibilityTimerRef.current)
@@ -1323,8 +1330,11 @@ function AcWorkspaceSession({
   // applicable). The existing task controller owns validation and errors.
   useEffect(() => {
     if (!generateTasksOnMount || generateTasksIntentConsumedRef.current) return
-    generateTasksIntentConsumedRef.current = true
     if (artifactAvailability.design || artifactAvailability.tasks || designNotApplicable) {
+      generateTasksIntentConsumedRef.current = true
+      // Clear any generation state an aborted previous attempt left behind
+      // (for example after a StrictMode remount) so the start guards pass.
+      resetTaskGeneration()
       void startTaskGeneration()
     }
   }, [
