@@ -1,4 +1,8 @@
 import type { ProjectRecord } from '@/schemas/project'
+import {
+  resolveConfirmedCapabilities,
+  resolveConfirmedTechnologySelections,
+} from '@/features/tech-stack/domain/stack-capabilities'
 import { hasCommittedPrd } from './project-lifecycle'
 
 /**
@@ -14,7 +18,7 @@ import { hasCommittedPrd } from './project-lifecycle'
  * workspace stays locked until the criteria artifact itself is committed.
  */
 
-export type ProjectArtifactId = 'prd' | 'ac' | 'tasks'
+export type ProjectArtifactId = 'prd' | 'ac' | 'design' | 'tasks'
 
 /** A valid destination for a requested artifact: the artifact itself, or where to go instead. */
 export type ProjectArtifactDestination = ProjectArtifactId | 'initial-planning'
@@ -22,6 +26,7 @@ export type ProjectArtifactDestination = ProjectArtifactId | 'initial-planning'
 export interface ProjectArtifactAvailability {
   prd: boolean
   ac: boolean
+  design: boolean
   tasks: boolean
 }
 
@@ -30,19 +35,24 @@ export type ArtifactAvailabilitySource = Pick<
   | 'planningStage'
   | 'acWorkspaceState'
   | 'acceptanceCriteriaGenerationResult'
+  | 'designGenerationResult'
   | 'taskWorkspaceState'
   | 'taskGenerationResult'
+  | 'techStackDraft'
+  | 'featureCanvasState'
 >
 
 export const NO_ARTIFACT_AVAILABILITY: ProjectArtifactAvailability = {
   prd: false,
   ac: false,
+  design: false,
   tasks: false,
 }
 
 const ROUTE_BY_DESTINATION = {
   prd: '/projects/$projectId/prd',
   ac: '/projects/$projectId/ac',
+  design: '/projects/$projectId/design',
   tasks: '/projects/$projectId/tasks',
   'initial-planning': '/projects/$projectId',
 } as const
@@ -74,10 +84,74 @@ export function hasCommittedTasks(
   )
 }
 
+/** A committed Design artifact: a persisted generation result holding at least one screen. */
+export function hasCommittedDesign(
+  project: Pick<ProjectRecord, 'designGenerationResult'>,
+): boolean {
+  return (project.designGenerationResult?.screens.length ?? 0) > 0
+}
+
+export type DesignApplicability = 'applicable' | 'not-applicable'
+
 /**
- * Availability matrix: the PRD unlocks with the committed initial PRD, the
- * acceptance criteria unlock once their own artifact is committed, and tasks
- * unlock only after both prerequisites are committed.
+ * Whether a Design artifact applies to this project, derived only from the
+ * confirmed tech-stack selections: a confirmed stack with no client
+ * rendering surface (API-only, CLI, worker, data-processing) is
+ * not-applicable. An empty or unconfirmed stack is treated as applicable
+ * (success-first, matching `hasConfirmedClientSurface` in task generation),
+ * so UI projects are never wrongly locked out of Design.
+ */
+export function resolveDesignApplicability(
+  project: Pick<ProjectRecord, 'techStackDraft' | 'featureCanvasState'>,
+): DesignApplicability {
+  const selections = resolveConfirmedTechnologySelections(project)
+  if (selections.length === 0) {
+    return 'applicable'
+  }
+  return resolveConfirmedCapabilities(project).clientRendering ? 'applicable' : 'not-applicable'
+}
+
+export type DesignGenerationEligibilityReason =
+  | 'missing-spec'
+  | 'missing-ac'
+  | 'not-applicable'
+  | 'already-committed'
+
+export interface DesignGenerationEligibility {
+  eligible: boolean
+  reason?: DesignGenerationEligibilityReason
+}
+
+/**
+ * Whether Design generation may start now. This is separate from
+ * availability: a UI project with Spec + AC committed is *eligible* while
+ * Design (and therefore Tasks) are still locked. Checks committed
+ * artifacts only — generation state, previews and drafts never count.
+ */
+export function resolveDesignGenerationEligibility(
+  project: ArtifactAvailabilitySource,
+): DesignGenerationEligibility {
+  if (hasCommittedDesign(project)) {
+    return { eligible: false, reason: 'already-committed' }
+  }
+  if (!hasCommittedPrd(project)) {
+    return { eligible: false, reason: 'missing-spec' }
+  }
+  if (!hasCommittedAcceptanceCriteria(project)) {
+    return { eligible: false, reason: 'missing-ac' }
+  }
+  if (resolveDesignApplicability(project) === 'not-applicable') {
+    return { eligible: false, reason: 'not-applicable' }
+  }
+  return { eligible: true }
+}
+
+/**
+ * Availability matrix: Spec unlocks with the committed initial PRD,
+ * Acceptance Criteria with their own artifact, Design with a committed
+ * Design artifact, and Tasks only after AC plus (Design committed, Design
+ * not-applicable, or a legacy committed task plan that predates Design).
+ * Legacy projects keep their Tasks accessible without a fabricated Design.
  */
 export function resolveArtifactAvailability(
   project: ArtifactAvailabilitySource | null | undefined,
@@ -89,7 +163,19 @@ export function resolveArtifactAvailability(
   }
   const prd = hasCommittedPrd(project)
   const ac = prd && hasCommittedAcceptanceCriteria(project)
-  return { prd, ac, tasks: ac && hasCommittedTasks(project) }
+  const design = ac && hasCommittedDesign(project)
+  const tasksCommitted = hasCommittedTasks(project)
+  // Legacy: committed Tasks with no Design artifact (created before R38.33).
+  // New projects cannot reach committed Tasks without Design because the
+  // workspace action resolver gates Generate Tasks behind Design.
+  const legacyTasks = tasksCommitted && !design
+  const designNotApplicable = resolveDesignApplicability(project) === 'not-applicable'
+  return {
+    prd,
+    ac,
+    design,
+    tasks: ac && tasksCommitted && (design || designNotApplicable || legacyTasks),
+  }
 }
 
 /**
@@ -108,11 +194,22 @@ export function resolveArtifactDestination(
   if (requested === 'ac') {
     return availability.ac ? 'ac' : availability.prd ? 'prd' : 'initial-planning'
   }
+  if (requested === 'design') {
+    return availability.design
+      ? 'design'
+      : availability.ac
+        ? 'ac'
+        : availability.prd
+          ? 'prd'
+          : 'initial-planning'
+  }
   return availability.tasks
     ? 'tasks'
-    : availability.ac
-      ? 'ac'
-      : availability.prd
-        ? 'prd'
-        : 'initial-planning'
+    : availability.design
+      ? 'design'
+      : availability.ac
+        ? 'ac'
+        : availability.prd
+          ? 'prd'
+          : 'initial-planning'
 }

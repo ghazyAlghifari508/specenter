@@ -9,6 +9,7 @@ import type { PlanningStage, ProjectRecord } from '@/schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
 import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantState } from '@/schemas/project-assistant'
+import type { ProjectDesignArtifact } from '@/schemas/design'
 
 export type ProjectAssistantWorkspaceUpdate =
   | { target: 'prd'; state: ProjectPrdWorkspaceState }
@@ -134,6 +135,12 @@ export interface SaveTaskGenerationResultRequest {
   result: TaskGenerationResult
   delayMs?: number
 }
+export interface SaveDesignGenerationResultRequest {
+  ownerId: string
+  projectId: string
+  result: ProjectDesignArtifact
+  delayMs?: number
+}
 export interface SaveTaskWorkspaceRequest {
   ownerId: string
   projectId: string
@@ -165,6 +172,7 @@ export interface ProjectService {
   completePrdAndGenerateAc: (request: CompletePrdAndGenerateAcRequest) => Promise<ProjectRecord>
   saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
+  saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>
   saveTaskWorkspace: (request: SaveTaskWorkspaceRequest) => Promise<ProjectRecord>
   saveProjectAssistantState: (request: SaveProjectAssistantStateRequest) => Promise<ProjectRecord>
 }

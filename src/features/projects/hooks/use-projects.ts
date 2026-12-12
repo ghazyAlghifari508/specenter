@@ -14,6 +14,7 @@ import type {
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
   SaveTaskGenerationResultRequest,
+  SaveDesignGenerationResultRequest,
   SaveTaskWorkspaceRequest,
   SaveProjectAssistantStateRequest,
 } from '@/services/projects'
@@ -318,6 +319,21 @@ export function useSaveTaskGenerationResultMutation(
   return useMutation({
     mutationFn: (payload: Omit<SaveTaskGenerationResultRequest, 'ownerId'>) =>
       projectService.saveTaskGenerationResult({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveDesignGenerationResultMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveDesignGenerationResultRequest, 'ownerId'>) =>
+      projectService.saveDesignGenerationResult({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

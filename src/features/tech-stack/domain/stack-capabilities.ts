@@ -66,7 +66,7 @@ function normalizeText(value: string): string {
 
 /** Every confirmed technology selection, with catalog metadata resolved. */
 export function resolveConfirmedTechnologySelections(
-  project: ProjectRecord,
+  project: Pick<ProjectRecord, 'techStackDraft'>,
 ): ConfirmedTechnology[] {
   const draft = project.techStackDraft
   if (!draft) {
@@ -132,7 +132,7 @@ function classifyPersistence(selection: ConfirmedTechnology): ConfirmedPersisten
 }
 
 export function resolveConfirmedCapabilities(
-  project: ProjectRecord,
+  project: Pick<ProjectRecord, 'techStackDraft' | 'featureCanvasState'>,
   nodes: readonly FeatureHierarchyNode[] = project.featureCanvasState?.nodes ?? [],
 ): ConfirmedCapabilities {
   const selections = resolveConfirmedTechnologySelections(project)

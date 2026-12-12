@@ -10,6 +10,7 @@ import {
   ProjectPrdWorkspaceStateSchema,
 } from './prd'
 import { TaskGenerationResultSchema, TaskWorkspaceStateSchema } from './task'
+import { ProjectDesignDirectionSchema, ProjectDesignGenerationResultSchema } from './design'
 import { ConfirmedDiscoveryContextSchema, DiscoveryDraftSchema } from './discovery'
 import { FeatureGenerationHandoffSchema, ProjectTechStackDraftSchema } from './tech-stack'
 import { ProjectAssistantStateSchema } from './project-assistant'
@@ -93,6 +94,13 @@ export const ProjectRecordSchema = z.object({
   taskGenerationResult: TaskGenerationResultSchema.nullable().optional(),
   taskWorkspaceState: TaskWorkspaceStateSchema.nullable().optional(),
   projectAssistantState: ProjectAssistantStateSchema.nullable().optional(),
+  // R38.33 canonical Design artifact, present only once generated and
+  // committed from a committed Spec + Acceptance Criteria. Absent for
+  // legacy projects (committed Tasks without Design) and non-UI projects.
+  designGenerationResult: ProjectDesignGenerationResultSchema.nullable().optional(),
+  // Optional recorded Design Direction selection, preferred by the mock
+  // generator over its deterministic default. No selection UI in R38.33.
+  designDirection: ProjectDesignDirectionSchema.nullable().optional(),
   downstreamArtifactStatus: DownstreamArtifactStatusSchema.nullable().optional(),
 })
 export type ProjectRecord = z.infer<typeof ProjectRecordSchema>

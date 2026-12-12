@@ -60,6 +60,47 @@ function taskResult(projectId: string) {
   }
 }
 
+function designResult(projectId: string) {
+  return {
+    id: `design_${projectId}_op_fixture`,
+    projectId,
+    versionId: `designver_${projectId}_1`,
+    sourceReferences: {
+      specificationVersionId: 'prd_r1',
+      acceptanceCriteriaVersionId: 'ac_r1',
+    },
+    designDirection: {
+      id: `direction_${projectId}_default`,
+      source: 'deterministic-default' as const,
+      designSystemPreset: 'app-default',
+      websiteTemplate: null,
+      typography: { primary: 'Inter', fallback: 'system-ui, sans-serif' },
+      colorPalette: {
+        primary: '#2563eb',
+        background: '#ffffff',
+        surface: '#f8fafc',
+        onSurface: '#0f172a',
+      },
+      tokens: {},
+      guidelines: [],
+    },
+    screens: [
+      {
+        id: `screen_${projectId}_feature_checkout`,
+        name: 'Checkout',
+        featureIds: ['feature_checkout'],
+        acceptanceCriterionIds: ['ac_checkout_1'],
+        screenType: 'application',
+        viewport: { width: 1440, height: 900 },
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ],
+    createdAt: NOW,
+    updatedAt: NOW,
+  }
+}
+
 function planningProject(overrides: Partial<Parameters<typeof buildProject>[0]> = {}) {
   return buildProject({
     id: 'proj_guardrail',
@@ -72,25 +113,35 @@ function planningProject(overrides: Partial<Parameters<typeof buildProject>[0]> 
 describe('committed artifact availability', () => {
   it('unlocks each workspace only after its own artifact is committed', () => {
     const incomplete = resolveArtifactAvailability(planningProject({ planningStage: 'features' }))
-    expect(incomplete).toEqual({ prd: false, ac: false, tasks: false })
+    expect(incomplete).toEqual({ prd: false, ac: false, design: false, tasks: false })
 
     const prdOnly = resolveArtifactAvailability(planningProject())
-    expect(prdOnly).toEqual({ prd: true, ac: false, tasks: false })
+    expect(prdOnly).toEqual({ prd: true, ac: false, design: false, tasks: false })
 
     const withAc = resolveArtifactAvailability(
       planningProject({
         acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
       }),
     )
-    expect(withAc).toEqual({ prd: true, ac: true, tasks: false })
+    expect(withAc).toEqual({ prd: true, ac: true, design: false, tasks: false })
 
+    const withDesign = resolveArtifactAvailability(
+      planningProject({
+        acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
+        designGenerationResult: designResult('proj_guardrail'),
+      }),
+    )
+    expect(withDesign).toEqual({ prd: true, ac: true, design: true, tasks: false })
+
+    // Legacy project: Tasks committed before Design existed stay available
+    // without a fabricated historical design.
     const withAll = resolveArtifactAvailability(
       planningProject({
         acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
         taskGenerationResult: taskResult('proj_guardrail'),
       }),
     )
-    expect(withAll).toEqual({ prd: true, ac: true, tasks: true })
+    expect(withAll).toEqual({ prd: true, ac: true, design: false, tasks: true })
   })
 
   it('does not treat previews or a missing prerequisite as committed artifacts', () => {
@@ -109,7 +160,7 @@ describe('committed artifact availability', () => {
         acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
       }),
     )
-    expect(inconsistent).toEqual({ prd: false, ac: false, tasks: false })
+    expect(inconsistent).toEqual({ prd: false, ac: false, design: false, tasks: false })
 
     // An empty initialized workspace is not an artifact either: only the fields the
     // availability selector reads are needed for this fixture.
@@ -124,13 +175,22 @@ describe('committed artifact availability', () => {
     const prdOnly = planningProject()
     expect(resolveArtifactDestination(prdOnly, 'prd')).toBe('prd')
     expect(resolveArtifactDestination(prdOnly, 'ac')).toBe('prd')
+    expect(resolveArtifactDestination(prdOnly, 'design')).toBe('prd')
     expect(resolveArtifactDestination(prdOnly, 'tasks')).toBe('prd')
 
     const withAc = planningProject({
       acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
     })
     expect(resolveArtifactDestination(withAc, 'ac')).toBe('ac')
+    expect(resolveArtifactDestination(withAc, 'design')).toBe('ac')
     expect(resolveArtifactDestination(withAc, 'tasks')).toBe('ac')
+
+    const withDesign = planningProject({
+      acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
+      designGenerationResult: designResult('proj_guardrail'),
+    })
+    expect(resolveArtifactDestination(withDesign, 'design')).toBe('design')
+    expect(resolveArtifactDestination(withDesign, 'tasks')).toBe('design')
 
     const withAll = planningProject({
       acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
@@ -140,6 +200,7 @@ describe('committed artifact availability', () => {
 
     const incomplete = planningProject({ planningStage: 'features' })
     expect(resolveArtifactDestination(incomplete, 'prd')).toBe('initial-planning')
+    expect(resolveArtifactDestination(incomplete, 'design')).toBe('initial-planning')
     expect(resolveArtifactDestination(incomplete, 'tasks')).toBe('initial-planning')
   })
 })
@@ -168,6 +229,7 @@ describe('locked workspace tabs', () => {
           activeArtifact="prd"
           hasAc={availability.ac}
           acNeedsReview={false}
+          hasDesign={availability.design}
           hasTasks={availability.tasks}
           tasksNeedsReview={false}
           onSelectArtifact={onSelectArtifact}
@@ -179,24 +241,31 @@ describe('locked workspace tabs', () => {
 
   it('disables unavailable tabs without announcing them', async () => {
     const onSelectArtifact = vi.fn()
-    const tabs = await renderTabs({ prd: true, ac: false, tasks: false }, onSelectArtifact)
+    const tabs = await renderTabs(
+      { prd: true, ac: false, design: false, tasks: false },
+      onSelectArtifact,
+    )
 
-    expect(tabs).toHaveLength(3)
+    expect(tabs).toHaveLength(4)
     expect(tabs[0]?.disabled).toBe(false)
     expect(tabs[1]?.disabled).toBe(true)
     expect(tabs[2]?.disabled).toBe(true)
+    expect(tabs[3]?.disabled).toBe(true)
 
     // Lock indicator only on unavailable tabs, and no interactive hover styling.
     expect(tabs[0]?.querySelectorAll('svg')).toHaveLength(1)
     expect(tabs[1]?.querySelectorAll('svg')).toHaveLength(2)
     expect(tabs[2]?.querySelectorAll('svg')).toHaveLength(2)
+    expect(tabs[3]?.querySelectorAll('svg')).toHaveLength(2)
     expect(tabs[1]?.className).toContain('cursor-not-allowed')
     expect(tabs[1]?.className).not.toContain('hover:bg-surface-hover')
     expect(tabs[2]?.className).not.toContain('hover:bg-surface-hover')
+    expect(tabs[3]?.className).not.toContain('hover:bg-surface-hover')
 
     await act(async () => {
       tabs[1]?.click()
       tabs[2]?.click()
+      tabs[3]?.click()
     })
     expect(onSelectArtifact).not.toHaveBeenCalled()
     expect(container.textContent).not.toContain('before opening this workspace')
@@ -208,13 +277,15 @@ describe('locked workspace tabs', () => {
   })
 
   it('unlocks a tab and drops its lock indicator once its artifact is committed', async () => {
-    const tabs = await renderTabs({ prd: true, ac: true, tasks: false })
+    const tabs = await renderTabs({ prd: true, ac: true, design: false, tasks: false })
 
     expect(tabs[1]?.disabled).toBe(false)
     expect(tabs[1]?.querySelectorAll('svg')).toHaveLength(1)
     expect(tabs[1]?.className).toContain('hover:bg-surface-hover')
     expect(tabs[2]?.disabled).toBe(true)
     expect(tabs[2]?.querySelectorAll('svg')).toHaveLength(2)
+    expect(tabs[3]?.disabled).toBe(true)
+    expect(tabs[3]?.querySelectorAll('svg')).toHaveLength(2)
   })
 })
 
@@ -251,7 +322,7 @@ describe('artifact route guards', () => {
       path: '/projects/$projectId',
       component: () => <div data-testid="initial-planning">Initial planning</div>,
     })
-    const artifactRoutes = (['prd', 'ac', 'tasks'] as const).map((artifact) => {
+    const artifactRoutes = (['prd', 'ac', 'design', 'tasks'] as const).map((artifact) => {
       const route = createRoute({
         getParentRoute: () => rootRoute,
         path: `/projects/$projectId/${artifact}`,
@@ -329,6 +400,23 @@ describe('artifact route guards', () => {
     const tasksRouter = await mountGuardedRouter('/projects/proj_guardrail/tasks', project)
 
     expect(tasksRouter.state.location.pathname).toBe('/projects/proj_guardrail/ac')
+    expect(container.querySelector('[data-testid="tasks-workspace"]')).toBeNull()
+  })
+
+  it('accepts the design destination once design is committed and gates tasks behind it', async () => {
+    const project = planningProject({
+      acceptanceCriteriaGenerationResult: acceptanceCriteriaResult('proj_guardrail'),
+      designGenerationResult: designResult('proj_guardrail'),
+    })
+
+    const router = await mountGuardedRouter('/projects/proj_guardrail/design', project)
+
+    expect(router.state.location.pathname).toBe('/projects/proj_guardrail/design')
+    expect(container.querySelector('[data-testid="design-workspace"]')).not.toBeNull()
+
+    const tasksRouter = await mountGuardedRouter('/projects/proj_guardrail/tasks', project)
+
+    expect(tasksRouter.state.location.pathname).toBe('/projects/proj_guardrail/design')
     expect(container.querySelector('[data-testid="tasks-workspace"]')).toBeNull()
   })
 

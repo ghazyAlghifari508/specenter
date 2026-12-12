@@ -8,6 +8,7 @@ export type GenerationOperation =
   | 'features'
   | 'prd'
   | 'acceptance-criteria'
+  | 'design'
   | 'tasks'
 
 export const GENERATION_STATE_VISIBILITY_DELAY_MS = 400
@@ -19,6 +20,7 @@ const GENERATION_OPERATION_LABELS = {
   features: 'Generating your features',
   prd: 'Generating your Spec',
   'acceptance-criteria': 'Generating acceptance criteria',
+  design: 'Generating your design',
   tasks: 'Generating implementation tasks',
 } satisfies Record<GenerationOperation, string>
 

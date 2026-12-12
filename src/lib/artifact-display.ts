@@ -9,6 +9,7 @@
 export const ARTIFACT_DISPLAY_LABELS = {
   prd: { label: 'Spec', fullLabel: 'Product Specification' },
   ac: { label: 'Acceptance Criteria', shortLabel: 'AC', fullLabel: 'Acceptance Criteria' },
+  design: { label: 'Design', shortLabel: 'Design', fullLabel: 'Design' },
   tasks: { label: 'Tasks', shortLabel: 'Tasks', fullLabel: 'Tasks' },
 } as const
 

@@ -1,0 +1,35 @@
+import type { AcWorkspaceState } from '@/schemas/ac'
+import type { ProjectDesignArtifact } from '@/schemas/design'
+import type { PrdDocument } from '@/schemas/prd'
+import type { ProjectRecord } from '@/schemas/project'
+
+export type DesignGenerationErrorCode =
+  | 'cancelled'
+  | 'offline'
+  | 'failed'
+  | 'missing-prerequisites'
+  | 'not-applicable'
+  | 'existing-artifact'
+
+export class DesignGenerationError extends Error {
+  readonly code: DesignGenerationErrorCode
+
+  constructor(code: DesignGenerationErrorCode, message: string) {
+    super(message)
+    this.name = 'DesignGenerationError'
+    this.code = code
+  }
+}
+
+export interface GenerateDesignRequest {
+  operationId: string
+  project: ProjectRecord
+  document: PrdDocument
+  acWorkspace: AcWorkspaceState
+  signal?: AbortSignal
+  delayMs?: number
+}
+
+export interface DesignGenerationService {
+  generateDesign: (request: GenerateDesignRequest) => Promise<ProjectDesignArtifact>
+}

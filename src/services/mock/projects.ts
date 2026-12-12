@@ -24,6 +24,7 @@ import type {
   CompleteFeaturesGeneratePrdRequest,
   CompletePrdAndGenerateAcRequest,
   CompleteTechStackRequest,
+  SaveDesignGenerationResultRequest,
   CreateDraftProjectRequest,
   GetProjectRequest,
   ListProjectsRequest,
@@ -1156,6 +1157,41 @@ export function createMockProjectService(): ProjectService {
           lastAcSyncedPrdRevision: existing.downstreamArtifactStatus?.lastAcSyncedPrdRevision,
           lastTasksSyncedAcRevision: request.result.sourceAcRevision,
         },
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
+      return { ...updated }
+    },
+
+    async saveDesignGenerationResult(
+      request: SaveDesignGenerationResultRequest,
+    ): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      if (request.result.projectId !== request.projectId) {
+        throw new Error('Design generation result belongs to another project.')
+      }
+
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (existing.designGenerationResult) {
+        throw new Error('A design artifact already exists for this project.')
+      }
+
+      const nowIso = new Date().toISOString()
+      // Design commit touches only its own field: no downstream status,
+      // previews, or existing Spec/AC/Tasks state are rewritten (§32).
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        designGenerationResult: request.result,
       }
       const nextProjects = [...library.projects]
       nextProjects[targetIndex] = updated
