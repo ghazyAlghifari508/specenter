@@ -148,9 +148,9 @@ describe('R38.17 adaptive task decomposition', () => {
     )
     expect(recordTasks).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ title: 'Enter amount' }),
-        expect.objectContaining({ title: 'Select category' }),
-        expect.objectContaining({ title: 'Choose transaction date' }),
+        expect.objectContaining({ title: 'Build the transaction amount input' }),
+        expect.objectContaining({ title: 'Implement transaction category selection' }),
+        expect.objectContaining({ title: 'Implement transaction date selection' }),
         expect.objectContaining({ title: 'Implement transactions validation' }),
         expect.objectContaining({ title: 'Connect transactions to PostgreSQL' }),
         expect.objectContaining({ title: 'Implement transactions calculations' }),
@@ -165,15 +165,24 @@ describe('R38.17 adaptive task decomposition', () => {
         )
         .map((node) => node.id),
     )
-    for (const task of recordTasks.filter((task) => (task.subfeatureIds ?? []).length > 0)) {
-      expect(task.subfeatureIds).toHaveLength(1)
-      expect(subfeatureIds.has(task.subfeatureIds![0]!)).toBe(true)
+    const subfeatureOwnedTasks = recordTasks.filter((task) => (task.subfeatureIds ?? []).length > 0)
+    // Per-subfeature implementation tasks own one subfeature; feature-wide
+    // work (validation, persistence, integration) references them all.
+    expect(subfeatureOwnedTasks.some((task) => (task.subfeatureIds ?? []).length === 1)).toBe(true)
+    for (const task of subfeatureOwnedTasks) {
+      for (const subfeatureId of task.subfeatureIds ?? []) {
+        expect(subfeatureIds.has(subfeatureId)).toBe(true)
+      }
       expect(task.featureIds).toEqual(['feat_record_transactions'])
+    }
+    // Every product task of a decomposed feature names its canonical requirements.
+    for (const task of recordTasks) {
+      expect((task.subfeatureIds ?? []).length).toBeGreaterThan(0)
     }
 
     const integration = recordTasks.find((task) => task.title === 'Integrate transactions workflow')
     const subTaskIds = recordTasks
-      .filter((task) => (task.subfeatureIds ?? []).length > 0)
+      .filter((task) => (task.subfeatureIds ?? []).length === 1)
       .map((task) => task.id)
     for (const subTaskId of subTaskIds) {
       expect(integration?.prerequisiteTaskIds).toContain(subTaskId)
@@ -227,7 +236,10 @@ describe('R38.17 adaptive task decomposition', () => {
 
     const showcaseTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_showcase'))
     expect(showcaseTasks.map((task) => task.title)).toEqual(
-      expect.arrayContaining(['List project summaries', 'Present project details']),
+      expect.arrayContaining([
+        'Implement project summaries behaviour',
+        'Implement project details behaviour',
+      ]),
     )
     expect(showcaseTasks.some((task) => task.title.includes('workflow'))).toBe(true)
   })
@@ -244,14 +256,69 @@ describe('R38.17 adaptive task decomposition', () => {
     const saveTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_save_progress'))
     expect(saveTasks.some((task) => /local storage/i.test(task.title))).toBe(true)
     expect(saveTasks.map((task) => task.title)).toEqual(
-      expect.arrayContaining(['Restore last ship position and rotation', 'Restore seen planets']),
+      expect.arrayContaining([
+        'Implement last ship position and rotation synchronization',
+        'Implement seen planets synchronization',
+      ]),
     )
+  })
+
+  it('keeps canonical feature/subfeature traceability for generated product work (R38.40)', async () => {
+    for (const fixture of [fintrackFixture(), staticPortfolioFixture(), spaceGameFixture()]) {
+      const { project, tasks } = await generateTasksFor(fixture)
+      expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
+
+      const featureById = new Map(
+        fixture.canvas.nodes
+          .filter((node) => node.kind === 'feature')
+          .map((node) => [node.id, node]),
+      )
+      const subfeatureIdsByFeature = new Map<string, Set<string>>()
+      for (const node of fixture.canvas.nodes) {
+        if (node.kind !== 'subfeature' || !node.parentId) {
+          continue
+        }
+        const ids = subfeatureIdsByFeature.get(node.parentId) ?? new Set<string>()
+        ids.add(node.id)
+        subfeatureIdsByFeature.set(node.parentId, ids)
+      }
+      const productTasks = tasks.tasks.filter((task) => task.featureIds.length > 0)
+      expect(productTasks.length).toBeGreaterThan(0)
+      for (const task of productTasks) {
+        expect(task.groupId).toBe('product-features')
+        for (const featureId of task.featureIds) {
+          const feature = featureById.get(featureId)
+          expect(feature).toBeDefined()
+          expect(task.title.toLowerCase()).not.toBe(feature!.title.toLowerCase())
+          const validSubfeatures = subfeatureIdsByFeature.get(featureId) ?? new Set<string>()
+          if (validSubfeatures.size > 0) {
+            expect((task.subfeatureIds ?? []).length).toBeGreaterThan(0)
+            for (const subfeatureId of task.subfeatureIds ?? []) {
+              expect(validSubfeatures.has(subfeatureId)).toBe(true)
+            }
+          }
+        }
+        expect(task.description.trim().length).toBeGreaterThan(20)
+        expect((task.implementationScope ?? []).length).toBeGreaterThan(0)
+        expect((task.verificationRequirements ?? []).length).toBeGreaterThan(0)
+        expect(task.phaseId).toBeTruthy()
+      }
+
+      // Shared technical work stays outside product ownership.
+      const technicalTasks = tasks.tasks.filter((task) => task.featureIds.length === 0)
+      expect(technicalTasks.some((task) => task.groupId === 'foundation')).toBe(true)
+      expect(technicalTasks.some((task) => task.groupId === 'verification')).toBe(true)
+      for (const task of technicalTasks) {
+        expect(task.subfeatureIds ?? []).toEqual([])
+      }
+    }
   })
 
   it('still generates a usable plan when acceptance criteria are sparse', async () => {
     const { project, tasks } = await generateTasksFor(staticPortfolioFixture(), [])
     expect(validateTaskGenerationResult(tasks, project.id)).toEqual([])
-    expect(tasks.tasks.map((task) => task.title)).toContain('Provide contact details')
+    // Legacy features without subfeatures still receive concrete work titles.
+    expect(tasks.tasks.map((task) => task.title)).toContain('Implement contact details')
     expect(tasks.tasks.length).toBeGreaterThan(0)
   })
 
@@ -285,10 +352,13 @@ describe('R38.17 adaptive task decomposition', () => {
       (node) => node.kind === 'subfeature' && node.parentId === 'feat_record_transactions',
     )!
     const subTasks = getTasksBySubfeature(workspace.tasks, firstSubfeature.id)
-    expect(subTasks).toHaveLength(1)
+    expect(subTasks.length).toBeGreaterThan(0)
+    expect(subTasks.every((task) => (task.subfeatureIds ?? []).includes(firstSubfeature.id))).toBe(
+      true,
+    )
     expect(getTaskPrimaryOwnerId(subTasks[0]!)).toBe(firstSubfeature.id)
     expect(getOwnerTaskCounts(workspace.tasks, firstSubfeature.id)).toEqual({
-      total: 1,
+      total: subTasks.length,
       done: 0,
     })
     expect(getTasksByFeature(workspace.tasks, 'feat_record_transactions').length).toBeGreaterThan(1)
@@ -350,7 +420,7 @@ describe('R38.17 adaptive task decomposition', () => {
       ?.subfeatureIds![0]
     expect(subfeatureId).toBeTruthy()
     expect(markdown).toContain(`Subfeatures: ${subfeatureId}`)
-    expect(markdown).toContain('- Enter amount')
+    expect(markdown).toContain('- Build the transaction amount input')
     expect(markdown).toContain('Verify record a transaction')
     expect(markdown).toContain('- Prerequisites:')
   })

@@ -154,15 +154,123 @@ function objectPhrase(title: string): string {
   return lowerFirst(title.trim())
 }
 
-/** Feature/subfeature titles that already start with an action verb are kept verbatim. */
-function actionableTitle(title: string): string {
-  const trimmed = title.trim()
-  return ACTION_VERBS.has(firstWord(trimmed)) ? trimmed : `Build ${lowerFirst(trimmed)}`
-}
-
 function primaryFeatureTitle(feature: FeatureHierarchyNode): string {
   const trimmed = feature.title.trim()
-  return ACTION_VERBS.has(firstWord(trimmed)) ? trimmed : `Build ${lowerFirst(trimmed)} interface`
+  const lowered = lowerFirst(trimmed)
+  if (/^(build|implement)\b/i.test(trimmed)) {
+    return trimmed
+  }
+  // Never echo the feature title verbatim (R38.40 §8): turn the capability
+  // into concrete implementation work instead.
+  if (ACTION_VERBS.has(firstWord(trimmed))) {
+    return `Implement ${objectPhrase(trimmed)}`
+  }
+  return `Build ${lowered} interface`
+}
+
+const SUBFEATURE_VERB_RULES: Array<{
+  verbs: readonly string[]
+  build: (object: string) => string
+}> = [
+  {
+    verbs: ['enter', 'input', 'capture', 'provide', 'record'],
+    build: (object) => `Build the ${object} input`,
+  },
+  {
+    verbs: ['select', 'choose', 'pick', 'compare'],
+    build: (object) => `Implement ${object} selection`,
+  },
+  { verbs: ['validate', 'check'], build: (object) => `Implement ${object} validation` },
+  { verbs: ['submit', 'confirm', 'save'], build: (object) => `Implement ${object} submission` },
+  { verbs: ['add', 'create'], build: (object) => `Implement ${object} creation` },
+  {
+    verbs: ['edit', 'update', 'manage', 'change', 'adjust', 'set', 'configure'],
+    build: (object) => `Implement ${object} editing`,
+  },
+  { verbs: ['remove', 'delete'], build: (object) => `Implement ${object} removal` },
+  {
+    verbs: ['view', 'browse', 'review', 'show', 'display', 'open'],
+    build: (object) => `Build the ${object} view`,
+  },
+  { verbs: ['filter', 'search'], build: (object) => `Implement ${object} filtering` },
+  { verbs: ['calculate', 'compute'], build: (object) => `Implement ${object} calculation` },
+  { verbs: ['summarize', 'group'], build: (object) => `Implement ${object} summary` },
+  { verbs: ['export', 'download'], build: (object) => `Implement ${object} export` },
+  {
+    verbs: ['sync', 'load', 'restore', 'cache', 'apply'],
+    build: (object) => `Implement ${object} synchronization`,
+  },
+  {
+    verbs: ['notify', 'remind', 'rsvp', 'track', 'resolve'],
+    build: (object) => `Implement ${object} handling`,
+  },
+]
+
+const GENERIC_OBJECT_WORDS = new Set([
+  'amount',
+  'details',
+  'information',
+  'note',
+  'text',
+  'value',
+  'data',
+  'item',
+  'record',
+  'result',
+  'list',
+  'settings',
+  'preferences',
+  'description',
+  'status',
+  'content',
+  'category',
+  'date',
+  'state',
+])
+
+function singularize(word: string): string {
+  if (word.endsWith('ies') && word.length > 3) {
+    return `${word.slice(0, -3)}y`
+  }
+  if (word.endsWith('ses') || word.endsWith('xes')) {
+    return word.slice(0, -2)
+  }
+  if (word.endsWith('s') && !word.endsWith('ss')) {
+    return word.slice(0, -1)
+  }
+  return word
+}
+
+/** Adds the feature noun when the subfeature object alone is too generic. */
+function contextualObject(object: string, featureTitle: string): string {
+  const head = object.split(' ')[0] ?? ''
+  if (!GENERIC_OBJECT_WORDS.has(head)) {
+    return object
+  }
+  const featureObject = singularize(objectPhrase(featureTitle))
+  if (!featureObject || featureObject === object) {
+    return object
+  }
+  return `${featureObject} ${object}`
+}
+
+function subfeatureObject(title: string): string {
+  const parts = splitWords(title)
+  const verb = firstWord(title)
+  const remainder = ACTION_VERBS.has(verb) ? parts.slice(1).join(' ') : parts.join(' ')
+  return lowerFirst(remainder.replace(/^(a|an|the)\s+/i, '').trim())
+}
+
+/** Concrete implementation title for a confirmed subfeature. */
+function implementationTitleForSubfeature(subfeature: string, featureTitle: string): string {
+  const verb = firstWord(subfeature)
+  const object = subfeatureObject(subfeature)
+  const rule = SUBFEATURE_VERB_RULES.find((candidate) => candidate.verbs.includes(verb))
+  if (rule && object.length > 0) {
+    return rule.build(contextualObject(object, featureTitle))
+  }
+  const fobj = objectPhrase(featureTitle)
+  return `Implement ${object.length > 0 ? object : fobj} behaviour`
 }
 
 function criterionText(criterion: AcceptanceCriterion): string {
@@ -668,6 +776,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         const criteria = criteriaOfFeature(feature.id)
         const refs = refsFor(criteria)
         const subs = subfeaturesOf(feature.id)
+        const subfeatureIds = subs.map((subfeature) => subfeature.id)
         const fobj = objectPhrase(feature.title)
         const featureText = `${feature.title} ${feature.description} ${criteria
           .map(criterionText)
@@ -689,15 +798,15 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         const uiTaskIds: string[] = []
         if (subs.length > 0) {
           for (const subfeature of subs) {
-            const title = actionableTitle(subfeature.title)
-            if (!claimTitle(title)) {
+            const title = implementationTitleForSubfeature(subfeature.title, feature.title)
+            if (title.toLowerCase() === feature.title.toLowerCase() || !claimTitle(title)) {
               continue
             }
             const subDescription = subfeature.description.trim()
             const subDesignRefs = designReferencesFor([subfeature.id], 'implements')
             const id = add({
               title,
-              description: `${subDescription || designObjectiveFor([subfeature.id]) || `Implement the ${lowerFirst(subfeature.title)} responsibility of ${feature.title}`}.${criteriaSentence(criteria)}`,
+              description: `${subDescription || designObjectiveFor([subfeature.id]) || `Deliver the confirmed ${lowerFirst(subfeature.title)} behaviour for ${feature.title}.`}.${criteriaSentence(criteria)}`,
               priority: priorityForFeature(feature.priority, 'primary'),
               groupId: 'product-features',
               phaseId,
@@ -714,6 +823,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
                 subDescription
                   ? `Cover confirmed scope: ${subDescription}`
                   : `Deliver ${lowerFirst(subfeature.title)} as part of ${feature.title}.`,
+                `Implement the ${lowerFirst(subfeature.title)} behaviour within ${feature.title}.`,
                 ...designScopeLinesFor([subfeature.id]),
                 ...richScopeLines(criteria),
               ]),
@@ -779,7 +889,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: [...uiTaskIds],
@@ -807,7 +917,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: [...uiTaskIds],
@@ -835,7 +945,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: uniqueIds([
@@ -878,7 +988,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: uniqueIds([
@@ -917,7 +1027,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: uniqueIds([persistenceId ?? apiId ?? validationId, ...uiTaskIds]),
@@ -958,7 +1068,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: [...uiTaskIds],
@@ -986,7 +1096,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             ...(errorDesignRefs ? { designReferences: errorDesignRefs } : {}),
@@ -1017,7 +1127,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             ...(emptyDesignRefs ? { designReferences: emptyDesignRefs } : {}),
@@ -1043,7 +1153,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             groupId: 'product-features',
             phaseId,
             featureIds: [feature.id],
-            subfeatureIds: [],
+            subfeatureIds: [...subfeatureIds],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: uniqueIds([
@@ -1163,6 +1273,41 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         if (task.phaseId) {
           task.phaseId = remappedPhaseIds.get(task.phaseId) ?? task.phaseId
         }
+      }
+
+      // Canonical traceability: product work always names valid features and
+      // the subfeatures that carry the requirement when the feature has them.
+      const traceabilityIssues: string[] = []
+      for (const task of tasks) {
+        if (task.groupId !== 'product-features') {
+          continue
+        }
+        for (const featureId of task.featureIds) {
+          const featureNode = nodeById.get(featureId)
+          if (!featureNode || featureNode.kind !== 'feature') {
+            traceabilityIssues.push(`${task.id} references an unknown feature ${featureId}.`)
+            continue
+          }
+          const validSubfeatureIds = new Set(
+            subfeaturesOf(featureId).map((subfeature) => subfeature.id),
+          )
+          if (validSubfeatureIds.size > 0 && (task.subfeatureIds ?? []).length === 0) {
+            traceabilityIssues.push(`${task.id} does not reference a subfeature of ${featureId}.`)
+          }
+          for (const subfeatureId of task.subfeatureIds ?? []) {
+            if (!validSubfeatureIds.has(subfeatureId)) {
+              traceabilityIssues.push(
+                `${task.id} references subfeature ${subfeatureId} outside ${featureId}.`,
+              )
+            }
+          }
+        }
+      }
+      if (traceabilityIssues.length > 0) {
+        throw new TaskGenerationError(
+          'failed',
+          `Generated tasks failed canonical traceability validation: ${traceabilityIssues[0]}`,
+        )
       }
 
       const result = {
