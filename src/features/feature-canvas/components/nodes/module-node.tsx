@@ -8,6 +8,8 @@ export interface ModuleNodeData extends Record<string, unknown> {
   title: string
   featureCount: number
   subfeatureCount: number
+  /** Task Canvas: branch also collapses derived technical groups. */
+  isCollapsible?: boolean
   isCollapsed: boolean
   isSelected: boolean
   isSearchMatch: boolean
@@ -19,7 +21,7 @@ export type ModuleFlowNode = Node<ModuleNodeData, 'module'>
 export const ModuleCanvasNode = memo(function ModuleCanvasNode({
   data,
 }: NodeProps<ModuleFlowNode>) {
-  const hasChildren = data.featureCount > 0
+  const hasChildren = data.featureCount > 0 || data.isCollapsible === true
 
   return (
     <div

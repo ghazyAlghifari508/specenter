@@ -27,10 +27,6 @@ import {
   computeNodeBranchCounts,
   getVisibleHierarchyProjection,
 } from '@/features/feature-canvas/domain/hierarchy-selectors'
-import {
-  SUBFEATURES_CONTAINER_KIND,
-  TASKS_CONTAINER_KIND,
-} from '@/features/feature-canvas/layout/elk-layout'
 import type { CanvasToolMode } from '@/features/feature-canvas/store/feature-canvas-store'
 import {
   Dialog,
@@ -42,7 +38,12 @@ import {
 import { useTheme } from '@/lib/theme'
 import { SubfeaturesContainerNode } from '@/features/feature-canvas/components/nodes/subfeatures-container-node'
 import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
-import { buildTaskHierarchyGraph, resolveTaskDirectOwner } from '../canvas/task-hierarchy-graph'
+import {
+  buildTaskHierarchyEdges,
+  buildTaskHierarchyGraph,
+  filterVisibleTaskHierarchyGraph,
+  resolveTaskDirectOwner,
+} from '../canvas/task-hierarchy-graph'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TasksContainerNode } from './tasks-container-node'
 
@@ -56,7 +57,7 @@ const NODE_TYPES = {
 
 export interface TaskCanvasProps {
   /** Confirmed Feature Canvas hierarchy; defaults to an empty hierarchy
-   * (project-level tasks still render as a standalone container). */
+   * (tasks still render under derived Foundation/recovery branches). */
   hierarchyNodes?: readonly FeatureHierarchyNode[]
 }
 
@@ -136,38 +137,13 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     const counts = computeHierarchyCounts([...hierarchyNodes])
     const collapsedSet = new Set(collapsedIds)
     const selectedSet = new Set(selectedNodeIds)
-    const hierarchyIdSet = new Set(hierarchyNodes.map((node) => node.id))
-    const visibleIdSet = new Set(projection.visibleNodes.map((node) => node.id))
-    const visibleContainers = graph.containers.filter(
-      (container) => !hierarchyIdSet.has(container.ownerId) || visibleIdSet.has(container.ownerId),
-    )
-    const visibleSubfeatureContainers = graph.subfeatureContainers.filter((container) =>
-      visibleIdSet.has(container.featureId),
-    )
-
-    const layoutNodes = [
-      ...projection.visibleNodes
-        .filter((node) => node.kind !== 'subfeature')
-        .map((node) => ({
-          id: node.id,
-          kind: node.kind,
-          parentId: node.parentId,
-          order: node.order,
-        })),
-      ...visibleSubfeatureContainers.map((container) => ({
-        id: container.id,
-        kind: SUBFEATURES_CONTAINER_KIND,
-        parentId: container.featureId,
-        order: 0,
-      })),
-      ...visibleContainers.map((container) => ({
-        id: container.id,
-        kind: TASKS_CONTAINER_KIND,
-        parentId: container.ownerId,
-        order: 0,
-      })),
-    ]
-    const positions = computeHierarchyLayoutPositions(layoutNodes, graph.dimensions)
+    // Unified collapse projection (R38.36.5 §9): containers and derived
+    // branches disappear with their collapsed ancestor; canonical nodes
+    // come from the shared hierarchy projection above.
+    const visibleGraph = filterVisibleTaskHierarchyGraph(graph, collapsedIds)
+    const visibleContainers = visibleGraph.containers
+    const visibleSubfeatureContainers = visibleGraph.subfeatureContainers
+    const positions = computeHierarchyLayoutPositions(visibleGraph.layoutNodes, graph.dimensions)
     const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
 
     const hierarchyFlowNodes: Node[] = projection.visibleNodes
@@ -206,13 +182,15 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
               featureCount: branchCounts.featureCount,
               subfeatureCount: branchCounts.subfeatureCount,
               isCollapsed: collapsedSet.has(node.id),
+              isCollapsible: graph.derivedNodes.some(
+                (derived) => derived.derivedKind === 'module-group' && derived.moduleId === node.id,
+              ),
               isSelected,
               isSearchMatch: false,
               onToggleCollapse: handleToggleCollapse,
             },
           }
         }
-        // The filter above leaves only feature nodes at this fallthrough.
         const branchCounts = computeNodeBranchCounts([...hierarchyNodes], node.id)
         return {
           id: node.id,
@@ -225,12 +203,75 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
             priority: node.priority,
             subfeatureCount: branchCounts.subfeatureCount,
             isCollapsed: collapsedSet.has(node.id),
+            isCollapsible: graph.containersByOwner.has(node.id),
             isSelected,
             isSearchMatch: false,
             onToggleCollapse: handleToggleCollapse,
           },
         }
       })
+
+    // Derived Foundation / module-technical / recovery presentation nodes,
+    // rendered with the ordinary project/module/feature node components.
+    // Canonical counts above never include them (R38.36.5 §3, §11).
+    const derivedFlowNodes: Node[] = visibleGraph.derivedNodes.map((derived) => {
+      const isSelected = selectedSet.has(derived.id)
+      if (derived.kind === 'project') {
+        return {
+          id: derived.id,
+          type: 'project',
+          position: positionOf(derived.id),
+          selected: isSelected,
+          data: {
+            nodeId: derived.id,
+            title: derived.title,
+            moduleCount: counts.moduleCount,
+            featureCount: counts.featureCount,
+            isSelected,
+            isSearchMatch: false,
+          },
+        }
+      }
+      if (derived.kind === 'module') {
+        const groupCount = graph.derivedNodes.filter(
+          (candidate) => candidate.parentId === derived.id,
+        ).length
+        return {
+          id: derived.id,
+          type: 'module',
+          position: positionOf(derived.id),
+          selected: isSelected,
+          data: {
+            nodeId: derived.id,
+            title: derived.title,
+            featureCount: groupCount,
+            subfeatureCount: 0,
+            isCollapsed: collapsedSet.has(derived.id),
+            isCollapsible: true,
+            isSelected,
+            isSearchMatch: false,
+            onToggleCollapse: handleToggleCollapse,
+          },
+        }
+      }
+      return {
+        id: derived.id,
+        type: 'feature',
+        position: positionOf(derived.id),
+        selected: isSelected,
+        data: {
+          nodeId: derived.id,
+          title: derived.title,
+          priority: null,
+          subfeatureCount: 0,
+          isCollapsed: collapsedSet.has(derived.id),
+          isCollapsible: true,
+          isSelected,
+          isSearchMatch: false,
+          onToggleCollapse: handleToggleCollapse,
+        },
+      }
+    })
 
     const containerFlowNodes: Node[] = visibleContainers.map((container) => {
       const dimension = graph.dimensions[container.id]!
@@ -280,62 +321,29 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
       }
     })
 
-    const kindById = new Map(projection.visibleNodes.map((node) => [node.id, node.kind]))
     const edgeStyle = { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 }
-    const hierarchyEdges = projection.edges
-      .filter(
-        (edge) =>
-          kindById.get(edge.source) !== 'subfeature' && kindById.get(edge.target) !== 'subfeature',
-      )
-      .map((edge) => ({
+    const dashedEdgeStyle = { ...edgeStyle, strokeDasharray: '5 5', opacity: 0.65 }
+    const visibleLayoutIds = new Set(visibleGraph.layoutNodes.map((node) => node.id))
+    const flowEdges: Edge[] = buildTaskHierarchyEdges(visibleGraph, visibleLayoutIds).map(
+      (edge) => ({
         id: edge.id,
         source: edge.source,
         target: edge.target,
         type: 'default' as const,
         selectable: false,
         focusable: false,
-        style: edgeStyle,
-      }))
-    const visibleSubfeatureContainerByFeature = new Map(
-      visibleSubfeatureContainers.map((container) => [container.featureId, container]),
+        style: edge.edgeKind === 'hierarchy' ? edgeStyle : dashedEdgeStyle,
+      }),
     )
-    const dashedEdgeStyle = { ...edgeStyle, strokeDasharray: '5 5', opacity: 0.65 }
-    const subfeatureContainerEdges = visibleSubfeatureContainers.map((container) => ({
-      id: `e_${container.featureId}__${container.id}`,
-      source: container.featureId,
-      target: container.id,
-      type: 'default' as const,
-      selectable: false,
-      focusable: false,
-      style: dashedEdgeStyle,
-    }))
-    const containerEdges = visibleContainers
-      .filter((container) => visibleIdSet.has(container.ownerId))
-      .map((container) => {
-        const subContainer =
-          container.ownerKind === 'feature'
-            ? visibleSubfeatureContainerByFeature.get(container.ownerId)
-            : undefined
-        const source = subContainer ? subContainer.id : container.ownerId
-        const isProjectOwned = source === container.ownerId && container.ownerKind === 'project'
-        return {
-          id: `e_${source}__${container.id}`,
-          source,
-          target: container.id,
-          type: 'default' as const,
-          selectable: false,
-          focusable: false,
-          style: isProjectOwned ? edgeStyle : dashedEdgeStyle,
-        }
-      })
 
     return {
       flowNodes: [
         ...hierarchyFlowNodes,
+        ...derivedFlowNodes,
         ...subfeatureContainerFlowNodes,
         ...containerFlowNodes,
       ] as Node[],
-      flowEdges: [...hierarchyEdges, ...subfeatureContainerEdges, ...containerEdges] as Edge[],
+      flowEdges,
     }
   }, [
     workspace,

@@ -6,7 +6,7 @@ import {
   type NodePosition,
   type ProjectFeatureCanvasState,
 } from './hierarchy-schema'
-import { getDescendantIds, validateHierarchy } from './hierarchy-validation'
+import { validateHierarchy } from './hierarchy-validation'
 import { computeHierarchyLayoutPositions } from '../layout/elk-layout'
 
 export interface HierarchyCounts {
@@ -56,20 +56,98 @@ export function computeNodeBranchCounts(
   return { featureCount: 0, subfeatureCount: 0 }
 }
 
+/**
+ * Generic collapse visibility over any parent-linked node list (canonical
+ * hierarchy nodes, derived Task Canvas nodes, and container pseudo-nodes):
+ * a node is hidden when any ancestor is collapsed. Collapsed nodes
+ * themselves stay visible. Cycle-safe. Shared by Feature Canvas and Task
+ * Canvas so both surfaces collapse identically (R38.36.5 §8–9).
+ */
+export function getHiddenIdsByParent(
+  nodes: readonly { id: string; parentId: string | null }[],
+  collapsedIds: readonly string[],
+): Set<string> {
+  const collapsed = new Set(collapsedIds)
+  if (collapsed.size === 0) {
+    return new Set()
+  }
+  const parentById = new Map(nodes.map((node) => [node.id, node.parentId]))
+  const hidden = new Set<string>()
+  for (const node of nodes) {
+    const seen = new Set<string>([node.id])
+    let cursor = parentById.get(node.id)
+    while (cursor && !seen.has(cursor)) {
+      if (collapsed.has(cursor)) {
+        hidden.add(node.id)
+        break
+      }
+      seen.add(cursor)
+      cursor = parentById.get(cursor)
+    }
+  }
+  return hidden
+}
+
 export function getHiddenNodeIds(
   nodes: readonly FeatureHierarchyNode[],
   collapsedIds: readonly string[],
 ): Set<string> {
-  const collapsedSet = new Set(collapsedIds)
-  const hidden = new Set<string>()
-  for (const node of nodes) {
-    if (collapsedSet.has(node.id)) {
-      for (const desc of getDescendantIds(nodes, node.id)) {
-        hidden.add(desc)
-      }
+  return getHiddenIdsByParent(nodes, collapsedIds)
+}
+
+function sortCanonical(nodes: readonly FeatureHierarchyNode[]): FeatureHierarchyNode[] {
+  return [...nodes].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+}
+
+export interface SubfeatureGroup {
+  featureId: string
+  featureTitle: string
+  /** Valid subfeatures of the feature in canonical order. */
+  subfeatures: FeatureHierarchyNode[]
+}
+
+/**
+ * Single shared subfeature grouping for Feature Canvas and Task Canvas
+ * (R38.36.5 §7–8): a group exists only when the parent is a valid feature
+ * with at least one valid subfeature record. With `collapsedIds`, only
+ * groups whose feature and subfeatures are all visible are returned, so a
+ * collapsed feature (or collapsed ancestor module) yields no group.
+ * Without `collapsedIds`, every valid group in the canonical hierarchy is
+ * returned in deterministic feature order.
+ */
+export function getSubfeatureGroups(
+  nodes: readonly FeatureHierarchyNode[],
+  collapsedIds?: readonly string[],
+): SubfeatureGroup[] {
+  const hidden =
+    collapsedIds && collapsedIds.length > 0 ? getHiddenNodeIds(nodes, collapsedIds) : null
+  const features = sortCanonical(nodes.filter((node) => node.kind === 'feature'))
+  const groups: SubfeatureGroup[] = []
+  for (const feature of features) {
+    if (hidden?.has(feature.id)) {
+      continue
     }
+    const subfeatures = sortCanonical(
+      nodes.filter(
+        (candidate) =>
+          candidate.kind === 'subfeature' &&
+          candidate.parentId === feature.id &&
+          !hidden?.has(candidate.id),
+      ),
+    )
+    if (subfeatures.length === 0) {
+      continue
+    }
+    groups.push({ featureId: feature.id, featureTitle: feature.title, subfeatures })
   }
-  return hidden
+  return groups
+}
+
+export function getVisibleSubfeatureGroups(
+  nodes: readonly FeatureHierarchyNode[],
+  collapsedIds: readonly string[],
+): SubfeatureGroup[] {
+  return getSubfeatureGroups(nodes, collapsedIds)
 }
 
 export function getVisibleHierarchyProjection(

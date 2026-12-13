@@ -8,6 +8,8 @@ export interface FeatureNodeData extends Record<string, unknown> {
   nodeId: string
   title: string
   priority: FeaturePriority | null
+  /** Task Canvas: branch also collapses its Tasks Container, even without subfeatures. */
+  isCollapsible?: boolean
   subfeatureCount: number
   isCollapsed: boolean
   isSelected: boolean
@@ -59,7 +61,7 @@ export const FeatureCanvasNode = memo(function FeatureCanvasNode({
         </p>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          {hasSubfeatures ? (
+          {hasSubfeatures || data.isCollapsible ? (
             <button
               type="button"
               aria-label={data.isCollapsed ? `Expand ${data.title}` : `Collapse ${data.title}`}

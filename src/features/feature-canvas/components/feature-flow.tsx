@@ -20,6 +20,7 @@ import {
   computeHierarchyCounts,
   computeNodeBranchCounts,
   getVisibleHierarchyProjection,
+  getVisibleSubfeatureGroups,
   searchHierarchyNodes,
 } from '../domain/hierarchy-selectors'
 import {
@@ -97,17 +98,13 @@ function FeatureFlowCanvasInner({
 
   const flowNodes: Node[] = useMemo(() => {
     const visibleNodes = visibleProjection.visibleNodes
-    const subfeaturesByFeature = new Map<string, FeatureHierarchyNode[]>()
-    for (const node of visibleNodes) {
-      if (node.kind === 'subfeature' && node.parentId) {
-        const group = subfeaturesByFeature.get(node.parentId) ?? []
-        group.push(node)
-        subfeaturesByFeature.set(node.parentId, group)
-      }
-    }
-    for (const group of subfeaturesByFeature.values()) {
-      group.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-    }
+    // Shared projection (R38.36.5 §8): same grouping/visibility rules as Task Canvas.
+    const subfeaturesByFeature = new Map(
+      getVisibleSubfeatureGroups(nodes, collapsedIds).map((group) => [
+        group.featureId,
+        group.subfeatures,
+      ]),
+    )
 
     const result: Node[] = []
     for (const node of visibleNodes) {
@@ -214,6 +211,7 @@ function FeatureFlowCanvasInner({
     searchMatchIds,
     counts.moduleCount,
     counts.featureCount,
+    collapsedIds,
     collapsedSet,
     onToggleCollapse,
     onSelectNodes,
@@ -242,20 +240,11 @@ function FeatureFlowCanvasInner({
         },
       })
     }
-    for (const node of visibleProjection.visibleNodes) {
-      if (node.kind !== 'feature') {
-        continue
-      }
-      const hasVisibleSubfeatures = visibleProjection.visibleNodes.some(
-        (candidate) => candidate.kind === 'subfeature' && candidate.parentId === node.id,
-      )
-      if (!hasVisibleSubfeatures) {
-        continue
-      }
-      const containerId = subfeaturesContainerNodeId(node.id)
+    for (const group of getVisibleSubfeatureGroups(visibleProjection.visibleNodes, [])) {
+      const containerId = subfeaturesContainerNodeId(group.featureId)
       result.push({
-        id: `e_${node.id}__${containerId}`,
-        source: node.id,
+        id: `e_${group.featureId}__${containerId}`,
+        source: group.featureId,
         target: containerId,
         type: 'default',
         selectable: false,

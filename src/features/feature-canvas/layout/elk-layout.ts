@@ -138,8 +138,6 @@ export function computeHierarchyLayoutPositions(
   }
 
   const modules = childrenOfKind(nodes, root.id, 'module')
-  const projectTasksContainers = childrenOfKind(nodes, root.id, TASKS_CONTAINER_KIND)
-
   const dimOf = (node: HierarchyLayoutNode) => getDimension(node, dimensions)
 
   // Column widths derive from the widest member of each level present in the
@@ -238,36 +236,19 @@ export function computeHierarchyLayoutPositions(
     }
   }
 
-  const placeSupportingTasksRow = (container: HierarchyLayoutNode, bandTop: number): number => {
-    const tasksDim = dimOf(container)
-    positions[container.id] = {
-      x: tasksX,
-      y: centeredY(bandTop, tasksDim.height, tasksDim.height),
-    }
-    placed.add(container.id)
-    return tasksDim.height
-  }
-
   let cursorY = ORIGIN_Y
 
-  // Project-level tasks get their own supporting row above the module bands,
-  // attached to the project column flow at the tasks column.
-  for (const container of projectTasksContainers) {
-    cursorY += placeSupportingTasksRow(container, cursorY) + MODULE_GAP_Y
-  }
-
+  // Derived technical branches (Foundation, module-wide groups) reuse the
+  // ordinary module/feature kinds, so they flow through the same bands as
+  // product branches. There is no detached supporting row for tasks
+  // containers parented to the project or a module (R38.36.5 §12); any
+  // container whose owner is not a placed feature-level node is parked by
+  // the orphan pass below instead of being dropped.
   for (const moduleNode of modules) {
-    const moduleTasksContainers = childrenOfKind(nodes, moduleNode.id, TASKS_CONTAINER_KIND)
     const features = childrenOfKind(nodes, moduleNode.id, 'feature')
     const featurePlans = features.map(planFeatureBranch)
 
-    const rowHeights: number[] = []
-    for (const container of moduleTasksContainers) {
-      rowHeights.push(dimOf(container).height)
-    }
-    for (const plan of featurePlans) {
-      rowHeights.push(plan.bandHeight)
-    }
+    const rowHeights = featurePlans.map((plan) => plan.bandHeight)
     const rowGapCount = Math.max(0, rowHeights.length - 1)
     const moduleBandHeight =
       rowHeights.reduce((sum, height) => sum + height, 0) + rowGapCount * SIBLING_GAP_Y
@@ -281,10 +262,6 @@ export function computeHierarchyLayoutPositions(
     placed.add(moduleNode.id)
 
     let rowY = cursorY
-    for (const container of moduleTasksContainers) {
-      placeSupportingTasksRow(container, rowY)
-      rowY += dimOf(container).height + SIBLING_GAP_Y
-    }
     for (const plan of featurePlans) {
       placeFeatureBranch(plan, rowY)
       rowY += plan.bandHeight + SIBLING_GAP_Y
