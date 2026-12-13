@@ -290,14 +290,14 @@ describe('wheel gesture classification (pan xor zoom)', () => {
       expected: 'pan',
     },
     {
-      label: 'discrete mouse notch zooms',
+      label: 'discrete mouse notch pans (ordinary scroll never zooms)',
       event: { deltaX: 0, deltaY: 120, deltaMode: 0 },
-      expected: 'zoom',
+      expected: 'pan',
     },
     {
-      label: 'negative notch zooms',
+      label: 'negative mouse notch pans',
       event: { deltaX: 0, deltaY: -120, deltaMode: 0 },
-      expected: 'zoom',
+      expected: 'pan',
     },
     {
       label: 'small integer micro-step pans',
@@ -315,9 +315,14 @@ describe('wheel gesture classification (pan xor zoom)', () => {
       expected: 'pan',
     },
     {
-      label: 'line-mode vertical zooms',
+      label: 'diagonal two-finger scroll pans on both axes',
+      event: { deltaX: 30, deltaY: 40, deltaMode: 0 },
+      expected: 'pan',
+    },
+    {
+      label: 'line-mode mouse wheel pans',
       event: { deltaX: 0, deltaY: 3, deltaMode: 1 },
-      expected: 'zoom',
+      expected: 'pan',
     },
     {
       label: 'line-mode horizontal pans',
@@ -325,9 +330,9 @@ describe('wheel gesture classification (pan xor zoom)', () => {
       expected: 'pan',
     },
     {
-      label: 'page-mode vertical zooms',
+      label: 'page-mode mouse wheel pans',
       event: { deltaX: 0, deltaY: 1, deltaMode: 2 },
-      expected: 'zoom',
+      expected: 'pan',
     },
   ]
 

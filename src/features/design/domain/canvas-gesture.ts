@@ -1,9 +1,11 @@
 /**
- * Wheel-gesture policy for the Design canvas (R38.34), adapted from the
- * proven EVVibe Studio classification (`studio-canvas-gesture.ts`): a
- * two-finger trackpad scroll pans, pinch / Ctrl+wheel zooms, and the two
- * NEVER apply at once (p3 §16). A physical mouse notch zooms; ambiguous
- * micro-steps pan so slow trackpad scrolls never jump the zoom.
+ * Wheel-gesture policy for the Design canvas, aligned with the Feature
+ * Canvas and Task Canvas (React Flow `panOnScroll`, `zoomOnScroll={false}`,
+ * `zoomOnPinch`, `zoomActivationKeyCode={['Control', 'Meta']}`): ordinary
+ * wheel input — physical mouse notches in any deltaMode and two-finger
+ * trackpad scrolling on either axis — pans and never zooms. Only
+ * Ctrl/Meta+wheel (the pinch gesture encoding and the supported modifier
+ * activation) zooms, so a single gesture is processed as pan xor zoom.
  */
 
 export interface WheelGestureLike {
@@ -16,28 +18,14 @@ export interface WheelGestureLike {
 
 export type WheelGestureType = 'zoom' | 'pan'
 
-/** Pixel delta characteristic of a physical mouse-wheel notch (~100-120). */
-export const WHEEL_DISCRETE_NOTCH_THRESHOLD_PX = 40
-
 export function classifyWheelGesture(event: WheelGestureLike): WheelGestureType {
-  // Pinch-to-zoom and Ctrl/Cmd+wheel arrive with ctrlKey/metaKey set.
+  // Pinch-to-zoom (ctrlKey) and Control/Meta+wheel arrive with the
+  // modifier set — the only wheel inputs that zoom, matching the Feature
+  // and Task canvases' zoom activation keys. Every other wheel event is
+  // ordinary scrolling and pans, whatever its deltaMode or magnitude:
+  // physical mouse wheels report line/page deltas and discrete notches,
+  // trackpads report fractional pixel deltas on either axis.
   if (event.ctrlKey || event.metaKey) return 'zoom'
-
-  // Line/page-mode deltas come from physical mouse wheels (unless purely
-  // horizontal, which stays a pan).
-  if (event.deltaMode !== 0) {
-    if (event.deltaY !== 0) return 'zoom'
-    return 'pan'
-  }
-
-  // Any horizontal component is two-finger trackpad scrolling → pan.
-  if (Math.abs(event.deltaX) > 0 || event.deltaY === 0) return 'pan'
-
-  // Fractional deltas are continuous trackpads → pan.
-  if (!Number.isInteger(event.deltaY)) return 'pan'
-
-  // Discrete integer notch → zoom; small integer micro-steps → pan.
-  if (Math.abs(event.deltaY) >= WHEEL_DISCRETE_NOTCH_THRESHOLD_PX) return 'zoom'
   return 'pan'
 }
 
