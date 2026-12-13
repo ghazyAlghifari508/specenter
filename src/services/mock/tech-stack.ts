@@ -1,4 +1,5 @@
 import { evaluateStackCompatibility } from '@/features/tech-stack/compatibility-rules'
+import { validateFeatureDecomposition } from '@/features/tech-stack/content/feature-decomposition'
 import {
   buildFeatureSeedNodes,
   buildRecommendedBaseline,
@@ -157,6 +158,19 @@ export function createMockTechStackService(options?: {
         )
       }
 
+      const seedNodes = buildFeatureSeedNodes({
+        projectName: request.projectName,
+        confirmedDiscovery: request.confirmedDiscovery,
+      })
+      // R38.40: a newly generated hierarchy is only handed off once every
+      // product feature has meaningful canonical subfeatures.
+      if (validateFeatureDecomposition(seedNodes).length > 0) {
+        throw new TechStackOperationError(
+          'failed',
+          "Couldn't generate a complete feature hierarchy. Try again.",
+        )
+      }
+
       return {
         operationId: request.operationId,
         projectId: request.projectId,
@@ -168,10 +182,7 @@ export function createMockTechStackService(options?: {
         categories: request.draft.categories.map((cat) => ({ ...cat })),
         selections: request.draft.selections.map((sel) => ({ ...sel })),
         customTechnologies: { ...request.draft.customTechnologies },
-        seedNodes: buildFeatureSeedNodes({
-          projectName: request.projectName,
-          confirmedDiscovery: request.confirmedDiscovery,
-        }),
+        seedNodes,
         generatedAt: new Date().toISOString(),
       }
     },

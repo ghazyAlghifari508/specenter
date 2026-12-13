@@ -11,6 +11,7 @@ import {
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
 import { CORE_CATEGORY_DEFINITIONS } from './technology-catalog'
+import { decomposeFeatureSeedNodes } from './feature-decomposition'
 
 export type RecommendationMode = 'complete' | 'partial' | 'manual-only'
 
@@ -939,6 +940,57 @@ function buildFeatureSeedNodesForTemplate(
     ]
   }
 
+  if (template === 'backend-api') {
+    return [
+      {
+        id: rootId,
+        parentId: null,
+        kind: 'project',
+        title: options.projectName,
+        subtitle: '3 modules — 6 features',
+      },
+      { id: 'mod_service_auth', parentId: rootId, kind: 'module', title: 'Service Access' },
+      {
+        id: 'feat_request_auth',
+        parentId: 'mod_service_auth',
+        kind: 'feature',
+        title: 'Authenticate service requests',
+      },
+      {
+        id: 'feat_payload_validation',
+        parentId: 'mod_service_auth',
+        kind: 'feature',
+        title: 'Validate request payloads',
+      },
+      { id: 'mod_endpoints', parentId: rootId, kind: 'module', title: 'Service Endpoints' },
+      {
+        id: 'feat_process_operations',
+        parentId: 'mod_endpoints',
+        kind: 'feature',
+        title: 'Process confirmed operations',
+      },
+      {
+        id: 'feat_query_state',
+        parentId: 'mod_endpoints',
+        kind: 'feature',
+        title: 'Query confirmed state',
+      },
+      { id: 'mod_operations', parentId: rootId, kind: 'module', title: 'Operations' },
+      {
+        id: 'feat_audit_activity',
+        parentId: 'mod_operations',
+        kind: 'feature',
+        title: 'Audit service activity',
+      },
+      {
+        id: 'feat_export_service_data',
+        parentId: 'mod_operations',
+        kind: 'feature',
+        title: 'Export service data',
+      },
+    ]
+  }
+
   const featureAnswer =
     options.confirmedDiscovery.items.find((i) => i.code === 'DQ03')?.displayValue ?? 'Core workflow'
   const featureItems = featureAnswer
@@ -1028,7 +1080,7 @@ function buildDomainFeatureNodes(
         title: 'Manage product listings',
       },
     ]
-    if (/\b(cart|checkout|purchase|place an order)\b/.test(combined)) {
+    if (/\b(cart|check ?out|purchase|place an order)\b/.test(combined)) {
       nodes.push({
         id: 'feat_checkout',
         parentId: 'mod_marketplace',
@@ -1036,7 +1088,7 @@ function buildDomainFeatureNodes(
         title: 'Complete a purchase',
       })
     }
-    if (/\b(order|delivery|shipment)\b/.test(combined)) {
+    if (/\b(orders?|deliver(?:y|ies)|shipments?)\b/.test(combined)) {
       nodes.push({
         id: 'feat_orders',
         parentId: 'mod_marketplace',
@@ -1050,11 +1102,14 @@ function buildDomainFeatureNodes(
   return buildFeatureSeedNodesForTemplate(options, 'generic-web')
 }
 
-/** Feature fixtures follow the product domain; stack recommendations only use platform context. */
-export function buildFeatureSeedNodes(options: {
+function buildRawFeatureSeedNodes(options: {
   projectName: string
   confirmedDiscovery: ConfirmedDiscoveryContext
 }): FeatureSeedNode[] {
+  const template = detectRecommendationTemplate(options.confirmedDiscovery)
+  if (template === 'ledger-api-backend' || template === 'backend-api') {
+    return buildFeatureSeedNodesForTemplate(options, template)
+  }
   const { productDomains } = classifyProjectContext(options.confirmedDiscovery)
   const domainContext = `${options.confirmedDiscovery.ideaText} ${options.confirmedDiscovery.items
     .map((item) => item.displayValue)
@@ -1105,4 +1160,12 @@ export function buildFeatureSeedNodes(options: {
     }
   })
   return merged
+}
+
+/** Feature fixtures follow the product domain; stack recommendations only use platform context. */
+export function buildFeatureSeedNodes(options: {
+  projectName: string
+  confirmedDiscovery: ConfirmedDiscoveryContext
+}): FeatureSeedNode[] {
+  return decomposeFeatureSeedNodes(buildRawFeatureSeedNodes(options), options)
 }
