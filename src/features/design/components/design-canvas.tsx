@@ -23,10 +23,12 @@ import {
   clampZoom,
   computeFitView,
   computeFocusView,
+  DESIGN_CANVAS_PADDING_PX,
   deviceForViewport,
   computeInitialPositions,
   hasOverlappingFrames,
   isLegacySeedLayout,
+  isObsoleteWrappedLayout,
   labelScaleForZoom,
   resolveFrameBounds,
   resolveScreenViewport,
@@ -226,7 +228,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
     }
   }, [flushPersist])
 
-  // ---- Measurement + initial fit ----
+  // ---- Measurement + initial view ----
   useLayoutEffect(() => {
     const element = containerRef.current
     if (!element) return
@@ -240,9 +242,24 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
     return () => observer.disconnect()
   }, [])
 
+  // R38.36.2 §7: the initial view opens at a comfortable zoom on the
+  // beginning of the horizontal row — never an automatic fit-all that
+  // shrinks the whole row to a sliver. Stored viewports still win
+  // (initialised above); Fit all remains available on request.
   useEffect(() => {
     if (view !== null || size.width === 0 || size.height === 0) return
-    setView(computeFitView(boundsRef.current, size))
+    const first = boundsRef.current[0]
+    setView(
+      first
+        ? {
+            zoom: 1,
+            pan: {
+              x: DESIGN_CANVAS_PADDING_PX - first.x,
+              y: DESIGN_CANVAS_PADDING_PX - first.y,
+            },
+          }
+        : { zoom: 1, pan: { x: 0, y: 0 } },
+    )
   }, [view, size])
 
   const initialFocusAppliedRef = useRef(false)
@@ -496,7 +513,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
     const positions = computeInitialPositions(
       effectiveScreens.map((screen) => {
         const size = displaySizes.get(screen.id) ?? resolveScreenViewport(screen)
-        return { id: screen.id, width: size.width, height: size.height }
+        return { id: screen.id, width: size.width, height: size.height, groupKey: screen.name }
       }),
     )
     const overrides: Record<string, CanvasPoint> = {}
@@ -511,17 +528,30 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
     onPersistLayout({ screens: patch })
   }, [displaySizes, effectiveScreens, onPersistLayout])
 
-  // One-time legacy-layout correction (R38.35.1 §7): projects whose
-  // frames still sit on the pre-R38.34 automatic seed grid and overlap
-  // are arranged once, layout-only. Anything else is treated as
-  // intentional manual placement and never rewritten automatically.
-  const legacyCorrectedRef = useRef(false)
+  // One-time automatic-layout correction (R38.35.1 §7, R38.36.2 §6):
+  // layouts identifiable as obsolete automatic placement — the
+  // pre-R38.34 seed grid when overlapping, or the exact superseded
+  // wrapped flow layout — are arranged once, layout-only. Anything
+  // else is treated as intentional manual placement and is never
+  // rewritten automatically; Arrange frames remains the explicit
+  // recovery action for it.
+  const layoutCorrectedRef = useRef(false)
   useEffect(() => {
-    if (legacyCorrectedRef.current) return
-    legacyCorrectedRef.current = true
-    if (!isLegacySeedLayout(artifact.screens)) return
-    if (!hasOverlappingFrames(resolveFrameBounds(artifact.screens, displaySizes))) return
-    arrangeAllFrames()
+    if (layoutCorrectedRef.current) return
+    if (isLegacySeedLayout(artifact.screens)) {
+      if (!hasOverlappingFrames(resolveFrameBounds(artifact.screens, displaySizes))) return
+      layoutCorrectedRef.current = true
+      arrangeAllFrames()
+      return
+    }
+    // The wrapped-layout check needs measured display sizes to
+    // recompute the obsolete placement exactly; wait until every
+    // frame has been measured before latching the one-time check.
+    if (displaySizes.size < artifact.screens.length) return
+    layoutCorrectedRef.current = true
+    if (isObsoleteWrappedLayout(artifact.screens, displaySizes)) {
+      arrangeAllFrames()
+    }
   }, [artifact.screens, arrangeAllFrames, displaySizes])
 
   const screenById = useMemo(

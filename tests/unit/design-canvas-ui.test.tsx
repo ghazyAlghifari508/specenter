@@ -212,6 +212,10 @@ describe('DesignCanvas', () => {
 
   it('counter-scales the selected toolbar and frame label at fit zoom', () => {
     renderCanvas()
+    // R38.36.2 §7: the initial zoom is comfortable (1), so
+    // counter-scaling is verified after an explicit Fit all instead
+    // of relying on an automatic initial fit.
+    click(container.querySelector('[aria-label="Fit canvas to view"]')!)
     pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
     const toolbar = container.querySelector<HTMLElement>('[data-testid="frame-toolbar"]')
     expect(toolbar).not.toBeNull()
@@ -258,7 +262,7 @@ describe('DesignCanvas', () => {
       (arrangePatch!.screens ?? []).map((entry) => [entry.id, entry.position]),
     )
     expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
-    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 88, y: 96 })
+    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 144, y: 96 })
   })
 
   it('auto-corrects a legacy seed layout once on mount without touching content', () => {
@@ -288,9 +292,9 @@ describe('DesignCanvas', () => {
       (correction!.screens ?? []).map((entry) => [entry.id, entry.position]),
     )
     expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
-    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 88, y: 96 })
+    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 144, y: 96 })
     const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_built"]')!
-    expect(frame.style.left).toBe(`${96 + 1440 + 88}px`)
+    expect(frame.style.left).toBe(`${96 + 1440 + 144}px`)
   })
 
   it('shows a labeled Design system control in the top-right overlay, not the floating palette icon (R38.35.2)', () => {

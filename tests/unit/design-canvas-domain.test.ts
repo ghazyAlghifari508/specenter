@@ -7,13 +7,14 @@ import {
   deviceForViewport,
   DESIGN_CANVAS_PADDING_PX,
   DESIGN_DEVICE_VIEWPORTS,
-  DESIGN_FRAME_GAP_PX,
+  DESIGN_FRAME_GROUP_GAP_PX,
   DESIGN_FRAME_HEADER_PX,
-  DESIGN_FRAME_ROW_GAP_PX,
+  DESIGN_FRAME_VARIANT_GAP_PX,
   DESIGN_LEGACY_SEED_COLUMN_STEP_PX,
   DESIGN_LEGACY_SEED_ROW_STEP_PX,
   hasOverlappingFrames,
   isLegacySeedLayout,
+  isObsoleteWrappedLayout,
   labelScaleForZoom,
   resolveFrameBounds,
   resolveScreenViewport,
@@ -46,7 +47,7 @@ function overlaps(a: FrameBounds, b: FrameBounds): boolean {
 }
 
 describe('initial placement and frame bounds', () => {
-  it('places mixed-size frames without overlap, header included', () => {
+  it('places mixed-size frames in one row without overlap, header included', () => {
     const positions = computeInitialPositions([
       { id: 'desktop', width: 1440, height: 900 },
       { id: 'mobile', width: 390, height: 844 },
@@ -59,22 +60,33 @@ describe('initial placement and frame bounds', () => {
       y: DESIGN_CANVAS_PADDING_PX,
     })
 
-    // §6 gaps from ACTUAL sizes: neighbour x-advance = width + 88.
+    // R38.36.2: one continuous row — neighbour x-advance = actual
+    // width + group gap, every frame on the same top edge, and the
+    // fourth frame does NOT wrap to a second row.
     expect(positions.get('mobile')).toEqual({
-      x: DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_GAP_PX,
+      x: DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_GROUP_GAP_PX,
       y: DESIGN_CANVAS_PADDING_PX,
     })
-    expect(positions.get('tablet')!.y).toBe(DESIGN_CANVAS_PADDING_PX)
-    // desktop-2 wraps: new row below tallest row-1 frame (tablet
-    // 28+1024) plus the 160px group gap, top-aligned at the padding.
-    expect(positions.get('desktop-2')).toEqual({
-      x: DESIGN_CANVAS_PADDING_PX,
-      y: DESIGN_CANVAS_PADDING_PX + DESIGN_FRAME_HEADER_PX + 1024 + DESIGN_FRAME_ROW_GAP_PX,
+    expect(positions.get('tablet')).toEqual({
+      x:
+        DESIGN_CANVAS_PADDING_PX +
+        1440 +
+        DESIGN_FRAME_GROUP_GAP_PX +
+        390 +
+        DESIGN_FRAME_GROUP_GAP_PX,
+      y: DESIGN_CANVAS_PADDING_PX,
     })
-    expect(DESIGN_FRAME_GAP_PX).toBeGreaterThanOrEqual(64)
-    expect(DESIGN_FRAME_GAP_PX).toBeLessThanOrEqual(96)
-    expect(DESIGN_FRAME_ROW_GAP_PX).toBeGreaterThanOrEqual(120)
-    expect(DESIGN_FRAME_ROW_GAP_PX).toBeLessThanOrEqual(180)
+    expect(positions.get('desktop-2')).toEqual({
+      x:
+        DESIGN_CANVAS_PADDING_PX +
+        1440 +
+        DESIGN_FRAME_GROUP_GAP_PX +
+        390 +
+        DESIGN_FRAME_GROUP_GAP_PX +
+        768 +
+        DESIGN_FRAME_GROUP_GAP_PX,
+      y: DESIGN_CANVAS_PADDING_PX,
+    })
 
     const bounds: FrameBounds[] = [
       {
@@ -144,6 +156,88 @@ describe('initial placement and frame bounds', () => {
   })
 })
 
+describe('single-row arrangement (R38.36.2)', () => {
+  it('arranges 3, 8, and 20 frames in exactly one row: same Y, cumulative X, no overlap', () => {
+    for (const count of [3, 8, 20]) {
+      const widths = [1440, 390, 768]
+      const frames = Array.from({ length: count }, (_, i) => ({
+        id: `f${i}`,
+        width: widths[i % widths.length]!,
+        height: 600 + (i % 5) * 431,
+      }))
+      const positions = computeInitialPositions(frames)
+      let expectedX = DESIGN_CANVAS_PADDING_PX
+      const bounds: FrameBounds[] = []
+      for (const frame of frames) {
+        const position = positions.get(frame.id)!
+        expect(position).toEqual({ x: expectedX, y: DESIGN_CANVAS_PADDING_PX })
+        bounds.push({
+          screenId: frame.id,
+          x: position.x,
+          y: position.y,
+          width: frame.width,
+          height: DESIGN_FRAME_HEADER_PX + frame.height,
+        })
+        expectedX += frame.width + DESIGN_FRAME_GROUP_GAP_PX
+      }
+      expect(hasOverlappingFrames(bounds)).toBe(false)
+    }
+  })
+
+  it('uses the variant gap only between consecutive variants of the same screen', () => {
+    const positions = computeInitialPositions([
+      { id: 'home-desktop', width: 1440, height: 900, groupKey: 'Home' },
+      { id: 'home-mobile', width: 390, height: 844, groupKey: 'Home' },
+      { id: 'catalog', width: 1440, height: 900, groupKey: 'Catalog' },
+    ])
+    expect(positions.get('home-mobile')!.x).toBe(
+      DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_VARIANT_GAP_PX,
+    )
+    expect(positions.get('catalog')!.x).toBe(
+      DESIGN_CANVAS_PADDING_PX +
+        1440 +
+        DESIGN_FRAME_VARIANT_GAP_PX +
+        390 +
+        DESIGN_FRAME_GROUP_GAP_PX,
+    )
+    expect(DESIGN_FRAME_VARIANT_GAP_PX).toBeGreaterThanOrEqual(64)
+    expect(DESIGN_FRAME_VARIANT_GAP_PX).toBeLessThanOrEqual(96)
+    expect(DESIGN_FRAME_GROUP_GAP_PX).toBeGreaterThanOrEqual(120)
+    expect(DESIGN_FRAME_GROUP_GAP_PX).toBeLessThanOrEqual(180)
+  })
+
+  it('identifies only the exact superseded wrapped layout as obsolete automatic placement', () => {
+    const wrappedY = DESIGN_CANVAS_PADDING_PX + DESIGN_FRAME_HEADER_PX + 900 + 160
+    const wrappedPositions = [
+      { x: DESIGN_CANVAS_PADDING_PX, y: DESIGN_CANVAS_PADDING_PX },
+      { x: DESIGN_CANVAS_PADDING_PX + 1440 + 88, y: DESIGN_CANVAS_PADDING_PX },
+      { x: DESIGN_CANVAS_PADDING_PX, y: wrappedY },
+      { x: DESIGN_CANVAS_PADDING_PX + 1440 + 88, y: wrappedY },
+    ]
+    const screens = wrappedPositions.map((position, i) =>
+      screen({ id: `screen_${i + 1}`, position }),
+    )
+    expect(isObsoleteWrappedLayout(screens)).toBe(true)
+
+    const tampered = screens.map((s, i) =>
+      i === 2 ? { ...s, position: { x: 500, y: wrappedY } } : s,
+    )
+    expect(isObsoleteWrappedLayout(tampered)).toBe(false)
+
+    const singleRow = [0, 1].map((i) =>
+      screen({
+        id: `row_${i}`,
+        position: {
+          x: DESIGN_CANVAS_PADDING_PX + i * (1440 + 88),
+          y: DESIGN_CANVAS_PADDING_PX,
+        },
+      }),
+    )
+    expect(isObsoleteWrappedLayout(singleRow)).toBe(false)
+    expect(isObsoleteWrappedLayout([])).toBe(false)
+  })
+})
+
 describe('display sizes, overlap detection, and legacy seed layouts (R38.35.1)', () => {
   it('uses actual display sizes over viewport sizes in bounds', () => {
     const displaySizes = new Map([
@@ -162,8 +256,10 @@ describe('display sizes, overlap detection, and legacy seed layouts (R38.35.1)',
       width: 390,
       height: DESIGN_FRAME_HEADER_PX + 1700,
     })
-    // Second frame sits beside the first using its DISPLAY width + gap.
-    expect(bounds[1]!.x).toBe(DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_GAP_PX)
+    // Second frame sits beside the first using its DISPLAY width +
+    // the variant gap (both screens share the default name, so they
+    // count as variants of one screen).
+    expect(bounds[1]!.x).toBe(DESIGN_CANVAS_PADDING_PX + 1440 + DESIGN_FRAME_VARIANT_GAP_PX)
   })
 
   it('detects overlap and treats merely touching edges as adjacent', () => {

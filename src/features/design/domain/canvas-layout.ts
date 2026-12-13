@@ -14,19 +14,17 @@ export const DESIGN_CANVAS_MAX_ZOOM = 2
 /** Label row rendered above every frame (name + device label). */
 export const DESIGN_FRAME_HEADER_PX = 28
 /**
- * Horizontal clearance between neighbouring frames in reading order
- * (R38.35.1 §6: ~64–96px at 100% world scale — the empty canvas between
- * frames is the separator; no cards or cables are drawn around frames).
+ * Horizontal clearance between related variants of one screen
+ * (desktop/mobile pair sitting side by side, R38.36.2 §4:
+ * 64–96 world-space px).
  */
-export const DESIGN_FRAME_GAP_PX = 88
+export const DESIGN_FRAME_VARIANT_GAP_PX = 80
 /**
- * Vertical clearance between arrangement rows (§6: ~120–180px between
- * unrelated screen groups), sized for labels and the frame toolbar.
+ * Horizontal clearance between unrelated screens in the single
+ * automatic row (R38.36.2 §3: 120–180 world-space px).
  */
-export const DESIGN_FRAME_ROW_GAP_PX = 160
+export const DESIGN_FRAME_GROUP_GAP_PX = 144
 export const DESIGN_CANVAS_PADDING_PX = 96
-/** Width of the initial-placement page; rows wrap inside it. */
-export const DESIGN_INITIAL_PAGE_WIDTH_PX = 3456
 /**
  * Legacy automatic seed grid (pre-R38.34 generation): column step 480px,
  * row step 360px — frames sized 1440×900 necessarily overlapped on it.
@@ -88,41 +86,80 @@ export function clampZoom(zoom: number): number {
 }
 
 /**
- * Deterministic arrangement (R38.35.1 §4–§6, Google Stitch-style): frames
- * flow left-to-right in reading order along a consistent top edge, each
- * sized from its ACTUAL display dimensions (never an arbitrary fixed
- * stride). Neighbours keep the related-frame gap; wrapped rows start
- * below the tallest frame of the preceding row plus the group gap.
- * Mixed widths/heights are fine — the result never overlaps. Related
- * variants stay adjacent simply by reading order when both exist as
- * screens; this canvas keeps one canonical record per screen (§11), so
- * no variant records are synthesized for arrangement.
+ * Single-row arrangement (R38.36.2, Google Stitch-style infinite
+ * canvas): every frame sits in ONE continuous horizontal row,
+ * left-to-right in canonical order, all sharing the same top-edge Y.
+ * X advances cumulatively by each frame's ACTUAL world-space width
+ * plus spacing — never by zoom-scaled sizes, viewport width, screen
+ * count, or frame height. There is no wrapping and no second row,
+ * however many frames exist. Consecutive frames sharing a
+ * `groupKey` (desktop/mobile variants of one screen) keep the
+ * smaller variant gap; unrelated neighbours use the group gap.
+ * Frame heights never influence placement.
  */
 export function computeInitialPositions(
-  frames: readonly { id: string; width: number; height: number }[],
+  frames: readonly { id: string; width: number; height: number; groupKey?: string }[],
 ): Map<string, CanvasPoint> {
   const positions = new Map<string, CanvasPoint>()
   let cursorX = DESIGN_CANVAS_PADDING_PX
-  let cursorY = DESIGN_CANVAS_PADDING_PX
-  let rowHeight = 0
 
-  for (const frame of frames) {
-    const totalWidth = frame.width
-    const totalHeight = DESIGN_FRAME_HEADER_PX + frame.height
-    if (
-      cursorX > DESIGN_CANVAS_PADDING_PX &&
-      cursorX + totalWidth > DESIGN_CANVAS_PADDING_PX + DESIGN_INITIAL_PAGE_WIDTH_PX
-    ) {
-      cursorX = DESIGN_CANVAS_PADDING_PX
-      cursorY += rowHeight + DESIGN_FRAME_ROW_GAP_PX
-      rowHeight = 0
-    }
-    positions.set(frame.id, { x: cursorX, y: cursorY })
-    cursorX += totalWidth + DESIGN_FRAME_GAP_PX
-    rowHeight = Math.max(rowHeight, totalHeight)
+  for (let index = 0; index < frames.length; index++) {
+    const frame = frames[index]!
+    positions.set(frame.id, { x: cursorX, y: DESIGN_CANVAS_PADDING_PX })
+    const next = frames[index + 1]
+    const isVariant =
+      next !== undefined && next.groupKey !== undefined && next.groupKey === frame.groupKey
+    cursorX += frame.width + (isVariant ? DESIGN_FRAME_VARIANT_GAP_PX : DESIGN_FRAME_GROUP_GAP_PX)
   }
 
   return positions
+}
+
+// Geometry of the superseded R38.35.1 wrapped flow layout (page width
+// 3456px, 88px gaps, 160px row gap), kept ONLY to recognise stored
+// layouts that exactly match that automatic placement so they can be
+// corrected layout-only (R38.36.2 §6). Never used for new placement.
+const OBSOLETE_WRAPPED_PAGE_WIDTH_PX = 3456
+const OBSOLETE_WRAPPED_GAP_PX = 88
+const OBSOLETE_WRAPPED_ROW_GAP_PX = 160
+
+/**
+ * True when every screen's stored position exactly matches the
+ * superseded wrapped automatic layout recomputed from current
+ * display sizes, AND that layout actually wrapped to a second row.
+ * Such a layout is identifiable automatic placement, not manual
+ * intent, so it may be corrected layout-only; any deviation (a
+ * dragged frame, a device switch) makes this return false and the
+ * placement is preserved until the user selects Arrange frames.
+ */
+export function isObsoleteWrappedLayout(
+  screens: readonly DesignScreen[],
+  displaySizes?: ReadonlyMap<string, { width: number; height: number }>,
+): boolean {
+  if (screens.length === 0) return false
+  let cursorX = DESIGN_CANVAS_PADDING_PX
+  let cursorY = DESIGN_CANVAS_PADDING_PX
+  let rowHeight = 0
+  let wrapped = false
+
+  for (const screen of screens) {
+    const size = displaySizes?.get(screen.id) ?? resolveScreenViewport(screen)
+    if (
+      cursorX > DESIGN_CANVAS_PADDING_PX &&
+      cursorX + size.width > DESIGN_CANVAS_PADDING_PX + OBSOLETE_WRAPPED_PAGE_WIDTH_PX
+    ) {
+      cursorX = DESIGN_CANVAS_PADDING_PX
+      cursorY += rowHeight + OBSOLETE_WRAPPED_ROW_GAP_PX
+      rowHeight = 0
+      wrapped = true
+    }
+    const position = screen.position
+    if (!position || position.x !== cursorX || position.y !== cursorY) return false
+    cursorX += size.width + OBSOLETE_WRAPPED_GAP_PX
+    rowHeight = Math.max(rowHeight, DESIGN_FRAME_HEADER_PX + size.height)
+  }
+
+  return wrapped
 }
 
 /**
@@ -145,7 +182,7 @@ export function resolveFrameBounds(
   const initial = computeInitialPositions(
     screens.map((screen) => {
       const size = sizeOf(screen)
-      return { id: screen.id, width: size.width, height: size.height }
+      return { id: screen.id, width: size.width, height: size.height, groupKey: screen.name }
     }),
   )
   return screens.map((screen) => {

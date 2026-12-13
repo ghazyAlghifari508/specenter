@@ -378,7 +378,12 @@ export function buildDesignScreens({
   const positions = computeInitialPositions(
     screens.map((screen) => {
       const displaySize = displaySizeById.get(screen.id) ?? screen.viewport
-      return { id: screen.id, width: displaySize.width, height: displaySize.height }
+      return {
+        id: screen.id,
+        width: displaySize.width,
+        height: displaySize.height,
+        groupKey: screen.name,
+      }
     }),
   )
   return screens.map((screen) => ({
