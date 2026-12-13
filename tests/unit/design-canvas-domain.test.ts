@@ -402,6 +402,156 @@ describe('fit, focus, and zoom math', () => {
   })
 })
 
+describe('arrange viewport recovery (R38.37 §2)', () => {
+  const available = { width: 1200, height: 800 }
+
+  function arrangedBounds(count: number): FrameBounds[] {
+    const widths = [1440, 390, 768]
+    const heights = [900, 844, 1024]
+    const frames = Array.from({ length: count }, (_, i) => ({
+      id: `f${i}`,
+      width: widths[i % widths.length]!,
+      height: heights[i % heights.length]!,
+    }))
+    const positions = computeInitialPositions(frames)
+    return frames.map((frame) => ({
+      screenId: frame.id,
+      x: positions.get(frame.id)!.x,
+      y: positions.get(frame.id)!.y,
+      width: frame.width,
+      height: DESIGN_FRAME_HEADER_PX + frame.height,
+    }))
+  }
+
+  it('keeps the selected frame fully visible after arranging a large row, at readable zoom', () => {
+    const bounds = arrangedBounds(20)
+    // Single continuous row, same top edge.
+    expect(new Set(bounds.map((b) => b.y)).size).toBe(1)
+    const view = computeArrangeView(bounds, available, 'f19')
+    const rect = screenRectForFrame(bounds[19]!, view)
+    expect(rect.x).toBeGreaterThanOrEqual(0)
+    expect(rect.y).toBeGreaterThanOrEqual(0)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(available.width)
+    expect(rect.y + rect.height).toBeLessThanOrEqual(available.height)
+    // Focused, not fit-all: a 20-frame row must not shrink to min zoom.
+    expect(view.zoom).toBeGreaterThan(DESIGN_CANVAS_MIN_ZOOM)
+    expect(view.zoom).toBeLessThanOrEqual(1.25)
+  })
+
+  it('anchors near the row beginning at zoom 1 when nothing is selected', () => {
+    const bounds = arrangedBounds(3)
+    const view = computeArrangeView(bounds, available, null)
+    expect(view).toEqual({
+      zoom: 1,
+      pan: {
+        x: DESIGN_CANVAS_PADDING_PX - bounds[0]!.x,
+        y: DESIGN_CANVAS_PADDING_PX - bounds[0]!.y,
+      },
+    })
+    const rect = screenRectForFrame(bounds[0]!, view)
+    expect(rect.x).toBe(DESIGN_CANVAS_PADDING_PX)
+    expect(rect.y).toBe(DESIGN_CANVAS_PADDING_PX)
+  })
+
+  it('falls back to the row beginning for unknown selection or unmeasured viewport', () => {
+    const bounds = arrangedBounds(3)
+    expect(computeArrangeView(bounds, available, 'missing')).toEqual(
+      computeArrangeView(bounds, available, null),
+    )
+    // No measured size yet (mount-time auto-correction): still recoverable.
+    expect(computeArrangeView(bounds, { width: 0, height: 0 }, 'f2')).toEqual({
+      zoom: 1,
+      pan: {
+        x: DESIGN_CANVAS_PADDING_PX - bounds[2]!.x,
+        y: DESIGN_CANVAS_PADDING_PX - bounds[2]!.y,
+      },
+    })
+    expect(computeArrangeView([], available, 'f0')).toEqual({ zoom: 1, pan: { x: 0, y: 0 } })
+  })
+
+  it('arrangement overrides move frames layout-only: same ids, sizes, and one row', () => {
+    const screens = [
+      screen({ id: 'a', position: { x: 50000, y: -30000 } }),
+      screen({ id: 'b', position: { x: -9000, y: 12345 }, viewport: { width: 390, height: 844 } }),
+    ]
+    const positions = computeInitialPositions(
+      screens.map((s) => ({ id: s.id, width: s.viewport.width, height: s.viewport.height })),
+    )
+    const bounds = resolveFrameBounds(screens, undefined, positions)
+    expect(bounds.map((b) => b.screenId)).toEqual(['a', 'b'])
+    expect(bounds.map((b) => b.width)).toEqual([1440, 390])
+    expect(bounds[0]!.y).toBe(bounds[1]!.y)
+    expect(bounds[1]!.x).toBe(bounds[0]!.x + 1440 + DESIGN_FRAME_GROUP_GAP_PX)
+    expect(hasOverlappingFrames(bounds)).toBe(false)
+  })
+})
+
+describe('viewport-synchronized dot grid (R38.37 §4)', () => {
+  it('scales tile size with zoom and offsets by pan modulo the tile', () => {
+    expect(computeDotGridStyle(null)).toMatchObject({
+      spacingPx: DESIGN_CANVAS_DOT_SPACING_PX,
+      offsetXPx: 0,
+      offsetYPx: 0,
+      backgroundPosition: '0px 0px',
+      backgroundSize: '20px 20px',
+    })
+    const zoomed = computeDotGridStyle({ zoom: 2, pan: { x: 35, y: -15 } })
+    expect(zoomed.spacingPx).toBe(40)
+    expect(zoomed.offsetXPx).toBe(35)
+    expect(zoomed.offsetYPx).toBe(25)
+    expect(zoomed.backgroundPosition).toBe('35px 25px')
+    expect(zoomed.backgroundSize).toBe('40px 40px')
+    const halved = computeDotGridStyle({ zoom: 0.5, pan: { x: -5, y: 25 } })
+    expect(halved.spacingPx).toBe(10)
+    expect(halved.offsetXPx).toBe(5)
+    expect(halved.offsetYPx).toBe(5)
+  })
+
+  it('anchors dots to world coordinates at every pan/zoom (no drift)', () => {
+    const views = [
+      { zoom: 1, pan: { x: 123, y: -456 } },
+      { zoom: 0.5, pan: { x: -33.5, y: 71 } },
+      { zoom: 2, pan: { x: 1000, y: -1000 } },
+      { zoom: 0.25, pan: { x: 7, y: -7 } },
+      zoomAtPoint({ zoom: 1, pan: { x: 10, y: 20 } }, { x: 300, y: 200 }, 2),
+      zoomAtPoint({ zoom: 1, pan: { x: 10, y: 20 } }, { x: 640, y: 400 }, 0.5),
+    ]
+    for (const view of views) {
+      const style = computeDotGridStyle(view)
+      // Dots sit at offset + k·spacing; canvas content sits at pan + world·zoom.
+      // World tile boundaries (multiples of 20 world px) must land on dots:
+      // pan ≡ offset (mod spacing) on both axes.
+      expect(Math.abs(((view.pan.x - style.offsetXPx) / style.spacingPx) % 1)).toBeLessThan(1e-9)
+      expect(Math.abs(((view.pan.y - style.offsetYPx) / style.spacingPx) % 1)).toBeLessThan(1e-9)
+      expect(style.offsetXPx).toBeGreaterThanOrEqual(0)
+      expect(style.offsetXPx).toBeLessThan(style.spacingPx)
+      expect(style.offsetYPx).toBeGreaterThanOrEqual(0)
+      expect(style.offsetYPx).toBeLessThan(style.spacingPx)
+    }
+  })
+
+  it('crosses tile boundaries continuously when panning', () => {
+    const offsets = [19, 20, 21, 39, 40, 41, -1, -20, -21].map(
+      (x) => computeDotGridStyle({ zoom: 1, pan: { x, y: 0 } }).offsetXPx,
+    )
+    expect(offsets).toEqual([19, 0, 1, 19, 0, 1, 19, 0, 19])
+  })
+
+  it('scales the dot radius with the tile so dots are world-space marks', () => {
+    const atOne = computeDotGridStyle({ zoom: 1, pan: { x: 0, y: 0 } })
+    expect(atOne.backgroundImage).toContain('var(--feature-canvas-dot)')
+    const radiusOf = (image: string) =>
+      Number(/var\(--feature-canvas-dot\) ([\d.]+)px/.exec(image)![1])
+    expect(radiusOf(atOne.backgroundImage)).toBeCloseTo(0.9)
+    expect(
+      radiusOf(computeDotGridStyle({ zoom: 2, pan: { x: 0, y: 0 } }).backgroundImage),
+    ).toBeCloseTo(1.8)
+    expect(
+      radiusOf(computeDotGridStyle({ zoom: 0.5, pan: { x: 0, y: 0 } }).backgroundImage),
+    ).toBeCloseTo(0.45)
+  })
+})
+
 describe('wheel gesture classification (pan xor zoom)', () => {
   const cases: Array<{
     event: Parameters<typeof classifyWheelGesture>[0]

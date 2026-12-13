@@ -190,7 +190,9 @@ export function resolveFrameBounds(
   )
   return screens.map((screen) => {
     const size = sizeOf(screen)
-    const position = screen.position ?? initial.get(screen.id) ?? { x: 0, y: 0 }
+    const position = positionOverrides?.get(screen.id) ??
+      screen.position ??
+      initial.get(screen.id) ?? { x: 0, y: 0 }
     return {
       screenId: screen.id,
       x: position.x,
