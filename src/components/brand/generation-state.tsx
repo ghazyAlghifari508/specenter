@@ -40,7 +40,7 @@ export function GenerationState({ operation, className }: GenerationStateProps) 
       className={cn('flex w-full max-w-[324px] items-center gap-5', className)}
     >
       <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center">
-        <LogoLoader size={44} variant="processing" label={label} />
+        <LogoLoader size={44} label={label} />
       </span>
 
       <div className="min-w-0 flex-1">

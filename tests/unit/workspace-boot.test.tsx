@@ -137,10 +137,14 @@ describe('workspace boot continuity', () => {
     })
 
     expect(container.querySelector('.sp-logo')).not.toBeNull()
-    // Animated mark only: the loading variant loop, never the lockup wordmark.
-    expect(container.querySelector('.sp-loop--loading')).not.toBeNull()
+    // Approved loader: static mark with the shared generation progress bar
+    // beneath it — never the pulsating standalone logo loop or a wordmark.
+    expect(container.querySelector('.sp-loop')).toBeNull()
     expect(container.querySelector('.sp-wordmark')).toBeNull()
-    const caption = container.querySelector('.sp-logo-status > span')
+    const progress = container.querySelector('[role="progressbar"]')
+    expect(progress?.querySelector('.generation-progress-indicator')).not.toBeNull()
+    expect(progress?.hasAttribute('aria-valuenow')).toBe(false)
+    const caption = container.querySelector('[role="status"] > span')
     expect(caption?.textContent).toBe('Loading Specenter')
     // Screen-reader only: the caption must not occupy visible space below the logo.
     expect(caption?.className).toContain('sp-visually-hidden')
