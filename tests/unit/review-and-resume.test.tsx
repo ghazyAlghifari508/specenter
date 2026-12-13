@@ -24,6 +24,7 @@ import {
 } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
+import { createEmptyAnswer, type DiscoveryAnswer } from '@/schemas/discovery'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -53,19 +54,6 @@ async function flushUi(rounds = 6) {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
   }
-}
-
-async function waitForText(container: ParentNode, text: string, timeoutMs = 2000) {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    if (container.textContent?.includes(text)) {
-      return
-    }
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    })
-  }
-  throw new Error(`Timed out waiting for "${text}"`)
 }
 
 async function clickButton(container: ParentNode, matchText: string) {
@@ -121,6 +109,15 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
       'I want to build a personal finance web application where users can track daily expenses, categorize transactions, set monthly budgets, and view spending reports.'
     const analysis = classifyIdea(ideaText)
 
+    const answersForDraft: Record<string, DiscoveryAnswer> = {}
+    for (const question of analysis.questions) {
+      answersForDraft[question.id] = {
+        ...createEmptyAnswer(question.id),
+        selectedIds: question.options[0] ? [question.options[0].id] : [],
+        uncertain: question.options.length === 0,
+      }
+    }
+
     return projectService.createDraftProject({
       ownerId: TEST_USER.id,
       name: 'Fintrack',
@@ -135,6 +132,7 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
         viewMode: 'review',
         questions: analysis.questions,
         answers: {
+          ...answersForDraft,
           BL01: {
             questionId: 'BL01',
             selectedIds: [],
@@ -391,8 +389,9 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
     })
     await flushUi(2)
 
-    expect(container.textContent).toContain('Editing')
+    // The inline editor opens with the standard answer controls and actions.
     const notesTextarea = container.querySelector('textarea[aria-label]') as HTMLTextAreaElement
+    expect(notesTextarea).not.toBeNull()
     await setTextareaValue(notesTextarea, 'CSV and PDF export')
     await clickButton(container, 'Save')
     await flushUi()
@@ -417,48 +416,50 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
       projectId: created.id,
     })
     expect(persisted?.planningStage).toBe('tech-stack')
-    expect(persisted?.confirmedDiscovery?.items).toHaveLength(9)
+    expect(persisted?.confirmedDiscovery?.items).toHaveLength(
+      6 + (persisted?.discoveryDraft?.questions.length ?? 0),
+    )
   })
 
-  it('confirms Project idea changes cleanly, reconciles compatible vs changed questions, and supports resuming saved drafts', async () => {
+  it('keeps the original project idea read-only in Discovery while saved answers resume intact', async () => {
     const projectService = createMockProjectService()
     const created = await seedCompletedDraftForReview(projectService)
 
-    // First verify Draft Resume via /projects/$projectId opens directly into saved position with banner
+    // Draft Resume opens the saved Review position with the banner.
     const resumed = await mountRouter(`/projects/${created.id}`, projectService)
     expect(resumed.container.textContent).toContain('Resumed from your saved draft.')
     expect(resumed.container.textContent).toContain('Review your project details')
 
-    // Edit Project idea -> Update your project idea? dialog -> Update idea reconciles cleanly
-    const editIdeaBtn = resumed.container.querySelector(
-      'button[aria-label="Edit Project idea"]',
-    ) as HTMLButtonElement
-    await act(async () => {
-      editIdeaBtn.click()
+    const ideaSection = Array.from(resumed.container.querySelectorAll('article')).find((article) =>
+      article.textContent?.includes('Project idea'),
+    )!
+    expect(ideaSection.textContent).toContain('personal finance web application')
+    expect(ideaSection.querySelector('button[aria-label="Edit Project idea"]')).toBeNull()
+    expect(ideaSection.querySelector('textarea')).toBeNull()
+    expect(resumed.container.textContent).not.toContain('Update idea')
+
+    // Returning to the questions keeps the first question without an idea editor.
+    await clickButton(resumed.container, 'Back')
+    await flushUi(2)
+    expect(resumed.container.textContent).not.toContain('Edit idea')
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      if (resumed.container.textContent?.includes('Question 1 of')) {
+        break
+      }
+      await clickButton(resumed.container, 'Back')
+      await flushUi(2)
+    }
+    expect(resumed.container.textContent).toContain('Question 1 of')
+    const backButton = Array.from(resumed.container.querySelectorAll('button')).find((button) =>
+      button.textContent?.trim().startsWith('Back'),
+    ) as HTMLButtonElement | undefined
+    expect(backButton?.disabled).toBe(true)
+
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
     })
-    await flushUi(2)
-
-    const ideaTextarea = resumed.container.querySelector(
-      'textarea[aria-label="Project idea"]',
-    ) as HTMLTextAreaElement
-    await setTextareaValue(
-      ideaTextarea,
-      'I want to build an online learning platform where instructors publish video courses and quizzes.',
-    )
-    await clickButton(resumed.container, 'Save')
-    await flushUi(2)
-
-    expect(document.body.textContent).toContain('Update your project idea?')
-    expect(document.body.textContent).toContain(
-      'Some discovery questions may need to change based on your updated description.',
-    )
-
-    await clickButton(document.body, 'Update idea')
-    await waitForText(resumed.container, 'Learntrack')
-
-    // Category switched from Fintrack -> Learntrack, free-text note preserved, changed questions marked for review
-    expect(resumed.container.textContent).toContain('Learntrack')
-    expect(resumed.container.textContent).toContain('Monthly PDF export')
-    expect(resumed.container.textContent).toContain('Needs answer')
+    expect(persisted?.discoveryDraft?.answers.BL02?.selectedIds).toEqual(['spreadsheets-documents'])
+    expect(persisted?.description).toContain('personal finance web application')
   })
 })

@@ -266,11 +266,11 @@ describe('R38.5 planning reference pages', () => {
     expect(container.querySelectorAll('article').length).toBeGreaterThan(0)
     expect(container.querySelector('textarea')).toBeNull()
 
-    const editButtons = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Edit"]'),
-    )
-    expect(editButtons.length).toBeGreaterThan(0)
-    expect(editButtons.every((button) => button.disabled)).toBe(true)
+    // R38.39 §9: read-only reference views expose no editing or recommendation actions.
+    expect(container.querySelectorAll('button[aria-label^="Edit"]')).toHaveLength(0)
+    expect(container.textContent).not.toContain('Recommend for me')
+    expect(container.textContent).not.toContain('Recommend all answers')
+    expect(container.textContent).not.toContain('Update idea')
 
     const chooseStack = Array.from(container.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Choose tech stack'),
