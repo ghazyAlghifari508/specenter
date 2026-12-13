@@ -105,9 +105,9 @@ function EditableAnswerList({ question, answer, onChange }: AnswerOptionListProp
  */
 export function AnswerOptionList({ question, answer, onChange }: AnswerOptionListProps) {
   const isSingle = question.type === 'single-choice'
-  const isChips =
-    (question.type === 'single-choice' || question.type === 'multiple-choice') &&
-    question.presentation === 'chips'
+  // R38.39 §3: single-choice questions always use the standard option rows,
+  // regardless of the presentation stored on older drafts or fixtures.
+  const isChips = question.type === 'multiple-choice' && question.presentation === 'chips'
 
   const toggleOption = (optionId: string) => {
     const exclusiveIds = new Set(question.exclusiveOptionIds ?? [])
@@ -214,6 +214,7 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
         <div
           role={isSingle ? 'radiogroup' : 'group'}
           aria-label={question.prompt}
+          data-presentation="chips"
           className="flex flex-wrap gap-2"
         >
           {question.options.map((option) => {
@@ -291,6 +292,7 @@ export function AnswerOptionList({ question, answer, onChange }: AnswerOptionLis
       <div
         role={isSingle ? 'radiogroup' : 'group'}
         aria-label={question.prompt}
+        data-presentation="rows"
         className="overflow-hidden rounded-[12px] border border-border bg-surface divide-y divide-border"
       >
         {question.options.map((option) => {
