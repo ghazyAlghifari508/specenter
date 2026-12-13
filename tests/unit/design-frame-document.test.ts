@@ -64,7 +64,16 @@ describe('archetype detection', () => {
     ['Account settings', 'settings'],
     ['Landing page', 'landing'],
     ['Profile detail', 'detail'],
-    ['Weekly review board', 'custom'],
+    // R38.36.1: the generic `custom` archetype is gone; unmatched
+    // structures fall back to the honest `content` composition.
+    ['Weekly review board', 'content'],
+    ['Product catalog', 'catalog'],
+    ['Appointment booking', 'booking'],
+    ['My bookings', 'bookings'],
+    ['Product management', 'manage'],
+    ['Checkout', 'checkout'],
+    ['Order status', 'order-status'],
+    ['Edit product', 'form'],
   ]
 
   for (const [name, expected] of cases) {
@@ -89,7 +98,10 @@ describe('buildScreenHtml', () => {
 
   it('renders archetype-specific markup', () => {
     const dashboard = buildScreenHtml(input())
-    expect(dashboard).toContain('<table')
+    // R38.36.1 §5: the dashboard no longer invents a statistics table;
+    // it shows quick actions and recent activity rows instead.
+    expect(dashboard).toContain('Recent activity')
+    expect(dashboard).not.toContain('<table')
 
     const auth = buildScreenHtml(input({ screen: screen({ name: 'Sign in' }) }))
     expect(auth).toContain('data-screen-archetype="auth"')
@@ -108,6 +120,17 @@ describe('buildScreenHtml', () => {
     const list = buildScreenHtml(input({ screen: screen({ name: 'Transaction history' }) }))
     expect(list).toContain('data-screen-archetype="list"')
     expect(list).toContain('<table')
+
+    const catalog = buildScreenHtml(input({ screen: screen({ name: 'Product catalog' }) }))
+    expect(catalog).toContain('data-screen-archetype="catalog"')
+    expect(catalog).toContain('Add</button>')
+    expect(catalog).not.toContain('Highlights')
+
+    const manage = buildScreenHtml(input({ screen: screen({ name: 'Product management' }) }))
+    expect(manage).toContain('data-screen-archetype="manage"')
+    expect(manage).toContain('<table')
+    expect(manage).not.toContain('>Share<')
+    expect(manage).not.toContain('>Archive<')
   })
 
   it('is deterministic for identical input', () => {

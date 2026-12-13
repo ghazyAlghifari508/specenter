@@ -73,7 +73,7 @@ export function createMockDesignGenerationService(): DesignGenerationService {
           'Generate acceptance criteria before generating design.',
         )
       }
-      if (hasCommittedDesign(project)) {
+      if (hasCommittedDesign(project) && !request.regenerate) {
         throw new DesignGenerationError(
           'existing-artifact',
           'A design artifact already exists for this project.',
@@ -104,6 +104,9 @@ export function createMockDesignGenerationService(): DesignGenerationService {
         platform,
         direction: designDirection,
         nowIso,
+        ...(request.regenerate
+          ? { previousScreens: project.designGenerationResult?.screens ?? [] }
+          : {}),
       })
       if (screens.length === 0) {
         throw new DesignGenerationError(
@@ -115,10 +118,16 @@ export function createMockDesignGenerationService(): DesignGenerationService {
       // Stage 3: assemble the canonical artifact against the exact source
       // versions the controller validated before generation.
       await waitWithAbort(stageMs, signal)
+      const existingVersionId = project.designGenerationResult?.versionId
+      const existingVersionNumber = existingVersionId
+        ? Number.parseInt(existingVersionId.split('_').pop() ?? '1', 10) || 1
+        : 1
+      const nextVersionNumber =
+        request.regenerate && existingVersionId ? existingVersionNumber + 1 : 1
       return {
         id: `design_${project.id}_${request.operationId}`,
         projectId: project.id,
-        versionId: `designver_${project.id}_1`,
+        versionId: `designver_${project.id}_${nextVersionNumber}`,
         sourceReferences: {
           specificationVersionId: document.documentRevision,
           acceptanceCriteriaVersionId: acWorkspace.revision,

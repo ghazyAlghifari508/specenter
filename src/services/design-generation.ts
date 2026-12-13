@@ -28,6 +28,13 @@ export interface GenerateDesignRequest {
   acWorkspace: AcWorkspaceState
   signal?: AbortSignal
   delayMs?: number
+  /**
+   * Explicit regeneration (R38.36.1 §8): when true, an existing
+   * committed artifact may be replaced by a new version and the
+   * previous artifact is preserved in the project's design history.
+   * Without this flag an existing artifact is an error.
+   */
+  regenerate?: boolean
 }
 
 export interface DesignGenerationService {

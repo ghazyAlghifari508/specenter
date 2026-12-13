@@ -16,7 +16,10 @@ import { createMockDesignGenerationService } from '@/services/mock/design-genera
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { createMockProjectService, seedMockProjectLibrary } from '@/services/mock/projects'
 import { buildStackDraft } from './prd-generation.fixtures'
-import { resolveFrameDisplaySize } from '@/features/design/domain/frame-document'
+import {
+  parseScreenArchetype,
+  resolveFrameDisplaySize,
+} from '@/features/design/domain/frame-document'
 
 const NOW = '2026-12-12T10:00:00.000Z'
 const OWNER = 'owner_design_gen'
@@ -460,5 +463,436 @@ describe('mock design generation', () => {
       viewport: { zoom: 0.5, pan: { x: 12, y: -34 } },
       selectedScreenId: first.id,
     })
+  })
+})
+
+/**
+ * R38.36.1 §11 — output-based verification through the real mock
+ * generation service and project persistence. Assertions target the
+ * generated HTML itself (journey clustering, intent compositions,
+ * Design Direction tokens, preserved history on regeneration), never
+ * hand-built demonstration markup.
+ */
+describe('R38.36.1 generated output (mock service)', () => {
+  const service = createMockDesignGenerationService()
+
+  function node(
+    partial: Partial<FeatureHierarchyNode> &
+      Pick<FeatureHierarchyNode, 'id' | 'kind' | 'parentId' | 'title'>,
+  ): FeatureHierarchyNode {
+    return { description: '', priority: null, order: 0, ...partial }
+  }
+
+  function seedCriterion(
+    id: string,
+    featureId: string,
+    title: string,
+    order: number,
+  ): AcceptanceCriterionSeed {
+    return {
+      id,
+      displayId: id,
+      featureId,
+      moduleTitle: 'Shop',
+      sourceRequirementIds: ['sec_1'],
+      title,
+      givenText: 'Given a shopper is browsing.',
+      whenText: 'When the shopper acts.',
+      thenText: 'Then the expected outcome happens.',
+      additionalConditions: [],
+      scenarioType: 'happy-path',
+      order,
+    }
+  }
+
+  function commerceNodes(): FeatureHierarchyNode[] {
+    return [
+      node({ id: 'root', kind: 'project', parentId: null, title: 'Cartflow', order: 0 }),
+      node({ id: 'mod_shop', kind: 'module', parentId: 'root', title: 'Shop', order: 0 }),
+      node({
+        id: 'mod_booking',
+        kind: 'module',
+        parentId: 'root',
+        title: 'Booking',
+        order: 1,
+      }),
+      node({
+        id: 'feat_signin',
+        kind: 'feature',
+        parentId: 'mod_shop',
+        title: 'Sign in',
+        order: 0,
+      }),
+      node({
+        id: 'feat_register',
+        kind: 'feature',
+        parentId: 'mod_shop',
+        title: 'Register account',
+        order: 1,
+      }),
+      node({
+        id: 'feat_catalog',
+        kind: 'feature',
+        parentId: 'mod_shop',
+        title: 'Product catalog',
+        description: 'Browse and buy products.',
+        order: 2,
+      }),
+      node({
+        id: 'feat_product_detail',
+        kind: 'subfeature',
+        parentId: 'feat_catalog',
+        title: 'Product detail',
+        order: 0,
+      }),
+      node({
+        id: 'feat_manage',
+        kind: 'feature',
+        parentId: 'mod_shop',
+        title: 'Product management',
+        order: 3,
+      }),
+      node({
+        id: 'feat_booking',
+        kind: 'feature',
+        parentId: 'mod_booking',
+        title: 'Appointment booking',
+        description: 'Book a visit.',
+        order: 4,
+      }),
+      node({
+        id: 'feat_availability',
+        kind: 'feature',
+        parentId: 'mod_booking',
+        title: 'Availability and schedule',
+        order: 5,
+      }),
+      node({
+        id: 'feat_my_bookings',
+        kind: 'feature',
+        parentId: 'mod_booking',
+        title: 'My bookings',
+        order: 6,
+      }),
+      node({
+        id: 'feat_checkout',
+        kind: 'feature',
+        parentId: 'mod_shop',
+        title: 'Checkout',
+        order: 7,
+      }),
+      node({
+        id: 'feat_order_status',
+        kind: 'feature',
+        parentId: 'mod_shop',
+        title: 'Order status',
+        order: 8,
+      }),
+    ]
+  }
+
+  function commerceProject(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
+    const gen: AcceptanceCriteriaGenerationResult = {
+      operationId: 'op_cartflow',
+      projectId: 'proj_cartflow',
+      projectName: 'Cartflow',
+      sourcePrdRevision: 'prd_rev_1',
+      sourceMeaningfulPrdRevision: 'prd_rev_1',
+      sourceFeatureRevision: 'feat_rev_1',
+      criteria: [
+        seedCriterion('AC-101', 'feat_signin', 'User can sign in', 0),
+        seedCriterion('AC-102', 'feat_register', 'User can create an account', 1),
+        seedCriterion('AC-103', 'feat_catalog', 'User can browse products', 2),
+        seedCriterion('AC-104', 'feat_booking', 'User can book an appointment', 3),
+        seedCriterion('AC-105', 'feat_availability', 'Available slots are shown', 4),
+        seedCriterion('AC-106', 'feat_checkout', 'User can place an order', 5),
+      ],
+      generatedAt: NOW,
+    }
+    const nodes = commerceNodes()
+    return {
+      ...project(),
+      id: 'proj_cartflow',
+      name: 'Cartflow',
+      prdWorkspaceState: {
+        document: { ...document(), id: 'prd_cartflow', projectId: 'proj_cartflow' },
+        versions: [],
+        conversations: [],
+        activeConversationId: 'conv_prd',
+      },
+      featureCanvasState: {
+        projectId: 'proj_cartflow',
+        hierarchyRevision: 'feat_rev_1',
+        discoveryRevision: 'disc_rev_1',
+        stackRevision: 'stack_rev_1',
+        nodes,
+        positions: {},
+        hasInitialLayout: false,
+        collapsedIds: [],
+        updatedAt: NOW,
+      },
+      acceptanceCriteriaGenerationResult: gen,
+      acWorkspaceState: createAcWorkspaceFromGeneration('proj_cartflow', gen, NOW, nodes),
+      designGenerationResult: null,
+      designGenerationHistory: undefined,
+      ...overrides,
+    }
+  }
+
+  it('clusters journeys and renders distinct intent compositions for a commerce+booking project', async () => {
+    const currentProject = commerceProject()
+    const result = await service.generateDesign({
+      operationId: 'designgen_cartflow_1',
+      project: currentProject,
+      document: currentProject.prdWorkspaceState!.document,
+      acWorkspace: currentProject.acWorkspaceState!,
+      delayMs: 0,
+    })
+
+    expect(result.designDirection.designSystemPreset).toBe('commerce-warm')
+    expect(result.screens.map((screen) => screen.name)).toEqual([
+      'Sign in',
+      'Product catalog',
+      'Product management',
+      'Appointment booking',
+      'My bookings',
+      'Checkout',
+      'Order status',
+    ])
+    const byName = new Map(result.screens.map((screen) => [screen.name, screen]))
+    // §4 journey clustering: one auth screen, one booking screen, one
+    // catalog screen; management surfaces keep their own screens.
+    expect(byName.get('Sign in')!.featureIds).toContain('feat_register')
+    expect(byName.get('Appointment booking')!.featureIds).toContain('feat_availability')
+    expect(byName.get('Product catalog')!.featureIds).toContain('feat_product_detail')
+    expect(byName.get('Sign in')!.acceptanceCriterionIds).toEqual(
+      expect.arrayContaining(['AC-101', 'AC-102']),
+    )
+    expect(byName.get('Appointment booking')!.acceptanceCriterionIds).toEqual(
+      expect.arrayContaining(['AC-104', 'AC-105']),
+    )
+    const archetypes = result.screens.map((screen) => parseScreenArchetype(screen.html ?? ''))
+    expect(archetypes).toEqual([
+      'auth',
+      'catalog',
+      'manage',
+      'booking',
+      'bookings',
+      'checkout',
+      'order-status',
+    ])
+    expect(new Set(archetypes).size).toBe(result.screens.length)
+    for (const screen of result.screens) {
+      const html = screen.html ?? ''
+      // §2: the rejected capability-detail template never appears.
+      expect(html).not.toContain('Highlights')
+      expect(html).not.toContain('>Share<')
+      expect(html).not.toContain('>Archive<')
+      // §6: the automatic commerce direction reaches every document.
+      expect(html).toContain('--primary:#c2410c')
+      expect(html).toContain('--radius:12px')
+      expect(html).toContain('--space:18px')
+      // §7: inline SVG icons/imagery render in every composition.
+      expect(html).toContain('<svg')
+    }
+    expect(byName.get('Product catalog')!.html).toContain('Add</button>')
+    expect(byName.get('Appointment booking')!.html).toContain('Confirm booking')
+    expect(byName.get('My bookings')!.html).toContain('Reschedule')
+    expect(byName.get('Checkout')!.html).toContain('Place order')
+    expect(byName.get('Order status')!.html).toContain('View invoice')
+    expect(byName.get('Product management')!.html).toContain('<table')
+  })
+
+  it('regenerates into a new version preserving the previous artifact, positions, and Spec/AC state', async () => {
+    const currentProject = commerceProject()
+    seedMockProjectLibrary({ ownerId: OWNER, projects: [currentProject] })
+    const projectService = createMockProjectService()
+    const first = await service.generateDesign({
+      operationId: 'designgen_cartflow_1',
+      project: currentProject,
+      document: currentProject.prdWorkspaceState!.document,
+      acWorkspace: currentProject.acWorkspaceState!,
+      delayMs: 0,
+    })
+    const saved = await projectService.saveDesignGenerationResult({
+      ownerId: OWNER,
+      projectId: currentProject.id,
+      result: first,
+      delayMs: 0,
+    })
+    const firstScreen = saved.designGenerationResult!.screens.find(
+      (screen) => screen.name === 'Sign in',
+    )!
+    await projectService.updateDesignLayout({
+      ownerId: OWNER,
+      projectId: currentProject.id,
+      screens: [{ id: firstScreen.id, position: { x: 321, y: 654 } }],
+      delayMs: 0,
+    })
+    const before = await projectService.getProject({
+      ownerId: OWNER,
+      projectId: currentProject.id,
+    })
+    expect(before).not.toBeNull()
+    const second = await service.generateDesign({
+      operationId: 'designgen_cartflow_2',
+      project: before!,
+      document: before!.prdWorkspaceState!.document,
+      acWorkspace: before!.acWorkspaceState!,
+      regenerate: true,
+      delayMs: 0,
+    })
+    expect(second.versionId).toBe('designver_proj_cartflow_2')
+    const regenerated = await projectService.saveDesignGenerationResult({
+      ownerId: OWNER,
+      projectId: currentProject.id,
+      result: second,
+      delayMs: 0,
+    })
+    expect(regenerated.designGenerationResult?.versionId).toBe('designver_proj_cartflow_2')
+    // §8: the replaced artifact is preserved in design history.
+    expect(regenerated.designGenerationHistory).toHaveLength(1)
+    expect(regenerated.designGenerationHistory?.[0]?.versionId).toBe('designver_proj_cartflow_1')
+    expect(regenerated.designGenerationHistory?.[0]?.screens.map((screen) => screen.id)).toEqual(
+      first.screens.map((screen) => screen.id),
+    )
+    // §8: frame identity and user-moved position survive by screen id.
+    expect(
+      regenerated.designGenerationResult!.screens.find((screen) => screen.id === firstScreen.id)!
+        .position,
+    ).toEqual({ x: 321, y: 654 })
+    // §8: Spec/AC/Tasks state is never rewritten by regeneration.
+    expect(regenerated.prdWorkspaceState).toEqual(before!.prdWorkspaceState)
+    expect(regenerated.acWorkspaceState).toEqual(before!.acWorkspaceState)
+    expect(regenerated.taskGenerationResult).toEqual(before!.taskGenerationResult)
+  })
+
+  it('renders a visually different editorial project with its own direction', async () => {
+    const editorialNodes = [
+      node({ id: 'ed_root', kind: 'project', parentId: null, title: 'Atelier Norte', order: 0 }),
+      node({
+        id: 'ed_gallery',
+        kind: 'feature',
+        parentId: 'ed_root',
+        title: 'Portfolio gallery',
+        description: 'Selected photographs.',
+        order: 0,
+      }),
+      node({
+        id: 'ed_projects',
+        kind: 'subfeature',
+        parentId: 'ed_gallery',
+        title: 'Selected projects',
+        order: 0,
+      }),
+      node({
+        id: 'ed_featured',
+        kind: 'feature',
+        parentId: 'ed_root',
+        title: 'Featured work',
+        order: 1,
+      }),
+      node({
+        id: 'ed_about',
+        kind: 'feature',
+        parentId: 'ed_root',
+        title: 'About the studio',
+        order: 2,
+      }),
+    ]
+    const gen: AcceptanceCriteriaGenerationResult = {
+      operationId: 'op_atelier',
+      projectId: 'proj_atelier',
+      projectName: 'Atelier Norte',
+      sourcePrdRevision: 'prd_rev_1',
+      sourceMeaningfulPrdRevision: 'prd_rev_1',
+      sourceFeatureRevision: 'feat_rev_1',
+      criteria: [
+        seedCriterion('AC-201', 'ed_gallery', 'Gallery shows selected work', 0),
+        seedCriterion('AC-202', 'ed_featured', 'Featured work is highlighted', 1),
+        seedCriterion('AC-203', 'ed_about', 'Studio story is readable', 2),
+      ],
+      generatedAt: NOW,
+    }
+    const currentProject: ProjectRecord = {
+      ...project(),
+      id: 'proj_atelier',
+      name: 'Atelier Norte',
+      prdWorkspaceState: {
+        document: { ...document(), id: 'prd_atelier', projectId: 'proj_atelier' },
+        versions: [],
+        conversations: [],
+        activeConversationId: 'conv_prd',
+      },
+      featureCanvasState: {
+        projectId: 'proj_atelier',
+        hierarchyRevision: 'feat_rev_1',
+        discoveryRevision: 'disc_rev_1',
+        stackRevision: 'stack_rev_1',
+        nodes: editorialNodes,
+        positions: {},
+        hasInitialLayout: false,
+        collapsedIds: [],
+        updatedAt: NOW,
+      },
+      techStackDraft: buildStackDraft('proj_atelier', [
+        { categoryId: 'frontend', technologyId: 'react', rationale: 'Customer interface.' },
+      ]),
+      acceptanceCriteriaGenerationResult: gen,
+      acWorkspaceState: createAcWorkspaceFromGeneration('proj_atelier', gen, NOW, editorialNodes),
+      designGenerationResult: null,
+      designDirection: null,
+    }
+    const result = await service.generateDesign({
+      operationId: 'designgen_atelier_1',
+      project: currentProject,
+      document: currentProject.prdWorkspaceState!.document,
+      acWorkspace: currentProject.acWorkspaceState!,
+      delayMs: 0,
+    })
+    expect(result.designDirection.designSystemPreset).toBe('editorial')
+    expect(result.screens.map((screen) => screen.name)).toEqual([
+      'Portfolio gallery',
+      'Featured work',
+      'About the studio',
+    ])
+    for (const screen of result.screens) {
+      const html = screen.html ?? ''
+      expect(html).toContain('--primary:#1c1917')
+      expect(html).not.toContain('--primary:#c2410c')
+      expect(html).not.toContain('Highlights')
+    }
+    // Unsupported-for-commerce structures degrade to the honest content
+    // composition built from the feature's own sections (§9).
+    expect(result.screens[0]!.html).toContain('Selected projects')
+  })
+
+  it('lets a recorded Design Direction selection win over the automatic domain preset', async () => {
+    const recorded = {
+      id: 'direction_recorded_cartflow',
+      source: 'selected',
+      designSystemPreset: 'finance-steady',
+      websiteTemplate: null,
+      typography: { primary: 'Inter', fallback: 'system-ui, sans-serif' },
+      colorPalette: {
+        primary: '#047857',
+        background: '#f7f9fb',
+        surface: '#ffffff',
+        onSurface: '#0f172a',
+      },
+      tokens: { radius: '8px', spacing: '16px', 'font-size-base': '16px' },
+      guidelines: ['Recorded selection.'],
+    } satisfies NonNullable<ProjectRecord['designDirection']>
+    const currentProject = commerceProject({ designDirection: recorded })
+    const result = await service.generateDesign({
+      operationId: 'designgen_cartflow_recorded',
+      project: currentProject,
+      document: currentProject.prdWorkspaceState!.document,
+      acWorkspace: currentProject.acWorkspaceState!,
+      delayMs: 0,
+    })
+    expect(result.designDirection.designSystemPreset).toBe('finance-steady')
+    expect(result.screens[0]!.html).toContain('--primary:#047857')
+    expect(result.screens[0]!.html).not.toContain('--primary:#c2410c')
   })
 })

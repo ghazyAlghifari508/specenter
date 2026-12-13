@@ -1182,7 +1182,8 @@ export function createMockProjectService(): ProjectService {
       if (existing.lifecycle === 'archived') {
         throw new Error('Archived projects cannot be edited.')
       }
-      if (existing.designGenerationResult) {
+      const previousArtifact = existing.designGenerationResult ?? null
+      if (previousArtifact && previousArtifact.versionId === request.result.versionId) {
         throw new Error('A design artifact already exists for this project.')
       }
 
@@ -1193,6 +1194,16 @@ export function createMockProjectService(): ProjectService {
         ...existing,
         updatedAt: nowIso,
         designGenerationResult: request.result,
+        // Regeneration preserves the replaced artifact in history (§8);
+        // Spec/AC/Tasks/progress fields are never touched here.
+        ...(previousArtifact
+          ? {
+              designGenerationHistory: [
+                ...(existing.designGenerationHistory ?? []),
+                previousArtifact,
+              ],
+            }
+          : {}),
       }
       const nextProjects = [...library.projects]
       nextProjects[targetIndex] = updated
