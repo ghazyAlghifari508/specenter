@@ -7,7 +7,6 @@ import { TaskCanvas } from '@/features/tasks/components/task-canvas'
 import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
 import { TaskListView } from '@/features/tasks/components/task-list-view'
 import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
-import { TaskPhaseNavigation } from '@/features/tasks/components/task-phase-navigation'
 import { initializeTaskWorkspace, setTaskStatus } from '@/features/tasks/domain/task-commands'
 import { TaskInspector } from '@/features/tasks/components/task-inspector'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
@@ -41,7 +40,6 @@ function TaskWorkspaceViews() {
   return (
     <div className="flex h-[400px] w-full flex-col">
       <TaskWorkspaceToolbar />
-      {activeView !== 'canvas' ? <TaskPhaseNavigation /> : null}
       {activeView === 'canvas' ? <TaskCanvas /> : null}
       {activeView === 'list' ? <TaskListView /> : null}
       {activeView === 'kanban' ? <TaskKanbanView /> : null}
@@ -391,5 +389,34 @@ describe('planning canvas theme resolution', () => {
     expect(container.querySelector('[data-testid="tasks-container-project"]')).not.toBeNull()
     expect(toolbar?.textContent).toContain('1/3')
     expect(container.querySelector('[aria-label="Implementation phases"]')).toBeNull()
+  })
+
+  it('scopes the Canvas to the shared phase while progress stays global (R38.38)', () => {
+    act(() => useTaskWorkspaceStore.getState().setPhaseId('phase-features'))
+    act(() => {
+      root.render(
+        <ThemeProvider defaultPreference="light">
+          <TaskWorkspaceViews />
+        </ThemeProvider>,
+      )
+    })
+
+    // The shared toolbar carries the phase control in Canvas too, and the
+    // global progress indicator still counts every canonical task (§8).
+    const phaseTrigger = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.getAttribute('aria-label')?.startsWith('Implementation phase'),
+    )
+    expect(phaseTrigger?.textContent).toContain('Product features')
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0')
+    expect(container.textContent).toContain('0/3')
+
+    // Local Canvas counts scope to the phase: only the features task remains.
+    const flowNodes = Array.from(container.querySelectorAll('.react-flow__node'))
+    const scopedContainer = flowNodes.find((node) =>
+      node.textContent?.includes('Search transaction tasks'),
+    )
+    expect(scopedContainer).not.toBeUndefined()
+    expect(scopedContainer?.textContent).toContain('0/1')
+    expect(flowNodes.some((node) => node.textContent?.includes('Theme a canvas node'))).toBe(false)
   })
 })

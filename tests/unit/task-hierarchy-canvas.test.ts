@@ -18,6 +18,7 @@ import {
   RECOVERY_NODE_ID,
   buildTaskHierarchyEdges,
   buildTaskHierarchyGraph,
+  filterTaskHierarchyGraphToPopulatedBranches,
   filterVisibleTaskHierarchyGraph,
   measureSubfeaturesContainer,
   measureTasksContainer,
@@ -26,6 +27,14 @@ import {
   tasksContainerNodeId,
   type TaskHierarchyGraph,
 } from '@/features/tasks/canvas/task-hierarchy-graph'
+import {
+  getDependencyWarnings,
+  getKanbanGroups,
+  getTasksByPhase,
+  getUnfinishedPrerequisiteIds,
+} from '@/features/tasks/domain/task-selectors'
+import { buildTaskListGroups } from '@/features/tasks/domain/task-list-groups'
+import type { TaskPhase } from '@/schemas/task'
 import { buildCanvas } from './prd-generation.fixtures'
 
 function makeTask(overrides: Partial<ImplementationTask> & { id: string }): ImplementationTask {
@@ -314,9 +323,7 @@ describe('task hierarchy graph derivation', () => {
     )
     expect(foundationOnly.foundationNodeId).toBe(FOUNDATION_NODE_ID)
     expect(
-      foundationOnly.containers.find((c) => c.branchKind === 'foundation')!.tasks.map(
-        (t) => t.id,
-      ),
+      foundationOnly.containers.find((c) => c.branchKind === 'foundation')!.tasks.map((t) => t.id),
     ).toEqual(['f1'])
   })
 
@@ -580,9 +587,7 @@ describe('unified hierarchy projection (R38.36.5 §8)', () => {
 
     // Task Canvas groups from the same valid canonical records.
     const graph = buildTaskHierarchyGraph(nodes, [])
-    expect(graph.subfeatureContainers.map((c) => c.featureId)).toEqual(
-      all.map((g) => g.featureId),
-    )
+    expect(graph.subfeatureContainers.map((c) => c.featureId)).toEqual(all.map((g) => g.featureId))
     expect(graph.subfeatureContainersByFeature.has('feat_billing')).toBe(false)
     expect(graph.subfeatureContainersByFeature.has('feat_analytics')).toBe(false)
   })
@@ -599,9 +604,9 @@ describe('unified hierarchy projection (R38.36.5 §8)', () => {
       order: 9,
     }
     const extended = [...nodes, orphanSub]
-    expect(getVisibleSubfeatureGroups(extended, []).flatMap((g) => g.subfeatures.map((s) => s.id))).not.toContain(
-      'sub_orphan',
-    )
+    expect(
+      getVisibleSubfeatureGroups(extended, []).flatMap((g) => g.subfeatures.map((s) => s.id)),
+    ).not.toContain('sub_orphan')
     const graph = buildTaskHierarchyGraph(extended, [
       makeTask({ id: 'o1', featureIds: [], subfeatureIds: ['sub_orphan'] }),
     ])
@@ -655,7 +660,11 @@ describe('Foundation branch and technical grouping (R38.36.5 §2–4)', () => {
     const { edges } = visibleEdges(graph)
     // Root → Foundation → group → Tasks; never root → Tasks.
     expect(edges).toContainEqual(
-      expect.objectContaining({ source: rootId, target: FOUNDATION_NODE_ID, edgeKind: 'hierarchy' }),
+      expect.objectContaining({
+        source: rootId,
+        target: FOUNDATION_NODE_ID,
+        edgeKind: 'hierarchy',
+      }),
     )
     for (const container of foundationContainers) {
       expect(edges).toContainEqual(
@@ -666,7 +675,11 @@ describe('Foundation branch and technical grouping (R38.36.5 §2–4)', () => {
         }),
       )
       expect(edges).toContainEqual(
-        expect.objectContaining({ source: container.ownerId, target: container.id, edgeKind: 'tasks' }),
+        expect.objectContaining({
+          source: container.ownerId,
+          target: container.id,
+          edgeKind: 'tasks',
+        }),
       )
     }
     expect(edges.some((e) => e.source === rootId && e.edgeKind === 'tasks')).toBe(false)
@@ -699,7 +712,11 @@ describe('Foundation branch and technical grouping (R38.36.5 §2–4)', () => {
     expect(graph.containersByOwner.get(platformId)).toBeUndefined()
     expect(graph.containersByOwner.get(rootId)).toBeUndefined()
     const group = graph.derivedNodes.find((d) => d.derivedKind === 'module-group')!
-    expect(group).toMatchObject({ moduleId: platformId, parentId: platformId, title: 'Data & services' })
+    expect(group).toMatchObject({
+      moduleId: platformId,
+      parentId: platformId,
+      title: 'Data & services',
+    })
     const container = graph.containersByOwner.get(group.id)!
     expect(container.branchKind).toBe('module-technical')
     expect(container.tasks.map((t) => t.id)).toEqual(['mod_data'])
@@ -758,14 +775,16 @@ describe('feature/subfeatures/tasks connections (R38.36.5 §10)', () => {
     const subContainerId = subfeaturesContainerNodeId('feat_auth')
     const tasksId = tasksContainerNodeId('feat_auth')
     expect(edges).toContainEqual(
-      expect.objectContaining({ source: 'feat_auth', target: subContainerId, edgeKind: 'subfeatures' }),
+      expect.objectContaining({
+        source: 'feat_auth',
+        target: subContainerId,
+        edgeKind: 'subfeatures',
+      }),
     )
     expect(edges).toContainEqual(
       expect.objectContaining({ source: 'feat_auth', target: tasksId, edgeKind: 'tasks' }),
     )
-    expect(
-      edges.some((e) => e.source === subContainerId && e.target === tasksId),
-    ).toBe(false)
+    expect(edges.some((e) => e.source === subContainerId && e.target === tasksId)).toBe(false)
     // One aggregated container; tasks retain direct ownership internally.
     expect(graph.containers.filter((c) => c.ownerId === 'feat_auth')).toHaveLength(1)
     expect(graph.containersByOwner.get('feat_auth')!.previewTasks).toEqual([
@@ -1129,5 +1148,242 @@ describe('parent alignment and compact task spacing (R38.37)', () => {
     expect(centerYOf(positions, dims, 'mod')).toBe(centerYOf(positions, dims, 'f2'))
     expect(centerYOf(positions, dims, 'root')).toBe(centerYOf(positions, dims, 'mod'))
     expectNoOverlaps(positions, dims, Object.keys(dims))
+  })
+})
+
+describe('phase-scoped canvas projection (R38.38)', () => {
+  const PHASES_R3838: TaskPhase[] = [
+    { id: 'phase-foundation', order: 0, title: 'Foundation' },
+    { id: 'phase-frontend', order: 1, title: 'Frontend' },
+    { id: 'phase-backend', order: 2, title: 'Backend' },
+    { id: 'phase-verification', order: 3, title: 'Verification' },
+  ]
+
+  function scopedPhaseGraph(
+    nodes: FeatureHierarchyNode[],
+    tasks: ImplementationTask[],
+    phaseId: string,
+  ): TaskHierarchyGraph {
+    const scoped = getTasksByPhase(tasks, PHASES_R3838, phaseId)
+    const graph = buildTaskHierarchyGraph(nodes, scoped)
+    return filterTaskHierarchyGraphToPopulatedBranches(graph)
+  }
+
+  function layoutIdSet(graph: TaskHierarchyGraph) {
+    return new Set(graph.layoutNodes.map((node) => node.id))
+  }
+
+  it('scopes a mixed-phase feature container in place without mutating canonical tasks', () => {
+    const { nodes } = hierarchyFixture()
+    const tasks = [
+      makeTask({
+        id: 'auth_fe',
+        featureIds: ['feat_auth'],
+        phaseId: 'phase-frontend',
+        status: 'Done',
+      }),
+      makeTask({ id: 'auth_be', featureIds: ['feat_auth'], phaseId: 'phase-backend' }),
+      makeTask({ id: 'auth_ve', featureIds: ['feat_auth'], phaseId: 'phase-verification' }),
+    ]
+    const graph = scopedPhaseGraph(nodes, tasks, 'phase-frontend')
+    const container = graph.containersByOwner.get('feat_auth')!
+    expect(container.id).toBe(tasksContainerNodeId('feat_auth'))
+    expect(container.tasks.map((task) => task.id)).toEqual(['auth_fe'])
+    expect(container.previewTasks.map((task) => task.id)).toEqual(['auth_fe'])
+    expect(container.totalCount).toBe(1)
+    expect(container.doneCount).toBe(1)
+    expect(graph.dimensions[container.id]).toEqual(measureTasksContainer(1))
+    // Canonical tasks are referenced, never mutated or copied (R38.38 §10).
+    expect(tasks.map((task) => task.id)).toEqual(['auth_fe', 'auth_be', 'auth_ve'])
+    expect(container.tasks[0]).toBe(tasks[0])
+  })
+
+  it('retains only ancestors of matching tasks, with no orphans or dangling edges', () => {
+    const { nodes, rootId, platformId, growthId } = hierarchyFixture()
+    const tasks = [
+      makeTask({ id: 'auth_fe', featureIds: ['feat_auth'], phaseId: 'phase-frontend' }),
+      makeTask({
+        id: 'analytics_be',
+        featureIds: ['feat_analytics'],
+        phaseId: 'phase-backend',
+      }),
+    ]
+    const graph = scopedPhaseGraph(nodes, tasks, 'phase-frontend')
+    const ids = layoutIdSet(graph)
+    expect(ids.has(rootId)).toBe(true)
+    expect(ids.has(platformId)).toBe(true)
+    expect(ids.has('feat_auth')).toBe(true)
+    expect(ids.has(growthId)).toBe(false)
+    expect(ids.has('feat_billing')).toBe(false)
+    expect(ids.has('feat_analytics')).toBe(false)
+    expect(graph.containers.map((container) => container.ownerId)).toEqual(['feat_auth'])
+    for (const node of graph.layoutNodes) {
+      if (node.parentId) expect(ids.has(node.parentId)).toBe(true)
+    }
+    const edges = buildTaskHierarchyEdges(graph, ids)
+    expect(edges.length).toBeGreaterThan(0)
+    for (const edge of edges) {
+      expect(ids.has(edge.source)).toBe(true)
+      expect(ids.has(edge.target)).toBe(true)
+    }
+    expect(edges.some((edge) => edge.target === tasksContainerNodeId('feat_auth'))).toBe(true)
+  })
+
+  it('retains every module a phase spans and removes the rest', () => {
+    const { nodes, rootId, platformId, growthId } = hierarchyFixture()
+    const tasks = [
+      makeTask({ id: 'auth_fe', featureIds: ['feat_auth'], phaseId: 'phase-frontend' }),
+      makeTask({
+        id: 'analytics_fe',
+        featureIds: ['feat_analytics'],
+        phaseId: 'phase-frontend',
+      }),
+    ]
+    const graph = scopedPhaseGraph(nodes, tasks, 'phase-frontend')
+    const ids = layoutIdSet(graph)
+    expect(ids.has(rootId)).toBe(true)
+    expect(ids.has(platformId)).toBe(true)
+    expect(ids.has(growthId)).toBe(true)
+    expect(ids.has('feat_auth')).toBe(true)
+    expect(ids.has('feat_analytics')).toBe(true)
+    expect(ids.has('feat_billing')).toBe(false)
+    expect(graph.containers.map((container) => container.ownerId).sort()).toEqual([
+      'feat_analytics',
+      'feat_auth',
+    ])
+  })
+
+  it('filters Foundation technical groups by actual task phase, not branch title', () => {
+    const { nodes } = hierarchyFixture()
+    const tasks = [
+      makeTask({
+        id: 'setup',
+        title: 'Initialize Cartflow application',
+        groupId: 'foundation',
+        phaseId: 'phase-foundation',
+        featureIds: [],
+      }),
+      makeTask({
+        id: 'verify',
+        title: 'Verify acceptance criteria',
+        groupId: 'verification',
+        phaseId: 'phase-verification',
+        featureIds: [],
+        prerequisiteTaskIds: ['setup'],
+      }),
+    ]
+    const foundationGraph = scopedPhaseGraph(nodes, tasks, 'phase-foundation')
+    expect(foundationGraph.foundationNodeId).not.toBeNull()
+    expect(
+      foundationGraph.containers.flatMap((container) => container.tasks.map((task) => task.id)),
+    ).toEqual(['setup'])
+
+    const verificationGraph = scopedPhaseGraph(nodes, tasks, 'phase-verification')
+    expect(verificationGraph.foundationNodeId).not.toBeNull()
+    expect(
+      verificationGraph.containers.flatMap((container) => container.tasks.map((task) => task.id)),
+    ).toEqual(['verify'])
+    // The setup bucket from the same Foundation branch is gone: grouping
+    // follows the task phase, never the branch title (R38.38 §6).
+    expect(verificationGraph.containers).toHaveLength(1)
+  })
+
+  it('keeps genuine subfeature context only for surviving features', () => {
+    const { nodes, signInId, sessionsId } = hierarchyFixture()
+    const tasks = [
+      makeTask({
+        id: 'signin_fe',
+        featureIds: ['feat_auth'],
+        subfeatureIds: [signInId],
+        phaseId: 'phase-frontend',
+      }),
+      makeTask({ id: 'billing_be', featureIds: ['feat_billing'], phaseId: 'phase-backend' }),
+    ]
+    const frontend = scopedPhaseGraph(nodes, tasks, 'phase-frontend')
+    const authSubfeatures = frontend.subfeatureContainersByFeature.get('feat_auth')
+    expect(authSubfeatures).toBeDefined()
+    expect(authSubfeatures!.subfeatures.map((item) => item.id).sort()).toEqual(
+      [sessionsId, signInId].sort(),
+    )
+    expect(authSubfeatures!.totalCount).toBe(2)
+    expect(frontend.subfeatureContainersByFeature.has('feat_billing')).toBe(false)
+
+    const backend = scopedPhaseGraph(nodes, tasks, 'phase-backend')
+    expect(backend.subfeatureContainersByFeature.has('feat_auth')).toBe(false)
+    expect(layoutIdSet(backend).has('feat_auth')).toBe(false)
+  })
+
+  it('preserves collapse state under phase filtering', () => {
+    const { nodes, platformId } = hierarchyFixture()
+    const tasks = [
+      makeTask({ id: 'auth_fe', featureIds: ['feat_auth'], phaseId: 'phase-frontend' }),
+      makeTask({
+        id: 'analytics_fe',
+        featureIds: ['feat_analytics'],
+        phaseId: 'phase-frontend',
+      }),
+    ]
+    const pruned = scopedPhaseGraph(nodes, tasks, 'phase-frontend')
+    const collapsedIds = [platformId]
+    const collapsed = filterVisibleTaskHierarchyGraph(pruned, collapsedIds)
+    expect(collapsed.containersByOwner.has('feat_auth')).toBe(false)
+    expect(collapsed.containersByOwner.has('feat_analytics')).toBe(true)
+    const expanded = filterVisibleTaskHierarchyGraph(pruned, [])
+    expect(expanded.containersByOwner.get('feat_auth')?.tasks.map((task) => task.id)).toEqual([
+      'auth_fe',
+    ])
+    expect(collapsedIds).toEqual([platformId])
+  })
+
+  it('exposes identical scoped ids in Canvas, List, and Kanban; hidden prerequisites still validate', () => {
+    const { nodes } = hierarchyFixture()
+    const tasks = [
+      makeTask({
+        id: 'f_setup',
+        title: 'Initialize Cartflow application',
+        groupId: 'foundation',
+        phaseId: 'phase-foundation',
+        featureIds: [],
+      }),
+      makeTask({
+        id: 'b_api',
+        featureIds: ['feat_auth'],
+        phaseId: 'phase-backend',
+        prerequisiteTaskIds: ['f_setup'],
+      }),
+      makeTask({ id: 'fe_ui', featureIds: ['feat_auth'], phaseId: 'phase-frontend' }),
+      makeTask({
+        id: 've_check',
+        featureIds: ['feat_analytics'],
+        phaseId: 'phase-verification',
+      }),
+    ]
+    const scoped = getTasksByPhase(tasks, PHASES_R3838, 'phase-backend')
+    const canvasGraph = scopedPhaseGraph(nodes, tasks, 'phase-backend')
+    const canvasIds = canvasGraph.containers
+      .flatMap((container) => container.tasks.map((task) => task.id))
+      .sort()
+    const listIds = buildTaskListGroups(scoped, nodes)
+      .flatMap((group) => group.tasks.map((task) => task.id))
+      .sort()
+    const kanbanIds = getKanbanGroups(scoped, {
+      'To do': [],
+      'In progress': [],
+      'In review': [],
+      Done: [],
+    })
+      .flatMap((group) => group.tasks.map((task) => task.id))
+      .sort()
+    expect(canvasIds).toEqual(['b_api'])
+    expect(listIds).toEqual(canvasIds)
+    expect(kanbanIds).toEqual(canvasIds)
+    // R38.38 §10: dependency validation runs over the canonical task set,
+    // so the out-of-phase prerequisite is still reported unfinished.
+    expect(getUnfinishedPrerequisiteIds(tasks, 'b_api')).toEqual(['f_setup'])
+    expect(
+      getDependencyWarnings(tasks).some(
+        (warning) => warning.taskId === 'b_api' && warning.prerequisiteIds.includes('f_setup'),
+      ),
+    ).toBe(true)
   })
 })

@@ -4,11 +4,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TaskListView } from '@/features/tasks/components/task-list-view'
 import { TaskPhaseNavigation } from '@/features/tasks/components/task-phase-navigation'
+import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
+import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
+import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import {
   ImplementationTaskSchema,
   type ImplementationTask,
   type TaskPhase,
+  type TaskSeed,
   type TaskWorkspaceState,
 } from '@/schemas/task'
 
@@ -215,5 +219,132 @@ describe('sticky list header structure (R38.25)', () => {
     expect(headerCell?.classList.contains('top-0')).toBe(true)
     expect(headerCell?.classList.contains('bg-surface')).toBe(true)
     expect(container.querySelector('[aria-label="Select all tasks"]')).not.toBeNull()
+  })
+})
+
+describe('single-row workspace toolbar (R38.38)', () => {
+  it('renders the phase dropdown beside the view tabs with global progress', () => {
+    seedWorkspace(phaseTasks(), PHASES)
+    act(() => root.render(<TaskWorkspaceToolbar />))
+
+    const tablist = container.querySelector('[role="tablist"]')
+    const trigger = phaseTrigger()
+    expect(tablist).not.toBeNull()
+    expect(trigger).not.toBeUndefined()
+    // The phase control sits in the same toolbar row, after the tabs.
+    expect(
+      tablist!.compareDocumentPosition(trigger!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(trigger?.textContent).toContain('All phases')
+    // Global progress is unaffected by the phase scope (R38.38 §8).
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0')
+    expect(container.textContent).toContain('0/3')
+  })
+
+  it('shows no bulk-selection toolbar in Kanban while column and card selection remain', () => {
+    seedWorkspace(phaseTasks(), PHASES)
+    const workspace = useTaskWorkspaceStore.getState().workspace!
+    useTaskWorkspaceStore.setState({
+      workspace: {
+        ...workspace,
+        kanbanOrder: { 'To do': [], 'In progress': [], 'In review': [], Done: [] },
+      },
+      selectedTaskIds: ['task_foundation'],
+    })
+    act(() => root.render(<TaskKanbanView />))
+
+    const buttonTexts = Array.from(container.querySelectorAll('button')).map((button) =>
+      button.textContent?.trim(),
+    )
+    expect(buttonTexts).not.toContain('Select all')
+    expect(buttonTexts).not.toContain('Deselect all')
+    expect(container.textContent).not.toContain('1 selected')
+    expect(container.querySelector('[aria-label="Select Not started tasks"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Select Task task_foundation"]')).not.toBeNull()
+  })
+})
+
+describe('phase filter survives workspace re-hydration (R38.38 §5)', () => {
+  const seeds: TaskSeed[] = [
+    {
+      id: 'task_setup',
+      displayId: 'T-001',
+      title: 'Scaffold the workspace',
+      description: '',
+      groupId: 'foundation',
+      featureIds: [],
+      sourceRequirementIds: [],
+      sourceCriterionIds: [],
+      prerequisiteTaskIds: [],
+      status: 'To do',
+    },
+    {
+      id: 'task_shell',
+      displayId: 'T-002',
+      title: 'Build the application shell',
+      description: '',
+      groupId: 'core-services',
+      featureIds: [],
+      sourceRequirementIds: [],
+      sourceCriterionIds: [],
+      prerequisiteTaskIds: [],
+      status: 'To do',
+    },
+  ]
+
+  function savedWorkspace(projectId: string) {
+    return initializeTaskWorkspace(
+      projectId,
+      {
+        operationId: 'op_tasks_r3838',
+        projectId,
+        sourcePrdRevision: 'prd_r1',
+        sourceAcRevision: 'ac_r1',
+        sourceFeatureRevision: 'feat_r1',
+        sourceStackRevision: 'stack_r1',
+        generatedAt: '2026-01-01T00:00:00.000Z',
+        tasks: seeds,
+      },
+      '2026-01-01T00:00:00.000Z',
+    )
+  }
+
+  it('keeps the active phase and selection when the same project is re-initialized after a save', () => {
+    const store = useTaskWorkspaceStore.getState()
+    store.initializeProjectTasks('proj_r3838', savedWorkspace('proj_r3838'))
+    store.setPhaseId('phase-foundation')
+    store.setTasksSelected(['task_setup'], true)
+
+    // Saving any workspace mutation re-hydrates the project from storage.
+    useTaskWorkspaceStore.getState().initializeProjectTasks('proj_r3838', {
+      ...savedWorkspace('proj_r3838'),
+      updatedAt: '2026-01-01T00:00:05.000Z',
+    })
+
+    expect(useTaskWorkspaceStore.getState().phaseId).toBe('phase-foundation')
+    expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual(['task_setup'])
+
+    useTaskWorkspaceStore
+      .getState()
+      .initializeProjectTasks('proj_other', savedWorkspace('proj_other'))
+
+    expect(useTaskWorkspaceStore.getState().phaseId).toBeNull()
+    expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual([])
+  })
+})
+
+describe('phase-change inspector reconciliation (R38.38 §9)', () => {
+  it('closes an out-of-phase inspector and retains in-phase context', () => {
+    seedWorkspace(phaseTasks(), PHASES)
+    const store = useTaskWorkspaceStore.getState()
+    store.selectTask('task_core')
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBe('task_core')
+    store.setPhaseId('phase-foundation')
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBeNull()
+    store.selectTask('task_foundation')
+    store.setPhaseId('phase-foundation')
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBe('task_foundation')
+    store.setPhaseId(null)
+    expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBe('task_foundation')
   })
 })
