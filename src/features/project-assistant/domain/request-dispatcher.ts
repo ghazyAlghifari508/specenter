@@ -258,6 +258,7 @@ async function dispatchTasks(
     sourceAcRevision: workspace.source.acRevision,
     sourceFeatureRevision: workspace.source.featureRevision,
     sourceStackRevision: workspace.source.stackRevision,
+    sourceDesignVersionId: workspace.source.designRevision ?? '',
     instruction: request.message,
     selectedTaskIds: context?.selectedTaskIds ?? [],
     signal: request.signal,

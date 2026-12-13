@@ -144,7 +144,9 @@ export function ProjectWorkspaceHandoffPage({
   if (!stageParam) {
     const availability = resolveArtifactAvailability(project)
     if (availability.design && !availability.tasks) {
-      return <Navigate to="/projects/$projectId/design" params={{ projectId }} replace />
+      return (
+        <Navigate to="/projects/$projectId/design" params={{ projectId }} search={{}} replace />
+      )
     }
   }
 

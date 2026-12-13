@@ -15,6 +15,16 @@ export const TaskPhaseSchema = z.object({
 })
 export type TaskPhase = z.infer<typeof TaskPhaseSchema>
 
+// R38.36 — reference from a task to one committed Design screen. Optional on
+// tasks (backend-only and legacy tasks carry none) and never duplicates the
+// screen HTML: identity only, resolved against the Design artifact on read.
+export const TaskDesignReferenceSchema = z.object({
+  designVersionId: z.string().min(1),
+  screenId: z.string().min(1),
+  relationship: z.enum(['implements', 'supports', 'verifies']).optional(),
+})
+export type TaskDesignReference = z.infer<typeof TaskDesignReferenceSchema>
+
 export const TaskSeedSchema = z.object({
   id: z.string().min(1),
   displayId: z.string().min(1),
@@ -35,6 +45,9 @@ export const TaskSeedSchema = z.object({
   // Carried from generation into the canonical artifact (see ImplementationTask).
   implementationScope: z.array(z.string()).optional(),
   verificationRequirements: z.array(z.string()).optional(),
+  // R38.36 approved-screen references (UI tasks only). Optional so legacy
+  // seeds and non-UI plans remain readable unchanged.
+  designReferences: z.array(TaskDesignReferenceSchema).optional(),
 })
 export type TaskSeed = z.infer<typeof TaskSeedSchema>
 
@@ -45,6 +58,9 @@ export const TaskGenerationResultSchema = z.object({
   sourceAcRevision: z.string().min(1),
   sourceFeatureRevision: z.string(),
   sourceStackRevision: z.string(),
+  // R38.36 committed Design version consumed at generation. Optional: absent
+  // for non-UI projects and legacy results generated before Design existed.
+  sourceDesignRevision: z.string().optional(),
   tasks: z.array(TaskSeedSchema),
   // R38.17 adaptive implementation phases. Optional for legacy results.
   phases: z.array(TaskPhaseSchema).optional(),
@@ -220,6 +236,10 @@ export const TaskWorkspaceSourceSchema = z.object({
   acRevision: z.string(),
   featureRevision: z.string(),
   stackRevision: z.string(),
+  // R38.36 Design version the plan was generated against. Set only at
+  // generation (never synced forward) so a later Design change stays
+  // detectable; absent for non-UI and legacy plans.
+  designRevision: z.string().optional(),
   generationOperationId: z.string().nullable().optional(),
   generatedAt: z.string().nullable().optional(),
 })

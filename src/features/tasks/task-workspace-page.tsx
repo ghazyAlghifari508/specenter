@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import {
   ProjectAssistantBoundary,
   useProjectAssistant,
@@ -88,6 +89,18 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const proposalReviewId = useTaskWorkspaceStore((state) => state.proposalReviewId)
   const dismissCliNotice = useTaskWorkspaceStore((state) => state.dismissCliNotice)
   const cliNotice = workspace?.cli.incomingNotice ?? null
+  // R38.36 §33: derived mismatch between the Design version this plan was
+  // generated against and the current committed Design. One muted line; it
+  // never blocks work, carries no warning styling, and mutates no task state.
+  const currentDesignVersionId = project?.designGenerationResult?.versionId
+  const designChanged = Boolean(
+    workspace?.source.designRevision &&
+    currentDesignVersionId &&
+    workspace.source.designRevision !== currentDesignVersionId,
+  )
+  const designScreenNames = new Map(
+    (project?.designGenerationResult?.screens ?? []).map((screen) => [screen.id, screen.name]),
+  )
 
   const assistant = useProjectAssistant()
   const {
@@ -514,9 +527,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           }
         />
       ) : !workspace ? (
-        <div className="flex h-full items-center justify-center text-[13px] text-foreground-secondary">
-          Loading task workspace…
-        </div>
+        <WorkspaceBootScreen />
       ) : historyVersion && selectedHistoryView.mode === 'compare' ? (
         <ArtifactVersionDiff
           historicalLabel={historyVersion.label}
@@ -540,6 +551,24 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <TaskWorkspaceToolbar />
+            {designChanged ? (
+              <div className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-[11px] text-foreground-secondary">
+                <span>Design has changed since this task plan was generated.</span>
+                <button
+                  type="button"
+                  className="text-accent-text hover:underline"
+                  onClick={() =>
+                    void navigate({
+                      to: '/projects/$projectId/design',
+                      params: { projectId },
+                      search: {},
+                    })
+                  }
+                >
+                  View design
+                </button>
+              </div>
+            ) : null}
             {workspace.activeView !== 'canvas' ? <TaskPhaseNavigation /> : null}
             {graphIssues.length > 0 ? (
               <div className="border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-[11px] text-warning-text">
@@ -584,13 +613,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               </div>
             ) : null}
             {workspace.activeView === 'canvas' ? (
-              <Suspense
-                fallback={
-                  <div className="flex min-h-0 flex-1 items-center justify-center text-[12px] text-foreground-muted">
-                    Loading task board…
-                  </div>
-                }
-              >
+              <Suspense fallback={<WorkspaceBootScreen />}>
                 <TaskCanvas hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
               </Suspense>
             ) : null}
@@ -607,6 +630,14 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               hierarchyNodes={project?.featureCanvasState?.nodes ?? []}
               onEditWithAI={openEditWithAI}
               onNavigateRequirement={navigateRequirement}
+              designScreens={designScreenNames}
+              onNavigateDesignScreen={(screenId) =>
+                void navigate({
+                  to: '/projects/$projectId/design',
+                  params: { projectId },
+                  search: { screen: screenId },
+                })
+              }
               onClose={() => selectTask(null)}
             />
           ) : null}

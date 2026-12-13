@@ -16,6 +16,7 @@ export interface TaskAssistantRequest {
   sourceAcRevision: string
   sourceFeatureRevision: string
   sourceStackRevision: string
+  sourceDesignVersionId?: string
   workspace?: TaskWorkspaceState
   instruction: string
   selectedTaskIds?: string[]

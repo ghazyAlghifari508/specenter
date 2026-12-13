@@ -1,5 +1,6 @@
 import type {
   ImplementationTask,
+  TaskDesignReference,
   TaskImplementationStatus,
   TaskPhase,
   TaskPlanProposal,
@@ -63,6 +64,9 @@ function cloneTask(task: ImplementationTask, nowIso: string): ImplementationTask
     prerequisiteTaskIds: [...task.prerequisiteTaskIds],
     implementationScope: [...task.implementationScope],
     verificationRequirements: [...task.verificationRequirements],
+    ...(task.designReferences
+      ? { designReferences: task.designReferences.map((reference) => ({ ...reference })) }
+      : {}),
     reviewState: { ...task.reviewState, reasons: [...task.reviewState.reasons] },
     lastStatusUpdate: task.lastStatusUpdate ? { ...task.lastStatusUpdate } : null,
     updatedAt: nowIso,
@@ -130,6 +134,7 @@ type ImportTaskSeed = {
   subfeatureIds?: string[]
   implementationScope?: string[]
   verificationRequirements?: string[]
+  designReferences?: TaskDesignReference[]
   prerequisiteTaskIds: string[]
   status: TaskImplementationStatus
   priority?: TaskPriority
@@ -152,6 +157,9 @@ function fromSeed(
     subfeatureIds: [...(seed.subfeatureIds ?? [])],
     implementationScope: [...(seed.implementationScope ?? [])],
     verificationRequirements: [...(seed.verificationRequirements ?? [])],
+    ...(seed.designReferences
+      ? { designReferences: seed.designReferences.map((reference) => ({ ...reference })) }
+      : {}),
     order,
     reviewState: { required: false, reasons: [] },
     lastStatusUpdate: null,
@@ -169,6 +177,7 @@ export function initializeTaskWorkspace(
     sourceAcRevision: string
     sourceFeatureRevision: string
     sourceStackRevision: string
+    sourceDesignRevision?: string
     generatedAt: string
     tasks: ImportTaskSeed[]
     phases?: TaskPhase[]
@@ -202,6 +211,9 @@ export function initializeTaskWorkspace(
       acRevision: generation.sourceAcRevision,
       featureRevision: generation.sourceFeatureRevision,
       stackRevision: generation.sourceStackRevision,
+      ...(generation.sourceDesignRevision
+        ? { designRevision: generation.sourceDesignRevision }
+        : {}),
       generationOperationId: generation.operationId,
       generatedAt: generation.generatedAt,
     },
@@ -278,12 +290,11 @@ export function normalizeTaskWorkspace(
     artifactId: state.artifactId || `tasks:${projectId}`,
     layoutVersion: 2,
     tasks,
-    phases:
-      state.phases?.length
-        ? state.phases
-        : tasks.some((task) => task.phaseId)
-          ? deriveTaskPhases(tasks)
-          : state.phases,
+    phases: state.phases?.length
+      ? state.phases
+      : tasks.some((task) => task.phaseId)
+        ? deriveTaskPhases(tasks)
+        : state.phases,
     viewportInitialized:
       missingInitialLayout || needsLayoutRefresh ? false : (state.viewportInitialized ?? false),
     positions: recoveredLayout?.ok ? recoveredLayout.positions : savedPositions,
@@ -764,7 +775,12 @@ export interface TaskSourceRevisions {
   stackRevision: string
 }
 
-/** Keeps the task artifact's source fingerprint aligned with current project artifacts. */
+/**
+ * Keeps the task artifact's source fingerprint aligned with current project
+ * artifacts. R38.36: `designRevision` is intentionally NOT part of this sync —
+ * it records the Design version the plan was generated against, and syncing it
+ * forward would hide a later Design change (mismatch is shown, never repaired).
+ */
 export function syncTaskSourceRevisions(
   state: TaskWorkspaceState,
   revisions: TaskSourceRevisions,

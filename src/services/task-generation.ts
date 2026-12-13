@@ -33,6 +33,10 @@ export interface TaskGenerationRequest {
   sourceAcRevision: string
   sourceFeatureRevision: string
   sourceStackRevision: string
+  // R38.36 committed Design version the plan must be generated against
+  // (''/absent for non-UI projects or when no Design is committed). The
+  // committed artifact itself travels on `project`; this is its fingerprint.
+  sourceDesignVersionId?: string
   delayMs?: number
   signal?: AbortSignal
   simulateOutcome?: TaskGenerationOutcome

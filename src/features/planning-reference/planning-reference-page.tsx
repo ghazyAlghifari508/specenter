@@ -1,6 +1,5 @@
 import { Navigate, useNavigate } from '@tanstack/react-router'
 import { useCallback, useState, type ReactNode } from 'react'
-import { Loader2 } from 'lucide-react'
 import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
 import { Button } from '@/components/ui/button'
 import { DiscoveryPage } from '@/features/discovery/discovery-page'
@@ -45,11 +44,7 @@ export function PlanningReferencePage({
   const project = projectQuery.data ?? null
 
   if (projectQuery.isLoading && !project) {
-    return (
-      <ReferenceShell onBack={() => void navigate({ to: '/app' })}>
-        <LoadingReference label="Loading reference page..." />
-      </ReferenceShell>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (!project) {
@@ -197,15 +192,6 @@ function ReferenceShell({ onBack, children }: { onBack: () => void; children: Re
       <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col px-5 py-10">
         {children}
       </main>
-    </div>
-  )
-}
-
-function LoadingReference({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-2 text-[14px] text-foreground-secondary">
-      <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-      <span>{label}</span>
     </div>
   )
 }

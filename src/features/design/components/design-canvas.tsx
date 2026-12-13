@@ -59,6 +59,7 @@ export interface DesignCanvasLayoutPatch {
 export interface DesignCanvasProps {
   artifact: ProjectDesignArtifact
   onPersistLayout: (patch: DesignCanvasLayoutPatch) => void
+  initialScreenId?: string
 }
 
 type CanvasTool = 'select' | 'hand'
@@ -85,7 +86,7 @@ const DRAG_THRESHOLD_PX = 3
  * only final frame positions, device preferences, and the canvas viewport
  * are persisted through the existing project record (§25).
  */
-export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
+export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: DesignCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: 0,
@@ -105,7 +106,13 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
   const [spacePan, setSpacePan] = useState(false)
   const panMode = tool === 'hand' || spacePan
 
-  const initialSelectedId = artifact.canvasState?.selectedScreenId ?? null
+  // R38.36 §14: a deep-linked screen (Task Inspector) wins the initial
+  // selection; unresolved ids fall back to the stored selection.
+  const requestedScreenId =
+    initialScreenId && artifact.screens.some((screen) => screen.id === initialScreenId)
+      ? initialScreenId
+      : null
+  const initialSelectedId = requestedScreenId ?? artifact.canvasState?.selectedScreenId ?? null
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     initialSelectedId && artifact.screens.some((screen) => screen.id === initialSelectedId)
       ? initialSelectedId
@@ -237,6 +244,18 @@ export function DesignCanvas({ artifact, onPersistLayout }: DesignCanvasProps) {
     if (view !== null || size.width === 0 || size.height === 0) return
     setView(computeFitView(boundsRef.current, size))
   }, [view, size])
+
+  const initialFocusAppliedRef = useRef(false)
+  // R38.36 §14: focus the deep-linked screen once, after the initial fit, so
+  // the requested frame wins without disturbing later user navigation.
+  useEffect(() => {
+    if (initialFocusAppliedRef.current || !requestedScreenId) return
+    if (view === null || size.width === 0 || size.height === 0) return
+    const bound = boundsRef.current.find((entry) => entry.screenId === requestedScreenId)
+    if (!bound) return
+    initialFocusAppliedRef.current = true
+    setView(computeFocusView(bound, size))
+  }, [requestedScreenId, size, view])
 
   // ---- Wheel: native non-passive listener (§16) ----
   useEffect(() => {

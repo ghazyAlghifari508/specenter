@@ -84,6 +84,26 @@ export function createMockTaskAssistantService(): TaskAssistantService {
           }
         }
       }
+      // R38.36 §34: the request carries the generation Design version and the
+      // workspace holds per-task approved-screen references, but semantic
+      // reconciliation of Design changes is not simulated. Answer honestly
+      // with the actual references instead of fabricating a proposal.
+      const designVersionId = request.sourceDesignVersionId || workspace.source.designRevision
+      const selectedTask = selectedId
+        ? workspace.tasks.find((task) => task.id === selectedId)
+        : undefined
+      const referencedScreenIds =
+        selectedTask?.designReferences?.map((reference) => reference.screenId) ?? []
+      if (
+        /design|screen|visual|desain|tampilan/i.test(instruction) &&
+        (designVersionId || referencedScreenIds.length > 0)
+      ) {
+        return {
+          content: `This plan was generated against the committed Design${designVersionId ? ` (version ${designVersionId})` : ''}.${referencedScreenIds.length > 0 ? ` The selected task references approved screen(s): ${referencedScreenIds.join(', ')}.` : ''} Semantic reconciliation of Design changes is not available in this prototype, so no task changes were proposed. Open the approved screen from the task's Design references, then revise the plan manually or regenerate tasks after approving the Design.`,
+          proposal: null,
+          limited: true,
+        }
+      }
       return {
         content:
           'I can propose a task split for a selected task. Other planning requests are not simulated in this prototype; your current task plan and progress are unchanged.',

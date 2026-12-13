@@ -21,6 +21,8 @@ import {
 } from '@/features/tasks/domain/task-selectors'
 import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
+import { buildDesignScreens } from '@/features/design/domain/design-generation'
+import type { ProjectDesignArtifact, ProjectDesignDirection } from '@/schemas/design'
 import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import {
@@ -65,6 +67,7 @@ interface ManualCriterion {
 async function generateTasksFor(
   fixture: PrdFixture,
   manualCriteria?: ManualCriterion[],
+  designArtifact?: ProjectDesignArtifact,
 ) {
   const built = buildAdaptivePrd({
     project: fixture.project,
@@ -72,7 +75,10 @@ async function generateTasksFor(
     operationId: 'prd_op_decomposition',
     generatedAt: NOW,
   })
-  const project = projectWithPrd(fixture, built.handoff)
+  const baseProject = projectWithPrd(fixture, built.handoff)
+  const project = designArtifact
+    ? { ...baseProject, designGenerationResult: designArtifact }
+    : baseProject
   const document = project.prdWorkspaceState!.document
 
   const criteriaResult: AcceptanceCriteriaGenerationResult =
@@ -154,7 +160,9 @@ describe('R38.17 adaptive task decomposition', () => {
 
     const subfeatureIds = new Set(
       fixture.canvas.nodes
-        .filter((node) => node.kind === 'subfeature' && node.parentId === 'feat_record_transactions')
+        .filter(
+          (node) => node.kind === 'subfeature' && node.parentId === 'feat_record_transactions',
+        )
         .map((node) => node.id),
     )
     for (const task of recordTasks.filter((task) => (task.subfeatureIds ?? []).length > 0)) {
@@ -189,7 +197,9 @@ describe('R38.17 adaptive task decomposition', () => {
 
   it('keeps mandatory slots and optional-feature priorities meaningful', async () => {
     const { tasks } = await generateTasksFor(fintrackFixture(), [recordTransactionCriterion])
-    const validation = tasks.tasks.find((task) => task.title === 'Implement transactions validation')
+    const validation = tasks.tasks.find(
+      (task) => task.title === 'Implement transactions validation',
+    )
     expect(validation?.priority).not.toBe('low')
     expect(tasks.tasks.every((task) => task.priority !== 'high')).toBe(false)
 
@@ -219,9 +229,7 @@ describe('R38.17 adaptive task decomposition', () => {
     expect(showcaseTasks.map((task) => task.title)).toEqual(
       expect.arrayContaining(['List project summaries', 'Present project details']),
     )
-    expect(
-      showcaseTasks.some((task) => task.title.includes('workflow')),
-    ).toBe(true)
+    expect(showcaseTasks.some((task) => task.title.includes('workflow'))).toBe(true)
   })
 
   it('uses device persistence for the browser game without inventing a server database', async () => {
@@ -231,9 +239,7 @@ describe('R38.17 adaptive task decomposition', () => {
     const titles = tasks.tasks.map((task) => task.title)
     expect(titles).toContain('Prepare local storage persistence')
     expect(titles).not.toContain('Create project data models')
-    const taskText = tasks.tasks
-      .map((task) => `${task.title} ${task.description}`)
-      .join('\n')
+    const taskText = tasks.tasks.map((task) => `${task.title} ${task.description}`).join('\n')
     expect(taskText).not.toMatch(/PostgreSQL|relational database/i)
     const saveTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_save_progress'))
     expect(saveTasks.some((task) => /local storage/i.test(task.title))).toBe(true)
@@ -294,7 +300,9 @@ describe('R38.17 adaptive task decomposition', () => {
   })
 
   it('keeps legacy workspaces without phases readable and normalizable', async () => {
-    const { project, tasks } = await generateTasksFor(fintrackFixture(), [recordTransactionCriterion])
+    const { project, tasks } = await generateTasksFor(fintrackFixture(), [
+      recordTransactionCriterion,
+    ])
     const workspace = initializeTaskWorkspace(project.id, tasks, NOW)
 
     const legacy = {
@@ -330,17 +338,91 @@ describe('R38.17 adaptive task decomposition', () => {
   })
 
   it('preserves phase, ownership, scope, and verification in Markdown export', async () => {
-    const { project, tasks } = await generateTasksFor(fintrackFixture(), [recordTransactionCriterion])
+    const { project, tasks } = await generateTasksFor(fintrackFixture(), [
+      recordTransactionCriterion,
+    ])
     const workspace = initializeTaskWorkspace(project.id, tasks, NOW)
     const markdown = serializeTasksToMarkdown(project.name, workspace)
 
     expect(markdown).toContain('- Phase: Foundation')
     expect(markdown).toContain('- Implementation phase: Foundation')
-    const subfeatureId = tasks.tasks.find((task) => (task.subfeatureIds ?? []).length > 0)?.subfeatureIds![0]
+    const subfeatureId = tasks.tasks.find((task) => (task.subfeatureIds ?? []).length > 0)
+      ?.subfeatureIds![0]
     expect(subfeatureId).toBeTruthy()
     expect(markdown).toContain(`Subfeatures: ${subfeatureId}`)
     expect(markdown).toContain('- Enter amount')
     expect(markdown).toContain('Verify record a transaction')
     expect(markdown).toContain('- Prerequisites:')
+  })
+  it('R38.36 attaches committed design screen references to UI tasks only', async () => {
+    const fixture = fintrackFixture()
+    const direction: ProjectDesignDirection = {
+      id: 'direction_test',
+      source: 'selected',
+      designSystemPreset: 'web-app-default',
+      websiteTemplate: null,
+      typography: { primary: 'Inter', fallback: 'sans-serif' },
+      colorPalette: {
+        primary: '#2563eb',
+        background: '#ffffff',
+        surface: '#f8fafc',
+        onSurface: '#0f172a',
+      },
+      tokens: { radius: '8px', spacing: '16px' },
+      guidelines: [],
+    }
+    const screens = buildDesignScreens({
+      projectId: fixture.project.id,
+      nodes: fixture.canvas.nodes,
+      criteria: [],
+      platform: 'web',
+      direction,
+      nowIso: NOW,
+    })
+    expect(screens.length).toBeGreaterThan(0)
+    const artifact: ProjectDesignArtifact = {
+      id: 'design_test',
+      projectId: fixture.project.id,
+      versionId: 'design-v1',
+      sourceReferences: {
+        specificationVersionId: 'spec-v1',
+        acceptanceCriteriaVersionId: 'ac-v1',
+      },
+      designDirection: direction,
+      screens,
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    const { project, tasks } = await generateTasksFor(fixture, undefined, artifact)
+    expect(tasks.sourceDesignRevision).toBe('design-v1')
+    const screenIds = new Set(screens.map((screen) => screen.id))
+    const uiTask = tasks.tasks.find((task) =>
+      task.designReferences?.some(
+        (reference) => reference.relationship === 'implements' && screenIds.has(reference.screenId),
+      ),
+    )
+    expect(uiTask).toBeDefined()
+    const initTask = tasks.tasks.find((task) => task.title.startsWith('Initialize '))
+    expect(initTask?.designReferences).toBeUndefined()
+    const designTask = tasks.tasks.find((task) => task.title === 'Set up shared design system')
+    const designScope = (designTask?.implementationScope ?? []).join('\n')
+    expect(designScope).toContain('Inter')
+    expect(designScope).toContain('#2563eb')
+    expect(designScope).toContain('radius')
+    const verificationTask = tasks.tasks.find((task) => task.title === 'Verify acceptance criteria')
+    expect(
+      verificationTask?.designReferences?.map((reference) => reference.screenId).sort(),
+    ).toEqual([...screenIds].sort())
+    expect(verificationTask?.designReferences?.every((r) => r.relationship === 'verifies')).toBe(
+      true,
+    )
+    const workspace = initializeTaskWorkspace(project.id, tasks, NOW)
+    expect(workspace.source.designRevision).toBe('design-v1')
+    const cloned = workspace.tasks.find((task) => task.id === uiTask!.id)
+    expect(cloned?.designReferences).toEqual(uiTask?.designReferences)
+
+    const baseline = await generateTasksFor(fixture)
+    expect(baseline.tasks.sourceDesignRevision).toBeUndefined()
+    expect(baseline.tasks.tasks.every((task) => !task.designReferences?.length)).toBe(true)
   })
 })

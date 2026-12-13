@@ -7,7 +7,8 @@ import {
 } from '@/features/tech-stack/domain/stack-capabilities'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import type { AcListItem, AcceptanceCriterion } from '@/schemas/ac'
-import type { TaskPhase, TaskPriority, TaskSeed } from '@/schemas/task'
+import type { DesignScreen } from '@/schemas/design'
+import type { TaskDesignReference, TaskPhase, TaskPriority, TaskSeed } from '@/schemas/task'
 import {
   TaskGenerationError,
   type TaskGenerationRequest,
@@ -117,10 +118,13 @@ const DATA_SIGNAL =
   /\b(save|saved|store|stored|persist\w*|record\w*|restor\w*|appear\w*|history|progress|entr(?:y|ies)|database|storage|data)\b/i
 const CALC_SIGNAL =
   /\b(calculat\w*|total|sum\b|summar\w*|budget|balance|average|limit\w*|spending|income|expense|overview|report\w*)\b/i
-const VALIDATION_SIGNAL = /\b(valid\w*|must|required|greater than|at least|prevent\w*|reject\w*|invalid)\b/i
-const LIST_SIGNAL = /\b(history|list|browse|showcase|gallery|catalog|dashboard|overview|report\w*|summar\w*|results?)\b/i
+const VALIDATION_SIGNAL =
+  /\b(valid\w*|must|required|greater than|at least|prevent\w*|reject\w*|invalid)\b/i
+const LIST_SIGNAL =
+  /\b(history|list|browse|showcase|gallery|catalog|dashboard|overview|report\w*|summar\w*|results?)\b/i
 const EMPTY_SIGNAL = /\b(empty|no .{0,30} yet|nothing (is )?available|not yet)\b/i
-const REPORT_SIGNAL = /\b(review|report|overview|summar\w*|history|view|show|display|compare|inspect)\b/i
+const REPORT_SIGNAL =
+  /\b(review|report|overview|summar\w*|history|view|show|display|compare|inspect)\b/i
 const ENTRY_SIGNAL = /\b(record|add|create|enter|set|save)\b/i
 const EXTERNAL_SIGNAL =
   /\b(api|external|service|sync|import|fetch|request|response|weather|forecast|conditions?|search|result|display|show|view|load)\b/i
@@ -177,10 +181,7 @@ function criteriaSentence(criteria: readonly AcceptanceCriterion[]): string {
     : ''
 }
 
-function verificationFor(
-  criteria: readonly AcceptanceCriterion[],
-  fallback: string,
-): string[] {
+function verificationFor(criteria: readonly AcceptanceCriterion[], fallback: string): string[] {
   return criteria.length > 0
     ? criteria.map((criterion) => `Verify ${lowerFirst(criterion.title)}: ${criterion.thenText}`)
     : [fallback]
@@ -309,10 +310,48 @@ export function createMockTaskGenerationService(): TaskGenerationService {
       const hasConfirmedClientSurface =
         capabilities.clientRendering ||
         resolveConfirmedTechnologySelections(request.project).length === 0
-      const wantsApiOperations = capabilities.serverApplication || capabilities.managedBackend !== null
+      const wantsApiOperations =
+        capabilities.serverApplication || capabilities.managedBackend !== null
       const serverPersistence = capabilities.persistence.filter(
         (persistence) => persistence.scope === 'server',
       )
+      // R38.36 — committed Design consumption. Screens resolve only through
+      // their existing feature relationships on the committed artifact; when
+      // no Design is committed (non-UI or legacy), generation is unchanged.
+      const committedDesign = request.project.designGenerationResult
+      const designArtifact =
+        committedDesign && committedDesign.screens.length > 0 ? committedDesign : undefined
+      const designVersionId = designArtifact?.versionId
+      const screensForNodeIds = (nodeIds: readonly string[]): DesignScreen[] => {
+        if (!designArtifact) return []
+        const wanted = new Set(nodeIds)
+        return designArtifact.screens.filter((screen) =>
+          screen.featureIds.some((id) => wanted.has(id)),
+        )
+      }
+      const designReferencesFor = (
+        nodeIds: readonly string[],
+        relationship: NonNullable<TaskDesignReference['relationship']>,
+      ): TaskDesignReference[] | undefined => {
+        if (!designVersionId) return undefined
+        const matched = screensForNodeIds(nodeIds)
+        if (matched.length === 0) return undefined
+        return matched.map((screen) => ({
+          designVersionId,
+          screenId: screen.id,
+          relationship,
+        }))
+      }
+      const designScopeLinesFor = (nodeIds: readonly string[]): string[] =>
+        screensForNodeIds(nodeIds).map(
+          (screen) =>
+            `Implement the approved ${screen.name} interface using the committed HTML design reference and the resolved design tokens; preserve its layout, palette, and typography instead of redesigning it.`,
+        )
+      const designObjectiveFor = (nodeIds: readonly string[]): string | undefined => {
+        const matched = screensForNodeIds(nodeIds)
+        if (matched.length === 0) return undefined
+        return `Implement the approved ${matched.map((screen) => screen.name).join(' and ')} interface using the committed HTML design reference and resolved design tokens`
+      }
 
       const tech = selectedTechnologyLabels(request)
       const techContext = tech.length > 0 ? ` Use ${tech.join(', ')} as selected.` : ''
@@ -442,10 +481,51 @@ export function createMockTaskGenerationService(): TaskGenerationService {
           'Verify the initialized application starts with the confirmed configuration.',
         ],
       })
+      // R38.36 §8: with a committed Design Direction the foundation task
+      // configures the actual resolved values instead of generic styling.
+      const designDirection = designArtifact?.designDirection
+      const designFoundationScope: string[] | undefined = designDirection
+        ? [
+            ...(designDirection.typography.primary
+              ? [
+                  `Apply the resolved typography (${designDirection.typography.primary}${designDirection.typography.fallback ? `; fallback ${designDirection.typography.fallback}` : ''}).`,
+                ]
+              : []),
+            ...(designDirection.colorPalette.primary || designDirection.colorPalette.background
+              ? [
+                  `Apply the resolved color palette (${[
+                    designDirection.colorPalette.primary
+                      ? `primary ${designDirection.colorPalette.primary}`
+                      : '',
+                    designDirection.colorPalette.background
+                      ? `background ${designDirection.colorPalette.background}`
+                      : '',
+                    designDirection.colorPalette.surface
+                      ? `surface ${designDirection.colorPalette.surface}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}).`,
+                ]
+              : []),
+            ...(Object.entries(designDirection.tokens).length > 0
+              ? [
+                  `Configure the resolved design tokens (${Object.entries(designDirection.tokens)
+                    .slice(0, 4)
+                    .map(([key, value]) => `${key}: ${value}`)
+                    .join(', ')}).`,
+                ]
+              : []),
+            `Use the ${designDirection.designSystemPreset} design-system preset as the approved visual basis.`,
+            'Prepare reusable interface primitives used by product features from the approved screens and tokens.',
+          ]
+        : undefined
       const designId = hasConfirmedClientSurface
         ? add({
             title: 'Set up shared design system',
-            description: 'Prepare the shared visual foundation and reusable interface primitives.',
+            description: designDirection
+              ? 'Prepare the shared visual foundation from the committed Design Direction so product features implement the approved screens instead of inventing new styling.'
+              : 'Prepare the shared visual foundation and reusable interface primitives.',
             priority: 'medium',
             groupId: 'foundation',
             phaseId: foundationPhaseId,
@@ -454,7 +534,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             sourceRequirementIds: [],
             sourceCriterionIds: [],
             prerequisiteTaskIds: [initId],
-            implementationScope: [
+            implementationScope: designFoundationScope ?? [
               'Configure shared typography, design tokens, and base styling.',
               'Prepare reusable interface primitives used by product features.',
             ],
@@ -562,6 +642,9 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             implementationScope: [
               'Compose the shared navigation and layout shell.',
               'Configure required routing between product features.',
+              ...(designArtifact
+                ? ['Compose the shell to match the approved screens and their resolved tokens.']
+                : []),
             ],
             verificationRequirements: [
               'Verify navigation reaches every confirmed product feature.',
@@ -611,9 +694,10 @@ export function createMockTaskGenerationService(): TaskGenerationService {
               continue
             }
             const subDescription = subfeature.description.trim()
+            const subDesignRefs = designReferencesFor([subfeature.id], 'implements')
             const id = add({
               title,
-              description: `${subDescription || `Implement the ${lowerFirst(subfeature.title)} responsibility of ${feature.title}`}.${criteriaSentence(criteria)}`,
+              description: `${subDescription || designObjectiveFor([subfeature.id]) || `Implement the ${lowerFirst(subfeature.title)} responsibility of ${feature.title}`}.${criteriaSentence(criteria)}`,
               priority: priorityForFeature(feature.priority, 'primary'),
               groupId: 'product-features',
               phaseId,
@@ -621,6 +705,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
               subfeatureIds: [subfeature.id],
               sourceRequirementIds: refs.sourceRequirementIds,
               sourceCriterionIds: refs.sourceCriterionIds,
+              ...(subDesignRefs ? { designReferences: subDesignRefs } : {}),
               prerequisiteTaskIds: uniqueIds([
                 ...foundationPrerequisites,
                 ...crossFeaturePrerequisites,
@@ -629,6 +714,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
                 subDescription
                   ? `Cover confirmed scope: ${subDescription}`
                   : `Deliver ${lowerFirst(subfeature.title)} as part of ${feature.title}.`,
+                ...designScopeLinesFor([subfeature.id]),
                 ...richScopeLines(criteria),
               ]),
               verificationRequirements: verificationFor(
@@ -643,9 +729,10 @@ export function createMockTaskGenerationService(): TaskGenerationService {
           const title = primaryFeatureTitle(feature)
           if (claimTitle(title)) {
             const featureDescription = feature.description.trim()
+            const featureDesignRefs = designReferencesFor([feature.id], 'implements')
             const id = add({
               title,
-              description: `${featureDescription || `Build the ${fobj} interface for ${request.project.name}`}.${criteriaSentence(criteria)}${techContext}`,
+              description: `${featureDescription || designObjectiveFor([feature.id]) || `Build the ${fobj} interface for ${request.project.name}`}.${criteriaSentence(criteria)}${techContext}`,
               priority: priorityForFeature(feature.priority, 'primary'),
               groupId: 'product-features',
               phaseId,
@@ -653,6 +740,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
               subfeatureIds: [],
               sourceRequirementIds: refs.sourceRequirementIds,
               sourceCriterionIds: refs.sourceCriterionIds,
+              ...(featureDesignRefs ? { designReferences: featureDesignRefs } : {}),
               prerequisiteTaskIds: uniqueIds([
                 ...foundationPrerequisites,
                 ...crossFeaturePrerequisites,
@@ -661,6 +749,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
                 featureDescription
                   ? `Cover confirmed scope: ${featureDescription}`
                   : `Build the confirmed ${fobj} behaviour for ${request.project.name}.`,
+                ...designScopeLinesFor([feature.id]),
                 ...richScopeLines(criteria),
               ],
               verificationRequirements: verificationFor(
@@ -695,9 +784,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             sourceCriterionIds: refs.sourceCriterionIds,
             prerequisiteTaskIds: [...uiTaskIds],
             implementationScope: [
-              ...validationCriteria.map(
-                (criterion) => `${criterion.title}: ${criterion.thenText}`,
-              ),
+              ...validationCriteria.map((criterion) => `${criterion.title}: ${criterion.thenText}`),
               ...richScopeLines(validationCriteria),
             ],
             verificationRequirements: verificationFor(
@@ -770,8 +857,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         const persistenceLabelText = capabilities.persistence
           .map((persistence) =>
             persistence.scope === 'server'
-              ? (persistence.technology?.technologyName ??
-                devicePersistenceLabel(persistence))
+              ? (persistence.technology?.technologyName ?? devicePersistenceLabel(persistence))
               : devicePersistenceLabel(persistence),
           )
           .join(' and ')
@@ -834,10 +920,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             subfeatureIds: [],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
-            prerequisiteTaskIds: uniqueIds([
-              persistenceId ?? apiId ?? validationId,
-              ...uiTaskIds,
-            ]),
+            prerequisiteTaskIds: uniqueIds([persistenceId ?? apiId ?? validationId, ...uiTaskIds]),
             implementationScope: [
               `Apply the confirmed rules and calculations for ${fobj}.`,
               ...(calculationCriteria.length > 0
@@ -895,6 +978,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
           (criterion) => criterion.scenarioType === 'error-handling',
         )
         if (errorCriteria.length > 0 && claimTitle(`Handle ${fobj} error and recovery states`)) {
+          const errorDesignRefs = designReferencesFor([feature.id], 'supports')
           const id = add({
             title: `Handle ${fobj} error and recovery states`,
             description: `Handle confirmed ${fobj} failure states with clear recovery feedback.${criteriaSentence(errorCriteria)}`,
@@ -905,6 +989,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             subfeatureIds: [],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
+            ...(errorDesignRefs ? { designReferences: errorDesignRefs } : {}),
             prerequisiteTaskIds: [...uiTaskIds],
             implementationScope: errorCriteria.map(
               (criterion) => `${criterion.title}: ${criterion.thenText}`,
@@ -924,6 +1009,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
           (LIST_SIGNAL.test(feature.title) || emptyCriteria.length > 0) &&
           claimTitle(`Handle an empty ${fobj} state`)
         ) {
+          const emptyDesignRefs = designReferencesFor([feature.id], 'supports')
           const id = add({
             title: `Handle an empty ${fobj} state`,
             description: `Show a clear empty state when no ${fobj} data is available yet.${criteriaSentence(emptyCriteria)}`,
@@ -934,6 +1020,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
             subfeatureIds: [],
             sourceRequirementIds: refs.sourceRequirementIds,
             sourceCriterionIds: refs.sourceCriterionIds,
+            ...(emptyDesignRefs ? { designReferences: emptyDesignRefs } : {}),
             prerequisiteTaskIds: [...uiTaskIds],
             implementationScope: [
               `Display an empty ${fobj} state with the confirmed next action.`,
@@ -999,6 +1086,14 @@ export function createMockTaskGenerationService(): TaskGenerationService {
       // --- Project-level verification (single shared task, R38.17 §8G) ---
       const allCriteria = request.workspace.criteria
       const allRefs = refsFor(allCriteria)
+      const verificationDesignRefs =
+        designArtifact && designVersionId
+          ? designArtifact.screens.map((screen) => ({
+              designVersionId,
+              screenId: screen.id,
+              relationship: 'verifies' as const,
+            }))
+          : undefined
       add({
         title: 'Verify acceptance criteria',
         description:
@@ -1012,6 +1107,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         subfeatureIds: [],
         sourceRequirementIds: allRefs.sourceRequirementIds,
         sourceCriterionIds: allRefs.sourceCriterionIds,
+        ...(verificationDesignRefs ? { designReferences: verificationDesignRefs } : {}),
         prerequisiteTaskIds: uniqueIds(
           verificationPrerequisites.length > 0
             ? verificationPrerequisites
@@ -1020,6 +1116,11 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         implementationScope: [
           'Verify each feature against its confirmed acceptance criteria.',
           'Check cross-feature integration and confirmed calculations.',
+          ...(designArtifact
+            ? [
+                'Verify implemented interfaces against the approved Design screens and the resolved design tokens.',
+              ]
+            : []),
         ],
         verificationRequirements: verificationFor(
           allCriteria,
@@ -1071,6 +1172,7 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         sourceAcRevision: request.sourceAcRevision,
         sourceFeatureRevision: request.sourceFeatureRevision,
         sourceStackRevision: request.sourceStackRevision,
+        ...(designVersionId ? { sourceDesignRevision: designVersionId } : {}),
         tasks,
         phases,
         generatedAt: new Date().toISOString(),

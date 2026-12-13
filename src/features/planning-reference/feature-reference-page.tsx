@@ -1,5 +1,5 @@
 import { Navigate, useNavigate } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
 import { Button } from '@/components/ui/button'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
@@ -35,17 +35,7 @@ export function FeatureReferencePage({
   const project = projectQuery.data ?? null
 
   if (projectQuery.isLoading && !project) {
-    return (
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <ReferencePageNavbar onBack={() => void navigate({ to: '/app' })} />
-        <main className="flex flex-1 items-center justify-center">
-          <div className="flex items-center gap-2 text-[14px] text-foreground-secondary">
-            <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-            <span>Loading feature reference...</span>
-          </div>
-        </main>
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (!project) {

@@ -23,6 +23,8 @@ export interface TaskInspectorProps {
   onNavigateRequirement: (reference: RequirementReference) => void
   onClose: () => void
   hierarchyNodes?: readonly FeatureHierarchyNode[]
+  designScreens?: ReadonlyMap<string, string>
+  onNavigateDesignScreen?: (screenId: string) => void
 }
 
 /**
@@ -36,6 +38,8 @@ export function TaskInspector({
   onNavigateRequirement,
   onClose,
   hierarchyNodes = [],
+  designScreens,
+  onNavigateDesignScreen,
 }: TaskInspectorProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const runCommand = useTaskWorkspaceStore((state) => state.runCommand)
@@ -248,6 +252,37 @@ export function TaskInspector({
                   </button>
                 </li>
               ))}
+            </ul>
+          </InspectorSection>
+        ) : null}
+
+        {task.designReferences && task.designReferences.length > 0 ? (
+          <InspectorSection title="Design references">
+            <ul className="space-y-1">
+              {task.designReferences.map((reference) => {
+                const screenName = designScreens?.get(reference.screenId)
+                const suffix = reference.relationship ? ` — ${reference.relationship}` : ''
+                return (
+                  <li key={`${reference.designVersionId}-${reference.screenId}`}>
+                    {screenName && onNavigateDesignScreen ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-[13px] text-accent-text hover:underline"
+                        onClick={() => onNavigateDesignScreen(reference.screenId)}
+                      >
+                        {screenName}
+                        <span className="text-foreground-muted">{suffix}</span>
+                        <ExternalLink className="size-3" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <span className="text-[13px] text-foreground-secondary">
+                        {screenName ?? reference.screenId}
+                        <span className="text-foreground-muted">{suffix}</span>
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           </InspectorSection>
         ) : null}

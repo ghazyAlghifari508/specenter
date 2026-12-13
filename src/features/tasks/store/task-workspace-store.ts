@@ -251,7 +251,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     set({ selectedTaskIds: [] })
   },
 
-
   setViewport(viewport) {
     set((store) =>
       store.workspace
@@ -384,6 +383,7 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
         sourceAcRevision: workspace.source.acRevision,
         sourceFeatureRevision: workspace.source.featureRevision,
         sourceStackRevision: workspace.source.stackRevision,
+        sourceDesignVersionId: workspace.source.designRevision ?? '',
         instruction,
         selectedTaskIds: workspace.selectedTaskId ? [workspace.selectedTaskId] : [],
         signal: controller.signal,

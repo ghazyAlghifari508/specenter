@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { Loader2 } from 'lucide-react'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
 import {
@@ -1297,23 +1297,7 @@ export function DiscoveryPage({
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
 
   if (projectQuery.isLoading) {
-    return (
-      <PreWorkspaceLayout
-        projectLabel="Loading..."
-        mode="discovery"
-        activeStage="discovery"
-        completedStages={['idea']}
-        mainClassName="justify-center"
-        referenceNavigation={
-          mode === 'reference' ? { onBack: () => onReferenceBack?.() } : undefined
-        }
-      >
-        <div className="flex items-center gap-2 text-[14px] text-foreground-secondary">
-          <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-          <span>Loading discovery draft...</span>
-        </div>
-      </PreWorkspaceLayout>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (!projectQuery.data) {

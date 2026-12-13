@@ -1068,6 +1068,7 @@ function AcWorkspaceSession({
       sourceAcRevision: snapshot.revision,
       sourceFeatureRevision: project.featureCanvasState?.hierarchyRevision ?? '',
       sourceStackRevision: project.techStackDraft?.stackRevision ?? '',
+      sourceDesignVersionId: project.designGenerationResult?.versionId ?? '',
     }
     const controller = new AbortController()
     taskAbortRef.current = controller
@@ -1182,7 +1183,11 @@ function AcWorkspaceSession({
   async function startDesignGeneration() {
     if (designStartRef.current || designGeneration?.phase === 'generating') return
     if (project.designGenerationResult) {
-      await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+      await navigate({
+        to: '/projects/$projectId/design',
+        params: { projectId: project.id },
+        search: {},
+      })
       return
     }
     if (!document) {
@@ -1209,7 +1214,11 @@ function AcWorkspaceSession({
   async function runDesignGeneration(activeDocument: PrdDocument) {
     if (designStartRef.current) return
     if (project.designGenerationResult) {
-      await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+      await navigate({
+        to: '/projects/$projectId/design',
+        params: { projectId: project.id },
+        search: {},
+      })
       return
     }
     designStartRef.current = true
@@ -1278,7 +1287,11 @@ function AcWorkspaceSession({
       if (requestId !== designSeqRef.current || controller.signal.aborted) return
       if (latestProject?.designGenerationResult) {
         designStartRef.current = false
-        await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+        await navigate({
+          to: '/projects/$projectId/design',
+          params: { projectId: project.id },
+          search: {},
+        })
         if (requestId === designSeqRef.current && !controller.signal.aborted) {
           setDesignGeneration(null)
           setIsDesignGenerationVisible(false)
@@ -1288,7 +1301,11 @@ function AcWorkspaceSession({
       await saveDesignMutation.mutateAsync({ projectId: project.id, result })
       if (requestId !== designSeqRef.current || controller.signal.aborted) return
       designStartRef.current = false
-      await navigate({ to: '/projects/$projectId/design', params: { projectId: project.id } })
+      await navigate({
+        to: '/projects/$projectId/design',
+        params: { projectId: project.id },
+        search: {},
+      })
       if (requestId === designSeqRef.current && !controller.signal.aborted) {
         setDesignGeneration(null)
         setIsDesignGenerationVisible(false)

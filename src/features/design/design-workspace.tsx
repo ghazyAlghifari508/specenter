@@ -20,12 +20,14 @@ import {
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { useUpdateDesignLayoutMutation } from '@/features/projects/hooks/use-projects'
 import { DesignCanvas } from './components/design-canvas'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { ProjectService } from '@/services/projects'
 
 export interface DesignWorkspacePageProps {
   projectId: string
   projectService?: ProjectService
+  initialScreenId?: string
 }
 
 /**
@@ -45,7 +47,11 @@ export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
   )
 }
 
-function DesignWorkspacePageContent({ projectId, projectService }: DesignWorkspacePageProps) {
+function DesignWorkspacePageContent({
+  projectId,
+  projectService,
+  initialScreenId,
+}: DesignWorkspacePageProps) {
   const navigate = useNavigate()
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -192,12 +198,11 @@ function DesignWorkspacePageContent({ projectId, projectService }: DesignWorkspa
       }
     >
       {projectQuery.isLoading && !project ? (
-        <div className="flex h-full items-center justify-center">
-          <p className="text-[13px] text-foreground-secondary">Loading design…</p>
-        </div>
+        <WorkspaceBootScreen />
       ) : artifact && hasScreens ? (
         <DesignCanvas
           artifact={artifact}
+          initialScreenId={initialScreenId}
           onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
         />
       ) : (
