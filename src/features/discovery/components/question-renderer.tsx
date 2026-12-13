@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Lightbulb, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Lightbulb, Loader2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
@@ -15,16 +15,16 @@ export interface QuestionRendererProps {
   sectionLabel: string
   questionIndex: number
   totalQuestions: number
-  isFinalSection: boolean
-  canEditIdea: boolean
   answer: DiscoveryAnswer | undefined
   direction: 'idle' | 'forward' | 'backward'
   hasSaveError?: boolean
   isAdvancing?: boolean
   isRecommending?: boolean
+  isRecommendingAll?: boolean
   recommendationError?: string | null
   onChangeAnswer: (nextAnswer: DiscoveryAnswer) => void
   onRecommend: () => void
+  onRecommendAll: () => void
   onBack: () => void
   onNext: () => void
   onRetrySave?: () => void
@@ -35,23 +35,25 @@ export function QuestionRenderer({
   sectionLabel,
   questionIndex,
   totalQuestions,
-  isFinalSection,
-  canEditIdea,
   answer,
   direction,
   hasSaveError = false,
   isAdvancing = false,
   isRecommending = false,
+  isRecommendingAll = false,
   recommendationError = null,
   onChangeAnswer,
   onRecommend,
+  onRecommendAll,
   onBack,
   onNext,
   onRetrySave,
 }: QuestionRendererProps) {
   const currentAnswer = answer ?? createEmptyAnswer(question.id)
-  const isLast = questionIndex === totalQuestions - 1
-  const canContinue = canAdvanceQuestion(question, currentAnswer) && !isAdvancing && !isRecommending
+  const isLast = questionIndex >= totalQuestions - 1
+  const isRecommendingAny = isRecommending || isRecommendingAll
+  const canContinue =
+    canAdvanceQuestion(question, currentAnswer) && !isAdvancing && !isRecommendingAny
   const progressPercent = Math.round(((questionIndex + 1) / Math.max(totalQuestions, 1)) * 100)
 
   return (
@@ -117,7 +119,7 @@ export function QuestionRenderer({
           variant="ghost"
           size="sm"
           className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
-          disabled={isRecommending}
+          disabled={isRecommendingAny}
           onClick={onRecommend}
         >
           {isRecommending ? (
@@ -126,6 +128,21 @@ export function QuestionRenderer({
             <Lightbulb className="size-3.5" aria-hidden="true" />
           )}
           <span>{isRecommending ? 'Preparing recommendation...' : 'Recommend for me'}</span>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-1.5 px-2 text-[13px] text-foreground-secondary"
+          disabled={isRecommendingAny}
+          onClick={onRecommendAll}
+        >
+          {isRecommendingAll ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Sparkles className="size-3.5" aria-hidden="true" />
+          )}
+          <span>{isRecommendingAll ? 'Preparing all answers...' : 'Recommend all answers'}</span>
         </Button>
         {recommendationError ? (
           <span role="status" className="text-[12px] text-foreground-secondary">
@@ -138,26 +155,22 @@ export function QuestionRenderer({
 
       {/* Footer navigation */}
       <div className="mt-8 flex items-center justify-between gap-3 border-t border-border/70 pt-5">
-        <Button type="button" variant="secondary" onClick={onBack} disabled={isAdvancing}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onBack}
+          disabled={isAdvancing || questionIndex === 0}
+        >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
-          {canEditIdea ? (
-            <>
-              <span className="hidden sm:inline">Edit idea</span>
-              <span className="sm:hidden">Back</span>
-            </>
-          ) : (
-            <span>Back</span>
-          )}
+          <span>Back</span>
         </Button>
 
         <Button type="button" variant="primary" disabled={!canContinue} onClick={onNext}>
-          {isLast && isFinalSection ? (
+          {isLast ? (
             <>
               <span className="hidden sm:inline">Review answers</span>
               <span className="sm:hidden">Review</span>
             </>
-          ) : isLast ? (
-            <span>Continue</span>
           ) : (
             <span>Next</span>
           )}

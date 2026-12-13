@@ -52,6 +52,24 @@ export interface RecommendDiscoveryAnswerRequest {
   delayMs?: number
 }
 
+export interface RecommendAllDiscoveryAnswersRequest {
+  projectId: string
+  ideaText: string
+  /** The unified sequence currently presented by Discovery. */
+  questions: DiscoveryQuestion[]
+  /** Contextual baseline questions of the project. */
+  baselineQuestions: DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+  signal?: AbortSignal
+  delayMs?: number
+}
+
+export interface RecommendAllDiscoveryAnswersResult {
+  questions: DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+  recommendedQuestionIds: string[]
+}
+
 export class DiscoveryAnalysisError extends Error {
   readonly code: Exclude<AnalysisOutcome, 'success'> | 'cancelled'
 
@@ -71,5 +89,8 @@ export interface DiscoveryService {
     request: GenerateAdaptiveFollowUpQuestionsRequest,
   ) => Promise<DiscoveryQuestion[]>
   recommendAnswer?: (request: RecommendDiscoveryAnswerRequest) => Promise<DiscoveryAnswer>
+  recommendAllAnswers?: (
+    request: RecommendAllDiscoveryAnswersRequest,
+  ) => Promise<RecommendAllDiscoveryAnswersResult>
   prepareFollowUp?: (request: PrepareFollowUpRequest) => Promise<void>
 }

@@ -4,6 +4,7 @@ import {
   buildDiscoveryRecommendation,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
+import { orchestrateRecommendAllAnswers } from '@/features/discovery/domain/discovery-recommendations'
 import type { DiscoveryAnswer } from '@/schemas/discovery'
 import {
   DiscoveryAnalysisError,
@@ -13,6 +14,8 @@ import {
   type GenerateAdaptiveFollowUpQuestionsRequest,
   type GenerateAdaptiveQuestionsRequest,
   type PrepareFollowUpRequest,
+  type RecommendAllDiscoveryAnswersRequest,
+  type RecommendAllDiscoveryAnswersResult,
   type RecommendDiscoveryAnswerRequest,
 } from '@/services/discovery'
 
@@ -53,6 +56,7 @@ export function createMockDiscoveryService(options?: {
   adaptiveDelayMs?: number
   followUpQuestionDelayMs?: number
   recommendationDelayMs?: number
+  recommendAllDelayMs?: number
 }): DiscoveryService {
   const defaultDelayMs = options?.defaultDelayMs ?? DEFAULT_ANALYSIS_DELAY_MS
   const defaultOutcome = options?.defaultOutcome ?? 'success'
@@ -60,6 +64,7 @@ export function createMockDiscoveryService(options?: {
   const adaptiveDelayMs = options?.adaptiveDelayMs ?? 0
   const followUpQuestionDelayMs = options?.followUpQuestionDelayMs ?? 0
   const recommendationDelayMs = options?.recommendationDelayMs ?? defaultDelayMs
+  const recommendAllDelayMs = options?.recommendAllDelayMs ?? recommendationDelayMs
 
   return {
     async analyzeIdea(request: AnalyzeIdeaRequest): Promise<AnalyzeIdeaResult> {
@@ -145,6 +150,43 @@ export function createMockDiscoveryService(options?: {
         answers: request.answers,
         questions: request.questions,
       })
+    },
+
+    async recommendAllAnswers(
+      request: RecommendAllDiscoveryAnswersRequest,
+    ): Promise<RecommendAllDiscoveryAnswersResult> {
+      await waitWithSignal(request.delayMs ?? recommendAllDelayMs, request.signal)
+      if (request.signal?.aborted) {
+        throw new DiscoveryAnalysisError('cancelled', 'Recommendation cancelled.')
+      }
+
+      const baselineIds = new Set(request.baselineQuestions.map((question) => question.id))
+      const outcome = await orchestrateRecommendAllAnswers({
+        baselineQuestions: request.baselineQuestions,
+        adaptiveQuestions: request.questions.filter((question) => !baselineIds.has(question.id)),
+        answers: request.answers,
+        signal: request.signal,
+        engine: {
+          recommendAnswer: async ({ question, questions, answers }) =>
+            buildDiscoveryRecommendation({
+              ideaText: request.ideaText,
+              question,
+              answers,
+              questions,
+            }),
+          generateFollowUps: async ({ questions, answers }) =>
+            buildAdaptiveFollowUpQuestionFixtures({ questions, answers }),
+        },
+      })
+
+      if (outcome.aborted) {
+        throw new DiscoveryAnalysisError('cancelled', 'Recommendation cancelled.')
+      }
+      return {
+        questions: outcome.questions,
+        answers: outcome.answers,
+        recommendedQuestionIds: outcome.recommendedQuestionIds,
+      }
     },
   }
 }

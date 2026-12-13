@@ -202,6 +202,11 @@ export const DiscoveryDraftSchema = z.object({
   analysisSummary: z.string(),
   currentQuestionIndex: z.number().int().min(0),
   currentSection: DiscoverySectionSchema.optional(),
+  /**
+   * R38.39: index version. Version 2 indexes the unified Discovery sequence;
+   * older drafts index their `currentSection` (basics or details).
+   */
+  sequenceVersion: z.literal(2).optional(),
   viewMode: DiscoveryViewModeSchema,
   questions: z.array(DiscoveryQuestionSchema),
   answers: z.record(z.string(), DiscoveryAnswerSchema),
