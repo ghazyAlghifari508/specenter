@@ -5,7 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { DESIGN_DEVICE_LABELS, toolbarScaleForZoom } from '../domain/canvas-layout'
+import { DESIGN_DEVICE_LABELS } from '../domain/canvas-layout'
 import type { DesignDevice } from '@/schemas/design'
 
 export const DESIGN_DEVICES: readonly DesignDevice[] = ['desktop', 'tablet', 'mobile']
@@ -19,8 +19,6 @@ const DEVICE_ICONS: Record<DesignDevice, typeof Monitor> = {
 export interface FrameToolbarProps {
   screenName: string
   device: DesignDevice
-  /** Current canvas zoom; the toolbar counter-scales to a constant screen size. */
-  zoom: number
   onPreview: () => void
   onDeviceChange: (device: DesignDevice) => void
   onCode: () => void
@@ -32,17 +30,16 @@ const toolbarButtonClass =
 
 /**
  * Contextual toolbar for the selected frame (p3 §18): Preview, Device,
- * Code, Focus — nothing else. It lives inside the transformed canvas so it
- * stays attached to the frame through pan/zoom, floats in the inter-frame
- * gap above the label row (never over an unrelated frame), counter-scales
- * to a constant screen size (R38.35.1 §1 — readable at fit zoom instead
- * of shrinking with the world), and swallows its own pointer presses so
- * canvas gestures never start from it.
+ * Code, Focus — nothing else. Rendered inside the R38.36.3 screen-space
+ * overlay (never inside the scaled canvas layer), so it keeps one
+ * constant readable size at every zoom and stays attached to its frame
+ * through pan/zoom/drag (§5); the overlay positions it above the frame
+ * header and culls it entirely when the frame leaves the viewport. It
+ * swallows its own pointer presses so canvas gestures never start from it.
  */
 export function FrameToolbar({
   screenName,
   device,
-  zoom,
   onPreview,
   onDeviceChange,
   onCode,
@@ -55,11 +52,7 @@ export function FrameToolbar({
       data-testid="frame-toolbar"
       role="toolbar"
       aria-label={`Frame actions for ${screenName}`}
-      className="absolute -top-10 left-0 z-40 flex items-center gap-0.5 rounded-[10px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
-      style={{
-        transform: `scale(${toolbarScaleForZoom(zoom)})`,
-        transformOrigin: 'left bottom',
-      }}
+      className="relative z-40 flex items-center gap-0.5 rounded-[10px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <button

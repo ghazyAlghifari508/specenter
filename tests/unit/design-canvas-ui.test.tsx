@@ -145,7 +145,12 @@ describe('DesignCanvas', () => {
     const storedIframe = container
       .querySelector('[data-frame-id="screen_stored"]')
       ?.querySelector('iframe') as HTMLIFrameElement | null
-    expect(storedIframe?.srcdoc).toBe(STORED_HTML)
+    // R38.36.3 §6: the canvas iframe receives the display preparation
+    // (scrollbar chrome hidden) — content verbatim, stored data untouched.
+    expect(storedIframe?.srcdoc).toContain('<main>Stored screen</main>')
+    expect(storedIframe?.srcdoc).toContain('scrollbar-width:none')
+    expect(storedIframe?.srcdoc).toContain('::-webkit-scrollbar')
+    expect(storedIframe?.srcdoc).not.toBe(STORED_HTML)
     // Legacy screen without stored html falls back to the Direction builder.
     const builtIframe = container
       .querySelector('[data-frame-id="screen_built"]')
@@ -182,7 +187,11 @@ describe('DesignCanvas', () => {
     )
     expect(previewIframe).not.toBeNull()
     expect(previewIframe!.getAttribute('sandbox')).toBe('')
-    expect(previewIframe!.srcdoc).toBe(STORED_HTML)
+    // Preview shares the display preparation (§6); Code below still
+    // shows the exact canonical document.
+    expect(previewIframe!.srcdoc).toContain('<main>Stored screen</main>')
+    expect(previewIframe!.srcdoc).toContain('scrollbar-width:none')
+    expect(previewIframe!.srcdoc).not.toBe(STORED_HTML)
     // Open Code for the same selected frame (programmatic click bypasses
     // the modal overlay; both dialogs must show the identical string).
     const codeButton = container.querySelector('[aria-label="View HTML code for Stored dashboard"]')
@@ -210,23 +219,48 @@ describe('DesignCanvas', () => {
     expect(container.querySelector('[aria-label="Arrange frames"]')).not.toBeNull()
   })
 
-  it('counter-scales the selected toolbar and frame label at fit zoom', () => {
+  it('keeps the toolbar screen-space constant and label attached at fit zoom (R38.36.3 §5)', () => {
     renderCanvas()
-    // R38.36.2 §7: the initial zoom is comfortable (1), so
-    // counter-scaling is verified after an explicit Fit all instead
-    // of relying on an automatic initial fit.
+    // R38.36.2 §7: the initial zoom is comfortable (1), so fit-zoom
+    // behaviour is verified after an explicit Fit all instead of
+    // relying on an automatic initial fit.
     click(container.querySelector('[aria-label="Fit canvas to view"]')!)
     pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
     const toolbar = container.querySelector<HTMLElement>('[data-testid="frame-toolbar"]')
     expect(toolbar).not.toBeNull()
-    const toolbarScale = Number.parseFloat(
-      /scale\(([\d.]+)\)/.exec(toolbar!.style.transform)?.[1] ?? '',
-    )
-    expect(toolbarScale).toBeGreaterThan(1)
+    // The toolbar lives in the screen-space overlay at constant size:
+    // no counter-scale transform inside the scaled canvas layer.
+    expect(toolbar!.style.transform).not.toContain('scale(')
+    const overlay = container.querySelector('[data-frame-overlay="screen_stored"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay!.contains(toolbar)).toBe(true)
 
-    const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_stored"]')!
-    const labelRow = frame.children[1] as HTMLElement
-    expect(labelRow.style.transform).toContain('scale(')
+    // Header keeps its previous net screen size at fit zoom (≤1×,
+    // never inflated by the screen-space overlay): regression guard
+    // for oversized frame-title text at low zoom.
+    const header = container.querySelector<HTMLElement>('[data-frame-header="screen_stored"]')!
+    expect(header.style.transform).toBe('scale(1)')
+    // §4: canvas headers carry device icon + screen name only — no
+    // dimension labels anywhere on the canvas.
+    expect(header.textContent).toContain('Stored dashboard')
+    expect(header.textContent).not.toContain('×')
+    expect(header.textContent).not.toContain('Desktop')
+  })
+
+  it('renders no orphaned overlay when the selected frame is panned offscreen (R38.36.3 §5)', () => {
+    const offscreen = {
+      ...artifact(),
+      canvasState: {
+        viewport: { zoom: 1, pan: { x: -5000, y: 0 } },
+        selectedScreenId: 'screen_stored',
+      },
+    }
+    renderCanvas(() => undefined, offscreen)
+    // Frames exist in the world, but no header/toolbar floats in the
+    // empty visible canvas while every frame is offscreen.
+    expect(container.querySelectorAll('[data-testid="design-frame"]')).toHaveLength(2)
+    expect(container.querySelector('[data-frame-overlay="screen_stored"]')).toBeNull()
+    expect(container.querySelector('[data-testid="frame-toolbar"]')).toBeNull()
   })
 
   it('sizes a built document frame from its trusted full-page height', () => {

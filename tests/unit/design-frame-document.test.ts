@@ -6,6 +6,7 @@ import {
   estimateDocumentHeight,
   finalizeFrameDocument,
   parseDocumentHeightMeta,
+  prepareFrameHtmlForDisplay,
   parseScreenArchetype,
   resolveFrameDisplaySize,
   resolveScreenHtml,
@@ -72,7 +73,9 @@ describe('archetype detection', () => {
     ['My bookings', 'bookings'],
     ['Product management', 'manage'],
     ['Checkout', 'checkout'],
-    ['Order status', 'order-status'],
+    // R38.36.3 §2: purchase phrasing is a checkout job, not sparse content.
+    ['Complete a purchase', 'checkout'],
+    ['Purchase history', 'order-status'],
     ['Edit product', 'form'],
   ]
 
@@ -131,6 +134,28 @@ describe('buildScreenHtml', () => {
     expect(manage).toContain('<table')
     expect(manage).not.toContain('>Share<')
     expect(manage).not.toContain('>Archive<')
+
+    // R38.36.3 §2: purchase/checkout, booking, and settings screens must
+    // compose their real job content, not a sparse heading + button.
+    const purchase = buildScreenHtml(input({ screen: screen({ name: 'Complete a purchase' }) }))
+    expect(purchase).toContain('data-screen-archetype="checkout"')
+    expect(purchase).toContain('Order summary')
+    expect(purchase).toContain('Place order')
+
+    const booking = buildScreenHtml(input({ screen: screen({ name: 'Appointment booking' }) }))
+    expect(booking).toContain('data-screen-archetype="booking"')
+    expect(booking).toContain('Confirm booking')
+
+    const settings = buildScreenHtml(
+      input({
+        screen: screen({ name: 'Account settings' }),
+        criteriaTitles: ['Email notifications', 'Dark mode'],
+      }),
+    )
+    expect(settings).toContain('data-screen-archetype="settings"')
+    expect(settings).toContain('role="switch"')
+    expect(settings).toContain('Email notifications')
+    expect(settings).toContain('Save changes')
   })
 
   it('is deterministic for identical input', () => {
@@ -213,7 +238,9 @@ describe('document height metadata and display size (R38.35.1 Part B)', () => {
     const landingHtml = buildScreenHtml(landing)
     const landingSize = resolveFrameDisplaySize(landing.screen, landingHtml)
     expect(landingSize.width).toBe(1440)
-    expect(landingSize.height).toBe(parseDocumentHeightMeta(landingHtml, 'desktop'))
+    expect(landingSize.height).toBe(
+      Math.max(900, parseDocumentHeightMeta(landingHtml, 'desktop') ?? 0),
+    )
 
     // Dashboard is an app-shell archetype: viewport height stands even
     // though its document carries height metas too.
@@ -231,7 +258,7 @@ describe('document height metadata and display size (R38.35.1 Part B)', () => {
       html,
     )
     expect(mobile.width).toBe(390)
-    expect(mobile.height).toBe(parseDocumentHeightMeta(html, 'mobile'))
+    expect(mobile.height).toBe(Math.max(844, parseDocumentHeightMeta(html, 'mobile') ?? 0))
     expect(mobile.height).not.toBe(desktop.height)
   })
 
@@ -240,5 +267,80 @@ describe('document height metadata and display size (R38.35.1 Part B)', () => {
       resolveFrameDisplaySize(screen(), '<html><body><p>Foreign</p></body></html>').height,
     ).toBe(900)
     expect(resolveFrameDisplaySize(screen(), '').height).toBe(900)
+  })
+})
+
+describe('device viewport floor (R38.36.3 §1) and display preparation (§6)', () => {
+  function withMetaHeight(html: string, device: string, height: number): string {
+    return html.replace(
+      new RegExp(`specenter-height-${device}" content="\\d+"`),
+      `specenter-height-${device}" content="${height}"`,
+    )
+  }
+
+  it('never shrinks a desktop frame below the 900px device viewport', () => {
+    const html = withMetaHeight(
+      buildScreenHtml(input({ screen: screen({ name: 'Landing page' }) })),
+      'desktop',
+      335,
+    )
+    expect(parseDocumentHeightMeta(html, 'desktop')).toBe(335)
+    expect(resolveFrameDisplaySize(screen({ name: 'Landing page' }), html)).toEqual({
+      width: 1440,
+      height: 900,
+    })
+  })
+
+  it('keeps the full trusted height for genuinely long desktop documents', () => {
+    const html = withMetaHeight(
+      buildScreenHtml(input({ screen: screen({ name: 'Landing page' }) })),
+      'desktop',
+      1206,
+    )
+    expect(resolveFrameDisplaySize(screen({ name: 'Landing page' }), html).height).toBe(1206)
+  })
+
+  it('floors mobile and tablet frames at their device viewports', () => {
+    const built = buildScreenHtml(input({ screen: screen({ name: 'Landing page' }) }))
+    const mobile = resolveFrameDisplaySize(
+      screen({ name: 'Landing page', device: 'mobile', viewport: { width: 390, height: 844 } }),
+      withMetaHeight(built, 'mobile', 300),
+    )
+    expect(mobile).toEqual({ width: 390, height: 844 })
+    const tablet = resolveFrameDisplaySize(
+      screen({ name: 'Landing page', device: 'tablet', viewport: { width: 768, height: 1024 } }),
+      withMetaHeight(built, 'tablet', 300),
+    )
+    expect(tablet).toEqual({ width: 768, height: 1024 })
+  })
+
+  it('hides scrollbar chrome for display without touching the canonical document', () => {
+    const canonical = buildScreenHtml(input({ screen: screen({ name: 'Landing page' }) }))
+    // Canonical stored/built HTML carries no display chrome (§6/§8).
+    expect(canonical).not.toContain('data-specenter-frame-chrome')
+
+    const prepared = prepareFrameHtmlForDisplay(canonical)
+    expect(prepared).toContain('scrollbar-width:none')
+    expect(prepared).toContain('::-webkit-scrollbar')
+    expect(prepared).toContain('scrollbar-gutter:auto')
+    // Only the injected display block is constrained: canonical content
+    // CSS elsewhere may legitimately clip illustrations.
+    const injectedStyle = prepared.slice(prepared.indexOf('data-specenter-frame-chrome'))
+    expect(injectedStyle.slice(0, injectedStyle.indexOf('</style>'))).not.toContain('overflow')
+    // Original content preserved verbatim; style injected into <head>.
+    expect(prepared).toContain('Landing page')
+    expect(prepared.indexOf('data-specenter-frame-chrome')).toBeLessThan(
+      prepared.indexOf('</head>'),
+    )
+    // Idempotent and pure: input string unchanged, re-preparing is a no-op.
+    expect(canonical).not.toContain('data-specenter-frame-chrome')
+    expect(prepareFrameHtmlForDisplay(prepared)).toBe(prepared)
+  })
+
+  it('wraps fragments with the display chrome instead of dropping them', () => {
+    const prepared = prepareFrameHtmlForDisplay('<main>Fragment</main>')
+    expect(prepared).toContain('<main>Fragment</main>')
+    expect(prepared).toContain('scrollbar-width:none')
+    expect(prepareFrameHtmlForDisplay('')).toBe('')
   })
 })

@@ -239,26 +239,76 @@ export function isLegacySeedLayout(screens: readonly DesignScreen[]): boolean {
 }
 
 /**
- * Constant screen-space size for the selected-frame toolbar (R38.35.1 §1):
- * inside the transformed canvas layer it counter-scales by the inverse
- * zoom so it stays readable at fit zoom instead of shrinking with the
- * world. Zoom is clamped to [0.25, 2], so the scale stays within [0.5, 4].
- */
-export function toolbarScaleForZoom(zoom: number): number {
-  const safeZoom = zoom > 0 ? zoom : 1
-  return 1 / clampZoom(safeZoom)
-}
-
-/**
- * Frame labels counter-scale like the toolbar but never shrink below
- * their world size and never exceed 3×, so names stay readable at low
- * zoom without exploding at minimum zoom (R38.35.1 §1).
+ * Frame labels counter-scale within the screen-space overlay but never
+ * shrink below their world size and never exceed 3×, so names stay
+ * readable at low zoom without exploding at minimum zoom (R38.35.1 §1).
+ * The overlay itself is positioned in screen space (R38.36.3 §5), so
+ * only the header text block needs this readability scaling — the
+ * contextual toolbar keeps a constant screen-space size instead.
  */
 export function labelScaleForZoom(zoom: number): number {
   const safeZoom = zoom > 0 ? zoom : 1
   return Math.min(3, Math.max(1, 1 / clampZoom(safeZoom)))
 }
 
+/**
+ * Effective scale for the header block inside the SCREEN-SPACE overlay
+ * (R38.36.3 §5). In the old in-layer layout the header's net screen
+ * size was `world × labelScaleForZoom × zoom` (never above ~12px at
+ * fit zoom). The overlay is not scaled by zoom, so applying
+ * `labelScaleForZoom` alone would inflate header text up to 3× on
+ * screen at low zoom. Multiplying the compensation by zoom restores
+ * the exact previous net size: 1× below zoom 1, growing with zoom
+ * above it, capped at 3×.
+ */
+export function headerScaleForZoom(zoom: number): number {
+  const safeZoom = zoom > 0 ? zoom : 1
+  return Math.min(3, Math.max(1, safeZoom * labelScaleForZoom(safeZoom)))
+}
+
+/** A frame's bounds projected into canvas-container screen space. */
+export interface FrameScreenRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
+ * Projects world-space frame bounds through the current view
+ * (`screen = pan + world × zoom`, R38.36.3 §5). Screen-space overlays
+ * (frame header, contextual toolbar) are positioned from this rect so
+ * they follow pan, zoom, and drag exactly with their frame and are
+ * culled when the rect leaves the viewport — overlays never float in
+ * empty canvas space after their frame has moved offscreen.
+ */
+export function screenRectForFrame(bound: FrameBounds, view: CanvasView): FrameScreenRect {
+  return {
+    x: view.pan.x + bound.x * view.zoom,
+    y: view.pan.y + bound.y * view.zoom,
+    width: bound.width * view.zoom,
+    height: bound.height * view.zoom,
+  }
+}
+
+/**
+ * Whether a screen-space rect intersects the viewport
+ * `[0, width] × [0, height]` (partial overlap counts as visible).
+ * A zero/unmeasured viewport is treated as intersecting so overlays
+ * render before the container has been measured.
+ */
+export function screenRectIntersectsViewport(
+  rect: FrameScreenRect,
+  viewportSize: { width: number; height: number },
+): boolean {
+  if (viewportSize.width <= 0 || viewportSize.height <= 0) return true
+  return (
+    rect.x + rect.width > 0 &&
+    rect.y + rect.height > 0 &&
+    rect.x < viewportSize.width &&
+    rect.y < viewportSize.height
+  )
+}
 export interface ContentBox {
   x: number
   y: number

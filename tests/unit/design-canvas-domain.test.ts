@@ -16,10 +16,12 @@ import {
   isLegacySeedLayout,
   isObsoleteWrappedLayout,
   labelScaleForZoom,
+  headerScaleForZoom,
+  screenRectForFrame,
+  screenRectIntersectsViewport,
   resolveFrameBounds,
   resolveScreenViewport,
   screenDeltaToCanvas,
-  toolbarScaleForZoom,
   zoomAtPoint,
   type FrameBounds,
 } from '@/features/design/domain/canvas-layout'
@@ -292,15 +294,47 @@ describe('display sizes, overlap detection, and legacy seed layouts (R38.35.1)',
     expect(isLegacySeedLayout([])).toBe(false)
   })
 
-  it('counter-scales toolbar and labels so they stay readable at low zoom', () => {
-    expect(toolbarScaleForZoom(0.25)).toBe(4)
-    expect(toolbarScaleForZoom(1)).toBe(1)
-    expect(toolbarScaleForZoom(2)).toBe(0.5)
-    expect(toolbarScaleForZoom(0)).toBe(1)
+  it('counter-scales labels so they stay readable at low zoom (toolbar is screen-space, R38.36.3 §5)', () => {
     expect(labelScaleForZoom(0.25)).toBe(3)
     expect(labelScaleForZoom(0.5)).toBe(2)
     expect(labelScaleForZoom(1)).toBe(1)
     expect(labelScaleForZoom(2)).toBe(1)
+    expect(labelScaleForZoom(0)).toBe(1)
+  })
+
+  it('keeps header text at its previous net screen size in the screen-space overlay (no fit-zoom inflation)', () => {
+    // Net screen size parity with the old in-layer header:
+    // world × labelScale × zoom. At fit zoom it must stay 1×, never 3×.
+    expect(headerScaleForZoom(0.25)).toBe(1)
+    expect(headerScaleForZoom(0.5)).toBe(1)
+    expect(headerScaleForZoom(1)).toBe(1)
+    expect(headerScaleForZoom(2)).toBe(2)
+    expect(headerScaleForZoom(4)).toBe(3)
+    expect(headerScaleForZoom(0)).toBe(1)
+  })
+
+  it('projects frame bounds into screen space for overlays (R38.36.3 §5)', () => {
+    const bound: FrameBounds = { screenId: 'a', x: 96, y: 96, width: 1440, height: 928 }
+    expect(screenRectForFrame(bound, { zoom: 0.5, pan: { x: -100, y: 40 } })).toEqual({
+      x: -52,
+      y: 88,
+      width: 720,
+      height: 464,
+    })
+    // Dragging is just a different bound: the rect follows exactly.
+    expect(screenRectForFrame({ ...bound, x: 196 }, { zoom: 1, pan: { x: 0, y: 0 } }).x).toBe(196)
+  })
+
+  it('culls overlays whose frame is fully outside the viewport (R38.36.3 §5)', () => {
+    const viewport = { width: 1200, height: 800 }
+    const onScreen = { x: -52, y: 88, width: 720, height: 464 }
+    expect(screenRectIntersectsViewport(onScreen, viewport)).toBe(true)
+    // Panned fully offscreen left: no floating label/toolbar remains.
+    expect(screenRectIntersectsViewport({ ...onScreen, x: -721 }, viewport)).toBe(false)
+    expect(screenRectIntersectsViewport({ ...onScreen, y: 801 }, viewport)).toBe(false)
+    expect(screenRectIntersectsViewport({ ...onScreen, x: 1200 }, viewport)).toBe(false)
+    // Unmeasured viewport (before first layout) never culls.
+    expect(screenRectIntersectsViewport(onScreen, { width: 0, height: 0 })).toBe(true)
   })
 })
 

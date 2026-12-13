@@ -61,9 +61,13 @@ const ARCHETYPE_RULES: readonly { archetype: ScreenArchetype; pattern: RegExp }[
   {
     archetype: 'order-status',
     pattern:
-      /\b(order status|track\w*\s+(my\s+)?orders?|order tracking|delivery status|my orders?)\b/,
+      /\b(order status|track\w*\s+(my\s+)?orders?|order tracking|delivery status|my orders?|purchase history|order history|my purchases)\b/,
   },
-  { archetype: 'checkout', pattern: /\b(checkout|place order|payment)\b/ },
+  {
+    archetype: 'checkout',
+    pattern:
+      /\b(checkout|place order|complete\s+(a\s+|your\s+)?purchase|complete\s+(a\s+|your\s+)?order|purchase|buy now|pay now|make a payment|payment)\b/,
+  },
   {
     archetype: 'bookings',
     pattern:
@@ -2060,11 +2064,17 @@ export function parseDocumentHeightMeta(html: string, device: DesignDevice): num
 }
 
 /**
- * Actual canvas display size for a frame (R38.35.1 Part B): responsive
- * device width always; document-style screens show their trusted
- * full-page height for that device, app-shell screens keep the device
- * viewport height. Foreign/legacy HTML without trusted meta falls back
- * to the viewport height — never a fabricated measurement.
+ * Actual canvas display size for a frame (R38.35.1 Part B, invariant
+ * enforced in R38.36.3 §1): the frame width is always the device
+ * viewport width, and the frame height is
+ * `max(deviceViewport.height, trustedDocumentContentHeight)` — a sparse
+ * trusted estimate (e.g. a short details page estimating ~335px on
+ * desktop) must never shrink the frame below the device viewport,
+ * while genuinely long documents keep their full trusted height.
+ * Viewport-constrained app-shell screens (dashboard/auth) keep the
+ * device height. Missing/invalid meta normalises to the device height.
+ * This is a pure display-time correction: stored screen data and its
+ * version history are never rewritten by rendering (§8).
  */
 export function resolveFrameDisplaySize(
   screen: DesignScreen,
@@ -2072,10 +2082,17 @@ export function resolveFrameDisplaySize(
 ): { width: number; height: number } {
   const viewport = resolveScreenViewport(screen)
   const device = screen.device ?? deviceForViewport(viewport)
+  const deviceViewport = DESIGN_DEVICE_VIEWPORTS[device]
+  const width =
+    Number.isFinite(viewport.width) && viewport.width > 0 ? viewport.width : deviceViewport.width
+  const viewportHeight =
+    Number.isFinite(viewport.height) && viewport.height > 0
+      ? viewport.height
+      : deviceViewport.height
   const archetype = html ? parseScreenArchetype(html) : null
   const metaHeight =
     archetype && FULL_PAGE_ARCHETYPES[archetype] ? parseDocumentHeightMeta(html, device) : null
-  return { width: viewport.width, height: metaHeight ?? viewport.height }
+  return { width, height: Math.max(viewportHeight, metaHeight ?? viewportHeight) }
 }
 
 /**
@@ -2136,4 +2153,37 @@ export function resolveScreenHtml(input: ScreenDocumentInput): string {
   const stored = input.screen.html?.trim()
   if (stored) return finalizeFrameDocument(stored)
   return buildScreenHtml(input)
+}
+
+/** Marker on the display-only chrome style injected below. */
+export const FRAME_DISPLAY_CHROME_MARKER = 'data-specenter-frame-chrome'
+
+/**
+ * Presentation-only copy of a canonical frame document for iframe
+ * display (R38.36.3 §6/§7): hides scrollbars and reserves no scrollbar
+ * gutter inside the isolated design surface, and ensures the document
+ * background fills the corrected frame height. This NEVER mutates
+ * canonical stored HTML — Code inspection and export keep rendering
+ * `resolveScreenHtml` untouched — and it deliberately does not use
+ * `overflow: hidden`: content stays fully rendered and preview
+ * scrolling remains functional, only the scrollbar chrome is removed.
+ * Idempotent: a document already carrying the marker is returned as-is.
+ */
+export function prepareFrameHtmlForDisplay(html: string): string {
+  const trimmed = html.trim()
+  if (!trimmed || trimmed.includes(FRAME_DISPLAY_CHROME_MARKER)) return html
+  const style =
+    `<style ${FRAME_DISPLAY_CHROME_MARKER}>` +
+    'html,body{min-height:100%;scrollbar-width:none;scrollbar-gutter:auto}' +
+    '*,*::before,*::after{scrollbar-width:none}' +
+    '::-webkit-scrollbar{display:none;width:0;height:0}' +
+    '::-webkit-scrollbar-thumb,::-webkit-scrollbar-track{background:transparent}' +
+    '</style>'
+  if (/<\/head\s*>/i.test(trimmed)) {
+    return trimmed.replace(/<\/head\s*>/i, `${style}</head>`)
+  }
+  if (/<html(\s[^>]*)?>/i.test(trimmed)) {
+    return trimmed.replace(/<html(\s[^>]*)?>/i, `$1<head>${style}</head>`)
+  }
+  return `<!DOCTYPE html>\n<html lang="en">\n<head>${style}</head>\n<body>\n${trimmed}\n</body>\n</html>`
 }

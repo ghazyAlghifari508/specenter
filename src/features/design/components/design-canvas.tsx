@@ -29,7 +29,7 @@ import {
   hasOverlappingFrames,
   isLegacySeedLayout,
   isObsoleteWrappedLayout,
-  labelScaleForZoom,
+  headerScaleForZoom,
   resolveFrameBounds,
   resolveScreenViewport,
   screenDeltaToCanvas,
@@ -45,7 +45,7 @@ import {
   normalizeWheelDelta,
 } from '../domain/canvas-gesture'
 import { resolveFrameDisplaySize, resolveScreenHtml } from '../domain/frame-document'
-import { DesignFrame } from './design-frame'
+import { DesignFrame, DesignFrameScreenOverlay } from './design-frame'
 import { FrameToolbar } from './frame-toolbar'
 import { DesignFrameCodeDialog, DesignFramePreviewDialog } from './frame-dialogs'
 
@@ -144,6 +144,11 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
 
   const htmlByScreenId = useMemo(() => {
     const map = new Map<string, string>()
+    // Legacy screens without stored HTML rebuild from the screen list:
+    // every screen name feeds the app-shell navigation so the fallback
+    // document reads as a real application page, not a lone sidebar
+    // repeating the current screen (R38.36.3 §2).
+    const navigationTitles = effectiveScreens.map((screen) => screen.name)
     for (const screen of effectiveScreens) {
       map.set(
         screen.id,
@@ -152,6 +157,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
           direction: artifact.designDirection,
           featureTitles: [screen.name],
           criteriaTitles: [],
+          navigationTitles,
         }),
       )
     }
@@ -554,6 +560,20 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
     }
   }, [artifact.screens, arrangeAllFrames, displaySizes])
 
+  // Deleted/unavailable frames leave no orphaned overlays (R38.36.3 §5):
+  // selection, dialogs, and drag state referencing a screen that no
+  // longer exists are cleared as soon as the artifact changes.
+  useEffect(() => {
+    const ids = new Set(artifact.screens.map((screen) => screen.id))
+    if (selectedId && !ids.has(selectedId)) setSelectedId(null)
+    if (previewId && !ids.has(previewId)) setPreviewId(null)
+    if (codeId && !ids.has(codeId)) setCodeId(null)
+    if (draggingId && !ids.has(draggingId)) {
+      setDraggingId(null)
+      setDragPositions({})
+    }
+  }, [artifact.screens, selectedId, previewId, codeId, draggingId])
+
   const screenById = useMemo(
     () => new Map(effectiveScreens.map((screen) => [screen.id, screen])),
     [effectiveScreens],
@@ -604,23 +624,52 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
               selected={selected}
               dragging={draggingId === bound.screenId}
               panMode={panMode}
-              labelScale={labelScaleForZoom(currentZoom)}
-              onSelectRequest={() => setSelectedId(bound.screenId)}
-              toolbar={
-                <FrameToolbar
-                  screenName={screen.name}
-                  zoom={currentZoom}
-                  device={screen.device ?? deviceForViewport(resolveScreenViewport(screen))}
-                  onPreview={() => setPreviewId(bound.screenId)}
-                  onDeviceChange={(device) => handleDeviceChange(bound.screenId, device)}
-                  onCode={() => setCodeId(bound.screenId)}
-                  onFocus={() => focusBound(renderedBound)}
-                />
-              }
             />
           )
         })}
       </div>
+
+      {/* Screen-space frame overlays (R38.36.3 §5): header (device icon +
+          screen name, no dimension labels §4) and the selected frame's
+          toolbar live OUTSIDE the scaled layer, projected from each
+          frame's rendered bounds so they follow pan/zoom/drag exactly
+          and disappear when their frame leaves the viewport. */}
+      {view ? (
+        <div className="pointer-events-none absolute inset-0 z-10">
+          {bounds.map((bound) => {
+            const screen = screenById.get(bound.screenId)
+            if (!screen) return null
+            const dragPosition = dragPositions[bound.screenId]
+            const renderedBound: FrameBounds = dragPosition
+              ? { ...bound, x: dragPosition.x, y: dragPosition.y }
+              : bound
+            const selected = selectedId === bound.screenId
+            return (
+              <DesignFrameScreenOverlay
+                key={bound.screenId}
+                screen={screen}
+                bound={renderedBound}
+                view={view}
+                viewportSize={size}
+                selected={selected}
+                panMode={panMode}
+                headerScale={headerScaleForZoom(view.zoom)}
+                onSelectRequest={() => setSelectedId(bound.screenId)}
+                toolbar={
+                  <FrameToolbar
+                    screenName={screen.name}
+                    device={screen.device ?? deviceForViewport(resolveScreenViewport(screen))}
+                    onPreview={() => setPreviewId(bound.screenId)}
+                    onDeviceChange={(device) => handleDeviceChange(bound.screenId, device)}
+                    onCode={() => setCodeId(bound.screenId)}
+                    onFocus={() => focusBound(renderedBound)}
+                  />
+                }
+              />
+            )
+          })}
+        </div>
+      ) : null}
 
       {/* Canvas tools (R38.35.1 §12–§14): the shared Feature/Task Canvas
           FloatingTools component itself, at the same top-left position —

@@ -1,13 +1,16 @@
-import { memo, type ReactNode } from 'react'
+import { memo, useMemo, type ReactNode } from 'react'
 import { AlertTriangle, Monitor, Smartphone, Tablet } from 'lucide-react'
 import type { DesignScreen } from '@/schemas/design'
 import {
-  DESIGN_DEVICE_LABELS,
   DESIGN_FRAME_HEADER_PX,
   deviceForViewport,
   resolveScreenViewport,
+  screenRectForFrame,
+  screenRectIntersectsViewport,
+  type CanvasView,
   type FrameBounds,
 } from '../domain/canvas-layout'
+import { prepareFrameHtmlForDisplay } from '../domain/frame-document'
 
 const DEVICE_ICONS = {
   desktop: Monitor,
@@ -17,25 +20,28 @@ const DEVICE_ICONS = {
 
 export interface DesignFrameProps {
   screen: DesignScreen
+  /** World-space bounds; height includes the screen-space header zone. */
   bounds: FrameBounds
   /** Canonical document for this frame (stored HTML or deterministic build). */
   html: string
   selected: boolean
   dragging: boolean
   panMode: boolean
-  /** Label counter-scale for current zoom (R38.35.1 §1): ≥1, capped. */
-  labelScale: number
-  onSelectRequest: () => void
-  toolbar?: ReactNode
 }
 
 /**
- * One design frame on the canvas (p3 §12/§24): a label row outside the
- * frame (canonical screen name + device label) above a live HTML surface.
+ * One design frame surface on the canvas (p3 §12/§24): the live HTML
+ * surface only. The frame header (device icon + screen name) and the
+ * contextual toolbar are NOT rendered here — they live in
+ * {@link DesignFrameScreenOverlay}, a true screen-space layer
+ * (R38.36.3 §5), so no overlay text can detach from its frame while
+ * panning or zooming, and offscreen frames leave no orphaned labels.
+ * Dimension labels are not shown on the canvas at all (§4); device
+ * dimensions remain available in the Preview dialog.
  *
  * The document renders in a fully sandboxed iframe (`sandbox=""` — no
- * allow-scripts, no allow-same-origin) so frame markup can never reach the
- * app DOM, storage, or network (§8). In canvas mode the iframe takes no
+ * allow-scripts, no allow-same-origin) so frame markup can never reach
+ * the app DOM, storage, or network (§8). In canvas mode the iframe takes no
  * pointer events; an overlay owns selection/drag/pan gestures instead
  * (§23). The component is memoised on stable inputs so selection, pan,
  * zoom, and sidebar changes never reload the document (§31).
@@ -47,17 +53,16 @@ export const DesignFrame = memo(function DesignFrame({
   selected,
   dragging,
   panMode,
-  labelScale,
-  onSelectRequest,
-  toolbar,
 }: DesignFrameProps) {
-  const viewport = resolveScreenViewport(screen)
-  const device = screen.device ?? deviceForViewport(viewport)
-  const DeviceIcon = DEVICE_ICONS[device]
   const hasDocument = html.trim().length > 0
   // Actual rendered content size (R38.35.1 Part B): bounds height includes
-  // the label header; the rest is the frame surface (full-page or viewport).
+  // the header zone reserved above the surface; the rest is the frame
+  // surface (full-page or viewport height, floored by the device viewport
+  // per R38.36.3 §1 via resolveFrameDisplaySize). The app background of
+  // the document fills this surface because the iframe is exactly this
+  // size and the display preparation keeps html/body at min-height 100%.
   const contentHeight = bounds.height - DESIGN_FRAME_HEADER_PX
+  const displayHtml = useMemo(() => prepareFrameHtmlForDisplay(html), [html])
 
   return (
     <article
@@ -65,7 +70,7 @@ export const DesignFrame = memo(function DesignFrame({
       data-frame-id={screen.id}
       data-screen-id={screen.id}
       aria-label={`Frame ${screen.name}`}
-      className="absolute flex flex-col select-none"
+      className="absolute select-none"
       style={{
         left: bounds.x,
         top: bounds.y,
@@ -73,42 +78,21 @@ export const DesignFrame = memo(function DesignFrame({
         zIndex: dragging ? 40 : selected ? 30 : 10,
       }}
     >
-      {selected ? toolbar : null}
-
-      <div
-        className="flex h-7 items-center justify-between gap-2 px-0.5"
-        style={{ transform: `scale(${labelScale})`, transformOrigin: '0 100%' }}
-      >
-        <button
-          type="button"
-          data-canvas-gesture-surface=""
-          title={screen.name}
-          aria-label={`Select frame ${screen.name}`}
-          aria-pressed={selected}
-          onClick={() => {
-            if (!panMode) onSelectRequest()
-          }}
-          className="flex min-w-0 items-center gap-1.5 text-left text-[12px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          <DeviceIcon className="size-3.5 shrink-0 text-foreground-secondary" aria-hidden="true" />
-          <span className="truncate">{screen.name}</span>
-        </button>
-        <span className="shrink-0 text-[11px] text-foreground-secondary">
-          {DESIGN_DEVICE_LABELS[device]} · {bounds.width}×{contentHeight}
-        </span>
-      </div>
-
       <div
         className={`relative overflow-hidden rounded-[10px] border bg-white ${
           selected ? 'border-accent outline-2 outline-offset-2 outline-accent' : 'border-border'
         }`}
-        style={{ width: bounds.width, height: contentHeight }}
+        style={{
+          width: bounds.width,
+          height: contentHeight,
+          marginTop: DESIGN_FRAME_HEADER_PX,
+        }}
       >
         {hasDocument ? (
           <iframe
             title={screen.name}
             sandbox=""
-            srcDoc={html}
+            srcDoc={displayHtml}
             data-testid="design-frame-iframe"
             className="pointer-events-none absolute inset-0 block border-0 bg-white"
             style={{ width: bounds.width, height: contentHeight }}
@@ -137,3 +121,93 @@ export const DesignFrame = memo(function DesignFrame({
     </article>
   )
 })
+
+export interface DesignFrameScreenOverlayProps {
+  screen: DesignScreen
+  /** Rendered world-space bounds (drag position applied by the canvas). */
+  bound: FrameBounds
+  view: CanvasView
+  /** Measured canvas container size; zero means not yet measured. */
+  viewportSize: { width: number; height: number }
+  selected: boolean
+  panMode: boolean
+  /** Effective header scale in screen space (`headerScaleForZoom`): ≥1, capped. */
+  headerScale: number
+  onSelectRequest: () => void
+  /** Contextual toolbar for the selected frame; rendered only when selected. */
+  toolbar?: ReactNode
+}
+
+/**
+ * Screen-space overlay for one frame (R38.36.3 §5): the header (device
+ * icon + screen name ONLY — no canvas dimension labels, §4) and the
+ * selected frame's contextual toolbar, positioned from the frame's
+ * projected screen rect so every part follows pan, zoom, and drag
+ * exactly with the frame surface. Frames fully outside the viewport
+ * render nothing — no floating labels or orphaned toolbars in empty
+ * canvas space. The toolbar keeps a constant readable screen-space
+ * size; the header uses the zoom-compensated `headerScale` so its net
+ * screen size matches the previous in-layer rendering exactly (no
+ * inflation at fit zoom).
+ */
+export function DesignFrameScreenOverlay({
+  screen,
+  bound,
+  view,
+  viewportSize,
+  selected,
+  panMode,
+  headerScale,
+  onSelectRequest,
+  toolbar,
+}: DesignFrameScreenOverlayProps) {
+  const rect = screenRectForFrame(bound, view)
+  if (!screenRectIntersectsViewport(rect, viewportSize)) return null
+
+  const device = screen.device ?? deviceForViewport(resolveScreenViewport(screen))
+  const DeviceIcon = DEVICE_ICONS[device]
+  const headerVisualHeight = DESIGN_FRAME_HEADER_PX * headerScale
+  const surfaceTop = rect.y + DESIGN_FRAME_HEADER_PX * view.zoom
+
+  return (
+    <div
+      data-frame-overlay={screen.id}
+      data-frame-id={screen.id}
+      className="pointer-events-none absolute"
+      style={{ left: rect.x, top: surfaceTop, width: rect.width, height: 0 }}
+    >
+      <div
+        data-frame-header={screen.id}
+        className="absolute bottom-0 left-0 flex h-7 items-center gap-2 px-0.5"
+        style={{
+          width: rect.width / headerScale,
+          transform: `scale(${headerScale})`,
+          transformOrigin: '0 100%',
+        }}
+      >
+        <button
+          type="button"
+          data-canvas-gesture-surface=""
+          title={screen.name}
+          aria-label={`Select frame ${screen.name}`}
+          aria-pressed={selected}
+          onClick={() => {
+            if (!panMode) onSelectRequest()
+          }}
+          className="pointer-events-auto flex min-w-0 items-center gap-1.5 text-left text-[12px] font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <DeviceIcon className="size-3.5 shrink-0 text-foreground-secondary" aria-hidden="true" />
+          <span className="truncate">{screen.name}</span>
+        </button>
+      </div>
+      {selected && toolbar ? (
+        <div
+          className="pointer-events-auto absolute left-0"
+          style={{ bottom: headerVisualHeight + 4 }}
+        >
+          {toolbar}
+        </div>
+      ) : null}
+    </div>
+  )
+}

@@ -14,7 +14,7 @@ import {
   deviceForViewport,
   resolveScreenViewport,
 } from '../domain/canvas-layout'
-import { resolveFrameDisplaySize } from '../domain/frame-document'
+import { prepareFrameHtmlForDisplay, resolveFrameDisplaySize } from '../domain/frame-document'
 
 export interface DesignFramePreviewDialogProps {
   screen: DesignScreen | null
@@ -25,8 +25,11 @@ export interface DesignFramePreviewDialogProps {
 /**
  * Full-size Preview (p3 §20): the same canonical document, at the same
  * device viewport, in the same fully-sandboxed iframe — with safe local
- * scrolling/interaction (§23). The dialog primitive restores focus to the
- * trigger on close; canvas state is untouched.
+ * scrolling/interaction (§23). The iframe receives the R38.36.3
+ * display preparation (scrollbar chrome hidden, §6) while scrolling
+ * stays functional; the canonical document shown in Code is untouched.
+ * The dialog primitive restores focus to the trigger on close; canvas
+ * state is untouched.
  */
 export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFramePreviewDialogProps) {
   // Actual rendered size (R38.35.1 Part B): full-page height for
@@ -60,7 +63,7 @@ export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFrameP
               <iframe
                 title={screen.name}
                 sandbox=""
-                srcDoc={html}
+                srcDoc={prepareFrameHtmlForDisplay(html)}
                 data-testid="frame-preview-iframe"
                 className="block border-0 bg-white"
                 style={{ width: displaySize.width, height: displaySize.height }}
