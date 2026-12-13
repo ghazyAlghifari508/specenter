@@ -40,11 +40,7 @@ export function TaskKanbanView({
   const phases = useMemo(() => (workspace ? getTaskPhases(workspace) : []), [workspace])
   const scopedTasks = useMemo(() => {
     if (!workspace) return []
-    return getTasksByPhase(
-      workspace.tasks,
-      phases,
-      getActivePhaseId(phases, phaseId),
-    )
+    return getTasksByPhase(workspace.tasks, phases, getActivePhaseId(phases, phaseId))
   }, [workspace, phases, phaseId])
 
   const groups = useMemo(
@@ -54,35 +50,8 @@ export function TaskKanbanView({
 
   if (!workspace) return null
 
-  const scopedIds = scopedTasks.map((task) => task.id)
-  const selectedInScope = scopedIds.filter((id) => selectedTaskIds.includes(id)).length
-
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-3 py-3 lg:px-5">
-      <div className="mb-2 flex h-7 shrink-0 items-center justify-end gap-3 text-[12px] text-foreground-secondary">
-        {selectedInScope > 0 ? (
-          <>
-            <span>{selectedInScope} selected</span>
-            <button
-              type="button"
-              onClick={() => setTasksSelected(scopedIds, false)}
-              className="font-medium text-foreground hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              Deselect all
-            </button>
-          </>
-        ) : null}
-        {scopedIds.length > 0 ? (
-          <button
-            type="button"
-            onClick={() => setTasksSelected(scopedIds, true)}
-            className="font-medium text-foreground hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            Select all
-          </button>
-        ) : null}
-      </div>
-
       <div className="task-kanban-scroll flex min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden pb-1">
         {groups.map((group) => (
           <KanbanColumn
