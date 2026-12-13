@@ -793,6 +793,53 @@ describe('feature/subfeatures/tasks connections (R38.36.5 §10)', () => {
     ])
   })
 
+  it('continues fully subfeature-owned product collections through the Subfeatures Container (R38.40)', () => {
+    const { nodes, signInId, sessionsId } = hierarchyFixture()
+    const tasks = [
+      makeTask({ id: 's1', featureIds: ['feat_auth'], subfeatureIds: [signInId] }),
+      makeTask({ id: 's2', featureIds: ['feat_auth'], subfeatureIds: [sessionsId] }),
+    ]
+    const graph = buildTaskHierarchyGraph(nodes, tasks)
+    const { visible, edges } = visibleEdges(graph)
+    const subContainerId = subfeaturesContainerNodeId('feat_auth')
+    const tasksId = tasksContainerNodeId('feat_auth')
+    const container = graph.containersByOwner.get('feat_auth')!
+
+    expect(container.scope).toBe('subfeature')
+    expect(container.tasks.map((task) => task.id)).toEqual(['s1', 's2'])
+    expect(edges).toContainEqual(
+      expect.objectContaining({
+        source: subContainerId,
+        target: tasksId,
+        edgeKind: 'tasks',
+      }),
+    )
+    expect(edges.some((edge) => edge.source === 'feat_auth' && edge.target === tasksId)).toBe(false)
+    // Layout keeps the established Tasks column; the edge carries the
+    // subfeature-owned relationship.
+    expect(visible.layoutNodes.find((node) => node.id === tasksId)?.parentId).toBe('feat_auth')
+
+    // Collapsing the owning feature still hides the whole chain.
+    const collapsed = visibleEdges(graph, ['feat_auth'])
+    expect(collapsed.edges.some((edge) => edge.target === tasksId)).toBe(false)
+    expect(collapsed.visible.layoutNodes.some((node) => node.id === subContainerId)).toBe(false)
+  })
+
+  it('keeps mixed legacy collections attached to the feature (R38.40)', () => {
+    const { nodes, signInId } = hierarchyFixture()
+    const graph = buildTaskHierarchyGraph(nodes, [
+      makeTask({ id: 'legacy', featureIds: ['feat_auth'] }),
+      makeTask({ id: 'new', featureIds: ['feat_auth'], subfeatureIds: [signInId] }),
+    ])
+    expect(graph.containersByOwner.get('feat_auth')!.scope).toBe('feature')
+    const { edges } = visibleEdges(graph)
+    expect(
+      edges.some(
+        (edge) => edge.source === 'feat_auth' && edge.target === tasksContainerNodeId('feat_auth'),
+      ),
+    ).toBe(true)
+  })
+
   it('never emits root-to-tasks or module-to-tasks edges', () => {
     const { nodes, rootId, platformId } = hierarchyFixture()
     const graph = buildTaskHierarchyGraph(nodes, [

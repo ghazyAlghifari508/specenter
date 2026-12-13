@@ -58,7 +58,13 @@ export interface TaskContainerInfo {
   ownerTitle: string
   /** How this container attaches to the hierarchy (R38.36.5 §2, §5, §6). */
   branchKind: TaskContainerBranchKind
-  /** Parent of the owner node: module for features, Foundation/module/recovery node for derived groups. */
+  /**
+   * R38.40 §10: product collections whose tasks all carry valid subfeatures of
+   * the owning feature continue through the Subfeatures Container; legacy or
+   * mixed collections keep the truthful direct feature connection.
+   */
+  scope: 'feature' | 'subfeature'
+  /** Canvas node the container attaches to (feature, Subfeatures Container, or derived group). */
   parentId: string | null
   /**
    * Complete aggregated branch collection in canonical workspace order:
@@ -498,6 +504,15 @@ export function buildTaskHierarchyGraph(
   const containers: TaskContainerInfo[] = []
   const containersByOwner = new Map<string, TaskContainerInfo>()
   const dimensions: NodeDimensionsMap = {}
+  const subfeatureIdsByFeature = new Map<string, Set<string>>()
+  for (const node of hierarchyNodes) {
+    if (node.kind !== 'subfeature' || !node.parentId) {
+      continue
+    }
+    const ids = subfeatureIdsByFeature.get(node.parentId) ?? new Set<string>()
+    ids.add(node.id)
+    subfeatureIdsByFeature.set(node.parentId, ids)
+  }
 
   const buildContainer = (
     ownerId: string,
@@ -509,12 +524,23 @@ export function buildTaskHierarchyGraph(
   ): TaskContainerInfo => {
     const ownedTasks = entries.map((entry) => entry.task)
     const fallbackDirect: TaskDirectOwner = { id: ownerId, kind: ownerKind, title: ownerTitle }
+    const featureSubfeatureIds =
+      branchKind === 'feature' ? subfeatureIdsByFeature.get(ownerId) : undefined
+    const allTasksSubfeatureOwned =
+      !!featureSubfeatureIds &&
+      featureSubfeatureIds.size > 0 &&
+      ownedTasks.length > 0 &&
+      ownedTasks.every((task) =>
+        (task.subfeatureIds ?? []).some((id) => featureSubfeatureIds.has(id)),
+      )
+    const scope: TaskContainerInfo['scope'] = allTasksSubfeatureOwned ? 'subfeature' : 'feature'
     const container: TaskContainerInfo = {
       id: tasksContainerNodeId(ownerId),
       ownerId,
       ownerKind,
       ownerTitle,
       branchKind,
+      scope,
       parentId,
       tasks: ownedTasks,
       previewTasks: entries.slice(0, MAX_CONTAINER_PREVIEW_TASKS).map((entry) => {
@@ -631,6 +657,8 @@ export function buildTaskHierarchyGraph(
     ...containers.map((container) => ({
       id: container.id,
       kind: TASKS_CONTAINER_KIND,
+      // Layout keeps the established hierarchy column; only the drawn edge is
+      // routed through the Subfeatures Container for subfeature-owned work.
       parentId: container.ownerId,
       order: 0,
     })),
@@ -757,18 +785,21 @@ export interface TaskHierarchyEdgeSpec {
 }
 
 /**
- * Logical connections for the visible graph (R38.36.5 §10): module/feature
- * (canonical or derived) nodes connect from their parent; a Subfeatures
- * Container connects from its feature; a Tasks Container connects directly
- * from its owning feature-level node — never exclusively through the
- * Subfeatures Container, never from the project root or a module. Both
- * endpoints must be visible, so collapsing a branch removes its edges.
+ * Logical connections for the visible graph (R38.36.5 §10, R38.40 §10):
+ * module/feature (canonical or derived) nodes connect from their parent; a
+ * Subfeatures Container connects from its feature; a Tasks Container
+ * connects from its attached parent — the Subfeatures Container when every
+ * task carries a valid subfeature of the owning feature, the feature node for
+ * legacy or mixed collections, or the derived technical group. Never from the
+ * project root or a module. Both endpoints must be visible, so collapsing a
+ * branch removes its edges.
  */
 export function buildTaskHierarchyEdges(
   graph: TaskHierarchyGraph,
   visibleLayoutNodeIds: ReadonlySet<string>,
 ): TaskHierarchyEdgeSpec[] {
   const edges: TaskHierarchyEdgeSpec[] = []
+  const containerByNodeId = new Map(graph.containers.map((container) => [container.id, container]))
   for (const node of graph.layoutNodes) {
     if (
       !node.parentId ||
@@ -792,9 +823,17 @@ export function buildTaskHierarchyEdges(
         edgeKind: 'subfeatures',
       })
     } else if (node.kind === TASKS_CONTAINER_KIND) {
+      const container = containerByNodeId.get(node.id)
+      const source =
+        container?.branchKind === 'feature' && container.scope === 'subfeature'
+          ? subfeaturesContainerNodeId(container.ownerId)
+          : node.parentId
+      if (!source || !visibleLayoutNodeIds.has(source)) {
+        continue
+      }
       edges.push({
-        id: `e_${node.parentId}__${node.id}`,
-        source: node.parentId,
+        id: `e_${source}__${node.id}`,
+        source,
         target: node.id,
         edgeKind: 'tasks',
       })
