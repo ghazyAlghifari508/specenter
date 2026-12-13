@@ -7,7 +7,10 @@ import {
   computeHierarchyCounts,
   getVisibleSubfeatureGroups,
 } from '@/features/feature-canvas/domain/hierarchy-selectors'
-import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layout/elk-layout'
+import {
+  computeHierarchyLayoutPositions,
+  resolveParentCenterY,
+} from '@/features/feature-canvas/layout/elk-layout'
 import type { ImplementationTask } from '@/schemas/task'
 import {
   FOUNDATION_NODE_ID,
@@ -488,38 +491,40 @@ describe('task hierarchy graph derivation', () => {
     expect(authBandBottom).toBeLessThanOrEqual(billingBandTop)
 
     // Foundation occupies the module column before product modules; its group
-    // occupies the feature column; its tasks occupy the tasks column.
+    // occupies the feature column. Foundation has no subfeatures container,
+    // so its tasks sit in the compact column right of the feature-level
+    // group — NOT the far column reserved for auth's genuine subfeatures
+    // container (R38.37 §5).
     expect(rect(FOUNDATION_NODE_ID).x).toBe(rect(platformId).x)
     expect(rect(foundationGroup.id).x).toBe(rect('feat_auth').x)
-    expect(rect(foundationTasksId).x).toBe(rect(authTasksId).x)
+    expect(rect(foundationTasksId).x).toBe(rect('feat_billing').x + rect('feat_billing').width + 80)
+    expect(rect(foundationTasksId).x).toBeLessThan(rect(authTasksId).x)
     expect(rect(foundationTasksId).y).toBeLessThan(rect(platformId).y)
 
     // Module-wide work sits in an intermediate group inside its module, in
-    // the tasks column below the module's product feature rows.
+    // the same compact tasks column (no subfeatures) below the module's
+    // product feature rows.
     expect(moduleGroup.parentId).toBe(platformId)
     expect(rect(moduleGroup.id).x).toBe(rect('feat_auth').x)
-    expect(rect(moduleTasksId).x).toBe(rect(authTasksId).x)
+    expect(rect(moduleTasksId).x).toBe(rect(foundationTasksId).x)
     expect(rect(moduleTasksId).y).toBeGreaterThan(rect('feat_billing').y)
 
-    // Module is vertically centered over its complete branch band.
-    const platformBandRects = [
-      'feat_auth',
-      subContainerId,
-      authTasksId,
-      'feat_billing',
-      billingTasksId,
-      moduleGroup.id,
-      moduleTasksId,
-    ].map((id) => rect(id))
-    const bandTop = Math.min(...platformBandRects.map((r) => r.y))
-    const bandBottom = Math.max(...platformBandRects.map((r) => r.y + r.height))
-    expect(Math.abs(centerY(platformId) - (bandTop + bandBottom) / 2)).toBeLessThanOrEqual(2)
-
-    // Project root is vertically centered against the complete arrangement.
-    const allRects = graph.layoutNodes.filter((n) => n.id !== rootId).map((n) => rect(n.id))
-    const totalTop = Math.min(...allRects.map((r) => r.y))
-    const totalBottom = Math.max(...allRects.map((r) => r.y + r.height))
-    expect(Math.abs(centerY(rootId) - (totalTop + totalBottom) / 2)).toBeLessThanOrEqual(2)
+    // A parent aligns with the ACTUAL centre of its middle direct child
+    // (R38.37 §3) — recursively for modules over features and the project
+    // root over modules — not the midpoint of its allocated band.
+    const middleChildCenterY = (parentId: string, kind: string) => {
+      const centers = graph.layoutNodes
+        .filter((n) => n.parentId === parentId && n.kind === kind)
+        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+        .map((n) => centerY(n.id))
+      expect(centers.length).toBeGreaterThan(0)
+      const mid = Math.floor(centers.length / 2)
+      return centers.length % 2 === 1 ? centers[mid]! : (centers[mid - 1]! + centers[mid]!) / 2
+    }
+    expect(
+      Math.abs(centerY(platformId) - middleChildCenterY(platformId, 'feature')),
+    ).toBeLessThanOrEqual(1)
+    expect(Math.abs(centerY(rootId) - middleChildCenterY(rootId, 'module'))).toBeLessThanOrEqual(1)
     expect(positions[rootId]).toBeDefined()
 
     // A status-only change (same aggregation) must not move any node.
@@ -863,5 +868,266 @@ describe('collapse and expand behaviour (R38.36.5 §9)', () => {
       graph.subfeatureContainers.map((c) => c.id),
     )
     expect(restored.layoutNodes.map((n) => n.id)).toEqual(graph.layoutNodes.map((n) => n.id))
+  })
+})
+
+describe('parent alignment and compact task spacing (R38.37)', () => {
+  type LayoutNode = { id: string; kind: string; parentId: string | null; order: number }
+  type Dims = Record<string, { width: number; height: number }>
+
+  const n = (id: string, kind: string, parentId: string | null, order: number): LayoutNode => ({
+    id,
+    kind,
+    parentId,
+    order,
+  })
+  const centerYOf = (positions: Record<string, { x: number; y: number }>, dims: Dims, id: string) =>
+    positions[id]!.y + dims[id]!.height / 2
+  const expectNoOverlaps = (
+    positions: Record<string, { x: number; y: number }>,
+    dims: Dims,
+    ids: readonly string[],
+  ) => {
+    const rects = ids.map((id) => ({
+      id,
+      x: positions[id]!.x,
+      y: positions[id]!.y,
+      width: dims[id]!.width,
+      height: dims[id]!.height,
+    }))
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        expect(rectsOverlap(rects[i]!, rects[j]!)).toBe(false)
+      }
+    }
+  }
+
+  it('resolves the parent centre from ordered child centres (odd/even/single/empty)', () => {
+    expect(resolveParentCenterY([42])).toBe(42)
+    expect(resolveParentCenterY([0, 100, 300])).toBe(100)
+    expect(resolveParentCenterY([0, 100, 300, 600])).toBe(200)
+    expect(resolveParentCenterY([10, 20, 30, 40, 50])).toBe(30)
+    expect(resolveParentCenterY([])).toBeNaN()
+  })
+
+  it('aligns a module and root with the middle feature when branch heights are unequal (3 children)', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+      f0: { width: 176, height: 120 },
+      f1: { width: 240, height: 40 },
+      f2: { width: 176, height: 200 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('mod', 'module', 'root', 0),
+      n('f0', 'feature', 'mod', 0),
+      n('f1', 'feature', 'mod', 1),
+      n('f2', 'feature', 'mod', 2),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    // Middle direct child rules — the old band midpoint would be 244 here.
+    expect(centerYOf(positions, dims, 'mod')).toBe(centerYOf(positions, dims, 'f1'))
+    expect(centerYOf(positions, dims, 'mod')).not.toBe(244)
+    // Root has a single direct child (the module): align directly with it.
+    expect(centerYOf(positions, dims, 'root')).toBe(centerYOf(positions, dims, 'mod'))
+    // Mixed widths still share the feature column.
+    expect(positions.f1!.x).toBe(positions.f0!.x)
+    expect(positions.f2!.x).toBe(positions.f0!.x)
+    expectNoOverlaps(positions, dims, Object.keys(dims))
+  })
+
+  it('aligns a module halfway between the two middle features (even child count)', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+      f0: { width: 176, height: 100 },
+      f1: { width: 176, height: 40 },
+      f2: { width: 176, height: 200 },
+      f3: { width: 176, height: 60 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('mod', 'module', 'root', 0),
+      n('f0', 'feature', 'mod', 0),
+      n('f1', 'feature', 'mod', 1),
+      n('f2', 'feature', 'mod', 2),
+      n('f3', 'feature', 'mod', 3),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    const expected = (centerYOf(positions, dims, 'f1') + centerYOf(positions, dims, 'f2')) / 2
+    expect(centerYOf(positions, dims, 'mod')).toBe(expected)
+    expectNoOverlaps(positions, dims, Object.keys(dims))
+  })
+
+  it('aligns every level directly with a single child, including a tall tasks container', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+      feat: { width: 176, height: 56 },
+      'tasks:feat': { width: 224, height: 180 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('mod', 'module', 'root', 0),
+      n('feat', 'feature', 'mod', 0),
+      n('tasks:feat', 'tasks-container', 'feat', 0),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    // Feature ↔ its only child: perfectly horizontal connection.
+    expect(centerYOf(positions, dims, 'feat')).toBe(centerYOf(positions, dims, 'tasks:feat'))
+    expect(centerYOf(positions, dims, 'mod')).toBe(centerYOf(positions, dims, 'feat'))
+    expect(centerYOf(positions, dims, 'root')).toBe(centerYOf(positions, dims, 'mod'))
+    expectNoOverlaps(positions, dims, Object.keys(dims))
+  })
+
+  it('keeps the allocated-position fallback for a featureless module', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+    }
+    const positions = computeHierarchyLayoutPositions(
+      [n('root', 'project', null, 0), n('mod', 'module', 'root', 0)],
+      dims,
+    )
+    expect(positions.mod).toEqual({ x: 340, y: 40 })
+    expect(centerYOf(positions, dims, 'root')).toBe(centerYOf(positions, dims, 'mod'))
+  })
+
+  it('places tasks compactly without reserving an empty subfeatures column, per branch', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+      featCanonical: { width: 176, height: 56 },
+      subA: { width: 158, height: 34 },
+      subB: { width: 158, height: 34 },
+      [subfeaturesContainerNodeId('featCanonical')]: { width: 224, height: 90 },
+      'tasks:featCanonical': { width: 224, height: 90 },
+      featPlain: { width: 176, height: 56 },
+      'tasks:featPlain': { width: 224, height: 90 },
+      featExplicit: { width: 176, height: 56 },
+      explicitSubs: { width: 224, height: 90 },
+      'tasks:featExplicit': { width: 224, height: 90 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('mod', 'module', 'root', 0),
+      n('featCanonical', 'feature', 'mod', 0),
+      n('subA', 'subfeature', 'featCanonical', 0),
+      n('subB', 'subfeature', 'featCanonical', 1),
+      n('tasks:featCanonical', 'tasks-container', 'featCanonical', 0),
+      n('featPlain', 'feature', 'mod', 1),
+      n('tasks:featPlain', 'tasks-container', 'featPlain', 0),
+      n('featExplicit', 'feature', 'mod', 2),
+      n('explicitSubs', 'subfeatures-container', 'featExplicit', 0),
+      n('tasks:featExplicit', 'tasks-container', 'featExplicit', 0),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    const featureX = positions.featPlain!.x
+    const subfeaturesX = featureX + 176 + 80
+
+    // No subfeatures: tasks occupy the NEXT column right of the feature.
+    expect(positions['tasks:featPlain']!.x).toBe(featureX + 176 + 80)
+    expect(positions['tasks:featPlain']!.x - (positions.featPlain!.x + 176)).toBe(80)
+    // Genuine subfeatures containers keep their column and push tasks past it.
+    expect(positions[subfeaturesContainerNodeId('featCanonical')]!.x).toBe(subfeaturesX)
+    expect(positions['tasks:featCanonical']!.x).toBe(subfeaturesX + 224 + 80)
+    expect(positions.explicitSubs!.x).toBe(subfeaturesX)
+    expect(positions['tasks:featExplicit']!.x).toBe(subfeaturesX + 224 + 80)
+    // Branch members share one centre line (horizontal feature connections).
+    expect(centerYOf(positions, dims, 'featPlain')).toBe(
+      centerYOf(positions, dims, 'tasks:featPlain'),
+    )
+    expect(centerYOf(positions, dims, 'featCanonical')).toBe(
+      centerYOf(positions, dims, 'tasks:featCanonical'),
+    )
+    // Canonical subfeature rows stay inside the container column.
+    expect(positions.subA!.x).toBe(subfeaturesX)
+    expect(positions.subB!.x).toBe(subfeaturesX)
+    expectNoOverlaps(positions, dims, [
+      'root',
+      'mod',
+      'featCanonical',
+      subfeaturesContainerNodeId('featCanonical'),
+      'tasks:featCanonical',
+      'featPlain',
+      'tasks:featPlain',
+      'featExplicit',
+      'explicitSubs',
+      'tasks:featExplicit',
+    ])
+  })
+
+  it('gives derived Foundation-style groups compact direct task spacing', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      foundation: { width: 200, height: 60 },
+      'foundation:setup': { width: 176, height: 56 },
+      'tasks:foundation:setup': { width: 224, height: 90 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('foundation', 'module', 'root', -1),
+      n('foundation:setup', 'feature', 'foundation', 0),
+      n('tasks:foundation:setup', 'tasks-container', 'foundation:setup', 0),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    const groupX = positions['foundation:setup']!.x
+    expect(positions['tasks:foundation:setup']!.x).toBe(groupX + 176 + 80)
+    expect(centerYOf(positions, dims, 'foundation:setup')).toBe(
+      centerYOf(positions, dims, 'tasks:foundation:setup'),
+    )
+    expect(centerYOf(positions, dims, 'foundation')).toBe(
+      centerYOf(positions, dims, 'foundation:setup'),
+    )
+    expectNoOverlaps(positions, dims, Object.keys(dims))
+  })
+
+  it('aligns tasks columns by the widest feature when node widths are mixed', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+      wide: { width: 240, height: 56 },
+      'tasks:wide': { width: 224, height: 90 },
+      narrow: { width: 120, height: 56 },
+      'tasks:narrow': { width: 224, height: 90 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('mod', 'module', 'root', 0),
+      n('wide', 'feature', 'mod', 0),
+      n('tasks:wide', 'tasks-container', 'wide', 0),
+      n('narrow', 'feature', 'mod', 1),
+      n('tasks:narrow', 'tasks-container', 'narrow', 0),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    expect(positions['tasks:narrow']!.x).toBe(positions.narrow!.x + 240 + 80)
+    expect(positions['tasks:wide']!.x).toBe(positions['tasks:narrow']!.x)
+    expectNoOverlaps(positions, dims, Object.keys(dims))
+  })
+
+  it('aligns a module with the third of five unequal-height features', () => {
+    const dims: Dims = {
+      root: { width: 220, height: 60 },
+      mod: { width: 200, height: 60 },
+      f0: { width: 176, height: 40 },
+      f1: { width: 176, height: 160 },
+      f2: { width: 200, height: 64 },
+      f3: { width: 176, height: 200 },
+      f4: { width: 176, height: 80 },
+    }
+    const nodes = [
+      n('root', 'project', null, 0),
+      n('mod', 'module', 'root', 0),
+      n('f0', 'feature', 'mod', 0),
+      n('f1', 'feature', 'mod', 1),
+      n('f2', 'feature', 'mod', 2),
+      n('f3', 'feature', 'mod', 3),
+      n('f4', 'feature', 'mod', 4),
+    ]
+    const positions = computeHierarchyLayoutPositions(nodes, dims)
+    expect(centerYOf(positions, dims, 'mod')).toBe(centerYOf(positions, dims, 'f2'))
+    expect(centerYOf(positions, dims, 'root')).toBe(centerYOf(positions, dims, 'mod'))
+    expectNoOverlaps(positions, dims, Object.keys(dims))
   })
 })

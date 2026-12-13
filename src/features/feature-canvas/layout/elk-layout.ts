@@ -32,6 +32,13 @@ export const SUBFEATURES_CONTAINER_KIND = 'subfeatures-container'
  * band. Band heights are derived from the actual rendered dimensions of the
  * nodes in the branch, so the arrangement is deterministic for a given
  * hierarchy + collections and never overlaps.
+ *
+ * R38.37 corrections: a parent's centre aligns with the actual centre of
+ * its middle direct child (halfway between the two middle children for
+ * an even count) instead of its allocated band midpoint, and a branch
+ * without a subfeatures container places its tasks container in the
+ * next column right of the feature instead of reserving an empty
+ * intermediate column.
  */
 
 const LEVEL_GAP_X = 80
@@ -113,6 +120,36 @@ function centeredY(bandTop: number, bandHeight: number, nodeHeight: number): num
   return Math.round(bandTop + (bandHeight - nodeHeight) / 2)
 }
 
+/**
+ * Parent centre derived from its direct children's ACTUAL centres
+ * (R38.37 §3): odd count → middle child centre, even count → halfway
+ * between the two middle child centres, single child → that child.
+ * Returns NaN for an empty collection; callers handle the no-child
+ * case separately with their existing allocated-position fallback.
+ */
+export function resolveParentCenterY(orderedChildCenters: readonly number[]): number {
+  const count = orderedChildCenters.length
+  if (count === 0) return Number.NaN
+  const middle = Math.floor(count / 2)
+  if (count % 2 === 1) return orderedChildCenters[middle]!
+  return (orderedChildCenters[middle - 1]! + orderedChildCenters[middle]!) / 2
+}
+
+/**
+ * Y for a parent whose centre must match `resolveParentCenterY` of its
+ * direct children (using actual node dimensions — never the top-left Y
+ * as a centre substitute). Parents without direct children keep their
+ * existing allocated-position fallback.
+ */
+function alignedParentY(
+  childCenters: readonly number[],
+  nodeHeight: number,
+  fallbackY: number,
+): number {
+  if (childCenters.length === 0) return fallbackY
+  return Math.round(resolveParentCenterY(childCenters) - nodeHeight / 2)
+}
+
 interface FeatureBranchPlan {
   feature: HierarchyLayoutNode
   /** Explicit subfeatures container pseudo-node, when the projection provides one. */
@@ -121,6 +158,13 @@ interface FeatureBranchPlan {
   canonicalSubfeatures: HierarchyLayoutNode[]
   tasksContainer: HierarchyLayoutNode | null
   bandHeight: number
+  /**
+   * Branch-aware tasks column (R38.37 §5): right of the subfeatures
+   * container when this branch genuinely has one, otherwise the next
+   * available position right of the feature — never a reserved empty
+   * intermediate column.
+   */
+  tasksX: number
 }
 
 export function computeHierarchyLayoutPositions(
@@ -150,20 +194,10 @@ export function computeHierarchyLayoutPositions(
     nodes.filter((node) => node.kind === 'feature'),
     NODE_DIMENSIONS_BY_KIND.feature.width,
   )
-  const subfeatureColumnWidth = Math.max(
-    ...nodes
-      .filter((node) => node.kind === SUBFEATURES_CONTAINER_KIND)
-      .map((node) => dimOf(node).width)
-      .concat(nodes.some((node) => node.kind === 'subfeature') ? [SUBFEATURES_CONTAINER_WIDTH] : [])
-      .concat([0]),
-  )
-
   const projectX = ORIGIN_X
   const moduleX = projectX + dimOf(root).width + LEVEL_GAP_X
   const featureX = moduleX + moduleWidth + LEVEL_GAP_X
   const subfeaturesX = featureX + featureWidth + LEVEL_GAP_X
-  const tasksX =
-    subfeaturesX + (subfeatureColumnWidth > 0 ? subfeatureColumnWidth : featureWidth) + LEVEL_GAP_X
 
   const placed = new Set<string>([root.id])
 
@@ -175,48 +209,52 @@ export function computeHierarchyLayoutPositions(
       : childrenOfKind(nodes, feature.id, 'subfeature')
     const tasksContainer = childrenOfKind(nodes, feature.id, TASKS_CONTAINER_KIND)[0] ?? null
 
-    const subHeight = explicitSubContainer
-      ? dimOf(explicitSubContainer).height
+    const subContainerDim = explicitSubContainer
+      ? dimOf(explicitSubContainer)
       : canonicalSubfeatures.length > 0
-        ? (dimensions?.[subfeaturesContainerNodeId(feature.id)]?.height ??
-          measureSubfeaturesContainer(canonicalSubfeatures.length).height)
-        : 0
+        ? (dimensions?.[subfeaturesContainerNodeId(feature.id)] ??
+          measureSubfeaturesContainer(canonicalSubfeatures.length))
+        : null
     const bandHeight = Math.max(
       dimOf(feature).height,
-      subHeight,
+      subContainerDim?.height ?? 0,
       tasksContainer ? dimOf(tasksContainer).height : 0,
     )
+    // Branch-aware tasks column (R38.37 §5): only branches with a genuine
+    // subfeatures container reserve that column; every other branch
+    // (including derived Foundation/technical groups, which reuse the
+    // feature kind) places its tasks container immediately right of the
+    // feature-level node using the normal hierarchy gap.
+    const tasksX = subContainerDim
+      ? subfeaturesX + subContainerDim.width + LEVEL_GAP_X
+      : featureX + featureWidth + LEVEL_GAP_X
     return {
       feature,
       subContainer: explicitSubContainer,
       canonicalSubfeatures,
       tasksContainer,
       bandHeight,
+      tasksX,
     }
   }
 
   const placeFeatureBranch = (plan: FeatureBranchPlan, bandTop: number) => {
-    const { feature, subContainer, canonicalSubfeatures, tasksContainer, bandHeight } = plan
-    const featureDim = dimOf(feature)
-    positions[feature.id] = {
-      x: featureX,
-      y: centeredY(bandTop, bandHeight, featureDim.height),
-    }
-    placed.add(feature.id)
+    const { feature, subContainer, canonicalSubfeatures, tasksContainer, bandHeight, tasksX } = plan
+    const childCenters: number[] = []
 
     if (subContainer) {
       const subDim = dimOf(subContainer)
-      positions[subContainer.id] = {
-        x: subfeaturesX,
-        y: centeredY(bandTop, bandHeight, subDim.height),
-      }
+      const subY = centeredY(bandTop, bandHeight, subDim.height)
+      positions[subContainer.id] = { x: subfeaturesX, y: subY }
       placed.add(subContainer.id)
+      childCenters.push(subY + subDim.height / 2)
     } else if (canonicalSubfeatures.length > 0) {
       const containerId = subfeaturesContainerNodeId(feature.id)
       const containerDim =
         dimensions?.[containerId] ?? measureSubfeaturesContainer(canonicalSubfeatures.length)
       const containerY = centeredY(bandTop, bandHeight, containerDim.height)
       positions[containerId] = { x: subfeaturesX, y: containerY }
+      childCenters.push(containerY + containerDim.height / 2)
       canonicalSubfeatures.forEach((subfeature, index) => {
         positions[subfeature.id] = {
           x: subfeaturesX,
@@ -228,12 +266,24 @@ export function computeHierarchyLayoutPositions(
 
     if (tasksContainer) {
       const tasksDim = dimOf(tasksContainer)
-      positions[tasksContainer.id] = {
-        x: tasksX,
-        y: centeredY(bandTop, bandHeight, tasksDim.height),
-      }
+      const tasksY = centeredY(bandTop, bandHeight, tasksDim.height)
+      positions[tasksContainer.id] = { x: tasksX, y: tasksY }
       placed.add(tasksContainer.id)
+      childCenters.push(tasksY + tasksDim.height / 2)
     }
+
+    // The feature aligns with the middle of its direct children (R38.37
+    // §3); a childless feature keeps its band-centred fallback.
+    const featureDim = dimOf(feature)
+    positions[feature.id] = {
+      x: featureX,
+      y: alignedParentY(
+        childCenters,
+        featureDim.height,
+        centeredY(bandTop, bandHeight, featureDim.height),
+      ),
+    }
+    placed.add(feature.id)
   }
 
   let cursorY = ORIGIN_Y
@@ -255,26 +305,49 @@ export function computeHierarchyLayoutPositions(
     const moduleDim = dimOf(moduleNode)
     const effectiveBandHeight = Math.max(moduleBandHeight, moduleDim.height)
 
-    positions[moduleNode.id] = {
-      x: moduleX,
-      y: centeredY(cursorY, effectiveBandHeight, moduleDim.height),
-    }
-    placed.add(moduleNode.id)
-
-    let rowY = cursorY
+    // Centre the feature group inside the reserved band when the module
+    // itself is taller than the group, so aligning the module to its
+    // middle feature can never push it outside the band.
+    let rowY = cursorY + Math.max(0, (effectiveBandHeight - moduleBandHeight) / 2)
+    const featureCenters: number[] = []
     for (const plan of featurePlans) {
       placeFeatureBranch(plan, rowY)
+      const featurePos = positions[plan.feature.id]!
+      featureCenters.push(featurePos.y + dimOf(plan.feature).height / 2)
       rowY += plan.bandHeight + SIBLING_GAP_Y
     }
+
+    // The module aligns with the actual centre of its middle direct
+    // feature child (R38.37 §3) — not the midpoint of its allocated
+    // descendant band, which drifts whenever sibling branch heights
+    // differ. Featureless modules keep the band-centred fallback.
+    positions[moduleNode.id] = {
+      x: moduleX,
+      y: alignedParentY(
+        featureCenters,
+        moduleDim.height,
+        centeredY(cursorY, effectiveBandHeight, moduleDim.height),
+      ),
+    }
+    placed.add(moduleNode.id)
 
     cursorY += effectiveBandHeight + MODULE_GAP_Y
   }
 
   const totalHeight = Math.max(0, cursorY - MODULE_GAP_Y - ORIGIN_Y)
   const rootDim = dimOf(root)
+  const moduleCenters = modules.map(
+    (moduleNode) => positions[moduleNode.id]!.y + dimOf(moduleNode).height / 2,
+  )
   positions[root.id] = {
     x: projectX,
-    y: Math.round(ORIGIN_Y + totalHeight / 2 - rootDim.height / 2),
+    // The project root follows the same middle-child rule over modules
+    // (R38.37 §3); a moduleless hierarchy keeps the total-band fallback.
+    y: alignedParentY(
+      moduleCenters,
+      rootDim.height,
+      Math.round(ORIGIN_Y + totalHeight / 2 - rootDim.height / 2),
+    ),
   }
 
   // Anything not reachable from the root (orphans, invalid parents) is parked
