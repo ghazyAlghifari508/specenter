@@ -12,6 +12,7 @@ import { StrictMode, act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
+import { DesignWorkspacePage } from '@/features/design/design-workspace'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { UpstreamContextChangedBanner } from '@/features/prd/components/prd-recovery-states'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
@@ -715,7 +716,7 @@ describe('F15 AC workspace UI', () => {
     expect(container.textContent).toContain('Acceptance Criteria')
   })
 
-  it('runs mount-intent task generation under a StrictMode remount', async () => {
+  it('generates tasks in place from the Design workspace without mounting AC', async () => {
     const seeded = await createMockProjectService().getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_fintrack',
@@ -809,23 +810,25 @@ describe('F15 AC workspace UI', () => {
         )
       },
     })
-    const acRoute = createRoute({
+    const designRoute = createRoute({
       getParentRoute: () => projectRoute,
-      path: 'ac',
+      path: 'design',
       component: () => {
-        const { projectId } = acRoute.useParams()
+        const { projectId } = designRoute.useParams()
         return (
-          <AcWorkspacePage
+          <DesignWorkspacePage
             projectId={projectId}
             projectService={projectService}
-            assistantService={createMockAcAssistantService()}
-            assistantDelayMs={0}
-            generateTasksOnMount
             taskGenerationService={{ generateTasks }}
             taskGenerationDelayMs={0}
           />
         )
       },
+    })
+    const acRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'ac',
+      component: () => <div>AC workspace visited</div>,
     })
     const tasksRoute = createRoute({
       getParentRoute: () => projectRoute,
@@ -833,8 +836,10 @@ describe('F15 AC workspace UI', () => {
       component: () => <div>Tasks workspace placeholder</div>,
     })
     const router = createRouter({
-      routeTree: rootRoute.addChildren([projectRoute.addChildren([acRoute, tasksRoute])]),
-      history: createMemoryHistory({ initialEntries: ['/projects/proj_fintrack/ac'] }),
+      routeTree: rootRoute.addChildren([
+        projectRoute.addChildren([designRoute, acRoute, tasksRoute]),
+      ]),
+      history: createMemoryHistory({ initialEntries: ['/projects/proj_fintrack/design'] }),
     })
 
     await act(async () => {
@@ -851,7 +856,12 @@ describe('F15 AC workspace UI', () => {
     await flushUi(30)
     await flushUi(30)
 
+    await clickButton(container, 'Generate tasks')
+    await flushUi(30)
+    await flushUi(30)
+
     expect(generateTasks).toHaveBeenCalled()
+    expect(container.textContent).not.toContain('AC workspace visited')
     const saved = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_fintrack',

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
@@ -17,17 +17,32 @@ import {
   resolveDesignApplicability,
   type ProjectArtifactId,
 } from '@/features/projects/domain/artifact-availability'
-import { useProjectQuery } from '@/features/projects/hooks/use-projects'
-import { useUpdateDesignLayoutMutation } from '@/features/projects/hooks/use-projects'
+import {
+  useProjectQuery,
+  useSaveAcWorkspaceMutation,
+  useUpdateDesignLayoutMutation,
+} from '@/features/projects/hooks/use-projects'
 import { DesignCanvas } from './components/design-canvas'
-import { GenerationStateScreen } from '@/components/brand'
+import { GenerationState, GenerationErrorView, GenerationStateScreen } from '@/components/brand'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { ProjectService } from '@/services/projects'
+import { mockTaskGenerationService } from '@/services/mock/task-generation'
+import { mockProjectService } from '@/services/mock/projects'
+import type { TaskGenerationService } from '@/services/task-generation'
+import type { AcWorkspaceState } from '@/schemas/ac'
+import { useTaskGeneration } from '@/features/ac/hooks/use-task-generation'
+import {
+  createAcWorkspaceFromGeneration,
+  createEmptyWorkspace,
+  normalizeAcWorkspace,
+} from '@/features/ac/domain/criteria'
 
 export interface DesignWorkspacePageProps {
   projectId: string
   projectService?: ProjectService
   initialScreenId?: string
+  taskGenerationService?: TaskGenerationService
+  taskGenerationDelayMs?: number
 }
 
 /**
@@ -36,8 +51,8 @@ export interface DesignWorkspacePageProps {
  * isolated frames with pan/zoom/drag, device switching, Preview, and
  * read-only Code inspection. Initial generation is owned by the AC
  * workspace controller; this page presents the artifact, persists layout
- * state through the project record, and hands "Generate tasks" back to
- * the AC workspace.
+ * state through the project record, and runs "Generate tasks" in place via
+ * the shared task-generation controller (no trip through the AC tab).
  */
 export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
   return (
@@ -49,8 +64,10 @@ export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
 
 function DesignWorkspacePageContent({
   projectId,
-  projectService,
+  projectService = mockProjectService,
   initialScreenId,
+  taskGenerationService = mockTaskGenerationService,
+  taskGenerationDelayMs,
 }: DesignWorkspacePageProps) {
   const navigate = useNavigate()
   const user = useMockSessionStore((state) => state.user)
@@ -66,6 +83,48 @@ function DesignWorkspacePageContent({
 
   const updateDesignLayout = useUpdateDesignLayoutMutation(ownerId, projectService)
   const implementationActions = useWorkspaceImplementationActions(project)
+  const saveAcMutation = useSaveAcWorkspaceMutation(ownerId, projectService)
+  const getTaskSnapshot = useCallback((): AcWorkspaceState => {
+    if (!project) return createEmptyWorkspace(projectId)
+    if (project.acWorkspaceState) {
+      return normalizeAcWorkspace(project.acWorkspaceState, project.id)
+    }
+    if (project.acceptanceCriteriaGenerationResult) {
+      return createAcWorkspaceFromGeneration(
+        project.id,
+        project.acceptanceCriteriaGenerationResult,
+        undefined,
+        project.featureCanvasState?.nodes ?? [],
+      )
+    }
+    return createEmptyWorkspace(project.id)
+  }, [project, projectId])
+  const persistTaskSnapshot = useCallback(
+    async (snapshot: AcWorkspaceState) => {
+      if (!project) return false
+      try {
+        await saveAcMutation.mutateAsync({ projectId: project.id, acWorkspaceState: snapshot })
+        return true
+      } catch {
+        return false
+      }
+    },
+    [project, saveAcMutation],
+  )
+  const { taskGeneration, isTaskGenerationVisible, startTaskGeneration, resetTaskGeneration } =
+    useTaskGeneration({
+      project: project ?? null,
+      ownerId,
+      projectService,
+      taskGenerationService,
+      taskGenerationDelayMs,
+      getSnapshot: getTaskSnapshot,
+      persistSnapshot: persistTaskSnapshot,
+      onDriftReviewRequired: () =>
+        void navigate({ to: '/projects/$projectId/ac', params: { projectId } }),
+      onNavigateToTasks: () =>
+        navigate({ to: '/projects/$projectId/tasks', params: { projectId } }),
+    })
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
 
@@ -116,6 +175,28 @@ function DesignWorkspacePageContent({
     )
   }
 
+  const taskGenerationContent =
+    taskGeneration?.phase === 'generating' ? (
+      isTaskGenerationVisible ? (
+        <GenerationState operation="tasks" />
+      ) : undefined
+    ) : taskGeneration ? (
+      <GenerationErrorView
+        title="Couldn't generate tasks"
+        description={
+          taskGeneration.failureKind === 'save-failed'
+            ? 'Your acceptance criteria could not be saved. Retry the save, then try again.'
+            : taskGeneration.failureKind === 'precondition'
+              ? (taskGeneration.message ??
+                'Review your acceptance criteria before generating tasks.')
+              : 'Your acceptance criteria are saved. You can try again.'
+        }
+        backLabel="Back to design"
+        onBack={resetTaskGeneration}
+        onRetry={() => void startTaskGeneration()}
+      />
+    ) : undefined
+
   return (
     <WorkspaceLayout
       projectName={project?.name ?? 'Project'}
@@ -129,6 +210,7 @@ function DesignWorkspacePageContent({
       saveState="saved"
       activePanel={visiblePanel}
       canvasSurface
+      generationContent={taskGenerationContent}
       implementationAvailable={implementationActions.implementationAvailable}
       implementationEntitled={implementationActions.implementationEntitled}
       implementationAccessLoading={implementationActions.implementationAccessLoading}
@@ -190,13 +272,7 @@ function DesignWorkspacePageContent({
       }
       onBackToProjects={() => void navigate({ to: '/app' })}
       onOpenExport={implementationActions.exportProjectZip}
-      onPrimaryAction={() =>
-        void navigate({
-          to: '/projects/$projectId/ac',
-          params: { projectId },
-          search: { generateTasks: 'true' },
-        })
-      }
+      onPrimaryAction={() => void startTaskGeneration()}
     >
       {projectQuery.isLoading && !project ? (
         <GenerationStateScreen label="Loading design" className="h-full" />

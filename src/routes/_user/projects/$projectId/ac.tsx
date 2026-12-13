@@ -3,11 +3,8 @@ import { AcWorkspacePage } from '@/features/ac/ac-workspace'
 import { ArtifactRouteGuard } from '@/features/projects/components/artifact-route-guard'
 
 export const Route = createFileRoute('/_user/projects/$projectId/ac')({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { criterion?: string; generateTasks?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { criterion?: string } => ({
     criterion: typeof search.criterion === 'string' ? search.criterion : undefined,
-    generateTasks: typeof search.generateTasks === 'string' ? search.generateTasks : undefined,
   }),
   head: () => ({
     meta: [{ title: 'Acceptance Criteria — Specenter' }],
@@ -17,14 +14,10 @@ export const Route = createFileRoute('/_user/projects/$projectId/ac')({
 
 function ProjectAcRoute() {
   const { projectId } = Route.useParams()
-  const { criterion, generateTasks } = Route.useSearch()
+  const { criterion } = Route.useSearch()
   return (
     <ArtifactRouteGuard projectId={projectId} artifact="ac">
-      <AcWorkspacePage
-        projectId={projectId}
-        targetCriterionId={criterion}
-        generateTasksOnMount={generateTasks === 'true'}
-      />
+      <AcWorkspacePage projectId={projectId} targetCriterionId={criterion} />
     </ArtifactRouteGuard>
   )
 }

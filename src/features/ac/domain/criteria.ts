@@ -532,6 +532,27 @@ export function createAcWorkspaceFromGeneration(
   }
 }
 
+export function createEmptyWorkspace(
+  projectId: string,
+  nowIso = new Date().toISOString(),
+): AcWorkspaceState {
+  const conversation = createConversation(projectId, nowIso)
+  return normalizeAcWorkspace(
+    {
+      projectId,
+      revision: computeAcRevision([]),
+      criteria: [],
+      versions: [],
+      conversations: [conversation],
+      activeConversationId: conversation.id,
+      source: null,
+      nextDisplayNumber: 1,
+    },
+    projectId,
+    nowIso,
+  )
+}
+
 function allocateFreshId(id: string, used: Set<string>, counter: number): string {
   const candidate = id.trim() || `AC-${String(counter).padStart(3, '0')}`
   if (!used.has(candidate)) {
