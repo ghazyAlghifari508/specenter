@@ -128,6 +128,7 @@ function DesignWorkspacePageContent({
       tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState="saved"
       activePanel={visiblePanel}
+      canvasSurface
       implementationAvailable={implementationActions.implementationAvailable}
       implementationEntitled={implementationActions.implementationEntitled}
       implementationAccessLoading={implementationActions.implementationAccessLoading}

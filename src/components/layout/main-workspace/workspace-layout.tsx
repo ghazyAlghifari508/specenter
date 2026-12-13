@@ -31,6 +31,8 @@ export interface WorkspaceLayoutProps {
   exportPending?: boolean
   showProjectContext?: boolean
   generationContent?: ReactNode
+  /** Full-bleed canvas workspaces (Design/Tasks) skip the centered document column cap so the canvas surface spans the entire main area (R38.36.4 §5). Document workspaces (Spec/AC) keep the cap. */
+  canvasSurface?: boolean
   activePanel: WorkspacePanelId
   primaryActionDisabled?: boolean
   secondaryPanelContent?: ReactNode
@@ -65,6 +67,7 @@ export function WorkspaceLayout({
   exportPending,
   showProjectContext = true,
   generationContent,
+  canvasSurface,
   activePanel,
   primaryActionDisabled,
   secondaryPanelContent,
@@ -164,7 +167,9 @@ export function WorkspaceLayout({
                   'fixed inset-0 z-40 flex flex-col bg-surface md:inset-y-[50px] md:left-[50px] md:right-auto md:w-[300px] md:border-r md:border-border',
                   'lg:static lg:inset-auto lg:z-auto lg:h-full lg:shrink-0 lg:overflow-hidden',
                   'motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out',
-                  panelOpen ? 'lg:w-[300px] lg:border-r lg:border-border' : 'lg:w-0 max-lg:hidden',
+                  panelOpen
+                    ? 'lg:w-[300px] lg:border-r lg:border-border'
+                    : 'lg:w-0 lg:border-r-0 max-lg:hidden',
                 )}
               >
                 {/* Stable-width viewport: the sidebar clips this content while the layout width animates */}
@@ -182,7 +187,12 @@ export function WorkspaceLayout({
 
             {/* Single authoritative workspace surface; width constraints position content only. */}
             <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-              <div className="relative mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden xl:max-w-[1180px] xl:flex-row">
+              <div
+                className={cn(
+                  'relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden xl:flex-row',
+                  !canvasSurface && 'mx-auto xl:max-w-[1180px]',
+                )}
+              >
                 <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:order-1">
                   <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
                 </div>
