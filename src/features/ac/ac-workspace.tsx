@@ -17,6 +17,7 @@ import {
 } from '@/components/layout/main-workspace/artifact-version-diff'
 import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
+import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { useToast } from '@/components/ui/toast'
 import {
   GENERATION_STATE_VISIBILITY_DELAY_MS,
@@ -90,7 +91,6 @@ import { PrdOutlinePicker, PrdTableOfContents } from '@/features/prd/components/
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
-import { AcBannerIllustration } from './components/ac-banner-illustration'
 import { AcDocumentBlocks } from './components/ac-rich-content'
 import { useMockSessionStore } from '@/stores/mock-session'
 
@@ -1564,7 +1564,7 @@ function AcWorkspaceSession({
                       testId="ac-header-banner"
                       projectName={project.name}
                       subtitle="Acceptance Criteria"
-                      artwork={<AcBannerIllustration className="h-full w-full" />}
+                      artwork={<DocumentBannerArtwork className="h-full w-full" />}
                       className="mb-10"
                     />
                   }

@@ -478,29 +478,6 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 /*
- * PRD banner artwork palette. Neutral only: the illustration inherits the
- * workspace's grayscale surfaces and foreground tokens, so the two documents
- * read as black-and-white line art in both themes.
- */
-.prd-banner-art {
-  --prd-art-paper-back: var(--surface-secondary);
-  --prd-art-back-outline: var(--border-strong);
-  --prd-art-back-line: var(--border-strong);
-
-  --prd-art-paper: var(--surface-elevated);
-  --prd-art-outline: var(--border-strong);
-  --prd-art-ink: var(--foreground);
-  --prd-art-line: var(--border-strong);
-  --prd-art-connector: var(--foreground-muted);
-
-  --prd-art-accent-surface: var(--surface-selected);
-  --prd-art-accent-outline: var(--foreground-muted);
-  --prd-art-node: var(--surface-subtle);
-  --prd-art-node-outline: var(--border-strong);
-  --prd-art-detail: var(--border-strong);
-}
-
-/*
  * Workspace document surfaces own the primary vertical scroll region. Scrolling
  * stays native (wheel, trackpad, keyboard, touch); only the visible scrollbar is
  * hidden so the document and its outline read as one composition instead of two
@@ -929,35 +906,60 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 /*
- * Acceptance Criteria banner artwork (R38.14): one rear document with simple
- * lines and one front document with checklist items. Scoped tokens only.
+ * Version History empty-state artwork: the original document-and-clock palette,
+ * restored for both light and dark themes. Scoped to the artwork component.
  */
-.ac-banner-art {
-  --ac-art-back-paper: #e1e8ed;
-  --ac-art-back-outline: #bdc9d0;
-  --ac-art-back-line: #abb9c2;
-
-  --ac-art-front-paper: #ffffff;
-  --ac-art-front-outline: #bcc9d1;
-  --ac-art-front-line: #b3bfc7;
-
-  --ac-art-accent: #00b8dd;
-  --ac-art-check-background: #e1f5f9;
-  --ac-art-check-stroke: #00a8ca;
+.history-empty-art {
+  --history-paper: #f1f3f4;
+  --history-outline: #aab5bc;
+  --history-fold: #e1e6e9;
+  --history-heading: #677981;
+  --history-line: #b4c0c6;
+  --history-symbol-surface: #ffffff;
+  --history-symbol: #3593a8;
 }
 
-.dark .ac-banner-art {
-  --ac-art-back-paper: #30383d;
-  --ac-art-back-outline: #59656c;
-  --ac-art-back-line: #68767e;
+.dark .history-empty-art {
+  --history-paper: #30373b;
+  --history-outline: #63727a;
+  --history-fold: #252c30;
+  --history-heading: #a7c1c9;
+  --history-line: #657b84;
+  --history-symbol-surface: #1c1c1c;
+  --history-symbol: #77bccc;
+}
 
-  --ac-art-front-paper: #353d42;
-  --ac-art-front-outline: #68767e;
-  --ac-art-front-line: #819098;
+/*
+ * Shared document banner artwork (R38.41): one rear document with simple lines
+ * and one front document with checklist items. Both the Spec and Acceptance
+ * Criteria banners use it. Scoped tokens only.
+ */
+.document-banner-art {
+  --document-art-back-paper: #e1e8ed;
+  --document-art-back-outline: #bdc9d0;
+  --document-art-back-line: #abb9c2;
 
-  --ac-art-accent: #00b8dd;
-  --ac-art-check-background: #25434a;
-  --ac-art-check-stroke: #00a8ca;
+  --document-art-front-paper: #ffffff;
+  --document-art-front-outline: #bcc9d1;
+  --document-art-front-line: #b3bfc7;
+
+  --document-art-accent: #00b8dd;
+  --document-art-check-background: #e1f5f9;
+  --document-art-check-stroke: #00a8ca;
+}
+
+.dark .document-banner-art {
+  --document-art-back-paper: #30383d;
+  --document-art-back-outline: #59656c;
+  --document-art-back-line: #68767e;
+
+  --document-art-front-paper: #353d42;
+  --document-art-front-outline: #68767e;
+  --document-art-front-line: #819098;
+
+  --document-art-accent: #00b8dd;
+  --document-art-check-background: #25434a;
+  --document-art-check-stroke: #00a8ca;
 }
 
 /*

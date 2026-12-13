@@ -282,7 +282,7 @@ describe('F15 AC workspace UI', () => {
     expect(banner?.querySelector('h1')?.textContent).toBe('Fintrack')
     expect(banner?.querySelectorAll('p')).toHaveLength(1)
     expect(banner?.querySelector('p')?.textContent).toBe('Acceptance Criteria')
-    expect(banner?.querySelector('svg.ac-banner-art')).not.toBeNull()
+    expect(banner?.querySelector('svg.document-banner-art')).not.toBeNull()
 
     const scrollRegion = container.querySelector('[data-testid="ac-editor-scroll-region"]')
     expect(scrollRegion).not.toBeNull()

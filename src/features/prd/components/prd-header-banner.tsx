@@ -1,5 +1,5 @@
+import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { DocumentHeaderBanner } from './document-header-banner'
-import { PrdPlanningIllustration } from './prd-planning-illustration'
 
 export interface PrdHeaderBannerProps {
   projectName: string
@@ -7,8 +7,8 @@ export interface PrdHeaderBannerProps {
 }
 
 /**
- * PRD banner: the shared document banner with the PRD subtitle and the approved
- * planning artwork.
+ * PRD banner: the shared document banner with the PRD subtitle and the same
+ * canonical document artwork used by Acceptance Criteria.
  */
 export function PrdHeaderBanner({ projectName, className }: PrdHeaderBannerProps) {
   return (
@@ -16,7 +16,7 @@ export function PrdHeaderBanner({ projectName, className }: PrdHeaderBannerProps
       testId="prd-header-banner"
       projectName={projectName}
       subtitle="Product Specification"
-      artwork={<PrdPlanningIllustration className="h-full w-full" />}
+      artwork={<DocumentBannerArtwork className="h-full w-full" />}
       className={className}
     />
   )
