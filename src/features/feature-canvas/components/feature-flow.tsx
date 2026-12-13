@@ -1,6 +1,8 @@
 import '@xyflow/react/dist/style.css'
 import {
   type Edge,
+  Background,
+  BackgroundVariant,
   MiniMap,
   type Node,
   type NodeMouseHandler,
@@ -442,7 +444,6 @@ function FeatureFlowCanvasInner({
       data-tool-mode={isPanMode ? 'pan' : 'select'}
       className="feature-canvas-surface relative h-full w-full overflow-hidden"
     >
-      <div className="feature-canvas-dot-grid" aria-hidden="true" />
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
@@ -481,6 +482,12 @@ function FeatureFlowCanvasInner({
           onViewportChange(viewport)
         }}
       >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={20}
+          size={1.8}
+          color="var(--feature-canvas-dot)"
+        />
         <MiniMap
           pannable
           zoomable

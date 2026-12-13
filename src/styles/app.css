@@ -674,6 +674,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --feature-minimap-node: #677384;
   --feature-minimap-node-stroke: #374151;
   background-color: var(--canvas-background);
+  --xy-background-pattern-color: var(--feature-canvas-dot);
 }
 
 .dark .feature-canvas-surface {
@@ -691,9 +692,10 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   z-index: 0;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(circle, var(--feature-canvas-dot) 0.9px, transparent 1.1px);
-  background-position: 0 0;
-  background-size: 20px 20px;
+  /* Tile size/offset are supplied inline from the live camera state
+     (R38.37 §4) so the pattern moves and scales with the canvas world.
+     No fixed screen-space background-position/size here: that left the
+     dots stationary while content panned and zoomed beneath them. */
 }
 
 .feature-flow.react-flow {

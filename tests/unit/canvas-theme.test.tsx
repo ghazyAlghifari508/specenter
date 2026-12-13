@@ -204,10 +204,11 @@ describe('planning canvas theme resolution', () => {
     }
 
     expectTheme('light')
-    const featureGrid = container.querySelector('.feature-canvas-dot-grid')
-    expect(featureGrid).not.toBeNull()
-    expect(featureGrid?.nextElementSibling).toBe(container.querySelector('.feature-flow'))
-    expect(container.querySelector('.feature-flow .react-flow__background')).toBeNull()
+    // R38.37 §4: React Flow canvases use the native viewport-synced
+    // Background — no static screen-space dot layer, and exactly one
+    // grid per canvas (Feature + Task both render .react-flow__background).
+    expect(container.querySelector('.feature-canvas-dot-grid')).toBeNull()
+    expect(container.querySelectorAll('.react-flow__background')).toHaveLength(2)
     expect(container.querySelector('.feature-flow .react-flow__minimap')).not.toBeNull()
     expect(container.querySelector('button[aria-label="Add task"]')).toBeNull()
     expect(container.textContent).not.toContain('Change status')

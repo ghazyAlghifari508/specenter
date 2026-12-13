@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 import {
   MiniMap,
+  Background,
+  BackgroundVariant,
   type Edge,
   type Node,
   ReactFlow,
@@ -389,7 +391,6 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
 
   return (
     <div className="feature-canvas-surface relative min-h-0 flex-1 overflow-hidden">
-      <div className="feature-canvas-dot-grid" aria-hidden="true" />
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
@@ -429,6 +430,12 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
         }}
         onMoveEnd={(_, viewport) => setViewport(viewport)}
       >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={20}
+          size={1.8}
+          color="var(--feature-canvas-dot)"
+        />
         <MiniMap
           pannable
           zoomable
