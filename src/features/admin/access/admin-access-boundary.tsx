@@ -2,7 +2,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { AccessDenied } from './access-denied'
 import { resolveMockAdminAccess } from './admin-access-policy'
 
@@ -32,7 +32,7 @@ export function AdminAccessBoundary({ children }: { children: ReactNode }) {
   }, [access.state, navigate, safeRedirect])
 
   if (access.state === 'loading' || access.state === 'unauthenticated') {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Checking your access" />
   }
 
   if (access.state === 'denied') {

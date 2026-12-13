@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import {
   AlertTriangle,
   Check,
@@ -342,7 +342,7 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
   }
 
   if (projectQuery.isLoading && !project) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading export configuration" />
   }
 
   if (!project) {

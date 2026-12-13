@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { useAccountRestrictionQuery } from '../hooks/use-account-restriction'
 import { AccountRestrictedScreen } from './account-restricted-screen'
 
@@ -22,7 +22,7 @@ export function AccountRestrictionGate({
   }
 
   if (query.isPending) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Checking your account" />
   }
 
   if (query.data) {

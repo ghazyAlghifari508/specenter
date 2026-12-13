@@ -25,12 +25,13 @@ const GENERATION_OPERATION_LABELS = {
 } satisfies Record<GenerationOperation, string>
 
 export interface GenerationStateProps {
-  operation: GenerationOperation
+  operation?: GenerationOperation
+  label?: string
   className?: string
 }
 
-export function GenerationState({ operation, className }: GenerationStateProps) {
-  const label = GENERATION_OPERATION_LABELS[operation]
+export function GenerationState({ operation, label: labelProp, className }: GenerationStateProps) {
+  const label = labelProp ?? (operation ? GENERATION_OPERATION_LABELS[operation] : 'Loading')
 
   return (
     <section
@@ -49,7 +50,7 @@ export function GenerationState({ operation, className }: GenerationStateProps) 
         </p>
         <div
           role="progressbar"
-          aria-label="Generation progress"
+          aria-label={operation ? 'Generation progress' : 'Loading progress'}
           aria-valuetext="In progress"
           className="generation-progress mt-[10px] h-[3px] w-full max-w-[260px] overflow-hidden rounded-full bg-border"
         >
@@ -57,5 +58,32 @@ export function GenerationState({ operation, className }: GenerationStateProps) 
         </div>
       </div>
     </section>
+  )
+}
+
+export interface GenerationStateScreenProps {
+  operation?: GenerationOperation
+  label?: string
+  className?: string
+}
+
+/**
+ * Centered presentation of `GenerationState` for page-level loading:
+ * the same animated logo, label, and progress bar used while generating
+ * PRD, acceptance criteria, or design. Pass `label` for ordinary page
+ * loading; generation flows keep passing `operation`. The default
+ * sizing fills the viewport; callers inside an already-sized layout
+ * pass `className` (for example `h-full` or `min-h-0 flex-1`) instead.
+ */
+export function GenerationStateScreen({ operation, label, className }: GenerationStateScreenProps) {
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-center px-5',
+        className ?? 'min-h-screen bg-background',
+      )}
+    >
+      <GenerationState operation={operation} label={label} />
+    </div>
   )
 }

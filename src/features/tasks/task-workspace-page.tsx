@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import {
   ProjectAssistantBoundary,
   useProjectAssistant,
@@ -527,7 +527,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           }
         />
       ) : !workspace ? (
-        <WorkspaceBootScreen />
+        <GenerationStateScreen label="Loading task workspace" className="h-full" />
       ) : historyVersion && selectedHistoryView.mode === 'compare' ? (
         <ArtifactVersionDiff
           historicalLabel={historyVersion.label}
@@ -613,7 +613,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               </div>
             ) : null}
             {workspace.activeView === 'canvas' ? (
-              <Suspense fallback={<WorkspaceBootScreen />}>
+              <Suspense
+                fallback={
+                  <GenerationStateScreen label="Loading task board" className="min-h-0 flex-1" />
+                }
+              >
                 <TaskCanvas hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
               </Suspense>
             ) : null}

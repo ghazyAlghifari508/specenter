@@ -1,7 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
+import {
+  GENERATION_STATE_VISIBILITY_DELAY_MS,
+  GenerationState,
+  GenerationStateScreen,
+} from '@/components/brand'
 import {
   PreWorkspaceLayout,
   type PersistenceStatus,
@@ -1297,7 +1300,7 @@ export function DiscoveryPage({
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
 
   if (projectQuery.isLoading) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading your projects" />
   }
 
   if (!projectQuery.data) {

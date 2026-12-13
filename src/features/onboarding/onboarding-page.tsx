@@ -9,7 +9,7 @@ import {
 import { resolvePendingIdeaDestination } from '@/lib/pending-idea'
 import { mockOnboardingService, type OnboardingService } from '@/services/mock/onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { OnboardingLayout } from './components/onboarding-layout'
 import { OnboardingProgress } from './components/onboarding-progress'
 import { getOnboardingStepMeta } from './onboarding-options'
@@ -82,7 +82,7 @@ export function OnboardingPage({
   }, [destination, navigate, onboardingStatus, safeRedirect, status])
 
   if (status === 'initializing') {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading Specenter" />
   }
 
   if (

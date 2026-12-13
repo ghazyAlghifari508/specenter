@@ -20,7 +20,7 @@ import {
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { useUpdateDesignLayoutMutation } from '@/features/projects/hooks/use-projects'
 import { DesignCanvas } from './components/design-canvas'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { ProjectService } from '@/services/projects'
 
@@ -198,7 +198,7 @@ function DesignWorkspacePageContent({
       }
     >
       {projectQuery.isLoading && !project ? (
-        <WorkspaceBootScreen />
+        <GenerationStateScreen label="Loading design" className="h-full" />
       ) : artifact && hasScreens ? (
         <DesignCanvas
           artifact={artifact}

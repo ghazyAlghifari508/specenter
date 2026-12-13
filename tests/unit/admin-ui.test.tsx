@@ -321,8 +321,8 @@ describe('F21 admin shell and access boundary', () => {
     await mount()
 
     const text = document.body.textContent ?? ''
-    // Shared full-page loader: animated mark with a screen-reader-only label.
-    expect(text).toContain('Loading Specenter')
+    // Shared generation-style loader with a visible page label.
+    expect(text).toContain('Checking your access')
     expect(text).not.toContain('Resolving administrative access')
     expect(text).not.toContain('Total users')
     expect(text).not.toContain('Audit Logs')

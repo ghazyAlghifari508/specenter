@@ -1,10 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { GENERATION_STATE_VISIBILITY_DELAY_MS, GenerationState } from '@/components/brand'
+import {
+  GENERATION_STATE_VISIBILITY_DELAY_MS,
+  GenerationState,
+  GenerationStateScreen,
+} from '@/components/brand'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import {
   useCompleteFeaturesGeneratePrdMutation,
   useProjectQuery,
@@ -739,7 +742,7 @@ export function FeatureCanvasPage({
 
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading your features" />
   }
 
   if (projectQuery.isError) {

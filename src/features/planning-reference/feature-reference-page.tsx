@@ -1,5 +1,5 @@
 import { Navigate, useNavigate } from '@tanstack/react-router'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
 import { Button } from '@/components/ui/button'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
@@ -35,7 +35,7 @@ export function FeatureReferencePage({
   const project = projectQuery.data ?? null
 
   if (projectQuery.isLoading && !project) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading feature reference" />
   }
 
   if (!project) {

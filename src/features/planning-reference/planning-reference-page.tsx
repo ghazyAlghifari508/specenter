@@ -9,7 +9,7 @@ import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import {
   planningStageRoute,
   resolveWorkspaceReturnTarget,
@@ -44,7 +44,7 @@ export function PlanningReferencePage({
   const project = projectQuery.data ?? null
 
   if (projectQuery.isLoading && !project) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading reference" />
   }
 
   if (!project) {
@@ -128,7 +128,7 @@ export function PlanningStageGuard({
   }
 
   if (projectQuery.isLoading && !project) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading reference" />
   }
 
   if (!project) {

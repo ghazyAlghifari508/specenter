@@ -13,7 +13,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/ui/toast'
 import { ProjectWorkspaceHandoffPage } from '@/features/discovery/project-resume-router'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { ThemeProvider } from '@/lib/theme'
 import { Route as UserLayoutRoute } from '@/routes/_user'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
@@ -131,24 +131,21 @@ describe('workspace boot continuity', () => {
     }
   }
 
-  it('renders the branded workspace loader without a visible caption', async () => {
+  it('renders the animated generation loader with a visible page label', async () => {
     await act(async () => {
-      root.render(<WorkspaceBootScreen />)
+      root.render(<GenerationStateScreen label="Loading Specenter" />)
     })
 
-    expect(container.querySelector('.sp-logo')).not.toBeNull()
-    // Approved loader: static mark with the shared generation progress bar
-    // beneath it — never the pulsating standalone logo loop or a wordmark.
-    expect(container.querySelector('.sp-loop')).toBeNull()
+    // Generation-style loader: animated loop mark, visible label, shared progress bar.
+    expect(container.querySelector('.sp-loop')).not.toBeNull()
     expect(container.querySelector('.sp-wordmark')).toBeNull()
     const progress = container.querySelector('[role="progressbar"]')
+    expect(progress?.getAttribute('aria-label')).toBe('Loading progress')
     expect(progress?.querySelector('.generation-progress-indicator')).not.toBeNull()
     expect(progress?.hasAttribute('aria-valuenow')).toBe(false)
-    const caption = container.querySelector('[role="status"] > span')
+    expect(container.querySelector('[data-testid="shared-generation-state"]')).not.toBeNull()
+    const caption = container.querySelector('[role="status"] p')
     expect(caption?.textContent).toBe('Loading Specenter')
-    // Screen-reader only: the caption must not occupy visible space below the logo.
-    expect(caption?.className).toContain('sp-visually-hidden')
-    expect(caption?.className).not.toContain('sp-logo-status-label')
   })
 
   function observeLoaderAdds() {
@@ -189,7 +186,7 @@ describe('workspace boot continuity', () => {
     observed.stop()
 
     // One branded loader, mounted once for session init + access check + record
-    // hydration, labelled "Loading Specenter" (screen-reader only).
+    // hydration, with the visible "Loading Specenter" label.
     expect(observed.loaderAdds).toHaveLength(1)
     expect(observed.loaderAdds[0]?.textContent).toContain('Loading Specenter')
     expect(observed.loaderAdds[0]?.querySelector('svg')).not.toBeNull()

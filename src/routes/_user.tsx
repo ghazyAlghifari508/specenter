@@ -9,7 +9,7 @@ import { useEffect } from 'react'
 import { useAccountRestrictionQuery } from '@/features/admin/hooks/use-account-restriction'
 import { AccountRestrictionGate } from '@/features/admin/restriction/account-restriction-gate'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
-import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
+import { GenerationStateScreen } from '@/components/brand'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
 import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
 
@@ -73,7 +73,7 @@ function UserProtectedLayoutRoute() {
     status === 'initializing' || (signedIn && (accessPending || projectPending))
 
   if (workspaceBooting) {
-    return <WorkspaceBootScreen />
+    return <GenerationStateScreen label="Loading Specenter" />
   }
 
   if (
