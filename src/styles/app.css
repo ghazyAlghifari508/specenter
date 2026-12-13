@@ -392,6 +392,23 @@
 }
 
 /*
+ * Kanban column task collection: native scrolling stays available (wheel,
+ * trackpad, touch and keyboard), but the independent column scrollbar is hidden
+ * so it does not clutter the cards. Scoped to the column body only; the
+ * horizontal board container keeps its own thin scrollbar.
+ */
+.task-kanban-column-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.task-kanban-column-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/*
  * Shared assistant composer textarea: capped auto-growth with a minimal neutral
  * scrollbar. The track stays transparent and only a thin rounded thumb appears
  * once the content exceeds the maximum height. Scoped to the composer, so other

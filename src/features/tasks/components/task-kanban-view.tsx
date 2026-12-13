@@ -121,7 +121,7 @@ function KanbanColumn({
           />
         ) : null}
       </header>
-      <div className="task-kanban-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto">
+      <div className="task-kanban-column-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto">
         {group.tasks.length === 0 ? (
           <EmptyState size="inline" title="No tasks" className="px-1 pt-1" />
         ) : null}
