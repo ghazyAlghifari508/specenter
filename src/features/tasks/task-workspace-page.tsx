@@ -42,7 +42,6 @@ import { TaskInspector, type RequirementReference } from './components/task-insp
 import { TaskKanbanView } from './components/task-kanban-view'
 import { TaskListView } from './components/task-list-view'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
-import { TaskPhaseNavigation } from './components/task-phase-navigation'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
 import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
 import { collectDependencyIssues } from './domain/dependency-validation'
@@ -569,7 +568,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
                 </button>
               </div>
             ) : null}
-            {workspace.activeView !== 'canvas' ? <TaskPhaseNavigation /> : null}
             {graphIssues.length > 0 ? (
               <div className="border-b border-warning/30 bg-warning-subtle px-4 py-1.5 text-[11px] text-warning-text">
                 <p className="font-medium">Dependency repair required</p>

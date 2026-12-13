@@ -3,6 +3,7 @@ import { cn } from '@/lib/cn'
 import type { TaskViewId } from '@/schemas/task'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskProgressIndicator } from './task-progress-indicator'
+import { TaskPhaseNavigation } from './task-phase-navigation'
 
 const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof LayoutGrid }> = [
   { id: 'canvas', label: 'Canvas', icon: Waypoints },
@@ -47,6 +48,7 @@ export function TaskWorkspaceToolbar() {
             )
           })}
         </div>
+        <TaskPhaseNavigation />
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">

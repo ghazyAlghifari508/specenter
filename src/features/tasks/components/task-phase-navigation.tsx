@@ -47,9 +47,11 @@ function getPhaseIcon(title: string): LucideIcon {
 }
 
 /**
- * Shared phase dropdown for List and Kanban (R38.25). Phases come from the
- * canonical R38.17 metadata (legacy workspaces derive them from task groups);
- * phases without tasks are never offered. Canvas ignores this selection.
+ * Shared phase dropdown for Canvas, List, and Kanban (R38.25; rendered
+ * inline in the Task Workspace toolbar since R38.38). Phases come from
+ * the canonical R38.17 metadata (legacy workspaces derive them from task
+ * groups); phases without tasks are never offered. One shared selection
+ * scopes every view.
  */
 export function TaskPhaseNavigation() {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
@@ -80,49 +82,47 @@ export function TaskPhaseNavigation() {
   const ActiveIcon = activeOption.icon
 
   return (
-    <div className="flex shrink-0 items-center border-b border-border bg-surface px-3 py-2 lg:px-5">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Implementation phase: ${activeOption.label}`}
-          className="inline-flex h-9 w-[200px] max-w-full items-center gap-2 rounded-[8px] border border-border bg-surface px-3 text-left text-[13px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Implementation phase: ${activeOption.label}`}
+        className="inline-flex h-[33px] w-[180px] max-w-full items-center gap-1.5 rounded-[8px] border border-border bg-surface px-2.5 text-left text-[12px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <ActiveIcon className="size-3.5 shrink-0 text-foreground-secondary" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">{activeOption.label}</span>
+        <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="task-list-scroll max-h-[min(320px,80vh)] w-[240px] overflow-y-auto"
+      >
+        <DropdownMenuRadioGroup
+          value={activeOption.id ?? ALL_PHASES_VALUE}
+          onValueChange={(value: unknown) =>
+            setPhaseId(value === ALL_PHASES_VALUE ? null : String(value))
+          }
         >
-          <ActiveIcon className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">{activeOption.label}</span>
-          <ChevronDown className="size-4 shrink-0 text-foreground-muted" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="task-list-scroll max-h-[min(320px,80vh)] w-[240px] overflow-y-auto"
-        >
-          <DropdownMenuRadioGroup
-            value={activeOption.id ?? ALL_PHASES_VALUE}
-            onValueChange={(value: unknown) =>
-              setPhaseId(value === ALL_PHASES_VALUE ? null : String(value))
-            }
-          >
-            {options.map((option) => {
-              const Icon = option.icon
-              const active = option.id === activePhaseId
-              return (
-                <DropdownMenuRadioItem
-                  key={option.id ?? ALL_PHASES_VALUE}
-                  value={option.id ?? ALL_PHASES_VALUE}
-                  closeOnClick
-                  className="flex h-9 cursor-default items-center gap-2 rounded-[6px] px-2.5 text-[13px] leading-[18px] text-foreground outline-none select-none data-checked:bg-surface-selected data-highlighted:bg-surface-hover"
-                >
-                  <Icon className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                  {active ? (
-                    <Check className="size-4 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <span className="inline-block size-4 shrink-0" aria-hidden="true" />
-                  )}
-                </DropdownMenuRadioItem>
-              )
-            })}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+          {options.map((option) => {
+            const Icon = option.icon
+            const active = option.id === activePhaseId
+            return (
+              <DropdownMenuRadioItem
+                key={option.id ?? ALL_PHASES_VALUE}
+                value={option.id ?? ALL_PHASES_VALUE}
+                closeOnClick
+                className="flex h-9 cursor-default items-center gap-2 rounded-[6px] px-2.5 text-[13px] leading-[18px] text-foreground outline-none select-none data-checked:bg-surface-selected data-highlighted:bg-surface-hover"
+              >
+                <Icon className="size-4 shrink-0 text-foreground-secondary" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                {active ? (
+                  <Check className="size-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <span className="inline-block size-4 shrink-0" aria-hidden="true" />
+                )}
+              </DropdownMenuRadioItem>
+            )
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
