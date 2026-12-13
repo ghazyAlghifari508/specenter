@@ -261,7 +261,8 @@ const TECHNICAL_GROUP_PATTERNS: TechnicalGroupDef[] = [
   {
     key: 'project-setup',
     title: 'Project setup',
-    pattern: /(initiali[sz]\w*|bootstrap|project setup|application shell|\bshell\b|tooling|project structure)/,
+    pattern:
+      /(initiali[sz]\w*|bootstrap|project setup|application shell|\bshell\b|tooling|project structure)/,
   },
 ]
 
@@ -285,14 +286,16 @@ function classifyTechnicalGroup(task: ImplementationTask): { key: string; title:
       return { key: def.key, title: def.title }
     }
   }
-  const slug = task.groupId.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  const slug = task.groupId
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
   return { key: slug ? `group-${slug}` : 'group-other', title: getGroupLabel(task.groupId) }
 }
 
 function technicalGroupOrder(key: string): number {
   return TECHNICAL_GROUP_ORDER[key] ?? (TECHNICAL_GROUP_TITLES[key] ? 50 : 100)
 }
-
 
 interface BranchEntry {
   task: ImplementationTask
@@ -560,7 +563,14 @@ export function buildTaskHierarchyGraph(
   }
   for (const bucket of sortedModuleBuckets) {
     containers.push(
-      buildContainer(bucket.id, 'feature', bucket.title, 'module-technical', bucket.parentId, bucket.entries),
+      buildContainer(
+        bucket.id,
+        'feature',
+        bucket.title,
+        'module-technical',
+        bucket.parentId,
+        bucket.entries,
+      ),
     )
   }
   if (recoveryEntries.length > 0) {
@@ -679,6 +689,64 @@ export function filterVisibleTaskHierarchyGraph(
   }
 }
 
+/**
+ * Phase projection over a graph built from phase-scoped tasks (R38.38 §6):
+ * the builder already scoped every container — including preview/counts,
+ * dimensions, and Foundation/technical buckets — to the matching tasks, so
+ * this retains only the canonical branches that own surviving containers:
+ * those features, their module ancestors, the project root, and the
+ * genuine subfeature context of surviving features. Unrelated branches
+ * are removed whole, leaving no empty modules, orphan containers, or
+ * disconnected nodes. Pure presentation filtering — canonical tasks and
+ * hierarchy data are never mutated.
+ */
+export function filterTaskHierarchyGraphToPopulatedBranches(
+  graph: TaskHierarchyGraph,
+): TaskHierarchyGraph {
+  const derivedIds = new Set(graph.derivedNodes.map((node) => node.id))
+  const canonicalById = new Map(
+    graph.layoutNodes.filter((node) => !derivedIds.has(node.id)).map((node) => [node.id, node]),
+  )
+  const survivingFeatureIds = new Set<string>()
+  for (const container of graph.containers) {
+    if (canonicalById.get(container.ownerId)?.kind === 'feature') {
+      survivingFeatureIds.add(container.ownerId)
+    }
+  }
+  const survivingModuleIds = new Set<string>()
+  for (const featureId of survivingFeatureIds) {
+    const parentId = canonicalById.get(featureId)?.parentId
+    if (parentId) survivingModuleIds.add(parentId)
+  }
+  for (const node of graph.derivedNodes) {
+    if (node.derivedKind === 'module-group' && node.parentId) {
+      survivingModuleIds.add(node.parentId)
+    }
+  }
+  const subfeatureContainers = graph.subfeatureContainers.filter((container) =>
+    survivingFeatureIds.has(container.featureId),
+  )
+  const layoutNodes = graph.layoutNodes.filter((node) => {
+    if (derivedIds.has(node.id)) return true
+    if (node.kind === SUBFEATURES_CONTAINER_KIND) {
+      return node.parentId !== null && survivingFeatureIds.has(node.parentId)
+    }
+    if (node.kind === TASKS_CONTAINER_KIND) return true
+    if (node.kind === 'project') return true
+    if (node.kind === 'module') return survivingModuleIds.has(node.id)
+    if (node.kind === 'feature') return survivingFeatureIds.has(node.id)
+    return false
+  })
+  return {
+    ...graph,
+    subfeatureContainers,
+    subfeatureContainersByFeature: new Map(
+      subfeatureContainers.map((container) => [container.featureId, container]),
+    ),
+    layoutNodes,
+  }
+}
+
 export type TaskHierarchyEdgeKind = 'hierarchy' | 'subfeatures' | 'tasks'
 
 export interface TaskHierarchyEdgeSpec {
@@ -702,7 +770,11 @@ export function buildTaskHierarchyEdges(
 ): TaskHierarchyEdgeSpec[] {
   const edges: TaskHierarchyEdgeSpec[] = []
   for (const node of graph.layoutNodes) {
-    if (!node.parentId || !visibleLayoutNodeIds.has(node.id) || !visibleLayoutNodeIds.has(node.parentId)) {
+    if (
+      !node.parentId ||
+      !visibleLayoutNodeIds.has(node.id) ||
+      !visibleLayoutNodeIds.has(node.parentId)
+    ) {
       continue
     }
     if (node.kind === 'module' || node.kind === 'feature') {

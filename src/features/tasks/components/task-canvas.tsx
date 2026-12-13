@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 import {
   MiniMap,
@@ -24,6 +24,7 @@ import type {
   FeatureHierarchyNode,
   FeaturePriority,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { NODE_DIMENSIONS_BY_KIND } from '@/features/feature-canvas/domain/hierarchy-schema'
 import {
   computeHierarchyCounts,
   computeNodeBranchCounts,
@@ -43,9 +44,11 @@ import { computeHierarchyLayoutPositions } from '@/features/feature-canvas/layou
 import {
   buildTaskHierarchyEdges,
   buildTaskHierarchyGraph,
+  filterTaskHierarchyGraphToPopulatedBranches,
   filterVisibleTaskHierarchyGraph,
   resolveTaskDirectOwner,
 } from '../canvas/task-hierarchy-graph'
+import { getActivePhaseId, getTaskPhases, getTasksByPhase } from '../domain/task-selectors'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TasksContainerNode } from './tasks-container-node'
 
@@ -89,6 +92,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const setViewport = useTaskWorkspaceStore((state) => state.setViewport)
+  const phaseId = useTaskWorkspaceStore((state) => state.phaseId)
   const [toolMode, setToolMode] = useState<CanvasToolMode>('select')
   const [collapsedIds, setCollapsedIds] = useState<readonly string[]>([])
   const [selectedNodeIds, setSelectedNodeIds] = useState<readonly string[]>([])
@@ -98,6 +102,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     null,
   )
   const reactFlow = useReactFlow()
+  const surfaceRef = useRef<HTMLDivElement>(null)
 
   const handleToggleCollapse = useCallback((nodeId: string) => {
     setCollapsedIds((current) =>
@@ -116,9 +121,23 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     setSelectedSubfeatureId(subfeatureId)
   }, [])
 
+  const phases = useMemo(() => (workspace ? getTaskPhases(workspace) : []), [workspace])
+  const activePhaseId = getActivePhaseId(phases, phaseId)
+  const scopedTasks = useMemo(
+    () => (workspace ? getTasksByPhase(workspace.tasks, phases, activePhaseId) : []),
+    [workspace, phases, activePhaseId],
+  )
+
+  // R38.38 §5–§6: the Canvas consumes the same phase scope as List/Kanban.
+  // The graph is built from the scoped tasks, then canonical branches
+  // without matching tasks are pruned. All phases keeps the full graph.
   const graph = useMemo(
-    () => buildTaskHierarchyGraph(hierarchyNodes, workspace?.tasks ?? []),
-    [hierarchyNodes, workspace?.tasks],
+    () => buildTaskHierarchyGraph(hierarchyNodes, scopedTasks),
+    [hierarchyNodes, scopedTasks],
+  )
+  const phaseGraph = useMemo(
+    () => (activePhaseId ? filterTaskHierarchyGraphToPopulatedBranches(graph) : graph),
+    [graph, activePhaseId],
   )
 
   const projection = useMemo(
@@ -142,17 +161,19 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     // Unified collapse projection (R38.36.5 §9): containers and derived
     // branches disappear with their collapsed ancestor; canonical nodes
     // come from the shared hierarchy projection above.
-    const visibleGraph = filterVisibleTaskHierarchyGraph(graph, collapsedIds)
+    const visibleGraph = filterVisibleTaskHierarchyGraph(phaseGraph, collapsedIds)
     const visibleContainers = visibleGraph.containers
     const visibleSubfeatureContainers = visibleGraph.subfeatureContainers
     const positions = computeHierarchyLayoutPositions(visibleGraph.layoutNodes, graph.dimensions)
     const positionOf = (id: string) => positions[id] ?? { x: 0, y: 0 }
+    const visibleLayoutIds = new Set(visibleGraph.layoutNodes.map((node) => node.id))
 
     const hierarchyFlowNodes: Node[] = projection.visibleNodes
       .filter(
         (node): node is FeatureHierarchyNode & { kind: 'project' | 'module' | 'feature' } =>
           node.kind !== 'subfeature',
       )
+      .filter((node) => !activePhaseId || visibleLayoutIds.has(node.id))
       .map((node) => {
         const isSelected = selectedSet.has(node.id)
         if (node.kind === 'project') {
@@ -325,7 +346,6 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
 
     const edgeStyle = { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 }
     const dashedEdgeStyle = { ...edgeStyle, strokeDasharray: '5 5', opacity: 0.65 }
-    const visibleLayoutIds = new Set(visibleGraph.layoutNodes.map((node) => node.id))
     const flowEdges: Edge[] = buildTaskHierarchyEdges(visibleGraph, visibleLayoutIds).map(
       (edge) => ({
         id: edge.id,
@@ -352,6 +372,8 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     hierarchyNodes,
     projection,
     graph,
+    phaseGraph,
+    activePhaseId,
     collapsedIds,
     selectedNodeIds,
     selectedSubfeatureId,
@@ -359,6 +381,39 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
     handleOpenTask,
     handleInspectSubfeature,
   ])
+
+  // R38.38 §7: when a phase change leaves every node outside the current
+  // viewport, fit the filtered graph. The viewport is otherwise preserved
+  // and the canvas never remounts on phase changes.
+  const previousPhaseIdRef = useRef(activePhaseId)
+  useEffect(() => {
+    if (previousPhaseIdRef.current === activePhaseId) return
+    previousPhaseIdRef.current = activePhaseId
+    const surface = surfaceRef.current
+    if (!surface || flowNodes.length === 0) return
+    const viewport = reactFlow.getViewport()
+    if (viewport.zoom <= 0) return
+    const worldLeft = -viewport.x / viewport.zoom
+    const worldTop = -viewport.y / viewport.zoom
+    const worldRight = worldLeft + surface.clientWidth / viewport.zoom
+    const worldBottom = worldTop + surface.clientHeight / viewport.zoom
+    const intersects = flowNodes.some((node) => {
+      const dimension =
+        graph.dimensions[node.id] ??
+        NODE_DIMENSIONS_BY_KIND[node.type as keyof typeof NODE_DIMENSIONS_BY_KIND]
+      const width = dimension?.width ?? 200
+      const height = dimension?.height ?? 60
+      return (
+        node.position.x < worldRight &&
+        node.position.x + width > worldLeft &&
+        node.position.y < worldBottom &&
+        node.position.y + height > worldTop
+      )
+    })
+    if (!intersects) {
+      void reactFlow.fitView({ padding: 0.18, duration: 220 })
+    }
+  }, [activePhaseId, flowNodes, graph.dimensions, reactFlow])
 
   const viewAllContainer =
     graph.containers.find((container) => container.id === viewAllContainerId) ?? null
@@ -390,7 +445,10 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
   }
 
   return (
-    <div className="feature-canvas-surface relative min-h-0 flex-1 overflow-hidden">
+    <div
+      ref={surfaceRef}
+      className="feature-canvas-surface relative min-h-0 flex-1 overflow-hidden"
+    >
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}

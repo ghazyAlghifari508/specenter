@@ -20,6 +20,7 @@ import {
   undoTaskHistory,
   type TaskHistoryState,
 } from '../domain/task-history'
+import { getActivePhaseId, getTaskPhases, getTasksByPhase } from '../domain/task-selectors'
 
 export type TaskSaveStatus = 'saved' | 'saving' | 'dirty' | 'error'
 
@@ -38,7 +39,7 @@ export interface TaskWorkspaceStoreState {
   proposalReviewId: string | null
   cliBusy: boolean
   lastHistoryLabel: string | null
-  /** Presentation-only phase scope for List/Kanban; null means all phases. */
+  /** Presentation-only phase scope for Canvas/List/Kanban; null means all phases. */
   phaseId: string | null
   /** Presentation-only multi-selection of task ids (List); never persisted. */
   selectedTaskIds: string[]
@@ -142,6 +143,9 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
   initializeProjectTasks(projectId, state) {
     const normalized = normalizeTaskWorkspace(state, projectId)
     const needsSave = needsTaskWorkspaceNormalization(state)
+    // R38.38 §5/§9: the phase filter and task selection are presentation-only.
+    // Re-hydrating the same project after a save must not clear them.
+    const sameProject = get().projectId === projectId
     set({
       ...INITIAL,
       projectId,
@@ -149,6 +153,8 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
       history: createEmptyTaskHistory(),
       saveStatus: state.updatedAt && !needsSave ? 'saved' : 'dirty',
       lastSavedAt: state.updatedAt || null,
+      phaseId: sameProject ? get().phaseId : null,
+      selectedTaskIds: sameProject ? get().selectedTaskIds : [],
     })
   },
 
@@ -222,7 +228,21 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
   },
 
   setPhaseId(phaseId) {
-    set({ phaseId })
+    set((store) => {
+      const workspace = store.workspace
+      if (!workspace?.selectedTaskId) return { phaseId }
+      const phases = getTaskPhases(workspace)
+      const activePhaseId = getActivePhaseId(phases, phaseId)
+      if (!activePhaseId) return { phaseId }
+      // R38.38 §9: an inspector pointing at a task outside the new phase
+      // closes (presentation only — canonical data and save state untouched).
+      const selectedInScope = getTasksByPhase(workspace.tasks, phases, activePhaseId).some(
+        (task) => task.id === workspace.selectedTaskId,
+      )
+      return selectedInScope
+        ? { phaseId }
+        : { phaseId, workspace: { ...workspace, selectedTaskId: null } }
+    })
   },
 
   toggleTaskSelected(taskId) {
