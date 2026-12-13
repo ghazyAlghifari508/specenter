@@ -1,6 +1,7 @@
 import { PanelLeftClose } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { EmptyState } from '@/components/ui/empty-state'
+import { HistoryEmptyArtwork } from '@/components/ui/history-empty-artwork'
 
 export interface WorkspaceVersionSummary {
   id: string
@@ -93,6 +94,7 @@ export function VersionHistoryPanel({
             data-testid="version-history-empty-state"
             size="compact"
             className="min-h-full px-3.5 py-6"
+            illustration={<HistoryEmptyArtwork />}
             title="No revisions yet"
             description={EMPTY_STATE_DESCRIPTION[artifact]}
           />
