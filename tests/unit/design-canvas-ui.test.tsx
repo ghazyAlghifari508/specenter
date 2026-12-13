@@ -299,6 +299,138 @@ describe('DesignCanvas', () => {
     expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 144, y: 96 })
   })
 
+  it('Arrange frames recovers far-away frames and persists the corrected viewport layout-only (R38.37)', () => {
+    const base = artifact()
+    const farAway: ProjectDesignArtifact = {
+      ...base,
+      canvasState: { viewport: { zoom: 1, pan: { x: 0, y: 0 } }, selectedScreenId: null },
+      screens: [
+        { ...base.screens[0]!, position: { x: 100000, y: 80000 } },
+        { ...base.screens[1]!, position: { x: 103000, y: 81000 } },
+      ],
+    }
+    const patches: DesignCanvasLayoutPatch[] = []
+    act(() => {
+      root.render(
+        <DesignCanvas artifact={farAway} onPersistLayout={(patch) => patches.push(patch)} />,
+      )
+    })
+    // Frames exist in the world but are far offscreen: no overlay floats.
+    expect(container.querySelector('[data-frame-overlay="screen_stored"]')).toBeNull()
+
+    click(container.querySelector('[aria-label="Arrange frames"]')!)
+    const arrangePatch = patches.find((patch) =>
+      patch.screens?.some((entry) => entry.position !== undefined),
+    )
+    expect(arrangePatch).toBeDefined()
+    const positions = new Map(
+      (arrangePatch!.screens ?? []).map((entry) => [entry.id, entry.position]),
+    )
+    expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
+    expect(positions.get('screen_built')).toEqual({ x: 96 + 1440 + 144, y: 96 })
+    // Viewport persisted in the SAME patch, anchored at the row beginning.
+    expect(arrangePatch!.canvasState).toEqual({
+      viewport: { zoom: 1, pan: { x: 0, y: 0 } },
+      selectedScreenId: null,
+    })
+    // Layout-only: patch entries carry identity + position and nothing else
+    // (no HTML, names, devices, or content fields are ever sent).
+    for (const entry of arrangePatch!.screens ?? []) {
+      expect(Object.keys(entry).sort()).toEqual(['id', 'position'])
+    }
+    // Frames are visible again in the live canvas.
+    const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_stored"]')!
+    expect(frame.style.left).toBe('96px')
+    expect(frame.style.top).toBe('96px')
+    expect(container.querySelector('[data-frame-overlay="screen_stored"]')).not.toBeNull()
+  })
+
+  it('Arrange frames keeps the selected frame visible and selected (R38.37)', () => {
+    const patches: DesignCanvasLayoutPatch[] = []
+    act(() => {
+      root.render(
+        <DesignCanvas artifact={artifact()} onPersistLayout={(patch) => patches.push(patch)} />,
+      )
+    })
+    pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
+    expect(container.querySelector('[data-testid="frame-toolbar"]')).not.toBeNull()
+
+    click(container.querySelector('[aria-label="Arrange frames"]')!)
+    const arrangePatch = patches.find((patch) =>
+      patch.screens?.some((entry) => entry.position !== undefined),
+    )
+    expect(arrangePatch).toBeDefined()
+    expect(arrangePatch!.canvasState?.selectedScreenId).toBe('screen_stored')
+    // The selected frame stays on screen after arranging (focused view):
+    // its overlay + toolbar render and the selection is preserved.
+    expect(container.querySelector('[data-frame-overlay="screen_stored"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="frame-toolbar"]')).not.toBeNull()
+    const positions = new Map(
+      (arrangePatch!.screens ?? []).map((entry) => [entry.id, entry.position]),
+    )
+    expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
+  })
+
+  it('syncs the dot grid to the live camera: tile × zoom, offset = pan mod tile (R38.37)', () => {
+    const base = artifact()
+    const withViewport: ProjectDesignArtifact = {
+      ...base,
+      canvasState: { viewport: { zoom: 2, pan: { x: 35, y: -15 } }, selectedScreenId: null },
+    }
+    renderCanvas(() => undefined, withViewport)
+    const grid = container.querySelector<HTMLElement>('.feature-canvas-dot-grid')!
+    expect(grid).not.toBeNull()
+    expect(grid.style.backgroundSize).toBe('40px 40px')
+    expect(grid.style.backgroundPosition).toBe('35px 25px')
+    expect(grid.style.backgroundImage).toContain('var(--feature-canvas-dot)')
+  })
+
+  it('restores the arranged layout and viewport when the workspace reopens (R38.37)', () => {
+    const base = artifact()
+    const farAway: ProjectDesignArtifact = {
+      ...base,
+      canvasState: { viewport: { zoom: 1, pan: { x: 0, y: 0 } }, selectedScreenId: null },
+      screens: [
+        { ...base.screens[0]!, position: { x: 100000, y: 80000 } },
+        { ...base.screens[1]!, position: { x: 103000, y: 81000 } },
+      ],
+    }
+    const patches: DesignCanvasLayoutPatch[] = []
+    act(() => {
+      root.render(
+        <DesignCanvas artifact={farAway} onPersistLayout={(patch) => patches.push(patch)} />,
+      )
+    })
+    click(container.querySelector('[aria-label="Arrange frames"]')!)
+    const arrangePatch = patches.find((patch) =>
+      patch.screens?.some((entry) => entry.position !== undefined),
+    )
+    expect(arrangePatch).toBeDefined()
+    // Apply the patch exactly as the persistence layer does (positions +
+    // canvasState only), then remount as a reopened workspace would.
+    const reopened: ProjectDesignArtifact = {
+      ...farAway,
+      canvasState: arrangePatch!.canvasState ?? farAway.canvasState,
+      screens: farAway.screens.map((screen) => ({
+        ...screen,
+        position:
+          arrangePatch!.screens?.find((entry) => entry.id === screen.id)?.position ??
+          screen.position,
+      })),
+    }
+    expect(reopened.screens.map((s) => s.id)).toEqual(farAway.screens.map((s) => s.id))
+    act(() => root.unmount())
+    const reopenedRoot = createRoot(container)
+    act(() => {
+      reopenedRoot.render(<DesignCanvas artifact={reopened} onPersistLayout={() => undefined} />)
+    })
+    const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_stored"]')!
+    expect(frame.style.left).toBe('96px')
+    expect(frame.style.top).toBe('96px')
+    expect(container.querySelector('[data-frame-overlay="screen_stored"]')).not.toBeNull()
+    act(() => reopenedRoot.unmount())
+  })
+
   it('auto-corrects a legacy seed layout once on mount without touching content', () => {
     const base = artifact()
     const legacy = {

@@ -25,6 +25,8 @@ export const DESIGN_FRAME_VARIANT_GAP_PX = 80
  */
 export const DESIGN_FRAME_GROUP_GAP_PX = 144
 export const DESIGN_CANVAS_PADDING_PX = 96
+/** World-space spacing of the Design canvas dot pattern (R38.37 §4). */
+export const DESIGN_CANVAS_DOT_SPACING_PX = 20
 /**
  * Legacy automatic seed grid (pre-R38.34 generation): column step 480px,
  * row step 360px — frames sized 1440×900 necessarily overlapped on it.
@@ -176,6 +178,7 @@ export function isObsoleteWrappedLayout(
 export function resolveFrameBounds(
   screens: readonly DesignScreen[],
   displaySizes?: ReadonlyMap<string, { width: number; height: number }>,
+  positionOverrides?: ReadonlyMap<string, CanvasPoint>,
 ): FrameBounds[] {
   const sizeOf = (screen: DesignScreen) =>
     displaySizes?.get(screen.id) ?? resolveScreenViewport(screen)
@@ -370,6 +373,78 @@ export function computeFocusView(
   available: { width: number; height: number },
 ): CanvasView {
   return fitBoxToAvailable(bound, available, 64, 1.25)
+}
+
+/**
+ * Viewport after Arrange frames (R38.37 §2), derived from the bounds
+ * computed for the NEW arrangement — never from stale pre-arrangement
+ * state. A selected frame stays visible (focused at a readable zoom);
+ * without a selection the viewport anchors near the beginning of the
+ * single horizontal row at zoom 1, mirroring the initial view. A large
+ * collection is never shrunk into an unreadable strip just to fit.
+ */
+export function computeArrangeView(
+  bounds: readonly FrameBounds[],
+  available: { width: number; height: number },
+  selectedScreenId?: string | null,
+): CanvasView {
+  if (bounds.length === 0) return { zoom: 1, pan: { x: 0, y: 0 } }
+  const selected = selectedScreenId
+    ? bounds.find((bound) => bound.screenId === selectedScreenId)
+    : undefined
+  if (selected && available.width > 0 && available.height > 0) {
+    return computeFocusView(selected, available)
+  }
+  const anchor = selected ?? bounds[0]!
+  return {
+    zoom: 1,
+    pan: {
+      x: DESIGN_CANVAS_PADDING_PX - anchor.x,
+      y: DESIGN_CANVAS_PADDING_PX - anchor.y,
+    },
+  }
+}
+
+function positiveModulo(value: number, modulo: number): number {
+  return ((value % modulo) + modulo) % modulo
+}
+
+export interface DotGridStyle {
+  spacingPx: number
+  offsetXPx: number
+  offsetYPx: number
+  backgroundPosition: string
+  backgroundSize: string
+  backgroundImage: string
+}
+
+/**
+ * Viewport-synchronized dot pattern for the Design canvas (R38.37 §4).
+ * Frames render under `translate(pan) scale(zoom)`, so a dot at world
+ * coordinate `k × spacing` lands at screen `pan + k × spacing × zoom`.
+ * Scaling the CSS tile by zoom and offsetting it by `pan` modulo the
+ * tile size keeps every dot anchored to the same world-space grid at
+ * every zoom — no drift when zooming around the cursor or centre, and
+ * no jump when panning across a tile boundary. The dot radius scales
+ * with the tile so dots are world-space marks, exactly like the React
+ * Flow `Background` used by the Feature/Task canvases.
+ */
+export function computeDotGridStyle(view: CanvasView | null): DotGridStyle {
+  const safeZoom = view && view.zoom > 0 ? view.zoom : 1
+  const spacingPx = DESIGN_CANVAS_DOT_SPACING_PX * safeZoom
+  const pan = view?.pan ?? { x: 0, y: 0 }
+  const offsetXPx = positiveModulo(pan.x, spacingPx)
+  const offsetYPx = positiveModulo(pan.y, spacingPx)
+  const dotRadiusPx = spacingPx * 0.045
+  const dotFadePx = spacingPx * 0.055
+  return {
+    spacingPx,
+    offsetXPx,
+    offsetYPx,
+    backgroundPosition: `${offsetXPx}px ${offsetYPx}px`,
+    backgroundSize: `${spacingPx}px ${spacingPx}px`,
+    backgroundImage: `radial-gradient(circle, var(--feature-canvas-dot) ${dotRadiusPx}px, transparent ${dotFadePx}px)`,
+  }
 }
 
 /**

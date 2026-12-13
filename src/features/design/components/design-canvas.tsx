@@ -27,6 +27,8 @@ import {
   deviceForViewport,
   computeInitialPositions,
   hasOverlappingFrames,
+  computeArrangeView,
+  computeDotGridStyle,
   isLegacySeedLayout,
   isObsoleteWrappedLayout,
   headerScaleForZoom,
@@ -509,11 +511,16 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
   }
 
   /**
-   * Explicit Arrange frames (R38.35.1 §7/§11): deterministic
-   * non-overlapping arrangement from actual display sizes, persisted
-   * layout-only (positions only — no content/version change). Manual
-   * drag stays free at all times; this is the recovery path when a
-   * resize or older layout leaves frames intersecting.
+   * Explicit Arrange frames (R38.35.1 §7/§11, viewport recovery
+   * R38.37 §2): deterministic single-row arrangement from actual
+   * display sizes, persisted layout-only (positions + viewport — no
+   * content/version change; screen IDs, names, HTML and device
+   * variants are untouched). The viewport is recomputed from the NEW
+   * bounds in the same step — never from stale pre-arrangement state —
+   * so frames can never be arranged off-screen: the selected frame
+   * stays visible, otherwise the view anchors at the row beginning.
+   * Manual drag stays free at all times; this is the recovery path
+   * when a resize or older layout leaves frames off-screen.
    */
   const arrangeAllFrames = useCallback(() => {
     const positions = computeInitialPositions(
@@ -530,8 +537,22 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
       overrides[screen.id] = position
       patch.push({ id: screen.id, position })
     }
+    if (patch.length === 0) return
     setPositionOverrides(overrides)
-    onPersistLayout({ screens: patch })
+    const arrangedBounds = resolveFrameBounds(effectiveScreens, displaySizes, positions)
+    const nextView = computeArrangeView(arrangedBounds, sizeRef.current, selectedRef.current)
+    setView(nextView)
+    const canvasState = {
+      viewport: { zoom: nextView.zoom, pan: { x: nextView.pan.x, y: nextView.pan.y } },
+      selectedScreenId: selectedRef.current,
+    }
+    // The debounced viewport persist below would send the identical
+    // payload once `view` changes; record it so it stays a no-op.
+    lastPersistedRef.current = JSON.stringify({
+      viewport: canvasState.viewport,
+      selectedScreenId: canvasState.selectedScreenId,
+    })
+    onPersistLayout({ screens: patch, canvasState })
   }, [displaySizes, effectiveScreens, onPersistLayout])
 
   // One-time automatic-layout correction (R38.35.1 §7, R38.36.2 §6):
@@ -581,6 +602,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
   const previewScreen = previewId ? (screenById.get(previewId) ?? null) : null
   const codeScreen = codeId ? (screenById.get(codeId) ?? null) : null
   const currentZoom = view?.zoom ?? 1
+  const dotGridStyle = computeDotGridStyle(view)
 
   return (
     <div
@@ -595,7 +617,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
     >
-      <div className="feature-canvas-dot-grid" aria-hidden="true" />
+      <div className="feature-canvas-dot-grid" aria-hidden="true" style={dotGridStyle} />
 
       <div
         className="absolute top-0 left-0 origin-top-left"
