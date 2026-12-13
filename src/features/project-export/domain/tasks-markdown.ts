@@ -1,13 +1,20 @@
 import type { ImplementationTask, TaskWorkspaceState } from '@/schemas/task'
 import { isValidDependencyGraph } from '@/features/tasks/domain/dependency-validation'
 import { computeRecommendedOrder } from '@/features/tasks/domain/topological-order'
-import { getGroupLabel, getTaskPhases, resolveTaskPhase } from '@/features/tasks/domain/task-selectors'
+import {
+  getGroupLabel,
+  getTaskPhases,
+  resolveTaskPhase,
+} from '@/features/tasks/domain/task-selectors'
 
 function listOrNone(items: readonly string[]): string[] {
   return items.length > 0 ? items.map((item) => `- ${item}`) : ['- None']
 }
 
-function taskReferenceLines(task: ImplementationTask): string[] {
+function taskReferenceLines(
+  task: ImplementationTask,
+  screenFiles?: ReadonlyMap<string, string>,
+): string[] {
   const references: string[] = []
   if (task.sourceRequirementIds.length > 0) {
     references.push(`Spec: ${task.sourceRequirementIds.join(', ')}`)
@@ -21,12 +28,26 @@ function taskReferenceLines(task: ImplementationTask): string[] {
   if ((task.subfeatureIds ?? []).length > 0) {
     references.push(`Subfeatures: ${(task.subfeatureIds ?? []).join(', ')}`)
   }
+  if (screenFiles && task.designReferences && task.designReferences.length > 0) {
+    const designPaths = task.designReferences
+      .map((reference) => screenFiles.get(reference.screenId))
+      .filter((path): path is string => Boolean(path))
+    if (designPaths.length > 0) {
+      references.push(`Design: ${designPaths.join(', ')}`)
+    }
+  }
   return references.length > 0 ? references : ['None']
+}
+
+export interface SerializeTasksOptions {
+  screenFiles?: ReadonlyMap<string, string>
+  designChanged?: boolean
 }
 
 export function serializeTasksToMarkdown(
   projectName: string,
   workspace: TaskWorkspaceState,
+  options?: SerializeTasksOptions,
 ): string {
   const name = projectName.trim() || 'Project'
   const tasks = workspace.tasks
@@ -53,6 +74,12 @@ export function serializeTasksToMarkdown(
       '',
     )
   }
+  if (options?.designChanged) {
+    lines.push(
+      'These tasks were generated against an earlier Design version; the approved screens in this package may reflect a newer Design artifact.',
+      '',
+    )
+  }
 
   recommended.forEach((task, index) => {
     const heading = validGraph
@@ -61,7 +88,9 @@ export function serializeTasksToMarkdown(
     lines.push(heading, '')
     lines.push(`- Task ID: ${task.id}`)
     lines.push(`- Phase: ${getGroupLabel(task.groupId)}`)
-    lines.push(`- Implementation phase: ${resolveTaskPhase(task, phases)?.title ?? getGroupLabel(task.groupId)}`)
+    lines.push(
+      `- Implementation phase: ${resolveTaskPhase(task, phases)?.title ?? getGroupLabel(task.groupId)}`,
+    )
     lines.push(`- Status: ${task.status}`)
     lines.push(
       `- Priority: ${(task.priority ?? 'medium').replace(/^./, (letter) => letter.toUpperCase())}`,
@@ -74,7 +103,7 @@ export function serializeTasksToMarkdown(
           : 'None'
       }`,
     )
-    lines.push(`- References: ${taskReferenceLines(task).join('; ')}`)
+    lines.push(`- References: ${taskReferenceLines(task, options?.screenFiles).join('; ')}`)
     lines.push('- Implementation scope:')
     lines.push(...listOrNone(task.implementationScope).map((line) => `  ${line}`))
     lines.push('- Verification requirements:')

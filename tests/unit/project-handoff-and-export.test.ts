@@ -20,6 +20,7 @@ import { sanitizeProjectSlug } from '@/features/project-export/domain/filenames'
 import { createZipBytes } from '@/features/project-export/domain/file-generation'
 import * as projectExportFiles from '@/features/project-export/domain/file-generation'
 import { serializeTasksToMarkdown } from '@/features/project-export/domain/tasks-markdown'
+import type { ProjectDesignArtifact } from '@/schemas/design'
 
 const OWNER = 'owner_f17'
 const PROJECT = 'proj_f17_fintrack'
@@ -123,6 +124,68 @@ function taskWorkspace(): TaskWorkspaceState {
   return initializeTaskWorkspace(PROJECT, taskGeneration(), NOW)
 }
 
+function designArtifactFixture(
+  overrides: Partial<ProjectDesignArtifact> = {},
+): ProjectDesignArtifact {
+  return {
+    id: 'design_f17',
+    projectId: PROJECT,
+    versionId: 'design-1',
+    sourceReferences: { specificationVersionId: 'prd-1', acceptanceCriteriaVersionId: 'ac-1' },
+    designDirection: {
+      id: 'direction_f17',
+      source: 'selected',
+      designSystemPreset: 'web-app-default',
+      websiteTemplate: null,
+      typography: { primary: 'Inter', fallback: 'sans-serif' },
+      colorPalette: {
+        primary: '#2563eb',
+        background: '#ffffff',
+        surface: '#f8fafc',
+        onSurface: '#0f172a',
+      },
+      tokens: { radius: '8px' },
+      guidelines: ['Keep spacing consistent'],
+    },
+    screens: [
+      {
+        id: 'screen_expenses',
+        name: 'Expenses',
+        featureIds: ['feat_expenses'],
+        acceptanceCriterionIds: ['AC-001'],
+        screenType: 'application',
+        viewport: { width: 1440, height: 900 },
+        device: 'desktop',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ],
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...overrides,
+  }
+}
+
+function designTaskWorkspace(): TaskWorkspaceState {
+  const generation = taskGeneration()
+  generation.sourceDesignRevision = 'design-1'
+  generation.tasks = generation.tasks.map((seed, index) =>
+    index === 1
+      ? {
+          ...seed,
+          designReferences: [
+            {
+              designVersionId: 'design-1',
+              screenId: 'screen_expenses',
+              relationship: 'implements' as const,
+            },
+          ],
+        }
+      : seed,
+  )
+  return initializeTaskWorkspace(PROJECT, generation, NOW)
+}
+
 function projectFixture(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
   const acResult = acGeneration()
   const acWorkspace = createAcWorkspaceFromGeneration(PROJECT, acResult, NOW)
@@ -221,7 +284,12 @@ describe('F17 implementation handoff', () => {
   it('derives artifact inventory and selection/format policy from committed data', () => {
     const project = projectFixture()
     const inventory = getExportArtifactInventory(project)
-    expect(inventory.every((artifact) => artifact.available)).toBe(true)
+    expect(
+      inventory
+        .filter((artifact) => artifact.kind !== 'design')
+        .every((artifact) => artifact.available),
+    ).toBe(true)
+    expect(inventory.find((artifact) => artifact.kind === 'design')?.available).toBe(false)
     expect(defaultSelectedArtifacts(project)).toEqual(['prd', 'ac', 'tasks'])
     expect(resolveEffectiveFormat(['prd'], 'zip')).toBe('markdown')
     expect(resolveEffectiveFormat(['prd', 'ac'], 'zip')).toBe('zip')
@@ -233,8 +301,9 @@ describe('F17 implementation handoff', () => {
       'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
       'fintrack-unicode/tasks.md',
+      'fintrack-unicode/implementation.md',
     ])
-    expect(manifest.fileCount).toBe(3)
+    expect(manifest.fileCount).toBe(4)
 
     const direct = buildExportManifest(project, ['prd'], 'zip')
     expect(direct.format).toBe('markdown')
@@ -316,6 +385,7 @@ describe('F17 implementation handoff', () => {
       'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
       'fintrack-unicode/tasks.md',
+      'fintrack-unicode/implementation.md',
     ])
     expect(strFromU8(unpacked['fintrack-unicode/spec.md']!)).toContain('Fintrack Spec')
     expect(strFromU8(unpacked['fintrack-unicode/acceptance-criteria.md']!)).toContain('AC-001')
@@ -334,6 +404,7 @@ describe('F17 implementation handoff', () => {
       'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
       'fintrack-unicode/tasks.md',
+      'fintrack-unicode/implementation.md',
     ])
   })
 
@@ -358,6 +429,7 @@ describe('F17 implementation handoff', () => {
     expect(Object.keys(unpacked)).toEqual([
       'fintrack-unicode/spec.md',
       'fintrack-unicode/acceptance-criteria.md',
+      'fintrack-unicode/implementation.md',
     ])
     expect(Object.keys(unpacked)).not.toContain('fintrack-unicode/tasks.md')
   })
@@ -388,5 +460,73 @@ describe('F17 implementation handoff', () => {
     const before = structuredClone(project)
     await buildExportSnapshot(project, ['prd', 'ac', 'tasks'], 'zip')
     expect(project).toEqual(before)
+  })
+  it('R38.36 exports committed design files with manifest-matched paths', async () => {
+    const project = projectFixture({
+      designGenerationResult: designArtifactFixture(),
+      taskWorkspaceState: designTaskWorkspace(),
+    })
+    expect(
+      getExportArtifactInventory(project).find((artifact) => artifact.kind === 'design')?.available,
+    ).toBe(true)
+    const snapshot = await buildExportSnapshot(project, ['prd', 'ac', 'design', 'tasks'], 'zip')
+    const unpacked = unzipSync(createZipBytes(snapshot))
+    const keys = Object.keys(unpacked)
+    expect(keys).toContain('fintrack-unicode/design.md')
+    expect(keys).toContain('fintrack-unicode/design/design-tokens.json')
+    expect(keys).toContain('fintrack-unicode/design/screen-manifest.json')
+    expect(keys).toContain('fintrack-unicode/design/screens/expenses.html')
+    expect(keys).toContain('fintrack-unicode/implementation.md')
+    expect(snapshot.files.map((file) => file.path).sort()).toEqual([...keys].sort())
+    const designMd = strFromU8(unpacked['fintrack-unicode/design.md']!)
+    expect(designMd).toContain('design-1')
+    expect(designMd).toContain('radius: 8px')
+    const screenManifest = JSON.parse(
+      strFromU8(unpacked['fintrack-unicode/design/screen-manifest.json']!),
+    ) as { screens: Array<{ id: string; file: string }> }
+    expect(screenManifest.screens.map((screen) => screen.id)).toEqual(['screen_expenses'])
+    expect(screenManifest.screens[0]?.file).toBe('screens/expenses.html')
+    const tokens = JSON.parse(
+      strFromU8(unpacked['fintrack-unicode/design/design-tokens.json']!),
+    ) as { tokens: Record<string, string> }
+    expect(tokens.tokens).toEqual({ radius: '8px' })
+    const tasksMd = strFromU8(unpacked['fintrack-unicode/tasks.md']!)
+    expect(tasksMd).toContain('Design: design/screens/expenses.html')
+    const guide = strFromU8(unpacked['fintrack-unicode/implementation.md']!)
+    expect(guide).toContain('Artifact authority')
+    expect(guide).toContain('design/screens/expenses.html')
+  })
+
+  it('R38.36 omits design files without a committed design and notes version mismatch', async () => {
+    const plain = projectFixture()
+    const plainSnapshot = await buildExportSnapshot(plain, ['prd', 'ac', 'tasks'], 'zip')
+    expect(plainSnapshot.files.some((file) => file.path.includes('design'))).toBe(false)
+
+    const generation = taskGeneration()
+    generation.sourceDesignRevision = 'design-0'
+    const mismatched = projectFixture({
+      designGenerationResult: designArtifactFixture(),
+      taskWorkspaceState: initializeTaskWorkspace(PROJECT, generation, NOW),
+    })
+    const snapshot = await buildExportSnapshot(mismatched, ['design', 'tasks'], 'zip')
+    const tasksFile = snapshot.files.find((file) => file.path.endsWith('tasks.md'))!
+    expect(tasksFile.content).toContain('generated against an earlier Design version')
+    const guide = snapshot.files.find((file) => file.path.endsWith('implementation.md'))!
+    expect(guide.content).toContain('earlier Design version')
+  })
+
+  it('R38.36 prompt carries design context only when provided', () => {
+    const legacy = buildImplementationPrompt('Fintrack')
+    expect(legacy).not.toContain('design-tokens')
+    const withDesign = buildImplementationPrompt('Fintrack', {
+      hasDesign: true,
+      designChanged: true,
+      stackLabels: ['React'],
+      files: ['design.md', 'design/design-tokens.json'],
+    })
+    expect(withDesign).toContain('React')
+    expect(withDesign).toContain('design/design-tokens.json')
+    expect(withDesign).toContain('earlier Design version')
+    expect(withDesign).toContain('configured Specenter CLI, if available')
   })
 })

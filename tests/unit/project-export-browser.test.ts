@@ -101,7 +101,7 @@ describe('F17 clipboard and download helpers', () => {
         },
       ],
       fileCount: 2,
-      artifactRevisions: { prd: 'prd-1', ac: 'ac-1', tasks: null },
+      artifactRevisions: { prd: 'prd-1', ac: 'ac-1', design: null, tasks: null },
     }
 
     downloadPreparedProjectArchive({

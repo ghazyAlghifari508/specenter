@@ -12,8 +12,19 @@ import {
   safeArtifactFilename,
 } from './filenames'
 import { serializeTasksToMarkdown } from './tasks-markdown'
+import {
+  buildDesignScreenFiles,
+  buildDesignScreenSlugs,
+  buildDesignTokensJson,
+  buildImplementationMarkdown,
+  buildScreenManifestJson,
+  designLimitedScreenNames,
+  designScreenPathMap,
+  serializeDesignToMarkdown,
+  stackLabelsFor,
+} from './design-export'
 
-export const EXPORT_ARTIFACT_KINDS = ['prd', 'ac', 'tasks'] as const
+export const EXPORT_ARTIFACT_KINDS = ['prd', 'ac', 'design', 'tasks'] as const
 export type ExportArtifactKind = (typeof EXPORT_ARTIFACT_KINDS)[number]
 export type ExportFormat = 'zip' | 'markdown'
 
@@ -27,7 +38,7 @@ export interface ExportArtifactInfo {
 }
 
 export interface ExportManifestFile {
-  artifactKind: ExportArtifactKind | 'combined'
+  artifactKind: ExportArtifactKind | 'combined' | 'implementation'
   name: string
   path: string
 }
@@ -65,6 +76,12 @@ const ARTIFACT_META: Record<
     packageFilename: 'acceptance-criteria.md',
     directFilenameSuffix: 'acceptance-criteria',
   },
+  design: {
+    kind: 'design',
+    label: 'Design',
+    packageFilename: 'design.md',
+    directFilenameSuffix: 'design',
+  },
   tasks: {
     kind: 'tasks',
     label: 'Tasks',
@@ -85,6 +102,7 @@ export function getExportArtifactInventory(
   const tasks = taskWorkspace(project)
   const taskGraphValid = Boolean(tasks && isValidDependencyGraph(tasks.tasks, project!.id))
   const tasksAvailable = Boolean(tasks && tasks.tasks.length > 0 && taskGraphValid)
+  const designAvailable = (project?.designGenerationResult?.screens.length ?? 0) > 0
   return [
     {
       ...ARTIFACT_META.prd,
@@ -95,6 +113,11 @@ export function getExportArtifactInventory(
       ...ARTIFACT_META.ac,
       available: acAvailable,
       reason: acAvailable ? undefined : 'Acceptance Criteria have not been generated yet.',
+    },
+    {
+      ...ARTIFACT_META.design,
+      available: designAvailable,
+      reason: designAvailable ? undefined : 'Design has not been generated yet.',
     },
     {
       ...ARTIFACT_META.tasks,
@@ -129,6 +152,8 @@ export function artifactRevision(project: ProjectRecord, kind: ExportArtifactKin
       return project.prdWorkspaceState?.document.documentRevision ?? null
     case 'ac':
       return project.acWorkspaceState?.revision ?? null
+    case 'design':
+      return project.designGenerationResult?.versionId ?? null
     case 'tasks':
       return project.taskWorkspaceState
         ? `${project.taskWorkspaceState.planRevision}:${project.taskWorkspaceState.progressRevision}`
@@ -153,6 +178,7 @@ export function buildExportManifest(
   const artifactRevisions = {
     prd: artifactRevision(project, 'prd'),
     ac: artifactRevision(project, 'ac'),
+    design: artifactRevision(project, 'design'),
     tasks: artifactRevision(project, 'tasks'),
   }
 
@@ -206,6 +232,35 @@ export function buildExportManifest(
   }
 
   const rootDirectory = packageDirectory(project.name)
+  const files: ExportManifestFile[] = selected.map((kind) => ({
+    artifactKind: kind,
+    name: ARTIFACT_META[kind].packageFilename,
+    path: `${rootDirectory}${ARTIFACT_META[kind].packageFilename}`,
+  }))
+  if (selected.includes('design') && project.designGenerationResult) {
+    files.push({
+      artifactKind: 'design',
+      name: 'design-tokens.json',
+      path: `${rootDirectory}design/design-tokens.json`,
+    })
+    files.push({
+      artifactKind: 'design',
+      name: 'screen-manifest.json',
+      path: `${rootDirectory}design/screen-manifest.json`,
+    })
+    for (const { slug } of buildDesignScreenSlugs(project.designGenerationResult)) {
+      files.push({
+        artifactKind: 'design',
+        name: `${slug}.html`,
+        path: `${rootDirectory}design/screens/${slug}.html`,
+      })
+    }
+  }
+  files.push({
+    artifactKind: 'implementation',
+    name: 'implementation.md',
+    path: `${rootDirectory}implementation.md`,
+  })
   return {
     projectId: project.id,
     projectName: project.name,
@@ -214,12 +269,8 @@ export function buildExportManifest(
     format,
     filename: packageFilename(project.name),
     rootDirectory,
-    files: selected.map((kind) => ({
-      artifactKind: kind,
-      name: ARTIFACT_META[kind].packageFilename,
-      path: `${rootDirectory}${ARTIFACT_META[kind].packageFilename}`,
-    })),
-    fileCount: selected.length,
+    files,
+    fileCount: files.length,
     artifactRevisions,
   }
 }
@@ -232,6 +283,7 @@ function combineSelectedMarkdown(
   const sectionTitles: Record<ExportArtifactKind, string> = {
     prd: ARTIFACT_DISPLAY_LABELS.prd.fullLabel,
     ac: 'Acceptance Criteria',
+    design: 'Design',
     tasks: 'Implementation Tasks',
   }
   for (const file of selectedFiles) {
@@ -263,8 +315,25 @@ export async function buildExportSnapshot(
       project.acWorkspaceState.document ?? null,
     )
   }
+  const designArtifact =
+    project.designGenerationResult && project.designGenerationResult.screens.length > 0
+      ? project.designGenerationResult
+      : null
+  const designSelected = designArtifact !== null && manifest.selectedArtifacts.includes('design')
+  const designFiles = designSelected ? buildDesignScreenFiles(designArtifact) : []
+  if (designSelected) {
+    contents.design = serializeDesignToMarkdown(project.name, designArtifact, designFiles)
+  }
+  const designChanged = Boolean(
+    designArtifact &&
+    project.taskWorkspaceState?.source.designRevision &&
+    project.taskWorkspaceState.source.designRevision !== designArtifact.versionId,
+  )
   if (manifest.selectedArtifacts.includes('tasks') && project.taskWorkspaceState) {
-    contents.tasks = serializeTasksToMarkdown(project.name, project.taskWorkspaceState)
+    contents.tasks = serializeTasksToMarkdown(project.name, project.taskWorkspaceState, {
+      ...(designFiles.length > 0 ? { screenFiles: designScreenPathMap(designFiles) } : {}),
+      ...(designChanged ? { designChanged: true } : {}),
+    })
   }
 
   if (manifest.format === 'markdown' && manifest.selectedArtifacts.length > 1) {
@@ -278,6 +347,35 @@ export async function buildExportSnapshot(
         content: combineSelectedMarkdown(project.name, selectedContents),
       })),
     }
+  }
+
+  const extraContents = new Map<string, string>()
+  if (manifest.format === 'zip' && manifest.rootDirectory && designSelected) {
+    const root = manifest.rootDirectory
+    extraContents.set(`${root}design/design-tokens.json`, buildDesignTokensJson(designArtifact))
+    extraContents.set(
+      `${root}design/screen-manifest.json`,
+      buildScreenManifestJson(designArtifact, designFiles),
+    )
+    for (const file of designFiles) {
+      extraContents.set(`${root}${file.path}`, file.html)
+    }
+  }
+  if (manifest.format === 'zip' && manifest.rootDirectory) {
+    extraContents.set(
+      `${manifest.rootDirectory}implementation.md`,
+      buildImplementationMarkdown({
+        projectName: project.name,
+        includedKinds: manifest.selectedArtifacts,
+        paths: manifest.files.map((file) => file.path),
+        stackLabels: stackLabelsFor(project),
+        artifactRevisions: manifest.artifactRevisions,
+        designVersionId: designArtifact?.versionId,
+        designChanged,
+        limitedScreenNames:
+          designFiles.length > 0 ? designLimitedScreenNames(designFiles) : undefined,
+      }),
+    )
   }
 
   return {
@@ -295,7 +393,9 @@ export async function buildExportSnapshot(
           ),
         }
       }
-      return { ...file, content: contents[file.artifactKind] ?? '' }
+      const byKind =
+        file.artifactKind === 'implementation' ? undefined : contents[file.artifactKind]
+      return { ...file, content: extraContents.get(file.path) ?? byKind ?? '' }
     }),
   }
 }

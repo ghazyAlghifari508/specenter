@@ -1,7 +1,7 @@
 import { ArrowLeft, Clipboard, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ProjectHandoffTopbar } from '@/components/layout/project-handoff/project-handoff-topbar'
-import type { ExportSnapshot } from '../domain/export-snapshot'
+import type { ExportArtifactKind, ExportSnapshot } from '../domain/export-snapshot'
 
 export interface FilePreviewPageProps {
   projectName: string
@@ -11,7 +11,7 @@ export interface FilePreviewPageProps {
   onSelect: (path: string) => void
   onBack: () => void
   onCopy: () => void
-  onEditArtifact: (kind: 'prd' | 'ac' | 'tasks') => void
+  onEditArtifact: (kind: ExportArtifactKind) => void
 }
 
 export function FilePreviewPage({
@@ -94,7 +94,12 @@ export function FilePreviewPage({
                   defaultValue=""
                   onChange={(event) => {
                     const value = event.target.value
-                    if (value === 'prd' || value === 'ac' || value === 'tasks') {
+                    if (
+                      value === 'prd' ||
+                      value === 'ac' ||
+                      value === 'design' ||
+                      value === 'tasks'
+                    ) {
                       onEditArtifact(value)
                     }
                   }}
@@ -105,7 +110,13 @@ export function FilePreviewPage({
                   </option>
                   {editableKinds.map((kind) => (
                     <option key={kind} value={kind}>
-                      {kind === 'prd' ? 'Spec' : kind === 'ac' ? 'Acceptance Criteria' : 'Tasks'}
+                      {kind === 'prd'
+                        ? 'Spec'
+                        : kind === 'ac'
+                          ? 'Acceptance Criteria'
+                          : kind === 'design'
+                            ? 'Design'
+                            : 'Tasks'}
                     </option>
                   ))}
                 </select>
@@ -118,6 +129,7 @@ export function FilePreviewPage({
                     if (
                       activeFile.artifactKind === 'prd' ||
                       activeFile.artifactKind === 'ac' ||
+                      activeFile.artifactKind === 'design' ||
                       activeFile.artifactKind === 'tasks'
                     ) {
                       onEditArtifact(activeFile.artifactKind)

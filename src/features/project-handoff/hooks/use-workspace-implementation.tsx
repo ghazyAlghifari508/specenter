@@ -15,6 +15,11 @@ import {
 } from '@/features/tasks/domain/implementation-readiness'
 import type { ProjectRecord } from '@/schemas/project'
 import type { ImplementationTask } from '@/schemas/task'
+import { getExportArtifactInventory } from '@/features/project-export/domain/export-snapshot'
+import {
+  buildDesignScreenSlugs,
+  stackLabelsFor,
+} from '@/features/project-export/domain/design-export'
 import { useMockSessionStore } from '@/stores/mock-session'
 
 export interface WorkspaceImplementationActions {
@@ -81,7 +86,33 @@ export function useWorkspaceImplementationActions(
       return
     }
     try {
-      const prompt = buildImplementationPrompt(project.name)
+      const designArtifact =
+        project.designGenerationResult && project.designGenerationResult.screens.length > 0
+          ? project.designGenerationResult
+          : null
+      const files = getExportArtifactInventory(project)
+        .filter((artifact) => artifact.available)
+        .map((artifact) => artifact.packageFilename)
+      if (designArtifact) {
+        files.push(
+          'design/design-tokens.json',
+          'design/screen-manifest.json',
+          ...buildDesignScreenSlugs(designArtifact).map(
+            (entry) => `design/screens/${entry.slug}.html`,
+          ),
+        )
+      }
+      files.push('implementation.md')
+      const prompt = buildImplementationPrompt(project.name, {
+        stackLabels: stackLabelsFor(project),
+        hasDesign: Boolean(designArtifact),
+        designChanged: Boolean(
+          designArtifact &&
+          project.taskWorkspaceState?.source.designRevision &&
+          project.taskWorkspaceState.source.designRevision !== designArtifact.versionId,
+        ),
+        files,
+      })
       if (!prompt.trim()) {
         throw new Error('The implementation prompt is empty.')
       }

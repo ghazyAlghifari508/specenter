@@ -19,7 +19,7 @@ function getStorage(): Storage | null {
 }
 
 function isArtifactKind(value: unknown): value is ExportArtifactKind {
-  return value === 'prd' || value === 'ac' || value === 'tasks'
+  return value === 'prd' || value === 'ac' || value === 'design' || value === 'tasks'
 }
 
 export function readExportPreference(projectId: string): ExportPreference | null {

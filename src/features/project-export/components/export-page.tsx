@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { WorkspaceBootScreen } from '@/features/workspace-boot/workspace-boot-screen'
 import {
   AlertTriangle,
   Check,
@@ -298,14 +299,16 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
     void navigate({ to: '/projects/$projectId/tasks', params: { projectId } })
   }
 
-  function editArtifact(kind: 'prd' | 'ac' | 'tasks') {
+  function editArtifact(kind: ExportArtifactKind) {
     void navigate({
       to:
         kind === 'prd'
           ? '/projects/$projectId/prd'
           : kind === 'ac'
             ? '/projects/$projectId/ac'
-            : '/projects/$projectId/tasks',
+            : kind === 'design'
+              ? '/projects/$projectId/design'
+              : '/projects/$projectId/tasks',
       params: { projectId },
     })
   }
@@ -339,15 +342,7 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
   }
 
   if (projectQuery.isLoading && !project) {
-    return (
-      <div className="flex min-h-screen flex-col bg-background">
-        {topbar}
-        <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-[13px] text-foreground-secondary">
-          <Loader2 className="size-4 animate-spin text-accent" aria-hidden="true" />
-          Loading export configuration...
-        </div>
-      </div>
-    )
+    return <WorkspaceBootScreen />
   }
 
   if (!project) {

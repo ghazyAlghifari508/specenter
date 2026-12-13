@@ -583,7 +583,7 @@ describe('F25 group D — task workspace and handoff', () => {
 
   it('does not export ungenerated artifacts or fabricate placeholder content', () => {
     const inventory = getExportArtifactInventory(baseProject())
-    expect(inventory.map((artifact) => artifact.kind)).toEqual(['prd', 'ac', 'tasks'])
+    expect(inventory.map((artifact) => artifact.kind)).toEqual(['prd', 'ac', 'design', 'tasks'])
     expect(inventory.every((artifact) => artifact.available === false)).toBe(true)
     expect(inventory.every((artifact) => Boolean(artifact.reason))).toBe(true)
 
