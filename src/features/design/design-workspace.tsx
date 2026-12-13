@@ -211,7 +211,6 @@ function DesignWorkspacePageContent({
       activePanel={visiblePanel}
       canvasSurface
       generationContent={taskGenerationContent}
-      implementationAvailable={implementationActions.implementationAvailable}
       implementationEntitled={implementationActions.implementationEntitled}
       implementationAccessLoading={implementationActions.implementationAccessLoading}
       implementationTriggerRef={implementationActions.implementationTriggerRef}

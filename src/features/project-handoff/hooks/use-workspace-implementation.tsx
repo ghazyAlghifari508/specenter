@@ -1,8 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useToast } from '@/components/ui/toast'
-import { PricingModal } from '@/features/billing/components/pricing-modal'
-import { hasActivePaidEntitlement } from '@/features/billing/domain/billing-schema'
-import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import { ImplementationPromptDialog } from '@/features/project-handoff/components/implementation-prompt-dialog'
 import { buildImplementationPrompt } from '@/features/project-handoff/domain/implementation-prompt'
 import {
@@ -20,11 +17,8 @@ import {
   buildDesignScreenSlugs,
   stackLabelsFor,
 } from '@/features/project-export/domain/design-export'
-import { useMockSessionStore } from '@/stores/mock-session'
 
 export interface WorkspaceImplementationActions {
-  /** Implementation-readiness of the canonical committed project package. */
-  implementationAvailable: boolean
   implementationEntitled: boolean
   implementationAccessLoading: boolean
   implementationTriggerRef: RefObject<HTMLButtonElement | null>
@@ -47,20 +41,17 @@ export interface UseWorkspaceImplementationActionsOptions {
 
 /**
  * Shared Implementation dropdown ownership for the Spec, AC, and Tasks
- * workspaces: readiness, entitlement, prompt preparation, Pricing Modal
- * state, prompt dialog state, and the Export ZIP download. Executes directly
- * from the active workspace against canonical committed project data — no
- * hidden Tasks workspace and no navigation to Tasks as an intermediate step.
+ * workspaces: readiness, prompt preparation, the prompt dialog, and the
+ * Export ZIP download. Executes directly from the active workspace against
+ * canonical committed project data — no hidden Tasks workspace and no
+ * navigation to Tasks as an intermediate step.
  */
 export function useWorkspaceImplementationActions(
   project: ProjectRecord | null | undefined,
   { tasks, onExportUnavailable }: UseWorkspaceImplementationActionsOptions = {},
 ): WorkspaceImplementationActions {
   const toast = useToast()
-  const user = useMockSessionStore((state) => state.user)
-  const billingQuery = useBillingQuery(user?.id)
   const [implementationPromptOpen, setImplementationPromptOpen] = useState(false)
-  const [pricingModalOpen, setPricingModalOpen] = useState(false)
   const [implementationPromptState, setImplementationPromptState] = useState<{
     prompt: string | null
     error: string | null
@@ -73,9 +64,11 @@ export function useWorkspaceImplementationActions(
     project,
     tasks ?? project?.taskWorkspaceState?.tasks ?? [],
   )
-  const implementationEntitled = Boolean(
-    billingQuery.data && hasActivePaidEntitlement(billingQuery.data.subscription),
-  )
+  // Implementation is available by default: the paid-plan entitlement gate
+  // is intentionally removed for this prototype, so "Implement with AI"
+  // opens the prompt dialog whenever the project is ready.
+  const implementationEntitled = true
+  const implementationAccessLoading = false
 
   function prepareImplementationPrompt() {
     if (!project) {
@@ -126,11 +119,21 @@ export function useWorkspaceImplementationActions(
   }
 
   function openImplementationPrompt() {
-    if (!implementationEntitled) {
-      setPricingModalOpen(true)
+    if (!project) {
+      setImplementationPromptState({
+        prompt: null,
+        error: 'This project is no longer available.',
+      })
+      setImplementationPromptOpen(true)
       return
     }
-    if (!readiness.available || !project) {
+    if (!readiness.available) {
+      const reason =
+        readiness.reasons.length > 0
+          ? readiness.reasons.join(' ')
+          : 'This project is not ready for implementation.'
+      setImplementationPromptState({ prompt: null, error: reason })
+      setImplementationPromptOpen(true)
       return
     }
     prepareImplementationPrompt()
@@ -139,9 +142,9 @@ export function useWorkspaceImplementationActions(
 
   function changeImplementationPromptOpen(open: boolean) {
     setImplementationPromptOpen(open)
-    if (!open) {
-      setImplementationPromptState({ prompt: null, error: null })
-    }
+    // Keep the last prompt/error mounted through the close animation so the
+    // dialog never flashes empty on exit; reopening always prepares fresh
+    // content before setting open=true.
   }
 
   async function exportProjectZip() {
@@ -181,31 +184,22 @@ export function useWorkspaceImplementationActions(
   }
 
   return {
-    implementationAvailable: readiness.available,
     implementationEntitled,
-    implementationAccessLoading: billingQuery.isLoading,
+    implementationAccessLoading,
     implementationTriggerRef,
     exportPending,
     openImplementationPrompt,
     exportProjectZip: () => void exportProjectZip(),
     dialogs: (
-      <>
-        <PricingModal
-          open={pricingModalOpen}
-          onOpenChange={setPricingModalOpen}
-          title="Upgrade your plan"
-          description="Unlock implementation with your AI coding agent."
-        />
-        <ImplementationPromptDialog
-          key={project?.id ?? 'no-project'}
-          open={implementationPromptOpen}
-          prompt={implementationPromptState.prompt}
-          preparationError={implementationPromptState.error}
-          finalFocus={implementationTriggerRef}
-          onOpenChange={changeImplementationPromptOpen}
-          onRetry={prepareImplementationPrompt}
-        />
-      </>
+      <ImplementationPromptDialog
+        key={project?.id ?? 'no-project'}
+        open={implementationPromptOpen}
+        prompt={implementationPromptState.prompt}
+        preparationError={implementationPromptState.error}
+        finalFocus={implementationTriggerRef}
+        onOpenChange={changeImplementationPromptOpen}
+        onRetry={prepareImplementationPrompt}
+      />
     ),
   }
 }

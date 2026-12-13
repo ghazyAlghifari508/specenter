@@ -39,7 +39,6 @@ export interface WorkspaceTopbarProps {
   hasTasks: boolean
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
-  implementationAvailable?: boolean
   implementationEntitled?: boolean
   implementationAccessLoading?: boolean
   implementationTriggerRef?: RefObject<HTMLButtonElement | null>
@@ -83,7 +82,6 @@ export function WorkspaceTopbar({
   hasTasks,
   tasksNeedsReview,
   saveState,
-  implementationAvailable = false,
   implementationEntitled = true,
   implementationAccessLoading = false,
   implementationTriggerRef,
@@ -269,10 +267,7 @@ export function WorkspaceTopbar({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-[224px]">
                 <DropdownMenuItem
-                  disabled={
-                    implementationAccessLoading ||
-                    (implementationEntitled && !implementationAvailable)
-                  }
+                  disabled={implementationAccessLoading}
                   onClick={onImplementWithAI}
                   className="h-9 gap-2.5 px-2.5"
                 >
@@ -347,10 +342,7 @@ export function WorkspaceTopbar({
                 <>
                   <DropdownMenuItem
                     className="text-[14px] leading-5"
-                    disabled={
-                      implementationAccessLoading ||
-                      (implementationEntitled && !implementationAvailable)
-                    }
+                    disabled={implementationAccessLoading}
                     onClick={onImplementWithAI}
                   >
                     Implement with AI

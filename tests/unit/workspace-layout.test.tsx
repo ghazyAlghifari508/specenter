@@ -18,7 +18,6 @@ function props(overrides: Partial<WorkspaceLayoutProps> = {}): WorkspaceLayoutPr
     hasTasks: true,
     tasksNeedsReview: false,
     saveState: 'saved',
-    implementationAvailable: false,
     implementationEntitled: false,
     implementationAccessLoading: false,
     activePanel: null,

@@ -175,7 +175,6 @@ describe('workspace topbar lifecycle actions', () => {
           tasksNeedsReview={false}
           saveState="saved"
           generationPending={generationPending}
-          implementationAvailable
           implementationEntitled={implementationEntitled}
           onSelectArtifact={() => {}}
           onOpenProjectContext={() => {}}

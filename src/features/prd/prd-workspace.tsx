@@ -890,7 +890,6 @@ function PrdWorkspaceSession({
         saveState={resolvedSaveIndicator}
         activePanel={acGenerationContent ? null : visiblePanel}
         generationContent={acGenerationContent}
-        implementationAvailable={implementationActions.implementationAvailable}
         implementationEntitled={implementationActions.implementationEntitled}
         implementationAccessLoading={implementationActions.implementationAccessLoading}
         implementationTriggerRef={implementationActions.implementationTriggerRef}

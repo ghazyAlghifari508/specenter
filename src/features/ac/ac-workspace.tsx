@@ -1343,7 +1343,6 @@ function AcWorkspaceSession({
       saveState={saveState}
       activePanel={artifactGenerationActive ? null : visiblePanel}
       generationContent={artifactGenerationContent}
-      implementationAvailable={implementationActions.implementationAvailable}
       implementationEntitled={implementationActions.implementationEntitled}
       implementationAccessLoading={implementationActions.implementationAccessLoading}
       implementationTriggerRef={implementationActions.implementationTriggerRef}

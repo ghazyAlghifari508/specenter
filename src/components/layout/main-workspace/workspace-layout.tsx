@@ -24,7 +24,6 @@ export interface WorkspaceLayoutProps {
   hasTasks: boolean
   tasksNeedsReview: boolean
   saveState: WorkspaceSaveState
-  implementationAvailable?: boolean
   implementationEntitled?: boolean
   implementationAccessLoading?: boolean
   implementationTriggerRef?: RefObject<HTMLButtonElement | null>
@@ -60,7 +59,6 @@ export function WorkspaceLayout({
   hasTasks,
   tasksNeedsReview,
   saveState,
-  implementationAvailable,
   implementationEntitled,
   implementationAccessLoading,
   implementationTriggerRef,
@@ -253,10 +251,7 @@ export function WorkspaceLayout({
                 <>
                   <DropdownMenuItem
                     className="text-[14px] leading-5"
-                    disabled={
-                      implementationAccessLoading ||
-                      (implementationEntitled && !implementationAvailable)
-                    }
+                    disabled={implementationAccessLoading}
                     onClick={onImplementWithAI}
                   >
                     Implement with AI

@@ -417,7 +417,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       saveState={saveStatus === 'dirty' ? 'saving' : saveStatus}
       activePanel={visiblePanel}
       canvasSurface
-      implementationAvailable={implementationActions.implementationAvailable}
       implementationEntitled={implementationActions.implementationEntitled}
       implementationAccessLoading={implementationActions.implementationAccessLoading}
       implementationTriggerRef={implementationActions.implementationTriggerRef}

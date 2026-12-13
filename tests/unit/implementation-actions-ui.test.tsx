@@ -68,7 +68,6 @@ describe('implementation actions', () => {
           hasTasks
           tasksNeedsReview={false}
           saveState="saved"
-          implementationAvailable
           onSelectArtifact={() => {}}
           onOpenProjectContext={() => {}}
           onNavigateFeatureCanvas={() => {}}
@@ -123,7 +122,6 @@ describe('implementation actions', () => {
           hasTasks
           tasksNeedsReview={false}
           saveState="saved"
-          implementationAvailable
           implementationEntitled={false}
           onSelectArtifact={() => {}}
           onOpenProjectContext={() => {}}
