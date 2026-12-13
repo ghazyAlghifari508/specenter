@@ -7,7 +7,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { ChevronDown, Palette, RefreshCw } from 'lucide-react'
+import { ChevronDown, Palette } from 'lucide-react'
 import { getButtonClassName } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
@@ -60,9 +60,6 @@ export interface DesignCanvasProps {
   artifact: ProjectDesignArtifact
   onPersistLayout: (patch: DesignCanvasLayoutPatch) => void
   initialScreenId?: string
-  /** Explicit Regenerate Design action (R38.36.1 §8); the button is
-   * rendered only when the host provides this handler. */
-  onRegenerate?: () => void
 }
 
 type CanvasTool = 'select' | 'hand'
@@ -89,12 +86,7 @@ const DRAG_THRESHOLD_PX = 3
  * only final frame positions, device preferences, and the canvas viewport
  * are persisted through the existing project record (§25).
  */
-export function DesignCanvas({
-  artifact,
-  onPersistLayout,
-  initialScreenId,
-  onRegenerate,
-}: DesignCanvasProps) {
+export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: DesignCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: 0,
@@ -631,19 +623,7 @@ export function DesignCanvas({
 
       {/* Design system reference (R38.35.2): labeled secondary control in the
           stationary canvas overlay; opens the visual design-system popover. */}
-      <div className="pointer-events-none absolute top-4 right-4 z-20 flex gap-2">
-        {onRegenerate ? (
-          <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => onRegenerate()}
-              className={getButtonClassName({ variant: 'primary', size: 'sm' })}
-            >
-              <RefreshCw className="size-4" aria-hidden="true" />
-              Regenerate design
-            </button>
-          </div>
-        ) : null}
+      <div className="pointer-events-none absolute top-4 right-4 z-20">
         <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
           <Popover open={designSystemOpen} onOpenChange={setDesignSystemOpen}>
             <PopoverTrigger

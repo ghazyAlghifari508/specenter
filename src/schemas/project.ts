@@ -98,10 +98,6 @@ export const ProjectRecordSchema = z.object({
   // committed from a committed Spec + Acceptance Criteria. Absent for
   // legacy projects (committed Tasks without Design) and non-UI projects.
   designGenerationResult: ProjectDesignGenerationResultSchema.nullable().optional(),
-  // R38.36.1 §8: previous design artifacts preserved when Regenerate
-  // Design replaces the committed one (newest last). Absent for
-  // legacy projects that were generated once.
-  designGenerationHistory: z.array(ProjectDesignGenerationResultSchema).nullable().optional(),
   // Optional recorded Design Direction selection, preferred by the mock
   // generator over its deterministic default. No selection UI in R38.33.
   designDirection: ProjectDesignDirectionSchema.nullable().optional(),

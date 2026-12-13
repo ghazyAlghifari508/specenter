@@ -18,15 +18,11 @@ import {
   type ProjectArtifactId,
 } from '@/features/projects/domain/artifact-availability'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
-import {
-  useSaveDesignGenerationResultMutation,
-  useUpdateDesignLayoutMutation,
-} from '@/features/projects/hooks/use-projects'
+import { useUpdateDesignLayoutMutation } from '@/features/projects/hooks/use-projects'
 import { DesignCanvas } from './components/design-canvas'
 import { GenerationStateScreen } from '@/components/brand'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { ProjectService } from '@/services/projects'
-import { mockDesignGenerationService } from '@/services/mock/design-generation'
 
 export interface DesignWorkspacePageProps {
   projectId: string
@@ -40,8 +36,8 @@ export interface DesignWorkspacePageProps {
  * isolated frames with pan/zoom/drag, device switching, Preview, and
  * read-only Code inspection. Initial generation is owned by the AC
  * workspace controller; this page presents the artifact, persists layout
- * state through the project record, owns explicit Regenerate Design
- * (R38.36.1 §8), and hands "Generate tasks" back to
+ * state through the project record, and hands "Generate tasks" back to
+ * the AC workspace.
  */
 export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
   return (
@@ -69,9 +65,6 @@ function DesignWorkspacePageContent({
   }, [activateArtifact])
 
   const updateDesignLayout = useUpdateDesignLayoutMutation(ownerId, projectService)
-  const saveDesignMutation = useSaveDesignGenerationResultMutation(ownerId, projectService)
-  const [regenerating, setRegenerating] = useState(false)
-  const [regenerateError, setRegenerateError] = useState<string | null>(null)
   const implementationActions = useWorkspaceImplementationActions(project)
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
@@ -105,38 +98,6 @@ function DesignWorkspacePageContent({
     }
     setAssistantOpen(false)
     setActivePanel((current) => (current === panel ? null : panel))
-  }
-
-  async function handleRegenerateDesign() {
-    if (!project || regenerating) return
-    const sourceDocument = project.prdWorkspaceState?.document
-    const acWorkspace = project.acWorkspaceState
-    if (!sourceDocument || !acWorkspace) {
-      setRegenerateError(
-        'A confirmed Spec and acceptance criteria are required before regenerating design.',
-      )
-      return
-    }
-    setRegenerateError(null)
-    setRegenerating(true)
-    try {
-      const result = await mockDesignGenerationService.generateDesign({
-        operationId: `designgen_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        project,
-        document: sourceDocument,
-        acWorkspace,
-        regenerate: true,
-      })
-      await saveDesignMutation.mutateAsync({ projectId: project.id, result })
-    } catch (error) {
-      setRegenerateError(
-        error instanceof Error
-          ? error.message
-          : 'Design regeneration failed. The existing design was preserved.',
-      )
-    } finally {
-      setRegenerating(false)
-    }
   }
 
   if (!project && !projectQuery.isLoading) {
@@ -235,41 +196,15 @@ function DesignWorkspacePageContent({
           search: { generateTasks: 'true' },
         })
       }
-      generationContent={
-        regenerating ? (
-          <GenerationStateScreen
-            operation="design"
-            label="Regenerating your design"
-            className="h-full"
-          />
-        ) : undefined
-      }
     >
       {projectQuery.isLoading && !project ? (
         <GenerationStateScreen label="Loading design" className="h-full" />
       ) : artifact && hasScreens ? (
-        <div className="flex h-full flex-col">
-          {regenerateError ? (
-            <div
-              role="alert"
-              className="flex items-center gap-3 border-b border-border bg-danger/10 px-4 py-2 text-sm text-foreground"
-            >
-              <AlertTriangle className="size-4 shrink-0 text-danger" aria-hidden="true" />
-              <span className="flex-1">{regenerateError}</span>
-              <Button size="sm" variant="ghost" onClick={() => setRegenerateError(null)}>
-                Dismiss
-              </Button>
-            </div>
-          ) : null}
-          <div className="min-h-0 flex-1">
-            <DesignCanvas
-              artifact={artifact}
-              initialScreenId={initialScreenId}
-              onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
-              onRegenerate={() => void handleRegenerateDesign()}
-            />
-          </div>
-        </div>
+        <DesignCanvas
+          artifact={artifact}
+          initialScreenId={initialScreenId}
+          onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
+        />
       ) : (
         <div className="flex h-full items-center justify-center p-6">
           <EmptyState

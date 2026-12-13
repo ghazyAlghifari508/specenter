@@ -269,8 +269,7 @@ function journeyFamily(
  * confirmed hierarchy. Each screen carries its canonical HTML
  * document built deterministically from the Design Direction
  * (R38.34/R38.36.1), and an initial position laid out from the real
- * viewport sizes (§11) — never a fixed grid cell. On regeneration,
- * previous screen positions are reused by screen id (§8).
+ * viewport sizes (§11) — never a fixed grid cell.
  */
 export function buildDesignScreens({
   projectId,
@@ -279,7 +278,6 @@ export function buildDesignScreens({
   platform,
   direction,
   nowIso,
-  previousScreens,
   brandName,
 }: {
   projectId: string
@@ -288,7 +286,6 @@ export function buildDesignScreens({
   platform: ConfirmedPlatform
   direction: ProjectDesignDirection
   nowIso: string
-  previousScreens?: readonly DesignScreen[]
   brandName?: string
 }): DesignScreen[] {
   const childrenByParent = new Map<string, FeatureHierarchyNode[]>()
@@ -378,31 +375,16 @@ export function buildDesignScreens({
   const displaySizeById = new Map(
     screens.map((screen) => [screen.id, resolveFrameDisplaySize(screen, screen.html ?? '')]),
   )
-  const previousPositionById = new Map(
-    (previousScreens ?? []).map((screen) => [screen.id, screen.position]),
-  )
-  const freshScreens = screens.filter((screen) => !previousPositionById.has(screen.id))
-  const freshPositions = computeInitialPositions(
-    freshScreens.map((screen) => {
+  const positions = computeInitialPositions(
+    screens.map((screen) => {
       const displaySize = displaySizeById.get(screen.id) ?? screen.viewport
       return { id: screen.id, width: displaySize.width, height: displaySize.height }
     }),
   )
-  const reusedBottom = screens.reduce((max, screen) => {
-    const previous = previousPositionById.get(screen.id)
-    if (!previous) return max
-    const displaySize = displaySizeById.get(screen.id) ?? screen.viewport
-    return Math.max(max, previous.y + displaySize.height)
-  }, 0)
-  const freshYOffset = reusedBottom > 0 ? reusedBottom + 48 : 0
-  return screens.map((screen) => {
-    const previous = previousPositionById.get(screen.id)
-    const fresh = freshPositions.get(screen.id)
-    return {
-      ...screen,
-      position: previous ?? (fresh ? { x: fresh.x, y: fresh.y + freshYOffset } : { x: 0, y: 0 }),
-    }
-  })
+  return screens.map((screen) => ({
+    ...screen,
+    position: positions.get(screen.id) ?? { x: 0, y: 0 },
+  }))
 }
 
 export type DesignScreensSource = Pick<ProjectRecord, 'featureCanvasState'>
@@ -414,7 +396,6 @@ export function buildDesignScreensFromState({
   platform,
   direction,
   nowIso,
-  previousScreens,
   brandName,
 }: {
   projectId: string
@@ -423,7 +404,6 @@ export function buildDesignScreensFromState({
   platform: ConfirmedPlatform
   direction: ProjectDesignDirection
   nowIso: string
-  previousScreens?: readonly DesignScreen[]
   brandName?: string
 }): DesignScreen[] {
   return buildDesignScreens({
@@ -433,7 +413,6 @@ export function buildDesignScreensFromState({
     platform,
     direction,
     nowIso,
-    previousScreens,
     brandName,
   })
 }

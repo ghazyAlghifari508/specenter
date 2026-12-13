@@ -470,7 +470,7 @@ describe('mock design generation', () => {
  * R38.36.1 §11 — output-based verification through the real mock
  * generation service and project persistence. Assertions target the
  * generated HTML itself (journey clustering, intent compositions,
- * Design Direction tokens, preserved history on regeneration), never
+ * Design Direction tokens, canonical screen relationships), never
  * hand-built demonstration markup.
  */
 describe('R38.36.1 generated output (mock service)', () => {
@@ -634,7 +634,6 @@ describe('R38.36.1 generated output (mock service)', () => {
       acceptanceCriteriaGenerationResult: gen,
       acWorkspaceState: createAcWorkspaceFromGeneration('proj_cartflow', gen, NOW, nodes),
       designGenerationResult: null,
-      designGenerationHistory: undefined,
       ...overrides,
     }
   }
@@ -701,70 +700,6 @@ describe('R38.36.1 generated output (mock service)', () => {
     expect(byName.get('Checkout')!.html).toContain('Place order')
     expect(byName.get('Order status')!.html).toContain('View invoice')
     expect(byName.get('Product management')!.html).toContain('<table')
-  })
-
-  it('regenerates into a new version preserving the previous artifact, positions, and Spec/AC state', async () => {
-    const currentProject = commerceProject()
-    seedMockProjectLibrary({ ownerId: OWNER, projects: [currentProject] })
-    const projectService = createMockProjectService()
-    const first = await service.generateDesign({
-      operationId: 'designgen_cartflow_1',
-      project: currentProject,
-      document: currentProject.prdWorkspaceState!.document,
-      acWorkspace: currentProject.acWorkspaceState!,
-      delayMs: 0,
-    })
-    const saved = await projectService.saveDesignGenerationResult({
-      ownerId: OWNER,
-      projectId: currentProject.id,
-      result: first,
-      delayMs: 0,
-    })
-    const firstScreen = saved.designGenerationResult!.screens.find(
-      (screen) => screen.name === 'Sign in',
-    )!
-    await projectService.updateDesignLayout({
-      ownerId: OWNER,
-      projectId: currentProject.id,
-      screens: [{ id: firstScreen.id, position: { x: 321, y: 654 } }],
-      delayMs: 0,
-    })
-    const before = await projectService.getProject({
-      ownerId: OWNER,
-      projectId: currentProject.id,
-    })
-    expect(before).not.toBeNull()
-    const second = await service.generateDesign({
-      operationId: 'designgen_cartflow_2',
-      project: before!,
-      document: before!.prdWorkspaceState!.document,
-      acWorkspace: before!.acWorkspaceState!,
-      regenerate: true,
-      delayMs: 0,
-    })
-    expect(second.versionId).toBe('designver_proj_cartflow_2')
-    const regenerated = await projectService.saveDesignGenerationResult({
-      ownerId: OWNER,
-      projectId: currentProject.id,
-      result: second,
-      delayMs: 0,
-    })
-    expect(regenerated.designGenerationResult?.versionId).toBe('designver_proj_cartflow_2')
-    // §8: the replaced artifact is preserved in design history.
-    expect(regenerated.designGenerationHistory).toHaveLength(1)
-    expect(regenerated.designGenerationHistory?.[0]?.versionId).toBe('designver_proj_cartflow_1')
-    expect(regenerated.designGenerationHistory?.[0]?.screens.map((screen) => screen.id)).toEqual(
-      first.screens.map((screen) => screen.id),
-    )
-    // §8: frame identity and user-moved position survive by screen id.
-    expect(
-      regenerated.designGenerationResult!.screens.find((screen) => screen.id === firstScreen.id)!
-        .position,
-    ).toEqual({ x: 321, y: 654 })
-    // §8: Spec/AC/Tasks state is never rewritten by regeneration.
-    expect(regenerated.prdWorkspaceState).toEqual(before!.prdWorkspaceState)
-    expect(regenerated.acWorkspaceState).toEqual(before!.acWorkspaceState)
-    expect(regenerated.taskGenerationResult).toEqual(before!.taskGenerationResult)
   })
 
   it('renders a visually different editorial project with its own direction', async () => {
