@@ -137,6 +137,7 @@ function createFintrackFeatureCanvasState(updatedAt: string): ProjectFeatureCanv
     positions: {},
     hasInitialLayout: true,
     collapsedIds: [],
+    scopeExclusions: [],
     updatedAt,
   }
 }

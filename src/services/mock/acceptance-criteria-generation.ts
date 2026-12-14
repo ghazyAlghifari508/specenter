@@ -151,6 +151,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         positions: {},
         hasInitialLayout: false,
         collapsedIds: [],
+        scopeExclusions: [],
         updatedAt: '',
       }
       const hierarchyNodes = canvasState.nodes

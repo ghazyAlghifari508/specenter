@@ -1,6 +1,7 @@
 import type {
   FeatureHierarchyNode,
   ProjectFeatureCanvasState,
+  ScopeExclusion,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectRecord } from '@/schemas/project'
 import {
@@ -57,6 +58,7 @@ export interface ResolvedPrdContext {
   modules: FeatureHierarchyNode[]
   features: FeatureHierarchyNode[]
   excludedFeatures: FeatureHierarchyNode[]
+  scopeExclusions: ScopeExclusion[]
   subfeaturesByFeature: Map<string, FeatureHierarchyNode[]>
   exclusions: string[]
   unresolved: string[]
@@ -329,6 +331,7 @@ export function resolvePrdContext(
     modules,
     features,
     excludedFeatures,
+    scopeExclusions: canvasState.scopeExclusions ?? [],
     subfeaturesByFeature,
     exclusions,
     unresolved,

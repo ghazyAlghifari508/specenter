@@ -197,10 +197,19 @@ export function buildOverviewContent(context: ResolvedPrdContext, sectionNumber:
       ? `**External integrations:** ${context.capabilities.integrations.map((item) => item.technologyName).join(', ')}`
       : '',
   ].filter(Boolean)
+  const outOfScopeList =
+    context.scopeExclusions.length > 0
+      ? `\n\n**Out of scope**\n${context.scopeExclusions
+          .map(
+            (exclusion) =>
+              `- ${stripEndPunctuation(exclusion.title)}${exclusion.reason.trim() ? ` — ${stripEndPunctuation(exclusion.reason)}` : ''}.`,
+          )
+          .join('\n')}`
+      : ''
   sections.push(
     [
       heading('Scope boundaries'),
-      `**Included in the first release**\n${scopeGroups}`,
+      `**Included in the first release**\n${scopeGroups}${outOfScopeList}`,
       ...(scopeFacts.length > 0 ? [scopeFacts.join('\n')] : []),
     ].join('\n\n'),
   )

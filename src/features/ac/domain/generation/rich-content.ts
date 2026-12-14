@@ -293,9 +293,11 @@ function buildScopeBlocks(context: ResolvedPrdContext): AcBlock[] {
   const excludedFeatureSentences = context.excludedFeatures.map(
     (feature) => `${feature.title} is not part of the first release`,
   )
-  const exclusions = unique(
-    context.exclusions.length > 0 ? context.exclusions : excludedFeatureSentences,
-  )
+  const scopeExclusionTitles = context.scopeExclusions.map((exclusion) => exclusion.title)
+  const exclusions = unique([
+    ...scopeExclusionTitles,
+    ...(context.exclusions.length > 0 ? context.exclusions : excludedFeatureSentences),
+  ])
   if (exclusions.length > 0) {
     blocks.push({
       kind: 'paragraph',

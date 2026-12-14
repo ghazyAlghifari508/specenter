@@ -122,6 +122,11 @@ export function buildAdaptivePrd(input: BuildAdaptivePrdInput): AdaptivePrdBuilt
     } across ${plan.length} adaptive sections.`,
     sections,
     featureTraceability,
+    scopeExclusions: context.scopeExclusions.map((exclusion) => ({
+      id: exclusion.id,
+      title: exclusion.title,
+      reason: exclusion.reason,
+    })),
     generatedAt: input.generatedAt ?? new Date().toISOString(),
   }
 
