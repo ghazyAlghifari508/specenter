@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+import { getCommittedCriteria } from '@/features/tasks/domain/task-criteria'
 import {
   useProjectQuery,
   useSaveTaskWorkspaceMutation,
@@ -100,6 +101,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const designScreenNames = new Map(
     (project?.designGenerationResult?.screens ?? []).map((screen) => [screen.id, screen.name]),
   )
+      project ? getCommittedCriteria(project, project.featureCanvasState?.nodes ?? []) : undefined,
 
   const assistant = useProjectAssistant()
   const {
@@ -635,6 +637,8 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               hierarchyNodes={project?.featureCanvasState?.nodes ?? []}
               onEditWithAI={openEditWithAI}
               onNavigateRequirement={navigateRequirement}
+              acceptanceCriteria={committedCriteria}
+              criteriaProjectId={projectId}
               designScreens={designScreenNames}
               onNavigateDesignScreen={(screenId) =>
                 void navigate({

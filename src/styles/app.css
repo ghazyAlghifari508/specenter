@@ -658,6 +658,91 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   font-weight: 500;
 }
 
+/* Compact rich-content scope for the Build Task Inspector Criteria tab
+   (R39.2): the same AcDocumentBlocks rendering at inspector density, with
+   wide tables/code scrolling horizontally inside the panel. */
+.ac-rich-compact {
+  color: var(--foreground-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.ac-rich-compact p {
+  margin-bottom: 0.5rem;
+}
+
+.ac-rich-compact ul {
+  margin-bottom: 0.625rem;
+  padding-left: 1.1rem;
+  list-style-type: disc;
+}
+
+.ac-rich-compact ol {
+  margin-bottom: 0.625rem;
+  padding-left: 1.1rem;
+  list-style-type: decimal;
+}
+
+.ac-rich-compact li {
+  margin-bottom: 0.25rem;
+}
+
+.ac-rich-compact li p {
+  margin-bottom: 0;
+}
+
+.ac-rich-compact pre,
+.ac-rich-compact .prd-code-block {
+  overflow-x: auto;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+}
+
+.ac-rich-compact .tableWrapper {
+  margin: 0.625rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.ac-rich-compact table.prd-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12.5px;
+  line-height: 19px;
+}
+
+.ac-rich-compact table.prd-table th,
+.ac-rich-compact table.prd-table td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0.375rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.ac-rich-compact table.prd-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.ac-rich-compact table.prd-table th:last-child,
+.ac-rich-compact table.prd-table td:last-child {
+  border-right: 0;
+}
+
+.ac-rich-compact table.prd-table td.text-right {
+  text-align: right;
+}
+
+.ac-rich-compact table.prd-table th {
+  background-color: var(--surface-subtle);
+  font-weight: 500;
+}
+
 /* Shared React Flow appearance for planning canvases */
 .feature-flow.react-flow,
 .task-flow.react-flow {
