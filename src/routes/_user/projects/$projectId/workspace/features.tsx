@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_user/projects/$projectId/workspace/featu
     from: parseWorkspaceReturnTarget(search.from),
   }),
   head: () => ({
-    meta: [{ title: 'Feature Canvas — Specenter' }],
+    meta: [{ title: 'Scope — Specenter' }],
   }),
   component: ProjectWorkspaceFeatureReferenceRoute,
 })

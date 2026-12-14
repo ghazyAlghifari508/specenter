@@ -90,7 +90,7 @@ export function PrdLoadFailureCard({
                 params={{ projectId: featureCanvasProjectId }}
                 className={getButtonClassName({ variant: 'secondary' })}
               >
-                Open Feature Canvas
+                Open Scope
               </Link>
             ) : null}
             <Link to="/app" className={getButtonClassName({ variant: 'secondary' })}>

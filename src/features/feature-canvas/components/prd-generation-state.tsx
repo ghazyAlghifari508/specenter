@@ -56,7 +56,7 @@ export function PrdGenerationStateView({
                 variant={phase.canUpgrade ? 'secondary' : 'primary'}
                 onClick={onBackToCanvas}
               >
-                Back to Feature Canvas
+                Back to Scope
               </Button>
             </div>
           </div>

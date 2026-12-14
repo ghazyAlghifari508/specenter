@@ -12,7 +12,7 @@ const STAGES: readonly { id: PlanningStage; label: string }[] = [
   { id: 'idea', label: 'Idea' },
   { id: 'discovery', label: 'Discovery' },
   { id: 'tech-stack', label: 'Tech stack' },
-  { id: 'features', label: 'Features' },
+  { id: 'features', label: 'Scope' },
 ]
 
 export interface PlanningNavStepsProps {

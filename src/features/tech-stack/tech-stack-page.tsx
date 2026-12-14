@@ -1050,7 +1050,7 @@ function TechStackWorkspaceSession({
               }}
               disabled={isReference || completeTechStackMutation.isPending}
             >
-              <span>Generate features</span>
+              <span>Generate scope</span>
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Button>
           </div>

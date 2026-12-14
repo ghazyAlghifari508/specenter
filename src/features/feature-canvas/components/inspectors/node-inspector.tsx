@@ -1,37 +1,31 @@
 import { ChevronDown, ChevronRight, FolderKanban, Layers } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { FeatureHierarchyNode } from '../../domain/hierarchy-schema'
-import { computeHierarchyCounts } from '../../domain/hierarchy-selectors'
+import type { FeatureHierarchyNode, FeaturePriority } from '../../domain/hierarchy-schema'
+import { computeHierarchyCounts, getFeaturePriorityLabel } from '../../domain/hierarchy-selectors'
 
 export interface NodeInspectorProps {
   node: FeatureHierarchyNode
   allNodes: readonly FeatureHierarchyNode[]
   collapsed: boolean
+  editable?: boolean
   onClose: () => void
   onSelectNode: (nodeId: string) => void
   onToggleCollapse: (nodeId: string) => void
+  onChangePriority?: (nodeId: string, priority: FeaturePriority | null) => void
+  onEditNode?: (node: FeatureHierarchyNode) => void
 }
 
-function getPriorityLabel(priority: FeatureHierarchyNode['priority']): string {
-  switch (priority) {
-    case 'must-have':
-      return 'Must have'
-    case 'should-have':
-      return 'Should have'
-    case 'optional':
-      return 'Optional'
-    default:
-      return 'Not set'
-  }
-}
 
 export function NodeInspector({
   node,
   allNodes,
   collapsed,
+  editable = false,
   onClose,
   onSelectNode,
   onToggleCollapse,
+  onChangePriority,
+  onEditNode,
 }: NodeInspectorProps) {
   const parent = node.parentId ? allNodes.find((item) => item.id === node.parentId) : null
   const children = allNodes
@@ -68,9 +62,28 @@ export function NodeInspector({
         {node.kind === 'feature' || node.kind === 'subfeature' ? (
           <section className="rounded-[9px] border border-border bg-surface-muted/50 p-3">
             <p className="text-[11px] font-medium text-foreground-muted">Priority</p>
-            <p className="mt-1 text-[12px] text-foreground-secondary">
-              {getPriorityLabel(node.priority)}
-            </p>
+            {editable && onChangePriority ? (
+              <select
+                aria-label={`Priority for ${node.title}`}
+                value={node.priority ?? ''}
+                onChange={(event) =>
+                  onChangePriority(
+                    node.id,
+                    event.target.value === '' ? null : (event.target.value as FeaturePriority),
+                  )
+                }
+                className="mt-1.5 h-7 w-full rounded-[6px] border border-border bg-transparent px-1.5 text-[12px] text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <option value="">Not set</option>
+                <option value="must-have">Must have</option>
+                <option value="should-have">Should have</option>
+                <option value="optional">Optional</option>
+              </select>
+            ) : (
+              <p className="mt-1 text-[12px] text-foreground-secondary">
+                {getFeaturePriorityLabel(node.priority)}
+              </p>
+            )}
           </section>
         ) : null}
 
@@ -146,7 +159,14 @@ export function NodeInspector({
         ) : null}
       </div>
 
-      <div className="flex shrink-0 justify-end border-t border-border bg-surface px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between border-t border-border bg-surface px-4 py-3">
+        {editable && onEditNode ? (
+          <Button type="button" variant="primary" size="sm" onClick={() => onEditNode(node)}>
+            Edit
+          </Button>
+        ) : (
+          <span />
+        )}
         <Button type="button" variant="secondary" size="sm" onClick={onClose}>
           Done
         </Button>

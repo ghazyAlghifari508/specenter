@@ -180,7 +180,7 @@ export function WorkspaceTopbar({
                   className="size-4 shrink-0 text-foreground-secondary"
                   aria-hidden="true"
                 />
-                <span>Open Feature Canvas</span>
+                <span>Open Scope</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="h-9 gap-2.5 px-2.5 text-[14px] leading-5"
@@ -398,7 +398,7 @@ export function WorkspaceTopbar({
                   className="size-4 shrink-0 text-foreground-secondary"
                   aria-hidden="true"
                 />
-                <span>Open Feature Canvas</span>
+                <span>Open Scope</span>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

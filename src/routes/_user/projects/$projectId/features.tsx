@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_user/projects/$projectId/features')({
     view: search.view === undefined ? undefined : normalizeTaskViewId(search.view),
   }),
   head: () => ({
-    meta: [{ title: 'Feature Canvas — Specenter' }],
+    meta: [{ title: 'Scope — Specenter' }],
   }),
   component: ProjectFeatureCanvasRoute,
 })

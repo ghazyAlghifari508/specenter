@@ -2,14 +2,16 @@ import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { EmptyState } from '@/components/ui/empty-state'
-import type { FeatureHierarchyNode } from '../domain/hierarchy-schema'
-import { searchHierarchyNodes } from '../domain/hierarchy-selectors'
+import type { FeatureHierarchyNode, ScopeExclusion } from '../domain/hierarchy-schema'
+import { searchHierarchyNodes, searchScopeExclusions } from '../domain/hierarchy-selectors'
 
 export interface FeatureSearchProps {
   nodes: readonly FeatureHierarchyNode[]
+  exclusions?: readonly ScopeExclusion[]
   query: string
   onQueryChange: (query: string) => void
   onSelectResult: (nodeId: string) => void
+  onSelectExclusion?: (exclusionId: string) => void
 }
 
 function getKindBadgeLabel(kind: FeatureHierarchyNode['kind']): string {
@@ -25,12 +27,24 @@ function getKindBadgeLabel(kind: FeatureHierarchyNode['kind']): string {
   }
 }
 
-export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: FeatureSearchProps) {
+export function FeatureSearch({
+  nodes,
+  exclusions = [],
+  query,
+  onQueryChange,
+  onSelectResult,
+  onSelectExclusion,
+}: FeatureSearchProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   const results = useMemo(() => searchHierarchyNodes(nodes, query), [nodes, query])
+  const exclusionResults = useMemo(
+    () => searchScopeExclusions(exclusions, query),
+    [exclusions, query],
+  )
+  const hasResults = results.length > 0 || exclusionResults.length > 0
   const showDropdown = open && query.trim().length > 0
 
   useEffect(() => {
@@ -53,8 +67,8 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
         <input
           ref={inputRef}
           type="search"
-          aria-label="Search features"
-          placeholder="Search features"
+          aria-label="Search scope"
+          placeholder="Search scope"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
@@ -66,10 +80,13 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
               onQueryChange('')
               setOpen(false)
               inputRef.current?.blur()
-            } else if (e.key === 'Enter' && results.length > 0) {
+            } else if (e.key === 'Enter' && hasResults) {
               e.preventDefault()
-              const first = results[0]!
-              onSelectResult(first.node.id)
+              if (results.length > 0) {
+                onSelectResult(results[0]!.node.id)
+              } else if (onSelectExclusion) {
+                onSelectExclusion(exclusionResults[0]!.id)
+              }
               setOpen(false)
             }
           }}
@@ -78,7 +95,7 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
         {query.length > 0 ? (
           <button
             type="button"
-            aria-label="Clear feature search"
+            aria-label="Clear scope search"
             onClick={() => {
               onQueryChange('')
               inputRef.current?.focus()
@@ -93,41 +110,71 @@ export function FeatureSearch({ nodes, query, onQueryChange, onSelectResult }: F
       {showDropdown ? (
         <div
           role="listbox"
-          aria-label="Matching features"
+          aria-label="Matching scope items"
           className="absolute right-0 z-50 mt-1.5 max-h-[280px] w-[264px] overflow-y-auto rounded-[10px] border border-border bg-surface-elevated p-1.5 shadow-[var(--shadow-composer)] sm:w-[300px]"
         >
-          {results.length === 0 ? (
+          {!hasResults ? (
             <EmptyState
               size="inline"
               align="start"
               className="px-2.5 py-2"
-              title="No matching features"
-              description="Try a different feature name."
+              title="No matching scope items"
+              description="Try a different name."
             />
           ) : (
-            results.slice(0, 24).map(({ node, contextLabel }) => (
-              <button
-                key={node.id}
-                type="button"
-                role="option"
-                aria-selected={false}
-                onClick={() => {
-                  onSelectResult(node.id)
-                  setOpen(false)
-                }}
-                className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none',
-                )}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[12px] font-medium text-foreground">{node.title}</p>
-                  <p className="truncate text-[11px] text-foreground-secondary">{contextLabel}</p>
-                </div>
-                <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground-secondary">
-                  {getKindBadgeLabel(node.kind)}
-                </span>
-              </button>
-            ))
+            <>
+              {results.slice(0, 24).map(({ node, contextLabel }) => (
+                <button
+                  key={node.id}
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => {
+                    onSelectResult(node.id)
+                    setOpen(false)
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none',
+                  )}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12px] font-medium text-foreground">{node.title}</p>
+                    <p className="truncate text-[11px] text-foreground-secondary">{contextLabel}</p>
+                  </div>
+                  <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground-secondary">
+                    {getKindBadgeLabel(node.kind)}
+                  </span>
+                </button>
+              ))}
+              {onSelectExclusion &&
+                exclusionResults.map((exclusion) => (
+                  <button
+                    key={exclusion.id}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      onSelectExclusion(exclusion.id)
+                      setOpen(false)
+                    }}
+                    className={cn(
+                      'flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none',
+                    )}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-medium text-foreground">
+                        {exclusion.title}
+                      </p>
+                      <p className="truncate text-[11px] text-foreground-secondary">
+                        {exclusion.reason.trim() || 'Out of scope'}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground-secondary">
+                      Out of scope
+                    </span>
+                  </button>
+                ))}
+            </>
           )}
         </div>
       ) : null}

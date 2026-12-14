@@ -28,9 +28,12 @@ import {
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
 import { useMockSessionStore } from '@/stores/mock-session'
-import { CanvasShell, type CanvasShellRecoveryBanner } from './components/canvas-shell'
+import {
+  CanvasShell,
+  type CanvasShellRecoveryBanner,
+  type ScopeView,
+} from './components/canvas-shell'
 import { FeatureFlow } from './components/feature-flow'
-import { HierarchyOutline } from './components/hierarchy-outline'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
@@ -38,18 +41,42 @@ import {
   PrdGenerationStateView,
   type PrdGenerationUiPhase,
 } from './components/prd-generation-state'
-import type { FeatureHierarchyNode, ProjectFeatureCanvasState } from './domain/hierarchy-schema'
+import { ScopeDialogs, type ScopeDialog } from './components/scope-dialogs'
+import { ScopeExplorer, type ScopeFocusRequest } from './components/scope-explorer'
+import type {
+  FeatureHierarchyNode,
+  FeaturePriority,
+  ProjectFeatureCanvasState,
+  ScopeExclusion,
+} from './domain/hierarchy-schema'
 import { computeHierarchyRevision } from './domain/hierarchy-schema'
+import {
+  commandAddExclusion,
+  commandAddNode,
+  commandDeleteBranches,
+  commandExcludeBranch,
+  commandIncludeManualExclusion,
+  commandRemoveExclusion,
+  commandReorderNode,
+  commandRestoreExclusion,
+  commandUpdateExclusion,
+  commandUpdateNode,
+  type CommandResult,
+} from './domain/hierarchy-commands'
 import {
   buildInitialCanvasStateFromHandoff,
   computeHierarchyCounts,
   getAncestorIds,
+  getScopeExclusions,
   getVisibleHierarchyProjection,
 } from './domain/hierarchy-selectors'
-import { validateHierarchy } from './domain/hierarchy-validation'
+import {
+  VALID_PARENT_KIND,
+  getDescendantIds,
+  validateHierarchy,
+} from './domain/hierarchy-validation'
 import { runAutoLayoutInWorker } from './layout/layout-worker'
 import { useFeatureCanvasStore } from './store/feature-canvas-store'
-
 export interface FeatureCanvasPageProps {
   projectId: string
   returnTo?: 'prd' | 'ac' | 'design' | 'tasks'
@@ -71,6 +98,52 @@ export interface FeatureCanvasPageProps {
   planTier?: 'free' | 'pro' | 'max' | string
 }
 
+/**
+ * Drops freshly generated candidate nodes that reintroduce an excluded
+ * capability (R39.3 §20): matches by branch identity, branch kind+title, or a
+ * manually recorded exclusion title, including the matched node's subtree.
+ */
+function filterExcludedCandidateNodes(
+  nodes: readonly FeatureHierarchyNode[],
+  exclusions: readonly ScopeExclusion[],
+): FeatureHierarchyNode[] {
+  if (exclusions.length === 0) {
+    return [...nodes]
+  }
+  const branchIds = new Set(exclusions.flatMap((item) => item.branchNodes.map((n) => n.id)))
+  const branchKeys = new Set(
+    exclusions.flatMap((item) =>
+      item.branchNodes.map((n) => `${n.kind}:${n.title.trim().toLowerCase()}`),
+    ),
+  )
+  const manualTitles = new Set(
+    exclusions
+      .filter((item) => item.branchNodes.length === 0)
+      .map((item) => item.title.trim().toLowerCase()),
+  )
+  const directRemoved = new Set(
+    nodes
+      .filter(
+        (node) =>
+          node.kind !== 'project' &&
+          (branchIds.has(node.id) ||
+            branchKeys.has(`${node.kind}:${node.title.trim().toLowerCase()}`) ||
+            manualTitles.has(node.title.trim().toLowerCase())),
+      )
+      .map((node) => node.id),
+  )
+  if (directRemoved.size === 0) {
+    return [...nodes]
+  }
+  const removed = new Set<string>()
+  for (const id of directRemoved) {
+    removed.add(id)
+    for (const descendantId of getDescendantIds(nodes, id)) {
+      removed.add(descendantId)
+    }
+  }
+  return nodes.filter((node) => !removed.has(node.id))
+}
 function mergeUpdatedRequirements(
   current: ProjectFeatureCanvasState,
   project: ProjectRecord,
@@ -92,7 +165,8 @@ function mergeUpdatedRequirements(
   const nextNodes = [...current.nodes]
   const nextPositions = { ...current.positions }
 
-  for (const node of candidate.nodes) {
+  const candidateNodes = filterExcludedCandidateNodes(candidate.nodes, getScopeExclusions(current))
+  for (const node of candidateNodes) {
     if (node.kind === 'project') {
       continue
     }
@@ -116,7 +190,7 @@ function mergeUpdatedRequirements(
     positions: nextPositions,
     discoveryRevision: nextDiscoveryRevision,
     stackRevision: nextStackRevision,
-    hierarchyRevision: computeHierarchyRevision(nextNodes),
+    hierarchyRevision: computeHierarchyRevision(nextNodes, getScopeExclusions(current)),
     partialGeneration: null,
     updatedAt: new Date().toISOString(),
   }
@@ -198,7 +272,9 @@ export function FeatureCanvasPage({
   const markSaved = useFeatureCanvasStore((s) => s.markSaved)
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
-  const [mobileView, setMobileView] = useState<'canvas' | 'outline'>('canvas')
+  const [scopeView, setScopeView] = useState<ScopeView>('explorer')
+  const [scopeDialog, setScopeDialog] = useState<ScopeDialog | null>(null)
+  const [explorerFocusRequest, setExplorerFocusRequest] = useState<ScopeFocusRequest | null>(null)
   const [isRegeneratingFeatures, setIsRegeneratingFeatures] = useState(false)
   const [isFeatureGenerationVisible, setIsFeatureGenerationVisible] = useState(false)
   const [focusNodeRequest, setFocusNodeRequest] = useState<{
@@ -441,13 +517,235 @@ export function FeatureCanvasPage({
       if (!canvasState) {
         return
       }
+      if (scopeView === 'explorer') {
+        setExplorerFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
+        setSelection([nodeId], { openInspector: true })
+        return
+      }
       const ancestors = getAncestorIds(canvasState.nodes, nodeId)
       expandNodes(ancestors)
       setSelection([nodeId], { openInspector: true })
-      setMobileView('canvas')
       setFocusNodeRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
     },
-    [canvasState, expandNodes, setSelection],
+    [canvasState, expandNodes, scopeView, setSelection],
+  )
+
+  const handleSelectExclusion = useCallback(
+    (exclusionId: string) => {
+      setScopeView('explorer')
+      setExplorerFocusRequest((prev) => ({ exclusionId, nonce: (prev?.nonce ?? 0) + 1 }))
+      clearSelection()
+    },
+    [clearSelection],
+  )
+
+  const applyScopeCommand = useCallback(
+    (result: CommandResult & { createdNodeId?: string }): string | undefined => {
+      if (!result.ok || !result.nextState) {
+        return result.error ?? 'Could not complete this change.'
+      }
+      applyCanvasState(result.nextState)
+      return undefined
+    },
+    [applyCanvasState],
+  )
+
+  const focusExplorerNode = useCallback((nodeId: string) => {
+    setScopeView('explorer')
+    setExplorerFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
+  }, [])
+
+  const handleScopeAddNode = useCallback(
+    (payload: {
+      kind: 'module' | 'feature' | 'subfeature'
+      parentId: string | null
+      title: string
+      description: string
+      priority: FeaturePriority | null
+    }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      const parentId =
+        payload.kind === 'module'
+          ? (canvasState.nodes.find((n) => n.kind === 'project')?.id ?? payload.parentId ?? '')
+          : (payload.parentId ?? '')
+      const error = applyScopeCommand(
+        commandAddNode(canvasState, {
+          kind: payload.kind,
+          parentId,
+          title: payload.title,
+          description: payload.description,
+          priority: payload.priority,
+        }),
+      )
+      if (!error && payload.kind === 'module') {
+        setScopeView('explorer')
+      }
+      return error
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeEditNode = useCallback(
+    (payload: {
+      nodeId: string
+      title: string
+      description: string
+      priority: FeaturePriority | null
+      parentId: string | null
+    }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      return applyScopeCommand(
+        commandUpdateNode(canvasState, {
+          nodeId: payload.nodeId,
+          title: payload.title,
+          description: payload.description,
+          priority: payload.priority,
+          parentId: payload.parentId,
+        }),
+      )
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeChangePriority = useCallback(
+    (nodeId: string, priority: FeaturePriority | null) => {
+      if (referenceMode || !canvasState) return
+      const node = canvasState.nodes.find((n) => n.id === nodeId)
+      if (!node) return
+      const error = applyScopeCommand(
+        commandUpdateNode(canvasState, {
+          nodeId,
+          title: node.title,
+          description: node.description,
+          priority,
+          parentId: node.parentId,
+        }),
+      )
+      if (error) setInlineToast(error)
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeMoveNode = useCallback(
+    (nodeId: string, direction: 'up' | 'down') => {
+      if (referenceMode || !canvasState) return
+      const error = applyScopeCommand(commandReorderNode(canvasState, nodeId, direction))
+      if (error) setInlineToast(error)
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeExcludeNode = useCallback(
+    (payload: { nodeId: string; reason: string }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      return applyScopeCommand(commandExcludeBranch(canvasState, payload.nodeId, payload.reason))
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeDeleteNode = useCallback(
+    (nodeId: string): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      return applyScopeCommand(commandDeleteBranches(canvasState, [nodeId]))
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeAddExclusion = useCallback(
+    (payload: { title: string; reason: string }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      return applyScopeCommand(commandAddExclusion(canvasState, payload))
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeEditExclusion = useCallback(
+    (payload: { exclusionId: string; title: string; reason: string }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      return applyScopeCommand(commandUpdateExclusion(canvasState, payload))
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeRemoveExclusion = useCallback(
+    (exclusionId: string) => {
+      if (referenceMode || !canvasState) return
+      const error = applyScopeCommand(commandRemoveExclusion(canvasState, exclusionId))
+      if (error) setInlineToast(error)
+    },
+    [applyScopeCommand, canvasState, referenceMode],
+  )
+
+  const handleScopeRestoreSubmit = useCallback(
+    (payload: { exclusionId: string; destinationParentId: string }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      const exclusion = getScopeExclusions(canvasState).find(
+        (item) => item.id === payload.exclusionId,
+      )
+      const error = applyScopeCommand(
+        commandRestoreExclusion(canvasState, payload.exclusionId, {
+          destinationParentId: payload.destinationParentId,
+        }),
+      )
+      if (!error && exclusion) {
+        const branchIds = new Set(exclusion.branchNodes.map((n) => n.id))
+        const root = exclusion.branchNodes.find((n) => !n.parentId || !branchIds.has(n.parentId))
+        if (root) focusExplorerNode(root.id)
+      }
+      return error
+    },
+    [applyScopeCommand, canvasState, focusExplorerNode, referenceMode],
+  )
+
+  const handleScopeRestoreExclusion = useCallback(
+    (exclusionId: string) => {
+      if (referenceMode || !canvasState) return
+      const exclusion = getScopeExclusions(canvasState).find((item) => item.id === exclusionId)
+      if (!exclusion) return
+      const branchIds = new Set(exclusion.branchNodes.map((n) => n.id))
+      const root = exclusion.branchNodes.find((n) => !n.parentId || !branchIds.has(n.parentId))
+      if (!root) {
+        setScopeDialog({ kind: 'include-exclusion', exclusionId })
+        return
+      }
+      const originalParent = canvasState.nodes.find((n) => n.id === root.parentId)
+      const canRestoreInPlace =
+        originalParent != null && originalParent.kind === VALID_PARENT_KIND[root.kind]
+      if (!canRestoreInPlace) {
+        setScopeDialog({ kind: 'restore-exclusion', exclusionId })
+        return
+      }
+      const error = handleScopeRestoreSubmit({
+        exclusionId,
+        destinationParentId: root.parentId ?? '',
+      })
+      if (error) setInlineToast(error)
+    },
+    [canvasState, handleScopeRestoreSubmit, referenceMode],
+  )
+
+  const handleScopeIncludeExclusion = useCallback(
+    (payload: {
+      exclusionId: string
+      parentId: string
+      title: string
+      description: string
+      priority: FeaturePriority | null
+    }): string | undefined => {
+      if (referenceMode || !canvasState) return 'This scope is read-only.'
+      const result = commandIncludeManualExclusion(canvasState, payload.exclusionId, {
+        parentId: payload.parentId,
+        title: payload.title,
+        description: payload.description,
+        priority: payload.priority,
+      })
+      const error = applyScopeCommand(result)
+      if (!error && result.createdNodeId) {
+        focusExplorerNode(result.createdNodeId)
+      }
+      return error
+    },
+    [applyScopeCommand, canvasState, focusExplorerNode, referenceMode],
   )
 
   const handleUpdateFeaturesFromRequirements = useCallback(() => {
@@ -530,10 +828,24 @@ export function FeatureCanvasPage({
         return
       }
 
-      const regenerated = buildInitialCanvasStateFromHandoff({
+      const regeneratedBase = buildInitialCanvasStateFromHandoff({
         ...project,
         featureGenerationHandoff: handoff,
       })
+      const preservedExclusions = getScopeExclusions(latest)
+      const regenerated = regeneratedBase
+        ? {
+            ...regeneratedBase,
+            nodes: filterExcludedCandidateNodes(regeneratedBase.nodes, preservedExclusions),
+            scopeExclusions: preservedExclusions,
+          }
+        : null
+      if (regenerated) {
+        regenerated.hierarchyRevision = computeHierarchyRevision(
+          regenerated.nodes,
+          preservedExclusions,
+        )
+      }
       if (
         !regenerated ||
         !validateHierarchy(regenerated.nodes).valid ||
@@ -743,14 +1055,14 @@ export function FeatureCanvasPage({
 
   // Loading & Error / Guard States
   if (projectQuery.isLoading) {
-    return <GenerationStateScreen label="Loading your features" />
+    return <GenerationStateScreen label="Loading your scope" />
   }
 
   if (projectQuery.isError) {
     return (
       <FeatureLoadFailureState
         projectId={projectId}
-        message={projectQuery.error.message || 'Unable to load feature hierarchy.'}
+        message={projectQuery.error.message || 'Unable to load scope hierarchy.'}
         onRetry={() => void projectQuery.refetch()}
       />
     )
@@ -769,7 +1081,7 @@ export function FeatureCanvasPage({
       <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center text-foreground">
         <h1 className="text-[18px] font-medium">{project.name} is archived</h1>
         <p className="mt-1.5 max-w-[420px] text-[13px] text-foreground-secondary">
-          Restore this project from your Archived projects library before editing features.
+          Restore this project from your Archived projects library before editing the scope.
         </p>
         <div className="mt-5 flex gap-2.5">
           <Link to="/app/archived" className={getButtonClassName({ variant: 'primary' })}>
@@ -842,7 +1154,7 @@ export function FeatureCanvasPage({
     activeBanner = {
       kind: 'invalid-parent',
       title: validation.valid
-        ? 'Feature hierarchy is incomplete'
+        ? 'Scope hierarchy is incomplete'
         : 'Some features need a valid parent',
       description: validation.valid
         ? 'Generate a complete hierarchy from the project requirements before creating a Spec.'
@@ -871,14 +1183,14 @@ export function FeatureCanvasPage({
     activeBanner = {
       kind: 'requirements-changed',
       title: 'Requirements changed',
-      description: 'Discovery or Tech Stack changed since these features were generated.',
-      actionLabel: 'Update features',
+      description: 'Discovery or Tech Stack changed since this scope was generated.',
+      actionLabel: 'Update scope',
       onAction: handleUpdateFeaturesFromRequirements,
     }
   } else if (canvasState?.partialGeneration) {
     activeBanner = {
       kind: 'partial-generation',
-      title: 'Partial feature generation',
+      title: 'Partial scope generation',
       description: `${canvasState.partialGeneration.generatedCount} of ${canvasState.partialGeneration.expectedCount} modules were generated.`,
       actionLabel: 'Retry',
       onAction: handleUpdateFeaturesFromRequirements,
@@ -897,6 +1209,8 @@ export function FeatureCanvasPage({
   const singleSelectedNode = selectedNodes.length === 1 ? selectedNodes[0]! : null
   const showInspector = inspectorOpen && selectedNodes.length > 0
 
+  const scopeExclusions = canvasState ? getScopeExclusions(canvasState) : []
+
   const inspectorPanel = showInspector ? (
     <aside
       aria-label="Node inspector"
@@ -908,6 +1222,9 @@ export function FeatureCanvasPage({
           node={singleSelectedNode}
           allNodes={activeNodes}
           collapsed={collapsedIds.includes(singleSelectedNode.id)}
+          editable={!referenceMode}
+          onChangePriority={handleScopeChangePriority}
+          onEditNode={(node) => setScopeDialog({ kind: 'edit-node', nodeId: node.id })}
           onClose={() => setInspectorOpen(false)}
           onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
           onToggleCollapse={toggleCollapseNode}
@@ -932,6 +1249,36 @@ export function FeatureCanvasPage({
     </aside>
   ) : null
 
+  const scopeExplorer = (
+    <ScopeExplorer
+      nodes={activeNodes}
+      exclusions={scopeExclusions}
+      editable={!referenceMode}
+      selectedNodeId={selectedNodeIds[0] ?? null}
+      focusRequest={explorerFocusRequest}
+      onSelectNode={(nodeId) => setSelection([nodeId], { openInspector: true })}
+      onAddModule={() => setScopeDialog({ kind: 'add-node', nodeKind: 'module', parentId: null })}
+      onAddFeature={(moduleId) =>
+        setScopeDialog({ kind: 'add-node', nodeKind: 'feature', parentId: moduleId })
+      }
+      onAddSubfeature={(featureId) =>
+        setScopeDialog({ kind: 'add-node', nodeKind: 'subfeature', parentId: featureId })
+      }
+      onEditNode={(nodeId) => setScopeDialog({ kind: 'edit-node', nodeId })}
+      onChangePriority={handleScopeChangePriority}
+      onMoveNode={handleScopeMoveNode}
+      onExcludeNode={(nodeId) => setScopeDialog({ kind: 'exclude-node', nodeId })}
+      onDeleteNode={(nodeId) => setScopeDialog({ kind: 'delete-node', nodeId })}
+      onAddExclusion={() => setScopeDialog({ kind: 'add-exclusion' })}
+      onEditExclusion={(exclusionId) => setScopeDialog({ kind: 'edit-exclusion', exclusionId })}
+      onRemoveExclusion={handleScopeRemoveExclusion}
+      onRestoreExclusion={handleScopeRestoreExclusion}
+      onIncludeExclusion={(exclusionId) =>
+        setScopeDialog({ kind: 'include-exclusion', exclusionId })
+      }
+    />
+  )
+
   return (
     <>
       <CanvasShell
@@ -939,12 +1286,14 @@ export function FeatureCanvasPage({
         nodes={activeNodes}
         saveStatus={saveStatus}
         searchQuery={searchQuery}
-        mobileView={mobileView}
+        exclusions={scopeExclusions}
+        scopeView={scopeView}
         banner={activeBanner}
         inspectorAside={inspectorPanel}
         onSearchQueryChange={setSearchQuery}
         onSelectSearchResult={handleSelectSearchResult}
-        onToggleMobileView={setMobileView}
+        onSelectExclusion={handleSelectExclusion}
+        onScopeViewChange={setScopeView}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
         onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
@@ -995,16 +1344,10 @@ export function FeatureCanvasPage({
           </div>
         ) : null}
 
-        {counts.moduleCount === 0 && rootNode ? (
+        {scopeView === 'explorer' ? (
+          scopeExplorer
+        ) : counts.moduleCount === 0 && rootNode ? (
           <EmptyHierarchyState projectName={displayProjectName} />
-        ) : mobileView === 'outline' ? (
-          <HierarchyOutline
-            nodes={activeNodes}
-            collapsedIds={collapsedIds}
-            selectedNodeIds={selectedNodeIds}
-            onSelectNode={(nodeId) => setSelection([nodeId], { openInspector: true })}
-            onToggleCollapse={toggleCollapseNode}
-          />
         ) : (
           <FeatureFlow
             nodes={activeNodes}
@@ -1027,6 +1370,20 @@ export function FeatureCanvasPage({
           />
         )}
       </CanvasShell>
+      <ScopeDialogs
+        dialog={referenceMode ? null : scopeDialog}
+        nodes={activeNodes}
+        exclusions={scopeExclusions}
+        onClose={() => setScopeDialog(null)}
+        onAddNode={handleScopeAddNode}
+        onEditNode={handleScopeEditNode}
+        onExcludeNode={handleScopeExcludeNode}
+        onDeleteNode={handleScopeDeleteNode}
+        onAddExclusion={handleScopeAddExclusion}
+        onEditExclusion={handleScopeEditExclusion}
+        onIncludeExclusion={handleScopeIncludeExclusion}
+        onRestoreExclusion={handleScopeRestoreSubmit}
+      />
     </>
   )
 }

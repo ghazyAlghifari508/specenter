@@ -116,9 +116,7 @@ export function ProjectContextPanel({
 
         <CollapsibleSection title="Feature hierarchy">
           {summary.featureModules.length === 0 ? (
-            <p className="text-[13px] text-foreground-muted">
-              Feature Canvas hierarchy has not been created yet.
-            </p>
+            <p className="text-[13px] text-foreground-muted">Scope has not been created yet.</p>
           ) : (
             <div className="space-y-2 text-[13px] leading-5">
               {summary.featureModules.map((mod) => (
@@ -142,7 +140,7 @@ export function ProjectContextPanel({
               onClick={onOpenFeatureCanvas}
               className="w-full justify-center gap-1.5"
             >
-              <span>Open Feature Canvas</span>
+              <span>Open Scope</span>
               <ExternalLink className="size-3" aria-hidden="true" />
             </Button>
           </div>

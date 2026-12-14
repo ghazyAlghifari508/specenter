@@ -39,7 +39,7 @@ export function FeatureGenerationFailureCard({
 }) {
   return (
     <GenerationErrorView
-      title="Couldn't generate features"
+      title="Couldn't generate scope"
       description="You can return to your tech stack or try again."
       backLabel="Back to tech stack"
       onBack={onBackToTechStack}

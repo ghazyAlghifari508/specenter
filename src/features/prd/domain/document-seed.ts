@@ -278,7 +278,7 @@ export function initializePrdWorkspaceFromProject(project: ProjectRecord): PrdIn
   if (!canSeedFromHandoff && !isWorkspaceFixture) {
     return {
       ok: false,
-      error: 'Generate your initial Spec from Feature Canvas before opening the Spec Workspace.',
+      error: 'Generate your initial Spec from Scope before opening the Spec Workspace.',
     }
   }
 
