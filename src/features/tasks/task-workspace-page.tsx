@@ -27,7 +27,7 @@ import {
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
 import { useMockSessionStore } from '@/stores/mock-session'
-import type { TaskVersion } from '@/schemas/task'
+import { normalizeTaskViewId, type TaskVersion, type TaskViewId } from '@/schemas/task'
 import {
   computeTaskPlanDiff,
   getTaskRestoreProgressImpact,
@@ -40,7 +40,7 @@ const TaskCanvas = lazy(() =>
 import { DependencyWarningDialog } from './components/dependency-warning-dialog'
 import { TaskInspector, type RequirementReference } from './components/task-inspector'
 import { TaskKanbanView } from './components/task-kanban-view'
-import { TaskListView } from './components/task-list-view'
+import { TaskPhasesView } from './components/task-phases-view'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
 import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
@@ -49,7 +49,7 @@ import { useTaskWorkspaceStore } from './store/task-workspace-store'
 
 export interface TaskWorkspacePageProps {
   projectId: string
-  initialView?: 'canvas' | 'list' | 'kanban'
+  initialView?: TaskViewId
 }
 
 export function TaskWorkspacePage(props: TaskWorkspacePageProps) {
@@ -153,8 +153,11 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     if (!initialView || !workspace || storeProjectId !== projectId) {
       return
     }
-    if (workspace.activeView !== initialView) {
-      setActiveView(initialView)
+    // R39.1 §18: legacy `list` requests resolve to Phases; an explicit valid
+    // Map/Board intent is preserved, and the view is never reset on re-render.
+    const targetView = normalizeTaskViewId(initialView)
+    if (workspace.activeView !== targetView) {
+      setActiveView(targetView)
     }
   }, [initialView, workspace, storeProjectId, projectId, setActiveView])
 
@@ -368,7 +371,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     if (!version || !workspace || !project || restoreInFlightRef.current) return
     const restored = restoreTaskPlan(workspace, version)
     if (!restored) {
-      setRestoreError('This task plan cannot be restored because its dependencies are invalid.')
+      setRestoreError('This build plan cannot be restored because its dependencies are invalid.')
       return
     }
 
@@ -389,7 +392,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       toast.add({ title: 'Version restored.', timeout: 5000 })
     } catch (error) {
       if (hadUnsavedChanges) {
-        markSaveError('Could not save the current task plan. Retry saving before restoring.')
+        markSaveError('Could not save the current build plan. Retry saving before restoring.')
       }
       if (error instanceof Error && error.message.includes('newer saved version')) {
         void refetchProject()
@@ -517,8 +520,8 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       {!artifactAvailability.tasks && (!workspace || storeProjectId !== projectId) ? (
         <EmptyState
           className="h-full px-6"
-          title="No task artifact yet"
-          description="Generate tasks from confirmed acceptance criteria to open the implementation workspace."
+          title="No build plan yet"
+          description="Generate a build plan from confirmed acceptance criteria to open the Build workspace."
           action={
             <Button size="sm" onClick={() => navigateToArtifact('ac')}>
               Go to acceptance criteria
@@ -526,7 +529,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           }
         />
       ) : !workspace ? (
-        <GenerationStateScreen label="Loading task workspace" className="h-full" />
+        <GenerationStateScreen label="Loading Build workspace" className="h-full" />
       ) : historyVersion && selectedHistoryView.mode === 'compare' ? (
         <ArtifactVersionDiff
           historicalLabel={historyVersion.label}
@@ -552,7 +555,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             <TaskWorkspaceToolbar />
             {designChanged ? (
               <div className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-[11px] text-foreground-secondary">
-                <span>Design has changed since this task plan was generated.</span>
+                <span>Design has changed since this build plan was generated.</span>
                 <button
                   type="button"
                   className="text-accent-text hover:underline"
@@ -613,14 +616,14 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
             {workspace.activeView === 'canvas' ? (
               <Suspense
                 fallback={
-                  <GenerationStateScreen label="Loading task board" className="min-h-0 flex-1" />
+                  <GenerationStateScreen label="Loading build map" className="min-h-0 flex-1" />
                 }
               >
                 <TaskCanvas hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
               </Suspense>
             ) : null}
-            {workspace.activeView === 'list' ? (
-              <TaskListView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
+            {workspace.activeView === 'phases' ? (
+              <TaskPhasesView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
             ) : null}
             {workspace.activeView === 'kanban' ? (
               <TaskKanbanView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
@@ -653,7 +656,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       <DependencyWarningDialog />
       <RestoreArtifactVersionDialog
         open={Boolean(restoreVersion)}
-        artifactName="Tasks"
+        artifactName="Build"
         versionTitle={restoreVersion?.label ?? ''}
         isRestoring={isRestoringVersion}
         errorMessage={restoreError}

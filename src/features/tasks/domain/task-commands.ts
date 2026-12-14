@@ -8,6 +8,7 @@ import type {
   TaskPriority,
   TaskWorkspaceState,
 } from '@/schemas/task'
+import { normalizeTaskViewId } from '@/schemas/task'
 import { collectDependencyIssues, isValidDependencyGraph } from './dependency-validation'
 import { deriveTaskPhases } from './task-selectors'
 import { runTaskDagreLayout } from '../canvas/dagre-layout'
@@ -204,7 +205,7 @@ export function initializeTaskWorkspace(
     viewport: { x: 0, y: 0, zoom: 1 },
     viewportInitialized: false,
     selectedTaskId: null,
-    activeView: 'canvas',
+    activeView: 'phases',
     kanbanOrder: { 'To do': [], 'In progress': [], 'In review': [], Done: [] },
     source: {
       prdRevision: generation.sourcePrdRevision,
@@ -231,7 +232,7 @@ export function initializeTaskWorkspace(
     versions: [
       {
         id: `taskver_${projectId}_1`,
-        label: 'Generated plan',
+        label: 'Generated build plan',
         source: 'generated',
         createdAt: nowIso,
         planRevision: 'plan-1',
@@ -289,6 +290,8 @@ export function normalizeTaskWorkspace(
     projectId,
     artifactId: state.artifactId || `tasks:${projectId}`,
     layoutVersion: 2,
+    // R39.1 §18: legacy `list` persists as canonical `phases` on load.
+    activeView: normalizeTaskViewId(state.activeView),
     tasks,
     phases: state.phases?.length
       ? state.phases
@@ -314,6 +317,7 @@ export function normalizeTaskWorkspace(
 export function needsTaskWorkspaceNormalization(state: TaskWorkspaceState): boolean {
   return (
     state.layoutVersion !== 2 ||
+    (state.activeView as string) === 'list' ||
     (state.tasks.length > 0 && Object.keys(state.positions).length === 0) ||
     (state.tasks.some((task) => task.phaseId) && !state.phases?.length) ||
     state.tasks.some((task) => !task.priority)

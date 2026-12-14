@@ -1,12 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { PlanningStageGuard } from '@/features/planning-reference/planning-reference-page'
+import { normalizeTaskViewId, type TaskViewId } from '@/schemas/task'
 
 export const Route = createFileRoute('/_user/projects/$projectId/features')({
   validateSearch: (
     search: Record<string, unknown>,
   ): {
     returnTo?: 'prd' | 'ac' | 'design' | 'tasks'
-    view?: 'canvas' | 'list' | 'kanban'
+    view?: TaskViewId
   } => ({
     returnTo:
       search.returnTo === 'prd' ||
@@ -15,10 +16,8 @@ export const Route = createFileRoute('/_user/projects/$projectId/features')({
       search.returnTo === 'tasks'
         ? search.returnTo
         : undefined,
-    view:
-      search.view === 'canvas' || search.view === 'list' || search.view === 'kanban'
-        ? search.view
-        : undefined,
+    // R39.1 §18: legacy `list` return links resolve to Phases.
+    view: search.view === undefined ? undefined : normalizeTaskViewId(search.view),
   }),
   head: () => ({
     meta: [{ title: 'Feature Canvas — Specenter' }],

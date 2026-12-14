@@ -108,8 +108,24 @@ export const TaskViewportSchema = z.object({
 })
 export type TaskViewport = z.infer<typeof TaskViewportSchema>
 
-export const TaskViewIdSchema = z.enum(['canvas', 'list', 'kanban'])
+// R39.1 — Build Workspace views. Canonical ids keep the existing Canvas and
+// Kanban renderers (`canvas` → Map, `kanban` → Board); Phases replaces the
+// standalone List. Legacy persisted `list` values normalize to `phases` at
+// this boundary so older artifacts keep loading without regeneration.
+export const TaskViewIdSchema = z.enum(['phases', 'canvas', 'kanban'])
 export type TaskViewId = z.infer<typeof TaskViewIdSchema>
+
+const TaskViewIdInputSchema = z.enum(['phases', 'canvas', 'list', 'kanban'])
+
+/** Resolves any persisted/requested view id to a canonical Build view. */
+export function normalizeTaskViewId(value: unknown): TaskViewId {
+  if (value === 'canvas' || value === 'kanban') {
+    return value
+  }
+  return 'phases'
+}
+
+export const TaskViewIdCompatSchema = TaskViewIdInputSchema.transform(normalizeTaskViewId)
 
 export const TaskMessageSchema = z.object({
   id: z.string().min(1),
@@ -262,7 +278,7 @@ export const TaskWorkspaceStateSchema = z.object({
   /** True after the user or fit-view has established a persisted viewport. */
   viewportInitialized: z.boolean().optional(),
   selectedTaskId: z.string().nullable(),
-  activeView: TaskViewIdSchema,
+  activeView: TaskViewIdCompatSchema,
   kanbanOrder: z.record(TaskImplementationStatusSchema, z.array(z.string())),
   source: TaskWorkspaceSourceSchema,
   conversations: z.array(TaskConversationSchema),

@@ -150,7 +150,12 @@ export function getStatusTone(status: ImplementationTask['status']): string {
   return tones[status] ?? TASK_STATUSES[0]!
 }
 
-const CANONICAL_GROUP_PHASE_ORDER = ['foundation', 'core-services', 'product-features', 'verification']
+const CANONICAL_GROUP_PHASE_ORDER = [
+  'foundation',
+  'core-services',
+  'product-features',
+  'verification',
+]
 
 /** Legacy derivation (R38.17 §35): phases from groupId when none are stored. */
 export function deriveTaskPhases(tasks: readonly ImplementationTask[]): TaskPhase[] {
@@ -168,14 +173,41 @@ export function deriveTaskPhases(tasks: readonly ImplementationTask[]): TaskPhas
   }))
 }
 
-/** Stored phases win when they cover every referenced phaseId; otherwise derive. */
-export function getTaskPhases(
-  state: Pick<TaskWorkspaceState, 'phases' | 'tasks'>,
-): TaskPhase[] {
-  const stored = state.phases ?? []
-  const storedIds = new Set(stored.map((phase) => phase.id))
-  const covered = state.tasks.every((task) => !task.phaseId || storedIds.has(task.phaseId))
-  return stored.length > 0 && covered ? stored : deriveTaskPhases(state.tasks)
+/**
+ * Stored phases win when present, sorted by canonical order. Tasks whose
+ * phase reference does not resolve against the stored collection (missing
+ * `phaseId`, stale reference, or legacy group ownership) fall back to their
+ * group-derived phase, which is appended to the collection — so every task
+ * resolves to a phase that is actually represented, exactly once (R39.1 §7).
+ */
+export function getTaskPhases(state: Pick<TaskWorkspaceState, 'phases' | 'tasks'>): TaskPhase[] {
+  const stored = [...(state.phases ?? [])].sort(
+    (a, b) => a.order - b.order || a.title.localeCompare(b.title),
+  )
+  if (stored.length === 0) {
+    return deriveTaskPhases(state.tasks)
+  }
+  const byId = new Map(stored.map((phase) => [phase.id, phase]))
+  const extraIds = new Set<string>()
+  for (const task of state.tasks) {
+    const resolved = resolveTaskPhase(task, stored)
+    if (resolved && byId.has(resolved.id)) {
+      continue
+    }
+    extraIds.add(deriveTaskPhases([task])[0]!.id)
+  }
+  const groupOrder = (phaseId: string) => {
+    const index = CANONICAL_GROUP_PHASE_ORDER.indexOf(phaseId.replace(/^phase-/, ''))
+    return index === -1 ? CANONICAL_GROUP_PHASE_ORDER.length : index
+  }
+  let nextOrder = stored.reduce((max, phase) => Math.max(max, phase.order), 0) + 1
+  const extras = [...extraIds]
+    .sort((a, b) => groupOrder(a) - groupOrder(b) || a.localeCompare(b))
+    .map((id) => {
+      const groupId = id.replace(/^phase-/, '')
+      return { id, order: nextOrder++, title: getGroupLabel(groupId) }
+    })
+  return [...stored, ...extras]
 }
 
 export function resolveTaskPhase(
@@ -220,9 +252,7 @@ export function getTasksBySubfeature(
 }
 
 /** Foundation and verification tasks have no feature owner (R38.17 §14). */
-export function getProjectLevelTasks(
-  tasks: readonly ImplementationTask[],
-): ImplementationTask[] {
+export function getProjectLevelTasks(tasks: readonly ImplementationTask[]): ImplementationTask[] {
   return tasks.filter((task) => getTaskPrimaryOwnerId(task) === null)
 }
 
@@ -253,7 +283,7 @@ export function getActivePhaseId(
   return phaseId && phases.some((phase) => phase.id === phaseId) ? phaseId : null
 }
 
-/** Presentation scope shared by List and Kanban; canonical tasks are never changed. */
+/** Presentation scope shared by Phases and Board; canonical tasks are never changed. */
 export function getTasksByPhase(
   tasks: readonly ImplementationTask[],
   phases: readonly TaskPhase[],
@@ -263,6 +293,81 @@ export function getTasksByPhase(
     return [...tasks]
   }
   return tasks.filter((task) => resolveTaskPhase(task, phases)?.id === phaseId)
+}
+
+export interface TaskPhasePrerequisite {
+  phase: TaskPhase
+  /** Distinct prerequisite tasks in this phase that the grouped phase needs. */
+  taskCount: number
+}
+
+export interface TaskPhaseGroup {
+  phase: TaskPhase
+  tasks: ImplementationTask[]
+  doneCount: number
+  totalCount: number
+  /** Cross-phase prerequisites derived from actual task dependencies (R39.1 §11). */
+  prerequisitePhases: TaskPhasePrerequisite[]
+}
+
+/**
+ * Groups tasks into their primary phases (R39.1 §7). Input tasks are expected
+ * in recommended (dependency-aware) order; that order is preserved inside each
+ * phase. Every task appears exactly once under its resolved phase. Cross-phase
+ * prerequisites are resolved against the complete canonical collection, never
+ * the visible/filtered subset.
+ */
+export function buildTaskPhaseGroups(
+  orderedTasks: readonly ImplementationTask[],
+  allTasks: readonly ImplementationTask[],
+  phases: readonly TaskPhase[],
+): TaskPhaseGroup[] {
+  const phaseById = new Map(phases.map((phase) => [phase.id, phase]))
+  const allById = new Map(allTasks.map((task) => [task.id, task]))
+  const buckets = new Map<string, ImplementationTask[]>()
+  for (const task of orderedTasks) {
+    const phaseId = resolveTaskPhase(task, phases)?.id
+    if (!phaseId) {
+      continue
+    }
+    const bucket = buckets.get(phaseId) ?? []
+    bucket.push(task)
+    buckets.set(phaseId, bucket)
+  }
+  return phases
+    .filter((phase) => buckets.has(phase.id))
+    .map((phase) => {
+      const tasks = buckets.get(phase.id)!
+      const prerequisiteTaskIds = new Set<string>()
+      for (const task of tasks) {
+        for (const prerequisiteId of task.prerequisiteTaskIds) {
+          if (allById.has(prerequisiteId)) {
+            prerequisiteTaskIds.add(prerequisiteId)
+          }
+        }
+      }
+      const countsByPhase = new Map<string, number>()
+      for (const prerequisiteId of prerequisiteTaskIds) {
+        const prerequisitePhase = resolveTaskPhase(allById.get(prerequisiteId)!, phases)
+        if (!prerequisitePhase || prerequisitePhase.id === phase.id) {
+          continue
+        }
+        countsByPhase.set(prerequisitePhase.id, (countsByPhase.get(prerequisitePhase.id) ?? 0) + 1)
+      }
+      const prerequisitePhases = [...countsByPhase.entries()]
+        .flatMap(([phaseId, taskCount]) => {
+          const prerequisitePhase = phaseById.get(phaseId)
+          return prerequisitePhase ? [{ phase: prerequisitePhase, taskCount }] : []
+        })
+        .sort((a, b) => a.phase.order - b.phase.order || a.phase.title.localeCompare(b.phase.title))
+      return {
+        phase,
+        tasks,
+        doneCount: tasks.filter((task) => task.status === 'Done').length,
+        totalCount: tasks.length,
+        prerequisitePhases,
+      }
+    })
 }
 
 /** Display label only; the canonical status value stays `To do`. */

@@ -340,11 +340,12 @@
 }
 
 /*
- * Thin neutral scroll regions (task List/Kanban, pricing modal, assistant
+ * Thin neutral scroll regions (task Phases/Board, pricing modal, assistant
  * conversation menu): same pattern as the help-doc sidebar, scoped to these
  * containers only. Tracks stay transparent; the thumb shows on overflow.
  */
 .task-list-scroll,
+.task-phases-scroll,
 .task-kanban-scroll,
 .pricing-modal-scroll,
 .conversation-menu-scroll {
@@ -353,6 +354,7 @@
 }
 
 .task-list-scroll::-webkit-scrollbar,
+.task-phases-scroll::-webkit-scrollbar,
 .task-kanban-scroll::-webkit-scrollbar,
 .pricing-modal-scroll::-webkit-scrollbar,
 .conversation-menu-scroll::-webkit-scrollbar {
@@ -361,6 +363,7 @@
 }
 
 .task-list-scroll::-webkit-scrollbar-track,
+.task-phases-scroll::-webkit-scrollbar-track,
 .task-kanban-scroll::-webkit-scrollbar-track,
 .pricing-modal-scroll::-webkit-scrollbar-track,
 .conversation-menu-scroll::-webkit-scrollbar-track {
@@ -368,6 +371,7 @@
 }
 
 .task-list-scroll::-webkit-scrollbar-thumb,
+.task-phases-scroll::-webkit-scrollbar-thumb,
 .task-kanban-scroll::-webkit-scrollbar-thumb,
 .pricing-modal-scroll::-webkit-scrollbar-thumb,
 .conversation-menu-scroll::-webkit-scrollbar-thumb {
@@ -376,6 +380,7 @@
 }
 
 .task-list-scroll::-webkit-scrollbar-thumb:hover,
+.task-phases-scroll::-webkit-scrollbar-thumb:hover,
 .task-kanban-scroll::-webkit-scrollbar-thumb:hover,
 .pricing-modal-scroll::-webkit-scrollbar-thumb:hover,
 .conversation-menu-scroll::-webkit-scrollbar-thumb:hover {
@@ -383,6 +388,7 @@
 }
 
 .task-list-scroll::-webkit-scrollbar-button,
+.task-phases-scroll::-webkit-scrollbar-button,
 .task-kanban-scroll::-webkit-scrollbar-button,
 .pricing-modal-scroll::-webkit-scrollbar-button,
 .conversation-menu-scroll::-webkit-scrollbar-button {

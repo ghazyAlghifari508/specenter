@@ -22,7 +22,7 @@ export function TaskHistoryPreview({ version }: { version: TaskVersion }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 py-4 lg:px-5">
-        <p className="mb-3 text-[11px] text-foreground-muted">Historical task plan</p>
+        <p className="mb-3 text-[11px] text-foreground-muted">Historical build plan</p>
         {orderedTasks.length === 0 ? (
           <p className="py-8 text-center text-[13px] text-foreground-secondary">
             This plan contains no tasks.

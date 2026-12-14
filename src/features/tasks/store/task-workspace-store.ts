@@ -39,10 +39,16 @@ export interface TaskWorkspaceStoreState {
   proposalReviewId: string | null
   cliBusy: boolean
   lastHistoryLabel: string | null
-  /** Presentation-only phase scope for Canvas/List/Kanban; null means all phases. */
+  /** Presentation-only phase scope for Map/Board/Phases; null means all phases. */
   phaseId: string | null
-  /** Presentation-only multi-selection of task ids (List); never persisted. */
+  /** Presentation-only multi-selection of task ids (Phases/Board); never persisted. */
   selectedTaskIds: string[]
+  /**
+   * Presentation-only Phases expansion (R39.1 §9). `null` means the default:
+   * the first non-empty phase is expanded. Scoped to the current project and
+   * preserved across view switches; never creates an artifact revision.
+   */
+  expandedPhaseIds: string[] | null
 
   initializeProjectTasks: (projectId: string, state: TaskWorkspaceState) => void
   resetTaskStore: () => void
@@ -53,6 +59,7 @@ export interface TaskWorkspaceStoreState {
   setActiveView: (view: TaskViewId) => void
   selectTask: (taskId: string | null) => void
   setPhaseId: (phaseId: string | null) => void
+  setExpandedPhaseIds: (phaseIds: readonly string[] | null) => void
   toggleTaskSelected: (taskId: string) => void
   setTasksSelected: (taskIds: readonly string[], selected: boolean) => void
   clearTaskSelection: () => void
@@ -92,6 +99,7 @@ const INITIAL = {
   lastHistoryLabel: null,
   phaseId: null,
   selectedTaskIds: [],
+  expandedPhaseIds: null,
 }
 
 let assistantController: AbortController | null = null
@@ -144,8 +152,12 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     const normalized = normalizeTaskWorkspace(state, projectId)
     const needsSave = needsTaskWorkspaceNormalization(state)
     // R38.38 §5/§9: the phase filter and task selection are presentation-only.
-    // Re-hydrating the same project after a save must not clear them.
+    // Re-hydrating the same project after a save must not clear them. Phases
+    // expansion (R39.1 §9) follows the same rule; stale ids for phases that
+    // no longer exist are discarded.
     const sameProject = get().projectId === projectId
+    const validPhaseIds = new Set(getTaskPhases(normalized).map((phase) => phase.id))
+    const preservedExpansion = sameProject ? get().expandedPhaseIds : null
     set({
       ...INITIAL,
       projectId,
@@ -155,6 +167,9 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
       lastSavedAt: state.updatedAt || null,
       phaseId: sameProject ? get().phaseId : null,
       selectedTaskIds: sameProject ? get().selectedTaskIds : [],
+      expandedPhaseIds: preservedExpansion
+        ? preservedExpansion.filter((phaseId) => validPhaseIds.has(phaseId))
+        : null,
     })
   },
 
@@ -243,6 +258,10 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
         ? { phaseId }
         : { phaseId, workspace: { ...workspace, selectedTaskId: null } }
     })
+  },
+
+  setExpandedPhaseIds(phaseIds) {
+    set({ expandedPhaseIds: phaseIds ? [...phaseIds] : null })
   },
 
   toggleTaskSelected(taskId) {

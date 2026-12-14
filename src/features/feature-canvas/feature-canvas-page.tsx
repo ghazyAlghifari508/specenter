@@ -14,6 +14,7 @@ import {
   useSaveFeatureCanvasMutation,
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectRecord } from '@/schemas/project'
+import { normalizeTaskViewId } from '@/schemas/task'
 import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import { mockPrdGenerationService } from '@/services/mock/prd-generation'
@@ -52,7 +53,7 @@ import { useFeatureCanvasStore } from './store/feature-canvas-store'
 export interface FeatureCanvasPageProps {
   projectId: string
   returnTo?: 'prd' | 'ac' | 'design' | 'tasks'
-  returnTaskView?: 'canvas' | 'list' | 'kanban'
+  returnTaskView?: 'phases' | 'canvas' | 'kanban' | 'list'
   /** Read-only reference mode: view interactions only, no planning mutations or persistence. */
   referenceMode?: boolean
   onReferenceBack?: () => void
@@ -716,7 +717,7 @@ export function FeatureCanvasPage({
       await navigate({
         to: '/projects/$projectId/tasks',
         params: { projectId },
-        search: { view: returnTaskView },
+        search: { view: returnTaskView ? normalizeTaskViewId(returnTaskView) : undefined },
       })
       return
     }

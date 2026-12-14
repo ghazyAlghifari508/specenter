@@ -1,14 +1,14 @@
-import { LayoutGrid, ListOrdered, Waypoints } from 'lucide-react'
+import { Columns3, Layers, Workflow } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { TaskViewId } from '@/schemas/task'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskProgressIndicator } from './task-progress-indicator'
 import { TaskPhaseNavigation } from './task-phase-navigation'
 
-const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof LayoutGrid }> = [
-  { id: 'canvas', label: 'Canvas', icon: Waypoints },
-  { id: 'list', label: 'List', icon: ListOrdered },
-  { id: 'kanban', label: 'Kanban', icon: LayoutGrid },
+const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof Layers }> = [
+  { id: 'phases', label: 'Phases', icon: Layers },
+  { id: 'canvas', label: 'Map', icon: Workflow },
+  { id: 'kanban', label: 'Board', icon: Columns3 },
 ]
 
 export function TaskWorkspaceToolbar() {
@@ -22,7 +22,7 @@ export function TaskWorkspaceToolbar() {
       <div className="flex min-w-0 items-center gap-2">
         <div
           role="tablist"
-          aria-label="Task views"
+          aria-label="Build views"
           className="flex shrink-0 rounded-[8px] border border-border bg-surface-hover p-0.5"
         >
           {VIEW_TABS.map((tab) => {
