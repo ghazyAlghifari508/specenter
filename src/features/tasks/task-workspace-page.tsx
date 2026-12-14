@@ -101,7 +101,13 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const designScreenNames = new Map(
     (project?.designGenerationResult?.screens ?? []).map((screen) => [screen.id, screen.name]),
   )
+  // R39.2: committed AC criteria for the shared inspector's Criteria tab,
+  // resolved read-only against the current project (never copied onto tasks).
+  const committedCriteria = useMemo(
+    () =>
       project ? getCommittedCriteria(project, project.featureCanvasState?.nodes ?? []) : undefined,
+    [project],
+  )
 
   const assistant = useProjectAssistant()
   const {
