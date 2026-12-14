@@ -13,7 +13,7 @@ import {
   Plus,
   Search,
   Square,
-  Workflow,
+  Route,
   X,
 } from 'lucide-react'
 import {
@@ -85,7 +85,7 @@ const TARGET_OPTIONS: Array<{
   },
   { target: 'ac', label: 'AC', description: 'Acceptance Criteria', icon: ListChecks },
   { target: 'design', label: 'Design', description: 'Design', icon: PanelsTopLeft },
-  { target: 'tasks', label: 'Tasks', description: 'Implementation Tasks', icon: Workflow },
+  { target: 'tasks', label: 'Build', description: 'Build plan', icon: Route },
 ]
 
 const SHORTCUTS: Record<ProjectAssistantArtifactTarget, AssistantShortcut[]> = {
@@ -915,5 +915,5 @@ function emptyStateDescription(target: ProjectAssistantArtifactTarget): string {
   if (target === 'prd') return 'Shape your Spec with a focused prompt, or ask your own question.'
   if (target === 'ac') return 'Make your criteria clearer, or ask your own question.'
   if (target === 'design') return 'Refine your screens or describe the changes you want to make.'
-  return 'Strengthen your task plan with a focused prompt, or ask your own question.'
+  return 'Strengthen your build plan with a focused prompt, or ask your own question.'
 }

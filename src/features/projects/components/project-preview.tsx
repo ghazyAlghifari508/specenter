@@ -135,7 +135,7 @@ export function ProjectCardPreview({ project }: { project: ProjectRecord }) {
           <MiniatureTaskGraph graph={taskGraphPreview} />
         ) : (
           <div className="flex h-[76px] items-center justify-center rounded-[6px] border border-border-subtle bg-[#F3F2F0] px-2 text-center text-[10.5px] leading-[13.5px] text-foreground-muted dark:bg-[#202020]">
-            Tasks not generated
+            Build not generated
           </div>
         )}
       </div>

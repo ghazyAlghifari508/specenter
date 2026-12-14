@@ -116,7 +116,7 @@ export function FilePreviewPage({
                           ? 'Acceptance Criteria'
                           : kind === 'design'
                             ? 'Design'
-                            : 'Tasks'}
+                            : 'Build'}
                     </option>
                   ))}
                 </select>

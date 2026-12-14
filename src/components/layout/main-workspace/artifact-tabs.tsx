@@ -1,4 +1,4 @@
-import { FileText, ListChecks, Lock, PanelsTopLeft, Workflow } from 'lucide-react'
+import { FileText, ListChecks, Lock, PanelsTopLeft, Route } from 'lucide-react'
 import type { ProjectArtifactId } from '@/features/projects/domain/artifact-availability'
 import { cn } from '@/lib/cn'
 import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
@@ -46,7 +46,7 @@ const ARTIFACT_TABS: readonly ArtifactTabDefinition[] = [
     id: 'tasks',
     label: ARTIFACT_DISPLAY_LABELS.tasks.label,
     shortLabel: ARTIFACT_DISPLAY_LABELS.tasks.shortLabel,
-    icon: Workflow,
+    icon: Route,
   },
 ]
 

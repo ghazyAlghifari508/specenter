@@ -14,7 +14,7 @@ export type VersionHistoryArtifact = 'prd' | 'ac' | 'tasks'
 const EMPTY_STATE_DESCRIPTION: Record<VersionHistoryArtifact, string> = {
   prd: 'Previous versions will appear here as you refine your document.',
   ac: 'Previous versions will appear here as you refine your acceptance criteria.',
-  tasks: 'Previous versions will appear here as your task plan evolves.',
+  tasks: 'Previous versions will appear here as your build plan evolves.',
 }
 
 export interface VersionHistoryPanelProps {

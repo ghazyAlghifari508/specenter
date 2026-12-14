@@ -51,7 +51,7 @@ export interface DesignWorkspacePageProps {
  * isolated frames with pan/zoom/drag, device switching, Preview, and
  * read-only Code inspection. Initial generation is owned by the AC
  * workspace controller; this page presents the artifact, persists layout
- * state through the project record, and runs "Generate tasks" in place via
+ * state through the project record, and runs "Generate build plan" in place via
  * the shared task-generation controller (no trip through the AC tab).
  */
 export function DesignWorkspacePage(props: DesignWorkspacePageProps) {

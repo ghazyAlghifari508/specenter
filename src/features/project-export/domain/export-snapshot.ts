@@ -84,7 +84,7 @@ const ARTIFACT_META: Record<
   },
   tasks: {
     kind: 'tasks',
-    label: 'Tasks',
+    label: 'Build',
     packageFilename: 'tasks.md',
     directFilenameSuffix: 'tasks',
   },
@@ -126,7 +126,7 @@ export function getExportArtifactInventory(
         ? undefined
         : tasks?.tasks.length
           ? 'Task dependencies need repair before export.'
-          : 'Tasks have not been generated yet.',
+          : 'Build has not been generated yet.',
     },
   ]
 }

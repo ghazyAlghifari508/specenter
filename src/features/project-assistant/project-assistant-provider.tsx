@@ -377,7 +377,7 @@ export function ProjectAssistantProvider({
                 ? 'Generate acceptance criteria before asking for a revision.'
                 : requestTarget === 'design'
                   ? 'Generate design before asking for a revision.'
-                  : 'Generate tasks before asking for a revision.',
+                  : 'Generate a build plan before asking for a revision.',
         })
         return
       }

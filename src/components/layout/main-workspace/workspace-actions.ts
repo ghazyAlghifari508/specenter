@@ -90,5 +90,5 @@ export const WORKSPACE_PRIMARY_ACTION_LABELS: Record<
   'open-ac': 'Open AC',
   'generate-design': 'Generate Design',
   'open-design': 'Open Design',
-  'generate-tasks': 'Generate tasks',
+  'generate-tasks': 'Generate build plan',
 }

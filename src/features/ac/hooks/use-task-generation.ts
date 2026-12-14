@@ -39,7 +39,7 @@ export interface UseTaskGenerationOptions {
 
 /**
  * Shared task-generation controller (R38.36.4 follow-up): previously owned by
- * the AC workspace session, which forced the Design page's "Generate tasks"
+ * the AC workspace session, which forced the Design page's "Generate build plan"
  * button to navigate to the AC tab with a mount intent just to run this.
  * Both workspaces now run it in place; success navigates to Tasks.
  */
