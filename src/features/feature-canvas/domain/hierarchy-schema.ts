@@ -37,6 +37,22 @@ export const PartialGenerationInfoSchema = z.object({
 })
 export type PartialGenerationInfo = z.infer<typeof PartialGenerationInfoSchema>
 
+/**
+ * Explicit product boundary (R39.3). The canonical `nodes` collection remains
+ * the included hierarchy; exclusions record what was deliberately left out.
+ * `branchNodes`/`branchPositions` preserve a previously included branch so it
+ * can be restored with its original identities; manually entered exclusions
+ * leave them empty.
+ */
+export const ScopeExclusionSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  reason: z.string().default(''),
+  branchNodes: z.array(FeatureHierarchyNodeSchema).default([]),
+  branchPositions: z.record(z.string(), NodePositionSchema).default({}),
+})
+export type ScopeExclusion = z.infer<typeof ScopeExclusionSchema>
+
 export const ProjectFeatureCanvasStateSchema = z.object({
   projectId: z.string().min(1),
   hierarchyRevision: z.string().min(1),
@@ -48,6 +64,7 @@ export const ProjectFeatureCanvasStateSchema = z.object({
   collapsedIds: z.array(z.string()).default([]),
   viewport: ViewportStateSchema.nullable().optional(),
   partialGeneration: PartialGenerationInfoSchema.nullable().optional(),
+  scopeExclusions: z.array(ScopeExclusionSchema).default([]),
   updatedAt: z.string(),
 })
 export type ProjectFeatureCanvasState = z.infer<typeof ProjectFeatureCanvasStateSchema>
@@ -79,6 +96,15 @@ export const InitialPrdHandoffSchema = z.object({
   summary: z.string().min(1),
   sections: z.array(PrdSectionSeedSchema),
   featureTraceability: z.array(PrdFeatureTraceabilitySchema),
+  scopeExclusions: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(1),
+        reason: z.string().default(''),
+      }),
+    )
+    .optional(),
   generatedAt: z.string(),
 })
 export type InitialPrdHandoff = z.infer<typeof InitialPrdHandoffSchema>
@@ -90,23 +116,52 @@ export const NODE_DIMENSIONS_BY_KIND: Record<FeatureNodeKind, { width: number; h
   subfeature: { width: 158, height: 34 },
 }
 
-export function computeHierarchyRevision(nodes: readonly FeatureHierarchyNode[]): string {
-  const canonical = [...nodes]
-    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-    .map((node) => ({
-      id: node.id,
-      kind: node.kind,
-      parentId: node.parentId,
-      title: node.title,
-      description: node.description,
-      priority: node.priority,
-      order: node.order,
-    }))
-  const payload = JSON.stringify(canonical)
+function hashRevisionPayload(payload: string): string {
   let hash = 2166136261
   for (let i = 0; i < payload.length; i += 1) {
     hash ^= payload.charCodeAt(i)
     hash = Math.imul(hash, 16777619)
   }
   return `hier_${(hash >>> 0).toString(36)}`
+}
+
+function canonicalNodePayload(node: FeatureHierarchyNode) {
+  return {
+    id: node.id,
+    kind: node.kind,
+    parentId: node.parentId,
+    title: node.title,
+    description: node.description,
+    priority: node.priority,
+    order: node.order,
+  }
+}
+
+/**
+ * Meaningful scope revision (R39.3 §16). Explicit exclusions are planning
+ * decisions, so a non-empty exclusion collection participates in the hash.
+ * With no exclusions the payload is byte-identical to the legacy nodes-only
+ * hash, preserving revision compatibility for existing projects.
+ */
+export function computeHierarchyRevision(
+  nodes: readonly FeatureHierarchyNode[],
+  exclusions?: readonly ScopeExclusion[],
+): string {
+  const canonical = [...nodes]
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    .map(canonicalNodePayload)
+  if (!exclusions || exclusions.length === 0) {
+    return hashRevisionPayload(JSON.stringify(canonical))
+  }
+  const canonicalExclusions = [...exclusions]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((exclusion) => ({
+      id: exclusion.id,
+      title: exclusion.title,
+      reason: exclusion.reason,
+      branchNodes: [...exclusion.branchNodes]
+        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+        .map(canonicalNodePayload),
+    }))
+  return hashRevisionPayload(JSON.stringify({ nodes: canonical, exclusions: canonicalExclusions }))
 }

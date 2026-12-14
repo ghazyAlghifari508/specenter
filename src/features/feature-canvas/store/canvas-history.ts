@@ -2,6 +2,7 @@ import type {
   FeatureHierarchyNode,
   NodePosition,
   ProjectFeatureCanvasState,
+  ScopeExclusion,
 } from '../domain/hierarchy-schema'
 
 export const MAX_CANVAS_HISTORY_DEPTH = 50
@@ -10,6 +11,7 @@ export interface CanvasHistorySnapshot {
   nodes: FeatureHierarchyNode[]
   positions: Record<string, NodePosition>
   hierarchyRevision: string
+  scopeExclusions: ScopeExclusion[]
 }
 
 export interface CanvasHistoryState {
@@ -25,6 +27,13 @@ export function cloneSnapshot(state: ProjectFeatureCanvasState): CanvasHistorySn
       Object.entries(state.positions).map(([id, pos]) => [id, { x: pos.x, y: pos.y }]),
     ),
     hierarchyRevision: state.hierarchyRevision,
+    scopeExclusions: (state.scopeExclusions ?? []).map((exclusion) => ({
+      ...exclusion,
+      branchNodes: exclusion.branchNodes.map((node) => ({ ...node })),
+      branchPositions: Object.fromEntries(
+        Object.entries(exclusion.branchPositions).map(([id, pos]) => [id, { x: pos.x, y: pos.y }]),
+      ),
+    })),
   }
 }
 

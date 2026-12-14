@@ -3,8 +3,10 @@ import type { ProjectRecord } from '@/schemas/project'
 import {
   computeHierarchyRevision,
   type FeatureHierarchyNode,
+  type FeaturePriority,
   type NodePosition,
   type ProjectFeatureCanvasState,
+  type ScopeExclusion,
 } from './hierarchy-schema'
 import { validateHierarchy } from './hierarchy-validation'
 import { computeHierarchyLayoutPositions } from '../layout/elk-layout'
@@ -54,6 +56,85 @@ export function computeNodeBranchCounts(
   }
 
   return { featureCount: 0, subfeatureCount: 0 }
+}
+
+export function getFeaturePriorityLabel(priority: FeaturePriority | null): string {
+  switch (priority) {
+    case 'must-have':
+      return 'Must have'
+    case 'should-have':
+      return 'Should have'
+    case 'optional':
+      return 'Optional'
+    default:
+      return 'Not set'
+  }
+}
+
+export function getScopeExclusions(
+  state: Pick<ProjectFeatureCanvasState, 'scopeExclusions'> | null | undefined,
+): ScopeExclusion[] {
+  return state?.scopeExclusions ?? []
+}
+
+export function sortNodesByCanonicalOrder(
+  nodes: readonly FeatureHierarchyNode[],
+): FeatureHierarchyNode[] {
+  return [...nodes].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+}
+
+export function getOrderedModules(nodes: readonly FeatureHierarchyNode[]): FeatureHierarchyNode[] {
+  const rootId = nodes.find((node) => node.kind === 'project')?.id
+  return sortNodesByCanonicalOrder(
+    nodes.filter((node) => node.kind === 'module' && (!rootId || node.parentId === rootId)),
+  )
+}
+
+export function getOrderedChildren(
+  nodes: readonly FeatureHierarchyNode[],
+  parentId: string,
+): FeatureHierarchyNode[] {
+  return sortNodesByCanonicalOrder(nodes.filter((node) => node.parentId === parentId))
+}
+
+export function getOwningModuleId(
+  nodes: readonly FeatureHierarchyNode[],
+  nodeId: string,
+): string | null {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  let cursor = byId.get(nodeId)
+  const seen = new Set<string>([nodeId])
+  while (cursor && cursor.kind !== 'module' && cursor.parentId && !seen.has(cursor.parentId)) {
+    seen.add(cursor.parentId)
+    cursor = byId.get(cursor.parentId)
+  }
+  return cursor?.kind === 'module' ? cursor.id : null
+}
+
+export interface ScopeSummary {
+  moduleCount: number
+  featureCount: number
+  subfeatureCount: number
+  exclusionCount: number
+}
+
+export function computeScopeSummary(
+  nodes: readonly FeatureHierarchyNode[],
+  exclusions: readonly ScopeExclusion[],
+): ScopeSummary {
+  const counts = computeHierarchyCounts(nodes)
+  return { ...counts, exclusionCount: exclusions.length }
+}
+
+export function searchScopeExclusions(
+  exclusions: readonly ScopeExclusion[],
+  rawQuery: string,
+): ScopeExclusion[] {
+  const query = rawQuery.trim().toLowerCase()
+  if (query.length === 0) {
+    return []
+  }
+  return exclusions.filter((exclusion) => exclusion.title.toLowerCase().includes(query))
 }
 
 /**
@@ -329,6 +410,7 @@ export function buildInitialCanvasStateFromHandoff(
     collapsedIds: [],
     viewport: null,
     partialGeneration: null,
+    scopeExclusions: [],
     updatedAt: new Date().toISOString(),
   }
 }

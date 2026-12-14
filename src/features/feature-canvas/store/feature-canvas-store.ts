@@ -175,6 +175,7 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
       nodes: snapshot.nodes,
       positions: snapshot.positions,
       hierarchyRevision: snapshot.hierarchyRevision,
+      scopeExclusions: snapshot.scopeExclusions ?? [],
       collapsedIds: nextCollapsed,
       updatedAt: new Date().toISOString(),
     }
@@ -209,6 +210,7 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
       nodes: snapshot.nodes,
       positions: snapshot.positions,
       hierarchyRevision: snapshot.hierarchyRevision,
+      scopeExclusions: snapshot.scopeExclusions ?? [],
       collapsedIds: nextCollapsed,
       updatedAt: new Date().toISOString(),
     }
