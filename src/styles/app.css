@@ -660,7 +660,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 .feature-canvas-surface {
-  --feature-canvas-dot: #d4d7dd;
+  --feature-canvas-dot: #b4bac5;
   --feature-minimap-bg: #f8f9fb;
   --feature-minimap-border: #c7cdd5;
   --feature-minimap-mask: rgb(31 41 55 / 13%);
@@ -672,7 +672,7 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
 }
 
 .dark .feature-canvas-surface {
-  --feature-canvas-dot: #3b3b3b;
+  --feature-canvas-dot: #4c4c4c;
   --feature-minimap-bg: #24272b;
   --feature-minimap-border: #555b63;
   --feature-minimap-mask: rgb(226 232 240 / 13%);

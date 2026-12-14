@@ -205,99 +205,102 @@ function DesignWorkspacePageContent({
     ) : undefined
 
   return (
-    <WorkspaceLayout
-      projectName={project?.name ?? 'Project'}
-      activeArtifact="design"
-      hasAc={artifactAvailability.ac}
-      acNeedsReview={Boolean(project?.downstreamArtifactStatus?.acNeedsReview)}
-      hasDesign={artifactAvailability.design}
-      designNotApplicable={designNotApplicable}
-      hasTasks={artifactAvailability.tasks}
-      tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
-      saveState="saved"
-      activePanel={visiblePanel}
-      canvasSurface
-      generationContent={taskGenerationContent}
-      implementationEntitled={implementationActions.implementationEntitled}
-      implementationAccessLoading={implementationActions.implementationAccessLoading}
-      implementationTriggerRef={implementationActions.implementationTriggerRef}
-      exportPending={implementationActions.exportPending}
-      onImplementWithAI={implementationActions.openImplementationPrompt}
-      secondaryPanelContent={
-        visiblePanel === 'ai' ? (
-          <ProjectAssistantWorkspacePanel
-            artifactTarget="design"
-            selectedContext={null}
-            onClearContext={() => assistant.clearSelectedContext()}
-            onReviewProposal={() => undefined}
-            onNavigateArtifact={navigateToArtifact}
+    <>
+      <WorkspaceLayout
+        projectName={project?.name ?? 'Project'}
+        activeArtifact="design"
+        hasAc={artifactAvailability.ac}
+        acNeedsReview={Boolean(project?.downstreamArtifactStatus?.acNeedsReview)}
+        hasDesign={artifactAvailability.design}
+        designNotApplicable={designNotApplicable}
+        hasTasks={artifactAvailability.tasks}
+        tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
+        saveState="saved"
+        activePanel={visiblePanel}
+        canvasSurface
+        generationContent={taskGenerationContent}
+        implementationEntitled={implementationActions.implementationEntitled}
+        implementationAccessLoading={implementationActions.implementationAccessLoading}
+        implementationTriggerRef={implementationActions.implementationTriggerRef}
+        exportPending={implementationActions.exportPending}
+        onImplementWithAI={implementationActions.openImplementationPrompt}
+        secondaryPanelContent={
+          visiblePanel === 'ai' ? (
+            <ProjectAssistantWorkspacePanel
+              artifactTarget="design"
+              selectedContext={null}
+              onClearContext={() => assistant.clearSelectedContext()}
+              onReviewProposal={() => undefined}
+              onNavigateArtifact={navigateToArtifact}
+            />
+          ) : visiblePanel === 'context' && project ? (
+            <ProjectContextPanel
+              project={project}
+              onOpenFeatureCanvas={() =>
+                void navigate({
+                  to: '/projects/$projectId/features',
+                  params: { projectId },
+                  search: { returnTo: 'design' },
+                })
+              }
+              onClose={() => setActivePanel(null)}
+            />
+          ) : null
+        }
+        onTogglePanel={togglePanel}
+        onClosePanel={() => {
+          setActivePanel(null)
+          setAssistantOpen(false)
+        }}
+        onSelectArtifact={(target) => {
+          if (!artifactAvailability[target]) return
+          navigateToArtifact(target)
+        }}
+        onNavigateFeatureCanvas={() =>
+          void navigate({
+            to: '/projects/$projectId/workspace/features',
+            params: { projectId },
+            search: { from: 'design' },
+          })
+        }
+        onNavigateTechStack={() =>
+          void navigate({
+            to: '/projects/$projectId/workspace/tech-stack',
+            params: { projectId },
+            search: { from: 'design' },
+          })
+        }
+        onNavigateDiscovery={() =>
+          void navigate({
+            to: '/projects/$projectId/workspace/discovery',
+            params: { projectId },
+            search: { from: 'design' },
+          })
+        }
+        onBackToProjects={() => void navigate({ to: '/app' })}
+        onOpenExport={implementationActions.exportProjectZip}
+        onPrimaryAction={() => void startTaskGeneration()}
+      >
+        {projectQuery.isLoading && !project ? (
+          <GenerationStateScreen label="Loading design" className="h-full" />
+        ) : artifact && hasScreens ? (
+          <DesignCanvas
+            artifact={artifact}
+            initialScreenId={initialScreenId}
+            featureTitles={featureTitles}
+            onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
           />
-        ) : visiblePanel === 'context' && project ? (
-          <ProjectContextPanel
-            project={project}
-            onOpenFeatureCanvas={() =>
-              void navigate({
-                to: '/projects/$projectId/features',
-                params: { projectId },
-                search: { returnTo: 'design' },
-              })
-            }
-            onClose={() => setActivePanel(null)}
-          />
-        ) : null
-      }
-      onTogglePanel={togglePanel}
-      onClosePanel={() => {
-        setActivePanel(null)
-        setAssistantOpen(false)
-      }}
-      onSelectArtifact={(target) => {
-        if (!artifactAvailability[target]) return
-        navigateToArtifact(target)
-      }}
-      onNavigateFeatureCanvas={() =>
-        void navigate({
-          to: '/projects/$projectId/workspace/features',
-          params: { projectId },
-          search: { from: 'design' },
-        })
-      }
-      onNavigateTechStack={() =>
-        void navigate({
-          to: '/projects/$projectId/workspace/tech-stack',
-          params: { projectId },
-          search: { from: 'design' },
-        })
-      }
-      onNavigateDiscovery={() =>
-        void navigate({
-          to: '/projects/$projectId/workspace/discovery',
-          params: { projectId },
-          search: { from: 'design' },
-        })
-      }
-      onBackToProjects={() => void navigate({ to: '/app' })}
-      onOpenExport={implementationActions.exportProjectZip}
-      onPrimaryAction={() => void startTaskGeneration()}
-    >
-      {projectQuery.isLoading && !project ? (
-        <GenerationStateScreen label="Loading design" className="h-full" />
-      ) : artifact && hasScreens ? (
-        <DesignCanvas
-          artifact={artifact}
-          initialScreenId={initialScreenId}
-          featureTitles={featureTitles}
-          onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
-        />
-      ) : (
-        <div className="flex h-full items-center justify-center p-6">
-          <EmptyState
-            size="full"
-            title="No designs yet"
-            description="Generate application screens from your specification and acceptance criteria."
-          />
-        </div>
-      )}
-    </WorkspaceLayout>
+        ) : (
+          <div className="flex h-full items-center justify-center p-6">
+            <EmptyState
+              size="full"
+              title="No designs yet"
+              description="Generate application screens from your specification and acceptance criteria."
+            />
+          </div>
+        )}
+      </WorkspaceLayout>
+      {implementationActions.dialogs}
+    </>
   )
 }

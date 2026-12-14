@@ -14,6 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AcWorkspacePage } from '@/features/ac/ac-workspace'
 import { DesignWorkspacePage } from '@/features/design/design-workspace'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+import {
+  buildRecommendedBaseline,
+  createDraftFromBaseline,
+} from '@/features/tech-stack/content/recommendation-fixtures'
 import { UpstreamContextChangedBanner } from '@/features/prd/components/prd-recovery-states'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ProjectAssistantPanel } from '@/features/project-assistant/components/project-assistant-panel'
@@ -23,6 +28,7 @@ import { ThemeProvider } from '@/lib/theme'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
 import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
+import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { createMockAcAssistantService } from '@/services/mock/ac-assistant'
 import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import {
@@ -868,5 +874,180 @@ describe('F15 AC workspace UI', () => {
     })
     expect(saved?.taskGenerationResult).not.toBeNull()
     expect(container.textContent).toContain('Tasks workspace placeholder')
+  })
+
+  it('opens the Implement with AI prompt dialog from the Design workspace', async () => {
+    const seeded = await createMockProjectService().getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    if (!seeded) throw new Error('Expected seeded project')
+    const confirmedDiscovery: ConfirmedDiscoveryContext = {
+      projectId: 'proj_fintrack',
+      projectName: 'Fintrack',
+      ideaText: 'Personal finance web application for tracking expenses.',
+      categoryKey: 'finance-fintrack',
+      analysisSummary: 'Track expenses and monthly budgets.',
+      items: [],
+      confirmedAt: '2026-11-29T10:00:00.000Z',
+    }
+    const baseline = buildRecommendedBaseline({
+      projectName: confirmedDiscovery.projectName,
+      confirmedDiscovery,
+      mode: 'complete',
+    })
+    seedMockProjectLibrary({
+      ownerId: TEST_USER.id,
+      projects: [
+        {
+          ...seeded,
+          confirmedDiscovery,
+          techStackDraft: createDraftFromBaseline({ projectId: 'proj_fintrack', baseline }),
+          designGenerationResult: {
+            id: 'design_proj_fintrack_op_fixture',
+            projectId: 'proj_fintrack',
+            versionId: 'designver_proj_fintrack_1',
+            sourceReferences: {
+              specificationVersionId: 'prd_r1',
+              acceptanceCriteriaVersionId: 'ac_r1',
+            },
+            designDirection: {
+              id: 'direction_proj_fintrack_default',
+              source: 'deterministic-default',
+              designSystemPreset: 'app-default',
+              websiteTemplate: null,
+              typography: { primary: 'Inter', fallback: 'system-ui, sans-serif' },
+              colorPalette: {
+                primary: '#2563eb',
+                background: '#ffffff',
+                surface: '#f8fafc',
+                onSurface: '#0f172a',
+              },
+              tokens: {},
+              guidelines: [],
+            },
+            screens: [
+              {
+                id: 'screen_proj_fintrack_feature',
+                name: 'Transactions',
+                featureIds: [],
+                acceptanceCriterionIds: [],
+                screenType: 'application',
+                viewport: { width: 1440, height: 900 },
+                createdAt: '2026-11-29T10:00:00.000Z',
+                updatedAt: '2026-11-29T10:00:00.000Z',
+              },
+            ],
+            createdAt: '2026-11-29T10:00:00.000Z',
+            updatedAt: '2026-11-29T10:00:00.000Z',
+          },
+          taskWorkspaceState: initializeTaskWorkspace(
+            'proj_fintrack',
+            {
+              operationId: 'op_tasks_design_dialog',
+              projectId: 'proj_fintrack',
+              sourcePrdRevision: 'prd-1',
+              sourceAcRevision: 'ac-1',
+              sourceFeatureRevision: 'features-1',
+              sourceStackRevision: 'stack-1',
+              generatedAt: '2026-11-29T10:00:00.000Z',
+              tasks: [
+                {
+                  id: 'task_001',
+                  displayId: 'T-001',
+                  title: 'Define expense schema',
+                  description: 'Describe persisted entities.',
+                  groupId: 'foundation',
+                  featureIds: [],
+                  sourceRequirementIds: [],
+                  sourceCriterionIds: ['AC-001'],
+                  prerequisiteTaskIds: [],
+                  status: 'To do',
+                },
+              ],
+            },
+            '2026-11-29T10:00:00.000Z',
+          ),
+        },
+      ],
+    })
+
+    const projectService = createMockProjectService()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    const rootRoute = createRootRoute({
+      component: () => (
+        <ToastProvider>
+          <Outlet />
+        </ToastProvider>
+      ),
+    })
+    const projectRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/projects/$projectId',
+      component: () => {
+        const { projectId } = projectRoute.useParams()
+        return (
+          <ProjectAssistantProvider
+            key={projectId}
+            projectId={projectId}
+            projectService={projectService}
+          >
+            <Outlet />
+          </ProjectAssistantProvider>
+        )
+      },
+    })
+    const designRoute = createRoute({
+      getParentRoute: () => projectRoute,
+      path: 'design',
+      component: () => {
+        const { projectId } = designRoute.useParams()
+        return <DesignWorkspacePage projectId={projectId} projectService={projectService} />
+      },
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([projectRoute.addChildren([designRoute])]),
+      history: createMemoryHistory({ initialEntries: ['/projects/proj_fintrack/design'] }),
+    })
+
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <ThemeProvider>
+            <QueryClientProvider client={queryClient}>
+              <RouterProvider router={router} />
+            </QueryClientProvider>
+          </ThemeProvider>
+        </StrictMode>,
+      )
+    })
+    await flushUi(30)
+    await flushUi(30)
+
+    const trigger = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Implementation actions"]',
+    )
+    if (!trigger) throw new Error('Expected Implementation actions trigger')
+    await act(async () => {
+      trigger.click()
+    })
+    await flushUi(10)
+    const menuItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find(
+      (item) => item.textContent?.trim() === 'Implement with AI',
+    )
+    if (!menuItem) throw new Error('Expected Implement with AI menu item')
+    await act(async () => {
+      ;(menuItem as HTMLElement).click()
+    })
+    await flushUi(10)
+
+    expect(document.body.textContent).toContain(
+      'Copy this prompt into your preferred AI coding agent.',
+    )
+    expect(
+      document.body.querySelector('[aria-label="Implementation prompt"]')?.textContent,
+    ).toContain('Fintrack')
   })
 })
