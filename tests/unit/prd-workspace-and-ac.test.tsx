@@ -314,6 +314,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
           positions: {},
           hasInitialLayout: true,
           collapsedIds: [],
+          scopeExclusions: [],
           updatedAt: '2026-11-29T10:00:00.000Z',
         },
         initialPrdHandoff: {

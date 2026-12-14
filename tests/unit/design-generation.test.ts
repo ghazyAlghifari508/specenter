@@ -206,6 +206,7 @@ function project(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
       positions: {},
       hasInitialLayout: false,
       collapsedIds: [],
+      scopeExclusions: [],
       updatedAt: NOW,
     },
     techStackDraft: buildStackDraft('proj_fintrack', [
@@ -634,6 +635,7 @@ describe('R38.36.1 generated output (mock service)', () => {
         positions: {},
         hasInitialLayout: false,
         collapsedIds: [],
+        scopeExclusions: [],
         updatedAt: NOW,
       },
       acceptanceCriteriaGenerationResult: gen,
@@ -773,6 +775,7 @@ describe('R38.36.1 generated output (mock service)', () => {
         positions: {},
         hasInitialLayout: false,
         collapsedIds: [],
+        scopeExclusions: [],
         updatedAt: NOW,
       },
       techStackDraft: buildStackDraft('proj_atelier', [

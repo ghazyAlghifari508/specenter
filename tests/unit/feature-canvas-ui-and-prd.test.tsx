@@ -185,6 +185,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     prdDelayMs?: number
     simulatePrdOutcome?: PrdGenerationOutcome
     planTier?: 'free' | 'pro' | 'max'
+    referenceMode?: boolean
     /** Wraps the editable canvas in the completed-planning guard, like the app route does. */
     withPlanningBoundary?: boolean
   }) {
@@ -222,6 +223,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
             prdDelayMs={options.prdDelayMs ?? 0}
             simulatePrdOutcome={options.simulatePrdOutcome}
             planTier={options.planTier}
+            referenceMode={options.referenceMode}
           />
         )
       },
@@ -263,7 +265,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders custom canvas nodes read-only and toggles Mobile Outline', async () => {
+  it('renders the Scope Explorer by default and switches to the Map', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -285,16 +287,21 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Generate Spec')
     expect(container.querySelector('[contenteditable="true"]')).toBeNull()
     expect(container.querySelector('#inspector-node-title')).toBeNull()
-    expect(findButtonByText(container, 'Add module')).toBeNull()
-    expect(findButtonByText(container, 'Add feature')).toBeNull()
-    expect(findButtonByText(container, 'Add subfeature')).toBeNull()
+
+    // Explorer is the default view: module navigation + feature rows, no Map canvas.
+    const explorer = container.querySelector('[data-testid="scope-explorer"]')
+    expect(explorer).not.toBeNull()
+    expect(explorer?.textContent).toContain('Authentication')
+    expect(explorer?.textContent).toContain('Billing')
+    expect(container.querySelector('.react-flow__node')).toBeNull()
+    expect(container.querySelector('button[aria-label="Show hierarchy outline"]')).toBeNull()
     expect(findButtonByText(container, 'Undo')).toBeNull()
     expect(findButtonByText(container, 'Redo')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
 
-    // Search for a subfeature and open its inspector
+    // Search for a subfeature and open its inspector (view stays Explorer)
     const searchInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Search features"]',
+      'input[aria-label="Search scope"]',
     )!
     await setInputValue(searchInput, 'Passkey')
     await flushUi(4)
@@ -308,20 +315,29 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Passkey check')
     expect(container.querySelector('#inspector-node-title')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
+    expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
 
     expect(findButtonByText(container, 'Edit with AI')).toBeNull()
     expect(
       document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
     ).toBeNull()
 
-    // Switch to Outline view cleanly (canonical shared hierarchy)
-    const outlineToggle = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Show hierarchy outline"]',
-    )
-    await clickElement(outlineToggle)
-    await flushUi(3)
-    const outlineView = container.querySelector('[data-testid="hierarchy-outline-view"]')
-    expect(outlineView?.textContent).toContain('Passkey check')
+    // Switch to Map (FeatureFlow over the same shared hierarchy), then back.
+    const mapToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Map')
+    await clickElement(mapToggle ?? null)
+    await flushUi(6)
+    expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
+
+    const explorerToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Explorer')
+    await clickElement(explorerToggle ?? null)
+    await flushUi(4)
+    expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
+    expect(container.querySelector('.react-flow__node')).toBeNull()
   })
 
   it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
@@ -367,6 +383,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       },
       hasInitialLayout: true,
       collapsedIds: [],
+      scopeExclusions: [],
       updatedAt: '2026-04-01T10:05:00.000Z',
     }
     seedMockProjectLibrary({
@@ -431,7 +448,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Usage limit reached')
     expect(container.textContent).not.toContain('View plans')
 
-    await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
+    await clickElement(findButtonByText(container, 'Back to Scope'))
     await flushUi(4)
     expect(container.textContent).toContain('Generate Spec')
   })
@@ -453,7 +470,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Not enough AI usage')
     expect(container.textContent).toContain('View usage options')
 
-    await clickElement(findButtonByText(container, 'Back to Feature Canvas'))
+    await clickElement(findButtonByText(container, 'Back to Scope'))
     await flushUi(4)
     expect(container.textContent).toContain('Generate Spec')
   })
@@ -540,5 +557,99 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
     expect(saved?.planningStage).toBe('features')
     expect(saved?.initialPrdHandoff ?? null).toBeNull()
+  })
+
+  it('excludes a feature to Out of scope and restores it with the same identity', async () => {
+    const seededProject = seedFeatureCanvasProject()
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService })
+    await flushUi(4)
+
+    // Billing is the second module; its only feature is "Invoice builder".
+    const billingNav = Array.from(container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Billing'),
+    )
+    await clickElement(billingNav ?? null)
+    await flushUi(3)
+    expect(container.textContent).toContain('Invoice builder')
+
+    const menuTrigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="More actions for Invoice builder"]',
+    )
+    await clickElement(menuTrigger)
+    await flushUi(4)
+    const excludeItem = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find((item) => item.textContent?.includes('Exclude from scope'))
+    expect(excludeItem).toBeDefined()
+    await clickElement(excludeItem ?? null)
+    await flushUi(4)
+
+    const reasonInput = document.body.querySelector<HTMLTextAreaElement>('#scope-exclude-reason')
+    expect(reasonInput).not.toBeNull()
+    await setInputValue(reasonInput!, 'Deferred to phase two')
+    await flushUi(2)
+    const confirmButton = Array.from(document.body.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.trim() === 'Exclude from scope',
+    )
+    await clickElement(confirmButton ?? null)
+    await flushUi(6)
+
+    // Feature removed from the active scope; recorded under Out of scope.
+    expect(container.querySelector('[data-scope-node-id="feat_inv"]')).toBeNull()
+    const stateAfterExclude = useFeatureCanvasStore.getState().canvasState
+    expect(stateAfterExclude?.nodes.some((n) => n.id === 'feat_inv')).toBe(false)
+    expect(stateAfterExclude?.scopeExclusions[0]?.title).toBe('Invoice builder')
+    expect(stateAfterExclude?.scopeExclusions[0]?.branchNodes.map((n) => n.id)).toContain(
+      'feat_inv',
+    )
+
+    const boundariesNav = Array.from(container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Out of scope'),
+    )
+    await clickElement(boundariesNav ?? null)
+    await flushUi(3)
+    expect(container.textContent).toContain('Invoice builder')
+    expect(container.textContent).toContain('Deferred to phase two')
+
+    const restoreButton = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.trim() === 'Restore to scope',
+    )
+    await clickElement(restoreButton ?? null)
+    await flushUi(6)
+
+    const stateAfterRestore = useFeatureCanvasStore.getState().canvasState
+    expect(stateAfterRestore?.scopeExclusions).toEqual([])
+    const restored = stateAfterRestore?.nodes.find((n) => n.id === 'feat_inv')
+    expect(restored?.title).toBe('Invoice builder')
+    expect(restored?.parentId).toBe('mod_billing')
+    expect(container.querySelector('[data-scope-node-id="feat_inv"]')).not.toBeNull()
+  })
+
+  it('renders reference mode without mutation controls', async () => {
+    const seededProject = seedFeatureCanvasProject()
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService, referenceMode: true })
+    await flushUi(4)
+
+    expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
+    expect(findButtonByText(container, 'Generate Spec')).toBeNull()
+    expect(findButtonByText(container, 'Add module')).toBeNull()
+    expect(findButtonByText(container, 'Add feature')).toBeNull()
+    expect(container.querySelector('select[aria-label^="Priority for"]')).toBeNull()
+    expect(container.querySelector('button[aria-label^="More actions for"]')).toBeNull()
+    expect(container.textContent).toContain('Out of scope')
+
+    const boundariesNav = Array.from(container.querySelectorAll('button')).find((btn) =>
+      btn.textContent?.includes('Out of scope'),
+    )
+    await clickElement(boundariesNav ?? null)
+    await flushUi(3)
+    expect(container.textContent).toContain('No explicit exclusions yet.')
+    expect(findButtonByText(container, 'Add exclusion')).toBeNull()
   })
 })

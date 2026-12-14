@@ -122,6 +122,7 @@ function project(): ProjectRecord {
       positions: {},
       hasInitialLayout: false,
       collapsedIds: [],
+      scopeExclusions: [],
       updatedAt: NOW,
     },
     acceptanceCriteriaGenerationResult: generation(),

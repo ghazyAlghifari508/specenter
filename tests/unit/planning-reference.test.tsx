@@ -313,7 +313,7 @@ describe('R38.5 planning reference pages', () => {
     expect(addTechnology.disabled).toBe(true)
 
     const generate = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Generate features'),
+      button.textContent?.includes('Generate scope'),
     ) as HTMLButtonElement
     expect(generate).toBeDefined()
     expect(generate.disabled).toBe(true)
@@ -363,7 +363,7 @@ describe('R38.5 planning reference pages', () => {
     const items = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'))
     expect(items.map((item) => item.textContent?.trim())).toEqual([
       'Project context',
-      'Open Feature Canvas',
+      'Open Scope',
       'Tech stack',
       'Discovery summary',
       'All projects',
@@ -386,10 +386,10 @@ describe('R38.5 planning reference pages', () => {
           nodes={[]}
           saveStatus="saved"
           searchQuery=""
-          mobileView="canvas"
+          scopeView="map"
           onSearchQueryChange={() => {}}
           onSelectSearchResult={() => {}}
-          onToggleMobileView={() => {}}
+          onScopeViewChange={() => {}}
           onSaveAndExit={() => {}}
           onGeneratePrd={() => {}}
           referenceMode

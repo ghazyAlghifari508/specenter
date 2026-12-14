@@ -307,6 +307,7 @@ describe('R39.2 canonical criterion resolution', () => {
         positions: {},
         hasInitialLayout: false,
         collapsedIds: [],
+        scopeExclusions: [],
         updatedAt: NOW,
       },
       prdWorkspaceState: {

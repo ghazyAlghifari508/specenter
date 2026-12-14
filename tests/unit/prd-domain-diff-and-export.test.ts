@@ -396,6 +396,7 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
         positions: { root_1: { x: 400, y: 200 } },
         hasInitialLayout: true,
         collapsedIds: [],
+        scopeExclusions: [],
         updatedAt: '2026-04-01T10:10:00.000Z',
       },
     })
