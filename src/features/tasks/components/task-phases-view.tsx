@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { Check, ChevronDown, ChevronRight, Waypoints } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ClipboardCopy, Download, Waypoints } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
@@ -32,11 +33,19 @@ const STATUS_OPTIONS: TaskImplementationStatus[] = ['To do', 'In progress', 'In 
  * interactions inherited from the retired List view. Presentation only —
  * expansion and filtering never mutate the canonical artifact.
  */
+export interface TaskPhasesViewProps {
+  hierarchyNodes?: readonly FeatureHierarchyNode[]
+  onCopyPhaseInstructions?: (phaseId: string) => void
+  onExportPhase?: (phaseId: string) => void
+  phaseActionsPendingId?: string | null
+}
+
 export function TaskPhasesView({
   hierarchyNodes = [],
-}: {
-  hierarchyNodes?: readonly FeatureHierarchyNode[]
-}) {
+  onCopyPhaseInstructions,
+  onExportPhase,
+  phaseActionsPendingId = null,
+}: TaskPhasesViewProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
   const runCommand = useTaskWorkspaceStore((state) => state.runCommand)
@@ -188,6 +197,9 @@ export function TaskPhasesView({
                     setTaskStatus(current, task.id, status),
                   )
                 }
+                onCopyPhaseInstructions={onCopyPhaseInstructions}
+                onExportPhase={onExportPhase}
+                actionsPending={phaseActionsPendingId === group.phase.id}
               />
             ))}
           </ol>
@@ -210,6 +222,9 @@ function TaskPhaseSection({
   onSetPhaseSelected,
   onOpenTask,
   onChangeStatus,
+  onCopyPhaseInstructions,
+  onExportPhase,
+  actionsPending = false,
 }: {
   group: TaskPhaseGroup
   number: number
@@ -223,6 +238,9 @@ function TaskPhaseSection({
   onSetPhaseSelected: (selected: boolean) => void
   onOpenTask: (taskId: string) => void
   onChangeStatus: (task: ImplementationTask, status: TaskImplementationStatus) => void
+  onCopyPhaseInstructions?: (phaseId: string) => void
+  onExportPhase?: (phaseId: string) => void
+  actionsPending?: boolean
 }) {
   const Chevron = expanded ? ChevronDown : ChevronRight
   const phase = group.phase
@@ -313,6 +331,39 @@ function TaskPhaseSection({
               onChangeStatus={(status) => onChangeStatus(task, status)}
             />
           ))}
+          {onCopyPhaseInstructions || onExportPhase ? (
+            <div
+              className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-2"
+              aria-busy={actionsPending}
+            >
+              {onCopyPhaseInstructions ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={actionsPending}
+                  aria-label={`Copy instructions for ${phase.title}`}
+                  onClick={() => onCopyPhaseInstructions(phase.id)}
+                >
+                  <ClipboardCopy className="size-3.5" aria-hidden="true" />
+                  Copy instructions
+                </Button>
+              ) : null}
+              {onExportPhase ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={actionsPending}
+                  aria-label={`Export phase ${phase.title} as ZIP`}
+                  onClick={() => onExportPhase(phase.id)}
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  Export phase
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </li>
