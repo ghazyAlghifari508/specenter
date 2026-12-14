@@ -12,6 +12,7 @@ import { getButtonClassName } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { AdaptiveGridBackground } from '@/features/feature-canvas/components/adaptive-grid-background'
 import type {
   DesignCanvasState,
   DesignDevice,
@@ -28,7 +29,6 @@ import {
   computeInitialPositions,
   hasOverlappingFrames,
   computeArrangeView,
-  computeDotGridStyle,
   isLegacySeedLayout,
   isObsoleteWrappedLayout,
   headerScaleForZoom,
@@ -602,7 +602,6 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
   const previewScreen = previewId ? (screenById.get(previewId) ?? null) : null
   const codeScreen = codeId ? (screenById.get(codeId) ?? null) : null
   const currentZoom = view?.zoom ?? 1
-  const dotGridStyle = computeDotGridStyle(view)
 
   return (
     <div
@@ -617,7 +616,9 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
     >
-      <div className="feature-canvas-dot-grid" aria-hidden="true" style={dotGridStyle} />
+      <AdaptiveGridBackground
+        viewport={view ? { x: view.pan.x, y: view.pan.y, zoom: view.zoom } : null}
+      />
 
       <div
         className="absolute top-0 left-0 origin-top-left"

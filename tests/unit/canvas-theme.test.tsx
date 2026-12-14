@@ -202,11 +202,16 @@ describe('planning canvas theme resolution', () => {
     }
 
     expectTheme('light')
-    // R38.37 §4: React Flow canvases use the native viewport-synced
-    // Background — no static screen-space dot layer, and exactly one
-    // grid per canvas (Feature + Task both render .react-flow__background).
+    // R38.42: each React Flow canvas renders exactly one adaptive SVG grid.
+    // The retired static layer and the native Background must not return.
     expect(container.querySelector('.feature-canvas-dot-grid')).toBeNull()
-    expect(container.querySelectorAll('.react-flow__background')).toHaveLength(2)
+    expect(container.querySelectorAll('.react-flow__background')).toHaveLength(0)
+    const adaptiveGrids = Array.from(container.querySelectorAll('.canvas-adaptive-grid'))
+    expect(adaptiveGrids).toHaveLength(2)
+    for (const grid of adaptiveGrids) {
+      expect(grid.querySelector('pattern')).not.toBeNull()
+      expect(grid.querySelectorAll('circle')).toHaveLength(4)
+    }
     expect(container.querySelector('.feature-flow .react-flow__minimap')).not.toBeNull()
     expect(container.querySelector('button[aria-label="Add task"]')).toBeNull()
     expect(container.textContent).not.toContain('Change status')

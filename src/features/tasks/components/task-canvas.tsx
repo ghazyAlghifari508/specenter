@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import '@xyflow/react/dist/style.css'
 import {
   MiniMap,
-  Background,
-  BackgroundVariant,
   type Edge,
   type Node,
   ReactFlow,
@@ -17,6 +15,7 @@ import {
   MIN_CANVAS_ZOOM,
 } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { ReactFlowAdaptiveGridBackground } from '@/features/feature-canvas/components/react-flow-adaptive-grid-background'
 import { FeatureCanvasNode } from '@/features/feature-canvas/components/nodes/feature-node'
 import { ModuleCanvasNode } from '@/features/feature-canvas/components/nodes/module-node'
 import { ProjectCanvasNode } from '@/features/feature-canvas/components/nodes/project-node'
@@ -488,12 +487,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
         }}
         onMoveEnd={(_, viewport) => setViewport(viewport)}
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={20}
-          size={1.8}
-          color="var(--feature-canvas-dot)"
-        />
+        <ReactFlowAdaptiveGridBackground />
         <MiniMap
           pannable
           zoomable

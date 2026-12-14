@@ -4,11 +4,9 @@ import {
   computeFitView,
   computeFocusView,
   computeArrangeView,
-  computeDotGridStyle,
   computeInitialPositions,
   deviceForViewport,
   DESIGN_CANVAS_PADDING_PX,
-  DESIGN_CANVAS_DOT_SPACING_PX,
   DESIGN_CANVAS_MIN_ZOOM,
   DESIGN_DEVICE_VIEWPORTS,
   DESIGN_FRAME_GROUP_GAP_PX,
@@ -483,72 +481,6 @@ describe('arrange viewport recovery (R38.37 §2)', () => {
     expect(bounds[0]!.y).toBe(bounds[1]!.y)
     expect(bounds[1]!.x).toBe(bounds[0]!.x + 1440 + DESIGN_FRAME_GROUP_GAP_PX)
     expect(hasOverlappingFrames(bounds)).toBe(false)
-  })
-})
-
-describe('viewport-synchronized dot grid (R38.37 §4)', () => {
-  it('scales tile size with zoom and offsets by pan modulo the tile', () => {
-    expect(computeDotGridStyle(null)).toMatchObject({
-      spacingPx: DESIGN_CANVAS_DOT_SPACING_PX,
-      offsetXPx: 0,
-      offsetYPx: 0,
-      backgroundPosition: '0px 0px',
-      backgroundSize: '20px 20px',
-    })
-    const zoomed = computeDotGridStyle({ zoom: 2, pan: { x: 35, y: -15 } })
-    expect(zoomed.spacingPx).toBe(40)
-    expect(zoomed.offsetXPx).toBe(35)
-    expect(zoomed.offsetYPx).toBe(25)
-    expect(zoomed.backgroundPosition).toBe('35px 25px')
-    expect(zoomed.backgroundSize).toBe('40px 40px')
-    const halved = computeDotGridStyle({ zoom: 0.5, pan: { x: -5, y: 25 } })
-    expect(halved.spacingPx).toBe(10)
-    expect(halved.offsetXPx).toBe(5)
-    expect(halved.offsetYPx).toBe(5)
-  })
-
-  it('anchors dots to world coordinates at every pan/zoom (no drift)', () => {
-    const views = [
-      { zoom: 1, pan: { x: 123, y: -456 } },
-      { zoom: 0.5, pan: { x: -33.5, y: 71 } },
-      { zoom: 2, pan: { x: 1000, y: -1000 } },
-      { zoom: 0.25, pan: { x: 7, y: -7 } },
-      zoomAtPoint({ zoom: 1, pan: { x: 10, y: 20 } }, { x: 300, y: 200 }, 2),
-      zoomAtPoint({ zoom: 1, pan: { x: 10, y: 20 } }, { x: 640, y: 400 }, 0.5),
-    ]
-    for (const view of views) {
-      const style = computeDotGridStyle(view)
-      // Dots sit at offset + k·spacing; canvas content sits at pan + world·zoom.
-      // World tile boundaries (multiples of 20 world px) must land on dots:
-      // pan ≡ offset (mod spacing) on both axes.
-      expect(Math.abs(((view.pan.x - style.offsetXPx) / style.spacingPx) % 1)).toBeLessThan(1e-9)
-      expect(Math.abs(((view.pan.y - style.offsetYPx) / style.spacingPx) % 1)).toBeLessThan(1e-9)
-      expect(style.offsetXPx).toBeGreaterThanOrEqual(0)
-      expect(style.offsetXPx).toBeLessThan(style.spacingPx)
-      expect(style.offsetYPx).toBeGreaterThanOrEqual(0)
-      expect(style.offsetYPx).toBeLessThan(style.spacingPx)
-    }
-  })
-
-  it('crosses tile boundaries continuously when panning', () => {
-    const offsets = [19, 20, 21, 39, 40, 41, -1, -20, -21].map(
-      (x) => computeDotGridStyle({ zoom: 1, pan: { x, y: 0 } }).offsetXPx,
-    )
-    expect(offsets).toEqual([19, 0, 1, 19, 0, 1, 19, 0, 19])
-  })
-
-  it('scales the dot radius with the tile so dots are world-space marks', () => {
-    const atOne = computeDotGridStyle({ zoom: 1, pan: { x: 0, y: 0 } })
-    expect(atOne.backgroundImage).toContain('var(--feature-canvas-dot)')
-    const radiusOf = (image: string) =>
-      Number(/var\(--feature-canvas-dot\) ([\d.]+)px/.exec(image)![1])
-    expect(radiusOf(atOne.backgroundImage)).toBeCloseTo(0.9)
-    expect(
-      radiusOf(computeDotGridStyle({ zoom: 2, pan: { x: 0, y: 0 } }).backgroundImage),
-    ).toBeCloseTo(1.8)
-    expect(
-      radiusOf(computeDotGridStyle({ zoom: 0.5, pan: { x: 0, y: 0 } }).backgroundImage),
-    ).toBeCloseTo(0.45)
   })
 })
 

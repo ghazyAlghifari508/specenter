@@ -25,8 +25,6 @@ export const DESIGN_FRAME_VARIANT_GAP_PX = 80
  */
 export const DESIGN_FRAME_GROUP_GAP_PX = 144
 export const DESIGN_CANVAS_PADDING_PX = 96
-/** World-space spacing of the Design canvas dot pattern (R38.37 §4). */
-export const DESIGN_CANVAS_DOT_SPACING_PX = 20
 /**
  * Legacy automatic seed grid (pre-R38.34 generation): column step 480px,
  * row step 360px — frames sized 1440×900 necessarily overlapped on it.
@@ -404,48 +402,6 @@ export function computeArrangeView(
       x: DESIGN_CANVAS_PADDING_PX - anchor.x,
       y: DESIGN_CANVAS_PADDING_PX - anchor.y,
     },
-  }
-}
-
-function positiveModulo(value: number, modulo: number): number {
-  return ((value % modulo) + modulo) % modulo
-}
-
-export interface DotGridStyle {
-  spacingPx: number
-  offsetXPx: number
-  offsetYPx: number
-  backgroundPosition: string
-  backgroundSize: string
-  backgroundImage: string
-}
-
-/**
- * Viewport-synchronized dot pattern for the Design canvas (R38.37 §4).
- * Frames render under `translate(pan) scale(zoom)`, so a dot at world
- * coordinate `k × spacing` lands at screen `pan + k × spacing × zoom`.
- * Scaling the CSS tile by zoom and offsetting it by `pan` modulo the
- * tile size keeps every dot anchored to the same world-space grid at
- * every zoom — no drift when zooming around the cursor or centre, and
- * no jump when panning across a tile boundary. The dot radius scales
- * with the tile so dots are world-space marks, exactly like the React
- * Flow `Background` used by the Feature/Task canvases.
- */
-export function computeDotGridStyle(view: CanvasView | null): DotGridStyle {
-  const safeZoom = view && view.zoom > 0 ? view.zoom : 1
-  const spacingPx = DESIGN_CANVAS_DOT_SPACING_PX * safeZoom
-  const pan = view?.pan ?? { x: 0, y: 0 }
-  const offsetXPx = positiveModulo(pan.x, spacingPx)
-  const offsetYPx = positiveModulo(pan.y, spacingPx)
-  const dotRadiusPx = spacingPx * 0.045
-  const dotFadePx = spacingPx * 0.055
-  return {
-    spacingPx,
-    offsetXPx,
-    offsetYPx,
-    backgroundPosition: `${offsetXPx}px ${offsetYPx}px`,
-    backgroundSize: `${spacingPx}px ${spacingPx}px`,
-    backgroundImage: `radial-gradient(circle, var(--feature-canvas-dot) ${dotRadiusPx}px, transparent ${dotFadePx}px)`,
   }
 }
 

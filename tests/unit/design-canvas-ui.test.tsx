@@ -371,18 +371,24 @@ describe('DesignCanvas', () => {
     expect(positions.get('screen_stored')).toEqual({ x: 96, y: 96 })
   })
 
-  it('syncs the dot grid to the live camera: tile × zoom, offset = pan mod tile (R38.37)', () => {
+  it('syncs the adaptive grid to the live camera: nested tile and world offset (R38.42)', () => {
     const base = artifact()
     const withViewport: ProjectDesignArtifact = {
       ...base,
       canvasState: { viewport: { zoom: 2, pan: { x: 35, y: -15 } }, selectedScreenId: null },
     }
     renderCanvas(() => undefined, withViewport)
-    const grid = container.querySelector<HTMLElement>('.feature-canvas-dot-grid')!
+    const grid = container.querySelector<SVGSVGElement>('[data-testid="adaptive-grid-background"]')!
     expect(grid).not.toBeNull()
-    expect(grid.style.backgroundSize).toBe('40px 40px')
-    expect(grid.style.backgroundPosition).toBe('35px 25px')
-    expect(grid.style.backgroundImage).toContain('var(--feature-canvas-dot)')
+    const pattern = grid.querySelector('pattern')!
+    expect(pattern.getAttribute('width')).toBe('80')
+    expect(pattern.getAttribute('x')).toBe('15')
+    expect(pattern.getAttribute('y')).toBe('45')
+    const circles = pattern.querySelectorAll('circle')
+    expect(circles).toHaveLength(4)
+    expect(circles[0]!.getAttribute('r')).toBeCloseTo(1.8)
+    expect(circles[0]!.getAttribute('fill')).toBe('var(--feature-canvas-dot)')
+    expect(grid.querySelector('rect')!.getAttribute('fill')).toBe(`url(#${pattern.id})`)
   })
 
   it('restores the arranged layout and viewport when the workspace reopens (R38.37)', () => {

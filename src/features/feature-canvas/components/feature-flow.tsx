@@ -1,8 +1,6 @@
 import '@xyflow/react/dist/style.css'
 import {
   type Edge,
-  Background,
-  BackgroundVariant,
   MiniMap,
   type Node,
   type NodeMouseHandler,
@@ -33,6 +31,7 @@ import {
 import type { CanvasToolMode } from '../store/feature-canvas-store'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
 import { FloatingTools } from './floating-tools'
+import { ReactFlowAdaptiveGridBackground } from './react-flow-adaptive-grid-background'
 import { FeatureCanvasNode } from './nodes/feature-node'
 import { ModuleCanvasNode } from './nodes/module-node'
 import { ProjectCanvasNode } from './nodes/project-node'
@@ -482,12 +481,7 @@ function FeatureFlowCanvasInner({
           onViewportChange(viewport)
         }}
       >
-        <Background
-          variant={BackgroundVariant.Dots}
-          gap={20}
-          size={1.8}
-          color="var(--feature-canvas-dot)"
-        />
+        <ReactFlowAdaptiveGridBackground />
         <MiniMap
           pannable
           zoomable
