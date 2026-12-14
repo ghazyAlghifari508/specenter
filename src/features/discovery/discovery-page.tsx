@@ -1163,13 +1163,17 @@ function DiscoveryWorkspaceSession({
       }
     >
       {showResumedBanner && subPhase === 'active' && !isReference ? (
-        <div className="w-full max-w-[700px]">
+        <div
+          className={displayViewMode === 'review' ? 'w-full max-w-[800px]' : 'w-full max-w-[700px]'}
+        >
           <ResumedDraftBanner onDismiss={() => setShowResumedBanner(false)} />
         </div>
       ) : null}
 
       {isOffline && subPhase === 'active' && !isReference ? (
-        <div className="w-full max-w-[700px]">
+        <div
+          className={displayViewMode === 'review' ? 'w-full max-w-[800px]' : 'w-full max-w-[700px]'}
+        >
           <NetworkInterruptionBanner
             onRetry={() => {
               if (typeof navigator === 'undefined' || navigator.onLine !== false) {
@@ -1217,11 +1221,13 @@ function DiscoveryWorkspaceSession({
 
       {subPhase === 'active' && displayViewMode === 'review' ? (
         <ReviewSection
+          key={project.id}
           draft={draft}
           questions={questionSequence}
           reconciledChangedIds={reconciledChangedIds}
           isCompleting={completeDiscoveryMutation.isPending}
           readOnly={isReference}
+          confirmedContext={isReference ? (project.confirmedDiscovery ?? null) : null}
           onSaveAnswer={(questionId, nextAnswer) => {
             void handleSaveReviewAnswer(questionId, nextAnswer)
           }}

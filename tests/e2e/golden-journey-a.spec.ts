@@ -25,7 +25,7 @@ async function answerDiscovery(page: Page) {
       .textContent()
       .catch(() => '?')
     console.log('DISCOVERY', step, heading?.slice(0, 60))
-    const chooseTechStack = page.getByRole('button', { name: 'Choose tech stack' })
+    const chooseTechStack = page.getByRole('button', { name: 'Continue to tech stack' })
     if (await chooseTechStack.isVisible().catch(() => false)) {
       console.log('DISCOVERY review reached')
       break
@@ -59,7 +59,7 @@ async function answerDiscovery(page: Page) {
       await page.waitForTimeout(250)
     }
   }
-  await page.getByRole('button', { name: 'Choose tech stack' }).click()
+  await page.getByRole('button', { name: 'Continue to tech stack' }).click()
   page.setDefaultTimeout(30_000)
 }
 

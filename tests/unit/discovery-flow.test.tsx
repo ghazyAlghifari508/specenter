@@ -81,7 +81,7 @@ async function clickButtonContaining(container: HTMLElement, text: string) {
 
 async function finishDetailsWithUncertainty(container: HTMLElement) {
   for (let attempt = 0; attempt < 24; attempt += 1) {
-    if (container.textContent?.includes('Review your project details')) {
+    if (container.textContent?.includes('Project brief')) {
       return
     }
     await clickButtonContaining(container, 'Not sure yet')
@@ -413,7 +413,8 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(container.textContent).toContain(`Question 7 of ${firstTotal}`)
     await finishDetailsWithUncertainty(container)
 
-    expect(container.textContent).toContain('Review your project details')
+    expect(container.textContent).toContain('Project brief')
+    await clickButtonContaining(container, 'All answers')
     expect(container.textContent).toContain('Discovery answers')
     expect(container.textContent).toContain('Project idea')
     expect(container.textContent).toContain('A shared household ledger')
@@ -623,7 +624,8 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
         article.textContent?.includes('Which capabilities are essential for your first release?'),
       )!
 
-    expect(container.textContent).toContain('Review your project details')
+    expect(container.textContent).toContain('Project brief')
+    await clickButtonContaining(container, 'All answers')
     const icon = getCapabilityCard().querySelector('svg[aria-hidden="true"]')
     expect(icon?.getAttribute('class')).toContain('size-5')
     expect(icon?.parentElement?.getAttribute('class')).not.toMatch(/\bbg-|\bborder|\brounded-/)
@@ -661,7 +663,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
 
     expect(container.textContent).toContain('Your original idea included recurring transactions.')
     expect(container.textContent).toContain('Your current answer excludes recurring transactions.')
-    await clickButtonContaining(container, 'Choose tech stack')
+    await clickButtonContaining(container, 'Continue to tech stack')
     expect(container.textContent).toContain('Confirm the updated requirement or revise the answer')
     expect(router.state.location.pathname).toBe(`/projects/${created.id}/discovery`)
 
@@ -670,7 +672,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(container.textContent).not.toContain(
       'Your original idea included recurring transactions.',
     )
-    await clickButtonContaining(container, 'Choose tech stack')
+    await clickButtonContaining(container, 'Continue to tech stack')
     await flushUi()
 
     const completed = await projectService.getProject({
@@ -748,7 +750,8 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
 
     await finishDetailsWithUncertainty(container)
 
-    expect(container.textContent).toContain('Review your project details')
+    expect(container.textContent).toContain('Project brief')
+    await clickButtonContaining(container, 'All answers')
     expect(container.textContent).toContain('Discovery answers')
     expect(container.textContent).not.toContain('Project details')
     expect(container.textContent).toContain('Export monthly reports, Import bank transactions')
