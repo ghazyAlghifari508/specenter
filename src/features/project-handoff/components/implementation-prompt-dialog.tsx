@@ -21,6 +21,7 @@ export interface ImplementationPromptDialogProps {
   finalFocus?: RefObject<HTMLElement | null>
   onOpenChange: (open: boolean) => void
   onRetry: () => void
+  title?: string
 }
 
 export function ImplementationPromptDialog({
@@ -31,6 +32,7 @@ export function ImplementationPromptDialog({
   finalFocus,
   onOpenChange,
   onRetry,
+  title = 'Implement with AI',
 }: ImplementationPromptDialogProps) {
   const toast = useToast()
   const [copyError, setCopyError] = useState<string | null>(null)
@@ -69,9 +71,7 @@ export function ImplementationPromptDialog({
         className="!w-[660px] !max-w-[calc(100vw-2rem)] !max-h-[80dvh] !gap-4 overflow-hidden p-6"
       >
         <DialogHeader className="!gap-1">
-          <DialogTitle className="!text-[18px] !leading-6 !font-semibold">
-            Implement with AI
-          </DialogTitle>
+          <DialogTitle className="!text-[18px] !leading-6 !font-semibold">{title}</DialogTitle>
           <DialogDescription>
             Copy this prompt into your preferred AI coding agent.
           </DialogDescription>
