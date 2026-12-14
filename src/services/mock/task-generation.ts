@@ -563,7 +563,10 @@ export function createMockTaskGenerationService(): TaskGenerationService {
         return id
       }
       const refsFor = (criteria: readonly AcceptanceCriterion[]) => ({
-        sourceCriterionIds: criteria.map((criterion) => criterion.displayId || criterion.id),
+        // Canonical identity only: task references resolve against
+        // `AcceptanceCriterion.id`; the display id is presentation-only and
+        // may be renumbered by the AC document.
+        sourceCriterionIds: [...new Set(criteria.map((criterion) => criterion.id))],
         sourceRequirementIds: [
           ...new Set(criteria.flatMap((criterion) => criterion.sourceRequirementIds)),
         ],
