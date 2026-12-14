@@ -158,6 +158,51 @@ describe('buildScreenHtml', () => {
     expect(settings).toContain('Save changes')
   })
 
+  it('builds canonical screen navigation with stable destination IDs', () => {
+    const html = buildScreenHtml(
+      input({
+        screen: screen({ id: 'screen_overview', name: 'Overview' }),
+        navigation: [
+          { label: 'Overview', targetScreenId: 'screen_overview' },
+          { label: 'Monthly budget', targetScreenId: 'screen_budget' },
+        ],
+      }),
+    )
+    expect(html).toContain('href="#" data-prototype-target="screen_overview"')
+    expect(html).toContain('href="#" data-prototype-target="screen_budget"')
+    expect(html).toContain('aria-current="page"')
+    expect(html).not.toContain('onclick=')
+    expect(html).not.toContain('<script')
+  })
+
+  it('does not fabricate destinations for legacy label-only input', () => {
+    const html = buildScreenHtml(
+      input({
+        screen: screen({ id: 'screen_overview', name: 'Overview' }),
+        navigationTitles: ['Overview', 'Legacy action'],
+      }),
+    )
+    expect(html).toContain('data-prototype-disabled="true"')
+    expect(html).not.toContain('data-prototype-target=')
+    expect(html).not.toContain('onclick=')
+  })
+
+  it('links contextual auth screens only when destinations exist', () => {
+    const html = buildScreenHtml(
+      input({
+        screen: screen({ id: 'screen_signin', name: 'Sign in' }),
+        navigation: [
+          { label: 'Sign in', targetScreenId: 'screen_signin' },
+          { label: 'Register', targetScreenId: 'screen_register' },
+          { label: 'Forgot password', targetScreenId: 'screen_forgot' },
+        ],
+      }),
+    )
+    expect(html).toContain('data-prototype-target="screen_register"')
+    expect(html).toContain('data-prototype-target="screen_forgot"')
+    expect(html).not.toContain('onsubmit=')
+  })
+
   it('is deterministic for identical input', () => {
     expect(buildScreenHtml(input())).toBe(buildScreenHtml(input()))
   })

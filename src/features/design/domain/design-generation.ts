@@ -11,6 +11,7 @@ import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
 import { computeInitialPositions } from './canvas-layout'
 import { buildScreenHtml, resolveFrameDisplaySize } from './frame-document'
+import { buildScreenNavigation } from './prototype-navigation'
 
 type DesignDirectionSource = Pick<
   ProjectRecord,
@@ -306,7 +307,6 @@ export function buildDesignScreens({
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
   const rootTitle = nodes.find((node) => node.kind === 'project')?.title
   const resolvedBrand = brandName?.trim() || rootTitle?.trim() || undefined
-  const navigationTitles = features.map((feature) => feature.title)
 
   interface ScreenPlan {
     primary: FeatureHierarchyNode
@@ -329,7 +329,7 @@ export function buildDesignScreens({
     plans.push({ primary: feature, members: [feature] })
   }
 
-  const screens = plans.map((plan) => {
+  const plannedScreens = plans.map((plan) => {
     const featureIds = [
       ...new Set(
         plan.members.flatMap((member) => collectDescendantIds(member.id, childrenByParent)),
@@ -359,18 +359,27 @@ export function buildDesignScreens({
       })),
     )
     return {
-      ...base,
-      html: buildScreenHtml({
-        screen: base,
-        direction,
-        featureTitles,
-        criteriaTitles: screenCriteria.map((criterion) => criterion.title),
-        navigationTitles,
-        ...(resolvedBrand ? { brandName: resolvedBrand } : {}),
-        ...(sections.length > 0 ? { sections } : {}),
-      }),
-    } satisfies DesignScreen
+      base,
+      featureTitles,
+      criteriaTitles: screenCriteria.map((criterion) => criterion.title),
+      sections,
+    }
   })
+
+  // Stage 2: all destination identities exist before any HTML is built.
+  const navigation = buildScreenNavigation(plannedScreens.map((plan) => plan.base))
+  const screens = plannedScreens.map(({ base, featureTitles, criteriaTitles, sections }) => ({
+    ...base,
+    html: buildScreenHtml({
+      screen: base,
+      direction,
+      featureTitles,
+      criteriaTitles,
+      navigation,
+      ...(resolvedBrand ? { brandName: resolvedBrand } : {}),
+      ...(sections.length > 0 ? { sections } : {}),
+    }),
+  })) satisfies DesignScreen[]
 
   const displaySizeById = new Map(
     screens.map((screen) => [screen.id, resolveFrameDisplaySize(screen, screen.html ?? '')]),

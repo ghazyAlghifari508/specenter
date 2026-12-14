@@ -47,6 +47,11 @@ import {
   normalizeWheelDelta,
 } from '../domain/canvas-gesture'
 import { resolveFrameDisplaySize, resolveScreenHtml } from '../domain/frame-document'
+import {
+  buildScreenNavigation,
+  createPrototypeSessionId,
+  type PrototypePreviewSession,
+} from '../domain/prototype-navigation'
 import { DesignFrame, DesignFrameScreenOverlay } from './design-frame'
 import { FrameToolbar } from './frame-toolbar'
 import { DesignFrameCodeDialog, DesignFramePreviewDialog } from './frame-dialogs'
@@ -64,6 +69,8 @@ export interface DesignCanvasProps {
   artifact: ProjectDesignArtifact
   onPersistLayout: (patch: DesignCanvasLayoutPatch) => void
   initialScreenId?: string
+  /** Canonical feature titles for legacy navigation-label resolution. */
+  featureTitles?: ReadonlyMap<string, string>
 }
 
 type CanvasTool = 'select' | 'hand'
@@ -90,7 +97,12 @@ const DRAG_THRESHOLD_PX = 3
  * only final frame positions, device preferences, and the canvas viewport
  * are persisted through the existing project record (§25).
  */
-export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: DesignCanvasProps) {
+export function DesignCanvas({
+  artifact,
+  onPersistLayout,
+  initialScreenId,
+  featureTitles,
+}: DesignCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: 0,
@@ -147,10 +159,9 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
   const htmlByScreenId = useMemo(() => {
     const map = new Map<string, string>()
     // Legacy screens without stored HTML rebuild from the screen list:
-    // every screen name feeds the app-shell navigation so the fallback
-    // document reads as a real application page, not a lone sidebar
-    // repeating the current screen (R38.36.3 §2).
-    const navigationTitles = effectiveScreens.map((screen) => screen.name)
+    // every canonical screen feeds the app-shell navigation with its real
+    // destination ID (R38.43), so the fallback document is navigable.
+    const navigation = buildScreenNavigation(effectiveScreens)
     for (const screen of effectiveScreens) {
       map.set(
         screen.id,
@@ -159,7 +170,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
           direction: artifact.designDirection,
           featureTitles: [screen.name],
           criteriaTitles: [],
-          navigationTitles,
+          navigation,
         }),
       )
     }
@@ -190,7 +201,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
   const panGestureRef = useRef<PanGesture | null>(null)
   const dragGestureRef = useRef<DragGesture | null>(null)
 
-  const [previewId, setPreviewId] = useState<string | null>(null)
+  const [previewSession, setPreviewSession] = useState<PrototypePreviewSession | null>(null)
   const [codeId, setCodeId] = useState<string | null>(null)
   const [designSystemOpen, setDesignSystemOpen] = useState(false)
 
@@ -587,21 +598,36 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
   useEffect(() => {
     const ids = new Set(artifact.screens.map((screen) => screen.id))
     if (selectedId && !ids.has(selectedId)) setSelectedId(null)
-    if (previewId && !ids.has(previewId)) setPreviewId(null)
+    if (previewSession && !ids.has(previewSession.activeScreenId)) setPreviewSession(null)
     if (codeId && !ids.has(codeId)) setCodeId(null)
     if (draggingId && !ids.has(draggingId)) {
       setDraggingId(null)
       setDragPositions({})
     }
-  }, [artifact.screens, selectedId, previewId, codeId, draggingId])
+  }, [artifact.screens, selectedId, previewSession, codeId, draggingId])
 
   const screenById = useMemo(
     () => new Map(effectiveScreens.map((screen) => [screen.id, screen])),
     [effectiveScreens],
   )
-  const previewScreen = previewId ? (screenById.get(previewId) ?? null) : null
   const codeScreen = codeId ? (screenById.get(codeId) ?? null) : null
   const currentZoom = view?.zoom ?? 1
+
+  const startPreview = useCallback((screenId: string) => {
+    setPreviewSession({
+      sessionId: createPrototypeSessionId(),
+      initialScreenId: screenId,
+      activeScreenId: screenId,
+    })
+  }, [])
+
+  const navigatePreview = useCallback((screenId: string) => {
+    setPreviewSession((current) =>
+      current && current.activeScreenId !== screenId
+        ? { ...current, activeScreenId: screenId }
+        : current,
+    )
+  }, [])
 
   return (
     <div
@@ -682,7 +708,7 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
                   <FrameToolbar
                     screenName={screen.name}
                     device={screen.device ?? deviceForViewport(resolveScreenViewport(screen))}
-                    onPreview={() => setPreviewId(bound.screenId)}
+                    onPreview={() => startPreview(bound.screenId)}
                     onDeviceChange={(device) => handleDeviceChange(bound.screenId, device)}
                     onCode={() => setCodeId(bound.screenId)}
                     onFocus={() => focusBound(renderedBound)}
@@ -754,9 +780,12 @@ export function DesignCanvas({ artifact, onPersistLayout, initialScreenId }: Des
       </div>
 
       <DesignFramePreviewDialog
-        screen={previewScreen}
-        html={previewScreen ? (htmlByScreenId.get(previewScreen.id) ?? '') : ''}
-        onClose={() => setPreviewId(null)}
+        session={previewSession}
+        screens={effectiveScreens}
+        htmlByScreenId={htmlByScreenId}
+        featureTitles={featureTitles}
+        onNavigate={navigatePreview}
+        onClose={() => setPreviewSession(null)}
       />
       <DesignFrameCodeDialog
         screen={codeScreen}

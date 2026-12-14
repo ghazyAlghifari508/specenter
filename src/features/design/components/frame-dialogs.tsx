@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import {
   Dialog,
@@ -15,33 +15,84 @@ import {
   resolveScreenViewport,
 } from '../domain/canvas-layout'
 import { prepareFrameHtmlForDisplay, resolveFrameDisplaySize } from '../domain/frame-document'
+import {
+  preparePrototypePreviewHtml,
+  validatePrototypeNavigationMessage,
+  type PrototypePreviewSession,
+} from '../domain/prototype-navigation'
 
 export interface DesignFramePreviewDialogProps {
-  screen: DesignScreen | null
-  html: string
+  session: PrototypePreviewSession | null
+  screens: readonly DesignScreen[]
+  htmlByScreenId: ReadonlyMap<string, string>
+  featureTitles?: ReadonlyMap<string, string>
+  onNavigate: (screenId: string) => void
   onClose: () => void
 }
 
 /**
- * Full-size Preview (p3 §20): the same canonical document, at the same
- * device viewport, in the same fully-sandboxed iframe — with safe local
- * scrolling/interaction (§23). The iframe receives the R38.36.3
- * display preparation (scrollbar chrome hidden, §6) while scrolling
- * stays functional; the canonical document shown in Code is untouched.
- * The dialog primitive restores focus to the trigger on close; canvas
- * state is untouched.
+ * Full-size Preview (p3 §20; R38.43): the active canonical document at its
+ * actual device viewport inside the same dialog. Preview-only preparation
+ * strips untrusted markup, resolves legacy labels, and injects one trusted
+ * navigation bridge; the iframe keeps an opaque origin (`allow-scripts`
+ * only, never `allow-same-origin`). Navigating swaps the document and its
+ * metadata without touching the canvas, the artifact, or the app route.
  */
-export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFramePreviewDialogProps) {
+export function DesignFramePreviewDialog({
+  session,
+  screens,
+  htmlByScreenId,
+  featureTitles,
+  onNavigate,
+  onClose,
+}: DesignFramePreviewDialogProps) {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const activeScreen = session
+    ? (screens.find((screen) => screen.id === session.activeScreenId) ?? null)
+    : null
+  const html = activeScreen ? (htmlByScreenId.get(activeScreen.id) ?? '') : ''
+  const displayHtml = useMemo(() => prepareFrameHtmlForDisplay(html), [html])
+  const allowedScreenIds = useMemo(() => new Set(screens.map((screen) => screen.id)), [screens])
+  const preparedHtml = useMemo(() => {
+    if (!session || !activeScreen) return ''
+    return preparePrototypePreviewHtml({
+      html: displayHtml,
+      screens,
+      sessionId: session.sessionId,
+      activeScreenId: activeScreen.id,
+      ...(featureTitles ? { featureTitles } : {}),
+    })
+  }, [session, activeScreen, displayHtml, screens, featureTitles])
+
+  useEffect(() => {
+    if (!session) return
+    const { sessionId, activeScreenId } = session
+    function handleMessage(event: MessageEvent) {
+      if (event.source !== iframeRef.current?.contentWindow) return
+      const target = validatePrototypeNavigationMessage({
+        data: event.data,
+        sessionId,
+        activeScreenId,
+        allowedScreenIds,
+      })
+      if (target && target !== activeScreenId) onNavigate(target)
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [session, allowedScreenIds, onNavigate])
+
   // Actual rendered size (R38.35.1 Part B): full-page height for
   // document-style screens, device viewport for app-shell screens.
-  const displaySize = screen ? resolveFrameDisplaySize(screen, html) : null
-  const deviceLabel = screen
-    ? DESIGN_DEVICE_LABELS[screen.device ?? deviceForViewport(resolveScreenViewport(screen))]
+  const displaySize = activeScreen ? resolveFrameDisplaySize(activeScreen, html) : null
+  const deviceLabel = activeScreen
+    ? DESIGN_DEVICE_LABELS[
+        activeScreen.device ?? deviceForViewport(resolveScreenViewport(activeScreen))
+      ]
     : ''
 
   return (
     <Dialog
-      open={screen !== null}
+      open={session !== null}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
@@ -50,10 +101,10 @@ export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFrameP
         data-testid="frame-preview-dialog"
         className="max-h-[calc(100vh-3rem)] w-auto max-w-[calc(100vw-2rem)] overflow-hidden"
       >
-        {screen && displaySize ? (
+        {activeScreen && displaySize ? (
           <>
             <DialogHeader>
-              <DialogTitle>{screen.name}</DialogTitle>
+              <DialogTitle>{activeScreen.name}</DialogTitle>
               <DialogDescription>
                 {deviceLabel} · {displaySize.width}×{displaySize.height} · preview is isolated from
                 the workspace
@@ -61,9 +112,11 @@ export function DesignFramePreviewDialog({ screen, html, onClose }: DesignFrameP
             </DialogHeader>
             <div className="min-h-0 overflow-auto rounded-[8px] border border-border">
               <iframe
-                title={screen.name}
-                sandbox=""
-                srcDoc={prepareFrameHtmlForDisplay(html)}
+                key={activeScreen.id}
+                ref={iframeRef}
+                title={activeScreen.name}
+                sandbox="allow-scripts"
+                srcDoc={preparedHtml}
                 data-testid="frame-preview-iframe"
                 className="block border-0 bg-white"
                 style={{ width: displaySize.width, height: displaySize.height }}

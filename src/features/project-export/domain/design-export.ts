@@ -1,6 +1,7 @@
 import type { ProjectRecord } from '@/schemas/project'
 import type { DesignScreen, ProjectDesignArtifact } from '@/schemas/design'
 import { resolveScreenHtml } from '@/features/design/domain/frame-document'
+import { buildScreenNavigation } from '@/features/design/domain/prototype-navigation'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import { sanitizeProjectSlug } from './filenames'
 
@@ -50,22 +51,49 @@ export function buildDesignScreenSlugs(
 
 export function buildDesignScreenFiles(artifact: ProjectDesignArtifact): DesignScreenFile[] {
   const slugs = buildDesignScreenSlugs(artifact)
+  const fileNameById = new Map(
+    slugs.map(({ screenId, slug }) => [screenId, `${slug}.html`] as const),
+  )
+  const navigation = buildScreenNavigation(artifact.screens)
   return artifact.screens.map((screen, index) => {
     const slug = slugs[index]!.slug
     const fileName = `${slug}.html`
+    const canonical = resolveScreenHtml({
+      screen,
+      direction: artifact.designDirection,
+      featureTitles: [screen.name],
+      criteriaTitles: [],
+      navigation,
+    })
     return {
       screen,
       slug,
       fileName,
       path: `design/screens/${fileName}`,
-      html: resolveScreenHtml({
-        screen,
-        direction: artifact.designDirection,
-        featureTitles: [screen.name],
-        criteriaTitles: [],
-      }),
+      html: applyExportNavigation(canonical, screen.id, fileNameById),
     }
   })
+}
+
+/**
+ * Exported files sit beside each other, so validated prototype targets can
+ * use real relative filenames without a runtime bridge. The active screen
+ * keeps a harmless hash link; unknown targets are left untouched for the
+ * existing placeholder policy.
+ */
+function applyExportNavigation(
+  html: string,
+  activeScreenId: string,
+  fileNameById: ReadonlyMap<string, string>,
+): string {
+  return html.replace(
+    /href="#"(\s+data-prototype-target="([^"]+)")/g,
+    (match, spacing: string, targetScreenId: string) => {
+      if (targetScreenId === activeScreenId) return match
+      const fileName = fileNameById.get(targetScreenId)
+      return fileName ? `href="${fileName}"${spacing}` : match
+    },
+  )
 }
 
 /** screenId → package-root-relative HTML path, for task references. */

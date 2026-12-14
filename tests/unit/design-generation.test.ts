@@ -268,6 +268,11 @@ describe('mock design generation', () => {
       expect(screen.html).toContain(screen.name)
       expect(screen.html).toContain(result.designDirection.colorPalette.primary)
       expect(screen.html).not.toContain('<script')
+      expect(screen.html).not.toContain('onclick=')
+      expect(screen.html).toContain(`data-prototype-target="${screen.id}"`)
+      for (const destination of result.screens) {
+        expect(screen.html).toContain(`data-prototype-target="${destination.id}"`)
+      }
       expect(screen.position).toBeDefined()
     }
     const boxes = result.screens.map((screen) => {

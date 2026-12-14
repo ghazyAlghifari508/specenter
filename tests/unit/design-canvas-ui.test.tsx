@@ -177,7 +177,7 @@ describe('DesignCanvas', () => {
     expect(toolbar!.querySelector('[aria-label="Focus Stored dashboard"]')).not.toBeNull()
   })
 
-  it('renders the identical document in Preview and Code', () => {
+  it('renders a prepared copy in Preview and the canonical document in Code', () => {
     renderCanvas()
     pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
 
@@ -186,14 +186,17 @@ describe('DesignCanvas', () => {
       '[data-testid="frame-preview-iframe"]',
     )
     expect(previewIframe).not.toBeNull()
-    expect(previewIframe!.getAttribute('sandbox')).toBe('')
-    // Preview shares the display preparation (§6); Code below still
-    // shows the exact canonical document.
+    expect(previewIframe!.getAttribute('sandbox')).toBe('allow-scripts')
+    // Preview keeps the display-only scrollbar treatment, then adds the
+    // trusted navigation bridge and restrictive CSP on top.
     expect(previewIframe!.srcdoc).toContain('<main>Stored screen</main>')
     expect(previewIframe!.srcdoc).toContain('scrollbar-width:none')
+    expect(previewIframe!.srcdoc).toContain('Content-Security-Policy')
+    expect(previewIframe!.srcdoc).toContain('specenter:prototype:navigate')
     expect(previewIframe!.srcdoc).not.toBe(STORED_HTML)
     // Open Code for the same selected frame (programmatic click bypasses
-    // the modal overlay; both dialogs must show the identical string).
+    // the modal overlay). Code must still show the exact canonical string;
+    // Preview intentionally uses a sanitized, bridge-enabled copy.
     const codeButton = container.querySelector('[aria-label="View HTML code for Stored dashboard"]')
     expect(codeButton).not.toBeNull()
     click(codeButton!)
@@ -201,6 +204,37 @@ describe('DesignCanvas', () => {
     expect(source).not.toBeNull()
     expect(source!.textContent).toBe(STORED_HTML)
   })
+  it('navigates preview only for a valid message from the active preview iframe', () => {
+    renderCanvas()
+    pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
+    click(container.querySelector('[aria-label="Preview Stored dashboard"]')!)
+
+    const preview = () =>
+      document.body.querySelector<HTMLIFrameElement>('[data-testid="frame-preview-iframe"]')
+    const iframe = preview()!
+    const sessionId = /"sessionId":"([^"]+)"/.exec(iframe.srcdoc)![1]!
+    const data = {
+      type: 'specenter:prototype:navigate',
+      sessionId,
+      documentId: 'screen_stored',
+      targetScreenId: 'screen_built',
+    }
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, source: window }))
+    })
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Stored dashboard',
+    )
+
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data, source: iframe.contentWindow }))
+    })
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('Add transaction')
+    expect(preview()?.srcdoc).toContain('Add transaction')
+    expect(preview()?.getAttribute('sandbox')).toBe('allow-scripts')
+  })
+
   it('uses the shared Feature/Task Canvas tools and zoom placement (R38.35.1)', () => {
     renderCanvas()
     const selectTool = container.querySelector('[aria-label="Select tool"]')

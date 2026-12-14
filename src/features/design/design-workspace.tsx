@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
@@ -74,6 +74,13 @@ function DesignWorkspacePageContent({
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data
+  const featureTitles = useMemo(
+    () =>
+      new Map(
+        (project?.featureCanvasState?.nodes ?? []).map((node) => [node.id, node.title] as const),
+      ),
+    [project?.featureCanvasState?.nodes],
+  )
 
   const assistant = useProjectAssistant()
   const { activateArtifact, assistantOpen, setAssistantOpen } = assistant
@@ -279,6 +286,7 @@ function DesignWorkspacePageContent({
         <DesignCanvas
           artifact={artifact}
           initialScreenId={initialScreenId}
+          featureTitles={featureTitles}
           onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
         />
       ) : (

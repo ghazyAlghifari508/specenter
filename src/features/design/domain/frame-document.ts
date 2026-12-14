@@ -1,5 +1,6 @@
 import type { DesignDevice, DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 import { DESIGN_DEVICE_VIEWPORTS, deviceForViewport, resolveScreenViewport } from './canvas-layout'
+import type { PrototypeNavigationItem } from './prototype-navigation'
 
 /**
  * Deterministic local HTML-document builder for Design frames (R38.34,
@@ -127,8 +128,10 @@ export interface ScreenDocumentInput {
   direction: ProjectDesignDirection
   featureTitles: readonly string[]
   criteriaTitles: readonly string[]
-  /** Top-level feature titles used as real app navigation (R38.36.1 §4). */
+  /** Legacy label-only navigation fallback; new generation supplies `navigation`. */
   navigationTitles?: readonly string[]
+  /** Canonical screen navigation (R38.43); prefers stable screen IDs. */
+  navigation?: readonly PrototypeNavigationItem[]
   /** Project/brand name shown in app chrome; defaults to the screen name. */
   brandName?: string
   /** Subfeature sections (title + node description) driving content layouts. */
@@ -654,6 +657,46 @@ function navTitles(input: ScreenDocumentInput): string[] {
   return titles.length > 0 ? titles.slice(0, 7) : [input.screen.name]
 }
 
+interface ScreenNavigationLink {
+  label: string
+  targetScreenId?: string
+  active: boolean
+}
+
+/**
+ * Canonical screen navigation (R38.43): feature titles are not destinations.
+ * New generation supplies real screen IDs; legacy inputs fall back to a
+ * non-navigating label list that is neutralised in HTML.
+ */
+function navigationLinks(input: ScreenDocumentInput): ScreenNavigationLink[] {
+  const links: ScreenNavigationLink[] = []
+  const seen = new Set<string>()
+  for (const item of input.navigation ?? []) {
+    const label = item.label.trim()
+    const targetScreenId = item.targetScreenId.trim()
+    if (!label || !targetScreenId || seen.has(targetScreenId)) continue
+    seen.add(targetScreenId)
+    links.push({ label, targetScreenId, active: targetScreenId === input.screen.id })
+    if (links.length === 7) break
+  }
+  if (links.length > 0) return links
+  return navTitles(input).map((label) => ({
+    label,
+    active: label === input.screen.name,
+  }))
+}
+
+function navigationTarget(input: ScreenDocumentInput, pattern: RegExp): string | undefined {
+  return (input.navigation ?? []).find((item) => pattern.test(item.label))?.targetScreenId
+}
+
+function navigationAttributes(link: ScreenNavigationLink): string {
+  const target = link.targetScreenId
+    ? ` href="#" data-prototype-target="${escapeHtml(link.targetScreenId)}"`
+    : ' data-prototype-disabled="true"'
+  return `${target}${link.active ? ' aria-current="page"' : ''}`
+}
+
 function sectionsOf(input: ScreenDocumentInput): ScreenSection[] {
   if (input.sections && input.sections.length > 0) {
     return input.sections.filter((section) => section.title.trim().length > 0)
@@ -669,19 +712,22 @@ function brandTile(name: string, size: number, radius = '30%'): string {
 }
 
 /** Storefront header for commerce/booking compositions (§3): real nav
- * from the project's top-level features, search and cart where the
+ * from the project's canonical screens, search and cart where the
  * journey needs them — never a sidebar repeating the current feature. */
 function storefrontHeader(
   input: ScreenDocumentInput,
   options?: { search?: boolean; cartCount?: number },
 ): string {
   const brand = brandNameOf(input)
-  const fromNav = navTitles(input).filter((title) => title !== brand && title !== input.screen.name)
-  const items = fromNav.length > 0 ? fromNav.slice(0, 4) : ['Home', 'Shop', 'Booking', 'Orders']
-  const links = items
-    .map((title, i) => {
-      const active = i === 0
-      return `<a href="#" onclick="return false" style="padding:7px 11px;border-radius:var(--radius);text-decoration:none;font-weight:${active ? '700' : '500'};color:${active ? 'var(--primary)' : 'var(--ink)'};background:${active ? 'var(--primary-soft)' : 'transparent'}">${escapeHtml(truncate(title, 26))}</a>`
+  const items = navigationLinks(input)
+    .filter((item) => item.label !== brand)
+    .slice(0, 4)
+  const fallbackItems: ScreenNavigationLink[] = ['Home', 'Shop', 'Booking', 'Orders'].map(
+    (label) => ({ label, active: false }),
+  )
+  const links = (items.length > 0 ? items : fallbackItems)
+    .map((item) => {
+      return `<a${navigationAttributes(item)} style="padding:7px 11px;border-radius:var(--radius);text-decoration:none;font-weight:${item.active ? '700' : '500'};color:${item.active ? 'var(--primary)' : 'var(--ink)'};background:${item.active ? 'var(--primary-soft)' : 'transparent'}">${escapeHtml(truncate(item.label, 26))}</a>`
     })
     .join('')
   const search = options?.search
@@ -701,18 +747,12 @@ ${search}
 }
 
 /** App shell for workspace compositions: navigation is the project's
- * real top-level features (not the current screen repeated, §2). */
+ * canonical screen list (not the current feature repeated, §2). */
 function appShell(input: ScreenDocumentInput, mainHtml: string): string {
   const brand = brandNameOf(input)
-  const titles = navTitles(input)
-  const activeIndex = Math.max(
-    0,
-    titles.findIndex((title) => title === input.screen.name),
-  )
-  const items = titles
-    .map((title, i) => {
-      const active = i === activeIndex
-      return `<a href="#" onclick="return false" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius);text-decoration:none;color:${active ? 'var(--primary)' : 'var(--ink)'};background:${active ? 'var(--primary-soft)' : 'transparent'};font-weight:${active ? '700' : '500'}"><span style="color:${active ? 'var(--primary)' : 'var(--muted)'}">${icon(navIconFor(title), 17)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(truncate(title, 26))}</span></a>`
+  const items = navigationLinks(input)
+    .map((item) => {
+      return `<a${navigationAttributes(item)} style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius);text-decoration:none;color:${item.active ? 'var(--primary)' : 'var(--ink)'};background:${item.active ? 'var(--primary-soft)' : 'transparent'};font-weight:${item.active ? '700' : '500'}"><span style="color:${item.active ? 'var(--primary)' : 'var(--muted)'}">${icon(navIconFor(item.label), 17)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(truncate(item.label, 26))}</span></a>`
     })
     .join('')
   return `<div class="stack" style="display:flex;min-height:100vh"><aside style="width:240px;flex:none;border-right:1px solid var(--line);padding:18px 14px;background:var(--surface);display:flex;flex-direction:column">
@@ -1145,9 +1185,14 @@ function authBody(input: ScreenDocumentInput): string {
   const nameField = isRegister
     ? `<div style="margin-bottom:16px"><label for="auth-name">Full name</label><input id="auth-name" type="text" autocomplete="off" placeholder="Your name"></div>`
     : ''
+  const forgotTarget = navigationTarget(input, /forgot|reset.*password/i)
+  const switchTarget = navigationTarget(
+    input,
+    isRegister ? /sign[\s-]?in|log[\s-]?in/i : /register|sign[\s-]?up|create account/i,
+  )
   const forgot = isRegister
     ? ''
-    : `<div style="text-align:right;margin-bottom:18px"><a href="#" onclick="return false" style="color:var(--primary);text-decoration:none;font-size:.85em">Forgot password?</a></div>`
+    : `<div style="text-align:right;margin-bottom:18px"><a${navigationAttributes({ label: 'Forgot password?', targetScreenId: forgotTarget, active: false })} style="color:var(--primary);text-decoration:none;font-size:.85em">Forgot password?</a></div>`
   return `<main class="stack" style="min-height:100vh;display:flex">
 <section style="flex:1;display:flex;flex-direction:column;padding:40px;background:linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 52%, var(--ink)));color:#fff">
 <div style="display:flex;align-items:center;gap:10px"><span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:30%;background:rgba(255,255,255,.18);font-weight:800;font-size:18px">${escapeHtml((brand.trim().charAt(0) || 'A').toUpperCase())}</span><strong style="font-size:1.05em">${escapeHtml(truncate(brand, 28))}</strong></div>
@@ -1156,7 +1201,7 @@ function authBody(input: ScreenDocumentInput): string {
 ${bulletHtml}
 </div></section>
 <section style="width:480px;flex:none;display:flex;align-items:center;justify-content:center;padding:32px;background:var(--bg)">
-<form style="width:min(400px,100%)" onsubmit="return false">
+<form style="width:min(400px,100%)" data-prototype-form>
 <h1 style="font-size:1.5em">${escapeHtml(heading)}</h1>
 <p class="muted" style="margin:8px 0 22px">${escapeHtml(isRegister ? 'Get started in a few steps.' : 'Sign in to continue.')}</p>
 ${nameField}
@@ -1164,7 +1209,7 @@ ${nameField}
 <div style="margin-bottom:8px"><label for="auth-password">Password</label><input id="auth-password" type="password" autocomplete="off" placeholder="••••••••"></div>
 ${forgot}
 <button type="button" class="btn" style="width:100%;justify-content:center">${cta}</button>
-<p class="muted" style="text-align:center;margin-top:18px;font-size:.9em">${isRegister ? 'Already have an account?' : 'New here?'} <a href="#" onclick="return false" style="color:var(--primary);text-decoration:none;font-weight:600">${isRegister ? 'Sign in' : 'Create account'}</a></p>
+<p class="muted" style="text-align:center;margin-top:18px;font-size:.9em">${isRegister ? 'Already have an account?' : 'New here?'} <a${navigationAttributes({ label: isRegister ? 'Sign in' : 'Create account', targetScreenId: switchTarget, active: false })} style="color:var(--primary);text-decoration:none;font-weight:600">${isRegister ? 'Sign in' : 'Create account'}</a></p>
 </form></section>
 </main>`
 }
@@ -1210,7 +1255,7 @@ function formBody(input: ScreenDocumentInput): string {
 <h1 style="font-size:1.5em">${escapeHtml(screen.name)}</h1>
 <p class="muted" style="margin-top:6px">${escapeHtml(screen.description ?? 'Fill in the details below.')}</p>
 <div class="stack" style="display:flex;gap:16px;align-items:flex-start;margin-top:22px">
-<form class="card" style="flex:1;min-width:0" onsubmit="return false">${fields}
+<form class="card" style="flex:1;min-width:0" data-prototype-form>${fields}
 <div style="display:flex;gap:10px;margin-top:8px"><button type="button" class="btn">${submit}</button><button type="button" class="btn secondary">Cancel</button></div>
 </form>
 <aside class="card" style="width:300px;flex:none"><h2 style="font-size:1.02em">About this form</h2><p class="muted" style="font-size:.9em;margin-top:8px">${escapeHtml(screen.description ?? 'Everything you enter here is saved to your workspace.')}</p>${checklist}</aside>
@@ -1414,13 +1459,17 @@ function landingBody(input: ScreenDocumentInput): string {
         `<div style="height:150px;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line)">${productArt(product.glyph, seed + i * 11)}</div>`,
     )
     .join('')
-  const navLinks = navTitles(input)
-    .filter((title) => title !== brand && title !== screen.name)
+  const navLinks = navigationLinks(input)
+    .filter((item) => item.label !== brand && item.targetScreenId !== screen.id)
     .slice(0, 3)
-  const links = (navLinks.length > 0 ? navLinks : ['Product', 'Pricing'])
+  const fallbackLinks: ScreenNavigationLink[] = ['Product', 'Pricing'].map((label) => ({
+    label,
+    active: false,
+  }))
+  const links = (navLinks.length > 0 ? navLinks : fallbackLinks)
     .map(
-      (title) =>
-        `<a href="#" onclick="return false" style="color:var(--ink);text-decoration:none">${escapeHtml(truncate(title, 26))}</a>`,
+      (item) =>
+        `<a${navigationAttributes(item)} style="color:var(--ink);text-decoration:none">${escapeHtml(truncate(item.label, 26))}</a>`,
     )
     .join('')
   return `<main>
