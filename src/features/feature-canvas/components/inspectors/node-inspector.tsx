@@ -15,7 +15,6 @@ export interface NodeInspectorProps {
   onEditNode?: (node: FeatureHierarchyNode) => void
 }
 
-
 export function NodeInspector({
   node,
   allNodes,
