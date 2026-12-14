@@ -42,6 +42,9 @@ function taskReferenceLines(
 export interface SerializeTasksOptions {
   screenFiles?: ReadonlyMap<string, string>
   designChanged?: boolean
+  /** When provided, only these tasks are serialized (order still computed over the complete graph). */
+  taskIds?: ReadonlySet<string>
+  scopeNote?: string
 }
 
 export function serializeTasksToMarkdown(
@@ -57,17 +60,23 @@ export function serializeTasksToMarkdown(
   const phases = getTaskPhases(workspace)
   const validGraph = isValidDependencyGraph(tasks, workspace.projectId)
   const byId = new Map(tasks.map((task) => [task.id, task]))
-  const recommended = validGraph
+  const allRecommended = validGraph
     ? computeRecommendedOrder(tasks)
         .taskIds.map((id) => byId.get(id)!)
         .filter(Boolean)
     : [...tasks].sort((a, b) => a.order - b.order || a.displayId.localeCompare(b.displayId))
+  const recommended = options?.taskIds
+    ? allRecommended.filter((task) => options.taskIds!.has(task.id))
+    : allRecommended
   const lines = [
     `# ${name} - Implementation Tasks`,
     '',
     validGraph ? 'Recommended implementation order' : 'Dependency repair required',
     '',
   ]
+  if (options?.scopeNote) {
+    lines.push(options.scopeNote, '')
+  }
   if (!validGraph) {
     lines.push(
       'The canonical dependency graph contains unresolved prerequisite relationships. Do not treat the order below as a valid implementation sequence until the graph is repaired.',

@@ -73,7 +73,9 @@ export function downloadPreparedProjectArchive(prepared: PreparedProjectArchive)
   downloadMarkdown(prepared.snapshot.filename, prepared.markdown)
 }
 
-export function createZipBytes(snapshot: ExportSnapshot): Uint8Array {
+export function createZipBytes(snapshot: {
+  files: ReadonlyArray<{ path: string; content: string }>
+}): Uint8Array {
   const entries: Record<string, Uint8Array> = {}
   for (const file of snapshot.files) {
     entries[file.path] = strToU8(file.content)
