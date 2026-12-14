@@ -112,7 +112,7 @@ describe('resolveWorkspacePrimaryAction', () => {
       'open-ac': 'Open AC',
       'generate-design': 'Generate Design',
       'open-design': 'Open Design',
-      'generate-tasks': 'Generate tasks',
+      'generate-tasks': 'Generate build plan',
     })
   })
 })
@@ -227,7 +227,7 @@ describe('workspace topbar lifecycle actions', () => {
   it('shows Generate Design in the AC workspace before Design commit', () => {
     renderTopbar({ activeArtifact: 'ac', hasAc: true, hasTasks: false })
     expect(buttonByText('Generate Design')).toBeTruthy()
-    expect(buttonByText('Generate tasks')).toBeUndefined()
+    expect(buttonByText('Generate build plan')).toBeUndefined()
     expect(buttonByText('Open AC')).toBeUndefined()
     expect(buttonByText('Export')).toBeUndefined()
     expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
@@ -235,13 +235,13 @@ describe('workspace topbar lifecycle actions', () => {
 
   it('shows Generate Tasks in the AC workspace for non-UI projects, and in Design once committed', () => {
     renderTopbar({ activeArtifact: 'ac', hasAc: true, designNotApplicable: true, hasTasks: false })
-    expect(buttonByText('Generate tasks')).toBeTruthy()
+    expect(buttonByText('Generate build plan')).toBeTruthy()
     expect(buttonByText('Generate Design')).toBeUndefined()
   })
 
   it('shows Generate Tasks in the Design workspace once Design is committed', () => {
     renderTopbar({ activeArtifact: 'design', hasAc: true, hasDesign: true, hasTasks: false })
-    expect(buttonByText('Generate tasks')).toBeTruthy()
+    expect(buttonByText('Generate build plan')).toBeTruthy()
     expect(buttonByText('Generate Design')).toBeUndefined()
     expect(container.querySelector('[aria-label="Implementation actions"]')).toBeNull()
   })
@@ -268,7 +268,7 @@ describe('workspace topbar lifecycle actions', () => {
       expect(trigger.querySelectorAll('svg')).toHaveLength(1)
       expect(buttonByText('Generate AC')).toBeUndefined()
       expect(buttonByText('Open AC')).toBeUndefined()
-      expect(buttonByText('Generate tasks')).toBeUndefined()
+      expect(buttonByText('Generate build plan')).toBeUndefined()
       expect(buttonByText('Export')).toBeUndefined()
 
       await act(async () => {

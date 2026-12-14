@@ -862,7 +862,7 @@ describe('F15 AC workspace UI', () => {
     await flushUi(30)
     await flushUi(30)
 
-    await clickButton(container, 'Generate tasks')
+    await clickButton(container, 'Generate build plan')
     await flushUi(30)
     await flushUi(30)
 

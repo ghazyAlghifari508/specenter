@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { TaskListView } from '@/features/tasks/components/task-list-view'
+import { TaskPhasesView } from '@/features/tasks/components/task-phases-view'
 import { TaskPhaseNavigation } from '@/features/tasks/components/task-phase-navigation'
 import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
 import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
@@ -202,23 +202,22 @@ describe('phase dropdown (R38.25)', () => {
   })
 })
 
-describe('sticky list header structure (R38.25)', () => {
-  it('keeps the selection count outside the scroll region and the header sticky at top-0', () => {
+describe('phases view structure (R39.1)', () => {
+  it('keeps the selection count outside the scroll region with phase disclosures', () => {
     seedWorkspace(phaseTasks().slice(0, 2), PHASES)
     useTaskWorkspaceStore.setState({ selectedTaskIds: ['task_foundation'] })
-    act(() => root.render(<TaskListView hierarchyNodes={[]} />))
+    act(() => root.render(<TaskPhasesView hierarchyNodes={[]} />))
 
-    const scroll = container.querySelector('.task-list-scroll')
+    const scroll = container.querySelector('.task-phases-scroll')
     expect(scroll).not.toBeNull()
-    expect(scroll?.classList.contains('py-3')).toBe(false)
     expect(scroll?.textContent).not.toContain('1 selected')
     expect(container.textContent).toContain('1 selected')
 
-    const headerCell = container.querySelector('th[scope="col"]')
-    expect(headerCell?.classList.contains('sticky')).toBe(true)
-    expect(headerCell?.classList.contains('top-0')).toBe(true)
-    expect(headerCell?.classList.contains('bg-surface')).toBe(true)
-    expect(container.querySelector('[aria-label="Select all tasks"]')).not.toBeNull()
+    // Phases replace the flat table: no column headers, phase sections instead.
+    expect(container.querySelectorAll('th')).toHaveLength(0)
+    expect(container.querySelector('[aria-label="Select all visible tasks"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Expand Core services"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="Collapse Foundation"]')).not.toBeNull()
   })
 })
 

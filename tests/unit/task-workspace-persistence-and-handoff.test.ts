@@ -256,7 +256,7 @@ describe('F16 persistence, recovery and F17 handoff', () => {
   it('switching views keeps one canonical task collection and one saved artifact', async () => {
     const store = useTaskWorkspaceStore.getState()
     store.initializeProjectTasks(PROJECT, makeWorkspace())
-    for (const view of ['list', 'kanban', 'canvas'] as const) {
+    for (const view of ['phases', 'kanban', 'canvas'] as const) {
       useTaskWorkspaceStore.getState().setActiveView(view)
     }
     const workspace = useTaskWorkspaceStore.getState().workspace!

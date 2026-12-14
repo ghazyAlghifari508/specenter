@@ -178,7 +178,7 @@ describe('F16 dependency invariants and canonical seed', () => {
     const initial = makeWorkspace()
     expect(initial.artifactId).toBe(`tasks:${PROJECT}`)
     expect(initial.versions).toHaveLength(1)
-    expect(initial.versions[0]?.label).toBe('Generated plan')
+    expect(initial.versions[0]?.label).toBe('Generated build plan')
     expect(initial.tasks.map((task) => task.status)).toEqual(['To do', 'To do', 'To do', 'To do'])
     expect(initial.source.generationOperationId).toBe('op_tasks_1')
     expect(initial.kanbanOrder['To do']).toHaveLength(4)

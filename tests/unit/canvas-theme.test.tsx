@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureFlow } from '@/features/feature-canvas/components/feature-flow'
 import { TaskCanvas } from '@/features/tasks/components/task-canvas'
 import { TaskKanbanView } from '@/features/tasks/components/task-kanban-view'
-import { TaskListView } from '@/features/tasks/components/task-list-view'
+import { TaskPhasesView } from '@/features/tasks/components/task-phases-view'
 import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
 import { initializeTaskWorkspace, setTaskStatus } from '@/features/tasks/domain/task-commands'
 import { TaskInspector } from '@/features/tasks/components/task-inspector'
@@ -41,7 +41,7 @@ function TaskWorkspaceViews() {
     <div className="flex h-[400px] w-full flex-col">
       <TaskWorkspaceToolbar />
       {activeView === 'canvas' ? <TaskCanvas /> : null}
-      {activeView === 'list' ? <TaskListView /> : null}
+      {activeView === 'phases' ? <TaskPhasesView /> : null}
       {activeView === 'kanban' ? <TaskKanbanView /> : null}
       {selectedTaskId ? (
         <TaskInspector
@@ -181,8 +181,8 @@ describe('planning canvas theme resolution', () => {
           <div className="flex h-[400px] w-full">
             <TaskCanvas />
           </div>
-          <div data-testid="task-list">
-            <TaskListView />
+          <div data-testid="task-phases">
+            <TaskPhasesView />
           </div>
           <div data-testid="task-kanban">
             <TaskKanbanView />
@@ -220,21 +220,21 @@ describe('planning canvas theme resolution', () => {
       (node) => node.textContent?.includes('Theme a canvas node'),
     )
     expect(taskContainerNode).not.toBeNull()
-    expect(taskContainerNode?.textContent).toContain('0/3')
-    expect(container.querySelector('[data-testid="task-list"]')?.textContent).toContain(
+    expect(taskContainerNode?.textContent).toContain('0/2')
+    expect(container.querySelector('[data-testid="task-phases"]')?.textContent).toContain(
       'Theme a canvas node',
     )
-    expect(container.querySelector('[data-testid="task-list"]')?.textContent).toContain('0/3 done')
+    expect(container.querySelector('[data-testid="task-phases"]')?.textContent).toContain('0/2')
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(
       Array.from(container.querySelectorAll('button')).some((button) =>
         button.textContent?.includes('Filter'),
       ),
     ).toBe(false)
-    const listTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
-      (tab) => tab.textContent?.includes('List'),
-    )
-    act(() => listTab?.click())
+    const phasesTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes('Phases'))
+    act(() => phasesTab?.click())
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(container.textContent).toContain('Theme a canvas node')
     act(() => container.querySelector<HTMLButtonElement>('button:nth-of-type(2)')?.click())
@@ -258,7 +258,7 @@ describe('planning canvas theme resolution', () => {
       )
     })
 
-    const toolbar = container.querySelector('[aria-label="Task views"]')?.parentElement
+    const toolbar = container.querySelector('[aria-label="Build views"]')?.parentElement
       ?.parentElement
     expect(toolbar?.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(
@@ -285,18 +285,22 @@ describe('planning canvas theme resolution', () => {
     )
     expect(toolbar?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('33')
     expect(toolbar?.textContent).toContain('1/3')
-
+    // R39.1: the workspace opens in Phases; switch to Map for canvas checks.
+    const mapTabEarly = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes('Map'))
+    act(() => mapTabEarly?.click())
     const updatedContainerNode = Array.from(container.querySelectorAll('.react-flow__node')).find(
       (node) => node.textContent?.includes('Theme a canvas node'),
     )
-    expect(updatedContainerNode?.textContent).toContain('1/3')
+    expect(updatedContainerNode?.textContent).toContain('1/2')
     expect(updatedContainerNode?.textContent).toContain('Connect the canvas dependency')
-    expect(updatedContainerNode?.textContent).toContain('Search transaction tasks')
+    expect(updatedContainerNode?.textContent).not.toContain('Search transaction tasks')
 
-    const listTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
-      (tab) => tab.textContent?.includes('List'),
-    )
-    act(() => listTab?.click())
+    const phasesTab = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes('Phases'))
+    act(() => phasesTab?.click())
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(
       Array.from(container.querySelectorAll('button')).some((button) =>
@@ -305,12 +309,18 @@ describe('planning canvas theme resolution', () => {
     ).toBe(false)
     expect(container.textContent).toContain('Theme a canvas node')
     expect(container.textContent).toContain('Connect the canvas dependency')
+    // R39.1: secondary phases start collapsed; expand to reach their tasks.
+    const featuresDisclosure = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((button) => button.getAttribute('aria-label')?.includes('Product features'))
+    act(() => featuresDisclosure?.click())
     expect(container.textContent).toContain('Search transaction tasks')
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
       '33',
     )
-    expect(container.textContent).toContain('Project foundation')
-    expect(container.textContent).toContain('1/3 done')
+    expect(container.textContent).toContain('Build plan')
+    expect(container.textContent).toContain('2 phases · 3 implementation tasks')
+    expect(container.textContent).toContain('1/2')
     expect(container.textContent).toContain('Not started')
     expect(container.textContent).toContain('Important')
     const taskCheckbox = container.querySelector<HTMLButtonElement>(
@@ -332,10 +342,10 @@ describe('planning canvas theme resolution', () => {
     expect(container.textContent).toContain('Search transaction tasks')
     expect(container.textContent).not.toContain('Theme a canvas node')
 
-    const kanbanTab = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-    ).find((tab) => tab.textContent?.includes('Kanban'))
-    act(() => kanbanTab?.click())
+    const boardTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      (tab) => tab.textContent?.includes('Board'),
+    )
+    act(() => boardTab?.click())
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
     expect(
       Array.from(container.querySelectorAll('button')).some((button) =>
@@ -386,12 +396,16 @@ describe('planning canvas theme resolution', () => {
     act(() => prerequisiteButton?.click())
     expect(useTaskWorkspaceStore.getState().workspace?.selectedTaskId).toBe('task_theme_2')
 
-    const canvasTab = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-    ).find((tab) => tab.textContent?.includes('Canvas'))
-    act(() => canvasTab?.click())
+    const mapTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      (tab) => tab.textContent?.includes('Map'),
+    )
+    act(() => mapTab?.click())
     expect(container.querySelector('[aria-label="Search tasks"]')).toBeNull()
-    expect(container.querySelector('[data-testid="tasks-container-project"]')).not.toBeNull()
+    expect(
+      Array.from(container.querySelectorAll('[data-testid^="tasks-container-"]')).some((node) =>
+        node.textContent?.includes('Search transaction tasks'),
+      ),
+    ).toBe(true)
     expect(toolbar?.textContent).toContain('1/3')
     expect(container.querySelector('[aria-label="Implementation phases"]')).toBeNull()
   })
@@ -414,6 +428,11 @@ describe('planning canvas theme resolution', () => {
     expect(phaseTrigger?.textContent).toContain('Product features')
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0')
     expect(container.textContent).toContain('0/3')
+    // R39.1: Phases is the default view; switch to Map for canvas scoping.
+    const mapTabScoped = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ).find((tab) => tab.textContent?.includes('Map'))
+    act(() => mapTabScoped?.click())
 
     // Local Canvas counts scope to the phase: only the features task remains.
     const flowNodes = Array.from(container.querySelectorAll('.react-flow__node'))

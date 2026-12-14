@@ -113,8 +113,8 @@ test('golden journey A: landing idea through implementation and export', async (
   await expect(page.getByRole('heading', { name: 'Acceptance criteria' })).toBeVisible()
 
   console.log('STEP ac')
-  // AC → Tasks
-  await page.getByRole('button', { name: /Generate tasks/ }).click()
+  // AC → Build
+  await page.getByRole('button', { name: /Generate build plan/ }).click()
   await expect(page).toHaveURL(/\/tasks/, { timeout: 60_000 })
   await expect(page.getByText('T-001').first()).toBeVisible({ timeout: 30_000 })
 

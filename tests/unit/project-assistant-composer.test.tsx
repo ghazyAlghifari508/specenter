@@ -121,11 +121,11 @@ describe('assistant composer auto-growth', () => {
     expect(empty.textContent).not.toContain('What are we planning?')
   })
 
-  it('keeps task empty-state copy for the Tasks target', async () => {
+  it('keeps build empty-state copy for the Build target', async () => {
     await render({ target: 'tasks' })
     const empty = container.querySelector('[data-testid="project-assistant-empty-state"]')!
     expect(empty.textContent).toContain('What are we planning?')
-    expect(empty.textContent).toContain('Strengthen your task plan')
+    expect(empty.textContent).toContain('Strengthen your build plan')
   })
 
   it('starts compact, grows with the content and caps with internal scrolling', async () => {
