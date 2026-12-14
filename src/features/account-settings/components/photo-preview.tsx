@@ -22,9 +22,9 @@ export function PhotoPreview({
   onApply,
 }: PhotoPreviewProps) {
   return (
-    <div className="flex w-full max-w-[380px] flex-col gap-3.5 rounded-[10px] border border-border bg-surface p-4 md:p-5">
-      <div className="flex items-center gap-4 rounded-[8px] border border-border bg-surface-subtle p-3.5">
-        <AccountAvatar name={name} avatar={preview.avatar} size={72} />
+    <div className="flex w-full flex-col gap-3 rounded-[8px] border border-border bg-surface p-3">
+      <div className="flex items-center gap-3 rounded-[6px] border border-border bg-surface-subtle p-2.5">
+        <AccountAvatar name={name} avatar={preview.avatar} size={48} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium leading-[17px] text-foreground">
             {preview.fileName}
@@ -37,7 +37,7 @@ export function PhotoPreview({
         <Button
           variant="secondary"
           size="sm"
-          className="!h-[35px]"
+          className="!h-[33px]"
           disabled={disabled}
           onClick={onCancel}
         >

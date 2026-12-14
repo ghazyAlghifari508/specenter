@@ -140,7 +140,8 @@ export function DeleteAccountDialog({
         </p>
 
         <DialogDescription>
-          Review what will happen to your projects, account data, and subscription before deleting.
+          Deletes your local Specenter prototype account and project data on this device. Your
+          Google or GitHub sign-in account is not affected.
         </DialogDescription>
 
         {step === 'notice' ? (

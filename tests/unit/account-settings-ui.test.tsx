@@ -214,14 +214,6 @@ function nameInput(): HTMLInputElement {
   return input
 }
 
-function emailInput(): HTMLInputElement {
-  const input = document.body.querySelector('input[autocomplete="email"]')
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error('Email input missing')
-  }
-  return input
-}
-
 async function chooseFile(file: File) {
   const fileInput = document.body.querySelector('input[type="file"]')
   if (!(fileInput instanceof HTMLInputElement)) {
@@ -294,11 +286,10 @@ describe('F18 account settings page', () => {
     expect(document.body.textContent).toContain('Manage your profile and sign-in information.')
     expect(document.body.textContent).toContain('jordan.lee@example.com')
     expect(document.body.textContent).toContain('Google')
-    expect(document.body.textContent).toContain('Connected')
     expect(document.body.textContent).toContain('Delete account')
+    expect(document.body.textContent).not.toContain('Connected')
 
-    expect(emailInput().readOnly).toBe(true)
-    expect(emailInput().value).toBe('jordan.lee@example.com')
+    expect(document.body.querySelector('input[autocomplete="email"]')).toBeNull()
     expect(nameInput().value).toBe('Jordan Lee')
 
     const accountNav = document.body.querySelector('a[href="/settings/account"]')
@@ -320,8 +311,9 @@ describe('F18 account settings page', () => {
     )
     expect(signInSection?.textContent).toContain('GitHub')
     expect(signInSection?.textContent).toContain('alex.rivera')
+    expect(signInSection?.textContent).toContain(SECOND_USER.email)
     expect(signInSection?.textContent).not.toContain('jordan.lee@example.com')
-    expect(emailInput().value).toBe(SECOND_USER.email)
+    expect(document.body.querySelector('input[autocomplete="email"]')).toBeNull()
   })
 
   it('opens Account Settings from the shared account dropdown', async () => {
@@ -580,6 +572,8 @@ describe('F18 account deletion experience', () => {
 
     await click(findButton('Delete account'))
     expect(document.body.textContent).toContain('Delete your account?')
+    expect(dialog().textContent).toContain('local Specenter prototype account')
+    expect(dialog().textContent).toContain('sign-in account is not affected')
     const confirmation = dialog().querySelector('#delete-account-confirmation')
     expect(confirmation).toBeInstanceOf(HTMLInputElement)
     expect((confirmation as HTMLInputElement).value).toBe('')

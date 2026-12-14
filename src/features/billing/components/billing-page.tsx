@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { Separator } from '@/components/ui/separator'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
@@ -21,10 +22,10 @@ function BillingPageHeader({ returnTo }: { returnTo?: string }) {
           Return to workspace
         </a>
       ) : null}
-      <h1 className="text-[22px] font-semibold leading-[29px] tracking-[-0.02em] text-foreground md:text-[26px] md:leading-[34px] lg:text-[28px] lg:leading-9">
+      <h1 className="text-[26px] font-semibold leading-[32px] tracking-[-0.02em] text-foreground lg:text-[28px] lg:leading-9">
         Plan &amp; billing
       </h1>
-      <p className="text-[13px] leading-[19px] text-foreground-secondary md:text-[14px] md:leading-[21px]">
+      <p className="text-[14px] leading-[21px] text-foreground-secondary">
         Manage your subscription, AI usage, and billing history.
       </p>
     </header>
@@ -59,8 +60,9 @@ function BillingScreen({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4 md:gap-[22px]">
+    <div className="flex w-full flex-col gap-7">
       <BillingPageHeader returnTo={returnTo} />
+      <Separator className="bg-border-subtle" />
 
       {query.isPending ? (
         <BillingLoadingSkeleton />
@@ -72,22 +74,32 @@ function BillingScreen({
           isRetrying={query.isFetching}
         />
       ) : (
-        <>
-          <CurrentPlanCard
-            billing={billing}
-            billingService={billingService}
-            onRetryUsage={() => {
-              void query.refetch()
-            }}
-          />
+        <div className="flex flex-col gap-7">
+          <section aria-labelledby="subscription-heading" className="flex flex-col gap-4">
+            <h2
+              id="subscription-heading"
+              className="text-[16px] font-semibold leading-[22px] text-foreground"
+            >
+              Subscription
+            </h2>
+            <CurrentPlanCard
+              billing={billing}
+              billingService={billingService}
+              onRetryUsage={() => {
+                void query.refetch()
+              }}
+            />
+          </section>
 
           {billing.paymentMethod &&
           (billing.subscription.status === 'active' || billing.subscription.status === 'ending') ? (
             <PaymentMethodSummary method={billing.paymentMethod} billingService={billingService} />
           ) : null}
 
+          <Separator className="bg-border-subtle" />
+
           <BillingHistorySummary billing={billing} billingService={billingService} />
-        </>
+        </div>
       )}
       <PricingModal
         open={pricingOpen}

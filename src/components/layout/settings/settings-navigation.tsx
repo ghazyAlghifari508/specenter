@@ -37,7 +37,7 @@ function SettingsNavLinks({ variant }: { variant: SettingsNavVariant }) {
               VARIANT_CLASSES[variant],
               'font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
               isActive
-                ? 'bg-accent/[0.08] text-accent-text'
+                ? 'bg-surface-selected text-foreground'
                 : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
             )}
           >

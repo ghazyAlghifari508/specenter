@@ -137,15 +137,17 @@ export function CurrentPlanCard({
     : numbers && monthlyExhausted
       ? `Monthly allowance exhausted — Using extra usage automatically (${numbers.extraRemaining} remaining)`
       : numbers
-        ? isFree
-          ? `${numbers.monthlyRemaining} remaining — Extra usage on Pro & Max`
-          : `${numbers.monthlyRemaining} remaining — ${numbers.monthlyUsed} / ${numbers.monthlyGranted} used`
+        ? `${numbers.monthlyRemaining} remaining`
         : ''
+  const monthlyEntitlement =
+    !allExhausted && !monthlyExhausted && isFree && numbers
+      ? 'Extra usage available on Pro & Max.'
+      : null
 
   return (
     <section
       aria-labelledby="current-plan-heading"
-      className="flex flex-col gap-4 rounded-[12px] border border-border bg-surface p-[18px] md:gap-[18px] md:p-[22px]"
+      className="flex flex-col gap-4 rounded-[10px] border border-border bg-surface p-5"
     >
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
@@ -256,6 +258,12 @@ export function CurrentPlanCard({
                 : undefined
             }
           />
+
+          {monthlyEntitlement ? (
+            <p className="-mt-1 text-[12px] leading-4 text-foreground-muted">
+              {monthlyEntitlement}
+            </p>
+          ) : null}
 
           {extraEligible ? (
             <UsageMeter

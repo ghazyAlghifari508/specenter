@@ -9,6 +9,7 @@ import {
 import type { AccountProfile } from '@/schemas/account'
 import type { AccountService, DeleteMockAccountResult } from '@/services/account'
 import { useMockSessionStore } from '@/stores/mock-session'
+import { AccountSettingRow } from './account-setting-row'
 import { DeleteAccountDialog } from './delete-account-dialog'
 
 interface DeleteAccountSectionProps {
@@ -48,33 +49,31 @@ export function DeleteAccountSection({
   }
 
   return (
-    <section aria-labelledby="delete-account-heading" className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2
-          id="delete-account-heading"
-          className="text-[15px] font-semibold leading-5 text-foreground md:text-[16px] md:leading-[21px] lg:text-[17px] lg:leading-[22px]"
-        >
-          Delete account
-        </h2>
-        <p className="text-[13px] leading-[18px] text-foreground-secondary">
-          Permanently delete your Specenter account.
-        </p>
-        <p className="text-[12px] leading-[18px] text-foreground-muted">
-          This removes local Specenter prototype data only. Your Google or GitHub account is not
-          affected.
-        </p>
-      </div>
-
-      <div>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={handleOpen}
-          className="inline-flex h-[35px] items-center justify-center rounded-[8px] border border-danger/25 bg-surface px-3.5 text-[13px] font-medium text-danger-text transition-colors hover:bg-danger/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50"
-        >
-          Delete account
-        </button>
-      </div>
+    <section aria-labelledby="delete-account-heading" className="flex flex-col">
+      <AccountSettingRow
+        label={
+          <h2 id="delete-account-heading" className="text-[14px] font-medium leading-5">
+            Delete account
+          </h2>
+        }
+        description={
+          <>
+            <p>Remove your local Specenter account data.</p>
+            <p>Your sign-in provider will not be affected.</p>
+          </>
+        }
+      >
+        <div className="flex lg:justify-end">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={handleOpen}
+            className="inline-flex h-[35px] items-center justify-center rounded-[8px] border border-danger/25 bg-surface px-3.5 text-[13px] font-medium text-danger-text transition-colors hover:bg-danger/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-50"
+          >
+            Delete account
+          </button>
+        </div>
+      </AccountSettingRow>
 
       {open ? (
         <DeleteAccountDialog

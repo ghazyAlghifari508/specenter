@@ -4,8 +4,8 @@ import { SettingsTopbar } from './settings-topbar'
 
 /**
  * Reusable Settings shell for Account (F18) and Plan & Billing (F19).
- * Route pages own their content column width; the shell owns chrome, scrolling,
- * and responsive navigation only.
+ * The shell owns chrome, scrolling, the shared 800px content column, and
+ * responsive navigation; route pages own their section composition only.
  */
 export function SettingsLayout({ children }: { children: ReactNode }) {
   return (
@@ -18,8 +18,8 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <SettingsResponsiveNavigation />
           <main id="settings-main" className="min-h-0 flex-1 lg:overflow-y-auto">
-            <div className="px-4 pt-5 pb-7 md:px-9 md:pt-8 md:pb-10 lg:px-12 lg:pt-9 lg:pb-12">
-              {children}
+            <div className="px-4 pt-5 pb-7 md:px-9 md:pt-8 md:pb-10 lg:px-12 lg:pt-10 lg:pb-12">
+              <div className="mx-auto w-full max-w-[800px]">{children}</div>
             </div>
           </main>
         </div>

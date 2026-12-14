@@ -28,7 +28,7 @@ export function PaymentMethodSummary({
     <section aria-labelledby="payment-method-heading" className="flex flex-col gap-2.5">
       <h2
         id="payment-method-heading"
-        className="text-[15px] font-semibold leading-5 text-foreground md:text-[16px] md:leading-[21px] lg:text-[17px] lg:leading-[22px]"
+        className="text-[16px] font-semibold leading-[22px] text-foreground"
       >
         Payment method
       </h2>

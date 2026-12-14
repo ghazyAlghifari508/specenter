@@ -18,10 +18,10 @@ import { useMockSessionStore } from '@/stores/mock-session'
 function AccountPageHeader() {
   return (
     <header className="flex flex-col gap-1.5">
-      <h1 className="text-[22px] font-semibold leading-[29px] tracking-[-0.02em] text-foreground md:text-[26px] md:leading-[34px] lg:text-[28px] lg:leading-9">
+      <h1 className="text-[26px] font-semibold leading-[32px] tracking-[-0.02em] text-foreground lg:text-[28px] lg:leading-9">
         Account
       </h1>
-      <p className="text-[13px] leading-[19px] text-foreground-secondary md:text-[14px] md:leading-[21px]">
+      <p className="text-[14px] leading-[21px] text-foreground-secondary">
         Manage your profile and sign-in information.
       </p>
     </header>
@@ -38,7 +38,7 @@ function AccountSettingsLoaded({
   const form = useProfileForm(profile, accountService)
 
   return (
-    <>
+    <div className="flex flex-col gap-7">
       <ProfileSection profile={profile} form={form} />
       <Separator className="bg-border-subtle" />
       <SignInMethods profile={profile} />
@@ -55,7 +55,7 @@ function AccountSettingsLoaded({
         onDiscard={form.discardAndContinue}
         onKeepEditing={form.keepEditing}
       />
-    </>
+    </div>
   )
 }
 
@@ -77,7 +77,7 @@ function AccountSettingsScreen({
   }, [query.error])
 
   return (
-    <div className="mx-auto flex w-full max-w-[740px] flex-col gap-4 md:gap-6">
+    <div className="flex w-full flex-col gap-7">
       <AccountPageHeader />
       <Separator className="bg-border-subtle" />
 

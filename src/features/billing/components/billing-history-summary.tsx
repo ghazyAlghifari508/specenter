@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router'
 import { Skeleton } from '@/components/ui/loading'
-import { EmptyState } from '@/components/ui/empty-state'
 import { formatMoney } from '@/features/billing/domain/billing-catalog'
 import type {
   AccountBillingRecord,
@@ -71,7 +70,7 @@ export function BillingHistorySummary({
     <section aria-labelledby="billing-history-heading" className="flex flex-col gap-3">
       <h2
         id="billing-history-heading"
-        className="text-[15px] font-semibold leading-5 text-foreground md:text-[16px] md:leading-[21px] lg:text-[17px] lg:leading-[22px]"
+        className="text-[16px] font-semibold leading-[22px] text-foreground"
       >
         Billing history
       </h2>
@@ -96,10 +95,6 @@ export function BillingHistorySummary({
           }}
           isRetrying={query.isFetching}
         />
-      ) : transactions.length === 0 ? (
-        <div className="rounded-[10px] border border-border bg-surface px-5 py-4">
-          <EmptyState size="inline" align="start" title="No transactions yet." />
-        </div>
       ) : (
         <div className="overflow-hidden rounded-[10px] border border-border bg-surface">
           <table className="hidden w-full table-fixed border-collapse md:table">
@@ -124,51 +119,68 @@ export function BillingHistorySummary({
               </tr>
             </thead>
             <tbody>
-              {transactions.map((transaction) => (
-                <tr
-                  key={transaction.id}
-                  className="border-t border-border text-[13px] leading-[17px]"
-                >
-                  <td className="px-[18px] py-3.5 text-foreground">
-                    {formatBillingDate(transaction.occurredAt) ?? '—'}
-                  </td>
-                  <td className="px-[18px] py-3.5 font-medium text-foreground">
-                    {transaction.description}
-                  </td>
-                  <td className="px-[18px] py-3.5 text-foreground">{amountLabel(transaction)}</td>
+              {transactions.length === 0 ? (
+                <tr className="border-t border-border">
                   <td
-                    className={cn(
-                      'px-[18px] py-3.5 text-[12px] font-medium',
-                      statusClass(transaction.status),
-                    )}
+                    colSpan={5}
+                    className="px-[18px] py-6 text-center text-[13px] leading-[18px] text-foreground-secondary"
                   >
-                    {STATUS_LABEL[transaction.status]}
-                  </td>
-                  <td className="px-[18px] py-3.5">
-                    <InvoiceCell transaction={transaction} />
+                    No transactions yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                transactions.map((transaction) => (
+                  <tr
+                    key={transaction.id}
+                    className="border-t border-border text-[13px] leading-[17px]"
+                  >
+                    <td className="px-[18px] py-3.5 text-foreground">
+                      {formatBillingDate(transaction.occurredAt) ?? '—'}
+                    </td>
+                    <td className="px-[18px] py-3.5 font-medium text-foreground">
+                      {transaction.description}
+                    </td>
+                    <td className="px-[18px] py-3.5 text-foreground">{amountLabel(transaction)}</td>
+                    <td
+                      className={cn(
+                        'px-[18px] py-3.5 text-[12px] font-medium',
+                        statusClass(transaction.status),
+                      )}
+                    >
+                      {STATUS_LABEL[transaction.status]}
+                    </td>
+                    <td className="px-[18px] py-3.5">
+                      <InvoiceCell transaction={transaction} />
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
 
           <ul className="flex flex-col md:hidden">
-            {transactions.map((transaction) => (
-              <li
-                key={transaction.id}
-                className="flex flex-col gap-1.5 border-b border-border px-4 py-3.5 last:border-b-0"
-              >
-                <p className="text-[13px] font-medium leading-[17px] text-foreground">
-                  {formatBillingDate(transaction.occurredAt) ?? '—'} — {transaction.description}
-                </p>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-4">
-                  <span className={cn('font-medium', statusClass(transaction.status))}>
-                    {STATUS_LABEL[transaction.status]} — {amountLabel(transaction)}
-                  </span>
-                  <InvoiceCell transaction={transaction} />
-                </div>
+            {transactions.length === 0 ? (
+              <li className="px-4 py-5 text-center text-[13px] leading-[18px] text-foreground-secondary">
+                No transactions yet.
               </li>
-            ))}
+            ) : (
+              transactions.map((transaction) => (
+                <li
+                  key={transaction.id}
+                  className="flex flex-col gap-1.5 border-b border-border px-4 py-3.5 last:border-b-0"
+                >
+                  <p className="text-[13px] font-medium leading-[17px] text-foreground">
+                    {formatBillingDate(transaction.occurredAt) ?? '—'} — {transaction.description}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-4">
+                    <span className={cn('font-medium', statusClass(transaction.status))}>
+                      {STATUS_LABEL[transaction.status]} — {amountLabel(transaction)}
+                    </span>
+                    <InvoiceCell transaction={transaction} />
+                  </div>
+                </li>
+              ))
+            )}
           </ul>
         </div>
       )}
