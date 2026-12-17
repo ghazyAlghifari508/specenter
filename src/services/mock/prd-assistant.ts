@@ -83,6 +83,227 @@ function findSectionRange(
   return null
 }
 
+function inferContextualAction(
+  instruction: string,
+): NonNullable<PrdAssistantRequest['contextualAction']> {
+  const normalized = instruction.trim()
+  if (/^(?:please\s+)?(?:expand|extend|add\s+detail)\b/i.test(normalized)) return 'expand'
+  if (/^(?:please\s+)?(?:clarify|tighten|simplify)\b/i.test(normalized)) return 'clarity'
+  if (/^(?:please\s+)?(?:rewrite|revise|refine|improve)\b/i.test(normalized)) return 'rewrite'
+  if (/\bconcise|shorten|trim\b/i.test(normalized)) return 'concise'
+  if (/\bexpand|extend|include\b/i.test(normalized)) return 'expand'
+  if (/\bclarity|clarify\b/i.test(normalized)) return 'clarity'
+  if (/\brewrite|revise|refine\b/i.test(normalized)) return 'rewrite'
+  return 'custom'
+}
+
+function isTechStackInstruction(instruction: string): boolean {
+  const trimmed = instruction.trim()
+  return (
+    /^(?:please\s+)?(?:i\s+(?:want|need)\s+to\s+)?(?:revise|change|replace|add|update|edit)\b[^.]{0,50}\b(?:technology|tech)\s+stack\b/i.test(
+      trimmed,
+    ) ||
+    /\b(?:technology|tech)\s+stack\b[^.]{0,80}\b(?:editing|editor|workflow|draft)\b/i.test(trimmed)
+  )
+}
+
+interface FeatureMatch {
+  id: string
+  title: string
+  description: string
+  moduleTitle: string | null
+}
+
+function findMentionedFeature(
+  project: PrdAssistantRequest['project'],
+  instruction: string,
+): FeatureMatch | null {
+  const nodes = project.featureCanvasState?.nodes ?? []
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const moduleTitleOf = (node: (typeof nodes)[number]): string | null => {
+    let parentId = node.parentId
+    while (parentId) {
+      const parent = byId.get(parentId)
+      if (!parent) return null
+      if (parent.kind === 'module') return parent.title
+      parentId = parent.parentId
+    }
+    return null
+  }
+  const lowered = instruction.toLowerCase()
+  const candidates = nodes
+    .filter(
+      (node) =>
+        (node.kind === 'feature' || node.kind === 'subfeature') && node.title.trim().length >= 3,
+    )
+    .filter((node) => lowered.includes(node.title.trim().toLowerCase()))
+    .sort((left, right) => right.title.length - left.title.length)
+  const match = candidates[0]
+  if (!match) return null
+  return {
+    id: match.id,
+    title: match.title,
+    description: match.description,
+    moduleTitle: moduleTitleOf(match),
+  }
+}
+
+interface SectionRange {
+  headingIdx: number
+  endIdx: number
+  headingText: string
+  sectionId: string | null
+}
+
+function findSectionRangeBy(
+  children: readonly PrdJsonNode[],
+  predicate: (headingText: string, headingId: string | undefined) => boolean,
+): SectionRange | null {
+  const found = findSectionRange(children, predicate)
+  if (!found) return null
+  const headingNode = children[found.headingIdx]!
+  return {
+    ...found,
+    headingText: extractPlainText(headingNode).trim(),
+    sectionId: typeof headingNode.attrs?.blockId === 'string' ? headingNode.attrs.blockId : null,
+  }
+}
+
+function resolveSectionTarget(
+  request: PrdAssistantRequest,
+  children: readonly PrdJsonNode[],
+  feature: FeatureMatch | null,
+  instruction: string,
+): SectionRange | null {
+  const lowered = instruction.toLowerCase()
+  const mappings = request.document.sectionMappings
+  const stripNumber = (text: string) => text.replace(/^\s*\d+(?:\.\d+)*[.)]?\s+/, '').trim()
+
+  if (feature) {
+    const relatedIds = new Set<string>([feature.id])
+    const nodes = request.project.featureCanvasState?.nodes ?? []
+    const byId = new Map(nodes.map((node) => [node.id, node]))
+    let current = byId.get(feature.id)
+    while (current?.parentId) {
+      const parent = byId.get(current.parentId)
+      if (!parent) break
+      if (parent.kind === 'feature') relatedIds.add(parent.id)
+      current = parent
+    }
+    for (const node of nodes) {
+      if (node.parentId === feature.id) relatedIds.add(node.id)
+    }
+    for (const mapping of mappings) {
+      if (!mapping.sourceFeatureIds.some((id) => relatedIds.has(id))) continue
+      const range = findSectionRangeBy(children, (_text, id) => id === mapping.sectionId)
+      if (range) return range
+    }
+    const direct = findSectionRangeBy(children, (text) =>
+      stripNumber(text).toLowerCase().includes(feature.title.toLowerCase()),
+    )
+    if (direct) return direct
+    if (feature.moduleTitle) {
+      const moduleRange = findSectionRangeBy(children, (text) =>
+        stripNumber(text).toLowerCase().includes(feature.moduleTitle!.toLowerCase()),
+      )
+      if (moduleRange) return moduleRange
+    }
+  }
+
+  for (const mapping of mappings) {
+    const stripped = stripNumber(mapping.headingText).toLowerCase()
+    if (stripped.length >= 3 && lowered.includes(stripped)) {
+      const range = findSectionRangeBy(
+        children,
+        (text, id) => id === mapping.sectionId || stripNumber(text).toLowerCase() === stripped,
+      )
+      if (range) return range
+    }
+  }
+
+  const headingCandidates = children
+    .map((node, index) => ({ node, index }))
+    .filter(({ node }) => node.type === 'heading')
+    .map(({ node }) => ({ node, text: extractPlainText(node).trim() }))
+    .filter(({ text }) => text.length >= 3)
+    .sort((left, right) => right.text.length - left.text.length)
+  for (const candidate of headingCandidates) {
+    const stripped = stripNumber(candidate.text).toLowerCase()
+    if (stripped.length >= 3 && lowered.includes(stripped)) {
+      const range = findSectionRangeBy(
+        children,
+        (_text, id) =>
+          (typeof candidate.node.attrs?.blockId === 'string' &&
+            id === candidate.node.attrs?.blockId) ||
+          extractPlainText(candidate.node).trim() === candidate.text,
+      )
+      if (range) return range
+    }
+  }
+
+  if (feature) {
+    return findSectionRangeBy(children, (text) =>
+      stripNumber(text).toLowerCase().includes('functional requirement'),
+    )
+  }
+  return null
+}
+
+function requirementTextFor(
+  feature: FeatureMatch | null,
+  sectionTitle: string,
+  instruction: string,
+): string {
+  const revise = /\b(?:revise|clarify|refine|update|rewrite)\b/i.test(instruction)
+  if (feature) {
+    const description = feature.description.trim()
+    if (revise) {
+      return `Clarify the ${feature.title} requirements${description ? `: ${description.replace(/\.$/, '')}` : ''}. State the preconditions, allowed actions, and resulting states explicitly without changing unrelated requirements.`
+    }
+    return `${feature.title} must cover the complete confirmed workflow${description ? `: ${description.replace(/\.$/, '')}` : ''}. Include explicit validation rules, error handling, and expected outcomes before changes are saved.`
+  }
+  if (revise) {
+    return `Clarify the ${sectionTitle} requirements by stating the expected behavior, inputs, and resulting states explicitly while preserving the confirmed scope.`
+  }
+  return `Add a requirement to ${sectionTitle} describing the actor, trigger, and expected outcome, including validation and error handling.`
+}
+
+function buildRequirementProposal(
+  request: PrdAssistantRequest,
+  baseDoc: PrdJsonNode,
+  trimmed: string,
+): PrdAssistantResponse | null {
+  if (
+    !/^(?:please\s+)?(?:add|extend|revise|update|clarify|refine|rewrite|include)\b/i.test(trimmed)
+  ) {
+    return null
+  }
+  const children = [...(baseDoc.content ?? [])]
+  const feature = findMentionedFeature(request.project, trimmed)
+  const target = resolveSectionTarget(request, children, feature, trimmed)
+  if (!target) return null
+  const sectionTitle = target.headingText.replace(/^\s*\d+(?:\.\d+)*[.)]?\s+/, '').trim()
+  const requirement = requirementTextFor(feature, sectionTitle || target.headingText, trimmed)
+  const existingText = extractPlainText(baseDoc).toLowerCase()
+  if (existingText.includes(requirement.toLowerCase())) {
+    return {
+      kind: 'informational',
+      assistantMessage: `${sectionTitle || target.headingText} already includes this requirement. No duplicate change was proposed.`,
+    }
+  }
+  children.splice(target.endIdx, 0, paragraphNode(requirement))
+  const proposal = createProposalObject(
+    request,
+    { ...baseDoc, content: children },
+    `Prepared a focused ${feature ? feature.title : sectionTitle || target.headingText} requirement update in ${target.headingText}.`,
+  )
+  return {
+    kind: 'proposal',
+    assistantMessage: proposal.assistantSummary,
+    proposal,
+  }
+}
+
 function createProposalObject(
   request: PrdAssistantRequest,
   proposedDocRaw: PrdJsonNode,
@@ -131,21 +352,24 @@ function buildContextualTransformation(
       ? targetSection.headingIdx + 1
       : -1
 
-  if (targetBlockIdx < 0 || targetBlockIdx >= children.length) {
+  const emptySectionInsertAt =
+    targetSection && !ctx.blockId && targetSection.headingIdx + 1 >= targetSection.endIdx
+      ? targetSection.headingIdx + 1
+      : null
+  if (emptySectionInsertAt === null && (targetBlockIdx < 0 || targetBlockIdx >= children.length)) {
     return null
   }
 
-  const targetBlock = children[targetBlockIdx]!
-  if (targetBlock.type === 'heading' && !ctx.blockId) {
-    return null
-  }
-
-  const originalText = extractPlainText(targetBlock).trim() || ctx.selectedText.trim()
+  const targetBlock = emptySectionInsertAt === null ? children[targetBlockIdx] : undefined
+  const targetingHeading = !targetBlock || (targetBlock.type === 'heading' && !ctx.blockId)
+  const originalText = targetingHeading
+    ? ctx.selectedText.trim() || ctx.contextExcerpt.trim() || ctx.sectionTitle
+    : extractPlainText(targetBlock).trim() || ctx.selectedText.trim()
   if (!originalText) {
     return null
   }
 
-  const action = request.contextualAction ?? 'custom'
+  const action = request.contextualAction ?? inferContextualAction(request.instruction)
   let transformed = originalText
 
   switch (action) {
@@ -170,13 +394,39 @@ function buildContextualTransformation(
     transformed = `${originalText} (Clarified acceptance boundaries.)`
   }
 
-  const existingBlockId =
-    typeof targetBlock.attrs?.blockId === 'string' ? targetBlock.attrs.blockId : undefined
-  children[targetBlockIdx] = paragraphNode(transformed, existingBlockId)
+  if (targetingHeading) {
+    const insertAt = targetBlockIdx >= 0 ? targetBlockIdx : emptySectionInsertAt
+    if (insertAt === null || insertAt < 0) return null
+    children.splice(insertAt, 0, paragraphNode(transformed))
+  } else {
+    const existingBlockId =
+      typeof targetBlock?.attrs?.blockId === 'string' ? targetBlock.attrs.blockId : undefined
+    children[targetBlockIdx] = paragraphNode(transformed, existingBlockId)
+  }
 
   return {
     nextDoc: { ...doc, content: children },
     summary: `Prepared a targeted revision for ${ctx.sectionTitle} without modifying other sections.`,
+  }
+}
+
+function buildContextualEditResponse(
+  request: PrdAssistantRequest,
+  baseDoc: PrdJsonNode,
+): PrdAssistantResponse {
+  const ctxResult = buildContextualTransformation(request, baseDoc)
+  if (!ctxResult) {
+    return {
+      kind: 'informational',
+      assistantMessage:
+        'Select a specific paragraph or requirement inside the Spec first so I can propose a scoped revision.',
+    }
+  }
+  const proposal = createProposalObject(request, ctxResult.nextDoc, ctxResult.summary)
+  return {
+    kind: 'proposal',
+    assistantMessage: ctxResult.summary,
+    proposal,
   }
 }
 
@@ -272,29 +522,12 @@ export function createMockPrdAssistantService(): PrdAssistantService {
         }
       }
 
-      // Contextual Edit (from "Edit with AI" or attached selectedContext chip)
-      if (request.contextualAction || request.selectedContext) {
-        const ctxResult = buildContextualTransformation(request, baseDoc)
-        if (!ctxResult) {
-          return {
-            kind: 'informational',
-            assistantMessage:
-              'Select a specific paragraph or requirement inside the Spec first so I can propose a scoped revision.',
-          }
-        }
-        const proposal = createProposalObject(request, ctxResult.nextDoc, ctxResult.summary)
-        return {
-          kind: 'proposal',
-          assistantMessage: ctxResult.summary,
-          proposal,
-        }
-      }
-
-      if (request.quickAction === 'improve') {
+      // Technology decisions live in the canonical Tech Stack draft. Never
+      // propose a Spec paragraph edit as if it changed the confirmed stack.
+      if (isTechStackInstruction(trimmed)) {
         return {
           kind: 'informational',
-          assistantMessage:
-            'Select any text or section in the Spec and click "Edit with AI" (or mention the section name) to review a targeted improvement proposal.',
+          assistantMessage: `Technology decisions for ${request.project.name} are stored in the Tech Stack draft, separate from the Spec. I can help identify what to replace or add, but this conversation cannot modify the canonical stack. Open Tech Stack from the workspace navigation and apply the change through the existing Tech Stack editor so its save and revision validation stay authoritative. Any saved stack change will continue to trigger the normal Spec source-drift review. No technology stack changes were made here.`,
         }
       }
 
@@ -341,7 +574,12 @@ export function createMockPrdAssistantService(): PrdAssistantService {
       }
 
       // Source-backed Fintrack recurring transaction edit (computed truthfully from actual doc blocks!)
-      if (lower.includes('recurring')) {
+      const hasTransactionSection = headings.some(
+        (heading) =>
+          heading.sectionId === 'sec_transaction_management' ||
+          heading.text.toLowerCase().includes('transaction management'),
+      )
+      if (lower.includes('recurring') && hasTransactionSection) {
         const nextDoc = cloneDoc(baseDoc)
         const children = [...(nextDoc.content ?? [])]
         const txRange = findSectionRange(
@@ -415,6 +653,34 @@ export function createMockPrdAssistantService(): PrdAssistantService {
             assistantMessage: proposal.assistantSummary,
             proposal,
           }
+        }
+      }
+
+      const selectionEdit =
+        request.contextualAction ||
+        (request.selectedContext &&
+          /\b(?:selected|this)\s+(?:requirement|requirements|text|paragraph|section|wording)\b/i.test(
+            trimmed,
+          ))
+      if (selectionEdit) {
+        return buildContextualEditResponse(request, baseDoc)
+      }
+
+      const requirementResponse = buildRequirementProposal(request, baseDoc, trimmed)
+      if (requirementResponse) {
+        return requirementResponse
+      }
+
+      // Contextual Edit (from "Edit with AI" or attached selectedContext chip)
+      if (request.contextualAction || request.selectedContext) {
+        return buildContextualEditResponse(request, baseDoc)
+      }
+
+      if (request.quickAction === 'improve') {
+        return {
+          kind: 'informational',
+          assistantMessage:
+            'Select any text or section in the Spec and click "Edit with AI" (or mention the section name) to review a targeted improvement proposal.',
         }
       }
 
