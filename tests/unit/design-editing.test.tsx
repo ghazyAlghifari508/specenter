@@ -744,6 +744,9 @@ describe('DesignCanvas direct editing UI', () => {
     expect(iframe.getAttribute('sandbox')).toBe('')
 
     click(editTool)
+    const selectTool = container.querySelector<HTMLButtonElement>('[aria-label="Select tool"]')
+    expect(selectTool?.getAttribute('aria-pressed')).toBe('false')
+    expect(editTool?.getAttribute('aria-pressed')).toBe('true')
     const editingIframe = editIframe()
     expect(editingIframe.getAttribute('sandbox')).toBe('allow-scripts')
     expect(editingIframe.getAttribute('data-editing')).toBe('true')
@@ -757,6 +760,12 @@ describe('DesignCanvas direct editing UI', () => {
 
     const handButton = container.querySelector<HTMLButtonElement>('[aria-label="Pan tool"]')
     click(handButton)
+    expect(editIframe().getAttribute('sandbox')).toBe('')
+
+    click(editTool)
+    click(selectTool)
+    expect(selectTool?.getAttribute('aria-pressed')).toBe('true')
+    expect(editTool?.getAttribute('aria-pressed')).toBe('false')
     expect(editIframe().getAttribute('sandbox')).toBe('')
   })
 

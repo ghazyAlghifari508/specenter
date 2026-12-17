@@ -23,6 +23,10 @@ export function FloatingTools({
   editActive = false,
   onEditTool,
 }: FloatingToolsProps) {
+  // Edit mode is a Design-only third tool. It reuses the selection pointer but
+  // must not leave Select looking pressed at the same time.
+  const selectActive = toolMode === 'select' && !editActive
+  const panActive = toolMode === 'pan' && !editActive
   return (
     <div
       role="toolbar"
@@ -33,11 +37,11 @@ export function FloatingTools({
         type="button"
         aria-label="Select tool"
         title="Select (V)"
-        aria-pressed={toolMode === 'select'}
+        aria-pressed={selectActive}
         onClick={() => onChangeToolMode('select')}
         className={cn(
           'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
-          toolMode === 'select'
+          selectActive
             ? 'bg-accent-soft text-accent'
             : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
         )}
@@ -49,11 +53,11 @@ export function FloatingTools({
         type="button"
         aria-label="Pan tool"
         title="Pan (H)"
-        aria-pressed={toolMode === 'pan'}
+        aria-pressed={panActive}
         onClick={() => onChangeToolMode('pan')}
         className={cn(
           'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
-          toolMode === 'pan'
+          panActive
             ? 'bg-accent-soft text-accent'
             : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
         )}
