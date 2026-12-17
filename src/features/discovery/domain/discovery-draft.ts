@@ -3,12 +3,48 @@ import {
   DEFAULT_DISCOVERY_QUESTIONS,
   isAnswerProvided,
   resolveAnswerLabels,
+  type ConfirmedDiscoveryContext,
   type DiscoveryDraft,
+  type DiscoveryQuestion,
 } from '@/schemas/discovery'
 
 const DEFAULT_QUESTION_BY_ID = new Map(
   DEFAULT_DISCOVERY_QUESTIONS.map((question) => [question.id, question]),
 )
+
+/**
+ * Resolves the questions shown in read-only confirmed Discovery: persisted
+ * confirmed items are matched back to the live sequence by stable question id
+ * where available so option labels stay resolvable. Confirmed items from an
+ * older sequence keep a stub question built from the item itself.
+ */
+export function resolveConfirmedDiscoveryQuestions(
+  confirmed: ConfirmedDiscoveryContext,
+  questions: readonly DiscoveryQuestion[],
+): DiscoveryQuestion[] {
+  const questionById = new Map(questions.map((question) => [question.id, question]))
+  return confirmed.items.map((item) => {
+    const matched = questionById.get(item.questionId)
+    if (matched) {
+      return matched
+    }
+    return {
+      id: item.questionId,
+      code: item.code,
+      sectionTitle: item.sectionTitle,
+      prompt: item.prompt,
+      helperText: '',
+      type: 'free-text',
+      presentation: 'rows',
+      required: false,
+      allowOther: false,
+      allowAddFeature: false,
+      allowNotSureYet: false,
+      allowNothingElse: false,
+      options: [],
+    }
+  })
+}
 
 function migrateLegacyAdaptiveAnswers(draft: DiscoveryDraft, answers: DiscoveryDraft['answers']) {
   const questionById = new Map(draft.questions.map((question) => [question.id, question]))

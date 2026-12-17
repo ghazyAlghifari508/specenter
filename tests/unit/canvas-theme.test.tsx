@@ -167,9 +167,7 @@ describe('planning canvas theme resolution', () => {
               positions={{}}
               collapsedIds={[]}
               selectedNodeIds={[]}
-              searchQuery=""
               toolMode="select"
-              focusNodeRequest={null}
               fitViewNonce={0}
               onSelectNodes={() => {}}
               onToggleCollapse={() => {}}
@@ -321,7 +319,6 @@ describe('planning canvas theme resolution', () => {
     expect(container.textContent).toContain('Build plan')
     expect(container.textContent).toContain('2 phases · 3 implementation tasks')
     expect(container.textContent).toContain('1/2')
-    expect(container.textContent).toContain('Not started')
     expect(container.textContent).toContain('Important')
     const taskCheckbox = container.querySelector<HTMLButtonElement>(
       '[aria-label="Select Connect the canvas dependency"]',

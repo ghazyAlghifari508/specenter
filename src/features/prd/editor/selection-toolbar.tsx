@@ -1,6 +1,6 @@
 import { type Editor } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
-import { Sparkles } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import type { SelectedPrdContext } from '@/schemas/prd'
 
 export interface SelectionToolbarProps {
@@ -93,7 +93,7 @@ export function SelectionToolbar({
         }}
         className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
       >
-        <Sparkles className="size-3.5" aria-hidden="true" />
+        <MessageSquare className="size-3.5" aria-hidden="true" />
         <span>Edit with AI</span>
       </button>
     </BubbleMenu>

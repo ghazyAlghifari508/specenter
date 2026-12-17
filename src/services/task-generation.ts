@@ -24,6 +24,10 @@ export class TaskGenerationError extends Error {
   }
 }
 
+export interface TaskGenerationProgress {
+  stages: readonly string[]
+}
+
 export interface TaskGenerationRequest {
   project: ProjectRecord
   workspace: AcWorkspaceState
@@ -40,6 +44,7 @@ export interface TaskGenerationRequest {
   delayMs?: number
   signal?: AbortSignal
   simulateOutcome?: TaskGenerationOutcome
+  onProgress?: (progress: TaskGenerationProgress) => void
 }
 
 export interface TaskGenerationService {

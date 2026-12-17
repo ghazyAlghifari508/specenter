@@ -19,11 +19,6 @@ import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { useToast } from '@/components/ui/toast'
-import {
-  GENERATION_STATE_VISIBILITY_DELAY_MS,
-  GenerationErrorView,
-  GenerationState,
-} from '@/components/brand'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { ProjectContextPanel } from '@/features/prd/context/project-context-panel'
 import {
@@ -34,12 +29,13 @@ import {
 import type { PrdDocument } from '@/schemas/prd'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
+import { useProjectQuery, useSaveAcWorkspaceMutation } from '@/features/projects/hooks/use-projects'
 import {
-  useCompletePrdAndGenerateAcMutation,
-  useProjectQuery,
-  useSaveAcWorkspaceMutation,
-  useSaveDesignGenerationResultMutation,
-} from '@/features/projects/hooks/use-projects'
+  artifactIsOpenable,
+  GenerationWorkflowBoundary,
+  useGenerationWorkflow,
+} from '@/features/generation/generation-workflow'
+import { AcGenerationView } from '@/features/generation/components/generation-progress'
 import { resolveWorkspacePrimaryAction } from '@/components/layout/main-workspace/workspace-actions'
 import {
   resolveArtifactAvailability,
@@ -59,14 +55,10 @@ import {
   markProposalFailed,
 } from './domain/diff'
 import { detectWorkspaceDrift } from './domain/drift'
-import { useTaskGeneration } from './hooks/use-task-generation'
 import { type AcAssistantService, type SelectedAcContext } from '@/services/ac-assistant'
 import type { AcceptanceCriteriaGenerationService } from '@/services/acceptance-criteria-generation'
-import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { mockAcAssistantService } from '@/services/mock/ac-assistant'
 import { mockProjectService } from '@/services/mock/projects'
-import { mockTaskGenerationService } from '@/services/mock/task-generation'
-import { mockDesignGenerationService } from '@/services/mock/design-generation'
 import type { ProjectService } from '@/services/projects'
 import type { DesignGenerationService } from '@/services/design-generation'
 import type { TaskGenerationService } from '@/services/task-generation'
@@ -113,26 +105,11 @@ interface AcWorkspaceSessionProps {
   targetCriterionId?: string
   generationResult: AcceptanceCriteriaGenerationResult | null
   projectService: ProjectService
-  acGenerationService: AcceptanceCriteriaGenerationService
-  taskGenerationService: TaskGenerationService
-  designGenerationService: DesignGenerationService
-  assistantDelayMs?: number
-  taskGenerationDelayMs?: number
-  designGenerationDelayMs?: number
-  planTier?: string
 }
 
-interface DesignGenerationState {
-  phase: 'generating' | 'error'
-  operationId: string
-  message?: string
-  failureKind?: 'generation' | 'save-failed' | 'precondition'
-}
-
-interface AcGenerationState {
-  phase: 'generating' | 'error'
-  operationId: string
-  message?: string
+interface AcActionError {
+  message: string
+  target: 'design' | 'tasks'
 }
 
 function formatCriterionField(
@@ -396,20 +373,12 @@ function AcWorkspaceSession({
   targetCriterionId,
   generationResult,
   projectService,
-  acGenerationService,
-  taskGenerationService,
-  designGenerationService,
-  assistantDelayMs,
-  taskGenerationDelayMs,
-  designGenerationDelayMs,
-  planTier,
 }: AcWorkspaceSessionProps) {
   const navigate = useNavigate()
   const toast = useToast()
   const ownerId = project.ownerId
+  const generation = useGenerationWorkflow(project.id)
   const saveMutation = useSaveAcWorkspaceMutation(ownerId, projectService)
-  const generateAcMutation = useCompletePrdAndGenerateAcMutation(ownerId, projectService)
-  const saveDesignMutation = useSaveDesignGenerationResultMutation(ownerId, projectService)
 
   const featureNodes = useMemo<FeatureHierarchyNode[]>(
     () => project.featureCanvasState?.nodes ?? [],
@@ -475,30 +444,8 @@ function AcWorkspaceSession({
   const [isRestoringVersion, setIsRestoringVersion] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [applyFailureProposalId, setApplyFailureProposalId] = useState<string | null>(null)
-  const [acGeneration, setAcGeneration] = useState<AcGenerationState | null>(null)
-  const [designGeneration, setDesignGeneration] = useState<DesignGenerationState | null>(null)
-  const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
-  const [isDesignGenerationVisible, setIsDesignGenerationVisible] = useState(false)
   const [taskReviewOpen, setTaskReviewOpen] = useState(false)
-  const designAbortRef = useRef<AbortController | null>(null)
-  const designSeqRef = useRef(0)
-  const designStartRef = useRef(false)
-  const acAbortRef = useRef<AbortController | null>(null)
-  const acGenerationVisibilityTimerRef = useRef<number | null>(null)
-  const designGenerationVisibilityTimerRef = useRef<number | null>(null)
-
-  useEffect(
-    () => () => {
-      designSeqRef.current += 1
-      acAbortRef.current?.abort()
-      designAbortRef.current?.abort()
-      if (acGenerationVisibilityTimerRef.current) {
-        clearTimeout(acGenerationVisibilityTimerRef.current)
-      }
-      clearTimeout(designGenerationVisibilityTimerRef.current ?? undefined)
-    },
-    [],
-  )
+  const [actionError, setActionError] = useState<AcActionError | null>(null)
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
@@ -546,26 +493,6 @@ function AcWorkspaceSession({
     },
     [isOnline, project.id, saveMutation],
   )
-
-  const {
-    taskGeneration,
-    isTaskGenerationVisible,
-    startTaskGeneration,
-    runTaskGeneration,
-    resetTaskGeneration,
-  } = useTaskGeneration({
-    project,
-    ownerId,
-    projectService,
-    taskGenerationService,
-    taskGenerationDelayMs,
-    getSnapshot: () => workspaceRef.current,
-    persistSnapshot: (snapshot) => persistNow(snapshot),
-    onDriftReviewRequired: () => setTaskReviewOpen(true),
-    onNavigateToTasks: () =>
-      navigate({ to: '/projects/$projectId/tasks', params: { projectId: project.id } }),
-    onGenerationStart: () => setTaskReviewOpen(false),
-  })
 
   useEffect(() => {
     if (saveState !== 'saving' || restoreInFlightRef.current) {
@@ -891,76 +818,22 @@ function AcWorkspaceSession({
   }
 
   async function handleGenerateFromPrd() {
-    if (!document) {
-      setAcGeneration({
-        phase: 'error',
-        operationId: '',
-        message: 'A confirmed Spec is required before generating criteria.',
-      })
+    setActionError(null)
+    if (!document || !project.prdWorkspaceState) {
+      setNotice('A confirmed Spec is required before generating criteria.')
       return
     }
-    if (workspaceRef.current.criteria.length > 0 || acAbortRef.current) return
-    const controller = new AbortController()
-    acAbortRef.current = controller
-    const operationId = `ac_op_${Date.now()}`
-    setAcGeneration({ phase: 'generating', operationId })
-    setIsAcGenerationVisible(false)
-    if (acGenerationVisibilityTimerRef.current) {
-      clearTimeout(acGenerationVisibilityTimerRef.current)
-    }
-    acGenerationVisibilityTimerRef.current = window.setTimeout(() => {
-      acGenerationVisibilityTimerRef.current = null
-      if (!controller.signal.aborted && acAbortRef.current === controller) {
-        setIsAcGenerationVisible(true)
-      }
-    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
-    try {
-      const result = await acGenerationService.generateAcceptanceCriteria({
-        operationId,
-        project,
-        document,
-        planTier,
-        signal: controller.signal,
-        delayMs: assistantDelayMs,
-      })
-      if (
-        controller.signal.aborted ||
-        result.projectId !== project.id ||
-        result.sourcePrdRevision !== document.meaningfulRevision
-      ) {
-        throw new Error('The generated result no longer matches this project.')
-      }
-      await generateAcMutation.mutateAsync({
-        projectId: project.id,
-        prdWorkspaceState: project.prdWorkspaceState!,
-        acGenerationResult: result,
-      })
-      if (controller.signal.aborted) return
-      setAcGeneration(null)
-      setIsAcGenerationVisible(false)
-      setNotice('Acceptance criteria generated from the Spec.')
-    } catch (error) {
-      if (controller.signal.aborted) {
-        setAcGeneration(null)
-      } else {
-        setAcGeneration({
-          phase: 'error',
-          operationId,
-          message:
-            error instanceof Error ? error.message : 'Could not generate acceptance criteria.',
-        })
-      }
-    } finally {
-      if (acGenerationVisibilityTimerRef.current) {
-        clearTimeout(acGenerationVisibilityTimerRef.current)
-        acGenerationVisibilityTimerRef.current = null
-      }
-      if (acAbortRef.current === controller) acAbortRef.current = null
+    if (workspaceRef.current.criteria.length > 0 || generation.isActive('ac')) return
+    const started = generation.startAcGeneration({
+      prdWorkspaceState: project.prdWorkspaceState,
+    })
+    if (!started.ok) {
+      setNotice(started.error ?? 'Could not generate acceptance criteria.')
     }
   }
 
   async function startDesignGeneration() {
-    if (designStartRef.current || designGeneration?.phase === 'generating') return
+    if (generation.isActive('design')) return
     if (project.designGenerationResult) {
       await navigate({
         to: '/projects/$projectId/design',
@@ -970,155 +843,119 @@ function AcWorkspaceSession({
       return
     }
     if (!document) {
-      setDesignGeneration({
-        phase: 'error',
-        operationId: '',
-        failureKind: 'precondition',
+      setActionError({
+        target: 'design',
         message: 'A confirmed Spec is required before generating design.',
       })
       return
     }
-    if (workspaceRef.current.criteria.length === 0) {
-      setDesignGeneration({
-        phase: 'error',
-        operationId: '',
-        failureKind: 'precondition',
+    const snapshot = workspaceRef.current
+    if (snapshot.criteria.length === 0) {
+      setActionError({
+        target: 'design',
         message: 'Generate acceptance criteria before generating design.',
       })
       return
     }
-    await runDesignGeneration(document)
-  }
-
-  async function runDesignGeneration(activeDocument: PrdDocument) {
-    if (designStartRef.current) return
-    if (project.designGenerationResult) {
-      await navigate({
-        to: '/projects/$projectId/design',
-        params: { projectId: project.id },
-        search: {},
-      })
-      return
-    }
-    designStartRef.current = true
-    const operationId = `designgen_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-    const requestId = designSeqRef.current + 1
-    designSeqRef.current = requestId
-    const snapshot = workspaceRef.current
-    const controller = new AbortController()
-    designAbortRef.current = controller
-    setDesignGeneration({ phase: 'generating', operationId })
-    setIsDesignGenerationVisible(false)
-    clearTimeout(designGenerationVisibilityTimerRef.current ?? undefined)
-    designGenerationVisibilityTimerRef.current = window.setTimeout(() => {
-      designGenerationVisibilityTimerRef.current = null
-      if (
-        !controller.signal.aborted &&
-        requestId === designSeqRef.current &&
-        designAbortRef.current === controller
-      ) {
-        setIsDesignGenerationVisible(true)
-      }
-    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
-    try {
-      const isPersisted = await persistNow(snapshot)
-      if (requestId !== designSeqRef.current || controller.signal.aborted) return
-      if (!isPersisted) {
-        designStartRef.current = false
-        setDesignGeneration({
-          phase: 'error',
-          operationId,
-          failureKind: 'save-failed',
+    setActionError(null)
+    const needsPersist =
+      saveState !== 'saved' ||
+      !project.acWorkspaceState ||
+      project.acWorkspaceState.revision !== snapshot.revision
+    if (!isOnline || needsPersist) {
+      const saved = await persistNow(snapshot)
+      if (!saved) {
+        setActionError({
+          target: 'design',
           message:
             'Acceptance criteria could not be saved before design generation. Retry the save, then try again.',
         })
         return
       }
-
-      const result = await designGenerationService.generateDesign({
-        operationId,
-        project,
-        document: activeDocument,
-        acWorkspace: snapshot,
-        signal: controller.signal,
-        delayMs: designGenerationDelayMs,
-      })
-      if (
-        requestId !== designSeqRef.current ||
-        controller.signal.aborted ||
-        result.projectId !== project.id ||
-        result.sourceReferences.specificationVersionId !== activeDocument.documentRevision ||
-        result.sourceReferences.acceptanceCriteriaVersionId !== snapshot.revision
-      ) {
-        if (!controller.signal.aborted && requestId === designSeqRef.current) {
-          setDesignGeneration({
-            phase: 'error',
-            operationId,
-            failureKind: 'precondition',
-            message:
-              'The Spec or acceptance criteria changed during generation. The existing design artifact, if any, was preserved.',
-          })
-          designStartRef.current = false
-        }
-        return
-      }
-      const latestProject = await projectService.getProject({ ownerId, projectId: project.id })
-      if (requestId !== designSeqRef.current || controller.signal.aborted) return
-      if (latestProject?.designGenerationResult) {
-        designStartRef.current = false
-        await navigate({
-          to: '/projects/$projectId/design',
-          params: { projectId: project.id },
-          search: {},
-        })
-        if (requestId === designSeqRef.current && !controller.signal.aborted) {
-          setDesignGeneration(null)
-          setIsDesignGenerationVisible(false)
-        }
-        return
-      }
-      await saveDesignMutation.mutateAsync({ projectId: project.id, result })
-      if (requestId !== designSeqRef.current || controller.signal.aborted) return
-      designStartRef.current = false
-      await navigate({
-        to: '/projects/$projectId/design',
-        params: { projectId: project.id },
-        search: {},
-      })
-      if (requestId === designSeqRef.current && !controller.signal.aborted) {
-        setDesignGeneration(null)
-        setIsDesignGenerationVisible(false)
-      }
-    } catch (error) {
-      if (requestId !== designSeqRef.current || controller.signal.aborted) {
-        return
-      }
-      setDesignGeneration({
-        phase: 'error',
-        operationId,
-        message: error instanceof Error ? error.message : undefined,
-      })
-      designStartRef.current = false
-    } finally {
-      if (designGenerationVisibilityTimerRef.current) {
-        clearTimeout(designGenerationVisibilityTimerRef.current)
-        designGenerationVisibilityTimerRef.current = null
-      }
-      if (designAbortRef.current === controller) designAbortRef.current = null
     }
+    const started = generation.startDesignGeneration({
+      project,
+      document,
+      acWorkspace: snapshot,
+    })
+    if (!started.ok) {
+      setActionError({
+        target: 'design',
+        message: started.error ?? "Couldn't start design generation.",
+      })
+      return
+    }
+    await navigate({
+      to: '/projects/$projectId/design',
+      params: { projectId: project.id },
+      search: {},
+    })
   }
 
-  function resetDesignGeneration() {
-    designSeqRef.current += 1
-    designAbortRef.current?.abort()
-    designAbortRef.current = null
-    designStartRef.current = false
-    if (designGenerationVisibilityTimerRef.current) {
-      clearTimeout(designGenerationVisibilityTimerRef.current)
-      designGenerationVisibilityTimerRef.current = null
+  async function launchTaskGeneration(skipDriftReview = false) {
+    if (generation.isActive('tasks')) return
+    if (artifactAvailability.tasks) {
+      await navigate({ to: '/projects/$projectId/tasks', params: { projectId: project.id } })
+      return
     }
-    setIsDesignGenerationVisible(false)
-    setDesignGeneration(null)
+    const snapshot = workspaceRef.current
+    const activeDocument = project.prdWorkspaceState?.document ?? null
+    const check = generation.checkTaskGenerationPreconditions({
+      project,
+      workspace: snapshot,
+      document: activeDocument,
+    })
+    if (!check.ok) {
+      if (check.kind === 'drift' && !skipDriftReview) {
+        setTaskReviewOpen(true)
+        return
+      }
+      if (check.kind === 'precondition') {
+        setActionError({ target: 'tasks', message: check.message })
+        return
+      }
+    }
+    if (!activeDocument) {
+      setActionError({
+        target: 'tasks',
+        message: 'A confirmed Spec is required before generating tasks.',
+      })
+      return
+    }
+    setTaskReviewOpen(false)
+    setActionError(null)
+    const needsPersist =
+      saveState !== 'saved' ||
+      !project.acWorkspaceState ||
+      project.acWorkspaceState.revision !== snapshot.revision
+    if (!isOnline || needsPersist) {
+      const saved = await persistNow(snapshot)
+      if (!saved) {
+        setActionError({
+          target: 'tasks',
+          message:
+            'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
+        })
+        return
+      }
+    }
+    const started = generation.startTaskGeneration({
+      project,
+      workspace: snapshot,
+      document: activeDocument,
+    })
+    if (!started.ok) {
+      setActionError({
+        target: 'tasks',
+        message: started.error ?? "Couldn't start build plan generation.",
+      })
+      return
+    }
+    await navigate({ to: '/projects/$projectId/tasks', params: { projectId: project.id } })
+  }
+
+  function startTaskGeneration() {
+    void launchTaskGeneration(false)
   }
 
   function navigateToArtifact(artifact: 'prd' | 'ac' | 'design' | 'tasks', sectionId?: string) {
@@ -1267,87 +1104,31 @@ function AcWorkspaceSession({
     /non-functional requirements/i.test(item.label),
   )?.id
   const nonFunctionalText = getPrdSectionText(document, nonFunctionalSectionId)
-  const acGenerationContent =
-    acGeneration?.phase === 'generating' ? (
-      isAcGenerationVisible ? (
-        <GenerationState operation="acceptance-criteria" />
-      ) : undefined
-    ) : acGeneration ? (
-      <GenerationErrorView
-        title="Couldn't generate acceptance criteria"
-        description="Your Spec is saved. Try again or return to your document."
-        backLabel="Back to criteria"
-        onBack={() => {
-          setIsAcGenerationVisible(false)
-          setAcGeneration(null)
-        }}
-        onRetry={() => void handleGenerateFromPrd()}
-      />
-    ) : undefined
-  const taskGenerationContent =
-    taskGeneration?.phase === 'generating' ? (
-      isTaskGenerationVisible ? (
-        <GenerationState operation="tasks" />
-      ) : undefined
-    ) : taskGeneration ? (
-      <GenerationErrorView
-        title="Couldn't generate tasks"
-        description={
-          taskGeneration.failureKind === 'save-failed'
-            ? 'Your acceptance criteria could not be saved. Retry the save, then try again.'
-            : taskGeneration.failureKind === 'precondition'
-              ? (taskGeneration.message ??
-                'Review your acceptance criteria before generating tasks.')
-              : 'Your acceptance criteria are saved. You can try again.'
-        }
-        backLabel="Back to AC"
-        onBack={resetTaskGeneration}
-        onRetry={() => void startTaskGeneration()}
-      />
-    ) : undefined
-  const designGenerationContent =
-    designGeneration?.phase === 'generating' ? (
-      isDesignGenerationVisible ? (
-        <GenerationState operation="design" />
-      ) : undefined
-    ) : designGeneration ? (
-      <GenerationErrorView
-        title="Couldn't generate design"
-        description={
-          designGeneration.failureKind === 'save-failed'
-            ? 'Your acceptance criteria could not be saved. Retry the save, then try again.'
-            : designGeneration.failureKind === 'precondition'
-              ? (designGeneration.message ??
-                'Review your acceptance criteria before generating design.')
-              : 'Your Spec and acceptance criteria are saved. You can try again.'
-        }
-        backLabel="Back to AC"
-        onBack={resetDesignGeneration}
-        onRetry={() => void startDesignGeneration()}
-      />
-    ) : undefined
-  const artifactGenerationContent =
-    acGenerationContent ?? taskGenerationContent ?? designGenerationContent
-  const artifactGenerationActive = artifactGenerationContent !== undefined
+  const acOperation = generation.operationFor('ac')
+  const showAcGeneration = Boolean(
+    acOperation && !artifactAvailability.ac && workspaceState.criteria.length === 0,
+  )
+  const anyGenerationActive =
+    generation.isActive('ac') || generation.isActive('design') || generation.isActive('tasks')
 
   return (
     <WorkspaceLayout
       projectName={project.name}
       activeArtifact="ac"
-      hasAc={artifactAvailability.ac}
+      hasAc={artifactIsOpenable('ac', artifactAvailability.ac, generation.operations)}
       acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview) || drift.hasDrift}
-      hasDesign={artifactAvailability.design}
+      hasDesign={artifactIsOpenable('design', artifactAvailability.design, generation.operations)}
       designNotApplicable={designNotApplicable}
-      hasTasks={artifactAvailability.tasks}
+      hasTasks={artifactIsOpenable('tasks', artifactAvailability.tasks, generation.operations)}
       tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
       saveState={saveState}
-      activePanel={artifactGenerationActive ? null : visiblePanel}
-      generationContent={artifactGenerationContent}
+      activePanel={visiblePanel}
       implementationEntitled={implementationActions.implementationEntitled}
       implementationAccessLoading={implementationActions.implementationAccessLoading}
       implementationTriggerRef={implementationActions.implementationTriggerRef}
       exportPending={implementationActions.exportPending}
       primaryActionDisabled={
+        anyGenerationActive ||
         Boolean(historicalVersion || compareVersion) ||
         (!artifactAvailability.tasks && workspaceState.criteria.length === 0)
       }
@@ -1373,7 +1154,8 @@ function AcWorkspaceSession({
       }}
       onSelectArtifact={(artifact) => {
         // Locked tabs are genuinely disabled; protect against stale callbacks only.
-        if (!artifactAvailability[artifact]) return
+        const openable = artifactAvailability[artifact] || Boolean(generation.operations[artifact])
+        if (!openable) return
         navigateToArtifact(artifact)
       }}
       onNavigateFeatureCanvas={() =>
@@ -1401,6 +1183,7 @@ function AcWorkspaceSession({
       onOpenExport={implementationActions.exportProjectZip}
       onImplementWithAI={implementationActions.openImplementationPrompt}
       onPrimaryAction={() => {
+        if (anyGenerationActive) return
         const kind = resolveWorkspacePrimaryAction({
           activeArtifact: 'ac',
           hasAc: artifactAvailability.ac,
@@ -1421,7 +1204,9 @@ function AcWorkspaceSession({
       onRetrySave={() => void persistNow(workspaceRef.current)}
     >
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
-        {compareVersion ? (
+        {showAcGeneration && acOperation ? (
+          <AcGenerationView project={project} operation={acOperation} />
+        ) : compareVersion ? (
           <ArtifactVersionDiff
             historicalLabel={compareVersion.title}
             sections={compareSections}
@@ -1442,6 +1227,34 @@ function AcWorkspaceSession({
                 operationLabel="Retry apply"
                 onRetry={() => handleApplyProposal(applyFailureProposal.id)}
               />
+            ) : null}
+            {actionError ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
+              >
+                <span>{actionError.message}</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      actionError.target === 'design'
+                        ? void startDesignGeneration()
+                        : void launchTaskGeneration(false)
+                    }
+                    className="rounded-[6px] border border-border px-2 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActionError(null)}
+                    className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
             ) : null}
 
             <div className="contents">
@@ -1864,7 +1677,7 @@ function AcWorkspaceSession({
         }}
         onContinue={() => {
           setTaskReviewOpen(false)
-          if (document) void runTaskGeneration(document)
+          void launchTaskGeneration(true)
         }}
       />
     </WorkspaceLayout>
@@ -1889,7 +1702,20 @@ export function AcWorkspacePage(props: AcWorkspacePageProps) {
       projectService={props.projectService}
       services={services}
     >
-      <AcWorkspacePageContent {...props} />
+      <GenerationWorkflowBoundary
+        projectId={props.projectId}
+        overrides={{
+          projectService: props.projectService,
+          acGenerationService: props.acGenerationService,
+          designGenerationService: props.designGenerationService,
+          designGenerationDelayMs: props.designGenerationDelayMs,
+          taskGenerationService: props.taskGenerationService,
+          taskGenerationDelayMs: props.taskGenerationDelayMs,
+          planTier: props.planTier,
+        }}
+      >
+        <AcWorkspacePageContent key={props.projectId} {...props} />
+      </GenerationWorkflowBoundary>
     </ProjectAssistantBoundary>
   )
 }
@@ -1898,13 +1724,6 @@ function AcWorkspacePageContent({
   projectId,
   targetCriterionId,
   projectService = mockProjectService,
-  acGenerationService = mockAcceptanceCriteriaGenerationService,
-  taskGenerationService = mockTaskGenerationService,
-  designGenerationService = mockDesignGenerationService,
-  assistantDelayMs,
-  taskGenerationDelayMs,
-  designGenerationDelayMs,
-  planTier,
 }: AcWorkspacePageProps) {
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -1930,13 +1749,6 @@ function AcWorkspacePageContent({
       targetCriterionId={targetCriterionId}
       generationResult={project.acceptanceCriteriaGenerationResult ?? null}
       projectService={projectService}
-      acGenerationService={acGenerationService}
-      taskGenerationService={taskGenerationService}
-      designGenerationService={designGenerationService}
-      assistantDelayMs={assistantDelayMs}
-      taskGenerationDelayMs={taskGenerationDelayMs}
-      designGenerationDelayMs={designGenerationDelayMs}
-      planTier={planTier}
     />
   )
 }

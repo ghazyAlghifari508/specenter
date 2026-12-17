@@ -1,4 +1,4 @@
-import { Hand, LayoutGrid, MousePointer2 } from 'lucide-react'
+import { Hand, LayoutGrid, MousePointer2, PenLine } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { CanvasToolMode } from '../store/feature-canvas-store'
 
@@ -11,9 +11,18 @@ export interface FloatingToolsProps {
    * render exactly the Select/Pan tools.
    */
   onArrangeFrames?: () => void
+  /** Optional Design-only element editing tool. */
+  editActive?: boolean
+  onEditTool?: () => void
 }
 
-export function FloatingTools({ toolMode, onChangeToolMode, onArrangeFrames }: FloatingToolsProps) {
+export function FloatingTools({
+  toolMode,
+  onChangeToolMode,
+  onArrangeFrames,
+  editActive = false,
+  onEditTool,
+}: FloatingToolsProps) {
   return (
     <div
       role="toolbar"
@@ -51,6 +60,24 @@ export function FloatingTools({ toolMode, onChangeToolMode, onArrangeFrames }: F
       >
         <Hand className="size-4" aria-hidden="true" />
       </button>
+      {onEditTool ? (
+        <button
+          type="button"
+          aria-label="Edit tool"
+          title="Edit elements (E)"
+          aria-pressed={editActive}
+          onClick={onEditTool}
+          data-testid="design-edit-tool"
+          className={cn(
+            'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
+            editActive
+              ? 'bg-accent-soft text-accent'
+              : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+          )}
+        >
+          <PenLine className="size-4" aria-hidden="true" />
+        </button>
+      ) : null}
       {onArrangeFrames ? (
         <>
           <div className="mx-auto h-px w-6 bg-border" aria-hidden="true" />

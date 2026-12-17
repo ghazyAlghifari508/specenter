@@ -25,6 +25,8 @@ export interface GenerateAcceptanceCriteriaRequest {
   signal?: AbortSignal
   delayMs?: number
   simulateOutcome?: AcGenerationOutcome
+  /** Progressive slices of the real generated result, when available. */
+  onProgress?: (partialResult: AcceptanceCriteriaGenerationResult) => void
 }
 
 export interface AcceptanceCriteriaGenerationService {

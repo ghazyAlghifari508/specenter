@@ -100,12 +100,12 @@ describe('F24 AI operations', () => {
 
     const prd = await admin.listOperations({
       adminAccountId: ADMIN,
-      filter: operationFilter({ period: 'last-30-days', operation: 'PRD generation' }),
+      filter: operationFilter({ period: 'last-30-days', operation: 'Spec generation' }),
       cursor: null,
       pageSize: 25,
     })
     expect(prd.rows).toHaveLength(6)
-    expect(prd.rows.every((row) => row.operation === 'PRD generation')).toBe(true)
+    expect(prd.rows.every((row) => row.operation === 'Spec generation')).toBe(true)
 
     const byDisplayId = await admin.listOperations({
       adminAccountId: ADMIN,

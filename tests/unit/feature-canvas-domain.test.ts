@@ -13,7 +13,6 @@ import {
   computeHierarchyCounts,
   getAncestorIds,
   getVisibleHierarchyProjection,
-  searchHierarchyNodes,
 } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import {
   validateHierarchy,
@@ -177,9 +176,7 @@ describe('F13 Feature Canvas Domain Hierarchy', () => {
     })
     expect(added.ok).toBe(true)
 
-    // Search finds hidden subfeature & ancestor helper returns hidden parent chain
-    const searchHits = searchHierarchyNodes(added.nextState!.nodes, 'captions')
-    expect(searchHits.length).toBeGreaterThanOrEqual(1)
+    // Ancestor helper returns hidden parent chain
     const ancestors = getAncestorIds(added.nextState!.nodes, 'sub_captions')
     expect(ancestors).toEqual(['feat_lessons', 'mod_courses', 'root_proj_lms'])
 

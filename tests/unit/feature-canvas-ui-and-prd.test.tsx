@@ -265,7 +265,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders the Scope Explorer by default and switches to the Map', async () => {
+  it('renders the Scope Map by default and switches to the Explorer', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -288,32 +288,49 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('[contenteditable="true"]')).toBeNull()
     expect(container.querySelector('#inspector-node-title')).toBeNull()
 
-    // Explorer is the default view: module navigation + feature rows, no Map canvas.
-    const explorer = container.querySelector('[data-testid="scope-explorer"]')
-    expect(explorer).not.toBeNull()
-    expect(explorer?.textContent).toContain('Authentication')
-    expect(explorer?.textContent).toContain('Billing')
-    expect(container.querySelector('.react-flow__node')).toBeNull()
+    // Generate Spec lives once in the project header, right of Save & exit.
+    const header = container.querySelector('header')!
+    const headerActions = Array.from(header.querySelectorAll('button')).map((button) =>
+      button.textContent?.trim(),
+    )
+    const generateButtons = Array.from(container.querySelectorAll('button')).filter((button) =>
+      button.textContent?.includes('Generate Spec'),
+    )
+    expect(generateButtons).toHaveLength(1)
+    expect(headerActions.some((label) => label?.includes('Save & exit'))).toBe(true)
+    expect(
+      headerActions.findIndex((label) => label?.includes('Save & exit')) <
+        headerActions.findIndex((label) => label?.includes('Generate Spec')),
+    ).toBe(true)
+    expect(container.querySelector('input[aria-label="Search scope"]')).toBeNull()
+
+    // Map is the default view: React Flow canvas renders, Explorer does not.
+    expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Show hierarchy outline"]')).toBeNull()
     expect(findButtonByText(container, 'Undo')).toBeNull()
     expect(findButtonByText(container, 'Redo')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
 
-    // Search for a subfeature and open its inspector (view stays Explorer)
-    const searchInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Search scope"]',
-    )!
-    await setInputValue(searchInput, 'Passkey')
+    // Switch to Explorer: module navigation + feature rows over the same hierarchy.
+    const explorerToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Explorer')
+    await clickElement(explorerToggle ?? null)
     await flushUi(4)
-    const searchOption = container.querySelector<HTMLButtonElement>('[role="option"]')
-    expect(container.querySelector('[role="listbox"]')?.classList.contains('right-0')).toBe(true)
-    expect(searchOption?.textContent).toContain('Passkey check')
-    await clickElement(searchOption)
-    await flushUi(4)
+    const explorer = container.querySelector('[data-testid="scope-explorer"]')
+    expect(explorer).not.toBeNull()
+    expect(explorer?.textContent).toContain('Authentication')
+    expect(explorer?.textContent).toContain('Billing')
+    expect(container.querySelector('.react-flow__node')).toBeNull()
 
+    const passkeyButton = Array.from(explorer!.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.includes('Passkey check'),
+    )
+    await clickElement(passkeyButton ?? null)
+    await flushUi(4)
     expect(container.textContent).toContain('subfeature details')
     expect(container.textContent).toContain('Passkey check')
-    expect(container.querySelector('#inspector-node-title')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
     expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
 
@@ -322,7 +339,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
     ).toBeNull()
 
-    // Switch to Map (FeatureFlow over the same shared hierarchy), then back.
+    // Switch back to Map.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).find((btn) => btn.textContent?.trim() === 'Map')
@@ -330,14 +347,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
-
-    const explorerToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Explorer')
-    await clickElement(explorerToggle ?? null)
-    await flushUi(4)
-    expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
-    expect(container.querySelector('.react-flow__node')).toBeNull()
   })
 
   it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
@@ -487,17 +496,23 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
 
     await clickElement(findButtonByText(container, 'Generate Spec'))
-    // The planning boundary renders the canvas with the default PRD service, whose
-    // generation delay applies; wait for the commit and the transition it owns.
+    // Generation navigates to the Spec workspace immediately and keeps the
+    // workspace chrome visible while the result is generated and committed.
     const deadline = Date.now() + 6000
-    while (
-      router.state.location.pathname !== '/projects/proj_f13_demo/prd' &&
-      Date.now() < deadline
-    ) {
+    let saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    while (saved?.planningStage !== 'workspace' && Date.now() < deadline) {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 40))
       })
+      saved = await projectService.getProject({
+        ownerId: TEST_USER.id,
+        projectId: 'proj_f13_demo',
+      })
     }
+    await flushUi(6)
 
     // The completed-planning guard and the generation handler must produce one outcome:
     // the PRD workspace, never the read-only Feature Canvas.
@@ -522,41 +537,47 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(lockedTabs.every((tab) => tab.querySelectorAll('svg').length === 2)).toBe(true)
     expect(prdTabs.every((tab) => tab.querySelectorAll('svg').length === 1)).toBe(true)
 
-    const saved = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: 'proj_f13_demo',
-    })
     expect(saved?.planningStage).toBe('workspace')
     expect(saved?.initialPrdHandoff ?? null).not.toBeNull()
   })
 
-  it('aborts PRD generation cleanly when leaving the route without advancing planningStage', async () => {
+  it('continues PRD generation when leaving the route and commits to the same project', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
     const projectService = createMockProjectService()
-    const prdService = createMockPrdGenerationService()
-
     const { router } = await renderFeatureCanvasRoute({
       projectService,
-      prdService,
-      prdDelayMs: 1200,
+      prdDelayMs: 400,
     })
     await clickElement(findButtonByText(container, 'Generate Spec'))
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 420))
-    })
-    expect(container.textContent).toContain('Generating your Spec')
+    await flushUi(4)
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
+    expect(container.textContent).toContain('Generate the Spec from the confirmed project scope.')
+    expect(container.querySelector('header')).not.toBeNull()
+    expect(container.querySelector('[aria-label="AI assistant"]')).not.toBeNull()
 
     await act(async () => {
       await router.navigate({ to: '/app' })
     })
-    await flushUi(8)
+    await flushUi(4)
     expect(router.state.location.pathname).toBe('/app')
-    const saved = await projectService.getProject({
+
+    const deadline = Date.now() + 5000
+    let saved = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
     })
-    expect(saved?.planningStage).toBe('features')
-    expect(saved?.initialPrdHandoff ?? null).toBeNull()
+    while (saved?.planningStage !== 'workspace' && Date.now() < deadline) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 40))
+      })
+      saved = await projectService.getProject({
+        ownerId: TEST_USER.id,
+        projectId: 'proj_f13_demo',
+      })
+    }
+    expect(router.state.location.pathname).toBe('/app')
+    expect(saved?.planningStage).toBe('workspace')
+    expect(saved?.initialPrdHandoff ?? null).not.toBeNull()
   })
 
   it('excludes a feature to Out of scope and restores it with the same identity', async () => {
@@ -566,6 +587,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await renderFeatureCanvasRoute({ projectService })
     await flushUi(4)
+
+    const explorerToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Explorer')
+    await clickElement(explorerToggle ?? null)
+    await flushUi(3)
 
     // Billing is the second module; its only feature is "Invoice builder".
     const billingNav = Array.from(container.querySelectorAll('button')).find((btn) =>
@@ -636,6 +663,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await renderFeatureCanvasRoute({ projectService, referenceMode: true })
     await flushUi(4)
 
+    const explorerToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Explorer')
+    await clickElement(explorerToggle ?? null)
+    await flushUi(4)
     expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
     expect(findButtonByText(container, 'Generate Spec')).toBeNull()
     expect(findButtonByText(container, 'Add module')).toBeNull()

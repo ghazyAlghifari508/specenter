@@ -420,6 +420,20 @@
  * once the content exceeds the maximum height. Scoped to the composer, so other
  * scroll regions keep their existing scrollbars.
  */
+/* Horizontal assistant shortcut strip: scrollable by touch/trackpad/keyboard
+ * without rendering a visible horizontal scrollbar; conversation scrolling is
+ * unaffected. */
+.assistant-shortcut-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.assistant-shortcut-strip::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .assistant-composer-textarea {
   --composer-scroll-thumb: #b7b9be;
   --composer-scroll-thumb-hover: #92959b;

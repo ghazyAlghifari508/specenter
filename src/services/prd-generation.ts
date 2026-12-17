@@ -31,6 +31,8 @@ export interface GenerateInitialPrdRequest {
   signal?: AbortSignal
   delayMs?: number
   simulateOutcome?: PrdGenerationOutcome
+  /** Progressive handoff slices from the real generator output, when available. */
+  onProgress?: (handoff: InitialPrdHandoff) => void
 }
 
 export interface PrdGenerationService {

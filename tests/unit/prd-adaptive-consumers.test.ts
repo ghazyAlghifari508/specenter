@@ -262,8 +262,16 @@ describe('adaptive PRD downstream compatibility', () => {
     expect(titles).toContain('Create project data models')
     expect(titles).toContain('Configure access and isolation')
     expect(titles).not.toContain('Implement Record transactions')
-    const recordTasks = tasks.tasks.filter((task) => task.featureIds.includes('feat_record_transactions'))
-    expect(recordTasks.map((task) => task.title)).toEqual(expect.arrayContaining(['Enter amount', 'Select category', 'Choose transaction date']))
+    const recordTasks = tasks.tasks.filter((task) =>
+      task.featureIds.includes('feat_record_transactions'),
+    )
+    expect(recordTasks.map((task) => task.title)).toEqual(
+      expect.arrayContaining([
+        'Build the transaction amount input',
+        'Implement transaction category selection',
+        'Implement transaction date selection',
+      ]),
+    )
     expect(recordTasks.some((task) => (task.subfeatureIds ?? []).length > 0)).toBe(true)
   })
 

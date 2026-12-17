@@ -199,7 +199,8 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     expect(scrollRegion?.parentElement?.parentElement?.classList.contains('flex')).toBe(true)
     expect(container.querySelector('button[aria-label="Open outline"]')).toBeNull()
     expect(container.textContent).not.toContain('On this page')
-    expect(container.textContent).toContain('What are we writing?')
+    expect(container.textContent).toContain('Spec assistant')
+    expect(container.textContent).toContain('Ask about the Spec or describe a change.')
     expect(
       container.querySelector(
         '[data-testid="prd-editor-scroll-region"] nav[aria-label="On this page"]',

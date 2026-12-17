@@ -892,7 +892,22 @@ function TechStackWorkspaceSession({
       ) : null}
 
       {phase === 'generating-features' && isGenerationStateVisible ? (
-        <GenerationState operation="features" />
+        <div className="flex flex-col items-center gap-4">
+          <GenerationState operation="features" />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              generateTokenRef.current += 1
+              generateAbortRef.current?.abort()
+              generateAbortRef.current = null
+              setPhase('workspace')
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
       ) : null}
 
       {phase === 'feature-gen-failed' ? (

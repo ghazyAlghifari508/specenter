@@ -386,7 +386,7 @@ describe('F04 Landing Page & Interactive Demonstrations', () => {
       closingForm.querySelector('[data-testid="composer-typing-placeholder"]')
 
     expect(closingForm.closest('section')?.textContent).toContain(
-      'You will get a feature breakdown first. The PRD and tasks follow once you confirm it.',
+      'You will get a feature breakdown first. The Spec and tasks follow once you confirm it.',
     )
 
     // Same animated typing placeholder and same perimeter light as the hero.

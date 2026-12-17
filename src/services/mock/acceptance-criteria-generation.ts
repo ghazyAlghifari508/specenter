@@ -93,20 +93,18 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         )
       }
 
-      await waitWithAbort(request.delayMs ?? 750, request.signal)
-
-      if (request.signal?.aborted) {
-        throw new AcGenerationError('cancelled', 'AC generation cancelled.')
-      }
-
-      if (request.simulateOutcome === 'offline' || request.simulateOutcome === 'failed') {
-        throw new AcGenerationError(
-          request.simulateOutcome,
-          'Your Spec content and revision history are preserved.',
-        )
-      }
-
-      if (request.simulateOutcome === 'insufficient-usage') {
+      const delayMs = request.delayMs ?? 750
+      if (request.simulateOutcome && request.simulateOutcome !== 'ready') {
+        await waitWithAbort(delayMs, request.signal)
+        if (request.signal?.aborted) {
+          throw new AcGenerationError('cancelled', 'AC generation cancelled.')
+        }
+        if (request.simulateOutcome === 'offline' || request.simulateOutcome === 'failed') {
+          throw new AcGenerationError(
+            request.simulateOutcome,
+            'Your Spec content and revision history are preserved.',
+          )
+        }
         const isFree = (request.planTier ?? 'free').toLowerCase() === 'free'
         throw new AcGenerationError(
           'insufficient-usage',
@@ -368,7 +366,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         )
       }
 
-      return {
+      const result: AcceptanceCriteriaGenerationResult = {
         operationId: request.operationId,
         projectId: request.project.id,
         projectName: request.project.name,
@@ -379,6 +377,25 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
         document: buildAcDocument(context),
         generatedAt: new Date().toISOString(),
       }
+      if (delayMs > 0 && request.onProgress) {
+        await waitWithAbort(delayMs * 0.5, request.signal)
+        if (request.signal?.aborted) {
+          throw new AcGenerationError('cancelled', 'AC generation cancelled.')
+        }
+        const partialCount = Math.max(1, Math.ceil(result.criteria.length * 0.5))
+        request.onProgress({
+          ...result,
+          criteria: result.criteria.slice(0, partialCount),
+          document: partialCount >= result.criteria.length ? result.document : null,
+        })
+        await waitWithAbort(delayMs * 0.5, request.signal)
+      } else {
+        await waitWithAbort(delayMs, request.signal)
+      }
+      if (request.signal?.aborted) {
+        throw new AcGenerationError('cancelled', 'AC generation cancelled.')
+      }
+      return result
     },
   }
 }

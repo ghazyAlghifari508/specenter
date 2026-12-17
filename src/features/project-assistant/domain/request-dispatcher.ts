@@ -9,6 +9,7 @@ import type { ProjectAssistantWorkspaceUpdate } from '@/services/projects'
 import type { PrdProposal, ProjectPrdWorkspaceState } from '@/schemas/prd'
 import type { TaskConversation, TaskPlanProposal, TaskWorkspaceState } from '@/schemas/task'
 import type { AcAssistantService, AcContextualAction, AcQuickAction } from '@/services/ac-assistant'
+import type { DesignAssistantService } from '@/services/design-assistant'
 import type {
   PrdAssistantService,
   PrdContextualAction,
@@ -16,6 +17,12 @@ import type {
 } from '@/services/prd-assistant'
 import type { TaskAssistantService } from '@/services/task-assistant'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { attachDesignProposal } from '@/features/design/domain/content-revision'
+import {
+  resolveDesignArtifactScreens,
+  resolveProjectCriteria,
+  resolveProjectSourceDocument,
+} from '@/features/design/domain/artifact-content'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 
 export interface LockedProjectAssistantRequest {
@@ -35,6 +42,7 @@ export interface LockedProjectAssistantRequest {
 export interface ProjectAssistantServices {
   prd: PrdAssistantService
   ac: AcAssistantService
+  design: DesignAssistantService
   tasks: TaskAssistantService
 }
 
@@ -69,29 +77,83 @@ export async function dispatchProjectAssistantRequest(
     case 'ac':
       return dispatchAc(project, request, services.ac)
     case 'design':
-      return dispatchDesign(project, request)
+      return dispatchDesign(project, request, services.design)
     case 'tasks':
       return dispatchTasks(project, request, services.tasks)
   }
 }
 
-/**
- * Design has no assistant revision service in R38.33 (that arrives in
- * R38.35). The Design target is honest: it never claims a revision was
- * generated or applied, and it never mutates the committed artifact.
- */
-function dispatchDesign(
+async function dispatchDesign(
   project: ProjectRecord,
-  _request: LockedProjectAssistantRequest,
-): ProjectAssistantDispatchResult {
-  if ((project.designGenerationResult?.screens.length ?? 0) === 0) {
+  request: LockedProjectAssistantRequest,
+  service: DesignAssistantService,
+): Promise<ProjectAssistantDispatchResult> {
+  const artifact = project.designGenerationResult
+  if (!artifact || artifact.screens.length === 0) {
     throw new ProjectAssistantTargetUnavailableError('design')
   }
+  const screens = resolveDesignArtifactScreens(artifact)
+  const context = request.context?.target === 'design' ? request.context.context : null
+  if (context) {
+    if (
+      context.projectId !== project.id ||
+      context.artifactId !== artifact.id ||
+      context.versionId !== artifact.versionId
+    ) {
+      throw new Error(
+        'The selected Design context is out of date. Select the frame or element again before sending the request.',
+      )
+    }
+    if (!screens.some((screen) => screen.id === context.screenId)) {
+      throw new Error(
+        'The selected Design screen no longer exists. Select it again before sending the request.',
+      )
+    }
+  }
+  const screenId = context?.screenId ?? screens[0]!.id
+  const screen = screens.find((candidate) => candidate.id === screenId)
+  if (!screen) {
+    throw new Error(
+      'The selected Design screen no longer exists. Select it again before sending the request.',
+    )
+  }
+  const response = await service.sendInstruction({
+    projectId: project.id,
+    projectName: project.name,
+    artifactId: artifact.id,
+    versionId: artifact.versionId,
+    screenId: screen.id,
+    screenName: screen.name,
+    scope: context?.scope ?? 'frame',
+    elementId: context?.elementId ?? null,
+    elementLabel: context?.elementLabel ?? null,
+    elementPath: context?.elementPath,
+    elementTag: context?.elementTag ?? null,
+    elementSignature: context?.elementSignature ?? null,
+    screens,
+    instruction: request.message,
+    designDirection: artifact.designDirection,
+    sourceDocument: resolveProjectSourceDocument(project),
+    criteria: resolveProjectCriteria(project),
+    context,
+    conversationHistory: request.conversationHistory,
+    signal: request.signal,
+  })
+  if (response.proposal) {
+    return {
+      content: response.assistantMessage,
+      proposalId: response.proposal.id,
+      workspaceUpdate: {
+        target: 'design',
+        state: attachDesignProposal(artifact, response.proposal),
+      },
+      ...(response.limited ? { limited: true } : {}),
+    }
+  }
   return {
-    content:
-      'Design revision with the assistant is not available yet. You can review the generated screens in the Design workspace.',
+    content: response.assistantMessage,
     proposalId: null,
-    limited: true,
+    ...(response.limited ? { limited: true } : {}),
   }
 }
 
@@ -132,7 +194,22 @@ export function rebaseProjectAssistantProposalUpdate(
     }
   }
 
+  if (update.target === 'design') {
+    const proposal = update.state.proposals?.find((item) => item.id === proposalId)
+    const current = latestProject.designGenerationResult
+    if (!proposal || !current) return update
+    const currentProposal =
+      current.versionId === proposal.baseVersionId
+        ? proposal
+        : { ...proposal, status: 'outdated' as const }
+    return {
+      target: 'design',
+      state: attachDesignProposal(current, currentProposal),
+    }
+  }
+
   const proposal = update.state.proposals.find((item) => item.id === proposalId)
+  if (!proposal) return update
   const current = latestProject.taskWorkspaceState
   if (!proposal || !current) return update
   const currentProposal =

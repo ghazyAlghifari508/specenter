@@ -260,16 +260,12 @@ describe('R38.5 planning reference pages', () => {
     const router = await renderReference('discovery', 'prd')
 
     // Original pre-planning review presentation, not a new reference design.
-    expect(container.textContent).toContain('Project brief')
+    expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
     expect(container.textContent).toContain('University students')
     expect(container.textContent).toContain('Save users time')
     expect(container.querySelector('textarea')).toBeNull()
 
-    const allAnswersTab = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('All answers'),
-    )!
-    await act(async () => allAnswersTab.click())
-    await flush()
     expect(container.querySelectorAll('article').length).toBeGreaterThan(0)
     expect(container.querySelector('textarea')).toBeNull()
 
@@ -390,12 +386,8 @@ describe('R38.5 planning reference pages', () => {
       root?.render(
         <CanvasShell
           projectName="Fintrack"
-          nodes={[]}
           saveStatus="saved"
-          searchQuery=""
           scopeView="map"
-          onSearchQueryChange={() => {}}
-          onSelectSearchResult={() => {}}
           onScopeViewChange={() => {}}
           onSaveAndExit={() => {}}
           onGeneratePrd={() => {}}

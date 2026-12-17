@@ -2,11 +2,16 @@ import { Navigate } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { useMockSessionStore } from '@/stores/mock-session'
+import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
 import {
   artifactDestinationRoute,
+  hasCommittedAcceptanceCriteria,
+  hasCommittedDesign,
   resolveArtifactDestination,
+  resolveDesignApplicability,
   type ProjectArtifactId,
 } from '../domain/artifact-availability'
+import { hasCommittedPrd } from '../domain/project-lifecycle'
 
 export interface ArtifactRouteGuardProps {
   projectId: string
@@ -29,6 +34,7 @@ export function ArtifactRouteGuard({ projectId, artifact, children }: ArtifactRo
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
   const project = projectQuery.data ?? null
+  const workflow = useGenerationWorkflow(projectId)
 
   if (!project) {
     if (projectQuery.isLoading) {
@@ -39,7 +45,23 @@ export function ArtifactRouteGuard({ projectId, artifact, children }: ArtifactRo
 
   const destination = resolveArtifactDestination(project, artifact)
   if (destination !== artifact) {
-    return <Navigate to={artifactDestinationRoute(destination)} params={{ projectId }} replace />
+    const operation = workflow.operationFor(artifact)
+    const prerequisitesMet =
+      artifact === 'prd'
+        ? true
+        : artifact === 'ac'
+          ? hasCommittedPrd(project)
+          : artifact === 'design'
+            ? hasCommittedPrd(project) && hasCommittedAcceptanceCriteria(project)
+            : hasCommittedPrd(project) &&
+              hasCommittedAcceptanceCriteria(project) &&
+              (hasCommittedDesign(project) ||
+                resolveDesignApplicability(project) === 'not-applicable')
+    // A valid pending or recoverable generation keeps its destination
+    // workspace reachable so progress and errors render in place.
+    if (!operation || !prerequisitesMet) {
+      return <Navigate to={artifactDestinationRoute(destination)} params={{ projectId }} replace />
+    }
   }
 
   return <>{children}</>

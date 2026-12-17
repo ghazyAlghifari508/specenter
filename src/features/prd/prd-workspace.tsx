@@ -23,7 +23,6 @@ import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace
 import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
 import type { WorkspaceSaveState } from '@/components/layout/main-workspace/workspace-topbar'
-import { GENERATION_STATE_VISIBILITY_DELAY_MS } from '@/components/brand'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import {
   Dialog,
@@ -35,10 +34,17 @@ import {
 } from '@/components/ui/dialog'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
-  useCompletePrdAndGenerateAcMutation,
   useProjectQuery,
   useSavePrdWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
+import { hasCommittedPrd } from '@/features/projects/domain/project-lifecycle'
+import {
+  artifactIsOpenable,
+  GenerationWorkflowBoundary,
+  useGenerationWorkflow,
+} from '@/features/generation/generation-workflow'
+import { SpecGenerationView } from '@/features/generation/components/generation-progress'
+import type { GenerationTargetOperation } from '@/features/generation/generation-manager'
 import type {
   PrdConversation,
   PrdVersion,
@@ -46,12 +52,10 @@ import type {
   SelectedPrdContext,
 } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
-import {
-  AcGenerationError,
-  type AcGenerationOutcome,
-  type AcceptanceCriteriaGenerationService,
+import type {
+  AcGenerationOutcome,
+  AcceptanceCriteriaGenerationService,
 } from '@/services/acceptance-criteria-generation'
-import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockProjectService } from '@/services/mock/projects'
 import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-assistant'
@@ -59,7 +63,6 @@ import type { ProjectAssistantServices } from '@/features/project-assistant/doma
 import type { ProjectService } from '@/services/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { useToast } from '@/components/ui/toast'
-import { AcGenerationStageView, type AcGenerationUiPhase } from './components/ac-generation-state'
 import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import {
   DocumentLoadingSkeleton,
@@ -104,10 +107,6 @@ interface PrdWorkspaceSessionProps {
   initialState: ProjectPrdWorkspaceState
   shouldPersistInitialSeed: boolean
   projectService: ProjectService
-  acGenerationService: AcceptanceCriteriaGenerationService
-  acDelayMs?: number
-  simulateAcOutcome?: AcGenerationOutcome
-  planTier: string
   targetSectionId?: string
 }
 
@@ -163,15 +162,12 @@ function PrdWorkspaceSession({
   initialState,
   shouldPersistInitialSeed,
   projectService,
-  acGenerationService,
-  acDelayMs,
-  simulateAcOutcome,
-  planTier,
   targetSectionId,
 }: PrdWorkspaceSessionProps) {
   const navigate = useNavigate()
   const toast = useToast()
   const assistant = useProjectAssistant()
+  const generation = useGenerationWorkflow(project.id)
   const { activateArtifact, consumePendingReview, pendingReview, assistantOpen, setAssistantOpen } =
     assistant
   const featureTraceability = project.initialPrdHandoff?.featureTraceability
@@ -179,7 +175,6 @@ function PrdWorkspaceSession({
     void activateArtifact('prd')
   }, [activateArtifact])
   const saveMutation = useSavePrdWorkspaceMutation(ownerId, projectService)
-  const generateAcMutation = useCompletePrdAndGenerateAcMutation(ownerId, projectService)
   // Authoritative committed-artifact availability: the single source shared with the
   // route guards and the workspace navbar.
   const artifactAvailability = resolveArtifactAvailability(project)
@@ -232,27 +227,7 @@ function PrdWorkspaceSession({
     if (proposalId) setReviewProposalId(proposalId)
   }, [consumePendingReview, pendingReview])
 
-  const [acPhase, setAcPhase] = useState<AcGenerationUiPhase | null>(null)
-  const [isAcGenerationVisible, setIsAcGenerationVisible] = useState(false)
-  const acAbortRef = useRef<AbortController | null>(null)
-  const activeAcOpIdRef = useRef<string | null>(null)
-  const acGenerationVisibilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const clearAcGenerationVisibilityTimer = useCallback(() => {
-    if (acGenerationVisibilityTimerRef.current) {
-      clearTimeout(acGenerationVisibilityTimerRef.current)
-      acGenerationVisibilityTimerRef.current = null
-    }
-  }, [])
-
-  useEffect(
-    () => () => {
-      clearAcGenerationVisibilityTimer()
-      activeAcOpIdRef.current = null
-      acAbortRef.current?.abort()
-    },
-    [clearAcGenerationVisibilityTimer],
-  )
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'dirty' | 'error'>(
     shouldPersistInitialSeed ? 'dirty' : 'saved',
@@ -552,9 +527,17 @@ function PrdWorkspaceSession({
     }
   }, [project.id, featureTraceability, restoreTargetVersionId, saveMutation, toast])
 
-  // Acceptance Criteria Generation Transition (Sections 67-71)
+  // Acceptance Criteria Generation Transition (Sections 67-71): persist the
+  // current Spec first, then open the AC workspace immediately while the
+  // shared generation controller runs and commits the result.
   const executeGenerateAc = useCallback(async () => {
-    if (activeAcOpIdRef.current) return
+    if (generation.isActive('ac')) {
+      await navigate({
+        to: '/projects/$projectId/ac',
+        params: { projectId: project.id },
+      })
+      return
+    }
     if (resolveArtifactAvailability(project).ac) {
       await navigate({
         to: '/projects/$projectId/ac',
@@ -563,109 +546,26 @@ function PrdWorkspaceSession({
       return
     }
     const current = workspaceRef.current
-    const controller = new AbortController()
-    const opId = `ac_op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
-    acAbortRef.current = controller
-    activeAcOpIdRef.current = opId
-
-    try {
-      if (saveState === 'dirty') {
-        await persistStateNow(current)
-      }
-      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
-
-      setIsAcGenerationVisible(false)
-      clearAcGenerationVisibilityTimer()
-      setAcPhase({ status: 'generating' })
-      acGenerationVisibilityTimerRef.current = setTimeout(() => {
-        acGenerationVisibilityTimerRef.current = null
-        if (
-          !controller.signal.aborted &&
-          activeAcOpIdRef.current === opId &&
-          acAbortRef.current === controller
-        ) {
-          setIsAcGenerationVisible(true)
-        }
-      }, GENERATION_STATE_VISIBILITY_DELAY_MS)
-
-      const targetPrdRevision = current.document.documentRevision
-      const result = await acGenerationService.generateAcceptanceCriteria({
-        operationId: opId,
-        project,
-        document: current.document,
-        planTier,
-        signal: controller.signal,
-        delayMs: acDelayMs,
-        simulateOutcome: simulateAcOutcome,
-      })
-
-      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
-      if (result.projectId !== project.id || result.sourcePrdRevision !== targetPrdRevision) {
-        setAcPhase({
-          status: 'failed',
-          message: 'Project requirements changed during generation. Your Spec was preserved.',
-        })
+    setActionError(null)
+    if (saveState !== 'saved' || !isOnline) {
+      const saved = await persistStateNow(current)
+      if (!saved) {
+        setActionError(
+          "Your Spec couldn't be saved, so acceptance criteria generation did not start. Retry saving and try again.",
+        )
         return
       }
-
-      await generateAcMutation.mutateAsync({
-        projectId: project.id,
-        prdWorkspaceState: current,
-        acGenerationResult: result,
-      })
-      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
-      setSaveState('saved')
-      clearAcGenerationVisibilityTimer()
-      await navigate({
-        to: '/projects/$projectId/ac',
-        params: { projectId: project.id },
-      })
-      if (activeAcOpIdRef.current === opId) setAcPhase(null)
-    } catch (err) {
-      if (controller.signal.aborted || activeAcOpIdRef.current !== opId) return
-      if (err instanceof AcGenerationError) {
-        if (err.code === 'cancelled') {
-          setAcPhase(null)
-          return
-        }
-        if (err.code === 'insufficient-usage') {
-          setAcPhase({
-            status: 'insufficient-usage',
-            message: err.message,
-            canUpgrade: err.canUpgrade,
-          })
-          return
-        }
-        if (err.code === 'offline') {
-          setAcPhase({ status: 'offline', message: err.message })
-          return
-        }
-        setAcPhase({ status: 'failed', message: err.message })
-        return
-      }
-      setAcPhase({
-        status: 'failed',
-        message: 'Your Spec content and revision history are preserved.',
-      })
-    } finally {
-      clearAcGenerationVisibilityTimer()
-      if (acAbortRef.current === controller) {
-        acAbortRef.current = null
-      }
-      if (activeAcOpIdRef.current === opId) activeAcOpIdRef.current = null
     }
-  }, [
-    acDelayMs,
-    acGenerationService,
-    clearAcGenerationVisibilityTimer,
-    generateAcMutation,
-    navigate,
-    persistStateNow,
-    planTier,
-    project,
-    saveState,
-    simulateAcOutcome,
-  ])
+    const started = generation.startAcGeneration({ prdWorkspaceState: current })
+    if (!started.ok) {
+      setActionError(started.error ?? "Couldn't start acceptance criteria generation.")
+      return
+    }
+    await navigate({
+      to: '/projects/$projectId/ac',
+      params: { projectId: project.id },
+    })
+  }, [generation, isOnline, navigate, persistStateNow, project, saveState])
 
   const handleTogglePanel = useCallback(
     (panel: Exclude<WorkspacePanelId, null>) => {
@@ -848,15 +748,6 @@ function PrdWorkspaceSession({
       />
     ) : null
 
-  const acGenerationContent =
-    acPhase && (acPhase.status !== 'generating' || isAcGenerationVisible) ? (
-      <AcGenerationStageView
-        phase={acPhase}
-        onRetry={() => void executeGenerateAc()}
-        onBackToPrd={() => setAcPhase(null)}
-      />
-    ) : undefined
-
   const handleSelectSection = (sectionId: string) => {
     setActiveSectionId(sectionId)
     setScrollToSectionReq((prev) => ({ sectionId, nonce: (prev?.nonce ?? 0) + 1 }))
@@ -881,20 +772,21 @@ function PrdWorkspaceSession({
       <WorkspaceLayout
         projectName={project.name}
         activeArtifact="prd"
-        hasAc={artifactAvailability.ac}
+        hasAc={artifactIsOpenable('ac', artifactAvailability.ac, generation.operations)}
         acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview)}
-        hasDesign={artifactAvailability.design}
+        hasDesign={artifactIsOpenable('design', artifactAvailability.design, generation.operations)}
         designNotApplicable={designNotApplicable}
-        hasTasks={artifactAvailability.tasks}
+        hasTasks={artifactIsOpenable('tasks', artifactAvailability.tasks, generation.operations)}
         tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState={resolvedSaveIndicator}
-        activePanel={acGenerationContent ? null : visiblePanel}
-        generationContent={acGenerationContent}
+        activePanel={visiblePanel}
         implementationEntitled={implementationActions.implementationEntitled}
         implementationAccessLoading={implementationActions.implementationAccessLoading}
         implementationTriggerRef={implementationActions.implementationTriggerRef}
         exportPending={implementationActions.exportPending}
-        primaryActionDisabled={Boolean(acPhase || previewVersion || compareVersion)}
+        primaryActionDisabled={Boolean(
+          generation.isActive('ac') || previewVersion || compareVersion,
+        )}
         secondaryPanelContent={secondaryPanel}
         onTogglePanel={handleTogglePanel}
         onClosePanel={() => {
@@ -906,7 +798,10 @@ function PrdWorkspaceSession({
         onSelectArtifact={(artifact: WorkspaceArtifactId) => {
           // Locked tabs are genuinely disabled; this guard only protects against a
           // stale callback and never announces the unavailable artifact.
-          if (artifact === 'prd' || !artifactAvailability[artifact]) return
+          if (artifact === 'prd') return
+          const openable =
+            artifactAvailability[artifact] || Boolean(generation.operations[artifact])
+          if (!openable) return
           navigateToArtifact(artifact)
         }}
         onNavigateFeatureCanvas={() =>
@@ -950,11 +845,28 @@ function PrdWorkspaceSession({
         {saveState === 'error' ? (
           <PrdSaveErrorBanner onRetry={() => void persistStateNow(workspaceRef.current)} />
         ) : null}
+        {actionError ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
+          >
+            <span>{actionError}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[12px]"
+              onClick={() => setActionError(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        ) : null}
         {project.acceptanceCriteriaGenerationResult &&
         project.downstreamArtifactStatus?.acNeedsReview ? (
           <DownstreamNeedsReviewBanner />
         ) : null}
-        {upstreamDrift.changed && !acPhase ? (
+        {upstreamDrift.changed && !generation.isActive('ac') ? (
           <UpstreamContextChangedBanner
             reasons={upstreamDrift.reasons}
             onKeepCurrentDocument={() => {
@@ -1133,7 +1045,18 @@ export function PrdWorkspacePage(props: PrdWorkspacePageProps) {
       projectService={props.projectService}
       services={services}
     >
-      <PrdWorkspacePageContent {...props} />
+      <GenerationWorkflowBoundary
+        projectId={props.projectId}
+        overrides={{
+          projectService: props.projectService,
+          acGenerationService: props.acGenerationService,
+          acDelayMs: props.acDelayMs,
+          simulateAcOutcome: props.simulateAcOutcome,
+          planTier: props.planTier,
+        }}
+      >
+        <PrdWorkspacePageContent key={props.projectId} {...props} />
+      </GenerationWorkflowBoundary>
     </ProjectAssistantBoundary>
   )
 }
@@ -1142,22 +1065,22 @@ function PrdWorkspacePageContent({
   projectId,
   targetSectionId,
   projectService = mockProjectService,
-  acGenerationService = mockAcceptanceCriteriaGenerationService,
-  acDelayMs,
-  simulateAcOutcome,
-  planTier,
 }: PrdWorkspacePageProps) {
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
-  const effectivePlan = planTier ?? 'free'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
-
+  const generation = useGenerationWorkflow(projectId)
   const project = projectQuery.data ?? null
 
   const initResult = useMemo(() => {
     if (!project) return null
     return initializePrdWorkspaceFromProject(project)
   }, [project])
+
+  const specOperation = generation.operationFor('prd')
+  if (project && !hasCommittedPrd(project) && specOperation) {
+    return <SpecPendingWorkspace project={project} operation={specOperation} />
+  }
 
   if (projectQuery.isLoading && !project) {
     return <DocumentLoadingSkeleton />
@@ -1220,11 +1143,103 @@ function PrdWorkspacePageContent({
       initialState={initResult.state}
       shouldPersistInitialSeed={initResult.seededNow}
       projectService={projectService}
-      acGenerationService={acGenerationService}
-      acDelayMs={acDelayMs}
-      simulateAcOutcome={simulateAcOutcome}
-      planTier={effectivePlan}
       targetSectionId={targetSectionId}
     />
+  )
+}
+
+function SpecPendingWorkspace({
+  project,
+  operation,
+}: {
+  project: ProjectRecord
+  operation: GenerationTargetOperation
+}) {
+  const navigate = useNavigate()
+  const assistant = useProjectAssistant()
+  const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
+  const visiblePanel: WorkspacePanelId = assistant.assistantOpen ? 'ai' : activePanel
+
+  useEffect(() => {
+    void assistant.activateArtifact('prd')
+  }, [assistant])
+
+  const navigateToArtifact = (target: ProjectAssistantArtifactTarget) => {
+    void navigate({
+      to:
+        target === 'prd'
+          ? '/projects/$projectId/prd'
+          : target === 'ac'
+            ? '/projects/$projectId/ac'
+            : target === 'design'
+              ? '/projects/$projectId/design'
+              : '/projects/$projectId/tasks',
+      params: { projectId: project.id },
+    })
+  }
+
+  return (
+    <WorkspaceLayout
+      projectName={project.name}
+      activeArtifact="prd"
+      hasAc={false}
+      acNeedsReview={false}
+      hasDesign={false}
+      designNotApplicable={false}
+      hasTasks={false}
+      tasksNeedsReview={false}
+      saveState="saved"
+      implementationEntitled={false}
+      activePanel={visiblePanel}
+      primaryActionDisabled
+      secondaryPanelContent={
+        visiblePanel === 'ai' ? (
+          <ProjectAssistantWorkspacePanel
+            artifactTarget="prd"
+            selectedContext={null}
+            onClearContext={() => assistant.clearSelectedContext()}
+            onReviewProposal={() => undefined}
+            onNavigateArtifact={navigateToArtifact}
+          />
+        ) : null
+      }
+      onTogglePanel={(panel) => {
+        if (panel === 'ai') {
+          setActivePanel(null)
+          assistant.setAssistantOpen(!assistant.assistantOpen)
+        } else {
+          assistant.setAssistantOpen(false)
+          setActivePanel((current) => (current === panel ? null : panel))
+        }
+      }}
+      onClosePanel={() => {
+        setActivePanel(null)
+        assistant.setAssistantOpen(false)
+      }}
+      onSelectArtifact={() => undefined}
+      onNavigateFeatureCanvas={() =>
+        void navigate({ to: '/projects/$projectId/features', params: { projectId: project.id } })
+      }
+      onNavigateTechStack={() =>
+        void navigate({
+          to: '/projects/$projectId/workspace/tech-stack',
+          params: { projectId: project.id },
+          search: { from: 'prd' },
+        })
+      }
+      onNavigateDiscovery={() =>
+        void navigate({
+          to: '/projects/$projectId/workspace/discovery',
+          params: { projectId: project.id },
+          search: { from: 'prd' },
+        })
+      }
+      onBackToProjects={() => void navigate({ to: '/app' })}
+      onOpenExport={() => undefined}
+      onPrimaryAction={() => undefined}
+      onRetrySave={() => undefined}
+    >
+      <SpecGenerationView project={project} operation={operation} />
+    </WorkspaceLayout>
   )
 }

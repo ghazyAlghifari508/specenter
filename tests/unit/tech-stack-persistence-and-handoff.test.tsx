@@ -400,7 +400,7 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       techStackService: delayedGenService,
     })
 
-    await clickButton(cancelMount.container, 'Generate features')
+    await clickButton(cancelMount.container, 'Generate scope')
     await flushUi(2)
     expect(
       cancelMount.container.querySelector('[data-testid="shared-generation-state"]'),
@@ -454,9 +454,9 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       techStackService: controlledGenService,
     })
 
-    await clickButton(genMount.container, 'Generate features')
+    await clickButton(genMount.container, 'Generate scope')
     await flushUi()
-    expect(genMount.container.textContent).toContain("Couldn't generate features")
+    expect(genMount.container.textContent).toContain("Couldn't generate scope")
 
     failGen = false
     await clickButton(genMount.container, 'Try again')

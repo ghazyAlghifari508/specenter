@@ -161,7 +161,7 @@ describe('shared generation presentation', () => {
     const features = await renderOnce(
       <FeatureGenerationFailureCard onBackToTechStack={vi.fn()} onTryAgain={vi.fn()} />,
     )
-    expect(features).toContain("Couldn't generate features")
+    expect(features).toContain("Couldn't generate scope")
     expect(features).toContain('You can return to your tech stack or try again.')
     expect(features).toContain('Back to tech stack')
     expect(features).toContain('Try again')

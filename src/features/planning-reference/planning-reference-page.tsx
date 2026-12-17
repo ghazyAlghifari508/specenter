@@ -1,5 +1,5 @@
 import { Navigate, useNavigate } from '@tanstack/react-router'
-import { useCallback, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
 import { Button } from '@/components/ui/button'
 import { DiscoveryPage } from '@/features/discovery/discovery-page'
@@ -108,16 +108,9 @@ export function PlanningStageGuard({
   const navigate = useNavigate()
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data ?? null
-  // A successful initial PRD commit completes planning from this very route. That
-  // transition owns the PRD workspace destination; only an intentional visit to an
-  // already completed planning route is redirected to the read-only reference page.
-  const [completedByGeneration, setCompletedByGeneration] = useState(false)
-  const handleInitialPrdCommitted = useCallback(() => setCompletedByGeneration(true), [])
 
   if (project?.planningStage === 'workspace') {
-    return completedByGeneration ? (
-      <Navigate to={workspaceArtifactRoute('prd')} params={{ projectId }} replace />
-    ) : (
+    return (
       <Navigate
         to={workspaceReferenceRoute(stage)}
         params={{ projectId }}
@@ -148,26 +141,17 @@ export function PlanningStageGuard({
     )
   }
 
-  return (
-    <PlanningStagePage
-      projectId={project.id}
-      stage={stage}
-      projectService={projectService}
-      onInitialPrdCommitted={handleInitialPrdCommitted}
-    />
-  )
+  return <PlanningStagePage projectId={project.id} stage={stage} projectService={projectService} />
 }
 
 function PlanningStagePage({
   projectId,
   stage,
   projectService,
-  onInitialPrdCommitted,
 }: {
   projectId: string
   stage: WorkspaceReferenceStage
   projectService: ProjectService
-  onInitialPrdCommitted?: () => void
 }) {
   if (stage === 'discovery') {
     return <DiscoveryPage key={projectId} projectId={projectId} projectService={projectService} />
@@ -175,14 +159,7 @@ function PlanningStagePage({
   if (stage === 'tech-stack') {
     return <TechStackPage key={projectId} projectId={projectId} projectService={projectService} />
   }
-  return (
-    <FeatureCanvasPage
-      key={projectId}
-      projectId={projectId}
-      projectService={projectService}
-      onInitialPrdCommitted={onInitialPrdCommitted}
-    />
-  )
+  return <FeatureCanvasPage key={projectId} projectId={projectId} projectService={projectService} />
 }
 
 function ReferenceShell({ onBack, children }: { onBack: () => void; children: ReactNode }) {

@@ -25,6 +25,7 @@ import type {
   CompletePrdAndGenerateAcRequest,
   CompleteTechStackRequest,
   SaveDesignGenerationResultRequest,
+  UpdateDesignContentRequest,
   UpdateDesignLayoutRequest,
   CreateDraftProjectRequest,
   GetProjectRequest,
@@ -41,6 +42,7 @@ import type {
   SaveTaskWorkspaceRequest,
   SaveProjectAssistantStateRequest,
 } from '@/services/projects'
+import { applyDesignContentPatch } from '@/features/design/domain/content-revision'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { createSourceProjectFixtures } from './project-fixtures'
 
@@ -1246,6 +1248,46 @@ export function createMockProjectService(): ProjectService {
       return { ...updated }
     },
 
+    async updateDesignContent(request: UpdateDesignContentRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      const artifact = existing.designGenerationResult
+      if (!artifact) {
+        throw new Error('No design artifact exists for this project.')
+      }
+      if (artifact.versionId !== request.baseVersionId) {
+        throw new Error('Design has newer changes. Reload before applying this edit.')
+      }
+      const nowIso = new Date().toISOString()
+      const nextArtifact = applyDesignContentPatch(
+        artifact,
+        {
+          screens: request.screens,
+          title: request.title,
+          source: request.source,
+          ...(request.proposalId ? { proposalId: request.proposalId } : {}),
+        },
+        nowIso,
+      )
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        designGenerationResult: nextArtifact,
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
+      return { ...updated }
+    },
+
     async saveTaskWorkspace(request: SaveTaskWorkspaceRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
       const library = readLibraryStore(request.ownerId)
@@ -1335,6 +1377,10 @@ export function createMockProjectService(): ProjectService {
         workspaceUpdate?.target === 'ac' ? workspaceUpdate.state : existing.acWorkspaceState
       const taskWorkspaceState =
         workspaceUpdate?.target === 'tasks' ? workspaceUpdate.state : existing.taskWorkspaceState
+      const designGenerationResult =
+        workspaceUpdate?.target === 'design'
+          ? workspaceUpdate.state
+          : existing.designGenerationResult
       let mainPreview = existing.mainPreview
       let acceptancePreview = existing.acceptancePreview
       let downstreamArtifactStatus = existing.downstreamArtifactStatus
@@ -1419,6 +1465,7 @@ export function createMockProjectService(): ProjectService {
         acWorkspaceState: isLegacyMigration
           ? clearLegacyMessages(acWorkspaceState)
           : acWorkspaceState,
+        designGenerationResult,
         taskWorkspaceState: isLegacyMigration
           ? clearLegacyMessages(taskWorkspaceState)
           : taskWorkspaceState,

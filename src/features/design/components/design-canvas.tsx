@@ -7,7 +7,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { ChevronDown, Palette } from 'lucide-react'
+import { ChevronDown, MessageSquare, Palette, PenLine, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { getButtonClassName } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
@@ -29,6 +29,7 @@ import {
   computeInitialPositions,
   hasOverlappingFrames,
   computeArrangeView,
+  DESIGN_FRAME_HEADER_PX,
   isLegacySeedLayout,
   isObsoleteWrappedLayout,
   headerScaleForZoom,
@@ -46,6 +47,21 @@ import {
   isEditableTarget,
   normalizeWheelDelta,
 } from '../domain/canvas-gesture'
+import {
+  deleteDesignElement,
+  deriveDesignElementId,
+  patchDesignElementText,
+  type DesignElementTarget,
+} from '../domain/content-editing'
+import {
+  DESIGN_EDIT_COMMAND_TYPE,
+  createDesignEditSessionId,
+  isTrustedDesignEditMessage,
+  parseDesignEditMessage,
+  prepareDesignEditingHtml,
+  type DesignEditElementInfo,
+  type DesignEditMessage,
+} from '../domain/editing-bridge'
 import { resolveFrameDisplaySize, resolveScreenHtml } from '../domain/frame-document'
 import {
   buildScreenNavigation,
@@ -65,15 +81,57 @@ export interface DesignCanvasLayoutPatch {
   canvasState?: DesignCanvasState
 }
 
+export interface DesignContentCommitInput {
+  baseVersionId: string
+  screens: readonly { id: string; html: string }[]
+  title: string
+  source: 'manual' | 'ai-assisted' | 'restored'
+  proposalId?: string
+}
+
+export type DesignContentCommitResult =
+  | { ok: true; versionId: string }
+  | { ok: false; error: string }
+
 export interface DesignCanvasProps {
   artifact: ProjectDesignArtifact
   onPersistLayout: (patch: DesignCanvasLayoutPatch) => void
   initialScreenId?: string
   /** Canonical feature titles for legacy navigation-label resolution. */
   featureTitles?: ReadonlyMap<string, string>
+  /** Persists a canonical content revision. Omitted in historical read-only preview. */
+  onCommitContent?: (input: DesignContentCommitInput) => Promise<DesignContentCommitResult>
+  readOnly?: boolean
+  onAttachFrameContext?: (screen: DesignScreen) => void
+  onFrameSelectionChange?: (screen: DesignScreen | null) => void
+  onAttachElementContext?: (screen: DesignScreen, element: DesignEditElementInfo) => void
+  onElementSelectionChange?: (screen: DesignScreen, element: DesignEditElementInfo) => void
+  onElementSelectionCleared?: () => void
+  onElementDeleted?: (screen: DesignScreen, target: DesignElementTarget) => void
+  onCanvasDeselect?: () => void
 }
 
-type CanvasTool = 'select' | 'hand'
+type CanvasTool = 'select' | 'hand' | 'edit'
+
+interface DirectEditHistoryEntry {
+  label: string
+  screens: { id: string; html: string }[]
+}
+
+interface PendingTextEdit {
+  screenId: string
+  target: DesignEditTarget
+  label: string
+  text: string
+  error: string
+}
+
+type DesignEditTarget = {
+  elementId: string | null
+  path: number[]
+  tag: string
+  signature: string
+}
 
 interface PanGesture {
   startClient: CanvasPoint
@@ -102,6 +160,15 @@ export function DesignCanvas({
   onPersistLayout,
   initialScreenId,
   featureTitles,
+  onCommitContent,
+  readOnly = false,
+  onAttachFrameContext,
+  onFrameSelectionChange,
+  onAttachElementContext,
+  onElementSelectionChange,
+  onElementSelectionCleared,
+  onElementDeleted,
+  onCanvasDeselect,
 }: DesignCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [size, setSize] = useState<{ width: number; height: number }>({
@@ -204,6 +271,505 @@ export function DesignCanvas({
   const [previewSession, setPreviewSession] = useState<PrototypePreviewSession | null>(null)
   const [codeId, setCodeId] = useState<string | null>(null)
   const [designSystemOpen, setDesignSystemOpen] = useState(false)
+
+  // ---- Direct editing (Phase 4) ----
+  const editingMode = tool === 'edit' && !readOnly
+  const sessionNonce = useMemo(() => createDesignEditSessionId(), [])
+  const sessionId = `${sessionNonce}:${artifact.id}:${artifact.versionId}`
+  const sessionIdRef = useRef(sessionId)
+  sessionIdRef.current = sessionId
+  const toolRef = useRef(tool)
+  toolRef.current = tool
+  const editingModeRef = useRef(editingMode)
+  editingModeRef.current = editingMode
+  const readOnlyRef = useRef(readOnly)
+  readOnlyRef.current = readOnly
+  const artifactRef = useRef(artifact)
+  artifactRef.current = artifact
+  const iframeRefsRef = useRef(new Map<string, HTMLIFrameElement>())
+  const latestHtmlRef = useRef(htmlByScreenId)
+  const latestVersionRef = useRef(artifact.versionId)
+  const ownNextVersionRef = useRef<string | null>(null)
+  const lastArtifactVersionRef = useRef(artifact.versionId)
+  const savingRef = useRef(false)
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [elementSelection, setElementSelection] = useState<{
+    screenId: string
+    element: DesignEditElementInfo
+  } | null>(null)
+  const elementSelectionRef = useRef(elementSelection)
+  elementSelectionRef.current = elementSelection
+  const [textEditing, setTextEditing] = useState<{
+    screenId: string
+    elementId: string | null
+    path: number[]
+    label: string
+  } | null>(null)
+  const textEditingRef = useRef(textEditing)
+  textEditingRef.current = textEditing
+  const [pendingTextEdit, setPendingTextEdit] = useState<PendingTextEdit | null>(null)
+  const pendingTextEditRef = useRef(pendingTextEdit)
+  pendingTextEditRef.current = pendingTextEdit
+  const [editError, setEditError] = useState<string | null>(null)
+  const [undoStack, setUndoStack] = useState<DirectEditHistoryEntry[]>([])
+  const undoStackRef = useRef(undoStack)
+  undoStackRef.current = undoStack
+  const [redoStack, setRedoStack] = useState<DirectEditHistoryEntry[]>([])
+  const redoStackRef = useRef(redoStack)
+  redoStackRef.current = redoStack
+  const callbacksRef = useRef({
+    onCommitContent,
+    onAttachFrameContext,
+    onFrameSelectionChange,
+    onAttachElementContext,
+    onElementSelectionChange,
+    onElementSelectionCleared,
+    onElementDeleted,
+    onCanvasDeselect,
+  })
+  callbacksRef.current = {
+    onCommitContent,
+    onAttachFrameContext,
+    onFrameSelectionChange,
+    onAttachElementContext,
+    onElementSelectionChange,
+    onElementSelectionCleared,
+    onElementDeleted,
+    onCanvasDeselect,
+  }
+  const toolChangeRef = useRef<(nextTool: CanvasTool) => void>(() => {})
+  const undoRef = useRef<() => void>(() => {})
+  const redoRef = useRef<() => void>(() => {})
+  const retryTextEditRef = useRef<() => void>(() => {})
+  const discardTextEditRef = useRef<() => void>(() => {})
+  const handleTextCommitMessageRef = useRef<
+    (message: Extract<DesignEditMessage, { event: 'text-commit' }>, screen: DesignScreen) => void
+  >(() => {})
+
+  const editingHtmlByScreenId = useMemo(() => {
+    const map = new Map<string, string>()
+    if (!editingMode) return map
+    for (const screen of effectiveScreens) {
+      map.set(
+        screen.id,
+        prepareDesignEditingHtml({
+          html: htmlByScreenId.get(screen.id) ?? '',
+          sessionId,
+          screenId: screen.id,
+          projectId: artifact.projectId,
+          artifactId: artifact.id,
+          versionId: artifact.versionId,
+        }),
+      )
+    }
+    return map
+  }, [
+    editingMode,
+    effectiveScreens,
+    htmlByScreenId,
+    sessionId,
+    artifact.projectId,
+    artifact.id,
+    artifact.versionId,
+  ])
+
+  useEffect(() => {
+    latestHtmlRef.current = new Map(htmlByScreenId)
+  }, [htmlByScreenId])
+
+  useEffect(() => {
+    if (artifact.versionId === lastArtifactVersionRef.current) return
+    lastArtifactVersionRef.current = artifact.versionId
+    latestVersionRef.current = artifact.versionId
+    if (ownNextVersionRef.current === artifact.versionId) {
+      ownNextVersionRef.current = null
+    } else {
+      setUndoStack([])
+      setRedoStack([])
+    }
+    setElementSelection(null)
+    setTextEditing(null)
+    setPendingTextEdit(null)
+    setEditError(null)
+  }, [artifact.versionId])
+
+  useEffect(() => {
+    setUndoStack([])
+    setRedoStack([])
+    setElementSelection(null)
+    setTextEditing(null)
+    setPendingTextEdit(null)
+    setEditError(null)
+  }, [artifact.id])
+
+  const handleIframeRef = useCallback((screenId: string, iframe: HTMLIFrameElement | null) => {
+    if (iframe) {
+      iframeRefsRef.current.set(screenId, iframe)
+    } else if (iframeRefsRef.current.get(screenId)) {
+      iframeRefsRef.current.delete(screenId)
+    }
+  }, [])
+
+  const postEditCommand = useCallback(
+    (screenId: string, command: string, extra?: Record<string, unknown>) => {
+      const iframe = iframeRefsRef.current.get(screenId)
+      const target = iframe?.contentWindow
+      if (!target) return
+      try {
+        target.postMessage(
+          {
+            type: DESIGN_EDIT_COMMAND_TYPE,
+            sessionId: sessionIdRef.current,
+            screenId,
+            command,
+            ...extra,
+          },
+          '*',
+        )
+      } catch {
+        // The frame may be mid-navigation or detached; the next selection
+        // message re-establishes the bridge state.
+      }
+    },
+    [],
+  )
+
+  const commitPatches = useCallback(
+    async (
+      patches: readonly { id: string; html: string }[],
+      title: string,
+      source: DesignContentCommitInput['source'],
+    ): Promise<DesignContentCommitResult> => {
+      if (readOnlyRef.current) {
+        const error = 'Historical versions are read-only.'
+        setEditError(error)
+        return { ok: false, error }
+      }
+      const persist = callbacksRef.current.onCommitContent
+      if (!persist) {
+        const error = "Saving design changes isn't available right now."
+        setEditError(error)
+        return { ok: false, error }
+      }
+      if (savingRef.current) {
+        const error = 'Another design change is still saving. Try again in a moment.'
+        setEditError(error)
+        return { ok: false, error }
+      }
+      savingRef.current = true
+      setSavingEdit(true)
+      try {
+        const result = await persist({
+          baseVersionId: latestVersionRef.current,
+          screens: patches,
+          title,
+          source,
+        })
+        if (!result.ok) {
+          setEditError(result.error)
+          return result
+        }
+        latestVersionRef.current = result.versionId
+        ownNextVersionRef.current = result.versionId
+        const nextMap = new Map(latestHtmlRef.current)
+        for (const patch of patches) nextMap.set(patch.id, patch.html)
+        latestHtmlRef.current = nextMap
+        setEditError(null)
+        return result
+      } catch (cause) {
+        const error = cause instanceof Error ? cause.message : "Couldn't save the design change."
+        setEditError(error)
+        return { ok: false, error }
+      } finally {
+        savingRef.current = false
+        setSavingEdit(false)
+      }
+    },
+    [],
+  )
+
+  const clearElementSelection = useCallback(
+    (notify = true) => {
+      const current = elementSelectionRef.current
+      if (!current) return
+      postEditCommand(current.screenId, 'clear-selection')
+      elementSelectionRef.current = null
+      setElementSelection(null)
+      textEditingRef.current = null
+      setTextEditing(null)
+      if (notify) callbacksRef.current.onElementSelectionCleared?.()
+    },
+    [postEditCommand],
+  )
+
+  const handleToolChange = useCallback(
+    (nextTool: CanvasTool) => {
+      if (nextTool === 'edit' && readOnlyRef.current) return
+      if (toolRef.current === 'edit' && nextTool !== 'edit') {
+        const activeText = textEditingRef.current
+        if (activeText) {
+          // Switching tools cancels an in-progress inline text edit. Blur
+          // inside the frame commits; leaving the frame (tool switch, focus
+          // moving to the assistant) cancels consistently.
+          postEditCommand(activeText.screenId, 'cancel-text')
+          setPendingTextEdit(null)
+          pendingTextEditRef.current = null
+        }
+        setEditError(null)
+        clearElementSelection(true)
+      }
+      toolRef.current = nextTool
+      setTool(nextTool)
+    },
+    [clearElementSelection, postEditCommand],
+  )
+  toolChangeRef.current = handleToolChange
+
+  const handleDeleteElement = useCallback(
+    async (screen: DesignScreen, element: DesignEditElementInfo) => {
+      if (savingRef.current || readOnlyRef.current) return
+      const baseHtml = latestHtmlRef.current.get(screen.id) ?? ''
+      const target: DesignElementTarget = {
+        elementId: element.elementId,
+        path: element.path,
+        tag: element.tag,
+        signature: element.signature,
+      }
+      const result = deleteDesignElement(baseHtml, target)
+      if (!result.ok) {
+        setEditError(result.error)
+        return
+      }
+      const before: DirectEditHistoryEntry = {
+        label: `Delete ${element.label}`,
+        screens: [{ id: screen.id, html: baseHtml }],
+      }
+      const commit = await commitPatches(
+        [{ id: screen.id, html: result.html }],
+        `Delete ${element.label}`,
+        'manual',
+      )
+      if (!commit.ok) return
+      setUndoStack((stack) => [...stack, before])
+      setRedoStack([])
+      elementSelectionRef.current = null
+      setElementSelection(null)
+      setTextEditing(null)
+      setPendingTextEdit(null)
+      callbacksRef.current.onElementDeleted?.(screen, target)
+      callbacksRef.current.onElementSelectionCleared?.()
+    },
+    [commitPatches],
+  )
+
+  const commitTextPayload = useCallback(
+    async (payload: PendingTextEdit) => {
+      if (savingRef.current || readOnlyRef.current) return
+      const baseHtml = latestHtmlRef.current.get(payload.screenId) ?? ''
+      const patch = patchDesignElementText(baseHtml, payload.target, payload.text, {
+        assignId: deriveDesignElementId(payload.screenId, payload.target),
+      })
+      if (!patch.ok) {
+        const pending = { ...payload, error: patch.error }
+        setPendingTextEdit(pending)
+        pendingTextEditRef.current = pending
+        setEditError(patch.error)
+        postEditCommand(payload.screenId, 'text-commit-failed', { message: patch.error })
+        return
+      }
+      const before: DirectEditHistoryEntry = {
+        label: `Edit ${payload.label || 'text'}`,
+        screens: [{ id: payload.screenId, html: baseHtml }],
+      }
+      const commit = await commitPatches(
+        [{ id: payload.screenId, html: patch.html }],
+        `Edit ${payload.label || 'text'}`,
+        'manual',
+      )
+      if (!commit.ok) {
+        const pending = { ...payload, error: commit.error }
+        setPendingTextEdit(pending)
+        pendingTextEditRef.current = pending
+        postEditCommand(payload.screenId, 'text-commit-failed', { message: commit.error })
+        return
+      }
+      setPendingTextEdit(null)
+      pendingTextEditRef.current = null
+      setEditError(null)
+      setElementSelection(null)
+      elementSelectionRef.current = null
+      setTextEditing(null)
+      setUndoStack((stack) => [...stack, before])
+      setRedoStack([])
+      callbacksRef.current.onElementSelectionCleared?.()
+    },
+    [commitPatches, postEditCommand],
+  )
+
+  handleTextCommitMessageRef.current = (message, _screen) => {
+    void commitTextPayload({
+      screenId: message.screenId,
+      target: message.target,
+      label: message.label,
+      text: message.text,
+      error: '',
+    })
+  }
+
+  const handleUndo = useCallback(async () => {
+    if (savingRef.current || readOnlyRef.current) return
+    const entry = undoStackRef.current[undoStackRef.current.length - 1]
+    if (!entry) return
+    const patches = entry.screens.map((screen) => ({ id: screen.id, html: screen.html }))
+    const currentBefore: DirectEditHistoryEntry = {
+      label: entry.label,
+      screens: patches.map((patch) => ({
+        id: patch.id,
+        html: latestHtmlRef.current.get(patch.id) ?? '',
+      })),
+    }
+    const result = await commitPatches(patches, `Undo: ${entry.label}`, 'manual')
+    if (!result.ok) return
+    setUndoStack((stack) => stack.slice(0, -1))
+    setRedoStack((stack) => [...stack, currentBefore])
+    setElementSelection(null)
+    setTextEditing(null)
+    callbacksRef.current.onElementSelectionCleared?.()
+  }, [commitPatches])
+  undoRef.current = () => void handleUndo()
+
+  const handleRedo = useCallback(async () => {
+    if (savingRef.current || readOnlyRef.current) return
+    const entry = redoStackRef.current[redoStackRef.current.length - 1]
+    if (!entry) return
+    const patches = entry.screens.map((screen) => ({ id: screen.id, html: screen.html }))
+    const currentBefore: DirectEditHistoryEntry = {
+      label: entry.label,
+      screens: patches.map((patch) => ({
+        id: patch.id,
+        html: latestHtmlRef.current.get(patch.id) ?? '',
+      })),
+    }
+    const result = await commitPatches(patches, `Redo: ${entry.label}`, 'manual')
+    if (!result.ok) return
+    setRedoStack((stack) => stack.slice(0, -1))
+    setUndoStack((stack) => [...stack, currentBefore])
+    setElementSelection(null)
+    setTextEditing(null)
+    callbacksRef.current.onElementSelectionCleared?.()
+  }, [commitPatches])
+  redoRef.current = () => void handleRedo()
+
+  retryTextEditRef.current = () => {
+    const pending = pendingTextEditRef.current
+    if (!pending || savingRef.current) return
+    void commitTextPayload(pending)
+  }
+
+  discardTextEditRef.current = () => {
+    const pending = pendingTextEditRef.current
+    if (!pending) return
+    postEditCommand(pending.screenId, 'cancel-text')
+    setPendingTextEdit(null)
+    pendingTextEditRef.current = null
+    setEditError(null)
+    setTextEditing(null)
+  }
+
+  useEffect(() => {
+    function handleMessage(event: MessageEvent) {
+      const message = parseDesignEditMessage(event.data)
+      if (!message) return
+      const currentArtifact = artifactRef.current
+      const iframe = iframeRefsRef.current.get(message.screenId)
+      const sourceMatchesFrame = Boolean(iframe && iframe.contentWindow === event.source)
+      if (
+        !isTrustedDesignEditMessage({
+          message,
+          sessionId: sessionIdRef.current,
+          projectId: currentArtifact.projectId,
+          artifactId: currentArtifact.id,
+          versionId: currentArtifact.versionId,
+          screenId: message.screenId,
+          sourceMatchesFrame,
+        })
+      ) {
+        return
+      }
+      if (readOnlyRef.current) return
+      const screen = currentArtifact.screens.find((candidate) => candidate.id === message.screenId)
+      if (!screen) return
+
+      if (message.event === 'select') {
+        if (!editingModeRef.current) return
+        selectedRef.current = message.screenId
+        setSelectedId(message.screenId)
+        setTextEditing(null)
+        textEditingRef.current = null
+        const nextSelection = { screenId: message.screenId, element: message.element }
+        elementSelectionRef.current = nextSelection
+        setElementSelection(nextSelection)
+        callbacksRef.current.onElementSelectionChange?.(screen, message.element)
+        return
+      }
+      if (message.event === 'rect') {
+        setElementSelection((previous) => {
+          if (!previous || previous.screenId !== message.screenId) return previous
+          const next = {
+            ...previous,
+            element: { ...previous.element, rect: message.rect },
+          }
+          elementSelectionRef.current = next
+          return next
+        })
+        return
+      }
+      if (message.event === 'clear') {
+        elementSelectionRef.current = null
+        setElementSelection(null)
+        setTextEditing(null)
+        textEditingRef.current = null
+        callbacksRef.current.onElementSelectionCleared?.()
+        return
+      }
+      if (message.event === 'text-start') {
+        const next = {
+          screenId: message.screenId,
+          elementId: message.element.elementId,
+          path: message.element.path,
+          label: message.label,
+        }
+        textEditingRef.current = next
+        setTextEditing(next)
+        setEditError(null)
+        return
+      }
+      if (message.event === 'text-cancel') {
+        setTextEditing(null)
+        textEditingRef.current = null
+        setPendingTextEdit(null)
+        pendingTextEditRef.current = null
+        setEditError(null)
+        return
+      }
+      if (message.event === 'escape') {
+        elementSelectionRef.current = null
+        setElementSelection(null)
+        setTextEditing(null)
+        textEditingRef.current = null
+        setSelectedId(null)
+        callbacksRef.current.onCanvasDeselect?.()
+        return
+      }
+      if (message.event === 'text-commit') {
+        setTextEditing(null)
+        textEditingRef.current = null
+        handleTextCommitMessageRef.current(message, screen)
+      }
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [])
 
   // ---- Canvas viewport persistence (debounced, layout-only) ----
   const persistTimerRef = useRef<number | undefined>(undefined)
@@ -347,11 +913,34 @@ export function DesignCanvas({
         }
         return
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return
       const key = event.key.toLowerCase()
-      if (key === 'v') setTool('select')
-      else if (key === 'h') setTool('hand')
-      else if (key === 'escape') setSelectedId(null)
+      if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+        if (key === 'z') {
+          event.preventDefault()
+          if (event.shiftKey) redoRef.current()
+          else undoRef.current()
+          return
+        }
+        if (key === 'y') {
+          event.preventDefault()
+          redoRef.current()
+          return
+        }
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (key === 'v') toolChangeRef.current('select')
+      else if (key === 'h') toolChangeRef.current('hand')
+      else if (key === 'e') {
+        if (!readOnlyRef.current) toolChangeRef.current('edit')
+      } else if (key === 'escape') {
+        if (elementSelectionRef.current) {
+          clearElementSelection()
+        } else if (selectedRef.current) {
+          setSelectedId(null)
+          callbacksRef.current.onCanvasDeselect?.()
+        }
+      }
     }
 
     function handleKeyUp(event: KeyboardEvent) {
@@ -370,7 +959,7 @@ export function DesignCanvas({
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
     }
-  }, [])
+  }, [clearElementSelection])
 
   // ---- Pointer gestures: pan, select, drag ----
   function capturePointer(event: ReactPointerEvent<HTMLDivElement>) {
@@ -397,11 +986,28 @@ export function DesignCanvas({
       return
     }
 
+    if (editingMode) {
+      // Edit mode: clicks inside frames are handled by the bridge; hits that
+      // reach the canvas are empty space and clear element/frame selection.
+      if (elementSelectionRef.current) clearElementSelection()
+      selectedRef.current = null
+      setSelectedId(null)
+      callbacksRef.current.onCanvasDeselect?.()
+      return
+    }
+
     const frameElement = (event.target as Element).closest?.('[data-frame-id]')
     const screenId = frameElement instanceof HTMLElement ? frameElement.dataset.frameId : undefined
 
     if (screenId) {
+      const previousSelected = selectedRef.current
+      selectedRef.current = screenId
       setSelectedId(screenId)
+      if (elementSelectionRef.current) clearElementSelection()
+      if (previousSelected !== screenId) {
+        const screen = effectiveScreens.find((candidate) => candidate.id === screenId)
+        if (screen) callbacksRef.current.onFrameSelectionChange?.(screen)
+      }
       const bound = boundsRef.current.find((entry) => entry.screenId === screenId)
       if (bound) {
         dragGestureRef.current = {
@@ -416,7 +1022,10 @@ export function DesignCanvas({
     }
 
     // Empty canvas: deselect (§13).
+    if (elementSelectionRef.current) clearElementSelection()
+    selectedRef.current = null
     setSelectedId(null)
+    callbacksRef.current.onCanvasDeselect?.()
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -604,7 +1213,23 @@ export function DesignCanvas({
       setDraggingId(null)
       setDragPositions({})
     }
-  }, [artifact.screens, selectedId, previewSession, codeId, draggingId])
+    if (elementSelection && !ids.has(elementSelection.screenId)) {
+      elementSelectionRef.current = null
+      setElementSelection(null)
+    }
+    if (textEditing && !ids.has(textEditing.screenId)) {
+      textEditingRef.current = null
+      setTextEditing(null)
+    }
+  }, [
+    artifact.screens,
+    selectedId,
+    previewSession,
+    codeId,
+    draggingId,
+    elementSelection,
+    textEditing,
+  ])
 
   const screenById = useMemo(
     () => new Map(effectiveScreens.map((screen) => [screen.id, screen])),
@@ -612,6 +1237,27 @@ export function DesignCanvas({
   )
   const codeScreen = codeId ? (screenById.get(codeId) ?? null) : null
   const currentZoom = view?.zoom ?? 1
+  const selectedElementScreen = elementSelection
+    ? (screenById.get(elementSelection.screenId) ?? null)
+    : null
+  const elementOverlay = (() => {
+    if (!elementSelection || !view || !editingMode) return null
+    const baseBound = bounds.find((entry) => entry.screenId === elementSelection.screenId)
+    if (!baseBound) return null
+    const dragPosition = dragPositions[elementSelection.screenId]
+    const bound = dragPosition ? { ...baseBound, x: dragPosition.x, y: dragPosition.y } : baseBound
+    const rect = elementSelection.element.rect
+    const x = view.pan.x + (bound.x + rect.left) * view.zoom
+    const y = view.pan.y + (bound.y + DESIGN_FRAME_HEADER_PX + rect.top) * view.zoom
+    const width = Math.max(2, rect.width * view.zoom)
+    const height = Math.max(2, rect.height * view.zoom)
+    const menuWidth = 232
+    const left = Math.min(Math.max(8, x), Math.max(8, size.width - menuWidth - 8))
+    const rawTop = y + height + 6
+    const top = rawTop + 46 > size.height ? Math.max(8, y - 46) : rawTop
+    return { x, y, width, height, left, top }
+  })()
+  const directEditErrorMessage = pendingTextEdit?.error ?? editError
 
   const startPreview = useCallback((screenId: string) => {
     setPreviewSession({
@@ -633,7 +1279,7 @@ export function DesignCanvas({
     <div
       ref={containerRef}
       data-testid="design-canvas"
-      data-tool-mode={panMode ? 'pan' : 'select'}
+      data-tool-mode={panMode ? 'pan' : tool}
       className={`feature-canvas-surface relative h-full w-full overflow-hidden ${
         panMode ? (panning ? 'cursor-grabbing' : 'cursor-grab') : ''
       }`}
@@ -673,6 +1319,9 @@ export function DesignCanvas({
               selected={selected}
               dragging={draggingId === bound.screenId}
               panMode={panMode}
+              editing={editingMode}
+              editingHtml={editingMode ? editingHtmlByScreenId.get(bound.screenId) : undefined}
+              onIframeRef={handleIframeRef}
             />
           )
         })}
@@ -703,7 +1352,14 @@ export function DesignCanvas({
                 selected={selected}
                 panMode={panMode}
                 headerScale={headerScaleForZoom(view.zoom)}
-                onSelectRequest={() => setSelectedId(bound.screenId)}
+                onSelectRequest={() => {
+                  selectedRef.current = bound.screenId
+                  setSelectedId(bound.screenId)
+                  if (elementSelectionRef.current) clearElementSelection(false)
+                  if (!readOnlyRef.current) {
+                    callbacksRef.current.onAttachFrameContext?.(screen)
+                  }
+                }}
                 toolbar={
                   <FrameToolbar
                     screenName={screen.name}
@@ -720,14 +1376,122 @@ export function DesignCanvas({
         </div>
       ) : null}
 
+      {/* Element selection outline and compact contextual actions. Both are
+          projected through the live canvas transform so zoom/pan and iframe
+          scroll updates stay aligned with the real element. */}
+      {elementOverlay && elementSelection && selectedElementScreen ? (
+        <div className="pointer-events-none absolute inset-0 z-30">
+          <div
+            data-testid="design-element-outline"
+            aria-hidden="true"
+            className="absolute rounded-[2px] border-2 border-accent shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-surface)_70%,transparent)]"
+            style={{
+              left: elementOverlay.x,
+              top: elementOverlay.y,
+              width: elementOverlay.width,
+              height: elementOverlay.height,
+            }}
+          />
+          {!textEditing ? (
+            <div
+              role="menu"
+              aria-label={`Element actions for ${elementSelection.element.label}`}
+              data-testid="design-element-menu"
+              data-selected-element-id={elementSelection.element.elementId ?? ''}
+              className="pointer-events-auto absolute flex items-center gap-0.5 rounded-[9px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
+              style={{ left: elementOverlay.left, top: elementOverlay.top }}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+                onClick={() => {
+                  const current = elementSelectionRef.current
+                  if (!current) return
+                  const screen = screenById.get(current.screenId) ?? selectedElementScreen
+                  callbacksRef.current.onAttachElementContext?.(screen, current.element)
+                }}
+              >
+                <MessageSquare className="size-3.5" aria-hidden="true" />
+                Edit with AI
+              </button>
+              {elementSelection.element.textEditable ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
+                  onClick={() => postEditCommand(elementSelection.screenId, 'begin-text')}
+                >
+                  <PenLine className="size-3.5" aria-hidden="true" />
+                  Edit text
+                </button>
+              ) : null}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={savingEdit}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-[12px] font-medium text-danger-text transition-colors hover:bg-danger-soft/40 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                onClick={() =>
+                  void handleDeleteElement(selectedElementScreen, elementSelection.element)
+                }
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                Delete
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {directEditErrorMessage ? (
+        <div
+          role="alert"
+          className="pointer-events-auto absolute top-4 left-1/2 z-40 flex max-w-[min(520px,calc(100%-2rem))] -translate-x-1/2 items-center gap-2 rounded-[9px] border border-danger/35 bg-danger-soft/30 px-3 py-2 text-[12px] text-foreground shadow-[var(--shadow-composer)]"
+        >
+          <span className="min-w-0">{directEditErrorMessage}</span>
+          {pendingTextEdit ? (
+            <span className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                disabled={savingEdit}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => retryTextEditRef.current()}
+                className="rounded-[6px] border border-border px-2 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover disabled:opacity-40"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => discardTextEditRef.current()}
+                className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
+              >
+                Discard
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditError(null)}
+              className="shrink-0 rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      ) : null}
+
       {/* Canvas tools (R38.35.1 §12–§14): the shared Feature/Task Canvas
           FloatingTools component itself, at the same top-left position —
           plus the Design-only Arrange frames recovery action. */}
       <div className="pointer-events-none absolute top-4 left-4 z-20">
         <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
           <FloatingTools
-            toolMode={panMode ? 'pan' : 'select'}
-            onChangeToolMode={(mode) => setTool(mode === 'pan' ? 'hand' : 'select')}
+            toolMode={tool === 'hand' || panMode ? 'pan' : 'select'}
+            onChangeToolMode={(mode) => handleToolChange(mode === 'pan' ? 'hand' : 'select')}
+            editActive={tool === 'edit'}
+            onEditTool={readOnly ? undefined : () => handleToolChange('edit')}
             onArrangeFrames={arrangeAllFrames}
           />
         </div>
@@ -752,7 +1516,38 @@ export function DesignCanvas({
       {/* Design system reference (R38.35.2): labeled secondary control in the
           stationary canvas overlay; opens the visual design-system popover. */}
       <div className="pointer-events-none absolute top-4 right-4 z-20">
-        <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
+        <div
+          className="pointer-events-auto flex items-center gap-2"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {editingMode ? (
+            <div
+              role="group"
+              aria-label="Design edit history"
+              className="flex items-center gap-0.5 rounded-[10px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
+            >
+              <button
+                type="button"
+                aria-label="Undo"
+                title="Undo (Ctrl+Z)"
+                disabled={undoStack.length === 0 || savingEdit}
+                onClick={() => undoRef.current()}
+                className="inline-flex size-8 items-center justify-center rounded-[7px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40"
+              >
+                <Undo2 className="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label="Redo"
+                title="Redo (Ctrl+Shift+Z)"
+                disabled={redoStack.length === 0 || savingEdit}
+                onClick={() => redoRef.current()}
+                className="inline-flex size-8 items-center justify-center rounded-[7px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40"
+              >
+                <Redo2 className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           <Popover open={designSystemOpen} onOpenChange={setDesignSystemOpen}>
             <PopoverTrigger
               type="button"

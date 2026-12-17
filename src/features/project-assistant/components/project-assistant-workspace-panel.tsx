@@ -3,6 +3,7 @@ import type {
   ProjectAssistantArtifactTarget,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
+import { generateContextualShortcuts } from '@/features/project-assistant/domain/contextual-shortcuts'
 import { getProjectAssistantProposalViews } from '@/features/project-assistant/domain/proposals'
 import {
   useProjectAssistant,
@@ -38,6 +39,15 @@ export function ProjectAssistantWorkspacePanel({
   )
   const matchingContext = selectedContext?.target === assistant.target ? selectedContext : null
   const matchingContextLabel = matchingContext ? contextLabel : null
+  const shortcuts = useMemo(
+    () =>
+      generateContextualShortcuts({
+        target: assistant.target,
+        project: assistant.project,
+        selectedContext: matchingContext,
+      }),
+    [assistant.project, assistant.target, matchingContext],
+  )
 
   function handleReviewProposal(proposalId: string, target: ProjectAssistantArtifactTarget) {
     if (target === artifactTarget) {
@@ -65,6 +75,7 @@ export function ProjectAssistantWorkspacePanel({
       selectedContext={matchingContext}
       contextLabel={matchingContextLabel}
       contextualActions={matchingContext ? contextualActions : []}
+      shortcuts={shortcuts}
       onDraftChange={assistant.setDraft}
       onTargetChange={(target) => {
         assistant.setTarget(target)

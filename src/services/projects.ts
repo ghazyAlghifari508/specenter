@@ -14,6 +14,7 @@ import type { ProjectDesignArtifact } from '@/schemas/design'
 export type ProjectAssistantWorkspaceUpdate =
   | { target: 'prd'; state: ProjectPrdWorkspaceState }
   | { target: 'ac'; state: AcWorkspaceState }
+  | { target: 'design'; state: ProjectDesignArtifact }
   | { target: 'tasks'; state: TaskWorkspaceState }
 
 export interface SaveProjectAssistantStateRequest {
@@ -154,6 +155,16 @@ export interface UpdateDesignLayoutRequest {
   canvasState?: ProjectDesignArtifact['canvasState']
   delayMs?: number
 }
+export interface UpdateDesignContentRequest {
+  ownerId: string
+  projectId: string
+  baseVersionId: string
+  screens: readonly { id: string; html: string }[]
+  title: string
+  source: 'manual' | 'ai-assisted' | 'restored'
+  proposalId?: string
+  delayMs?: number
+}
 export interface SaveTaskWorkspaceRequest {
   ownerId: string
   projectId: string
@@ -187,6 +198,7 @@ export interface ProjectService {
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>
   updateDesignLayout: (request: UpdateDesignLayoutRequest) => Promise<ProjectRecord>
+  updateDesignContent: (request: UpdateDesignContentRequest) => Promise<ProjectRecord>
   saveTaskWorkspace: (request: SaveTaskWorkspaceRequest) => Promise<ProjectRecord>
   saveProjectAssistantState: (request: SaveProjectAssistantStateRequest) => Promise<ProjectRecord>
 }

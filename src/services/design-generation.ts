@@ -21,6 +21,11 @@ export class DesignGenerationError extends Error {
   }
 }
 
+export interface DesignGenerationProgress {
+  stage: 'direction' | 'screens' | 'assembling'
+  screens?: readonly { id: string; name: string }[]
+}
+
 export interface GenerateDesignRequest {
   operationId: string
   project: ProjectRecord
@@ -28,6 +33,7 @@ export interface GenerateDesignRequest {
   acWorkspace: AcWorkspaceState
   signal?: AbortSignal
   delayMs?: number
+  onProgress?: (progress: DesignGenerationProgress) => void
 }
 
 export interface DesignGenerationService {

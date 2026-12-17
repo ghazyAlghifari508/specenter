@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Lightbulb, Loader2, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Lightbulb, ListChecks, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import {
@@ -140,7 +140,7 @@ export function QuestionRenderer({
           {isRecommendingAll ? (
             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            <Sparkles className="size-3.5" aria-hidden="true" />
+            <ListChecks className="size-3.5" aria-hidden="true" />
           )}
           <span>{isRecommendingAll ? 'Preparing all answers...' : 'Recommend all answers'}</span>
         </Button>

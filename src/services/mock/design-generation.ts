@@ -91,6 +91,7 @@ export function createMockDesignGenerationService(): DesignGenerationService {
       // Stage 1: resolve the Design Direction (recorded selection or
       // the deterministic default — never presented as AI-generated).
       await waitWithAbort(stageMs, signal)
+      request.onProgress?.({ stage: 'direction' })
       const designDirection = resolveDesignDirection(project)
 
       // Stage 2: map confirmed features to structural screens.
@@ -112,9 +113,15 @@ export function createMockDesignGenerationService(): DesignGenerationService {
         )
       }
 
+      request.onProgress?.({
+        stage: 'screens',
+        screens: screens.map((screen) => ({ id: screen.id, name: screen.name })),
+      })
+
       // Stage 3: assemble the canonical artifact against the exact source
       // versions the controller validated before generation.
       await waitWithAbort(stageMs, signal)
+      request.onProgress?.({ stage: 'assembling' })
       return {
         id: `design_${project.id}_${request.operationId}`,
         projectId: project.id,

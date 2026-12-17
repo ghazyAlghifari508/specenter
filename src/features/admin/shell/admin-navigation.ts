@@ -1,11 +1,11 @@
 import {
   Activity,
   CreditCard,
+  Cpu,
   LayoutDashboard,
   Package,
   ReceiptText,
   ScrollText,
-  Sparkles,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -54,7 +54,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     label: 'Operations',
     items: [
-      { label: 'AI Operations', to: '/admin/ai-operations', icon: Sparkles },
+      { label: 'AI Operations', to: '/admin/ai-operations', icon: Cpu },
       { label: 'System Health', to: '/admin/system-health', icon: Activity },
       { label: 'Audit Logs', to: '/admin/audit-logs', icon: ScrollText },
     ],

@@ -5,9 +5,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { cn } from '@/lib/cn'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
-import type { FeatureHierarchyNode, ScopeExclusion } from '../domain/hierarchy-schema'
 import type { CanvasSaveStatus } from '../store/feature-canvas-store'
-import { FeatureSearch } from './feature-search'
 
 export interface CanvasShellRecoveryBanner {
   kind: 'invalid-parent' | 'requirements-changed' | 'partial-generation' | 'save-error' | 'offline'
@@ -22,22 +20,17 @@ export type ScopeView = 'explorer' | 'map'
 
 export interface CanvasShellProps {
   projectName: string
-  nodes: readonly FeatureHierarchyNode[]
-  exclusions?: readonly ScopeExclusion[]
   saveStatus: CanvasSaveStatus
-  searchQuery: string
   scopeView: ScopeView
   banner?: CanvasShellRecoveryBanner | null
   inspectorAside?: ReactNode
-  onSearchQueryChange: (query: string) => void
-  onSelectSearchResult: (nodeId: string) => void
-  onSelectExclusion?: (exclusionId: string) => void
   onScopeViewChange: (view: ScopeView) => void
   onSaveAndExit: () => void
   onGeneratePrd: () => void
   onRetrySave?: () => void
   onNavigateStage?: (stage: 'discovery' | 'tech-stack') => void
   isSavingAndExiting?: boolean
+  isGeneratingPrd?: boolean
   referenceMode?: boolean
   workspaceNavigation?: { label: string; onBack: () => void }
   children: ReactNode
@@ -45,26 +38,23 @@ export interface CanvasShellProps {
 
 export function CanvasShell({
   projectName,
-  nodes,
-  exclusions = [],
   saveStatus,
-  searchQuery,
   scopeView,
   banner,
   inspectorAside,
-  onSearchQueryChange,
-  onSelectSearchResult,
-  onSelectExclusion,
   onScopeViewChange,
   onSaveAndExit,
   onGeneratePrd,
   onRetrySave,
   onNavigateStage,
   isSavingAndExiting = false,
+  isGeneratingPrd = false,
   referenceMode = false,
   workspaceNavigation,
   children,
 }: CanvasShellProps) {
+  const showGeneratePrd = !referenceMode && !workspaceNavigation
+
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground">
       {referenceMode && workspaceNavigation ? (
@@ -88,6 +78,21 @@ export function CanvasShell({
               onNavigateStage(stage)
             }
           }}
+          rightExtra={
+            showGeneratePrd ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onGeneratePrd}
+                disabled={isGeneratingPrd || isSavingAndExiting}
+                className="h-8 gap-1.5 text-[13px]"
+              >
+                <FileText className="size-3.5" aria-hidden="true" />
+                <span>{isGeneratingPrd ? 'Generating Spec...' : 'Generate Spec'}</span>
+              </Button>
+            ) : null
+          }
         />
       )}
       {/* Inline Recovery Banner when present */}
@@ -138,45 +143,25 @@ export function CanvasShell({
         </div>
       ) : null}
 
-      {/* Scope toolbar: Explorer/Map switcher, search, single Generate Spec */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 sm:px-4">
-        <SegmentedControl<ScopeView>
-          ariaLabel="Scope view"
-          size="sm"
-          value={scopeView}
-          onValueChange={onScopeViewChange}
-          options={[
-            { value: 'explorer', label: 'Explorer' },
-            { value: 'map', label: 'Map' },
-          ]}
-        />
-        <div className="flex items-center gap-2">
-          <FeatureSearch
-            nodes={nodes}
-            exclusions={exclusions}
-            query={searchQuery}
-            onQueryChange={onSearchQueryChange}
-            onSelectResult={onSelectSearchResult}
-            onSelectExclusion={onSelectExclusion}
-          />
-          {!workspaceNavigation ? (
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              onClick={onGeneratePrd}
-              className="h-8 gap-1.5 px-2.5 text-[12px]"
-            >
-              <FileText className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Generate Spec</span>
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
       {/* Main Workspace Area: Explorer/Map + Right Inspector */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-canvas-bg">
         <main className="relative min-w-0 flex-1 overflow-hidden">
+          {/* Floating Explorer/Map switcher */}
+          <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
+            <div className="pointer-events-auto rounded-[10px] border border-border bg-surface/95 p-0.5 shadow-[var(--shadow-composer)] backdrop-blur-sm">
+              <SegmentedControl<ScopeView>
+                ariaLabel="Scope view"
+                size="sm"
+                className="border-transparent bg-transparent"
+                value={scopeView}
+                onValueChange={onScopeViewChange}
+                options={[
+                  { value: 'explorer', label: 'Explorer' },
+                  { value: 'map', label: 'Map' },
+                ]}
+              />
+            </div>
+          </div>
           <div className="relative flex h-full w-full flex-col">{children}</div>
         </main>
         {inspectorAside}

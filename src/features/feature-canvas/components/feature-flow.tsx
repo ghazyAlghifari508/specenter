@@ -21,7 +21,6 @@ import {
   computeNodeBranchCounts,
   getVisibleHierarchyProjection,
   getVisibleSubfeatureGroups,
-  searchHierarchyNodes,
 } from '../domain/hierarchy-selectors'
 import {
   MAX_CONTAINER_PREVIEW_TASKS,
@@ -49,9 +48,7 @@ export interface FeatureFlowProps {
   positions: Record<string, NodePosition>
   collapsedIds: readonly string[]
   selectedNodeIds: readonly string[]
-  searchQuery: string
   toolMode: CanvasToolMode
-  focusNodeRequest: { nodeId: string; nonce: number } | null
   fitViewNonce: number
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
@@ -65,9 +62,7 @@ function FeatureFlowCanvasInner({
   positions,
   collapsedIds,
   selectedNodeIds,
-  searchQuery,
   toolMode,
-  focusNodeRequest,
   fitViewNonce,
   onSelectNodes,
   onToggleCollapse,
@@ -87,12 +82,6 @@ function FeatureFlowCanvasInner({
     () => getVisibleHierarchyProjection(nodes, collapsedIds),
     [nodes, collapsedIds],
   )
-  const searchMatchIds = useMemo(() => {
-    if (searchQuery.trim().length === 0) {
-      return new Set<string>()
-    }
-    return new Set(searchHierarchyNodes(nodes, searchQuery).map((r) => r.node.id))
-  }, [nodes, searchQuery])
 
   const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds])
   const collapsedSet = useMemo(() => new Set(collapsedIds), [collapsedIds])
@@ -115,7 +104,6 @@ function FeatureFlowCanvasInner({
       const pos = positions[node.id] ?? { x: 0, y: 0 }
       const branchCounts = computeNodeBranchCounts(nodes, node.id)
       const isSelected = selectedSet.has(node.id)
-      const isSearchMatch = searchMatchIds.has(node.id)
 
       if (node.kind === 'project') {
         result.push({
@@ -129,7 +117,6 @@ function FeatureFlowCanvasInner({
             moduleCount: counts.moduleCount,
             featureCount: counts.featureCount,
             isSelected,
-            isSearchMatch,
           },
         })
         continue
@@ -148,7 +135,6 @@ function FeatureFlowCanvasInner({
             subfeatureCount: branchCounts.subfeatureCount,
             isCollapsed: collapsedSet.has(node.id),
             isSelected,
-            isSearchMatch,
             onToggleCollapse,
           },
         })
@@ -167,7 +153,6 @@ function FeatureFlowCanvasInner({
           subfeatureCount: branchCounts.subfeatureCount,
           isCollapsed: collapsedSet.has(node.id),
           isSelected,
-          isSearchMatch,
           onToggleCollapse,
         },
       })
@@ -209,7 +194,6 @@ function FeatureFlowCanvasInner({
     nodes,
     selectedSet,
     selectedNodeIds,
-    searchMatchIds,
     counts.moduleCount,
     counts.featureCount,
     collapsedIds,
@@ -345,28 +329,6 @@ function FeatureFlowCanvasInner({
     }
     return undefined
   }, [fitViewNonce, reactFlow])
-
-  // Search focus request. Canonical subfeatures render inside their grouped
-  // container, so a focus request for one fits the container instead.
-  useEffect(() => {
-    if (!focusNodeRequest) {
-      return undefined
-    }
-    const target = nodes.find((node) => node.id === focusNodeRequest.nodeId)
-    const fitNodeId =
-      target?.kind === 'subfeature' && target.parentId
-        ? subfeaturesContainerNodeId(target.parentId)
-        : focusNodeRequest.nodeId
-    const timer = window.setTimeout(() => {
-      void reactFlow.fitView({
-        nodes: [{ id: fitNodeId }],
-        padding: 0.45,
-        maxZoom: 1.05,
-        duration: 240,
-      })
-    }, 30)
-    return () => window.clearTimeout(timer)
-  }, [focusNodeRequest, nodes, reactFlow])
 
   const resolveCanonicalSelectionId = useCallback((node: Node): string => {
     const data: unknown = node.data

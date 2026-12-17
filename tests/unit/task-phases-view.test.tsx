@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { TaskPhasesView } from '@/features/tasks/components/task-phases-view'
+import { TaskWorkspaceToolbar } from '@/features/tasks/components/task-workspace-toolbar'
 import {
   initializeTaskWorkspace,
   needsTaskWorkspaceNormalization,
@@ -413,26 +414,15 @@ describe('Phases view interactions (R39.1 §9, §12, §13)', () => {
     expect(store.selectedTaskIds).toEqual([])
   })
 
-  it('updates phase progress from the shared status menu', async () => {
+  it('does not expose a task-status dropdown in the Phases rows', () => {
     seedComponentWorkspace(componentTasks())
     act(() => root.render(<TaskPhasesView hierarchyNodes={[]} />))
 
-    const trigger = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Status for Lay foundations: Not started"]',
-    )
-    expect(trigger).not.toBeNull()
-    act(() => trigger?.click())
-    const doneItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
-      (item) => item.textContent?.trim() === 'Done',
-    )
-    expect(doneItem).not.toBeUndefined()
-    await act(async () => {
-      doneItem?.click()
-    })
-
-    const store = useTaskWorkspaceStore.getState()
-    expect(store.workspace?.tasks.find((task) => task.id === 'task_found')?.status).toBe('Done')
-    expect(container.textContent).toContain('1/1')
+    expect(container.querySelector('[aria-label^="Status for "]')).toBeNull()
+    expect(container.textContent).not.toContain('In progress')
+    expect(container.textContent).not.toContain('In review')
+    expect(container.textContent).not.toContain('Not started')
+    expect(container.textContent).not.toContain('Done')
   })
 
   it('shows the dependency repair warning for cyclic plans', () => {
@@ -455,5 +445,35 @@ describe('Phases view interactions (R39.1 §9, §12, §13)', () => {
     expect(container.textContent).toContain('Dependency repair required')
     expect(container.textContent).toContain('Cycle A')
     expect(container.textContent).toContain('Cycle B')
+  })
+
+  it('uses the available workspace width and omits rejected per-phase actions', () => {
+    seedComponentWorkspace(componentTasks())
+    act(() => root.render(<TaskPhasesView hierarchyNodes={[]} />))
+
+    expect(container.textContent).not.toContain('Copy instructions')
+    expect(container.textContent).not.toContain('Export phase')
+    const widthWrapper = container.querySelector('.task-phases-scroll > div')
+    expect(widthWrapper?.className).toContain('w-full')
+    expect(widthWrapper?.className).not.toContain('max-w-[880px]')
+    expect(widthWrapper?.className).not.toContain('mx-auto')
+    const expandedRegion = container.querySelector('[role="region"]')
+    expect(expandedRegion?.className).not.toContain('border')
+    expect(expandedRegion?.className).not.toContain('bg-surface')
+    expect(container.querySelector('[aria-label*="Copy instructions"]')).toBeNull()
+    expect(container.querySelector('[aria-label*="Export phase"]')).toBeNull()
+  })
+
+  it('keeps the Build toolbar free of Requirement Coverage UI', () => {
+    seedComponentWorkspace(componentTasks())
+    act(() => root.render(<TaskWorkspaceToolbar />))
+    expect(container.textContent).toContain('Phases')
+    expect(container.textContent).not.toContain('Coverage')
+    expect(container.querySelector('button[aria-label*="Requirement coverage"]')).toBeNull()
+    expect(
+      Array.from(container.querySelectorAll('button')).some((button) =>
+        button.textContent?.includes('Coverage'),
+      ),
+    ).toBe(false)
   })
 })

@@ -93,7 +93,7 @@ test('golden journey A: landing idea through implementation and export', async (
   // Tech stack
   await expect(page).toHaveURL(/\/tech-stack$/)
   await expect(page.getByRole('heading', { name: 'Choose your tech stack' })).toBeVisible()
-  await page.getByRole('button', { name: /Generate features/ }).click()
+  await page.getByRole('button', { name: /Generate scope/ }).click()
   await expect(page).toHaveURL(/\/features$/, { timeout: 60_000 })
   await expect(page.getByRole('button', { name: /Generate PRD/ })).toBeVisible({
     timeout: 30_000,

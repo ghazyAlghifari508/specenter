@@ -23,6 +23,7 @@ import {
   migrateProjectAssistantConversations,
 } from '@/features/project-assistant/domain/project-assistant'
 import { normalizeLegacyConversationTitles } from '@/features/project-assistant/domain/conversation-title'
+import { resolveAssistantRequestTarget } from '@/features/project-assistant/domain/request-routing'
 import {
   applyProjectAssistantProposal,
   discardProjectAssistantProposal,
@@ -41,13 +42,21 @@ import {
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectService } from '@/services/projects'
 import { mockAcAssistantService } from '@/services/mock/ac-assistant'
+import { mockDesignAssistantService } from '@/services/mock/design-assistant'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
 import { mockProjectService } from '@/services/mock/projects'
 import { useMockSessionStore } from '@/stores/mock-session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import { resolveDesignArtifactScreens } from '@/features/design/domain/artifact-content'
+import { describeDesignElementTarget } from '@/features/design/domain/content-editing'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
+import {
+  getGenerationOperations,
+  subscribeGenerationProject,
+  type GenerationTarget,
+} from '@/features/generation/generation-manager'
 
 export interface ProjectAssistantFailure {
   message: string
@@ -99,6 +108,7 @@ const ProjectAssistantContext = createContext<ProjectAssistantContextValue | nul
 const DEFAULT_SERVICES: ProjectAssistantServices = {
   prd: mockPrdAssistantService,
   ac: mockAcAssistantService,
+  design: mockDesignAssistantService,
   tasks: mockTaskAssistantService,
 }
 
@@ -137,13 +147,24 @@ export function ProjectAssistantProvider({
   const targetRef = useRef<ProjectAssistantArtifactTarget>('prd')
   const [draft, setDraftState] = useState('')
   const draftRef = useRef('')
-  const setDraft = useCallback((value: string) => {
-    draftRef.current = value
-    setDraftState(value)
-  }, [])
+  const draftsByTargetRef = useRef<Record<ProjectAssistantArtifactTarget, string>>({
+    prd: '',
+    ac: '',
+    design: '',
+    tasks: '',
+  })
   const [selectedContext, setSelectedContextState] =
     useState<SelectedProjectAssistantContext | null>(null)
   const selectedContextRef = useRef<SelectedProjectAssistantContext | null>(null)
+  const contextsByTargetRef = useRef<
+    Record<ProjectAssistantArtifactTarget, SelectedProjectAssistantContext | null>
+  >({
+    prd: null,
+    ac: null,
+    design: null,
+    tasks: null,
+  })
+  const submittingRef = useRef(false)
   const [assistantOpen, setAssistantOpen] = useState(true)
   const [isGenerating, setIsGenerating] = useState(false)
   const [error, setError] = useState<ProjectAssistantFailure | null>(null)
@@ -275,41 +296,90 @@ export function ProjectAssistantProvider({
     [adoptLoadedState, ownerId, persistState, project, projectId, queryClient],
   )
 
+  const setDraft = useCallback((value: string) => {
+    draftRef.current = value
+    draftsByTargetRef.current[targetRef.current] = value
+    setDraftState(value)
+  }, [])
+
   const setTarget = useCallback((nextTarget: ProjectAssistantArtifactTarget) => {
+    if (targetRef.current === nextTarget) return
     targetRef.current = nextTarget
     setTargetState(nextTarget)
-    const currentContext = selectedContextRef.current
-    if (currentContext && currentContext.target !== nextTarget) {
-      selectedContextRef.current = null
-      setSelectedContextState(null)
-    }
+    const nextDraft = draftsByTargetRef.current[nextTarget] ?? ''
+    draftRef.current = nextDraft
+    setDraftState(nextDraft)
+    const storedContext = contextsByTargetRef.current[nextTarget] ?? null
+    const reconciled = storedContext && storedContext.target === nextTarget ? storedContext : null
+    selectedContextRef.current = reconciled
+    setSelectedContextState(reconciled)
   }, [])
 
   const setSelectedContext = useCallback((context: SelectedProjectAssistantContext | null) => {
     const reconciled = context?.target === targetRef.current ? context : null
     selectedContextRef.current = reconciled
+    contextsByTargetRef.current[targetRef.current] = reconciled
     setSelectedContextState(reconciled)
   }, [])
 
   const clearSelectedContext = useCallback(() => setSelectedContext(null), [setSelectedContext])
 
+  // Drop a stored selection as soon as the underlying artifact changes or is
+  // removed, so a stale frame/element can never be sent with a request.
+  useEffect(() => {
+    if (!project || project.id !== projectId) return
+    const current = selectedContextRef.current
+    if (current && !isSelectedContextStillValid(project, current)) {
+      contextsByTargetRef.current[current.target] = null
+      selectedContextRef.current = null
+      setSelectedContextState(null)
+    }
+  }, [project, projectId])
+
+  const seenGenerationOpsRef = useRef(new Set<string>())
+  useEffect(() => {
+    const handleGenerationState = () => {
+      const operations = getGenerationOperations(projectId)
+      for (const target of ['prd', 'ac', 'design', 'tasks'] as GenerationTarget[]) {
+        const operation = operations[target]
+        if (!operation) continue
+        if (
+          operation.status === 'preparing' ||
+          operation.status === 'generating' ||
+          operation.status === 'saving'
+        ) {
+          if (seenGenerationOpsRef.current.has(operation.operationId)) continue
+          seenGenerationOpsRef.current.add(operation.operationId)
+          setAssistantOpen(true)
+          setTarget(target)
+        } else if (operation.status === 'completed') {
+          seenGenerationOpsRef.current.delete(operation.operationId)
+        }
+      }
+    }
+    handleGenerationState()
+    return subscribeGenerationProject(projectId, handleGenerationState)
+  }, [projectId, setTarget])
+
   const activateArtifact = useCallback(
     async (nextArtifact: ProjectAssistantArtifactTarget) => {
-      // Artifact navigation must not silently retarget an explicit composer
-      // state (attached context or typed draft) to the newly opened artifact;
-      // only an explicit composer target change does that (R38.27).
-      const hasExplicitComposerState =
-        selectedContextRef.current !== null || draftRef.current.trim() !== ''
+      // The active workspace is the default target. Drafts and contexts are
+      // stored per target, so switching workspaces never sends an old draft
+      // or context to the new artifact and restores valid state on return.
       if (currentArtifactRef.current !== nextArtifact) {
         currentArtifactRef.current = nextArtifact
         setActiveArtifact(nextArtifact)
-        if (!hasExplicitComposerState) {
-          setTarget(nextArtifact)
-        }
+      }
+      setTarget(nextArtifact)
+      const candidateContext = contextsByTargetRef.current[nextArtifact]
+      if (candidateContext && !isSelectedContextStillValid(project, candidateContext)) {
+        contextsByTargetRef.current[nextArtifact] = null
+        selectedContextRef.current = null
+        setSelectedContextState(null)
       }
       await ensureInitialized(nextArtifact)
     },
-    [ensureInitialized, setTarget],
+    [ensureInitialized, project, setTarget],
   )
 
   const createConversation = useCallback(async () => {
@@ -347,15 +417,30 @@ export function ProjectAssistantProvider({
   const submit = useCallback(
     async (message: string, options: ProjectAssistantSubmitOptions = {}) => {
       const trimmed = message.trim()
-      const requestTarget = options.target ?? targetRef.current
-      if (!trimmed || isGenerating || activeRequestRef.current) return
+      const workspaceTarget = targetRef.current
+      const explicitDifferentTarget =
+        options.target && options.target !== workspaceTarget && options.target !== activeArtifact
+          ? options.target
+          : null
+      const routing =
+        explicitDifferentTarget !== null
+          ? { kind: 'target' as const, target: explicitDifferentTarget, explicit: true }
+          : resolveAssistantRequestTarget({
+              instruction: trimmed,
+              activeTarget: workspaceTarget,
+              availableTargets,
+            })
+      const requestTarget = routing.kind === 'target' ? routing.target : workspaceTarget
+      if (!trimmed || submittingRef.current || isGenerating || activeRequestRef.current) return
       const initialProject =
         queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
         project
       if (!initialProject) return
+      submittingRef.current = true
       try {
         await ensureInitialized(requestTarget)
       } catch (cause) {
+        submittingRef.current = false
         setError({
           message:
             cause instanceof Error ? cause.message : 'The project assistant could not be opened.',
@@ -367,10 +452,59 @@ export function ProjectAssistantProvider({
         initialProject
       const currentState = stateRef.current
       const conversation = getActiveProjectAssistantConversation(currentState)
-      if (!currentState || !conversation || activeRequestRef.current) return
+      if (!currentState || !conversation || activeRequestRef.current) {
+        submittingRef.current = false
+        return
+      }
+
+      if (routing.kind === 'clarify') {
+        const requestId = createId('request')
+        const userMessage = {
+          id: createId('message'),
+          role: 'user' as const,
+          content: trimmed,
+          createdAt: new Date().toISOString(),
+          target: workspaceTarget,
+          requestId,
+          proposalId: null,
+        }
+        const assistantMessage = {
+          id: createId('message'),
+          role: 'assistant' as const,
+          content: routing.message,
+          createdAt: new Date().toISOString(),
+          target: workspaceTarget,
+          requestId,
+          proposalId: null,
+        }
+        const nextState = appendProjectAssistantMessage(
+          appendProjectAssistantMessage(currentState, conversation.id, userMessage),
+          conversation.id,
+          assistantMessage,
+        )
+        setDraft('')
+        submittingRef.current = false
+        await persistState(nextState)
+        return
+      }
+
       if (!availableTargets[requestTarget]) {
-        setError({
-          message:
+        submittingRef.current = false
+        setDraft('')
+        const requestId = createId('request')
+        const userMessage = {
+          id: createId('message'),
+          role: 'user' as const,
+          content: trimmed,
+          createdAt: new Date().toISOString(),
+          target: workspaceTarget,
+          requestId,
+          proposalId: null,
+        }
+        const assistantMessage = {
+          id: createId('message'),
+          role: 'assistant' as const,
+          content:
             requestTarget === 'prd'
               ? 'Generate the Spec before asking for a revision.'
               : requestTarget === 'ac'
@@ -378,7 +512,19 @@ export function ProjectAssistantProvider({
                 : requestTarget === 'design'
                   ? 'Generate design before asking for a revision.'
                   : 'Generate a build plan before asking for a revision.',
-        })
+          createdAt: new Date().toISOString(),
+          target: workspaceTarget,
+          requestId,
+          proposalId: null,
+        }
+        setError(null)
+        await persistState(
+          appendProjectAssistantMessage(
+            appendProjectAssistantMessage(currentState, conversation.id, userMessage),
+            conversation.id,
+            assistantMessage,
+          ),
+        ).catch(() => undefined)
         return
       }
 
@@ -432,6 +578,7 @@ export function ProjectAssistantProvider({
       try {
         await persistState(stateWithUser)
         setDraft('')
+        submittingRef.current = false
         if (controller.signal.aborted) return
         const response = await dispatchProjectAssistantRequest(projectSnapshot, request, services)
         if (controller.signal.aborted || activeRequestRef.current?.requestId !== requestId) {
@@ -464,6 +611,7 @@ export function ProjectAssistantProvider({
           workspaceUpdate,
         )
       } catch (cause) {
+        submittingRef.current = false
         if (controller.signal.aborted || activeRequestRef.current?.requestId !== requestId) return
         const failure =
           cause instanceof Error ? cause : new Error('The assistant could not respond.')
@@ -473,6 +621,7 @@ export function ProjectAssistantProvider({
             : false
         setError({ message: failure.message, canTopUp })
       } finally {
+        submittingRef.current = false
         if (activeRequestRef.current?.requestId === requestId) {
           activeRequestRef.current = null
           setIsGenerating(false)
@@ -480,6 +629,7 @@ export function ProjectAssistantProvider({
       }
     },
     [
+      activeArtifact,
       availableTargets,
       ensureInitialized,
       isGenerating,
@@ -665,6 +815,70 @@ export function useProjectAssistant(): ProjectAssistantContextValue {
 
 function createId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+function isSelectedContextStillValid(
+  project: ProjectRecord | null,
+  context: SelectedProjectAssistantContext,
+): boolean {
+  if (!project) return false
+  if (context.target === 'prd') {
+    if (!project.prdWorkspaceState?.document) return false
+    return (
+      context.context.projectId === project.id &&
+      context.context.baseRevision === project.prdWorkspaceState.document.documentRevision
+    )
+  }
+  if (context.target === 'ac') {
+    const revision =
+      project.acWorkspaceState?.revision ??
+      (project.acceptanceCriteriaGenerationResult
+        ? createAcWorkspaceFromGeneration(
+            project.id,
+            project.acceptanceCriteriaGenerationResult,
+            undefined,
+            project.featureCanvasState?.nodes ?? [],
+          ).revision
+        : null)
+    return Boolean(
+      revision &&
+      context.context.projectId === project.id &&
+      context.context.baseRevision === revision,
+    )
+  }
+  if (context.target === 'tasks') {
+    const tasks =
+      project.taskWorkspaceState?.tasks ??
+      (project.taskGenerationResult
+        ? initializeTaskWorkspace(project.id, project.taskGenerationResult).tasks
+        : [])
+    return (
+      context.context.projectId === project.id &&
+      context.context.selectedTaskIds.every((id) => tasks.some((task) => task.id === id))
+    )
+  }
+  const artifact = project.designGenerationResult
+  if (!artifact || context.context.projectId !== project.id) return false
+  if (context.context.sourceRevision !== artifact.versionId) return false
+  const screen = artifact.screens.find((item) => item.id === context.context.screenId)
+  if (!screen) return false
+  if (context.context.scope === 'element') {
+    const elementId = context.context.elementId
+    const path = context.context.elementPath
+    if (!elementId && (!path || path.length === 0)) return false
+    const resolvedScreen = resolveDesignArtifactScreens(artifact).find(
+      (item) => item.id === context.context.screenId,
+    )
+    if (!resolvedScreen?.html) return false
+    const description = describeDesignElementTarget(resolvedScreen.html, {
+      elementId: elementId ?? null,
+      path,
+      tag: context.context.elementTag ?? undefined,
+      signature: context.context.elementSignature ?? undefined,
+    })
+    if (!description.ok) return false
+  }
+  return true
 }
 
 function getArtifactBaseRevision(

@@ -45,27 +45,24 @@ export function createMockPrdGenerationService(): PrdGenerationService {
   return {
     async generateInitialPrd(request: GenerateInitialPrdRequest): Promise<InitialPrdHandoff> {
       const delayMs = request.delayMs ?? 900
-      await waitWithAbort(delayMs, request.signal)
 
-      if (request.signal?.aborted) {
-        throw new PrdGenerationError('cancelled', 'Spec generation cancelled.')
-      }
-
-      if (request.simulateOutcome === 'failed') {
-        throw new PrdGenerationError(
-          'failed',
-          "Couldn't generate your Spec. Review your feature structure and try again.",
-        )
-      }
-
-      if (request.simulateOutcome === 'network-interrupted') {
-        throw new PrdGenerationError(
-          'network-interrupted',
-          'Connection interrupted while generating your Spec. Your hierarchy changes remain saved.',
-        )
-      }
-
-      if (request.simulateOutcome === 'insufficient-usage') {
+      if (request.simulateOutcome && request.simulateOutcome !== 'ready') {
+        await waitWithAbort(delayMs, request.signal)
+        if (request.signal?.aborted) {
+          throw new PrdGenerationError('cancelled', 'Spec generation cancelled.')
+        }
+        if (request.simulateOutcome === 'failed') {
+          throw new PrdGenerationError(
+            'failed',
+            "Couldn't generate your Spec. Review your feature structure and try again.",
+          )
+        }
+        if (request.simulateOutcome === 'network-interrupted') {
+          throw new PrdGenerationError(
+            'network-interrupted',
+            'Connection interrupted while generating your Spec. Your hierarchy changes remain saved.',
+          )
+        }
         const isFreePlan = (request.planTier ?? 'free').toLowerCase() === 'free'
         throw new PrdGenerationError(
           'insufficient-usage',
@@ -83,10 +80,31 @@ export function createMockPrdGenerationService(): PrdGenerationService {
       })
 
       if (built.validation.blockingIssues.length > 0) {
+        await waitWithAbort(delayMs, request.signal)
         throw new PrdGenerationError(
           'failed',
           "Couldn't generate a consistent Spec from the confirmed planning context. Review your feature structure and try again.",
         )
+      }
+
+      const sections = built.handoff.sections
+      if (delayMs > 0 && request.onProgress && sections.length > 0) {
+        await waitWithAbort(delayMs * 0.45, request.signal)
+        if (request.signal?.aborted) {
+          throw new PrdGenerationError('cancelled', 'Spec generation cancelled.')
+        }
+        const partialCount = Math.max(1, Math.ceil(sections.length * 0.5))
+        request.onProgress({
+          ...built.handoff,
+          sections: sections.slice(0, partialCount),
+        })
+        await waitWithAbort(delayMs * 0.55, request.signal)
+      } else {
+        await waitWithAbort(delayMs, request.signal)
+      }
+
+      if (request.signal?.aborted) {
+        throw new PrdGenerationError('cancelled', 'Spec generation cancelled.')
       }
 
       return built.handoff

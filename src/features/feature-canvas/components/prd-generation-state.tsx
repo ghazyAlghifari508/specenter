@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import { GenerationErrorView, GenerationState } from '@/components/brand'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { Button } from '@/components/ui/button'
@@ -41,7 +41,7 @@ export function PrdGenerationStateView({
         ) : phase.status === 'insufficient-usage' ? (
           <div className="w-full max-w-[460px] rounded-[16px] border border-border bg-surface-elevated p-6 text-center shadow-[var(--shadow-composer)]">
             <div className="mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-[10px] bg-amber-500/15 text-amber-500">
-              <Sparkles className="size-5" aria-hidden="true" />
+              <CircleAlert className="size-5" aria-hidden="true" />
             </div>
             <h1 className="text-[17px] font-medium text-foreground">
               {phase.canUpgrade ? 'Not enough AI usage' : 'Usage limit reached'}

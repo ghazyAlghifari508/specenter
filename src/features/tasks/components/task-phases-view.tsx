@@ -1,31 +1,20 @@
 import { useMemo } from 'react'
-import { Check, ChevronDown, ChevronRight, ClipboardCopy, Download, Waypoints } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ChevronDown, ChevronRight, Waypoints } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import { EmptyState } from '@/components/ui/empty-state'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import type { ImplementationTask, TaskImplementationStatus } from '@/schemas/task'
-import { setTaskStatus } from '../domain/task-commands'
+import type { ImplementationTask } from '@/schemas/task'
 import { getTaskSelectionState, resolveTaskOwner } from '../domain/task-list-groups'
 import {
   buildTaskPhaseGroups,
   getActivePhaseId,
   getTaskPhases,
-  getTaskStatusLabel,
   type TaskPhaseGroup,
 } from '../domain/task-selectors'
 import { computeRecommendedOrder } from '../domain/topological-order'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
 import { TaskPriorityIndicator } from './task-priority-indicator'
-
-const STATUS_OPTIONS: TaskImplementationStatus[] = ['To do', 'In progress', 'In review', 'Done']
 
 /**
  * Phase-oriented Build presentation (R39.1): canonical phases in dependency-
@@ -35,20 +24,11 @@ const STATUS_OPTIONS: TaskImplementationStatus[] = ['To do', 'In progress', 'In 
  */
 export interface TaskPhasesViewProps {
   hierarchyNodes?: readonly FeatureHierarchyNode[]
-  onCopyPhaseInstructions?: (phaseId: string) => void
-  onExportPhase?: (phaseId: string) => void
-  phaseActionsPendingId?: string | null
 }
 
-export function TaskPhasesView({
-  hierarchyNodes = [],
-  onCopyPhaseInstructions,
-  onExportPhase,
-  phaseActionsPendingId = null,
-}: TaskPhasesViewProps) {
+export function TaskPhasesView({ hierarchyNodes = [] }: TaskPhasesViewProps) {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const selectTask = useTaskWorkspaceStore((state) => state.selectTask)
-  const runCommand = useTaskWorkspaceStore((state) => state.runCommand)
   const phaseId = useTaskWorkspaceStore((state) => state.phaseId)
   const selectedTaskIds = useTaskWorkspaceStore((state) => state.selectedTaskIds)
   const toggleTaskSelected = useTaskWorkspaceStore((state) => state.toggleTaskSelected)
@@ -158,8 +138,8 @@ export function TaskPhasesView({
           </div>
         </div>
       ) : null}
-      <div className="task-phases-scroll min-h-0 min-w-0 flex-1 overflow-auto px-3 pb-6 pt-4 lg:px-5">
-        <div className="mx-auto w-full max-w-[880px]">
+      <div className="task-phases-scroll min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-6 pt-4 lg:px-6">
+        <div className="w-full min-w-0">
           <div className="flex items-center gap-2 pb-1">
             <Checkbox
               aria-label="Select all visible tasks"
@@ -192,14 +172,6 @@ export function TaskPhasesView({
                   )
                 }
                 onOpenTask={selectTask}
-                onChangeStatus={(task, status) =>
-                  runCommand('Update task status', (current) =>
-                    setTaskStatus(current, task.id, status),
-                  )
-                }
-                onCopyPhaseInstructions={onCopyPhaseInstructions}
-                onExportPhase={onExportPhase}
-                actionsPending={phaseActionsPendingId === group.phase.id}
               />
             ))}
           </ol>
@@ -221,10 +193,6 @@ function TaskPhaseSection({
   onToggleTask,
   onSetPhaseSelected,
   onOpenTask,
-  onChangeStatus,
-  onCopyPhaseInstructions,
-  onExportPhase,
-  actionsPending = false,
 }: {
   group: TaskPhaseGroup
   number: number
@@ -237,10 +205,6 @@ function TaskPhaseSection({
   onToggleTask: (taskId: string) => void
   onSetPhaseSelected: (selected: boolean) => void
   onOpenTask: (taskId: string) => void
-  onChangeStatus: (task: ImplementationTask, status: TaskImplementationStatus) => void
-  onCopyPhaseInstructions?: (phaseId: string) => void
-  onExportPhase?: (phaseId: string) => void
-  actionsPending?: boolean
 }) {
   const Chevron = expanded ? ChevronDown : ChevronRight
   const phase = group.phase
@@ -252,7 +216,7 @@ function TaskPhaseSection({
   const titleId = `phase-title-${phase.id}`
 
   return (
-    <li className="relative pb-6 last:pb-0">
+    <li className="relative pb-5 last:pb-0">
       {!isLast ? (
         <span
           aria-hidden="true"
@@ -283,11 +247,11 @@ function TaskPhaseSection({
           className="flex min-w-0 flex-1 items-start gap-2 rounded-[6px] text-left focus-visible:outline-2 focus-visible:outline-accent"
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-semibold leading-5 text-foreground">
+            <span className="block text-[15px] font-semibold leading-5 break-words text-foreground">
               {phase.title}
             </span>
             {phase.description ? (
-              <span className="mt-0.5 block text-[12.5px] leading-[18px] text-foreground-secondary">
+              <span className="mt-0.5 block max-w-[72ch] text-[12.5px] leading-[18px] text-foreground-secondary">
                 {phase.description}
               </span>
             ) : null}
@@ -317,7 +281,7 @@ function TaskPhaseSection({
           id={regionId}
           role="region"
           aria-labelledby={titleId}
-          className="ml-[62px] mt-2.5 overflow-hidden rounded-[8px] border border-border bg-surface"
+          className="@container ml-[37px] mt-1.5 min-w-0"
         >
           {group.tasks.map((task) => (
             <TaskPhaseRow
@@ -328,42 +292,8 @@ function TaskPhaseSection({
               inspected={inspectedTaskId === task.id}
               onToggleSelected={() => onToggleTask(task.id)}
               onOpen={() => onOpenTask(task.id)}
-              onChangeStatus={(status) => onChangeStatus(task, status)}
             />
           ))}
-          {onCopyPhaseInstructions || onExportPhase ? (
-            <div
-              className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-2"
-              aria-busy={actionsPending}
-            >
-              {onCopyPhaseInstructions ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={actionsPending}
-                  aria-label={`Copy instructions for ${phase.title}`}
-                  onClick={() => onCopyPhaseInstructions(phase.id)}
-                >
-                  <ClipboardCopy className="size-3.5" aria-hidden="true" />
-                  Copy instructions
-                </Button>
-              ) : null}
-              {onExportPhase ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={actionsPending}
-                  aria-label={`Export phase ${phase.title} as ZIP`}
-                  onClick={() => onExportPhase(phase.id)}
-                >
-                  <Download className="size-3.5" aria-hidden="true" />
-                  Export phase
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
         </div>
       ) : null}
     </li>
@@ -385,7 +315,6 @@ function TaskPhaseRow({
   inspected,
   onToggleSelected,
   onOpen,
-  onChangeStatus,
 }: {
   task: ImplementationTask
   ownerTitle: string | null
@@ -393,12 +322,11 @@ function TaskPhaseRow({
   inspected: boolean
   onToggleSelected: () => void
   onOpen: () => void
-  onChangeStatus: (status: TaskImplementationStatus) => void
 }) {
   return (
     <div
       className={cn(
-        'flex min-h-[44px] items-center gap-2.5 border-b border-border-subtle px-3 py-1.5 transition-colors last:border-b-0 hover:bg-surface-hover',
+        'flex min-h-[40px] min-w-0 items-center gap-2.5 border-b border-border-subtle py-1.5 pr-1 transition-colors last:border-b-0 hover:bg-surface-hover',
         selected && 'bg-surface-selected',
         inspected && 'bg-surface-selected',
       )}
@@ -407,66 +335,38 @@ function TaskPhaseRow({
         aria-label={`Select ${task.title}`}
         checked={selected}
         onCheckedChange={onToggleSelected}
+        className="shrink-0"
       />
-      <span className="hidden w-[52px] shrink-0 text-[12px] tabular-nums text-foreground-muted sm:block">
+      <span className="hidden w-[52px] shrink-0 text-[12px] tabular-nums text-foreground-muted @[560px]:block">
         {task.displayId}
       </span>
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-current={inspected ? 'true' : undefined}
-        className="min-w-0 flex-1 truncate text-left text-[13.5px] font-medium leading-5 text-foreground transition-colors hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
-        title={task.title}
-      >
-        {task.title}
-      </button>
-      {task.reviewState.required ? (
-        <span className="shrink-0 text-[11px] text-warning-text">Needs review</span>
-      ) : null}
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-current={inspected ? 'true' : undefined}
+          className="min-w-0 flex-1 text-left text-[13.5px] font-medium leading-5 break-words text-foreground transition-colors hover:text-accent-text focus-visible:outline-2 focus-visible:outline-accent"
+          title={task.title}
+        >
+          {task.title}
+        </button>
+        {task.reviewState.required ? (
+          <span className="shrink-0 text-[11px] text-warning-text">Needs review</span>
+        ) : null}
+      </div>
       {ownerTitle ? (
-        <span className="hidden max-w-[160px] shrink-0 truncate text-[12px] text-foreground-muted lg:block">
+        <span className="hidden w-[140px] shrink-0 truncate text-[12px] text-foreground-muted @[1100px]:block">
           {ownerTitle}
         </span>
-      ) : null}
-      <span className="hidden shrink-0 md:block">
+      ) : (
+        <span className="hidden w-[140px] shrink-0 @[1100px]:block" aria-hidden="true" />
+      )}
+      <span className="hidden w-[104px] shrink-0 @[900px]:flex">
         <TaskPriorityIndicator priority={task.priority} showLabel />
       </span>
-      <span className="shrink-0 md:hidden">
+      <span className="shrink-0 @[900px]:hidden">
         <TaskPriorityIndicator priority={task.priority} />
       </span>
-      <TaskStatusMenu task={task} onChange={onChangeStatus} />
     </div>
-  )
-}
-
-function TaskStatusMenu({
-  task,
-  onChange,
-}: {
-  task: ImplementationTask
-  onChange: (status: TaskImplementationStatus) => void
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Status for ${task.title}: ${getTaskStatusLabel(task.status)}`}
-        className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-border bg-surface px-2.5 text-[13px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        {getTaskStatusLabel(task.status)}
-        <ChevronDown className="size-3.5 text-foreground-muted" aria-hidden="true" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {STATUS_OPTIONS.map((status) => (
-          <DropdownMenuItem key={status} onClick={() => onChange(status)}>
-            {status === task.status ? (
-              <Check className="size-3.5" aria-hidden="true" />
-            ) : (
-              <span className="inline-block size-3.5" aria-hidden="true" />
-            )}
-            {getTaskStatusLabel(status)}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }

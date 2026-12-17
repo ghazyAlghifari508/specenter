@@ -115,9 +115,7 @@ test.describe('Feature Canvas and PRD', () => {
 })
 
 test.describe('Acceptance Criteria and Task Workspace', () => {
-  test('AC module filters are unique and coverage opens from real relationships', async ({
-    page,
-  }) => {
+  test('AC module filters are unique and source requirements open', async ({ page }) => {
     await openWorkspace(page, 'ac')
     const consoleLog = collectConsole(page)
 
@@ -129,11 +127,6 @@ test.describe('Acceptance Criteria and Task Workspace', () => {
       .allTextContents()
     expect(new Set(moduleOptions).size).toBe(moduleOptions.length)
 
-    await page.getByRole('button', { name: 'Review coverage' }).click()
-    await expect(page.getByRole('dialog').getByText('Requirement coverage')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByText('Requirement coverage')).toBeHidden()
-
     await page
       .getByRole('button', { name: /Open source/ })
       .first()
@@ -144,7 +137,7 @@ test.describe('Acceptance Criteria and Task Workspace', () => {
     expectCleanConsole(consoleLog)
   })
 
-  test('task mutations synchronize across Map, Phases, and Board with the dependency warning', async ({
+  test('task rows have no status dropdown while Phases, Board, and Map stay in sync', async ({
     page,
   }) => {
     await openWorkspace(page, 'tasks')
@@ -154,55 +147,19 @@ test.describe('Acceptance Criteria and Task Workspace', () => {
       timeout: 30_000,
     })
 
-    // R39.1: status changes happen from the Phases row menu against the
-    // shared canonical collection, then propagate to Board and Map.
     await page.getByRole('tab', { name: 'Phases' }).click()
-    await page
-      .getByRole('button', { name: 'Status for Initialize Campus Equipment: Not started' })
-      .click()
-    await page.getByRole('menuitem', { name: 'In progress' }).click()
     await expect(
-      page.getByRole('button', {
-        name: 'Status for Initialize Campus Equipment: In progress',
-      }),
-    ).toBeVisible()
+      page.getByRole('button', { name: /^Status for Initialize Campus Equipment/ }),
+    ).toHaveCount(0)
+    await expect(page.getByText('Initialize Campus Equipment').first()).toBeVisible()
 
     await page.getByRole('tab', { name: 'Board' }).click()
     await expect(page.getByText('Initialize Campus Equipment').first()).toBeVisible()
-    await expect(page.getByText('In progress').first()).toBeVisible()
+    await expect(page.getByText('Not started').first()).toBeVisible()
+
     await page.getByRole('tab', { name: 'Map' }).click()
     await expect(
-      page.getByRole('button', { name: 'T-001: Initialize Campus Equipment (In progress)' }),
-    ).toBeVisible()
-
-    expectCleanConsole(consoleLog)
-  })
-
-  test('marking a task Done with unfinished prerequisites keeps the approved warning', async ({
-    page,
-  }) => {
-    await openWorkspace(page, 'tasks')
-    const consoleLog = collectConsole(page)
-
-    await expect(page.getByText('Initialize Campus Equipment').first()).toBeVisible({
-      timeout: 30_000,
-    })
-
-    // R39.1: the warning is raised from the Phases row status menu; the
-    // status stays unchanged until the user deliberately confirms.
-    await page.getByRole('tab', { name: 'Phases' }).click()
-    await page
-      .getByRole('button', { name: 'Status for Set up design system: Not started' })
-      .click()
-    await page.getByRole('menuitem', { name: 'Done' }).click()
-
-    await expect(page.getByText('Unfinished prerequisites')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/incomplete prerequisites/i).first()).toBeVisible({
-      timeout: 30_000,
-    })
-    await page.getByRole('button', { name: 'Mark Done anyway' }).click()
-    await expect(
-      page.getByRole('button', { name: 'Status for Set up design system: Done' }),
+      page.getByRole('button', { name: /T-001: Initialize Campus Equipment/ }),
     ).toBeVisible()
 
     expectCleanConsole(consoleLog)

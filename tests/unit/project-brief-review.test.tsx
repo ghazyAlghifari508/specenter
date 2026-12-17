@@ -156,60 +156,56 @@ async function renderReview(options: RenderOptions = {}) {
   return { questions, answers, handlers }
 }
 
-describe('ReviewSection Project Brief (R39.4)', () => {
-  it('shows the derived brief by default and toggles to All answers without mutating answers', async () => {
+describe('ReviewSection Discovery answers', () => {
+  it('shows every Discovery answer directly without Brief or All answers tabs', async () => {
     const { answers, handlers } = await renderReview()
     const snapshot: unknown = JSON.parse(JSON.stringify(answers))
 
-    expect(container.textContent).toContain('Project brief')
-    expect(container.textContent).toContain('Target users & problem')
-    expect(container.textContent).toContain('University students')
-    expect(container.textContent).toContain('Essential capabilities')
-    expect(container.textContent).not.toContain('Discovery answers')
-
-    await clickButtonContaining('All answers')
     expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
+    expect(container.textContent).not.toContain('Analysis-derived overview')
+    expect(container.textContent).toContain('University students')
     expect(container.textContent).toContain(
       'Which capabilities are essential for your first release?',
     )
+    expect(container.textContent).toContain('Income and expense tracking')
 
-    await clickButtonContaining('Brief')
-    expect(container.textContent).toContain('Project brief')
-    expect(container.textContent).toContain('University students')
+    const tabButtons = Array.from(container.querySelectorAll('button')).filter(
+      (button) =>
+        button.textContent?.trim() === 'Brief' || button.textContent?.trim() === 'All answers',
+    )
+    expect(tabButtons).toHaveLength(0)
 
     expect(handlers.onSaveAnswer).not.toHaveBeenCalled()
     expect(handlers.onConfirmDiscovery).not.toHaveBeenCalled()
     expect(JSON.parse(JSON.stringify(answers))).toEqual(snapshot)
   })
 
-  it('opens the source editor from the brief and returns to the brief on Cancel without saving', async () => {
+  it('opens the inline editor and cancels without saving', async () => {
     const { handlers } = await renderReview()
-    const briefEdit = container.querySelector<HTMLButtonElement>('[data-brief-edit="BL02"]')!
-    expect(briefEdit).not.toBeNull()
+    const editButton = container.querySelector<HTMLButtonElement>('[data-edit-question-id="BL02"]')!
+    expect(editButton).not.toBeNull()
 
     await act(async () => {
-      briefEdit.click()
+      editButton.click()
     })
     await flushUi()
-    expect(container.textContent).toContain('Discovery answers')
     const saveButtons = Array.from(container.querySelectorAll('button')).filter(
       (button) => button.textContent?.trim() === 'Save',
     )
     expect(saveButtons).toHaveLength(1)
 
     await clickButtonContaining('Cancel')
-    expect(container.textContent).toContain('Project brief')
-    expect(container.textContent).toContain('Current approach')
-    expect(container.textContent).not.toContain('Discovery answers')
+    expect(container.textContent).toContain('Using spreadsheets or documents')
     expect(handlers.onSaveAnswer).not.toHaveBeenCalled()
   })
 
-  it('saves a brief edit through the existing inline editor handler', async () => {
+  it('saves a review edit through the existing inline editor handler', async () => {
     const { handlers } = await renderReview()
-    const briefEdit = container.querySelector<HTMLButtonElement>('[data-brief-edit="BL02"]')!
+    const editButton = container.querySelector<HTMLButtonElement>('[data-edit-question-id="BL02"]')!
 
     await act(async () => {
-      briefEdit.click()
+      editButton.click()
     })
     await flushUi()
     await clickButtonContaining('Through a manual process')
@@ -220,10 +216,9 @@ describe('ReviewSection Project Brief (R39.4)', () => {
       'BL02',
       expect.objectContaining({ selectedIds: ['manual-process'] }),
     )
-    expect(container.textContent).toContain('Project brief')
   })
 
-  it('keeps the scope conflict visible in both presentations and blocks confirmation', async () => {
+  it('keeps the scope conflict visible and blocks confirmation', async () => {
     const answers = makeAnswers()
     answers.BL04 = answer('BL04', {
       selectedIds: ['tracking'],
@@ -238,9 +233,6 @@ describe('ReviewSection Project Brief (R39.4)', () => {
     expect(container.textContent).toContain(
       'Confirm the updated requirement or revise the answer before continuing.',
     )
-
-    await clickButtonContaining('All answers')
-    expect(container.textContent).toContain('Your original idea included recurring transactions.')
     expect(container.textContent).toContain('Your current answer excludes recurring transactions.')
   })
 
@@ -293,19 +285,15 @@ describe('ReviewSection Project Brief (R39.4)', () => {
     }
     await renderReview({ answers, readOnly: true, confirmedContext })
 
-    expect(container.textContent).toContain('Project brief')
+    expect(container.textContent).toContain('Discovery answers')
     expect(container.textContent).toContain('University students')
     expect(container.textContent).not.toContain('Draft-only audience')
     expect(container.querySelectorAll('button[aria-label^="Edit"]')).toHaveLength(0)
-    expect(container.querySelectorAll('[data-brief-edit]')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-edit-question-id]')).toHaveLength(0)
 
     const confirmButton = Array.from(container.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Continue to tech stack'),
     ) as HTMLButtonElement
     expect(confirmButton.disabled).toBe(true)
-
-    await clickButtonContaining('All answers')
-    expect(container.textContent).toContain('University students')
-    expect(container.textContent).not.toContain('Draft-only audience')
   })
 })

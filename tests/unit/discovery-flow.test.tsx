@@ -81,7 +81,7 @@ async function clickButtonContaining(container: HTMLElement, text: string) {
 
 async function finishDetailsWithUncertainty(container: HTMLElement) {
   for (let attempt = 0; attempt < 24; attempt += 1) {
-    if (container.textContent?.includes('Project brief')) {
+    if (container.textContent?.includes('Discovery answers')) {
       return
     }
     await clickButtonContaining(container, 'Not sure yet')
@@ -413,9 +413,8 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(container.textContent).toContain(`Question 7 of ${firstTotal}`)
     await finishDetailsWithUncertainty(container)
 
-    expect(container.textContent).toContain('Project brief')
-    await clickButtonContaining(container, 'All answers')
     expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
     expect(container.textContent).toContain('Project idea')
     expect(container.textContent).toContain('A shared household ledger')
     expect(container.textContent).toContain('Monthly spending reports')
@@ -624,8 +623,8 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
         article.textContent?.includes('Which capabilities are essential for your first release?'),
       )!
 
-    expect(container.textContent).toContain('Project brief')
-    await clickButtonContaining(container, 'All answers')
+    expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
     const icon = getCapabilityCard().querySelector('svg[aria-hidden="true"]')
     expect(icon?.getAttribute('class')).toContain('size-5')
     expect(icon?.parentElement?.getAttribute('class')).not.toMatch(/\bbg-|\bborder|\brounded-/)
@@ -750,9 +749,8 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
 
     await finishDetailsWithUncertainty(container)
 
-    expect(container.textContent).toContain('Project brief')
-    await clickButtonContaining(container, 'All answers')
     expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
     expect(container.textContent).not.toContain('Project details')
     expect(container.textContent).toContain('Export monthly reports, Import bank transactions')
     expect(container.textContent).toContain('No additional details provided')
@@ -943,7 +941,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     )
   })
 
-  it('recommends the whole sequence without advancing or confirming Discovery', async () => {
+  it('recommends the whole sequence and opens Discovery review without confirming Discovery', async () => {
     const projectService = createMockProjectService()
     const created = await seedFintrackProject(projectService)
     const discoveryService = createMockDiscoveryService({
@@ -961,22 +959,26 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     await flushUi()
 
     expect(recommendAll).toHaveBeenCalledOnce()
-    expect(container.textContent).toMatch(/Question 1 of \d+/)
-    expect(container.querySelector('button[role="radio"][aria-checked="true"]')).not.toBeNull()
+    expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
+    expect(container.textContent).not.toMatch(/Question 1 of \d+/)
+    expect(container.textContent).toContain(
+      'Who are you building this for, and what problem do they face?',
+    )
+    expect(container.textContent).toContain('Continue to tech stack')
 
     const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
     expect(saved?.planningStage).toBe('discovery')
+    expect(saved?.discoveryDraft?.viewMode).toBe('review')
     expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
     expect(saved?.discoveryDraft?.answers.BL01?.recommendationConfirmed).toBe(false)
+    expect(saved?.confirmedDiscovery ?? null).toBeNull()
+    const adaptiveIds = (saved?.discoveryDraft?.questions ?? []).map((question) => question.id)
+    expect(new Set(adaptiveIds).size).toBe(adaptiveIds.length)
     const recommendedAdaptive = Object.entries(saved?.discoveryDraft?.answers ?? {}).filter(
       ([questionId, answer]) => questionId !== 'BL01' && answer.provenance === 'recommended',
     )
     expect(recommendedAdaptive.length).toBeGreaterThan(0)
-
-    await clickButtonContaining(container, 'Next')
-    await flushUi()
-    expect(container.textContent).toMatch(/Question 2 of \d+/)
-    expect(container.querySelector('button[role="radio"][aria-checked="true"]')).not.toBeNull()
   })
 
   it('keeps manual answers when recommending all answers', async () => {
@@ -993,17 +995,83 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     })
 
     const manualOption = container.querySelector<HTMLButtonElement>('button[role="radio"]')!
+    const manualLabel = manualOption.textContent ?? ''
+    await clickElement(manualOption)
+    await clickButtonContaining(container, 'Recommend all answers')
+    await flushUi()
+
+    expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).toContain(manualLabel)
+    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
+    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('manual')
+  })
+
+  it('preserves already-confirmed recommendations when recommending all answers', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedFintrackProject(projectService)
+    const discoveryService = createMockDiscoveryService({
+      defaultDelayMs: 0,
+      recommendAllDelayMs: 0,
+    })
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Recommend for me')
+    await flushUi()
+    await clickButtonContaining(container, 'Next')
+    await flushUi()
+    const confirmed = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(confirmed?.discoveryDraft?.answers.BL01?.recommendationConfirmed).toBe(true)
+    const confirmedAnswer = confirmed?.discoveryDraft?.answers.BL01
+
+    await clickButtonContaining(container, 'Back')
+    await flushUi()
+    await clickButtonContaining(container, 'Recommend all answers')
+    await flushUi()
+
+    expect(container.textContent).toContain('Discovery answers')
+    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
+    expect(saved?.discoveryDraft?.answers.BL01).toEqual(confirmedAnswer)
+    expect(saved?.discoveryDraft?.answers.BL01?.recommendationConfirmed).toBe(true)
+  })
+
+  it('stays on the question when recommending all answers cannot be saved', async () => {
+    const baseService = createMockProjectService()
+    const created = await seedFintrackProject(baseService)
+    const discoveryService = createMockDiscoveryService({
+      defaultDelayMs: 0,
+      recommendAllDelayMs: 0,
+    })
+    const controlledService: ProjectService = {
+      ...baseService,
+      saveDiscoveryDraft: async () => {
+        throw new Error('Save failed')
+      },
+    }
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService: controlledService,
+      discoveryService,
+    })
+
+    const manualOption = container.querySelector<HTMLButtonElement>('button[role="radio"]')!
     const manualLabel = manualOption.textContent
     await clickElement(manualOption)
     await clickButtonContaining(container, 'Recommend all answers')
     await flushUi()
 
+    expect(container.textContent).not.toContain('Discovery answers')
+    expect(container.textContent).toMatch(/Question 1 of \d+/)
     expect(
       container.querySelector<HTMLButtonElement>('button[role="radio"][aria-checked="true"]')
         ?.textContent,
     ).toBe(manualLabel)
-    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
-    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('manual')
   })
 
   it('preserves answers when recommending all answers fails', async () => {
@@ -1079,6 +1147,7 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
       container.querySelector<HTMLButtonElement>('button[role="radio"][aria-checked="true"]')
         ?.textContent,
     ).toBe(newerLabel)
+    expect(container.textContent).not.toContain('Discovery answers')
   })
 
   it('handles save errors, offline interruption, Save & exit persistence, and deleted draft recovery', async () => {

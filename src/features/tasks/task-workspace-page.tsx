@@ -6,6 +6,8 @@ import {
   useProjectAssistant,
 } from '@/features/project-assistant/project-assistant-provider'
 import { ProjectAssistantWorkspacePanel } from '@/features/project-assistant/components/project-assistant-workspace-panel'
+import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
+import { BuildGenerationView } from '@/features/generation/components/generation-progress'
 import { AlertTriangle, X } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import { ArtifactHistoryActions } from '@/components/layout/main-workspace/artifact-history-actions'
@@ -19,14 +21,6 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { getCommittedCriteria } from '@/features/tasks/domain/task-criteria'
-import { ImplementationPromptDialog } from '@/features/project-handoff/components/implementation-prompt-dialog'
-import { buildPhaseImplementationPrompt } from '@/features/project-handoff/domain/implementation-prompt'
-import { downloadBytes } from '@/features/project-export/domain/file-generation'
-import { preparePhaseArchive } from '@/features/project-export/domain/phase-export'
-import type { ProjectRecord } from '@/schemas/project'
-import { buildPhaseContext } from './domain/phase-context'
-import { buildRequirementCoverage, type CoverageSourceTarget } from './domain/requirement-coverage'
-import { RequirementCoverageDialog } from './components/requirement-coverage-dialog'
 import {
   useProjectQuery,
   useSaveTaskWorkspaceMutation,
@@ -36,12 +30,7 @@ import {
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
 import { useMockSessionStore } from '@/stores/mock-session'
-import {
-  normalizeTaskViewId,
-  type TaskVersion,
-  type TaskViewId,
-  type TaskWorkspaceState,
-} from '@/schemas/task'
+import { normalizeTaskViewId, type TaskVersion, type TaskViewId } from '@/schemas/task'
 import {
   computeTaskPlanDiff,
   getTaskRestoreProgressImpact,
@@ -82,6 +71,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const projectQuery = useProjectQuery(ownerId, projectId)
   const refetchProject = projectQuery.refetch
   const project = projectQuery.data
+  const generation = useGenerationWorkflow(projectId)
   const saveMutation = useSaveTaskWorkspaceMutation(ownerId)
 
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
@@ -121,12 +111,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       project ? getCommittedCriteria(project, project.featureCanvasState?.nodes ?? []) : undefined,
     [project],
   )
-  // R39.5: coverage derives read-only from the committed project record.
-  const coverageModel = useMemo(
-    () => (project ? buildRequirementCoverage(project) : null),
-    [project],
-  )
-
   const assistant = useProjectAssistant()
   const {
     activateArtifact,
@@ -155,17 +139,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const restoreInFlightRef = useRef(false)
   const initializedRef = useRef<string | null>(null)
-  const [coverageOpen, setCoverageOpen] = useState(false)
-  const [phaseActionPendingId, setPhaseActionPendingId] = useState<string | null>(null)
-  const [phasePromptState, setPhasePromptState] = useState<{
-    open: boolean
-    prompt: string | null
-    error: string | null
-    preparing: boolean
-    phaseId: string | null
-    phaseTitle: string | null
-  }>({ open: false, prompt: null, error: null, preparing: false, phaseId: null, phaseTitle: null })
-  const phaseActionInFlightRef = useRef(false)
 
   useEffect(() => {
     if (!project) {
@@ -332,159 +305,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     })
   }
 
-  function navigateCoverageTarget(target: CoverageSourceTarget) {
-    setCoverageOpen(false)
-    if (target.artifact === 'spec') {
-      void navigate({
-        to: '/projects/$projectId/prd',
-        params: { projectId },
-        search: { section: target.sectionId },
-      })
-      return
-    }
-    if (target.artifact === 'ac') {
-      void navigate({
-        to: '/projects/$projectId/ac',
-        params: { projectId },
-        search: { criterion: target.criterionId },
-      })
-      return
-    }
-    if (target.artifact === 'design') {
-      void navigate({
-        to: '/projects/$projectId/design',
-        params: { projectId },
-        search: { screen: target.screenId },
-      })
-      return
-    }
-    if (target.artifact === 'build') {
-      selectTask(target.taskId)
-      return
-    }
-    void navigate({
-      to: '/projects/$projectId/features',
-      params: { projectId },
-      search: { returnTo: 'tasks', view: workspace?.activeView },
-    })
-  }
-
-  // R39.5 (§24): phase copy/export always build from one coherent committed
-  // snapshot. Unsaved workspace edits are flushed first (mirroring the
-  // full-project export page); on failure nothing is prepared from a stale mix.
-  async function resolveCoherentPhaseSource(): Promise<{
-    sourceProject: ProjectRecord
-    sourceWorkspace: TaskWorkspaceState
-  } | null> {
-    if (!project || !workspace) {
-      toast.add({ title: 'Build plan is not ready yet.', timeout: 4000 })
-      return null
-    }
-    if (saveStatus === 'dirty' || saveStatus === 'saving' || saveStatus === 'error') {
-      try {
-        markSaving()
-        const updated = await saveMutation.mutateAsync({
-          projectId,
-          taskWorkspaceState: workspace,
-          acknowledgeReview: !workspace.tasks.some((task) => task.reviewState.required),
-          expectedUpdatedAt: project.updatedAt,
-        })
-        markSaved(updated.updatedAt)
-        return {
-          sourceProject: updated,
-          sourceWorkspace: updated.taskWorkspaceState ?? workspace,
-        }
-      } catch {
-        markSaveError(
-          'Could not save the current build plan. Retry before preparing the phase package.',
-        )
-        toast.add({
-          title: 'Could not save the current build plan.',
-          description: 'Retry saving before copying or exporting a phase package.',
-          timeout: 5000,
-        })
-        return null
-      }
-    }
-    const refreshed = await refetchProject()
-    const sourceProject = refreshed.data ?? project
-    return { sourceProject, sourceWorkspace: sourceProject.taskWorkspaceState ?? workspace }
-  }
-
-  async function handleCopyPhaseInstructions(phaseId: string) {
-    if (phaseActionInFlightRef.current) return
-    phaseActionInFlightRef.current = true
-    setPhaseActionPendingId(phaseId)
-    setPhasePromptState({
-      open: true,
-      prompt: null,
-      error: null,
-      preparing: true,
-      phaseId,
-      phaseTitle: null,
-    })
-    try {
-      const source = await resolveCoherentPhaseSource()
-      if (!source) {
-        setPhasePromptState((current) => ({
-          ...current,
-          preparing: false,
-          error:
-            'Could not prepare phase instructions because the current build plan could not be saved.',
-        }))
-        return
-      }
-      const context = buildPhaseContext(source.sourceProject, source.sourceWorkspace, phaseId)
-      if (!context) {
-        setPhasePromptState((current) => ({
-          ...current,
-          preparing: false,
-          error: 'This phase is no longer available in the saved build plan.',
-        }))
-        return
-      }
-      const prompt = buildPhaseImplementationPrompt(source.sourceProject.name, context)
-      setPhasePromptState({
-        open: true,
-        prompt,
-        error: null,
-        preparing: false,
-        phaseId,
-        phaseTitle: `Phase ${String(context.phase.order).padStart(2, '0')} — ${context.phase.title}`,
-      })
-    } finally {
-      phaseActionInFlightRef.current = false
-      setPhaseActionPendingId(null)
-    }
-  }
-
-  async function handleExportPhase(phaseId: string) {
-    if (phaseActionInFlightRef.current) return
-    phaseActionInFlightRef.current = true
-    setPhaseActionPendingId(phaseId)
-    try {
-      const source = await resolveCoherentPhaseSource()
-      if (!source) return
-      const prepared = preparePhaseArchive(source.sourceProject, source.sourceWorkspace, phaseId)
-      downloadBytes(prepared.snapshot.filename, prepared.zipBytes, 'application/zip')
-      toast.add({
-        title: 'Phase export downloaded.',
-        description: prepared.snapshot.filename,
-        timeout: 5000,
-      })
-    } catch {
-      toast.add({
-        title: 'Could not export this phase.',
-        description:
-          'The phase package could not be prepared. Retry or export the full project instead.',
-        timeout: 5000,
-      })
-    } finally {
-      phaseActionInFlightRef.current = false
-      setPhaseActionPendingId(null)
-    }
-  }
-
   function togglePanel(panel: Exclude<WorkspacePanelId, null>) {
     if (panel === 'ai') {
       setActivePanel(null)
@@ -554,6 +374,79 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           Back to projects
         </Button>
       </main>
+    )
+  }
+
+  const taskOperation = generation.operationFor('tasks')
+  if (project && !artifactAvailability.tasks && taskOperation) {
+    const skeletonView = normalizeTaskViewId(initialView ?? workspace?.activeView ?? 'phases')
+    return (
+      <WorkspaceLayout
+        projectName={project.name}
+        activeArtifact="tasks"
+        hasAc={artifactAvailability.ac}
+        acNeedsReview={Boolean(project.downstreamArtifactStatus?.acNeedsReview)}
+        hasDesign={artifactAvailability.design}
+        designNotApplicable={designNotApplicable}
+        hasTasks
+        tasksNeedsReview={Boolean(project.downstreamArtifactStatus?.tasksNeedsReview)}
+        saveState="saved"
+        activePanel={visiblePanel}
+        canvasSurface
+        implementationEntitled={implementationActions.implementationEntitled}
+        implementationAccessLoading={implementationActions.implementationAccessLoading}
+        implementationTriggerRef={implementationActions.implementationTriggerRef}
+        exportPending={implementationActions.exportPending}
+        showProjectContext={false}
+        onImplementWithAI={implementationActions.openImplementationPrompt}
+        secondaryPanelContent={
+          visiblePanel === 'ai' ? (
+            <ProjectAssistantWorkspacePanel
+              artifactTarget="tasks"
+              selectedContext={null}
+              onClearContext={() => assistant.clearSelectedContext()}
+              onReviewProposal={() => undefined}
+              onNavigateArtifact={navigateToArtifact}
+            />
+          ) : null
+        }
+        onTogglePanel={togglePanel}
+        onClosePanel={() => {
+          setActivePanel(null)
+          setAssistantOpen(false)
+        }}
+        onSelectArtifact={(target) => {
+          if (!artifactAvailability[target] && !generation.operations[target]) return
+          navigateToArtifact(target)
+        }}
+        onNavigateFeatureCanvas={() =>
+          void navigate({
+            to: '/projects/$projectId/workspace/features',
+            params: { projectId },
+            search: { from: 'tasks' },
+          })
+        }
+        onNavigateTechStack={() =>
+          void navigate({
+            to: '/projects/$projectId/workspace/tech-stack',
+            params: { projectId },
+            search: { from: 'tasks' },
+          })
+        }
+        onNavigateDiscovery={() =>
+          void navigate({
+            to: '/projects/$projectId/workspace/discovery',
+            params: { projectId },
+            search: { from: 'tasks' },
+          })
+        }
+        onBackToProjects={() => void navigate({ to: '/app' })}
+        onOpenExport={implementationActions.exportProjectZip}
+        onPrimaryAction={() => undefined}
+        onRetrySave={() => undefined}
+      >
+        <BuildGenerationView project={project} operation={taskOperation} view={skeletonView} />
+      </WorkspaceLayout>
     )
   }
 
@@ -742,17 +635,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <TaskWorkspaceToolbar
-              coverageSummary={
-                coverageModel && coverageModel.status !== 'unavailable'
-                  ? {
-                      fullyLinked: coverageModel.summary.fullyLinkedCount,
-                      total: coverageModel.summary.totalFeatures,
-                    }
-                  : null
-              }
-              onOpenCoverage={() => setCoverageOpen(true)}
-            />
+            <TaskWorkspaceToolbar />
             {designChanged ? (
               <div className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-[11px] text-foreground-secondary">
                 <span>Design has changed since this build plan was generated.</span>
@@ -823,12 +706,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
               </Suspense>
             ) : null}
             {workspace.activeView === 'phases' ? (
-              <TaskPhasesView
-                hierarchyNodes={project?.featureCanvasState?.nodes ?? []}
-                onCopyPhaseInstructions={(phaseId) => void handleCopyPhaseInstructions(phaseId)}
-                onExportPhase={(phaseId) => void handleExportPhase(phaseId)}
-                phaseActionsPendingId={phaseActionPendingId}
-              />
+              <TaskPhasesView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
             ) : null}
             {workspace.activeView === 'kanban' ? (
               <TaskKanbanView hierarchyNodes={project?.featureCanvasState?.nodes ?? []} />
@@ -875,31 +753,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
           }
         }}
         onConfirm={() => void confirmTaskVersionRestore(restoreVersion)}
-      />
-      <RequirementCoverageDialog
-        open={coverageOpen}
-        model={coverageModel}
-        onOpenChange={setCoverageOpen}
-        onNavigate={navigateCoverageTarget}
-      />
-      <ImplementationPromptDialog
-        open={phasePromptState.open}
-        prompt={phasePromptState.prompt}
-        preparationError={phasePromptState.error}
-        preparing={phasePromptState.preparing}
-        title={phasePromptState.phaseTitle ?? 'Phase instructions'}
-        onOpenChange={(open) =>
-          setPhasePromptState((current) => ({
-            ...current,
-            open,
-            preparing: open ? current.preparing : false,
-          }))
-        }
-        onRetry={() => {
-          if (phasePromptState.phaseId) {
-            void handleCopyPhaseInstructions(phasePromptState.phaseId)
-          }
-        }}
       />
       {implementationActions.dialogs}
     </WorkspaceLayout>

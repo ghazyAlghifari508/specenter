@@ -3,6 +3,8 @@ import { useNavigate } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 import { WorkspaceLayout } from '@/components/layout/main-workspace/workspace-layout'
 import type { WorkspacePanelId } from '@/components/layout/main-workspace/workspace-rail'
+import { RestoreArtifactVersionDialog } from '@/components/layout/main-workspace/restore-artifact-version-dialog'
+import { VersionHistoryPanel } from '@/components/layout/main-workspace/version-history-panel'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ProjectContextPanel } from '@/features/prd/context/project-context-panel'
@@ -20,17 +22,31 @@ import {
 import {
   useProjectQuery,
   useSaveAcWorkspaceMutation,
+  useUpdateDesignContentMutation,
   useUpdateDesignLayoutMutation,
 } from '@/features/projects/hooks/use-projects'
-import { DesignCanvas } from './components/design-canvas'
-import { GenerationState, GenerationErrorView, GenerationStateScreen } from '@/components/brand'
+import {
+  DesignCanvas,
+  type DesignContentCommitInput,
+  type DesignContentCommitResult,
+} from './components/design-canvas'
+import { resolveDesignArtifactScreens } from './domain/artifact-content'
+import type { DesignEditElementInfo } from './domain/editing-bridge'
+import type { DesignElementTarget } from './domain/content-editing'
+import type { DesignScreen, ProjectDesignArtifact } from '@/schemas/design'
+import type { SelectedProjectAssistantContext } from '@/schemas/project-assistant'
+import { GenerationStateScreen } from '@/components/brand'
 import { useMockSessionStore } from '@/stores/mock-session'
 import type { ProjectService } from '@/services/projects'
-import { mockTaskGenerationService } from '@/services/mock/task-generation'
 import { mockProjectService } from '@/services/mock/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
 import type { AcWorkspaceState } from '@/schemas/ac'
-import { useTaskGeneration } from '@/features/ac/hooks/use-task-generation'
+import {
+  artifactIsOpenable,
+  GenerationWorkflowBoundary,
+  useGenerationWorkflow,
+} from '@/features/generation/generation-workflow'
+import { DesignGenerationView } from '@/features/generation/components/generation-progress'
 import {
   createAcWorkspaceFromGeneration,
   createEmptyWorkspace,
@@ -57,7 +73,16 @@ export interface DesignWorkspacePageProps {
 export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
   return (
     <ProjectAssistantBoundary projectId={props.projectId}>
-      <DesignWorkspacePageContent key={props.projectId} {...props} />
+      <GenerationWorkflowBoundary
+        projectId={props.projectId}
+        overrides={{
+          projectService: props.projectService,
+          taskGenerationService: props.taskGenerationService,
+          taskGenerationDelayMs: props.taskGenerationDelayMs,
+        }}
+      >
+        <DesignWorkspacePageContent key={props.projectId} {...props} />
+      </GenerationWorkflowBoundary>
     </ProjectAssistantBoundary>
   )
 }
@@ -66,14 +91,13 @@ function DesignWorkspacePageContent({
   projectId,
   projectService = mockProjectService,
   initialScreenId,
-  taskGenerationService = mockTaskGenerationService,
-  taskGenerationDelayMs,
 }: DesignWorkspacePageProps) {
   const navigate = useNavigate()
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data
+  const generation = useGenerationWorkflow(projectId)
   const featureTitles = useMemo(
     () =>
       new Map(
@@ -89,6 +113,7 @@ function DesignWorkspacePageContent({
   }, [activateArtifact])
 
   const updateDesignLayout = useUpdateDesignLayoutMutation(ownerId, projectService)
+  const updateDesignContent = useUpdateDesignContentMutation(ownerId, projectService)
   const implementationActions = useWorkspaceImplementationActions(project)
   const saveAcMutation = useSaveAcWorkspaceMutation(ownerId, projectService)
   const getTaskSnapshot = useCallback((): AcWorkspaceState => {
@@ -118,28 +143,107 @@ function DesignWorkspacePageContent({
     },
     [project, saveAcMutation],
   )
-  const { taskGeneration, isTaskGenerationVisible, startTaskGeneration, resetTaskGeneration } =
-    useTaskGeneration({
-      project: project ?? null,
-      ownerId,
-      projectService,
-      taskGenerationService,
-      taskGenerationDelayMs,
-      getSnapshot: getTaskSnapshot,
-      persistSnapshot: persistTaskSnapshot,
-      onDriftReviewRequired: () =>
-        void navigate({ to: '/projects/$projectId/ac', params: { projectId } }),
-      onNavigateToTasks: () =>
-        navigate({ to: '/projects/$projectId/tasks', params: { projectId } }),
-    })
   const [activePanel, setActivePanel] = useState<WorkspacePanelId>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [proposalError, setProposalError] = useState<string | null>(null)
+  const [historyVersionId, setHistoryVersionId] = useState<string | null>(null)
+  const [restoreDialogOpen, setRestoreDialogOpen] = useState(false)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const [isRestoring, setIsRestoring] = useState(false)
+  const [reviewProposalId, setReviewProposalId] = useState<string | null>(null)
+
+  const artifact = project?.designGenerationResult ?? null
+  const historyEntries = artifact?.history ?? []
+  const selectedHistoryEntry = historyVersionId
+    ? (historyEntries.find((entry) => entry.id === historyVersionId) ?? null)
+    : null
+  const reviewProposal =
+    reviewProposalId && artifact
+      ? ((artifact.proposals ?? []).find((proposal) => proposal.id === reviewProposalId) ?? null)
+      : null
+  const displayedArtifact = useMemo<ProjectDesignArtifact | null>(() => {
+    if (!artifact) return null
+    if (selectedHistoryEntry) {
+      return {
+        id: artifact.id,
+        projectId: artifact.projectId,
+        versionId: selectedHistoryEntry.versionId,
+        sourceReferences: selectedHistoryEntry.sourceReferences,
+        designDirection: selectedHistoryEntry.designDirection,
+        screens: selectedHistoryEntry.screens,
+        canvasState: artifact.canvasState,
+        createdAt: selectedHistoryEntry.createdAt,
+        updatedAt: selectedHistoryEntry.createdAt,
+      }
+    }
+    if (reviewProposal && reviewProposal.status === 'ready') {
+      const proposedById = new Map(
+        reviewProposal.proposedScreens.map((screen) => [screen.id, screen.html]),
+      )
+      return {
+        ...artifact,
+        screens: artifact.screens.map((screen) => {
+          const html = proposedById.get(screen.id)
+          return html !== undefined ? { ...screen, html } : screen
+        }),
+      }
+    }
+    return artifact
+  }, [artifact, selectedHistoryEntry, reviewProposal])
+  const previewReadOnly =
+    selectedHistoryEntry !== null || (reviewProposal?.status === 'ready' && reviewProposal !== null)
+  const activeHistoryVersionId = selectedHistoryEntry ? historyVersionId : null
+
+  const startBuildGeneration = async () => {
+    if (!project || generation.isActive('tasks')) return
+    if (artifactAvailability.tasks) {
+      navigateToArtifact('tasks')
+      return
+    }
+    const snapshot = getTaskSnapshot()
+    const activeDocument = project.prdWorkspaceState?.document ?? null
+    const check = generation.checkTaskGenerationPreconditions({
+      project,
+      workspace: snapshot,
+      document: activeDocument,
+    })
+    if (!check.ok) {
+      if (check.kind === 'drift') {
+        void navigate({ to: '/projects/$projectId/ac', params: { projectId } })
+        return
+      }
+      setActionError(check.message)
+      return
+    }
+    if (!activeDocument) {
+      setActionError('A confirmed Spec is required before generating tasks.')
+      return
+    }
+    setActionError(null)
+    const saved = await persistTaskSnapshot(normalizeAcWorkspace(snapshot, project.id))
+    if (!saved) {
+      setActionError(
+        'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
+      )
+      return
+    }
+    const started = generation.startTaskGeneration({
+      project,
+      workspace: snapshot,
+      document: activeDocument,
+    })
+    if (!started.ok) {
+      setActionError(started.error ?? "Couldn't start build plan generation.")
+      return
+    }
+    await navigate({ to: '/projects/$projectId/tasks', params: { projectId } })
+  }
   const visiblePanel: WorkspacePanelId = assistantOpen ? 'ai' : activePanel
 
   const artifactAvailability = resolveArtifactAvailability(project)
   const designNotApplicable = project
     ? resolveDesignApplicability(project) === 'not-applicable'
     : false
-  const artifact = project?.designGenerationResult ?? null
   const hasScreens = (artifact?.screens.length ?? 0) > 0
 
   function navigateToArtifact(artifactId: ProjectArtifactId) {
@@ -166,6 +270,194 @@ function DesignWorkspacePageContent({
     setActivePanel((current) => (current === panel ? null : panel))
   }
 
+  async function handleCommitContent(
+    input: DesignContentCommitInput,
+  ): Promise<DesignContentCommitResult> {
+    if (!project) return { ok: false, error: 'Project no longer exists.' }
+    try {
+      const updated = await updateDesignContent.mutateAsync({
+        projectId: project.id,
+        baseVersionId: input.baseVersionId,
+        screens: input.screens,
+        title: input.title,
+        source: input.source,
+        ...(input.proposalId ? { proposalId: input.proposalId } : {}),
+      })
+      const nextArtifact = updated.designGenerationResult
+      if (!nextArtifact) {
+        return { ok: false, error: "Design couldn't be saved." }
+      }
+      return { ok: true, versionId: nextArtifact.versionId }
+    } catch (cause) {
+      return {
+        ok: false,
+        error: cause instanceof Error ? cause.message : "Couldn't save the design change.",
+      }
+    }
+  }
+
+  function attachFrameContext(screen: DesignScreen) {
+    if (!project || !artifact) return
+    const context: SelectedProjectAssistantContext = {
+      target: 'design',
+      context: {
+        projectId: project.id,
+        artifactId: artifact.id,
+        versionId: artifact.versionId,
+        sourceRevision: artifact.versionId,
+        screenId: screen.id,
+        screenName: screen.name,
+        scope: 'frame',
+      },
+    }
+    assistant.setSelectedContext(context)
+    setAssistantOpen(true)
+  }
+
+  function attachElementContext(screen: DesignScreen, element: DesignEditElementInfo) {
+    if (!project || !artifact) return
+    const context: SelectedProjectAssistantContext = {
+      target: 'design',
+      context: {
+        projectId: project.id,
+        artifactId: artifact.id,
+        versionId: artifact.versionId,
+        sourceRevision: artifact.versionId,
+        screenId: screen.id,
+        screenName: screen.name,
+        scope: 'element',
+        elementId: element.elementId,
+        elementKind: element.kind,
+        elementLabel: element.label,
+        elementPath: element.path,
+        elementTag: element.tag,
+        elementSignature: element.signature,
+      },
+    }
+    assistant.setSelectedContext(context)
+    setAssistantOpen(true)
+  }
+
+  function sameSelectedElement(
+    context: Extract<SelectedProjectAssistantContext, { target: 'design' }>['context'],
+    screen: DesignScreen,
+    element: DesignEditElementInfo,
+  ): boolean {
+    if (context.screenId !== screen.id) return false
+    if (context.scope !== 'element') return false
+    if (context.elementId && element.elementId) return context.elementId === element.elementId
+    return (
+      context.elementSignature === element.signature && (context.elementTag ?? '') === element.tag
+    )
+  }
+
+  function handleFrameSelectionChange(screen: DesignScreen | null) {
+    const current = assistant.selectedContext
+    if (!current || current.target !== 'design') return
+    if (!screen || current.context.screenId !== screen.id) {
+      assistant.clearSelectedContext()
+    }
+  }
+
+  function handleElementSelectionChange(screen: DesignScreen, element: DesignEditElementInfo) {
+    const current = assistant.selectedContext
+    if (!current || current.target !== 'design') return
+    if (!sameSelectedElement(current.context, screen, element)) {
+      assistant.clearSelectedContext()
+    }
+  }
+
+  function handleElementSelectionCleared() {
+    const current = assistant.selectedContext
+    if (current?.target === 'design' && current.context.scope === 'element') {
+      assistant.clearSelectedContext()
+    }
+  }
+
+  function handleElementDeleted(screen: DesignScreen, target: DesignElementTarget) {
+    const current = assistant.selectedContext
+    if (!current || current.target !== 'design' || current.context.scope !== 'element') return
+    if (current.context.screenId !== screen.id) return
+    if (
+      (target.elementId && current.context.elementId === target.elementId) ||
+      (!target.elementId &&
+        current.context.elementSignature === target.signature &&
+        current.context.elementTag === target.tag)
+    ) {
+      assistant.clearSelectedContext()
+    }
+  }
+
+  function handleCanvasDeselect() {
+    if (assistant.selectedContext?.target === 'design') {
+      assistant.clearSelectedContext()
+    }
+  }
+
+  async function handleRestoreVersion() {
+    if (!project || !artifact || !selectedHistoryEntry || isRestoring) return
+    setIsRestoring(true)
+    setRestoreError(null)
+    try {
+      const historicalArtifact: ProjectDesignArtifact = {
+        ...artifact,
+        versionId: selectedHistoryEntry.versionId,
+        sourceReferences: selectedHistoryEntry.sourceReferences,
+        designDirection: selectedHistoryEntry.designDirection,
+        screens: selectedHistoryEntry.screens,
+        createdAt: selectedHistoryEntry.createdAt,
+        updatedAt: selectedHistoryEntry.createdAt,
+      }
+      const currentScreenIds = new Set(artifact.screens.map((screen) => screen.id))
+      const restoredScreens = resolveDesignArtifactScreens(historicalArtifact)
+        .filter((screen) => currentScreenIds.has(screen.id))
+        .map((screen) => ({ id: screen.id, html: screen.html ?? '' }))
+      if (restoredScreens.length === 0) {
+        throw new Error('No screens from this version can be restored.')
+      }
+      const updated = await updateDesignContent.mutateAsync({
+        projectId: project.id,
+        baseVersionId: artifact.versionId,
+        screens: restoredScreens,
+        title: `Restore ${selectedHistoryEntry.title}`,
+        source: 'restored',
+      })
+      if (!updated.designGenerationResult) {
+        throw new Error("Design couldn't be restored.")
+      }
+      setRestoreDialogOpen(false)
+      setHistoryVersionId(null)
+    } catch (cause) {
+      setRestoreError(cause instanceof Error ? cause.message : "Couldn't restore this version.")
+    } finally {
+      setIsRestoring(false)
+    }
+  }
+
+  async function handleApplyReviewProposal(proposalId: string) {
+    setProposalError(null)
+    try {
+      await assistant.applyProposal(proposalId)
+      setReviewProposalId(null)
+    } catch (cause) {
+      setProposalError(
+        cause instanceof Error ? cause.message : "Couldn't apply the design proposal.",
+      )
+    }
+  }
+
+  async function handleDiscardReviewProposal(proposalId: string) {
+    setProposalError(null)
+    try {
+      await assistant.discardProposal(proposalId)
+      setReviewProposalId(null)
+    } catch (cause) {
+      setProposalError(
+        cause instanceof Error ? cause.message : "Couldn't discard the design proposal.",
+      )
+    }
+  }
+
   if (!project && !projectQuery.isLoading) {
     return (
       <main className="flex h-screen flex-col items-center justify-center gap-3 bg-background px-5 text-center">
@@ -182,27 +474,9 @@ function DesignWorkspacePageContent({
     )
   }
 
-  const taskGenerationContent =
-    taskGeneration?.phase === 'generating' ? (
-      isTaskGenerationVisible ? (
-        <GenerationState operation="tasks" />
-      ) : undefined
-    ) : taskGeneration ? (
-      <GenerationErrorView
-        title="Couldn't generate tasks"
-        description={
-          taskGeneration.failureKind === 'save-failed'
-            ? 'Your acceptance criteria could not be saved. Retry the save, then try again.'
-            : taskGeneration.failureKind === 'precondition'
-              ? (taskGeneration.message ??
-                'Review your acceptance criteria before generating tasks.')
-              : 'Your acceptance criteria are saved. You can try again.'
-        }
-        backLabel="Back to design"
-        onBack={resetTaskGeneration}
-        onRetry={() => void startTaskGeneration()}
-      />
-    ) : undefined
+  const designOperation = generation.operationFor('design')
+  const designPending =
+    !artifact || !hasScreens ? (designOperation ? designOperation : undefined) : undefined
 
   return (
     <>
@@ -211,14 +485,16 @@ function DesignWorkspacePageContent({
         activeArtifact="design"
         hasAc={artifactAvailability.ac}
         acNeedsReview={Boolean(project?.downstreamArtifactStatus?.acNeedsReview)}
-        hasDesign={artifactAvailability.design}
+        hasDesign={artifactIsOpenable('design', artifactAvailability.design, generation.operations)}
         designNotApplicable={designNotApplicable}
-        hasTasks={artifactAvailability.tasks}
+        hasTasks={artifactIsOpenable('tasks', artifactAvailability.tasks, generation.operations)}
         tasksNeedsReview={Boolean(project?.downstreamArtifactStatus?.tasksNeedsReview)}
         saveState="saved"
         activePanel={visiblePanel}
         canvasSurface
-        generationContent={taskGenerationContent}
+        primaryActionDisabled={
+          generation.isActive('design') || generation.isActive('tasks') || previewReadOnly
+        }
         implementationEntitled={implementationActions.implementationEntitled}
         implementationAccessLoading={implementationActions.implementationAccessLoading}
         implementationTriggerRef={implementationActions.implementationTriggerRef}
@@ -228,10 +504,28 @@ function DesignWorkspacePageContent({
           visiblePanel === 'ai' ? (
             <ProjectAssistantWorkspacePanel
               artifactTarget="design"
-              selectedContext={null}
+              selectedContext={assistant.selectedContext}
               onClearContext={() => assistant.clearSelectedContext()}
-              onReviewProposal={() => undefined}
+              onReviewProposal={(proposalId) => setReviewProposalId(proposalId)}
               onNavigateArtifact={navigateToArtifact}
+            />
+          ) : visiblePanel === 'history' ? (
+            <VersionHistoryPanel
+              artifact="design"
+              versions={historyEntries.map((entry) => ({
+                id: entry.id,
+                title: entry.title,
+                createdAt: entry.createdAt,
+              }))}
+              selectedVersionId={activeHistoryVersionId}
+              onSelectCurrent={() => setHistoryVersionId(null)}
+              onSelectVersion={(versionId) => {
+                setHistoryVersionId(versionId)
+                if (assistant.selectedContext?.target === 'design') {
+                  assistant.clearSelectedContext()
+                }
+              }}
+              onClose={() => setActivePanel(null)}
             />
           ) : visiblePanel === 'context' && project ? (
             <ProjectContextPanel
@@ -253,7 +547,8 @@ function DesignWorkspacePageContent({
           setAssistantOpen(false)
         }}
         onSelectArtifact={(target) => {
-          if (!artifactAvailability[target]) return
+          const openable = artifactAvailability[target] || Boolean(generation.operations[target])
+          if (!openable) return
           navigateToArtifact(target)
         }}
         onNavigateFeatureCanvas={() =>
@@ -279,27 +574,182 @@ function DesignWorkspacePageContent({
         }
         onBackToProjects={() => void navigate({ to: '/app' })}
         onOpenExport={implementationActions.exportProjectZip}
-        onPrimaryAction={() => void startTaskGeneration()}
+        onPrimaryAction={() => void startBuildGeneration()}
       >
-        {projectQuery.isLoading && !project ? (
-          <GenerationStateScreen label="Loading design" className="h-full" />
-        ) : artifact && hasScreens ? (
-          <DesignCanvas
-            artifact={artifact}
-            initialScreenId={initialScreenId}
-            featureTitles={featureTitles}
-            onPersistLayout={(patch) => updateDesignLayout.mutate({ projectId, ...patch })}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center p-6">
-            <EmptyState
-              size="full"
-              title="No designs yet"
-              description="Generate application screens from your specification and acceptance criteria."
-            />
+        <div className="flex h-full min-h-0 flex-col">
+          {actionError ? (
+            <div
+              role="alert"
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
+            >
+              <span>{actionError}</span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void startBuildGeneration()}
+                  className="rounded-[6px] border border-border px-2 py-1 text-[11px] font-medium text-foreground hover:bg-surface-hover"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActionError(null)}
+                  className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {proposalError ? (
+            <div
+              role="alert"
+              className="flex shrink-0 items-center justify-between gap-2 border-b border-danger/35 bg-danger-soft/25 px-4 py-2 text-[12px] text-foreground"
+            >
+              <span>{proposalError}</span>
+              <button
+                type="button"
+                onClick={() => setProposalError(null)}
+                className="rounded-[6px] px-2 py-1 text-[11px] font-medium text-foreground-secondary hover:text-foreground"
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+          {selectedHistoryEntry && artifact ? (
+            <div
+              role="status"
+              data-testid="design-history-preview-banner"
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-accent/40 bg-accent-soft/30 px-4 py-2 text-[12px] text-foreground"
+            >
+              <span>
+                Viewing {selectedHistoryEntry.title} — read-only preview. Edits apply only to the
+                current version.
+              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setHistoryVersionId(null)}
+                >
+                  Return to current
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    setRestoreError(null)
+                    setRestoreDialogOpen(true)
+                  }}
+                >
+                  Restore
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          {reviewProposal && !selectedHistoryEntry ? (
+            <div
+              role="status"
+              data-testid="design-proposal-review"
+              className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 py-2 text-[12px] text-foreground"
+            >
+              <div className="min-w-0">
+                <span className="font-medium">
+                  {reviewProposal.status === 'ready'
+                    ? 'Reviewing proposed design changes'
+                    : `Design proposal (${reviewProposal.status})`}
+                </span>
+                <span className="text-foreground-secondary">{reviewProposal.assistantSummary}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {reviewProposal.status === 'ready' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    disabled={assistant.isGenerating}
+                    onClick={() => void handleApplyReviewProposal(reviewProposal.id)}
+                  >
+                    Apply
+                  </Button>
+                ) : null}
+                {reviewProposal.status === 'ready' || reviewProposal.status === 'apply-failed' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={assistant.isGenerating}
+                    onClick={() => void handleDiscardReviewProposal(reviewProposal.id)}
+                  >
+                    Discard
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setReviewProposalId(null)}
+                >
+                  Close
+                </Button>
+              </div>
+            </div>
+          ) : null}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {projectQuery.isLoading && !project ? (
+              <GenerationStateScreen label="Loading design" className="h-full" />
+            ) : displayedArtifact && hasScreens ? (
+              <DesignCanvas
+                artifact={displayedArtifact}
+                readOnly={previewReadOnly}
+                initialScreenId={initialScreenId}
+                featureTitles={featureTitles}
+                onPersistLayout={
+                  previewReadOnly
+                    ? () => undefined
+                    : (patch) => updateDesignLayout.mutate({ projectId, ...patch })
+                }
+                onCommitContent={previewReadOnly ? undefined : handleCommitContent}
+                onAttachFrameContext={previewReadOnly ? undefined : attachFrameContext}
+                onFrameSelectionChange={previewReadOnly ? undefined : handleFrameSelectionChange}
+                onAttachElementContext={previewReadOnly ? undefined : attachElementContext}
+                onElementSelectionChange={
+                  previewReadOnly ? undefined : handleElementSelectionChange
+                }
+                onElementSelectionCleared={
+                  previewReadOnly ? undefined : handleElementSelectionCleared
+                }
+                onElementDeleted={previewReadOnly ? undefined : handleElementDeleted}
+                onCanvasDeselect={previewReadOnly ? undefined : handleCanvasDeselect}
+              />
+            ) : project && designPending ? (
+              <DesignGenerationView project={project} operation={designPending} />
+            ) : (
+              <div className="flex h-full items-center justify-center p-6">
+                <EmptyState
+                  size="full"
+                  title="No designs yet"
+                  description="Generate application screens from your specification and acceptance criteria."
+                />
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </WorkspaceLayout>
+      <RestoreArtifactVersionDialog
+        open={restoreDialogOpen}
+        versionTitle={selectedHistoryEntry?.title ?? ''}
+        artifactName="design"
+        isRestoring={isRestoring}
+        errorMessage={restoreError}
+        consequence="This creates a new current Design version. Existing history entries stay available, and Spec, Acceptance Criteria, and Build tasks are not modified."
+        onOpenChange={(open) => {
+          if (!isRestoring) setRestoreDialogOpen(open)
+        }}
+        onConfirm={() => void handleRestoreVersion()}
+      />
       {implementationActions.dialogs}
     </>
   )

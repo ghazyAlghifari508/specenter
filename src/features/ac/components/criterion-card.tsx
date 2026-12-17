@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Copy, Sparkles } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, MessageSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import type { AcceptanceCriterion } from '@/schemas/ac'
@@ -85,7 +85,7 @@ export function CriterionCard({
               aria-label={`Edit ${displayId} with AI`}
               className="inline-flex h-7 items-center gap-1 rounded-[6px] px-2 text-[11px] font-medium text-accent hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <Sparkles className="size-3.5" aria-hidden="true" />
+              <MessageSquare className="size-3.5" aria-hidden="true" />
               Edit with AI
             </button>
             <button

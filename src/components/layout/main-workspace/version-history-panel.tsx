@@ -9,11 +9,12 @@ export interface WorkspaceVersionSummary {
   createdAt: string
 }
 
-export type VersionHistoryArtifact = 'prd' | 'ac' | 'tasks'
+export type VersionHistoryArtifact = 'prd' | 'ac' | 'design' | 'tasks'
 
 const EMPTY_STATE_DESCRIPTION: Record<VersionHistoryArtifact, string> = {
   prd: 'Previous versions will appear here as you refine your document.',
   ac: 'Previous versions will appear here as you refine your acceptance criteria.',
+  design: 'Previous versions will appear here as you refine the design.',
   tasks: 'Previous versions will appear here as your build plan evolves.',
 }
 

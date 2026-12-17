@@ -9,7 +9,6 @@ export interface ProjectNodeData extends Record<string, unknown> {
   moduleCount: number
   featureCount: number
   isSelected: boolean
-  isSearchMatch: boolean
 }
 
 export type ProjectFlowNode = Node<ProjectNodeData, 'project'>
@@ -24,7 +23,6 @@ export const ProjectCanvasNode = memo(function ProjectCanvasNode({
       className={cn(
         'group relative flex h-[60px] w-[220px] items-center justify-between gap-2 rounded-[10px] border border-canvas-node-border bg-canvas-node px-3 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
         data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
-        data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2.5">

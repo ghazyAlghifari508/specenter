@@ -1,4 +1,5 @@
 import type { AcProposal, AcWorkspaceState } from '@/schemas/ac'
+import type { DesignProposal } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
 import type {
   ProjectAssistantArtifactTarget,
@@ -9,6 +10,10 @@ import type { TaskPlanProposal, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantWorkspaceUpdate } from '@/services/projects'
 import { applyAcProposal, updateAcProposalStatus } from '@/features/ac/domain/diff'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import {
+  applyDesignProposalToArtifact,
+  setDesignProposalStatus,
+} from '@/features/design/domain/content-revision'
 import {
   applyPrdAssistantProposal,
   mapPrdProposalStatus,
@@ -22,6 +27,7 @@ import {
 export type ProjectAssistantProposalRecord =
   | { target: 'prd'; proposal: PrdProposal }
   | { target: 'ac'; proposal: AcProposal }
+  | { target: 'design'; proposal: DesignProposal }
   | { target: 'tasks'; proposal: TaskPlanProposal }
 
 export interface ProjectAssistantProposalView {
@@ -53,6 +59,10 @@ export function findProjectAssistantProposalRecord(
     )
     if (proposal) return { target: 'ac', proposal }
   }
+  const designProposal = project.designGenerationResult?.proposals?.find(
+    (candidate) => candidate.id === proposalId && candidate.target === 'design',
+  )
+  if (designProposal) return { target: 'design', proposal: designProposal }
   const taskProposal = project.taskWorkspaceState?.proposals.find(
     (candidate) => candidate.id === proposalId && candidate.target === 'tasks',
   )
@@ -88,6 +98,15 @@ export function getProjectAssistantProposalViews(
         status: proposal.status,
         summary: `${added} added · ${modified} updated · ${removed} removed`,
       }
+    }
+  }
+  for (const proposal of project.designGenerationResult?.proposals ?? []) {
+    views[proposal.id] = {
+      id: proposal.id,
+      target: 'design',
+      label: 'Design revision',
+      status: proposal.status,
+      summary: proposal.assistantSummary,
     }
   }
   for (const proposal of project.taskWorkspaceState?.proposals ?? []) {
@@ -154,6 +173,16 @@ export function applyProjectAssistantProposal(
     }
   }
 
+  if (record.target === 'design') {
+    const artifact = project.designGenerationResult
+    if (!artifact) return null
+    const outcome = applyDesignProposalToArtifact(artifact, record.proposal, nowIso)
+    return {
+      update: { target: 'design', state: outcome.artifact },
+      result: outcome.kind,
+    }
+  }
+
   const workspace = getTaskWorkspace(project)
   if (!workspace) return null
   const applied = applyProposalChanges(workspace, record.proposal, nowIso)
@@ -191,6 +220,15 @@ export function discardProjectAssistantProposal(
     const workspace = getAcWorkspace(project)
     return workspace
       ? { target: 'ac', state: updateAcProposalStatus(workspace, proposalId, 'discarded') }
+      : null
+  }
+  if (record.target === 'design') {
+    const artifact = project.designGenerationResult
+    return artifact
+      ? {
+          target: 'design',
+          state: setDesignProposalStatus(artifact, proposalId, 'discarded'),
+        }
       : null
   }
   if (record.target === 'tasks') {

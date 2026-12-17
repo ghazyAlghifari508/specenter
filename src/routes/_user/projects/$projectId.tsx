@@ -1,4 +1,5 @@
 import { Outlet, createFileRoute } from '@tanstack/react-router'
+import { GenerationWorkflowBoundary } from '@/features/generation/generation-workflow'
 import { ProjectAssistantProvider } from '@/features/project-assistant/project-assistant-provider'
 
 export const Route = createFileRoute('/_user/projects/$projectId')({
@@ -12,7 +13,9 @@ function ProjectIdLayoutRoute() {
   const { projectId } = Route.useParams()
   return (
     <ProjectAssistantProvider key={projectId} projectId={projectId}>
-      <Outlet />
+      <GenerationWorkflowBoundary projectId={projectId}>
+        <Outlet />
+      </GenerationWorkflowBoundary>
     </ProjectAssistantProvider>
   )
 }

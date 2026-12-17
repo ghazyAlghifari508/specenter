@@ -582,21 +582,28 @@ describe('F15 AC workspace UI', () => {
     expect(composer?.className).not.toContain('border')
     const emptyState = container.querySelector('[data-testid="project-assistant-empty-state"]')
     expect(emptyState).not.toBeNull()
-    expect(emptyState?.querySelector('h3')?.textContent).toBe('What are we checking?')
-    expect(emptyState?.querySelectorAll('button')).toHaveLength(4)
-    expect(
-      Array.from(emptyState?.querySelectorAll('button') ?? []).every((button) =>
-        button.className.includes('border'),
-      ),
-    ).toBe(true)
+    expect(emptyState?.querySelector('h3')?.textContent).toBe('Acceptance Criteria assistant')
+    expect(emptyState?.textContent).toContain('Ask about acceptance criteria.')
+    expect(emptyState?.querySelectorAll('button')).toHaveLength(0)
+    expect(container.textContent).not.toContain('What are we checking?')
 
-    await clickButton(container, 'Add edge cases')
+    const shortcutStrip = container.querySelector('[data-testid="assistant-shortcut-strip"]')
+    expect(shortcutStrip).not.toBeNull()
+    const shortcuts = Array.from(shortcutStrip?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    expect(shortcuts.length).toBeGreaterThan(0)
+    expect(shortcutStrip?.className).not.toMatch(/\bborder\b/)
+    expect(shortcutStrip?.className).not.toContain('shadow')
+    await act(async () => shortcuts[0]?.click())
     await flushUi()
-    const sendButton = container.querySelector<HTMLButtonElement>(
+    const shortcutTextarea = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )
+    expect(shortcutTextarea?.value).toBe(shortcuts[0]?.getAttribute('title'))
+    expect(container.querySelector('[data-testid="ac-diff-review"]')).toBeNull()
+    const sendShortcut = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Send message"]',
     )
-    expect(sendButton).not.toBeNull()
-    await act(async () => sendButton?.click())
+    await act(async () => sendShortcut?.click())
     await flushUi(32)
     await clickButton(container, 'Review')
     expect(container.querySelector('[data-testid="ac-diff-review"]')).not.toBeNull()
@@ -612,10 +619,10 @@ describe('F15 AC workspace UI', () => {
 
   it('keeps one project conversation when switching between artifact workspaces', async () => {
     const projectService = await renderWorkspace()
-    await clickButton(container, 'Add edge cases')
     const acTextarea = container.querySelector<HTMLTextAreaElement>(
       'textarea[aria-label="Ask anything about your project"]',
     )
+    await setTextareaValue(acTextarea!, 'Add failure scenarios for rejected payments.')
     const acSendButton = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Send message"]',
     )
@@ -664,22 +671,13 @@ describe('F15 AC workspace UI', () => {
     )
   })
 
-  it('uses a composer-only target override and applies the proposal to PRD while AC stays open', async () => {
+  it('routes an explicit cross-artifact request in natural language and applies the proposal to Spec while AC stays open', async () => {
     const projectService = await renderWorkspace()
     const textarea = container.querySelector<HTMLTextAreaElement>(
       'textarea[aria-label="Ask anything about your project"]',
     )
     expect(textarea).not.toBeNull()
-    await setTextareaValue(textarea!, '@Spec')
-    await flushUi(3)
-
-    const prdOption = Array.from(container.querySelectorAll<HTMLElement>('[role="option"]')).find(
-      (option) => option.textContent?.includes('Spec'),
-    )
-    expect(prdOption).not.toBeNull()
-    await act(async () => prdOption?.click())
-    await flushUi(3)
-    expect(textarea?.value).toBe('')
+    expect(container.querySelector('[role="listbox"]')).toBeNull()
 
     const instruction = 'Add support for recurring transactions to the Spec.'
     await setTextareaValue(textarea!, instruction)
@@ -694,7 +692,7 @@ describe('F15 AC workspace UI', () => {
       '[data-testid="project-assistant-conversation"] .flex.justify-end',
     )
     expect(userBubble?.textContent).toBe(instruction)
-    expect(userBubble?.textContent).not.toContain('@Spec')
+    expect(userBubble?.textContent).not.toContain('@')
     expect(container.textContent).toContain('Acceptance Criteria')
     expect(container.textContent).toContain('Spec revision')
 

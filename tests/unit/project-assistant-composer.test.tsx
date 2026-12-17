@@ -113,19 +113,17 @@ describe('assistant composer auto-growth', () => {
   it('shows design-specific empty-state copy for the Design target (R38.35.2)', async () => {
     await render({ target: 'design' })
     const empty = container.querySelector('[data-testid="project-assistant-empty-state"]')!
-    expect(empty.textContent).toContain('What are we designing?')
-    expect(empty.textContent).toContain(
-      'Refine your screens or describe the changes you want to make.',
-    )
+    expect(empty.textContent).toContain('Design assistant')
+    expect(empty.textContent).toContain('Describe a design change.')
     expect(empty.textContent).not.toContain('task plan')
-    expect(empty.textContent).not.toContain('What are we planning?')
+    expect(empty.textContent).not.toContain('Build assistant')
   })
 
   it('keeps build empty-state copy for the Build target', async () => {
     await render({ target: 'tasks' })
     const empty = container.querySelector('[data-testid="project-assistant-empty-state"]')!
-    expect(empty.textContent).toContain('What are we planning?')
-    expect(empty.textContent).toContain('Strengthen your build plan')
+    expect(empty.textContent).toContain('Build assistant')
+    expect(empty.textContent).toContain('Ask about the build plan.')
   })
 
   it('starts compact, grows with the content and caps with internal scrolling', async () => {
@@ -194,12 +192,13 @@ describe('assistant composer auto-growth', () => {
     expect(toolbar).not.toBeNull()
     expect(toolbar?.className).not.toContain('absolute')
     expect(toolbar?.className).toContain('mt-2')
-    expect(toolbar?.querySelector('button[aria-label^="Select artifact target"]')).not.toBeNull()
+    expect(toolbar?.querySelector('button[aria-label^="Select artifact target"]')).toBeNull()
+    expect(surface.querySelector('[role="listbox"]')).toBeNull()
     expect(toolbar?.querySelector('button[aria-label="Send message"]')).not.toBeNull()
   })
 
   it('focuses the textarea from the composer padding without stealing control clicks', async () => {
-    await render()
+    await render({ isGenerating: true })
     const field = textarea()
     const surface = composer()
 
@@ -209,12 +208,13 @@ describe('assistant composer auto-growth', () => {
     expect(document.activeElement).toBe(field)
 
     field.blur()
-    const targetButton = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Select artifact target"]',
+    const stopButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Stop generating"]',
     )!
     await act(async () => {
-      targetButton.click()
+      stopButton.click()
     })
+    expect(handlers.onStop).toHaveBeenCalledTimes(1)
     expect(document.activeElement).not.toBe(field)
   })
 
@@ -308,9 +308,11 @@ describe('assistant composer auto-growth', () => {
     })
     const field = textarea()
     expect(field.value).toBe('')
-    expect(field.placeholder).toBe('What would you like to change?')
+    expect(field.placeholder).toBe('Ask about the build plan...')
     expect(composer().textContent).toContain('Implement Monthly budget')
-    expect(composer().querySelector('button[aria-label="Remove task context"]')).not.toBeNull()
+    expect(
+      composer().querySelector('button[aria-label="Remove Implement Monthly budget context"]'),
+    ).not.toBeNull()
     const title = composer().querySelector<HTMLElement>('[title="Implement Monthly budget"]')
     expect(title?.className).toContain('truncate')
     const buttonLabels = [...container.querySelectorAll('button')].map((button) =>
@@ -338,7 +340,7 @@ describe('assistant composer auto-growth', () => {
       contextLabel: 'Implement Monthly budget',
     })
     const remove = composer().querySelector<HTMLButtonElement>(
-      'button[aria-label="Remove task context"]',
+      'button[aria-label="Remove Implement Monthly budget context"]',
     )!
     await act(async () => {
       remove.click()
@@ -346,12 +348,14 @@ describe('assistant composer auto-growth', () => {
     expect(handlers.onClearContext).toHaveBeenCalledTimes(1)
     expect(handlers.onDraftChange).not.toHaveBeenCalled()
     expect(textarea().value).toBe('Split into two flows')
-    expect(textarea().placeholder).toBe('What would you like to change?')
+    expect(textarea().placeholder).toBe('Ask about the build plan...')
   })
   it('uses the default placeholder without a task context', async () => {
     await render({ target: 'tasks', draft: '' })
-    expect(textarea().placeholder).toBe('Ask anything about your project...')
-    expect(composer().querySelector('button[aria-label="Remove task context"]')).toBeNull()
+    expect(textarea().placeholder).toBe('Ask about the build plan...')
+    expect(
+      composer().querySelector('button[aria-label="Remove Implement Monthly budget context"]'),
+    ).toBeNull()
   })
 })
 
@@ -441,7 +445,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
     })
   }
 
-  it('preserves the explicit Tasks target and context across artifact navigation', async () => {
+  it('follows the active workspace while preserving per-target drafts and contexts', async () => {
     await renderProvider()
     const explicitContext = {
       target: 'tasks' as const,
@@ -456,19 +460,16 @@ describe('project assistant explicit composer target (R38.27)', () => {
       await assistantValue!.activateArtifact('prd')
     })
     expect(assistantValue!.activeArtifact).toBe('prd')
-    expect(assistantValue!.target).toBe('tasks')
+    expect(assistantValue!.target).toBe('prd')
+    expect(assistantValue!.selectedContext).toBeNull()
+    expect(assistantValue!.draft).toBe('')
+
+    await act(async () => {
+      assistantValue!.setTarget('tasks')
+    })
     expect(assistantValue!.selectedContext).toEqual(explicitContext)
     expect(assistantValue!.draft).toBe('Split this task into two')
 
-    await act(async () => {
-      assistantValue!.setTarget('prd')
-    })
-    expect(assistantValue!.selectedContext).toBeNull()
-    expect(assistantValue!.draft).toBe('Split this task into two')
-
-    await act(async () => {
-      assistantValue!.setDraft('')
-    })
     await act(async () => {
       await assistantValue!.activateArtifact('ac')
     })

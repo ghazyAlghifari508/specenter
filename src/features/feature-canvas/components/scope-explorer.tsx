@@ -171,19 +171,19 @@ export function ScopeExplorer({
   const features = activeModule ? getOrderedChildren(nodes, activeModule.id) : []
 
   return (
-    <div className="flex min-h-0 flex-1" data-testid="scope-explorer">
+    <div className="flex min-h-0 flex-1 pt-12" data-testid="scope-explorer">
       <aside
-        className="hidden w-[240px] shrink-0 flex-col border-r border-border md:flex"
+        className="hidden w-[264px] shrink-0 flex-col border-r border-border md:flex"
         aria-label="Product scope modules"
       >
-        <div className="px-3 pt-3">
+        <div className="px-4 pt-2 pb-1">
           <h2 className="text-[13px] font-semibold text-foreground">Product scope</h2>
-          <p className="mt-0.5 text-xs text-foreground-secondary">
+          <p className="mt-1 text-xs leading-[1.5] text-foreground-secondary">
             {summary.moduleCount} modules · {summary.featureCount} features ·{' '}
             {summary.subfeatureCount} subfeatures
           </p>
         </div>
-        <nav className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Modules">
+        <nav className="mt-2 min-h-0 flex-1 overflow-y-auto px-2.5 pb-3" aria-label="Modules">
           {modules.map((module) => {
             const count = getOrderedChildren(nodes, module.id).filter(
               (n) => n.kind === 'feature',
@@ -196,7 +196,7 @@ export function ScopeExplorer({
                 aria-current={selected ? 'true' : undefined}
                 onClick={() => selectModule(module.id)}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-[6px] text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
+                  'flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
                   selected
                     ? 'bg-accent-subtle font-medium text-foreground'
                     : 'text-foreground-secondary hover:bg-surface-secondary hover:text-foreground',
@@ -208,7 +208,7 @@ export function ScopeExplorer({
             )
           })}
         </nav>
-        <div className="border-t border-border px-3 py-2">
+        <div className="border-t border-border px-3.5 py-3">
           <p className="text-[11px] font-medium tracking-wide text-foreground-secondary uppercase">
             Product boundaries
           </p>
@@ -217,7 +217,7 @@ export function ScopeExplorer({
             aria-current={boundariesView ? 'true' : undefined}
             onClick={() => setBoundariesView(true)}
             className={cn(
-              'mt-1 flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-[6px] text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
+              'mt-1.5 flex w-full items-center justify-between gap-2 rounded-[7px] px-2.5 py-2 text-left text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
               boundariesView
                 ? 'bg-accent-subtle font-medium text-foreground'
                 : 'text-foreground-secondary hover:bg-surface-secondary hover:text-foreground',
@@ -269,16 +269,18 @@ export function ScopeExplorer({
             onIncludeExclusion={onIncludeExclusion}
           />
         ) : activeModule ? (
-          <section aria-label={`Module ${activeModule.title}`} className="pb-8">
-            <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-6">
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold text-foreground">{activeModule.title}</h2>
+          <section aria-label={`Module ${activeModule.title}`} className="pb-10">
+            <div className="flex flex-wrap items-start justify-between gap-4 px-4 pt-2 sm:px-8">
+              <div className="min-w-0 flex-1 basis-[240px]">
+                <h2 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
+                  {activeModule.title}
+                </h2>
                 {activeModule.description.trim() && (
-                  <p className="mt-1 max-w-[560px] text-sm text-foreground-secondary">
+                  <p className="mt-1.5 max-w-[640px] break-words text-sm leading-[1.6] text-foreground-secondary">
                     {activeModule.description}
                   </p>
                 )}
-                <p className="mt-1 text-xs text-foreground-secondary">
+                <p className="mt-2 text-xs text-foreground-secondary">
                   {features.length === 1 ? '1 feature' : `${features.length} features`}
                 </p>
               </div>
@@ -296,11 +298,14 @@ export function ScopeExplorer({
             </div>
 
             {features.length === 0 ? (
-              <p className="px-4 py-8 text-sm text-foreground-secondary sm:px-6">
-                No features yet in this module.
-              </p>
+              <div className="px-4 py-10 sm:px-8">
+                <p className="text-sm font-medium text-foreground">No features yet</p>
+                <p className="mt-1 text-sm text-foreground-secondary">
+                  Add a feature to include it in this module.
+                </p>
+              </div>
             ) : (
-              <div className="mt-2">
+              <div className="mt-5 border-t border-border/70">
                 {features.map((feature) => (
                   <FeatureRow
                     key={feature.id}
@@ -323,7 +328,7 @@ export function ScopeExplorer({
             )}
           </section>
         ) : (
-          <div className="px-4 py-10 text-center sm:px-6">
+          <div className="px-4 py-12 text-center sm:px-8">
             <h2 className="text-lg font-semibold text-foreground">No modules yet</h2>
             <p className="mt-1 text-sm text-foreground-secondary">
               Add a module to start defining the product scope.
@@ -482,15 +487,14 @@ function FeatureRow({
   const siblings = feature.parentId ? getOrderedChildren(nodes, feature.parentId) : [feature]
   const siblingIndex = siblings.findIndex((n) => n.id === feature.id)
   const selected = selectedNodeId === feature.id
-  const showDescription =
-    feature.description.trim().length > 0 && (subfeatures.length === 0 || expanded)
+  const showDescription = feature.description.trim().length > 0
 
   return (
     <div className="border-b border-border/60">
       <div
         data-scope-node-id={feature.id}
         className={cn(
-          'flex items-center gap-1.5 px-4 py-2.5 sm:px-6',
+          'flex flex-wrap items-center gap-x-2 gap-y-2 px-4 py-3 transition-colors sm:flex-nowrap sm:px-8',
           selected && 'bg-accent-subtle',
         )}
       >
@@ -500,7 +504,7 @@ function FeatureRow({
             aria-expanded={expanded}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${feature.title}`}
             onClick={onToggle}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] text-foreground-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
           >
             {expanded ? (
               <ChevronDown className="h-4 w-4" aria-hidden />
@@ -509,48 +513,50 @@ function FeatureRow({
             )}
           </button>
         ) : (
-          <span className="w-6 shrink-0" aria-hidden />
+          <span className="h-7 w-7 shrink-0" aria-hidden />
         )}
         <button
           type="button"
           onClick={() => onSelectNode(feature.id)}
           aria-current={selected ? 'true' : undefined}
-          className="min-w-0 flex-1 rounded-[6px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          className="min-w-0 flex-1 basis-[180px] rounded-[6px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
         >
-          <span className="block truncate text-sm font-medium text-foreground">
+          <span className="block break-words text-sm font-medium leading-[1.4] text-foreground">
             {feature.title}
           </span>
           {showDescription && (
-            <span className="block truncate text-xs text-foreground-secondary">
+            <span className="mt-0.5 block break-words text-xs leading-[1.5] text-foreground-secondary">
               {feature.description}
             </span>
           )}
         </button>
-        {subfeatures.length > 0 && (
-          <span className="hidden shrink-0 text-xs text-foreground-secondary sm:block">
-            {subfeatures.length} subfeatures
-          </span>
-        )}
-        <PriorityControl
-          node={feature}
-          editable={editable}
-          onChangePriority={(priority) => onChangePriority(feature.id, priority)}
-        />
-        <NodeActionsMenu
-          node={feature}
-          editable={editable}
-          siblingIndex={siblingIndex}
-          siblingCount={siblings.length}
-          isFeature
-          onAddSubfeature={() => onAddSubfeature(feature.id)}
-          onEdit={() => onEditNode(feature.id)}
-          onMove={(direction) => onMoveNode(feature.id, direction)}
-          onExclude={() => onExcludeNode(feature.id)}
-          onDelete={() => onDeleteNode(feature.id)}
-        />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {subfeatures.length > 0 && (
+            <span className="hidden shrink-0 text-xs text-foreground-secondary sm:inline">
+              {subfeatures.length} subfeatures
+            </span>
+          )}
+          <PriorityControl
+            node={feature}
+            editable={editable}
+            onChangePriority={(priority) => onChangePriority(feature.id, priority)}
+          />
+          <NodeActionsMenu
+            node={feature}
+            editable={editable}
+            siblingIndex={siblingIndex}
+            siblingCount={siblings.length}
+            isFeature
+            onAddSubfeature={() => onAddSubfeature(feature.id)}
+            onEdit={() => onEditNode(feature.id)}
+            onMove={(direction) => onMoveNode(feature.id, direction)}
+            onExclude={() => onExcludeNode(feature.id)}
+            onDelete={() => onDeleteNode(feature.id)}
+          />
+        </div>
       </div>
       {expanded && subfeatures.length > 0 && (
-        <div className="ml-10 border-l border-border/70">
+        <div className="ml-7 border-l border-border/70 sm:ml-12">
           {subfeatures.map((subfeature) => {
             const subSiblings = getOrderedChildren(nodes, subfeature.parentId ?? '')
             return (
@@ -558,43 +564,47 @@ function FeatureRow({
                 key={subfeature.id}
                 data-scope-node-id={subfeature.id}
                 className={cn(
-                  'flex items-center gap-1.5 py-2 pr-4 pl-4 sm:pr-6',
+                  'flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2.5 pr-4 pl-3 transition-colors sm:flex-nowrap sm:pr-8 sm:pl-4',
                   selectedNodeId === subfeature.id && 'bg-accent-subtle',
                 )}
               >
                 <button
                   type="button"
                   onClick={() => onSelectNode(subfeature.id)}
-                  className="min-w-0 flex-1 rounded-[6px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                  className="min-w-0 flex-1 basis-[180px] rounded-[6px] text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
                 >
-                  <span className="block truncate text-sm text-foreground">{subfeature.title}</span>
+                  <span className="block break-words text-sm leading-[1.4] text-foreground">
+                    {subfeature.title}
+                  </span>
                   {subfeature.description.trim() && (
-                    <span className="block truncate text-xs text-foreground-secondary">
+                    <span className="mt-0.5 block break-words text-xs leading-[1.5] text-foreground-secondary">
                       {subfeature.description}
                     </span>
                   )}
                 </button>
-                <PriorityControl
-                  node={subfeature}
-                  editable={editable}
-                  onChangePriority={(priority) => onChangePriority(subfeature.id, priority)}
-                />
-                <NodeActionsMenu
-                  node={subfeature}
-                  editable={editable}
-                  siblingIndex={subSiblings.findIndex((n) => n.id === subfeature.id)}
-                  siblingCount={subSiblings.length}
-                  isFeature={false}
-                  onEdit={() => onEditNode(subfeature.id)}
-                  onMove={(direction) => onMoveNode(subfeature.id, direction)}
-                  onExclude={() => onExcludeNode(subfeature.id)}
-                  onDelete={() => onDeleteNode(subfeature.id)}
-                />
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  <PriorityControl
+                    node={subfeature}
+                    editable={editable}
+                    onChangePriority={(priority) => onChangePriority(subfeature.id, priority)}
+                  />
+                  <NodeActionsMenu
+                    node={subfeature}
+                    editable={editable}
+                    siblingIndex={subSiblings.findIndex((n) => n.id === subfeature.id)}
+                    siblingCount={subSiblings.length}
+                    isFeature={false}
+                    onEdit={() => onEditNode(subfeature.id)}
+                    onMove={(direction) => onMoveNode(subfeature.id, direction)}
+                    onExclude={() => onExcludeNode(subfeature.id)}
+                    onDelete={() => onDeleteNode(subfeature.id)}
+                  />
+                </div>
               </div>
             )
           })}
           {editable && (
-            <div className="px-4 pb-3 sm:px-6">
+            <div className="px-3 pb-3 sm:px-4">
               <Button
                 type="button"
                 variant="ghost"
@@ -630,10 +640,12 @@ function BoundariesList({
   onIncludeExclusion: (exclusionId: string) => void
 }) {
   return (
-    <section aria-label="Out of scope" className="px-4 py-4 pb-8 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-label="Out of scope" className="px-4 pt-2 pb-10 sm:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">Out of scope</h2>
+          <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.015em] text-foreground">
+            Out of scope
+          </h2>
           <p className="mt-1 text-sm text-foreground-secondary">
             Capabilities intentionally excluded from this product.
           </p>
@@ -659,7 +671,7 @@ function BoundariesList({
             <div
               key={exclusion.id}
               data-scope-exclusion-id={exclusion.id}
-              className="border-b border-border/60 py-3"
+              className="border-b border-border/60 py-4"
             >
               <p className="text-sm font-medium text-foreground">{exclusion.title}</p>
               {exclusion.reason.trim() && (

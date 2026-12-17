@@ -1,4 +1,4 @@
-import { AlertCircle, RefreshCw, Sparkles, WifiOff } from 'lucide-react'
+import { AlertCircle, RefreshCw, WifiOff } from 'lucide-react'
 import { GenerationErrorView } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
@@ -144,7 +144,7 @@ export function TechStackRecoveryBanner({
         )}
       >
         <div className="flex items-start gap-2.5">
-          <Sparkles
+          <AlertCircle
             className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300"
             aria-hidden="true"
           />

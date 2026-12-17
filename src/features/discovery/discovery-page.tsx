@@ -815,11 +815,22 @@ function DiscoveryWorkspaceSession({
         answers: mergedAnswers,
         currentQuestionIndex: nextIndex,
         currentSection: getSequenceSection(nextIndex, currentBaseline.length),
+        viewMode: 'review',
         updatedAt: new Date().toISOString(),
+      }
+      // Persist first: only move to review after the merged draft is saved.
+      // A failed save leaves the user on the current question with answers intact.
+      const saved = await persistDraft(nextDraft)
+      if (
+        !saved ||
+        recommendationRequestRef.current !== token ||
+        controller.signal.aborted ||
+        draftRef.current !== current
+      ) {
+        return
       }
       draftRef.current = nextDraft
       setDraft(nextDraft)
-      await persistDraft(nextDraft)
     } catch (error) {
       if (
         recommendationRequestRef.current === token &&

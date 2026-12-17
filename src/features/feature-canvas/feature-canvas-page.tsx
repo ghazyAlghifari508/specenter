@@ -9,7 +9,6 @@ import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
-  useCompleteFeaturesGeneratePrdMutation,
   useProjectQuery,
   useSaveFeatureCanvasMutation,
 } from '@/features/projects/hooks/use-projects'
@@ -17,14 +16,13 @@ import type { ProjectRecord } from '@/schemas/project'
 import { normalizeTaskViewId } from '@/schemas/task'
 import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
-import { mockPrdGenerationService } from '@/services/mock/prd-generation'
 import { mockProjectService } from '@/services/mock/projects'
 import { mockTechStackService } from '@/services/mock/tech-stack'
+import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import {
-  PrdGenerationError,
-  type PrdGenerationOutcome,
-  type PrdGenerationService,
-} from '@/services/prd-generation'
+  GenerationWorkflowBoundary,
+  useGenerationWorkflow,
+} from '@/features/generation/generation-workflow'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
 import { useMockSessionStore } from '@/stores/mock-session'
@@ -37,10 +35,6 @@ import { FeatureFlow } from './components/feature-flow'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
-import {
-  PrdGenerationStateView,
-  type PrdGenerationUiPhase,
-} from './components/prd-generation-state'
 import { ScopeDialogs, type ScopeDialog } from './components/scope-dialogs'
 import { ScopeExplorer, type ScopeFocusRequest } from './components/scope-explorer'
 import type {
@@ -66,7 +60,6 @@ import {
 import {
   buildInitialCanvasStateFromHandoff,
   computeHierarchyCounts,
-  getAncestorIds,
   getScopeExclusions,
   getVisibleHierarchyProjection,
 } from './domain/hierarchy-selectors'
@@ -84,12 +77,6 @@ export interface FeatureCanvasPageProps {
   /** Read-only reference mode: view interactions only, no planning mutations or persistence. */
   referenceMode?: boolean
   onReferenceBack?: () => void
-  /**
-   * Supplied by the planning boundary that wraps this editable canvas: it owns the
-   * destination of a successful initial PRD commit, so the completion transition
-   * produces one navigation outcome instead of competing redirects.
-   */
-  onInitialPrdCommitted?: () => void
   projectService?: ProjectService
   techStackService?: TechStackService
   prdGenerationService?: PrdGenerationService
@@ -223,28 +210,39 @@ function getTechStackDraftForRegeneration(project: ProjectRecord): ProjectTechSt
   }
 }
 
-export function FeatureCanvasPage({
+export function FeatureCanvasPage(props: FeatureCanvasPageProps) {
+  return (
+    <GenerationWorkflowBoundary
+      projectId={props.projectId}
+      overrides={{
+        projectService: props.projectService,
+        prdGenerationService: props.prdGenerationService,
+        prdDelayMs: props.prdDelayMs,
+        simulatePrdOutcome: props.simulatePrdOutcome,
+        planTier: props.planTier,
+      }}
+    >
+      <FeatureCanvasPageContent key={props.projectId} {...props} />
+    </GenerationWorkflowBoundary>
+  )
+}
+
+function FeatureCanvasPageContent({
   projectId,
   returnTo,
   returnTaskView,
   referenceMode = false,
   onReferenceBack,
-  onInitialPrdCommitted,
   projectService = mockProjectService,
   techStackService = mockTechStackService,
-  prdGenerationService = mockPrdGenerationService,
-  prdDelayMs,
-  simulatePrdOutcome,
-  planTier,
 }: FeatureCanvasPageProps) {
   const user = useMockSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
-  const effectivePlanTier = planTier ?? 'free'
   const navigate = useNavigate()
+  const generation = useGenerationWorkflow(projectId)
 
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const saveMutation = useSaveFeatureCanvasMutation(ownerId, projectService)
-  const completePrdMutation = useCompleteFeaturesGeneratePrdMutation(ownerId, projectService)
 
   const storeProjectId = useFeatureCanvasStore((s) => s.projectId)
   const canvasState = useFeatureCanvasStore((s) => s.canvasState)
@@ -253,7 +251,6 @@ export function FeatureCanvasPage({
   const toolMode = useFeatureCanvasStore((s) => s.toolMode)
   const saveStatus = useFeatureCanvasStore((s) => s.saveStatus)
   const saveErrorMessage = useFeatureCanvasStore((s) => s.saveErrorMessage)
-  const searchQuery = useFeatureCanvasStore((s) => s.searchQuery)
 
   const initializeProjectCanvas = useFeatureCanvasStore((s) => s.initializeProjectCanvas)
   const applyCanvasState = useFeatureCanvasStore((s) => s.applyCanvasState)
@@ -261,37 +258,26 @@ export function FeatureCanvasPage({
   const applyAutoLayoutResult = useFeatureCanvasStore((s) => s.applyAutoLayoutResult)
   const failAutoLayout = useFeatureCanvasStore((s) => s.failAutoLayout)
   const toggleCollapseNode = useFeatureCanvasStore((s) => s.toggleCollapseNode)
-  const expandNodes = useFeatureCanvasStore((s) => s.expandNodes)
   const setSelection = useFeatureCanvasStore((s) => s.setSelection)
   const clearSelection = useFeatureCanvasStore((s) => s.clearSelection)
   const setInspectorOpen = useFeatureCanvasStore((s) => s.setInspectorOpen)
   const setToolMode = useFeatureCanvasStore((s) => s.setToolMode)
   const setViewport = useFeatureCanvasStore((s) => s.setViewport)
-  const setSearchQuery = useFeatureCanvasStore((s) => s.setSearchQuery)
   const markSaving = useFeatureCanvasStore((s) => s.markSaving)
   const markSaved = useFeatureCanvasStore((s) => s.markSaved)
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
-  const [scopeView, setScopeView] = useState<ScopeView>('explorer')
+  const [scopeView, setScopeView] = useState<ScopeView>('map')
   const [scopeDialog, setScopeDialog] = useState<ScopeDialog | null>(null)
   const [explorerFocusRequest, setExplorerFocusRequest] = useState<ScopeFocusRequest | null>(null)
   const [isRegeneratingFeatures, setIsRegeneratingFeatures] = useState(false)
   const [isFeatureGenerationVisible, setIsFeatureGenerationVisible] = useState(false)
-  const [focusNodeRequest, setFocusNodeRequest] = useState<{
-    nodeId: string
-    nonce: number
-  } | null>(null)
   const [fitViewNonce, setFitViewNonce] = useState(0)
   const [inlineToast, setInlineToast] = useState<string | null>(null)
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
   const [isSavingAndExiting, setIsSavingAndExiting] = useState(false)
-  const [prdPhase, setPrdPhase] = useState<PrdGenerationUiPhase | null>(null)
-  const [isPrdLoadingVisible, setIsPrdLoadingVisible] = useState(false)
-  const prdAbortRef = useRef<AbortController | null>(null)
-  const prdVisibilityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const prdGenerationInFlightRef = useRef(false)
   const initialLayoutProjectRef = useRef<string | null>(null)
   const lastAutoLayoutRevisionRef = useRef<string | null>(null)
   const lastCollapsedSignatureRef = useRef('')
@@ -335,13 +321,9 @@ export function FeatureCanvasPage({
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
-      if (prdVisibilityTimerRef.current) {
-        clearTimeout(prdVisibilityTimerRef.current)
-      }
       if (featureGenerationTimerRef.current) {
         clearTimeout(featureGenerationTimerRef.current)
       }
-      prdAbortRef.current?.abort()
       featureGenerationAbortRef.current?.abort()
     }
   }, [])
@@ -511,33 +493,6 @@ export function FeatureCanvasPage({
   )
 
   const displayProjectName = rootNode?.title ?? project?.name ?? 'Untitled project'
-
-  const handleSelectSearchResult = useCallback(
-    (nodeId: string) => {
-      if (!canvasState) {
-        return
-      }
-      if (scopeView === 'explorer') {
-        setExplorerFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
-        setSelection([nodeId], { openInspector: true })
-        return
-      }
-      const ancestors = getAncestorIds(canvasState.nodes, nodeId)
-      expandNodes(ancestors)
-      setSelection([nodeId], { openInspector: true })
-      setFocusNodeRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
-    },
-    [canvasState, expandNodes, scopeView, setSelection],
-  )
-
-  const handleSelectExclusion = useCallback(
-    (exclusionId: string) => {
-      setScopeView('explorer')
-      setExplorerFocusRequest((prev) => ({ exclusionId, nonce: (prev?.nonce ?? 0) + 1 }))
-      clearSelection()
-    },
-    [clearSelection],
-  )
 
   const applyScopeCommand = useCallback(
     (result: CommandResult & { createdNodeId?: string }): string | undefined => {
@@ -888,7 +843,7 @@ export function FeatureCanvasPage({
     if (referenceMode) {
       return
     }
-    if (!project || !canvasState || prdGenerationInFlightRef.current) {
+    if (!project || !canvasState || generation.isActive('prd')) {
       return
     }
     if (!validation.valid) {
@@ -900,111 +855,36 @@ export function FeatureCanvasPage({
       return
     }
 
-    const controller = new AbortController()
-    prdAbortRef.current = controller
-    prdGenerationInFlightRef.current = true
-    setIsPrdLoadingVisible(false)
-    if (prdVisibilityTimerRef.current) {
-      clearTimeout(prdVisibilityTimerRef.current)
+    if (saveStatus === 'dirty' || saveStatus === 'error') {
+      const saved = await persistCanvasNow(canvasState)
+      if (!saved) {
+        setInlineToast("Couldn't save your scope before generating the Spec.")
+        return
+      }
     }
-    prdVisibilityTimerRef.current = setTimeout(() => {
-      prdVisibilityTimerRef.current = null
-      setIsPrdLoadingVisible(true)
-    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
-    setPrdPhase({ status: 'generating' })
 
-    try {
-      if (saveStatus === 'dirty') {
-        await persistCanvasNow(canvasState)
-      }
-      if (controller.signal.aborted) {
-        setPrdPhase(null)
-        return
-      }
-
-      const handoff = await prdGenerationService.generateInitialPrd({
-        project,
-        canvasState,
-        planTier: effectivePlanTier,
-        signal: controller.signal,
-        delayMs: prdDelayMs,
-        simulateOutcome: simulatePrdOutcome,
-      })
-
-      if (controller.signal.aborted) {
-        setPrdPhase(null)
-        return
-      }
-
-      // This commit completes initial planning. Report the transition before it
-      // lands, so the planning boundary navigates to the PRD workspace instead of
-      // its completed-planning reference redirect.
-      onInitialPrdCommitted?.()
-      const savedProject = await completePrdMutation.mutateAsync({
-        projectId: project.id,
-        featureCanvasState: canvasState,
-        initialPrdHandoff: handoff,
-      })
-      if (controller.signal.aborted) return
-      markSaved(savedProject.updatedAt)
-      if (!onInitialPrdCommitted) {
-        // Without a planning boundary (isolated mounts) the canvas owns the transition.
-        await navigate({
-          to: '/projects/$projectId/prd',
-          params: { projectId: project.id },
-        })
-      }
-      if (!controller.signal.aborted) setPrdPhase(null)
-    } catch (err) {
-      if (err instanceof PrdGenerationError) {
-        if (err.code === 'cancelled') {
-          setPrdPhase(null)
-          return
-        }
-        if (err.code === 'insufficient-usage') {
-          setPrdPhase({
-            status: 'insufficient-usage',
-            message: err.message,
-            canUpgrade: err.canUpgrade,
-          })
-          return
-        }
-        if (err.code === 'network-interrupted') {
-          setPrdPhase({ status: 'network-interrupted', message: err.message })
-          return
-        }
-        setPrdPhase({ status: 'failed', message: err.message })
-        return
-      }
-
-      setPrdPhase({
-        status: 'failed',
-        message: err instanceof Error ? err.message : "Couldn't generate your Spec.",
-      })
-    } finally {
-      prdGenerationInFlightRef.current = false
-      prdAbortRef.current = null
-      if (prdVisibilityTimerRef.current) {
-        clearTimeout(prdVisibilityTimerRef.current)
-        prdVisibilityTimerRef.current = null
-      }
-      setIsPrdLoadingVisible(false)
+    const result = generation.startSpecGeneration({
+      project,
+      canvasState,
+    })
+    if (!result.ok) {
+      setInlineToast(result.error ?? "Couldn't start Spec generation.")
+      return
     }
+
+    await navigate({
+      to: '/projects/$projectId/prd',
+      params: { projectId: project.id },
+    })
   }, [
     canvasState,
-    completePrdMutation,
     counts.moduleCount,
-    effectivePlanTier,
-    markSaved,
+    generation,
     navigate,
-    onInitialPrdCommitted,
     persistCanvasNow,
-    prdDelayMs,
-    prdGenerationService,
     project,
     referenceMode,
     saveStatus,
-    simulatePrdOutcome,
     validation.valid,
   ])
 
@@ -1131,17 +1011,6 @@ export function FeatureCanvasPage({
           <GenerationState operation="features" />
         </main>
       </div>
-    )
-  }
-
-  if (prdPhase && (prdPhase.status !== 'generating' || isPrdLoadingVisible)) {
-    return (
-      <PrdGenerationStateView
-        projectName={displayProjectName}
-        phase={prdPhase}
-        onRetryGeneration={() => void executePrdGeneration()}
-        onBackToCanvas={() => setPrdPhase(null)}
-      />
     )
   }
 
@@ -1283,19 +1152,14 @@ export function FeatureCanvasPage({
     <>
       <CanvasShell
         projectName={displayProjectName}
-        nodes={activeNodes}
         saveStatus={saveStatus}
-        searchQuery={searchQuery}
-        exclusions={scopeExclusions}
         scopeView={scopeView}
         banner={activeBanner}
         inspectorAside={inspectorPanel}
-        onSearchQueryChange={setSearchQuery}
-        onSelectSearchResult={handleSelectSearchResult}
-        onSelectExclusion={handleSelectExclusion}
         onScopeViewChange={setScopeView}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
+        isGeneratingPrd={generation.isActive('prd')}
         onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
         onNavigateStage={
           referenceMode
@@ -1331,7 +1195,7 @@ export function FeatureCanvasPage({
         {inlineToast ? (
           <div
             role="status"
-            className="pointer-events-auto absolute top-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[9px] border border-danger/40 bg-surface-elevated px-3 py-1.5 text-[12px] text-foreground shadow-[var(--shadow-composer)]"
+            className="pointer-events-auto absolute top-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[9px] border border-danger/40 bg-surface-elevated px-3 py-1.5 text-[12px] text-foreground shadow-[var(--shadow-composer)]"
           >
             <span>{inlineToast}</span>
             <button
@@ -1354,9 +1218,7 @@ export function FeatureCanvasPage({
             positions={canvasState?.positions ?? {}}
             collapsedIds={collapsedIds}
             selectedNodeIds={selectedNodeIds}
-            searchQuery={searchQuery}
             toolMode={toolMode}
-            focusNodeRequest={focusNodeRequest}
             fitViewNonce={fitViewNonce}
             onSelectNodes={(nodeIds, openInspector) => setSelection(nodeIds, { openInspector })}
             onToggleCollapse={toggleCollapseNode}

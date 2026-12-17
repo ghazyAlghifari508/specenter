@@ -1,4 +1,4 @@
-import { Columns3, Layers, ListChecks, Workflow } from 'lucide-react'
+import { Columns3, Layers, Workflow } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { TaskViewId } from '@/schemas/task'
 import { useTaskWorkspaceStore } from '../store/task-workspace-store'
@@ -11,15 +11,7 @@ const VIEW_TABS: Array<{ id: TaskViewId; label: string; icon: typeof Layers }> =
   { id: 'kanban', label: 'Board', icon: Columns3 },
 ]
 
-export interface TaskWorkspaceToolbarProps {
-  coverageSummary?: { fullyLinked: number; total: number } | null
-  onOpenCoverage?: () => void
-}
-
-export function TaskWorkspaceToolbar({
-  coverageSummary = null,
-  onOpenCoverage,
-}: TaskWorkspaceToolbarProps = {}) {
+export function TaskWorkspaceToolbar() {
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const setActiveView = useTaskWorkspaceStore((state) => state.setActiveView)
 
@@ -60,26 +52,6 @@ export function TaskWorkspaceToolbar({
       </div>
 
       <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-        {onOpenCoverage ? (
-          <button
-            type="button"
-            onClick={onOpenCoverage}
-            aria-label={
-              coverageSummary
-                ? `Requirement coverage: ${coverageSummary.fullyLinked} of ${coverageSummary.total} features fully linked`
-                : 'Requirement coverage'
-            }
-            className="inline-flex h-[29px] shrink-0 items-center gap-1.5 rounded-[6px] border border-border bg-surface px-2.5 text-[12px] text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            <ListChecks className="size-3.5" aria-hidden="true" />
-            Coverage
-            {coverageSummary ? (
-              <span className="tabular-nums text-foreground-muted">
-                {coverageSummary.fullyLinked}/{coverageSummary.total}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
         <TaskProgressIndicator />
       </div>
     </div>

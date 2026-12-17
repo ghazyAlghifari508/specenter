@@ -374,13 +374,12 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
       projectService,
     )
 
-    expect(container.textContent).toContain('Project brief')
+    expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).not.toContain('Project brief')
     expect(container.textContent).toContain(
       'Individuals and families need clear household spending records.',
     )
     expect(container.textContent).toContain('Monthly PDF export')
-
-    await clickButton(container, 'All answers')
     await flushUi(2)
     // Inline edit the optional Project basics constraints (BL06)
     const editNotesBtn = container.querySelector(
@@ -411,7 +410,7 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
 
     expect(router.state.location.pathname).toBe(`/projects/${created.id}/tech-stack`)
     expect(container.textContent).toContain('Choose your tech stack')
-    expect(container.textContent).toContain('Generate features')
+    expect(container.textContent).toContain('Generate scope')
 
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
@@ -430,8 +429,7 @@ describe('F11 Review Answers, Inline Editing, Idea Revision & Draft Resume', () 
     // Draft Resume opens the saved Review position with the banner.
     const resumed = await mountRouter(`/projects/${created.id}`, projectService)
     expect(resumed.container.textContent).toContain('Resumed from your saved draft.')
-    expect(resumed.container.textContent).toContain('Project brief')
-    await clickButton(resumed.container, 'All answers')
+    expect(resumed.container.textContent).toContain('Discovery answers')
     await flushUi(2)
 
     const ideaSection = Array.from(resumed.container.querySelectorAll('article')).find((article) =>

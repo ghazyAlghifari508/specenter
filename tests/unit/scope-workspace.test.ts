@@ -16,10 +16,7 @@ import {
   computeHierarchyRevision,
   type ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
-import {
-  buildInitialCanvasStateFromHandoff,
-  searchScopeExclusions,
-} from '@/features/feature-canvas/domain/hierarchy-selectors'
+import { buildInitialCanvasStateFromHandoff } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { buildAdaptivePrd } from '@/features/prd/domain/generation/build-prd'
 import type { ProjectRecord } from '@/schemas/project'
@@ -297,14 +294,6 @@ describe('R39.3 reorder + history + search', () => {
     const afterRedo = useFeatureCanvasStore.getState().canvasState!
     expect(afterRedo.scopeExclusions).toHaveLength(1)
     expect(afterRedo.nodes.some((n) => n.id === 'feat_quiz')).toBe(false)
-  })
-
-  it('searches exclusions by case-insensitive title substring', () => {
-    const state = createState()
-    const withExclusions = commandAddExclusion(state, { title: 'Crypto payouts' }).nextState!
-    expect(searchScopeExclusions(withExclusions.scopeExclusions, 'crypto')).toHaveLength(1)
-    expect(searchScopeExclusions(withExclusions.scopeExclusions, 'live')).toEqual([])
-    expect(searchScopeExclusions(withExclusions.scopeExclusions, '  ')).toEqual([])
   })
 
   it('seeds an empty exclusion list from a generation handoff', () => {

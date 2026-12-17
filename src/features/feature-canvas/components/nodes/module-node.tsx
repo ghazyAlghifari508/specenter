@@ -12,7 +12,6 @@ export interface ModuleNodeData extends Record<string, unknown> {
   isCollapsible?: boolean
   isCollapsed: boolean
   isSelected: boolean
-  isSearchMatch: boolean
   onToggleCollapse: (nodeId: string) => void
 }
 
@@ -30,7 +29,6 @@ export const ModuleCanvasNode = memo(function ModuleCanvasNode({
       className={cn(
         'group relative flex h-[60px] w-[200px] items-center justify-between gap-1.5 rounded-[10px] border border-canvas-node-border bg-canvas-node px-2.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
         data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
-        data.isSearchMatch ? 'border-accent/80' : '',
       )}
     >
       <Handle

@@ -5,7 +5,25 @@ import { SelectedPrdContextSchema } from './prd'
 export const ProjectAssistantArtifactTargetSchema = z.enum(['prd', 'ac', 'design', 'tasks'])
 export type ProjectAssistantArtifactTarget = z.infer<typeof ProjectAssistantArtifactTargetSchema>
 
+export const SelectedDesignContextSchema = z.object({
+  projectId: z.string().min(1),
+  artifactId: z.string().min(1),
+  versionId: z.string().min(1),
+  sourceRevision: z.string().min(1),
+  screenId: z.string().min(1),
+  screenName: z.string().min(1),
+  scope: z.enum(['frame', 'element']),
+  elementId: z.string().nullable().optional(),
+  elementKind: z.string().nullable().optional(),
+  elementLabel: z.string().nullable().optional(),
+  elementPath: z.array(z.number().int().min(0)).optional(),
+  elementTag: z.string().nullable().optional(),
+  elementSignature: z.string().nullable().optional(),
+})
+export type SelectedDesignContext = z.infer<typeof SelectedDesignContextSchema>
+
 export const SelectedProjectAssistantContextSchema = z.discriminatedUnion('target', [
+  z.object({ target: z.literal('design'), context: SelectedDesignContextSchema }),
   z.object({ target: z.literal('prd'), context: SelectedPrdContextSchema }),
   z.object({
     target: z.literal('ac'),
@@ -45,6 +63,9 @@ export const ProjectAssistantMessageSchema = z.object({
   context: SelectedProjectAssistantContextSchema.nullable().optional(),
   contextLabel: z.string().optional(),
   limited: z.boolean().optional(),
+  /** System-originated generation message bound to one generation operation. */
+  generationOperationId: z.string().optional(),
+  generationPhase: z.enum(['start', 'complete']).optional(),
 })
 export type ProjectAssistantMessage = z.infer<typeof ProjectAssistantMessageSchema>
 

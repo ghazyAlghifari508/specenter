@@ -82,7 +82,9 @@ export function WorkspaceLayout({
   onRetrySave,
   children,
 }: WorkspaceLayoutProps) {
-  const hasGenerationContent = generationContent !== undefined
+  // Generation content renders inside the workspace surface; the topbar, rail,
+  // tabs and assistant panel stay mounted and usable throughout generation.
+  const mainContent = generationContent ?? children
 
   // Keep the most recent panel content mounted while the sidebar collapses so the
   // conversation, drafts, and local panel state survive the transition. The snapshot
@@ -125,8 +127,8 @@ export function WorkspaceLayout({
         implementationAccessLoading={implementationAccessLoading}
         implementationTriggerRef={implementationTriggerRef}
         exportPending={exportPending}
-        showProjectContext={showProjectContext && !hasGenerationContent}
-        generationPending={hasGenerationContent}
+        showProjectContext={showProjectContext}
+        generationPending={false}
         primaryActionDisabled={primaryActionDisabled}
         onSelectArtifact={onSelectArtifact}
         onOpenProjectContext={() => onTogglePanel('context')}
@@ -142,66 +144,58 @@ export function WorkspaceLayout({
       />
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-surface">
-        {hasGenerationContent ? (
-          <main className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-            {generationContent}
-          </main>
-        ) : (
-          <>
-            <WorkspaceRail
-              activePanel={activePanel}
-              onTogglePanel={onTogglePanel}
-              onBackToProjects={onBackToProjects}
-              showProjectContext={showProjectContext}
-            />
+        <WorkspaceRail
+          activePanel={activePanel}
+          onTogglePanel={onTogglePanel}
+          onBackToProjects={onBackToProjects}
+          showProjectContext={showProjectContext}
+        />
 
-            {/* Secondary Panel: desktop docked with an animated width, tablet/mobile responsive drawer */}
-            {panelContent ? (
-              <aside
-                aria-label="Workspace secondary panel"
-                aria-hidden={panelOpen ? undefined : true}
-                inert={!panelOpen}
-                className={cn(
-                  'fixed inset-0 z-40 flex flex-col bg-surface md:inset-y-[50px] md:left-[50px] md:right-auto md:w-[300px] md:border-r md:border-border',
-                  'lg:static lg:inset-auto lg:z-auto lg:h-full lg:shrink-0 lg:overflow-hidden',
-                  'motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out',
-                  panelOpen
-                    ? 'lg:w-[300px] lg:border-r lg:border-border'
-                    : 'lg:w-0 lg:border-r-0 max-lg:hidden',
-                )}
-              >
-                {/* Stable-width viewport: the sidebar clips this content while the layout width animates */}
-                <div
-                  className={cn(
-                    'flex h-full w-full min-w-0 flex-col lg:min-w-[300px]',
-                    'motion-safe:transition-opacity motion-safe:duration-200',
-                    panelOpen ? 'lg:opacity-100' : 'lg:opacity-0',
-                  )}
-                >
-                  {panelContent}
-                </div>
-              </aside>
-            ) : null}
+        {/* Secondary Panel: desktop docked with an animated width, tablet/mobile responsive drawer */}
+        {panelContent ? (
+          <aside
+            aria-label="Workspace secondary panel"
+            aria-hidden={panelOpen ? undefined : true}
+            inert={!panelOpen}
+            className={cn(
+              'fixed inset-0 z-40 flex flex-col bg-surface md:inset-y-[50px] md:left-[50px] md:right-auto md:w-[300px] md:border-r md:border-border',
+              'lg:static lg:inset-auto lg:z-auto lg:h-full lg:shrink-0 lg:overflow-hidden',
+              'motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out',
+              panelOpen
+                ? 'lg:w-[300px] lg:border-r lg:border-border'
+                : 'lg:w-0 lg:border-r-0 max-lg:hidden',
+            )}
+          >
+            {/* Stable-width viewport: the sidebar clips this content while the layout width animates */}
+            <div
+              className={cn(
+                'flex h-full w-full min-w-0 flex-col lg:min-w-[300px]',
+                'motion-safe:transition-opacity motion-safe:duration-200',
+                panelOpen ? 'lg:opacity-100' : 'lg:opacity-0',
+              )}
+            >
+              {panelContent}
+            </div>
+          </aside>
+        ) : null}
 
-            {/* Single authoritative workspace surface; width constraints position content only. */}
-            <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-              <div
-                className={cn(
-                  'relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden xl:flex-row',
-                  !canvasSurface && 'mx-auto xl:max-w-[1180px]',
-                )}
-              >
-                <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:order-1">
-                  <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
-                </div>
-              </div>
-            </main>
-          </>
-        )}
+        {/* Single authoritative workspace surface; width constraints position content only. */}
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
+          <div
+            className={cn(
+              'relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden xl:flex-row',
+              !canvasSurface && 'mx-auto xl:max-w-[1180px]',
+            )}
+          >
+            <div className="relative order-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden xl:order-1">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{mainContent}</div>
+            </div>
+          </div>
+        </main>
       </div>
 
       {/* Tablet / Mobile Secondary Backdrop when overlay drawer open */}
-      {!hasGenerationContent && activePanel ? (
+      {activePanel ? (
         <div
           aria-hidden="true"
           onClick={onClosePanel}
@@ -210,7 +204,7 @@ export function WorkspaceLayout({
       ) : null}
 
       {/* Mobile Bottom Action Bar: AI assistant | More */}
-      {!hasGenerationContent ? (
+      <div className="contents">
         <footer className="flex h-12 shrink-0 items-center justify-around border-t border-border bg-surface px-2 md:hidden">
           <button
             type="button"
@@ -283,7 +277,7 @@ export function WorkspaceLayout({
             </DropdownMenuContent>
           </DropdownMenu>
         </footer>
-      ) : null}
+      </div>
     </div>
   )
 }

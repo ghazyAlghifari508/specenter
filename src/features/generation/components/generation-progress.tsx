@@ -1,0 +1,751 @@
+import { useNavigate } from '@tanstack/react-router'
+import { AlertCircle, FileText, LoaderCircle, RotateCcw, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
+import { Skeleton } from '@/components/ui/loading'
+import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
+import { AdaptiveGridBackground } from '@/features/feature-canvas/components/adaptive-grid-background'
+import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
+import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
+import { DocumentViewport } from '@/features/prd/components/document-viewport'
+import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
+import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
+import { PrdEditor } from '@/features/prd/editor/prd-editor'
+import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
+import { extractTocHeadings } from '@/features/prd/domain/document-identity'
+import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
+import {
+  createAcWorkspaceFromGeneration,
+  groupCriteriaByModule,
+} from '@/features/ac/domain/criteria'
+import { AcDocumentBlocks } from '@/features/ac/components/ac-rich-content'
+import type { ProjectRecord } from '@/schemas/project'
+import type { TaskViewId } from '@/schemas/task'
+import { deriveDesignSkeletonFrames, type GenerationTargetOperation } from '../generation-manager'
+import { useGenerationWorkflow } from '../generation-workflow'
+
+function statusCopy(operation: GenerationTargetOperation): string {
+  if (operation.status === 'saving') {
+    if (operation.target === 'prd') return 'Saving Spec...'
+    if (operation.target === 'ac') return 'Saving acceptance criteria...'
+    if (operation.target === 'design') return 'Saving design...'
+    return 'Saving build plan...'
+  }
+  if (operation.status === 'preparing') {
+    if (operation.target === 'prd') return 'Preparing Spec generation...'
+    if (operation.target === 'ac') return 'Preparing acceptance criteria generation...'
+    if (operation.target === 'design') return 'Preparing design generation...'
+    return 'Preparing build plan generation...'
+  }
+  if (operation.target === 'prd') return 'Generating Spec'
+  if (operation.target === 'ac') return 'Generating acceptance criteria'
+  if (operation.target === 'design') return 'Generating design'
+  return 'Generating build plan'
+}
+
+function isActive(operation: GenerationTargetOperation): boolean {
+  return (
+    operation.status === 'preparing' ||
+    operation.status === 'generating' ||
+    operation.status === 'saving'
+  )
+}
+
+function GenerationStatusStrip({
+  operation,
+  className,
+}: {
+  operation: GenerationTargetOperation
+  className?: string
+}) {
+  const workflow = useGenerationWorkflow(operation.projectId)
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="generation-in-place-status"
+      className={
+        className ??
+        'flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2 text-[12px] text-foreground'
+      }
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <LoaderCircle
+          className="size-3.5 shrink-0 text-accent motion-safe:animate-spin"
+          aria-hidden="true"
+        />
+        <span className="truncate font-medium">{statusCopy(operation)}</span>
+      </div>
+      <button
+        type="button"
+        onClick={() => workflow.cancel(operation.target)}
+        className="shrink-0 text-[12px] font-medium text-foreground-secondary underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        Cancel
+      </button>
+    </div>
+  )
+}
+
+function GenerationFailurePanel({
+  operation,
+  title,
+  description,
+  backLabel,
+  onBack,
+  onDismiss,
+}: {
+  operation: GenerationTargetOperation
+  title: string
+  description: string
+  backLabel: string
+  onBack: () => void
+  onDismiss?: () => void
+}) {
+  const workflow = useGenerationWorkflow(operation.projectId)
+  const isInsufficient = operation.failureKind === 'insufficient-usage'
+  return (
+    <div
+      role="alert"
+      data-testid="generation-in-place-error"
+      className="mx-auto w-full max-w-[560px] px-4 py-8 sm:px-6"
+    >
+      <div className="rounded-[12px] border border-border bg-surface p-5">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-danger-soft text-danger-text">
+            <AlertCircle className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-foreground">
+              {isInsufficient
+                ? operation.canUpgrade
+                  ? 'Not enough AI usage'
+                  : 'Usage limit reached'
+                : title}
+            </h2>
+            <p className="mt-1 text-[13px] leading-[20px] text-foreground-secondary">
+              {operation.error ?? description}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+          {isInsufficient && operation.canUpgrade ? (
+            <UsageLimitAction label="View usage options" />
+          ) : null}
+          <Button type="button" variant="secondary" size="sm" onClick={onBack}>
+            {backLabel}
+          </Button>
+          {onDismiss ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
+              Dismiss
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => void workflow.retry(operation.target)}
+          >
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            <span>Retry</span>
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DocumentSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      data-testid="document-generation-skeleton"
+      className="mx-auto w-full max-w-[800px] px-5 py-10 sm:px-8"
+      aria-label={label}
+    >
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="mt-3 h-4 w-40" />
+      <div className="mt-10 space-y-3">
+        <Skeleton className="h-6 w-48" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-4/5" />
+      </div>
+      <div className="mt-8 space-y-3">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-10/12" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    </div>
+  )
+}
+
+export function SpecGenerationView({
+  project,
+  operation,
+}: {
+  project: ProjectRecord
+  operation: GenerationTargetOperation
+}) {
+  const navigate = useNavigate()
+  const workflow = useGenerationWorkflow(operation.projectId)
+  const [scrollRequest, setScrollRequest] = useState<{
+    sectionId: string
+    nonce: number
+  } | null>(null)
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
+
+  const preview = useMemo(() => {
+    const handoff = operation.progress?.prd?.handoff
+    if (!handoff || !isActive(operation)) return null
+    const seeded = initializePrdWorkspaceFromProject({
+      ...project,
+      planningStage: 'workspace',
+      initialPrdHandoff: handoff,
+    })
+    if (!seeded.ok) return null
+    const content = seeded.state.document.content
+    const projected = projectLegacySpecContent(content)
+    return {
+      content,
+      documentId: seeded.state.document.id,
+      documentRevision: seeded.state.document.documentRevision,
+      headings: extractTocHeadings(projected),
+    }
+  }, [isActive(operation), operation, project])
+
+  const backToScope = () =>
+    void navigate({ to: '/projects/$projectId/features', params: { projectId: project.id } })
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {isActive(operation) ? <GenerationStatusStrip operation={operation} /> : null}
+      {operation.status === 'failed' || operation.status === 'cancelled' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <GenerationFailurePanel
+            operation={operation}
+            title="Couldn't generate the Spec"
+            description="Your scope is unchanged. Try again or return to Scope."
+            backLabel="Back to Scope"
+            onBack={backToScope}
+            onDismiss={() => workflow.dismiss('prd')}
+          />
+        </div>
+      ) : preview ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <PrdEditor
+            projectId={project.id}
+            projectName={project.name}
+            documentId={preview.documentId}
+            documentRevision={preview.documentRevision}
+            initialContent={preview.content}
+            scrollToSectionRequest={scrollRequest}
+            onActiveSectionChange={setActiveSectionId}
+            showSelectionToolbar={false}
+            tocContent={
+              <PrdTableOfContents
+                headings={preview.headings}
+                activeSectionId={activeSectionId}
+                onSelectSection={(sectionId) =>
+                  setScrollRequest((previous) => ({
+                    sectionId,
+                    nonce: (previous?.nonce ?? 0) + 1,
+                  }))
+                }
+              />
+            }
+          />
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <DocumentSkeleton label="Generating the Spec document" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AcGenerationView({
+  project,
+  operation,
+}: {
+  project: ProjectRecord
+  operation: GenerationTargetOperation
+}) {
+  const navigate = useNavigate()
+  const workflow = useGenerationWorkflow(operation.projectId)
+  const [activeSectionId, setActiveSectionId] = useState<string | null>('ac-scope')
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const partial = operation.progress?.ac?.result
+
+  const workspace = useMemo(() => {
+    if (!partial || !isActive(operation)) return null
+    return createAcWorkspaceFromGeneration(
+      project.id,
+      partial,
+      undefined,
+      project.featureCanvasState?.nodes ?? [],
+    )
+  }, [isActive(operation), operation, partial, project])
+
+  const groups = useMemo(
+    () =>
+      workspace
+        ? groupCriteriaByModule(workspace.criteria, project.featureCanvasState?.nodes ?? [])
+        : [],
+    [project.featureCanvasState?.nodes, workspace],
+  )
+  const headings = useMemo(() => {
+    const result = [
+      {
+        sectionId: 'ac-scope',
+        level: 2,
+        text: 'Scope',
+        index: 0,
+      },
+    ]
+    groups.forEach((group, groupIndex) => {
+      result.push({
+        sectionId: `gen-ac-group-${group.id}`,
+        level: 2,
+        text: `${groupIndex + 1}. ${group.title}`,
+        index: result.length,
+      })
+      for (const criterion of group.criteria) {
+        result.push({
+          sectionId: `gen-ac-${criterion.id}`,
+          level: 3,
+          text: `${criterion.displayId || criterion.id} ${criterion.title}`,
+          index: result.length,
+        })
+      }
+    })
+    return result
+  }, [groups])
+
+  const backToSpec = () =>
+    void navigate({ to: '/projects/$projectId/prd', params: { projectId: project.id } })
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {isActive(operation) ? <GenerationStatusStrip operation={operation} /> : null}
+      {operation.status === 'failed' || operation.status === 'cancelled' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <GenerationFailurePanel
+            operation={operation}
+            title="Couldn't generate acceptance criteria"
+            description="Your Spec is saved. Try again or return to your document."
+            backLabel="Back to Spec"
+            onBack={backToSpec}
+            onDismiss={() => workflow.dismiss('ac')}
+          />
+        </div>
+      ) : workspace && groups.length > 0 ? (
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <DocumentViewport
+            scrollRef={scrollRef}
+            scrollTestId="ac-generation-scroll-region"
+            banner={
+              <DocumentHeaderBanner
+                testId="ac-header-banner"
+                projectName={project.name}
+                subtitle="Acceptance Criteria"
+                artwork={<DocumentBannerArtwork className="h-full w-full" />}
+                className="mb-10"
+              />
+            }
+            tocContent={
+              <PrdTableOfContents
+                headings={headings}
+                activeSectionId={activeSectionId}
+                onSelectSection={(sectionId) => {
+                  setActiveSectionId(sectionId)
+                  globalThis.document.getElementById(sectionId)?.scrollIntoView({ block: 'start' })
+                }}
+              />
+            }
+          >
+            <PrdDocumentFrame>
+              <article className="prd-document-body">
+                <section id="ac-scope">
+                  <h2>Scope</h2>
+                  {workspace.document?.scope && workspace.document.scope.length > 0 ? (
+                    <AcDocumentBlocks blocks={workspace.document.scope} className="mt-2" />
+                  ) : (
+                    <Skeleton className="mt-2 h-4 w-3/4" />
+                  )}
+                </section>
+                {groups.map((group, groupIndex) => (
+                  <section key={group.id} id={`gen-ac-group-${group.id}`}>
+                    <h2>
+                      {groupIndex + 1}. {group.title}
+                    </h2>
+                    {group.criteria.map((criterion) => (
+                      <section key={criterion.id} id={`gen-ac-${criterion.id}`}>
+                        <h3>
+                          {criterion.displayId || criterion.id} {criterion.title}
+                        </h3>
+                        {criterion.criterionKind === 'rule' && criterion.statement ? (
+                          <p className="mt-2">{criterion.statement}</p>
+                        ) : (
+                          <div className="mt-2">
+                            <p>
+                              <strong className="font-medium text-foreground">Given</strong>{' '}
+                              {criterion.givenText}
+                            </p>
+                            <p>
+                              <strong className="font-medium text-foreground">When</strong>{' '}
+                              {criterion.whenText}
+                            </p>
+                            <p>
+                              <strong className="font-medium text-foreground">Then</strong>{' '}
+                              {criterion.thenText}
+                            </p>
+                          </div>
+                        )}
+                      </section>
+                    ))}
+                  </section>
+                ))}
+              </article>
+            </PrdDocumentFrame>
+          </DocumentViewport>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <DocumentSkeleton label="Generating acceptance criteria" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function DesignGenerationView({
+  project,
+  operation,
+}: {
+  project: ProjectRecord
+  operation: GenerationTargetOperation
+}) {
+  const navigate = useNavigate()
+  const workflow = useGenerationWorkflow(operation.projectId)
+  const [zoom, setZoom] = useState(1)
+  const [tool, setTool] = useState<'select' | 'hand'>('select')
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
+
+  const frames = useMemo(() => {
+    const reported = operation.progress?.design?.frames
+    if (reported && reported.length > 0) return reported
+    return deriveDesignSkeletonFrames(project)
+  }, [operation.progress?.design?.frames, project])
+
+  const backToAc = () =>
+    void navigate({ to: '/projects/$projectId/ac', params: { projectId: project.id } })
+
+  if (operation.status === 'failed' || operation.status === 'cancelled') {
+    return (
+      <div className="relative h-full w-full overflow-hidden bg-canvas-bg">
+        <AdaptiveGridBackground viewport={null} />
+        <div className="relative z-10 h-full overflow-y-auto">
+          <GenerationFailurePanel
+            operation={operation}
+            title="Couldn't generate the design"
+            description="Your Spec and acceptance criteria are unchanged. Try again."
+            backLabel="Back to acceptance criteria"
+            onBack={backToAc}
+            onDismiss={() => workflow.dismiss('design')}
+          />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      data-testid="design-generation-canvas"
+      className="feature-canvas-surface relative h-full w-full overflow-hidden"
+      onPointerDown={(event) => {
+        if (tool !== 'hand') return
+        if (event.button !== 0) return
+        dragRef.current = {
+          x: event.clientX,
+          y: event.clientY,
+          panX: pan.x,
+          panY: pan.y,
+        }
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        const drag = dragRef.current
+        if (!drag) return
+        setPan({
+          x: drag.panX + (event.clientX - drag.x),
+          y: drag.panY + (event.clientY - drag.y),
+        })
+      }}
+      onPointerUp={() => {
+        dragRef.current = null
+      }}
+      onPointerCancel={() => {
+        dragRef.current = null
+      }}
+    >
+      <AdaptiveGridBackground viewport={{ x: pan.x, y: pan.y, zoom }} />
+      <div
+        className="absolute top-0 left-0 origin-top-left"
+        style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+      >
+        {frames.map((frame, index) => {
+          const column = index % 3
+          const row = Math.floor(index / 3)
+          return (
+            <div
+              key={frame.id}
+              data-testid="design-skeleton-frame"
+              data-skeleton-frame-name={frame.name}
+              className="absolute w-[320px]"
+              style={{ left: 80 + column * 360, top: 96 + row * 420 }}
+            >
+              <div className="mb-2 flex items-center gap-2 text-[12px] font-medium text-foreground-secondary">
+                <FileText className="size-3.5" aria-hidden="true" />
+                <span className="truncate">{frame.name}</span>
+              </div>
+              <div className="h-[340px] overflow-hidden rounded-[10px] border border-border bg-white p-4 shadow-[var(--shadow-composer)]">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-5 w-14" />
+                </div>
+                <Skeleton className="mt-5 h-6 w-40" />
+                <Skeleton className="mt-2 h-3 w-56" />
+                <div className="mt-6 grid grid-cols-3 gap-3">
+                  {[0, 1, 2].map((card) => (
+                    <div key={card} className="space-y-2 rounded-[8px] border border-border/70 p-2">
+                      <Skeleton className="h-16 w-full" />
+                      <Skeleton className="h-3 w-4/5" />
+                      <Skeleton className="h-3 w-3/5" />
+                      <Skeleton className="h-5 w-full" />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-5 space-y-2">
+                  <Skeleton className="h-3 w-full" />
+                  <Skeleton className="h-3 w-11/12" />
+                  <Skeleton className="h-3 w-3/4" />
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-auto">
+          <GenerationStatusStrip
+            operation={operation}
+            className="flex items-center gap-3 rounded-[9px] border border-border bg-surface/95 px-3 py-1.5 text-[12px] text-foreground shadow-[var(--shadow-composer)] backdrop-blur-sm"
+          />
+        </div>
+      </div>
+      <div className="pointer-events-none absolute top-4 left-4 z-20">
+        <div className="pointer-events-auto">
+          <FloatingTools
+            toolMode={tool === 'hand' ? 'pan' : 'select'}
+            onChangeToolMode={(mode) => setTool(mode === 'pan' ? 'hand' : 'select')}
+          />
+        </div>
+      </div>
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-auto">
+          <CanvasZoomControls
+            zoom={zoom}
+            hasSelection={false}
+            onZoomIn={() => setZoom((current) => Math.min(2, Number((current + 0.15).toFixed(2))))}
+            onZoomOut={() =>
+              setZoom((current) => Math.max(0.4, Number((current - 0.15).toFixed(2))))
+            }
+            onSelectZoomPreset={(preset) => setZoom(preset)}
+            onFitToView={() => {
+              setZoom(1)
+              setPan({ x: 0, y: 0 })
+            }}
+            onZoomToSelection={() => undefined}
+          />
+        </div>
+      </div>
+      {frames.length === 0 ? (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <Skeleton className="h-[260px] w-[300px] rounded-[10px]" />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function BuildPhasesSkeleton() {
+  return (
+    <div
+      className="mx-auto w-full max-w-[1040px] px-5 py-8 sm:px-8"
+      data-testid="build-skeleton-phases"
+    >
+      <div className="space-y-8">
+        {[0, 1, 2].map((phase) => (
+          <div key={phase} className="flex gap-4">
+            <Skeleton className="mt-1 size-7 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="mt-2 h-3 w-72 max-w-full" />
+              <div className="mt-4 space-y-3 border-l border-border pl-5">
+                {[0, 1, 2].map((task) => (
+                  <div key={task} className="flex items-center gap-3">
+                    <Skeleton className="size-4 shrink-0 rounded-[4px]" />
+                    <Skeleton className="h-3 w-12 shrink-0" />
+                    <Skeleton className="h-3 flex-1" />
+                    <Skeleton className="hidden h-3 w-20 shrink-0 sm:block" />
+                    <Skeleton className="h-6 w-20 shrink-0" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function BuildMapSkeleton({ project }: { project: ProjectRecord }) {
+  const nodes = useMemo(() => {
+    const hierarchy = project.featureCanvasState?.nodes ?? []
+    const candidates = hierarchy.filter((node) => node.kind === 'module' || node.kind === 'feature')
+    return candidates.slice(0, 8).map((node, index) => ({
+      id: node.id,
+      title: node.title,
+      kind: node.kind,
+      column: index % 3,
+      row: Math.floor(index / 3),
+    }))
+  }, [project.featureCanvasState?.nodes])
+  return (
+    <div
+      data-testid="build-skeleton-map"
+      className="feature-canvas-surface relative h-full w-full overflow-hidden"
+    >
+      <AdaptiveGridBackground viewport={null} />
+      {nodes.map((node) => (
+        <div
+          key={node.id}
+          className="absolute w-[190px] rounded-[9px] border border-border bg-surface p-3"
+          style={{ left: 90 + node.column * 260, top: 80 + node.row * 150 }}
+        >
+          <Skeleton className="h-3 w-16" />
+          <p className="mt-2 truncate text-[12px] font-medium text-foreground-secondary">
+            {node.title}
+          </p>
+          <Skeleton className="mt-2 h-3 w-full" />
+          <Skeleton className="mt-1.5 h-3 w-2/3" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function BuildBoardSkeleton() {
+  return (
+    <div
+      data-testid="build-skeleton-board"
+      className="flex h-full min-h-0 gap-4 overflow-x-auto p-5 sm:p-6"
+    >
+      {['To do', 'In progress', 'In review', 'Done'].map((column) => (
+        <div key={column} className="flex w-[240px] shrink-0 flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-medium text-foreground-secondary">{column}</span>
+            <Skeleton className="h-3 w-6" />
+          </div>
+          {[0, 1, 2].map((card) => (
+            <div key={card} className="rounded-[9px] border border-border bg-surface p-3">
+              <Skeleton className="h-3 w-12" />
+              <Skeleton className="mt-2 h-3 w-full" />
+              <Skeleton className="mt-1.5 h-3 w-4/5" />
+              <div className="mt-3 flex gap-2">
+                <Skeleton className="h-5 w-14" />
+                <Skeleton className="h-5 w-16" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function BuildGenerationView({
+  project,
+  operation,
+  view,
+}: {
+  project: ProjectRecord
+  operation: GenerationTargetOperation
+  view: TaskViewId
+}) {
+  const navigate = useNavigate()
+  const workflow = useGenerationWorkflow(operation.projectId)
+  const hasDesign = (project.designGenerationResult?.screens.length ?? 0) > 0
+  const backTarget = hasDesign ? 'design' : 'ac'
+  const back = () =>
+    void navigate({
+      to: backTarget === 'design' ? '/projects/$projectId/design' : '/projects/$projectId/ac',
+      params: { projectId: project.id },
+    })
+
+  if (operation.status === 'failed' || operation.status === 'cancelled') {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <GenerationFailurePanel
+          operation={operation}
+          title="Couldn't generate the build plan"
+          description="Your Spec, acceptance criteria, and design are unchanged. Try again."
+          backLabel={hasDesign ? 'Back to design' : 'Back to acceptance criteria'}
+          onBack={back}
+          onDismiss={() => workflow.dismiss('tasks')}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <GenerationStatusStrip operation={operation} />
+      <div className="min-h-0 flex-1 overflow-hidden bg-surface">
+        {view === 'canvas' ? (
+          <BuildMapSkeleton project={project} />
+        ) : view === 'kanban' ? (
+          <BuildBoardSkeleton />
+        ) : (
+          <div className="h-full overflow-y-auto">
+            <BuildPhasesSkeleton />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function GenerationDismissButton({ operation }: { operation: GenerationTargetOperation }) {
+  const workflow = useGenerationWorkflow(operation.projectId)
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="gap-1"
+      onClick={() => workflow.dismiss(operation.target)}
+    >
+      <X className="size-3.5" aria-hidden="true" />
+      Dismiss
+    </Button>
+  )
+}

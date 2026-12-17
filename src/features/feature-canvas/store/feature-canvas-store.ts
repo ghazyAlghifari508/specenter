@@ -27,7 +27,6 @@ interface FeatureCanvasStoreState {
   saveStatus: CanvasSaveStatus
   saveErrorMessage: string | null
   lastSavedAt: string | null
-  searchQuery: string
   layoutStatus: CanvasLayoutStatus
   layoutOperationId: number
 
@@ -52,7 +51,6 @@ interface FeatureCanvasStoreState {
   setInspectorOpen: (open: boolean) => void
   setToolMode: (mode: CanvasToolMode) => void
   setViewport: (viewport: ViewportState) => void
-  setSearchQuery: (query: string) => void
   markSaving: () => void
   markSaved: (savedAt?: string) => void
   markSaveError: (message: string) => void
@@ -77,7 +75,6 @@ const INITIAL_STORE_STATE = {
   saveStatus: 'saved' as CanvasSaveStatus,
   saveErrorMessage: null,
   lastSavedAt: null,
-  searchQuery: '',
   layoutStatus: 'idle' as CanvasLayoutStatus,
   layoutOperationId: 0,
 }
@@ -308,10 +305,6 @@ export const useFeatureCanvasStore = create<FeatureCanvasStoreState>((set, get) 
         viewport,
       },
     })
-  },
-
-  setSearchQuery(query) {
-    set({ searchQuery: query })
   },
 
   markSaving() {

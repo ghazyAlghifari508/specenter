@@ -529,4 +529,26 @@ describe('F17 implementation handoff', () => {
     expect(withDesign).toContain('earlier Design version')
     expect(withDesign).toContain('configured Specenter CLI, if available')
   })
+
+  it('exports manually edited canonical Design HTML without editor bridge code', async () => {
+    const editedScreen = {
+      ...designArtifactFixture().screens[0]!,
+      html: '<!DOCTYPE html><html><body><main><h1>Edited canonical heading</h1><p>Saved copy.</p></main></body></html>',
+      updatedAt: NOW,
+    }
+    const project = projectFixture({
+      designGenerationResult: designArtifactFixture({ screens: [editedScreen] }),
+    })
+    const snapshot = await buildExportSnapshot(project, ['design', 'tasks'], 'zip')
+    const unpacked = unzipSync(createZipBytes(snapshot))
+    const screenFile = unpacked['fintrack-unicode/design/screens/expenses.html']
+    expect(screenFile).toBeDefined()
+    const screenHtml = strFromU8(screenFile!)
+    expect(screenHtml).toContain('Edited canonical heading')
+    expect(screenHtml).toContain('Saved copy.')
+    expect(screenHtml).not.toContain('specenter:design-edit')
+    expect(screenHtml).not.toContain('data-specenter-bridge')
+    expect(screenHtml).not.toContain('contenteditable')
+    expect(snapshot.files.map((file) => file.path).sort()).toEqual(Object.keys(unpacked).sort())
+  })
 })

@@ -126,17 +126,6 @@ export function computeScopeSummary(
   return { ...counts, exclusionCount: exclusions.length }
 }
 
-export function searchScopeExclusions(
-  exclusions: readonly ScopeExclusion[],
-  rawQuery: string,
-): ScopeExclusion[] {
-  const query = rawQuery.trim().toLowerCase()
-  if (query.length === 0) {
-    return []
-  }
-  return exclusions.filter((exclusion) => exclusion.title.toLowerCase().includes(query))
-}
-
 /**
  * Generic collapse visibility over any parent-linked node list (canonical
  * hierarchy nodes, derived Task Canvas nodes, and container pseudo-nodes):
@@ -279,40 +268,6 @@ export function getAncestorIds(nodes: readonly FeatureHierarchyNode[], nodeId: s
     cursor = byId.get(cursor.parentId)
   }
   return ancestors
-}
-
-export interface FeatureSearchResult {
-  node: FeatureHierarchyNode
-  contextLabel: string
-}
-
-export function searchHierarchyNodes(
-  nodes: readonly FeatureHierarchyNode[],
-  rawQuery: string,
-): FeatureSearchResult[] {
-  const query = rawQuery.trim().toLowerCase()
-  if (query.length === 0) {
-    return []
-  }
-
-  const byId = new Map(nodes.map((n) => [n.id, n]))
-  const results: FeatureSearchResult[] = []
-
-  for (const node of nodes) {
-    if (node.kind === 'project') {
-      continue
-    }
-    if (!node.title.toLowerCase().includes(query)) {
-      continue
-    }
-    const parent = node.parentId ? byId.get(node.parentId) : undefined
-    results.push({
-      node,
-      contextLabel: parent?.title ?? 'Project',
-    })
-  }
-
-  return results
 }
 
 const FINTRACK_DESCRIPTION_MAP: Record<string, string> = {

@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AlertTriangle, Monitor, Smartphone, Tablet } from 'lucide-react'
 import type { DesignScreen } from '@/schemas/design'
 import {
@@ -27,6 +27,10 @@ export interface DesignFrameProps {
   selected: boolean
   dragging: boolean
   panMode: boolean
+  /** Edit-tool surface: scripts are enabled ONLY for the trusted bridge. */
+  editing?: boolean
+  editingHtml?: string
+  onIframeRef?: (screenId: string, iframe: HTMLIFrameElement | null) => void
 }
 
 /**
@@ -53,8 +57,16 @@ export const DesignFrame = memo(function DesignFrame({
   selected,
   dragging,
   panMode,
+  editing = false,
+  editingHtml,
+  onIframeRef,
 }: DesignFrameProps) {
   const hasDocument = html.trim().length > 0
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  useEffect(() => {
+    onIframeRef?.(screen.id, iframeRef.current)
+    return () => onIframeRef?.(screen.id, null)
+  }, [onIframeRef, screen.id, hasDocument])
   // Actual rendered content size (R38.35.1 Part B): bounds height includes
   // the header zone reserved above the surface; the rest is the frame
   // surface (full-page or viewport height, floored by the device viewport
@@ -63,6 +75,9 @@ export const DesignFrame = memo(function DesignFrame({
   // size and the display preparation keeps html/body at min-height 100%.
   const contentHeight = bounds.height - DESIGN_FRAME_HEADER_PX
   const displayHtml = useMemo(() => prepareFrameHtmlForDisplay(html), [html])
+  const interactive = editing && !panMode
+  const editSurface = editing
+  const renderedHtml = editSurface ? (editingHtml ?? '') : displayHtml
 
   return (
     <article
@@ -90,11 +105,15 @@ export const DesignFrame = memo(function DesignFrame({
       >
         {hasDocument ? (
           <iframe
+            ref={iframeRef}
             title={screen.name}
-            sandbox=""
-            srcDoc={displayHtml}
+            sandbox={editSurface ? 'allow-scripts' : ''}
+            srcDoc={renderedHtml}
             data-testid="design-frame-iframe"
-            className="pointer-events-none absolute inset-0 block border-0 bg-white"
+            data-editing={interactive ? 'true' : 'false'}
+            className={`absolute inset-0 block border-0 bg-white ${
+              interactive ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
             style={{ width: bounds.width, height: contentHeight }}
           />
         ) : (
@@ -112,11 +131,15 @@ export const DesignFrame = memo(function DesignFrame({
           </div>
         )}
 
-        {/* Gesture overlay: owns select/drag/pan hits in canvas mode (§23). */}
-        <div
-          className={`absolute inset-0 ${panMode ? 'cursor-grab' : 'cursor-default'}`}
-          data-frame-hit-area={screen.id}
-        />
+        {/* Gesture overlay: owns select/drag/pan hits in canvas mode (§23).
+            In active Edit mode the iframe itself owns pointer events so real
+            elements can be selected; pan mode restores the overlay. */}
+        {!interactive ? (
+          <div
+            className={`absolute inset-0 ${panMode ? 'cursor-grab' : 'cursor-default'}`}
+            data-frame-hit-area={screen.id}
+          />
+        ) : null}
       </div>
     </article>
   )
@@ -191,6 +214,12 @@ export function DesignFrameScreenOverlay({
           title={screen.name}
           aria-label={`Select frame ${screen.name}`}
           aria-pressed={selected}
+          onPointerDown={(event) => {
+            // In selection/edit mode the title is a selectable control; keep
+            // its click from being swallowed by canvas pointer capture. In pan
+            // mode the header stays part of the pannable surface.
+            if (!panMode) event.stopPropagation()
+          }}
           onClick={() => {
             if (!panMode) onSelectRequest()
           }}
