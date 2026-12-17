@@ -265,7 +265,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders the Scope Map by default and switches to the Explorer', async () => {
+  it('renders the Scope Map by default and switches between Map and Sitemap', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -304,36 +304,31 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     ).toBe(true)
     expect(container.querySelector('input[aria-label="Search scope"]')).toBeNull()
 
-    // Map is the default view: React Flow canvas renders, Explorer does not.
+    // Map is the default view: React Flow canvas renders, Explorer is removed.
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Show hierarchy outline"]')).toBeNull()
     expect(findButtonByText(container, 'Undo')).toBeNull()
     expect(findButtonByText(container, 'Redo')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
-
-    // Switch to Explorer: module navigation + feature rows over the same hierarchy.
-    const explorerToggle = Array.from(
+    const viewToggles = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Explorer')
-    await clickElement(explorerToggle ?? null)
-    await flushUi(4)
-    const explorer = container.querySelector('[data-testid="scope-explorer"]')
-    expect(explorer).not.toBeNull()
-    expect(explorer?.textContent).toContain('Authentication')
-    expect(explorer?.textContent).toContain('Billing')
-    expect(container.querySelector('.react-flow__node')).toBeNull()
+    ).map((btn) => btn.textContent?.trim())
+    expect(viewToggles).toEqual(['Map', 'Sitemap'])
+    expect(viewToggles).not.toContain('Explorer')
+    expect(viewToggles).not.toContain('Wireframe')
 
-    const passkeyButton = Array.from(explorer!.querySelectorAll<HTMLButtonElement>('button')).find(
-      (button) => button.textContent?.includes('Passkey check'),
-    )
-    await clickElement(passkeyButton ?? null)
-    await flushUi(4)
-    expect(container.textContent).toContain('subfeature details')
-    expect(container.textContent).toContain('Passkey check')
-    expect(findButtonByText(container, 'Save changes')).toBeNull()
-    expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
-
+    // Switch to Sitemap: Relume-style page canvas renders on the same scope.
+    const sitemapToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
+    await clickElement(sitemapToggle ?? null)
+    await flushUi(8)
+    expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
+    expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    expect(container.textContent).toContain('Billing')
+    expect(container.textContent).toContain('Add page')
+    expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(findButtonByText(container, 'Edit with AI')).toBeNull()
     expect(
       document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
@@ -346,7 +341,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(mapToggle ?? null)
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
-    expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
+    expect(container.querySelector('[data-testid="sitemap-canvas"]')).toBeNull()
   })
 
   it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
@@ -580,7 +575,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(saved?.initialPrdHandoff ?? null).not.toBeNull()
   })
 
-  it('excludes a feature to Out of scope and restores it with the same identity', async () => {
+  it('excludes a feature to Out of scope through the Map inspector and restores it with the same identity', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -588,44 +583,36 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await renderFeatureCanvasRoute({ projectService })
     await flushUi(4)
 
-    const explorerToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Explorer')
-    await clickElement(explorerToggle ?? null)
-    await flushUi(3)
-
-    // Billing is the second module; its only feature is "Invoice builder".
-    const billingNav = Array.from(container.querySelectorAll('button')).find((btn) =>
-      btn.textContent?.includes('Billing'),
-    )
-    await clickElement(billingNav ?? null)
-    await flushUi(3)
+    // Select the canonical feature node directly on the Map.
+    const invoiceNode = Array.from(
+      container.querySelectorAll<HTMLElement>('.react-flow__node'),
+    ).find((node) => node.textContent?.includes('Invoice builder'))
+    expect(invoiceNode).toBeDefined()
+    await clickElement(invoiceNode ?? null)
+    await flushUi(4)
+    expect(container.textContent).toContain('feature details')
     expect(container.textContent).toContain('Invoice builder')
 
-    const menuTrigger = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="More actions for Invoice builder"]',
+    const excludeAction = Array.from(container.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.trim() === 'Exclude from scope',
     )
-    await clickElement(menuTrigger)
-    await flushUi(4)
-    const excludeItem = Array.from(
-      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-    ).find((item) => item.textContent?.includes('Exclude from scope'))
-    expect(excludeItem).toBeDefined()
-    await clickElement(excludeItem ?? null)
+    expect(excludeAction).toBeDefined()
+    await clickElement(excludeAction ?? null)
     await flushUi(4)
 
     const reasonInput = document.body.querySelector<HTMLTextAreaElement>('#scope-exclude-reason')
     expect(reasonInput).not.toBeNull()
     await setInputValue(reasonInput!, 'Deferred to phase two')
     await flushUi(2)
-    const confirmButton = Array.from(document.body.querySelectorAll('button')).find(
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    const confirmButton = Array.from(dialog.querySelectorAll('button')).find(
       (btn) => btn.textContent?.trim() === 'Exclude from scope',
     )
     await clickElement(confirmButton ?? null)
     await flushUi(6)
 
     // Feature removed from the active scope; recorded under Out of scope.
-    expect(container.querySelector('[data-scope-node-id="feat_inv"]')).toBeNull()
+    expect(container.querySelector('[data-testid="canvas-node-feat_inv"]')).toBeNull()
     const stateAfterExclude = useFeatureCanvasStore.getState().canvasState
     expect(stateAfterExclude?.nodes.some((n) => n.id === 'feat_inv')).toBe(false)
     expect(stateAfterExclude?.scopeExclusions[0]?.title).toBe('Invoice builder')
@@ -633,15 +620,17 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       'feat_inv',
     )
 
-    const boundariesNav = Array.from(container.querySelectorAll('button')).find((btn) =>
-      btn.textContent?.includes('Out of scope'),
+    const outOfScopeButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Out of scope"]',
     )
-    await clickElement(boundariesNav ?? null)
-    await flushUi(3)
-    expect(container.textContent).toContain('Invoice builder')
-    expect(container.textContent).toContain('Deferred to phase two')
+    expect(outOfScopeButton).not.toBeNull()
+    await clickElement(outOfScopeButton)
+    await flushUi(4)
+    const exclusionsDialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(exclusionsDialog.textContent).toContain('Invoice builder')
+    expect(exclusionsDialog.textContent).toContain('Deferred to phase two')
 
-    const restoreButton = Array.from(container.querySelectorAll('button')).find(
+    const restoreButton = Array.from(exclusionsDialog.querySelectorAll('button')).find(
       (btn) => btn.textContent?.trim() === 'Restore to scope',
     )
     await clickElement(restoreButton ?? null)
@@ -652,36 +641,212 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const restored = stateAfterRestore?.nodes.find((n) => n.id === 'feat_inv')
     expect(restored?.title).toBe('Invoice builder')
     expect(restored?.parentId).toBe('mod_billing')
-    expect(container.querySelector('[data-scope-node-id="feat_inv"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="canvas-node-feat_inv"]')).not.toBeNull()
   })
 
-  it('renders reference mode without mutation controls', async () => {
+  it('renders reference mode without mutation controls in Map and Sitemap', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
+    const saveSitemapSpy = vi.spyOn(projectService, 'saveSitemap')
 
     await renderFeatureCanvasRoute({ projectService, referenceMode: true })
     await flushUi(4)
 
-    const explorerToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Explorer')
-    await clickElement(explorerToggle ?? null)
-    await flushUi(4)
-    expect(container.querySelector('[data-testid="scope-explorer"]')).not.toBeNull()
     expect(findButtonByText(container, 'Generate Spec')).toBeNull()
     expect(findButtonByText(container, 'Add module')).toBeNull()
     expect(findButtonByText(container, 'Add feature')).toBeNull()
     expect(container.querySelector('select[aria-label^="Priority for"]')).toBeNull()
     expect(container.querySelector('button[aria-label^="More actions for"]')).toBeNull()
-    expect(container.textContent).toContain('Out of scope')
-
-    const boundariesNav = Array.from(container.querySelectorAll('button')).find((btn) =>
-      btn.textContent?.includes('Out of scope'),
+    const outOfScopeButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Out of scope"]',
     )
-    await clickElement(boundariesNav ?? null)
+    expect(outOfScopeButton).not.toBeNull()
+    await clickElement(outOfScopeButton)
     await flushUi(3)
-    expect(container.textContent).toContain('No explicit exclusions yet.')
-    expect(findButtonByText(container, 'Add exclusion')).toBeNull()
+    const exclusionsDialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(exclusionsDialog.textContent).toContain('No explicit exclusions yet.')
+    expect(findButtonByText(exclusionsDialog, 'Add exclusion')).toBeNull()
+    const closeDialogButton = Array.from(exclusionsDialog.querySelectorAll('button')).find(
+      (btn) => btn.textContent?.trim() === 'Close',
+    )
+    await clickElement(closeDialogButton ?? null)
+    await flushUi(2)
+
+    // Map node selection stays read-only: no edit, exclude, delete, or add actions.
+    const invoiceNode = Array.from(
+      container.querySelectorAll<HTMLElement>('.react-flow__node'),
+    ).find((node) => node.textContent?.includes('Invoice builder'))
+    await clickElement(invoiceNode ?? null)
+    await flushUi(3)
+    expect(container.textContent).toContain('feature details')
+    expect(findButtonByText(container, 'Edit')).toBeNull()
+    expect(findButtonByText(container, 'Exclude from scope')).toBeNull()
+    expect(container.querySelector('button[aria-label^="Delete "]')).toBeNull()
+
+    // Sitemap is read-only too and cannot mutate or persist.
+    const sitemapToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
+    await clickElement(sitemapToggle ?? null)
+    await flushUi(8)
+    expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
+    expect(findButtonByText(container, 'Add page')).toBeNull()
+    expect(findButtonByText(container, 'Arrange')).toBeNull()
+    expect(container.querySelector('button[aria-label^="Page actions for"]')).toBeNull()
+
+    const sitemapPageNode = container
+      .querySelector<HTMLElement>('[title^="Billing ·"]')
+      ?.closest<HTMLElement>('.react-flow__node')
+    await clickElement(sitemapPageNode ?? null)
+    await flushUi(4)
+    const pageNameInput = container.querySelector<HTMLInputElement>('#sitemap-page-name')
+    expect(pageNameInput).not.toBeNull()
+    expect(pageNameInput?.readOnly).toBe(true)
+    expect(findButtonByText(container, 'Page Settings')).toBeNull()
+
+    await flushUi(65)
+    expect(saveSitemapSpy).not.toHaveBeenCalled()
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    expect(persisted?.sitemapState).toBeUndefined()
+  })
+
+  it('edits sitemap page metadata, adds pages, and keeps edits when switching views', async () => {
+    const seededProject = seedFeatureCanvasProject()
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService })
+    await flushUi(4)
+    const sitemapToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
+    await clickElement(sitemapToggle ?? null)
+    await flushUi(8)
+    expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
+
+    const billingNode = container
+      .querySelector<HTMLElement>('[title^="Billing ·"]')
+      ?.closest<HTMLElement>('.react-flow__node')
+    expect(billingNode).toBeDefined()
+    await clickElement(billingNode ?? null)
+    await flushUi(4)
+    const pageNameInput = container.querySelector<HTMLInputElement>('#sitemap-page-name')
+    expect(pageNameInput?.value).toBe('Billing')
+
+    // Double-click inline rename: Enter commits, Escape cancels.
+    const pageLabel = Array.from(billingNode!.querySelectorAll('span')).find(
+      (span) => span.textContent === 'Billing',
+    )
+    expect(pageLabel).toBeDefined()
+    await act(async () => {
+      pageLabel!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    await flushUi(2)
+    const inlineNameInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Page name for Billing"]',
+    )
+    expect(inlineNameInput).not.toBeNull()
+    await setInputValue(inlineNameInput!, 'Billing Hub')
+    await act(async () => {
+      inlineNameInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await flushUi(3)
+    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe(
+      'Billing Hub',
+    )
+
+    const renamedLabel = Array.from(billingNode!.querySelectorAll('span')).find(
+      (span) => span.textContent === 'Billing Hub',
+    )
+    await act(async () => {
+      renamedLabel!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    await flushUi(2)
+    const cancelInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Page name for Billing Hub"]',
+    )
+    await setInputValue(cancelInput!, 'Should not persist')
+    await act(async () => {
+      cancelInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    await flushUi(2)
+    expect(container.querySelector('input[aria-label="Page name for Billing Hub"]')).toBeNull()
+    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe(
+      'Billing Hub',
+    )
+
+    // Compact node menu adds a section and starts inline editing.
+    const pageActionsTrigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Page actions for Billing Hub"]',
+    )
+    expect(pageActionsTrigger).not.toBeNull()
+    await clickElement(pageActionsTrigger)
+    await flushUi(3)
+    const addSectionItem = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find((item) => item.textContent?.trim() === 'Add section')
+    expect(addSectionItem).toBeDefined()
+    await clickElement(addSectionItem ?? null)
+    await flushUi(4)
+    const sectionInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Section title for New section"]',
+    )
+    expect(sectionInput).not.toBeNull()
+    await setInputValue(sectionInput!, 'Summary')
+    await act(async () => {
+      sectionInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    })
+    await flushUi(3)
+
+    const updatedPageNameInput = container.querySelector<HTMLInputElement>('#sitemap-page-name')
+    await setInputValue(updatedPageNameInput!, 'Billing Overview')
+    const slugInput = container.querySelector<HTMLInputElement>('#sitemap-page-slug')
+    await setInputValue(slugInput!, '/billing')
+    await act(async () => {
+      slugInput!.blur()
+    })
+    await flushUi(4)
+
+    const addPageButton = findButtonByText(container, 'Add page')
+    await clickElement(addPageButton)
+    await flushUi(5)
+    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe('New page')
+
+    await flushUi(70)
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    const savedPages = persisted?.sitemapState?.pages ?? []
+    const renamed = savedPages.find((page) => page.name === 'Billing Overview')
+    expect(renamed).toBeDefined()
+    expect(renamed?.slug).toBe('/billing')
+    expect(renamed?.sections.some((section) => section.title === 'Summary')).toBe(true)
+    expect(savedPages.some((page) => page.name === 'New page')).toBe(true)
+    expect(savedPages.some((page) => page.name === 'Should not persist')).toBe(false)
+
+    // Switching Map -> Sitemap preserves pages and selection without regenerating.
+    const mapToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Map')
+    await clickElement(mapToggle ?? null)
+    await flushUi(4)
+    const sitemapToggleAgain = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
+    await clickElement(sitemapToggleAgain ?? null)
+    await flushUi(6)
+    const persistedAfterSwitch = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_f13_demo',
+    })
+    expect(persistedAfterSwitch?.sitemapState?.pages.map((page) => page.id)).toEqual(
+      savedPages.map((page) => page.id),
+    )
+    expect(container.textContent).toContain('Billing Overview')
   })
 })

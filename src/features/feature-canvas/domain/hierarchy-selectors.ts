@@ -90,42 +90,6 @@ export function getOrderedModules(nodes: readonly FeatureHierarchyNode[]): Featu
   )
 }
 
-export function getOrderedChildren(
-  nodes: readonly FeatureHierarchyNode[],
-  parentId: string,
-): FeatureHierarchyNode[] {
-  return sortNodesByCanonicalOrder(nodes.filter((node) => node.parentId === parentId))
-}
-
-export function getOwningModuleId(
-  nodes: readonly FeatureHierarchyNode[],
-  nodeId: string,
-): string | null {
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  let cursor = byId.get(nodeId)
-  const seen = new Set<string>([nodeId])
-  while (cursor && cursor.kind !== 'module' && cursor.parentId && !seen.has(cursor.parentId)) {
-    seen.add(cursor.parentId)
-    cursor = byId.get(cursor.parentId)
-  }
-  return cursor?.kind === 'module' ? cursor.id : null
-}
-
-export interface ScopeSummary {
-  moduleCount: number
-  featureCount: number
-  subfeatureCount: number
-  exclusionCount: number
-}
-
-export function computeScopeSummary(
-  nodes: readonly FeatureHierarchyNode[],
-  exclusions: readonly ScopeExclusion[],
-): ScopeSummary {
-  const counts = computeHierarchyCounts(nodes)
-  return { ...counts, exclusionCount: exclusions.length }
-}
-
 /**
  * Generic collapse visibility over any parent-linked node list (canonical
  * hierarchy nodes, derived Task Canvas nodes, and container pseudo-nodes):

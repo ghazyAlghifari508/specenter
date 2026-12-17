@@ -36,7 +36,10 @@ import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hiera
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
 import { ScopeDialogs, type ScopeDialog } from './components/scope-dialogs'
-import { ScopeExplorer, type ScopeFocusRequest } from './components/scope-explorer'
+import { SitemapInspector } from '@/features/sitemap/components/sitemap-inspector'
+import { SitemapWorkspaceView } from '@/features/sitemap/components/sitemap-workspace-view'
+import { useSitemapWorkspace } from '@/features/sitemap/hooks/use-sitemap-workspace'
+import { getSitemapPageById } from '@/features/sitemap/domain/sitemap-selectors'
 import type {
   FeatureHierarchyNode,
   FeaturePriority,
@@ -269,7 +272,6 @@ function FeatureCanvasPageContent({
 
   const [scopeView, setScopeView] = useState<ScopeView>('map')
   const [scopeDialog, setScopeDialog] = useState<ScopeDialog | null>(null)
-  const [explorerFocusRequest, setExplorerFocusRequest] = useState<ScopeFocusRequest | null>(null)
   const [isRegeneratingFeatures, setIsRegeneratingFeatures] = useState(false)
   const [isFeatureGenerationVisible, setIsFeatureGenerationVisible] = useState(false)
   const [fitViewNonce, setFitViewNonce] = useState(0)
@@ -287,6 +289,13 @@ function FeatureCanvasPageContent({
   const featureGenerationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const project = projectQuery.data ?? null
+  const sitemap = useSitemapWorkspace({
+    project,
+    canvasState,
+    ownerId,
+    projectService,
+    referenceMode,
+  })
 
   // Hydrate Feature Canvas store once per project load cleanly (persisting existing edits!)
   useEffect(() => {
@@ -505,11 +514,6 @@ function FeatureCanvasPageContent({
     [applyCanvasState],
   )
 
-  const focusExplorerNode = useCallback((nodeId: string) => {
-    setScopeView('explorer')
-    setExplorerFocusRequest((prev) => ({ nodeId, nonce: (prev?.nonce ?? 0) + 1 }))
-  }, [])
-
   const handleScopeAddNode = useCallback(
     (payload: {
       kind: 'module' | 'feature' | 'subfeature'
@@ -532,9 +536,6 @@ function FeatureCanvasPageContent({
           priority: payload.priority,
         }),
       )
-      if (!error && payload.kind === 'module') {
-        setScopeView('explorer')
-      }
       return error
     },
     [applyScopeCommand, canvasState, referenceMode],
@@ -634,22 +635,14 @@ function FeatureCanvasPageContent({
   const handleScopeRestoreSubmit = useCallback(
     (payload: { exclusionId: string; destinationParentId: string }): string | undefined => {
       if (referenceMode || !canvasState) return 'This scope is read-only.'
-      const exclusion = getScopeExclusions(canvasState).find(
-        (item) => item.id === payload.exclusionId,
-      )
       const error = applyScopeCommand(
         commandRestoreExclusion(canvasState, payload.exclusionId, {
           destinationParentId: payload.destinationParentId,
         }),
       )
-      if (!error && exclusion) {
-        const branchIds = new Set(exclusion.branchNodes.map((n) => n.id))
-        const root = exclusion.branchNodes.find((n) => !n.parentId || !branchIds.has(n.parentId))
-        if (root) focusExplorerNode(root.id)
-      }
       return error
     },
-    [applyScopeCommand, canvasState, focusExplorerNode, referenceMode],
+    [applyScopeCommand, canvasState, referenceMode],
   )
 
   const handleScopeRestoreExclusion = useCallback(
@@ -694,14 +687,19 @@ function FeatureCanvasPageContent({
         description: payload.description,
         priority: payload.priority,
       })
-      const error = applyScopeCommand(result)
-      if (!error && result.createdNodeId) {
-        focusExplorerNode(result.createdNodeId)
-      }
-      return error
+      return applyScopeCommand(result)
     },
-    [applyScopeCommand, canvasState, focusExplorerNode, referenceMode],
+    [applyScopeCommand, canvasState, referenceMode],
   )
+
+  const openAddChildDialog = useCallback((node: FeatureHierarchyNode) => {
+    if (node.kind === 'subfeature') {
+      return
+    }
+    const nodeKind: 'module' | 'feature' | 'subfeature' =
+      node.kind === 'project' ? 'module' : node.kind === 'module' ? 'feature' : 'subfeature'
+    setScopeDialog({ kind: 'add-node', nodeKind, parentId: node.id })
+  }, [])
 
   const handleUpdateFeaturesFromRequirements = useCallback(() => {
     if (referenceMode) {
@@ -889,17 +887,23 @@ function FeatureCanvasPageContent({
   ])
 
   const handleSaveAndExit = useCallback(async () => {
+    setIsSavingAndExiting(true)
     if (canvasState) {
-      setIsSavingAndExiting(true)
       await persistCanvasNow(canvasState)
-      setIsSavingAndExiting(false)
     }
+    if (sitemap.state) {
+      await sitemap.persistNow()
+    }
+    setIsSavingAndExiting(false)
     await navigate({ to: '/app' })
-  }, [canvasState, navigate, persistCanvasNow])
+  }, [canvasState, navigate, persistCanvasNow, sitemap])
 
   const handleBackToWorkspace = useCallback(async () => {
     if (!referenceMode && canvasState && saveStatus === 'dirty') {
       await persistCanvasNow(canvasState)
+    }
+    if (!referenceMode && sitemap.state && sitemap.saveStatus === 'dirty') {
+      await sitemap.persistNow()
     }
     if (!returnTo) {
       await navigate({ to: '/app' })
@@ -931,6 +935,7 @@ function FeatureCanvasPageContent({
     returnTaskView,
     returnTo,
     saveStatus,
+    sitemap,
   ])
 
   // Loading & Error / Guard States
@@ -1016,6 +1021,23 @@ function FeatureCanvasPageContent({
 
   const activeNodes = canvasState?.nodes ?? []
   const collapsedIds = canvasState?.collapsedIds ?? []
+  const activeSaveStatus = scopeView === 'sitemap' ? sitemap.saveStatus : saveStatus
+  const activeSaveErrorMessage =
+    scopeView === 'sitemap' ? sitemap.saveErrorMessage : saveErrorMessage
+
+  const retryActiveSave = () => {
+    if (scopeView === 'sitemap') {
+      void sitemap.persistNow().then((ok) => {
+        if (!ok) {
+          setInlineToast(sitemap.saveErrorMessage ?? "Couldn't save sitemap.")
+        }
+      })
+      return
+    }
+    if (canvasState) {
+      void persistCanvasNow(canvasState)
+    }
+  }
 
   // Prioritize active recovery banner
   let activeBanner: CanvasShellRecoveryBanner | null = null
@@ -1038,15 +1060,15 @@ function FeatureCanvasPageContent({
       title: 'Network connection interrupted',
       description: 'Changes stay buffered locally until connection returns.',
       actionLabel: 'Retry sync',
-      onAction: () => canvasState && void persistCanvasNow(canvasState),
+      onAction: retryActiveSave,
     }
-  } else if (saveStatus === 'error') {
+  } else if (activeSaveStatus === 'error') {
     activeBanner = {
       kind: 'save-error',
       title: "Couldn't save changes",
-      description: saveErrorMessage ?? 'Please retry saving to persist your updates.',
+      description: activeSaveErrorMessage ?? 'Please retry saving to persist your updates.',
       actionLabel: 'Retry',
-      onAction: () => canvasState && void persistCanvasNow(canvasState),
+      onAction: retryActiveSave,
     }
   } else if (requirementsChanged) {
     activeBanner = {
@@ -1080,7 +1102,7 @@ function FeatureCanvasPageContent({
 
   const scopeExclusions = canvasState ? getScopeExclusions(canvasState) : []
 
-  const inspectorPanel = showInspector ? (
+  const mapInspectorPanel = showInspector ? (
     <aside
       aria-label="Node inspector"
       className="fixed inset-x-0 bottom-0 z-40 max-h-[534px] rounded-t-[16px] border-t border-border bg-surface shadow-[var(--shadow-composer)] md:static md:z-auto md:h-full md:max-h-none md:w-[320px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l"
@@ -1094,6 +1116,10 @@ function FeatureCanvasPageContent({
           editable={!referenceMode}
           onChangePriority={handleScopeChangePriority}
           onEditNode={(node) => setScopeDialog({ kind: 'edit-node', nodeId: node.id })}
+          onAddChild={openAddChildDialog}
+          onMoveNode={handleScopeMoveNode}
+          onExcludeNode={(node) => setScopeDialog({ kind: 'exclude-node', nodeId: node.id })}
+          onDeleteNode={(node) => setScopeDialog({ kind: 'delete-node', nodeId: node.id })}
           onClose={() => setInspectorOpen(false)}
           onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
           onToggleCollapse={toggleCollapseNode}
@@ -1118,55 +1144,48 @@ function FeatureCanvasPageContent({
     </aside>
   ) : null
 
-  const scopeExplorer = (
-    <ScopeExplorer
-      nodes={activeNodes}
-      exclusions={scopeExclusions}
-      editable={!referenceMode}
-      selectedNodeId={selectedNodeIds[0] ?? null}
-      focusRequest={explorerFocusRequest}
-      onSelectNode={(nodeId) => setSelection([nodeId], { openInspector: true })}
-      onAddModule={() => setScopeDialog({ kind: 'add-node', nodeKind: 'module', parentId: null })}
-      onAddFeature={(moduleId) =>
-        setScopeDialog({ kind: 'add-node', nodeKind: 'feature', parentId: moduleId })
-      }
-      onAddSubfeature={(featureId) =>
-        setScopeDialog({ kind: 'add-node', nodeKind: 'subfeature', parentId: featureId })
-      }
-      onEditNode={(nodeId) => setScopeDialog({ kind: 'edit-node', nodeId })}
-      onChangePriority={handleScopeChangePriority}
-      onMoveNode={handleScopeMoveNode}
-      onExcludeNode={(nodeId) => setScopeDialog({ kind: 'exclude-node', nodeId })}
-      onDeleteNode={(nodeId) => setScopeDialog({ kind: 'delete-node', nodeId })}
-      onAddExclusion={() => setScopeDialog({ kind: 'add-exclusion' })}
-      onEditExclusion={(exclusionId) => setScopeDialog({ kind: 'edit-exclusion', exclusionId })}
-      onRemoveExclusion={handleScopeRemoveExclusion}
-      onRestoreExclusion={handleScopeRestoreExclusion}
-      onIncludeExclusion={(exclusionId) =>
-        setScopeDialog({ kind: 'include-exclusion', exclusionId })
-      }
-    />
-  )
+  const selectedSitemapPage = getSitemapPageById(sitemap.state, sitemap.selectedPageId)
+  const sitemapInspectorPanel = selectedSitemapPage ? (
+    <aside
+      aria-label="Page inspector"
+      className="fixed inset-x-0 bottom-0 z-40 max-h-[534px] rounded-t-[16px] border-t border-border bg-surface shadow-[var(--shadow-composer)] md:static md:z-auto md:h-full md:max-h-none md:w-[300px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l"
+    >
+      <SitemapInspector
+        key={selectedSitemapPage.id}
+        page={selectedSitemapPage}
+        nodes={activeNodes}
+        editable={!referenceMode}
+        onChangeMeta={(patch) => sitemap.updatePageMeta(selectedSitemapPage.id, patch)}
+        onOpenSettings={() => sitemap.setSettingsPageId(selectedSitemapPage.id)}
+        onClose={() => sitemap.setSelectedPageId(null)}
+      />
+    </aside>
+  ) : null
+
+  const activeInspector = scopeView === 'sitemap' ? sitemapInspectorPanel : mapInspectorPanel
 
   return (
     <>
       <CanvasShell
         projectName={displayProjectName}
-        saveStatus={saveStatus}
+        saveStatus={activeSaveStatus}
         scopeView={scopeView}
         banner={activeBanner}
-        inspectorAside={inspectorPanel}
+        inspectorAside={activeInspector}
         onScopeViewChange={setScopeView}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
         isGeneratingPrd={generation.isActive('prd')}
-        onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
+        onRetrySave={retryActiveSave}
         onNavigateStage={
           referenceMode
             ? undefined
             : async (stage) => {
                 if (canvasState && saveStatus === 'dirty') {
                   await persistCanvasNow(canvasState)
+                }
+                if (sitemap.state && sitemap.saveStatus === 'dirty') {
+                  await sitemap.persistNow()
                 }
                 await navigate({
                   to:
@@ -1208,8 +1227,13 @@ function FeatureCanvasPageContent({
           </div>
         ) : null}
 
-        {scopeView === 'explorer' ? (
-          scopeExplorer
+        {scopeView === 'sitemap' ? (
+          <SitemapWorkspaceView
+            workspace={sitemap}
+            editable={!referenceMode}
+            onOpenMap={() => setScopeView('map')}
+            onError={(message) => setInlineToast(message)}
+          />
         ) : counts.moduleCount === 0 && rootNode ? (
           <EmptyHierarchyState projectName={displayProjectName} />
         ) : (
@@ -1220,6 +1244,9 @@ function FeatureCanvasPageContent({
             selectedNodeIds={selectedNodeIds}
             toolMode={toolMode}
             fitViewNonce={fitViewNonce}
+            viewport={canvasState?.viewport ?? null}
+            exclusionCount={scopeExclusions.length}
+            onManageExclusions={() => setScopeDialog({ kind: 'exclusions' })}
             onSelectNodes={(nodeIds, openInspector) => setSelection(nodeIds, { openInspector })}
             onToggleCollapse={toggleCollapseNode}
             onChangeToolMode={setToolMode}
@@ -1233,9 +1260,15 @@ function FeatureCanvasPageContent({
         )}
       </CanvasShell>
       <ScopeDialogs
-        dialog={referenceMode ? null : scopeDialog}
+        dialog={
+          referenceMode ? (scopeDialog?.kind === 'exclusions' ? scopeDialog : null) : scopeDialog
+        }
         nodes={activeNodes}
         exclusions={scopeExclusions}
+        editable={!referenceMode}
+        onOpenDialog={setScopeDialog}
+        onRemoveExclusion={handleScopeRemoveExclusion}
+        onRequestRestoreExclusion={handleScopeRestoreExclusion}
         onClose={() => setScopeDialog(null)}
         onAddNode={handleScopeAddNode}
         onEditNode={handleScopeEditNode}

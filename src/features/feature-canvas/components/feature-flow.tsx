@@ -9,7 +9,9 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Ban } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 import {
   type FeatureHierarchyNode,
@@ -50,6 +52,9 @@ export interface FeatureFlowProps {
   selectedNodeIds: readonly string[]
   toolMode: CanvasToolMode
   fitViewNonce: number
+  viewport?: ViewportState | null
+  exclusionCount?: number
+  onManageExclusions?: () => void
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
   onChangeToolMode: (mode: CanvasToolMode) => void
@@ -64,6 +69,9 @@ function FeatureFlowCanvasInner({
   selectedNodeIds,
   toolMode,
   fitViewNonce,
+  viewport,
+  exclusionCount = 0,
+  onManageExclusions,
   onSelectNodes,
   onToggleCollapse,
   onChangeToolMode,
@@ -308,16 +316,23 @@ function FeatureFlowCanvasInner({
     }
   }, [onChangeToolMode, onEscapeShortcut])
 
-  // Initial fitView
+  // Restore the saved viewport or fit the hierarchy on first mount.
   useEffect(() => {
     if (!didInitialFitRef.current && flowNodes.length > 0) {
       didInitialFitRef.current = true
       const timer = window.setTimeout(() => {
-        void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 150 })
+        if (viewport) {
+          setZoom(viewport.zoom)
+          void reactFlow.setViewport(viewport)
+        } else {
+          void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 150 })
+        }
       }, 30)
       return () => window.clearTimeout(timer)
     }
     return undefined
+    // Initial mount only; later viewport edits must not reset the camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flowNodes.length, reactFlow])
 
   useEffect(() => {
@@ -494,6 +509,26 @@ function FeatureFlowCanvasInner({
           />
         </div>
       </div>
+
+      {/* Out of scope access lives on the Map canvas. */}
+      {onManageExclusions ? (
+        <div className="pointer-events-none absolute top-4 right-4 z-20">
+          <div className="pointer-events-auto">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label={`Out of scope (${exclusionCount})`}
+              className="h-8 gap-1.5 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
+              onClick={onManageExclusions}
+            >
+              <Ban className="size-3.5" aria-hidden="true" />
+              <span>Out of scope</span>
+              <span className="text-foreground-muted">{exclusionCount}</span>
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {viewAllFeatureId ? (
         <Dialog

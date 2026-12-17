@@ -364,6 +364,27 @@ function isUiProject(confirmed: ConfirmedDiscoveryContext): boolean {
  * non-UI or insufficient projects return an explicit not-applicable or
  * insufficient result instead of fabricated pages.
  */
+export function buildNotApplicableSitemapState(input: {
+  projectId: string
+  reason: string
+  sourceHierarchyRevision: string
+  existing?: ProjectSitemapState | null
+}): ProjectSitemapState {
+  const emptyPages: SitemapPage[] = []
+  return {
+    projectId: input.projectId,
+    revision: computeSitemapRevision(emptyPages),
+    sourceHierarchyRevision: input.sourceHierarchyRevision,
+    applicability: 'not-applicable',
+    notApplicableReason: input.reason,
+    pages: [],
+    positions: {},
+    hasInitialLayout: true,
+    viewport: input.existing?.viewport ?? null,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
 export function generateSitemapFromScope(input: SitemapGenerationInput): SitemapGenerationResult {
   const { confirmedDiscovery, featureCanvas } = input
   if (!isUiProject(confirmedDiscovery)) {

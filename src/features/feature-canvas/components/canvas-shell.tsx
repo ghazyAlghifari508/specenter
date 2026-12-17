@@ -16,7 +16,7 @@ export interface CanvasShellRecoveryBanner {
   actionBusy?: boolean
 }
 
-export type ScopeView = 'explorer' | 'map'
+export type ScopeView = 'map' | 'sitemap'
 
 export interface CanvasShellProps {
   projectName: string
@@ -143,10 +143,10 @@ export function CanvasShell({
         </div>
       ) : null}
 
-      {/* Main Workspace Area: Explorer/Map + Right Inspector */}
+      {/* Main Workspace Area: Map/Sitemap + Right Inspector */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-canvas-bg">
         <main className="relative min-w-0 flex-1 overflow-hidden">
-          {/* Floating Explorer/Map switcher */}
+          {/* Floating Map/Sitemap switcher */}
           <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
             <div className="pointer-events-auto rounded-[10px] border border-border bg-surface/95 p-0.5 shadow-[var(--shadow-composer)] backdrop-blur-sm">
               <SegmentedControl<ScopeView>
@@ -156,8 +156,8 @@ export function CanvasShell({
                 value={scopeView}
                 onValueChange={onScopeViewChange}
                 options={[
-                  { value: 'explorer', label: 'Explorer' },
                   { value: 'map', label: 'Map' },
+                  { value: 'sitemap', label: 'Sitemap' },
                 ]}
               />
             </div>

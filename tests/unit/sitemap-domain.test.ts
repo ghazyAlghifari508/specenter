@@ -492,6 +492,33 @@ describe('R3 sitemap persistence, scope linking, and reconciliation', () => {
     const reloaded = await service.getProject({ ownerId: OWNER_ID, projectId: project.id })
     expect(reloaded?.sitemapState?.revision).toBe(deleted.nextState!.revision)
 
+    const remainingPage = deleted.nextState!.pages[0]!
+    const withSection = commandAddSection(deleted.nextState!, {
+      pageId: remainingPage.id,
+      title: 'Saved section edit',
+    }).nextState!
+    const renamedSection = commandRenameSection(withSection, {
+      pageId: remainingPage.id,
+      sectionId: withSection.pages
+        .find((page) => page.id === remainingPage.id)!
+        .sections.find((section) => section.title === 'Saved section edit')!.id,
+      title: 'Renamed persisted section',
+    }).nextState!
+    await service.saveSitemap({
+      ownerId: OWNER_ID,
+      projectId: project.id,
+      sitemapState: renamedSection,
+    })
+    const reloadedSectionEdit = await service.getProject({
+      ownerId: OWNER_ID,
+      projectId: project.id,
+    })
+    expect(
+      reloadedSectionEdit?.sitemapState?.pages
+        .find((page) => page.id === remainingPage.id)
+        ?.sections.some((section) => section.title === 'Renamed persisted section'),
+    ).toBe(true)
+
     const legacyProject = makeProject({
       id: 'proj_legacy_no_sitemap',
       ownerId: OWNER_ID,

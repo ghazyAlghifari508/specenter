@@ -1,4 +1,15 @@
-import { ChevronDown, ChevronRight, FolderKanban, Layers } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  ChevronDown,
+  ChevronRight,
+  FolderKanban,
+  Layers,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { FeatureHierarchyNode, FeaturePriority } from '../../domain/hierarchy-schema'
 import { computeHierarchyCounts, getFeaturePriorityLabel } from '../../domain/hierarchy-selectors'
@@ -13,6 +24,10 @@ export interface NodeInspectorProps {
   onToggleCollapse: (nodeId: string) => void
   onChangePriority?: (nodeId: string, priority: FeaturePriority | null) => void
   onEditNode?: (node: FeatureHierarchyNode) => void
+  onAddChild?: (node: FeatureHierarchyNode) => void
+  onMoveNode?: (nodeId: string, direction: 'up' | 'down') => void
+  onExcludeNode?: (node: FeatureHierarchyNode) => void
+  onDeleteNode?: (node: FeatureHierarchyNode) => void
 }
 
 export function NodeInspector({
@@ -25,6 +40,10 @@ export function NodeInspector({
   onToggleCollapse,
   onChangePriority,
   onEditNode,
+  onAddChild,
+  onMoveNode,
+  onExcludeNode,
+  onDeleteNode,
 }: NodeInspectorProps) {
   const parent = node.parentId ? allNodes.find((item) => item.id === node.parentId) : null
   const children = allNodes
@@ -32,6 +51,13 @@ export function NodeInspector({
     .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
   const counts = computeHierarchyCounts(allNodes)
   const isCollapsible = (node.kind === 'module' || node.kind === 'feature') && children.length > 0
+  const siblings = allNodes
+    .filter((item) => item.parentId === node.parentId)
+    .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
+  const siblingIndex = siblings.findIndex((item) => item.id === node.id)
+  const childKindLabel =
+    node.kind === 'project' ? 'module' : node.kind === 'module' ? 'feature' : 'subfeature'
+  const canExclude = node.kind === 'feature' || node.kind === 'subfeature'
 
   return (
     <div className="nodrag nopan nowheel flex h-full flex-col">
@@ -135,6 +161,72 @@ export function NodeInspector({
           </Button>
         ) : null}
 
+        {editable && onAddChild && node.kind !== 'subfeature' ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-full justify-start gap-1.5"
+            onClick={() => onAddChild(node)}
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            Add {childKindLabel}
+          </Button>
+        ) : null}
+
+        {editable && onMoveNode && node.kind !== 'project' ? (
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1 justify-center gap-1.5"
+              disabled={siblingIndex <= 0}
+              onClick={() => onMoveNode(node.id, 'up')}
+            >
+              <ArrowUp className="size-3.5" aria-hidden="true" />
+              Move up
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="flex-1 justify-center gap-1.5"
+              disabled={siblingIndex < 0 || siblingIndex >= siblings.length - 1}
+              onClick={() => onMoveNode(node.id, 'down')}
+            >
+              <ArrowDown className="size-3.5" aria-hidden="true" />
+              Move down
+            </Button>
+          </div>
+        ) : null}
+
+        {editable && canExclude && onExcludeNode ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start gap-1.5"
+            onClick={() => onExcludeNode(node)}
+          >
+            <Ban className="size-3.5" aria-hidden="true" />
+            Exclude from scope
+          </Button>
+        ) : null}
+
+        {editable && node.kind !== 'project' && onDeleteNode ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start gap-1.5 text-danger-text"
+            onClick={() => onDeleteNode(node)}
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            Delete {node.kind}
+          </Button>
+        ) : null}
+
         {children.length > 0 ? (
           <section>
             <h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
@@ -160,7 +252,14 @@ export function NodeInspector({
 
       <div className="flex shrink-0 items-center justify-between border-t border-border bg-surface px-4 py-3">
         {editable && onEditNode ? (
-          <Button type="button" variant="primary" size="sm" onClick={() => onEditNode(node)}>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => onEditNode(node)}
+            className="gap-1.5"
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
             Edit
           </Button>
         ) : (

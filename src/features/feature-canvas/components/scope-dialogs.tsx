@@ -28,11 +28,16 @@ export type ScopeDialog =
   | { kind: 'edit-exclusion'; exclusionId: string }
   | { kind: 'include-exclusion'; exclusionId: string }
   | { kind: 'restore-exclusion'; exclusionId: string }
+  | { kind: 'exclusions' }
 
 export interface ScopeDialogsProps {
   dialog: ScopeDialog | null
   nodes: readonly FeatureHierarchyNode[]
   exclusions: readonly ScopeExclusion[]
+  editable?: boolean
+  onOpenDialog?: (dialog: ScopeDialog) => void
+  onRemoveExclusion?: (exclusionId: string) => void
+  onRequestRestoreExclusion?: (exclusionId: string) => void
   onClose: () => void
   onAddNode: (payload: {
     kind: 'module' | 'feature' | 'subfeature'
@@ -211,9 +216,34 @@ function NodeFormDialog({
 }
 
 export function ScopeDialogs(props: ScopeDialogsProps) {
-  const { dialog, nodes, exclusions, onClose } = props
+  const { dialog, nodes, exclusions, onClose, editable = true } = props
   if (!dialog) return null
   const byId = new Map(nodes.map((node) => [node.id, node]))
+
+  if (dialog.kind === 'exclusions') {
+    return (
+      <ScopeExclusionsListDialog
+        exclusions={exclusions}
+        editable={editable}
+        onClose={onClose}
+        onAddExclusion={() => props.onOpenDialog?.({ kind: 'add-exclusion' })}
+        onEditExclusion={(exclusionId) =>
+          props.onOpenDialog?.({ kind: 'edit-exclusion', exclusionId })
+        }
+        onIncludeExclusion={(exclusionId) =>
+          props.onOpenDialog?.({ kind: 'include-exclusion', exclusionId })
+        }
+        onRestoreExclusion={(exclusionId) => {
+          if (props.onRequestRestoreExclusion) {
+            props.onRequestRestoreExclusion(exclusionId)
+            return
+          }
+          props.onRestoreExclusion({ exclusionId, destinationParentId: '' })
+        }}
+        onRemoveExclusion={(exclusionId) => props.onRemoveExclusion?.(exclusionId)}
+      />
+    )
+  }
 
   if (dialog.kind === 'add-node') {
     const parent = dialog.parentId ? byId.get(dialog.parentId) : undefined
@@ -381,6 +411,116 @@ export function ScopeDialogs(props: ScopeDialogsProps) {
       onClose={onClose}
       onRestoreExclusion={props.onRestoreExclusion}
     />
+  )
+}
+
+function ScopeExclusionsListDialog({
+  exclusions,
+  editable,
+  onClose,
+  onAddExclusion,
+  onEditExclusion,
+  onIncludeExclusion,
+  onRestoreExclusion,
+  onRemoveExclusion,
+}: {
+  exclusions: readonly ScopeExclusion[]
+  editable: boolean
+  onClose: () => void
+  onAddExclusion: () => void
+  onEditExclusion: (exclusionId: string) => void
+  onIncludeExclusion: (exclusionId: string) => void
+  onRestoreExclusion: (exclusionId: string) => void
+  onRemoveExclusion: (exclusionId: string) => void
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent className="max-w-[460px]">
+        <DialogHeader>
+          <DialogTitle>Out of scope</DialogTitle>
+          <DialogDescription>
+            Capabilities intentionally excluded from this product. Scope features stay in the Map.
+          </DialogDescription>
+        </DialogHeader>
+        {exclusions.length === 0 ? (
+          <p className="text-[13px] text-foreground-secondary">No explicit exclusions yet.</p>
+        ) : (
+          <ul className="max-h-[320px] space-y-3 overflow-y-auto">
+            {exclusions.map((exclusion) => (
+              <li key={exclusion.id} className="border-b border-border-subtle pb-3 last:border-b-0">
+                <p className="text-[13px] font-medium text-foreground">{exclusion.title}</p>
+                {exclusion.reason.trim() ? (
+                  <p className="mt-0.5 text-[12px] text-foreground-secondary">{exclusion.reason}</p>
+                ) : null}
+                {exclusion.branchNodes.length > 0 ? (
+                  <p className="mt-0.5 text-[11px] text-foreground-muted">
+                    Previously included capability
+                  </p>
+                ) : null}
+                {editable ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {exclusion.branchNodes.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="h-7 px-2.5 text-[12px]"
+                        onClick={() => onRestoreExclusion(exclusion.id)}
+                      >
+                        Restore to scope
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="h-7 px-2.5 text-[12px]"
+                        onClick={() => onIncludeExclusion(exclusion.id)}
+                      >
+                        Include in scope
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2.5 text-[12px]"
+                      onClick={() => onEditExclusion(exclusion.id)}
+                    >
+                      Edit…
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2.5 text-[12px]"
+                      onClick={() => onRemoveExclusion(exclusion.id)}
+                    >
+                      Remove exclusion
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        <DialogFooter>
+          {editable ? (
+            <Button type="button" variant="secondary" size="sm" onClick={onAddExclusion}>
+              Add exclusion
+            </Button>
+          ) : null}
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
