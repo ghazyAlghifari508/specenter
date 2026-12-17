@@ -27,6 +27,8 @@ export class PrdGenerationError extends Error {
 export interface GenerateInitialPrdRequest {
   project: ProjectRecord
   canvasState: ProjectFeatureCanvasState
+  /** Concise visible instruction for the generation request. */
+  instruction?: string
   planTier?: 'free' | 'pro' | 'max' | string | null
   signal?: AbortSignal
   delayMs?: number

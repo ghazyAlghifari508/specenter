@@ -11,7 +11,7 @@ import {
 import { resolveCommittedArtifactRevision } from '@/features/generation/domain/generation-conversation'
 import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
 import type { ProjectRecord } from '@/schemas/project'
-import type { PrdGenerationOutcome } from '@/services/prd-generation'
+import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
 import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { createMockDesignGenerationService } from '@/services/mock/design-generation'
@@ -48,12 +48,14 @@ function configureSpecGeneration(options: {
   project: ProjectRecord
   projectService: ProjectService
   simulatePrdOutcome?: PrdGenerationOutcome
+  prdGenerationService?: { generateInitialPrd: PrdGenerationService['generateInitialPrd'] }
 }) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   queryClient.setQueryData(projectQueryKeys.detail(OWNER_ID, PROJECT_ID), options.project)
-  const generateInitialPrd = vi.fn(createMockPrdGenerationService().generateInitialPrd)
+  const prdService = options.prdGenerationService ?? createMockPrdGenerationService()
+  const generateInitialPrd = vi.fn(prdService.generateInitialPrd)
   configureGenerationProject(PROJECT_ID, {
     ownerId: OWNER_ID,
     projectId: PROJECT_ID,
@@ -72,12 +74,21 @@ function configureSpecGeneration(options: {
   return { generateInitialPrd }
 }
 
-async function waitForArtifactMessage(projectService: ProjectService): Promise<ProjectRecord> {
+async function waitForCompletedAssistantMessage(
+  projectService: ProjectService,
+): Promise<ProjectRecord> {
   let saved: ProjectRecord | null = null
   await vi.waitFor(async () => {
     saved = await projectService.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
     const messages = saved?.projectAssistantState?.conversations.flatMap((c) => c.messages) ?? []
-    expect(messages.some((message) => message.generation?.kind === 'artifact')).toBe(true)
+    expect(
+      messages.some(
+        (message) =>
+          message.generation?.kind === 'completion' &&
+          message.generation.status === 'complete' &&
+          Boolean(message.generation.artifactRevision),
+      ),
+    ).toBe(true)
   })
   if (!saved) throw new Error('Expected saved project.')
   return saved
@@ -95,7 +106,7 @@ describe('generation conversation events', () => {
     vi.restoreAllMocks()
   })
 
-  it('publishes one contextual request, responses, and a committed artifact card per operation', async () => {
+  it('publishes one concise request and one stable assistant message with the artifact card', async () => {
     const project = createUncommittedProject()
     seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
     const projectService = createMockProjectService()
@@ -105,7 +116,7 @@ describe('generation conversation events', () => {
 
     const started = startSpecGeneration(PROJECT_ID, { project, canvasState })
     expect(started.ok).toBe(true)
-    const saved = await waitForArtifactMessage(projectService)
+    const saved = await waitForCompletedAssistantMessage(projectService)
     const operation = getGenerationOperations(PROJECT_ID).prd
     expect(operation?.status).toBe('completed')
     expect(generateInitialPrd).toHaveBeenCalledTimes(1)
@@ -118,33 +129,49 @@ describe('generation conversation events', () => {
     const generationMessages = messages.filter(
       (message) => message.generation?.operationId === operation?.operationId,
     )
+    expect(generationMessages).toHaveLength(2)
+    expect(generationMessages.map((message) => message.role)).toEqual(['user', 'assistant'])
     expect(generationMessages.map((message) => message.generation?.kind)).toEqual([
       'request',
-      'preparation',
       'completion',
-      'artifact',
     ])
+
     const request = generationMessages[0]!
     expect(request.role).toBe('user')
-    expect(request.content).toContain('Fintrack')
-    expect(request.content).toContain('Record transactions')
+    expect(request.content).toBe(
+      'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
+    )
+    expect(request.content).not.toContain('Fintrack')
+    expect(request.content).not.toContain('Record transactions')
+    expect(request.content).not.toContain('React')
+    expect(request.content).not.toContain('Open banking sync')
     expect(request.generation?.kind === 'request' && request.generation.sourceRevision).toBe(
       canvasState.hierarchyRevision,
     )
-    const preparation = generationMessages[1]!
-    expect(preparation.role).toBe('assistant')
-    expect(preparation.content).toContain('Record transactions')
-    const completion = generationMessages[2]!
-    expect(completion.role).toBe('assistant')
-    expect(completion.content).toContain('The Spec is ready for Fintrack')
-    const artifact = generationMessages[3]!
-    if (artifact.generation?.kind !== 'artifact') throw new Error('Expected artifact metadata.')
-    expect(artifact.generation.target).toBe('prd')
-    expect(artifact.generation.projectId).toBe(PROJECT_ID)
-    expect(artifact.generation.operationId).toBe(operation?.operationId)
-    expect(artifact.generation.artifactRevision).toBe(
+
+    const assistant = generationMessages[1]!
+    expect(assistant.role).toBe('assistant')
+    expect(assistant.id).toBe(`gen_${operation?.operationId}_assistant`)
+    expect(assistant.content).toContain('The Spec is ready for Fintrack.')
+    expect(assistant.content).toContain('\n\n- ')
+    expect(assistant.content).not.toBe('Spec generated.')
+    if (assistant.generation?.kind !== 'completion') {
+      throw new Error('Expected a single completion message.')
+    }
+    expect(assistant.generation.status).toBe('complete')
+    expect(assistant.generation.target).toBe('prd')
+    expect(assistant.generation.projectId).toBe(PROJECT_ID)
+    expect(assistant.generation.operationId).toBe(operation?.operationId)
+    expect(assistant.generation.artifactRevision).toBe(
       resolveCommittedArtifactRevision(saved, 'prd'),
     )
+    expect(messages.some((message) => message.generation?.kind === 'artifact')).toBe(false)
+
+    const requestPayload = generateInitialPrd.mock.calls[0]?.[0]
+    expect(requestPayload?.instruction).toBe(request.content)
+    expect(requestPayload?.canvasState).toEqual(canvasState)
+    expect(requestPayload?.project.confirmedDiscovery).toEqual(project.confirmedDiscovery)
+    expect(requestPayload?.project.featureCanvasState).toEqual(project.featureCanvasState)
 
     const retried = await retryGeneration(PROJECT_ID, 'prd')
     expect(retried).toMatchObject({ ok: false })
@@ -154,6 +181,79 @@ describe('generation conversation events', () => {
       saved.projectAssistantState?.conversations.flatMap((conversation) => conversation.messages) ??
       []
     expect(afterRetry.length).toBe(messages.length)
+  })
+
+  it('keeps the same assistant message id from thinking through streaming to complete', async () => {
+    const project = createUncommittedProject()
+    seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
+    const projectService = createMockProjectService()
+    const baseService = createMockPrdGenerationService()
+    let releaseGeneration: () => void = () => undefined
+    const generationGate = new Promise<void>((resolve) => {
+      releaseGeneration = resolve
+    })
+    const generateInitialPrd = vi.fn(async (request) => {
+      await generationGate
+      return baseService.generateInitialPrd({ ...request, delayMs: 0 })
+    })
+    configureSpecGeneration({
+      project,
+      projectService,
+      prdGenerationService: { generateInitialPrd },
+    })
+    const canvasState = project.featureCanvasState
+    if (!canvasState) throw new Error('Expected feature canvas state.')
+
+    const started = startSpecGeneration(PROJECT_ID, { project, canvasState })
+    expect(started.ok).toBe(true)
+    const operationId = getGenerationOperations(PROJECT_ID).prd?.operationId
+    if (!operationId) throw new Error('Expected an active operation.')
+
+    let assistantId = ''
+    await vi.waitFor(async () => {
+      const saved = await projectService.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
+      const messages = saved?.projectAssistantState?.conversations.flatMap((c) => c.messages) ?? []
+      const generationMessages = messages.filter(
+        (message) => message.generation?.operationId === operationId,
+      )
+      expect(generationMessages).toHaveLength(2)
+      const assistant = generationMessages[1]!
+      expect(assistant.role).toBe('assistant')
+      expect(assistant.content).toBe("I'm preparing the Spec from your saved project context.")
+      if (assistant.generation?.kind !== 'completion') {
+        throw new Error('Expected completion metadata during generation.')
+      }
+      expect(['thinking', 'streaming']).toContain(assistant.generation.status)
+      expect(assistant.generation.artifactRevision).toBeUndefined()
+      assistantId = assistant.id
+    })
+
+    await vi.waitFor(async () => {
+      const saved = await projectService.getProject({ ownerId: OWNER_ID, projectId: PROJECT_ID })
+      const messages = saved?.projectAssistantState?.conversations.flatMap((c) => c.messages) ?? []
+      const assistant = messages.find((message) => message.id === assistantId)
+      if (assistant?.generation?.kind !== 'completion') {
+        throw new Error('Expected streaming assistant metadata.')
+      }
+      expect(assistant.generation.status).toBe('streaming')
+    })
+    expect(getGenerationOperations(PROJECT_ID).prd?.status).toBe('generating')
+
+    releaseGeneration()
+    const saved = await waitForCompletedAssistantMessage(projectService)
+    expect(getGenerationOperations(PROJECT_ID).prd?.status).toBe('completed')
+    const messages = saved.projectAssistantState?.conversations.flatMap((c) => c.messages) ?? []
+    const generationMessages = messages.filter(
+      (message) => message.generation?.operationId === operationId,
+    )
+    expect(generationMessages).toHaveLength(2)
+    expect(generationMessages[1]?.id).toBe(assistantId)
+    expect(generationMessages[1]?.content).toContain('The Spec is ready for Fintrack.')
+    if (generationMessages[1]?.generation?.kind !== 'completion') {
+      throw new Error('Expected completed assistant metadata.')
+    }
+    expect(generationMessages[1].generation.status).toBe('complete')
+    expect(generationMessages[1].generation.artifactRevision).toBeDefined()
   })
 
   it('withholds the completion response and card when saving fails, then publishes once on retry', async () => {
@@ -191,26 +291,37 @@ describe('generation conversation events', () => {
       afterFailure?.projectAssistantState?.conversations.flatMap(
         (conversation) => conversation.messages,
       ) ?? []
-    expect(failureMessages.map((message) => message.generation?.kind)).toEqual([
-      'request',
-      'preparation',
-    ])
+    expect(failureMessages).toHaveLength(2)
+    expect(failureMessages.map((message) => message.role)).toEqual(['user', 'assistant'])
+    expect(
+      failureMessages.some(
+        (message) =>
+          message.generation?.kind === 'completion' && message.generation.status === 'complete',
+      ),
+    ).toBe(false)
+    expect(failureMessages[1]?.generation?.kind).toBe('completion')
+    if (failureMessages[1]?.generation?.kind === 'completion') {
+      expect(failureMessages[1].generation.artifactRevision).toBeUndefined()
+    }
+    const failureAssistantId = failureMessages[1]?.id
     expect(afterFailure?.planningStage).toBe('features')
 
     const retried = await retryGeneration(PROJECT_ID, 'prd')
     expect(retried.ok).toBe(true)
-    const saved = await waitForArtifactMessage(projectService)
+    const saved = await waitForCompletedAssistantMessage(projectService)
     expect(generateInitialPrd).toHaveBeenCalledTimes(1)
     expect(completeFeaturesAndGeneratePrd).toHaveBeenCalledTimes(2)
     const messages =
       saved.projectAssistantState?.conversations.flatMap((conversation) => conversation.messages) ??
       []
-    expect(messages.map((message) => message.generation?.kind)).toEqual([
-      'request',
-      'preparation',
-      'completion',
-      'artifact',
-    ])
+    expect(messages).toHaveLength(2)
+    expect(messages.map((message) => message.role)).toEqual(['user', 'assistant'])
+    expect(messages[1]?.id).toBe(failureAssistantId)
+    expect(messages[1]?.generation?.kind).toBe('completion')
+    if (messages[1]?.generation?.kind === 'completion') {
+      expect(messages[1].generation.status).toBe('complete')
+      expect(messages[1].generation.artifactRevision).toBeDefined()
+    }
     expect(saved.planningStage).toBe('workspace')
   })
 
@@ -233,7 +344,15 @@ describe('generation conversation events', () => {
       saved?.projectAssistantState?.conversations.flatMap(
         (conversation) => conversation.messages,
       ) ?? []
-    expect(messages.map((message) => message.generation?.kind)).toEqual(['request', 'preparation'])
+    expect(messages).toHaveLength(2)
+    expect(messages.map((message) => message.role)).toEqual(['user', 'assistant'])
+    expect(messages.map((message) => message.generation?.kind)).toEqual(['request', 'completion'])
+    expect(
+      messages.some(
+        (message) =>
+          message.generation?.kind === 'completion' && message.generation.status === 'complete',
+      ),
+    ).toBe(false)
     expect(saved?.planningStage).toBe('features')
   })
 })

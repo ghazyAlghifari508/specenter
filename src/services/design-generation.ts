@@ -31,6 +31,8 @@ export interface GenerateDesignRequest {
   project: ProjectRecord
   document: PrdDocument
   acWorkspace: AcWorkspaceState
+  /** Concise visible instruction for the generation request. */
+  instruction?: string
   signal?: AbortSignal
   delayMs?: number
   onProgress?: (progress: DesignGenerationProgress) => void

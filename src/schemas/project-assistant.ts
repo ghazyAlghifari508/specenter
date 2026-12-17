@@ -55,11 +55,17 @@ export type SelectedProjectAssistantContext = z.infer<typeof SelectedProjectAssi
 /**
  * Structured metadata for messages tied to one artifact generation operation.
  *
- * `kind` distinguishes the user-facing generation request, the assistant's
- * preparation response, the assistant's completion response, and the artifact
- * result card. The artifact result additionally binds the card to the project
- * and the committed artifact revision it represents.
+ * `request` is the concise visible user prompt. `completion` is the single
+ * assistant message for the operation: it starts as `thinking`, moves to
+ * `streaming`, and finishes as `complete` with the artifact card bound to the
+ * same message. Legacy `preparation` and `artifact` messages remain parseable
+ * so previously persisted conversations keep rendering.
  */
+export const ProjectAssistantGenerationStatusSchema = z.enum(['thinking', 'streaming', 'complete'])
+export type ProjectAssistantGenerationStatus = z.infer<
+  typeof ProjectAssistantGenerationStatusSchema
+>
+
 const ProjectAssistantGenerationBaseShape = {
   operationId: z.string().min(1),
   target: ProjectAssistantArtifactTargetSchema,
@@ -78,7 +84,9 @@ export const ProjectAssistantGenerationMetadataSchema = z.discriminatedUnion('ki
   z.object({
     kind: z.literal('completion'),
     ...ProjectAssistantGenerationBaseShape,
-    artifactRevision: z.string().min(1),
+    status: ProjectAssistantGenerationStatusSchema.optional(),
+    projectId: z.string().min(1).optional(),
+    artifactRevision: z.string().min(1).optional(),
   }),
   z.object({
     kind: z.literal('artifact'),

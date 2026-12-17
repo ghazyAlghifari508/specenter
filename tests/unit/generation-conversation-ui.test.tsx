@@ -7,8 +7,30 @@ import type { ProjectAssistantConversation } from '@/schemas/project-assistant'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-function createConversation(): ProjectAssistantConversation {
+function createConversation(options?: {
+  userContent?: string
+  assistantContent?: string
+  assistantStatus?: 'thinking' | 'streaming' | 'complete'
+}): ProjectAssistantConversation {
   const createdAt = '2026-12-01T10:00:00.000Z'
+  const status = options?.assistantStatus ?? 'complete'
+  const assistantGeneration =
+    status === 'complete'
+      ? {
+          kind: 'completion' as const,
+          operationId: 'op_1',
+          target: 'prd' as const,
+          projectId: 'project-1',
+          status,
+          artifactRevision: 'prdrev_1',
+        }
+      : {
+          kind: 'completion' as const,
+          operationId: 'op_1',
+          target: 'prd' as const,
+          projectId: 'project-1',
+          status,
+        }
   return {
     id: 'conv_generation',
     projectId: 'project-1',
@@ -20,7 +42,9 @@ function createConversation(): ProjectAssistantConversation {
       {
         id: 'gen_op_1_request',
         role: 'user',
-        content: 'Create the product specification for Plan Internal using its confirmed scope.',
+        content:
+          options?.userContent ??
+          'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
         createdAt,
         target: 'prd',
         generation: {
@@ -31,44 +55,14 @@ function createConversation(): ProjectAssistantConversation {
         },
       },
       {
-        id: 'gen_op_1_preparation',
+        id: 'gen_op_1_assistant',
         role: 'assistant',
-        content: "I'll structure the Spec around ticket intake, assignment, and reporting.",
+        content:
+          options?.assistantContent ??
+          'The Spec is ready for Plan Internal.\n\n- Covers **Product overview** and **Requirements**\n- Keeps **Out of scope** outside the first release',
         createdAt,
         target: 'prd',
-        generation: {
-          kind: 'preparation',
-          operationId: 'op_1',
-          target: 'prd',
-          sourceRevision: 'hier_r1',
-        },
-      },
-      {
-        id: 'gen_op_1_completion',
-        role: 'assistant',
-        content: 'The Spec is ready for Plan Internal.',
-        createdAt,
-        target: 'prd',
-        generation: {
-          kind: 'completion',
-          operationId: 'op_1',
-          target: 'prd',
-          artifactRevision: 'prdrev_1',
-        },
-      },
-      {
-        id: 'gen_op_1_artifact',
-        role: 'assistant',
-        content: '',
-        createdAt,
-        target: 'prd',
-        generation: {
-          kind: 'artifact',
-          operationId: 'op_1',
-          target: 'prd',
-          projectId: 'project-1',
-          artifactRevision: 'prdrev_1',
-        },
+        generation: assistantGeneration,
       },
     ],
   }
@@ -92,8 +86,12 @@ describe('generation conversation presentation', () => {
     vi.restoreAllMocks()
   })
 
-  function render(projectId = 'project-1') {
-    const conversation = createConversation()
+  function render(options?: {
+    projectId?: string
+    conversation?: ProjectAssistantConversation
+    isGenerating?: boolean
+  }) {
+    const conversation = options?.conversation ?? createConversation()
     return act(async () => {
       root.render(
         <ProjectAssistantPanel
@@ -102,11 +100,11 @@ describe('generation conversation presentation', () => {
           target="prd"
           availableTargets={{ prd: true, ac: true, design: true, tasks: true }}
           draft=""
-          isGenerating={false}
+          isGenerating={options?.isGenerating ?? false}
           error={null}
           proposalViews={{}}
           selectedContext={null}
-          projectId={projectId}
+          projectId={options?.projectId ?? 'project-1'}
           projectName="Plan Internal"
           onOpenArtifact={onOpenArtifact}
           onDraftChange={vi.fn()}
@@ -126,19 +124,23 @@ describe('generation conversation presentation', () => {
     })
   }
 
-  it('renders the generation request, contextual responses, and a working artifact card', async () => {
+  it('renders one request and one assistant message with Markdown and its attached artifact card', async () => {
     await render()
+    const renderedMessages = container.querySelectorAll('[data-generation-kind]')
+    expect(renderedMessages).toHaveLength(2)
 
     const request = container.querySelector('[data-generation-kind="request"]')
-    expect(request?.textContent).toContain('Create the product specification for Plan Internal')
-    expect(container.querySelector('[data-generation-kind="preparation"]')?.textContent).toContain(
-      'ticket intake',
-    )
-    expect(container.querySelector('[data-generation-kind="completion"]')?.textContent).toContain(
-      'The Spec is ready for Plan Internal',
-    )
+    expect(request?.textContent).toContain('Create the Spec from this project')
+    expect(request?.querySelector('button')).toBeNull()
 
-    const card = container.querySelector('[data-testid="generated-artifact-card"]')
+    const assistant = container.querySelector('[data-generation-kind="completion"]')
+    expect(assistant?.getAttribute('data-generation-status')).toBe('complete')
+    expect(assistant?.textContent).toContain('The Spec is ready for Plan Internal.')
+    expect(assistant?.querySelector('[data-testid="assistant-markdown"]')).not.toBeNull()
+    expect(assistant?.querySelector('strong')?.textContent).toBe('Product overview')
+    expect(assistant?.querySelectorAll('ul li')).toHaveLength(2)
+
+    const card = assistant?.querySelector('[data-testid="generated-artifact-card"]')
     expect(card).not.toBeNull()
     expect(card?.textContent).toContain('Spec generated')
     expect(card?.textContent).toContain('Plan Internal')
@@ -148,10 +150,59 @@ describe('generation conversation presentation', () => {
       view?.click()
     })
     expect(onOpenArtifact).toHaveBeenCalledWith('prd')
+    expect(container.querySelector('[data-generation-kind="artifact"]')).toBeNull()
+    expect(container.querySelector('[data-generation-kind="preparation"]')).toBeNull()
+  })
+
+  it('shows progress inside the same assistant message without a second loading indicator', async () => {
+    const conversation = createConversation({
+      assistantStatus: 'thinking',
+      assistantContent: "I'm preparing the Spec from your saved project context.",
+    })
+    await render({ conversation, isGenerating: true })
+
+    const assistant = container.querySelector('[data-generation-kind="completion"]')
+    expect(assistant?.getAttribute('data-generation-status')).toBe('thinking')
+    expect(assistant?.querySelector('[data-generation-progress="true"]')?.textContent).toBe(
+      "I'm preparing the Spec from your saved project context.",
+    )
+    expect(assistant?.querySelector('[data-testid="generated-artifact-card"]')).toBeNull()
+    expect(container.querySelector('.assistant-thinking')).toBeNull()
+  })
+
+  it('clamps long user prompts behind Show more and reveals the complete content on expand', async () => {
+    const longPrompt = `Create the Spec from the saved context. ${'Keep every confirmed requirement visible. '.repeat(8)}`
+    await render({ conversation: createConversation({ userContent: longPrompt }) })
+
+    const request = container.querySelector('[data-generation-kind="request"]')
+    expect(request?.textContent).not.toContain('visible. visible.')
+    const showMore = Array.from(request?.querySelectorAll('button') ?? []).find(
+      (button) => button.textContent === 'Show more',
+    )
+    expect(showMore).toBeDefined()
+    await act(async () => {
+      showMore?.click()
+    })
+    expect(request?.textContent).toContain(longPrompt)
+    const showLess = Array.from(request?.querySelectorAll('button') ?? []).find(
+      (button) => button.textContent === 'Show less',
+    )
+    expect(showLess).toBeDefined()
+    await act(async () => {
+      showLess?.click()
+    })
+    expect(
+      Array.from(request?.querySelectorAll('button') ?? []).some(
+        (button) => button.textContent === 'Show more',
+      ),
+    ).toBe(true)
   })
 
   it('does not render an artifact card belonging to another project', async () => {
-    await render('project-2')
+    await render({ projectId: 'project-2' })
     expect(container.querySelector('[data-testid="generated-artifact-card"]')).toBeNull()
+    expect(container.querySelector('[data-generation-kind="completion"]')?.textContent).toContain(
+      'The Spec is ready for Plan Internal.',
+    )
   })
 })

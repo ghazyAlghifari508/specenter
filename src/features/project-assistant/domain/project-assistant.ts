@@ -178,6 +178,34 @@ export function appendProjectAssistantMessage(
   }
 }
 
+export function upsertProjectAssistantMessage(
+  state: ProjectAssistantState,
+  conversationId: string,
+  message: ProjectAssistantMessage,
+): ProjectAssistantState {
+  const conversation = state.conversations.find((item) => item.id === conversationId)
+  if (!conversation) return state
+  const index = conversation.messages.findIndex((item) => item.id === message.id)
+  if (index < 0) {
+    return appendProjectAssistantMessage(state, conversationId, message)
+  }
+  const existing = conversation.messages[index]
+  if (!existing) return state
+  const nextMessage: ProjectAssistantMessage = {
+    ...message,
+    createdAt: existing.createdAt,
+    ...(message.target === undefined && existing.target ? { target: existing.target } : {}),
+  }
+  const messages = [...conversation.messages]
+  messages[index] = nextMessage
+  return {
+    ...state,
+    conversations: state.conversations.map((item) =>
+      item.id === conversationId ? { ...item, messages, updatedAt: message.createdAt } : item,
+    ),
+  }
+}
+
 export function createProjectAssistantConversation(
   state: ProjectAssistantState,
   target: ProjectAssistantArtifactTarget,

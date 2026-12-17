@@ -16,9 +16,9 @@ import {
 import { hasCommittedPrd } from '@/features/projects/domain/project-lifecycle'
 import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
 import {
-  appendProjectAssistantMessage,
   createProjectAssistantConversation,
   migrateProjectAssistantConversations,
+  upsertProjectAssistantMessage,
 } from '@/features/project-assistant/domain/project-assistant'
 import { getActiveProjectAssistantConversation } from '@/features/project-assistant/domain/proposals'
 import {
@@ -394,26 +394,70 @@ interface GenerationConversationEvent {
   generation: ProjectAssistantGenerationMetadata
 }
 
-function isGenerationEventRecorded(
-  messages: readonly ProjectAssistantMessage[],
+function generationAssistantMessageId(operationId: string): string {
+  return `gen_${operationId}_assistant`
+}
+
+function findEventConversationId(
+  state: ProjectAssistantState,
   event: GenerationConversationEvent,
+): string | null {
+  const byMessage = state.conversations.find((conversation) =>
+    conversation.messages.some((message) => message.id === event.id),
+  )
+  if (byMessage) return byMessage.id
+  const byOperation = state.conversations.find((conversation) =>
+    conversation.messages.some(
+      (message) =>
+        message.generation?.operationId === event.generation.operationId ||
+        message.generationOperationId === event.generation.operationId,
+    ),
+  )
+  if (byOperation) return byOperation.id
+  return getActiveProjectAssistantConversation(state)?.id ?? null
+}
+
+function sameGenerationMetadata(
+  existing: ProjectAssistantGenerationMetadata | undefined,
+  incoming: ProjectAssistantGenerationMetadata,
 ): boolean {
-  if (messages.some((message) => message.id === event.id)) return true
-  const incoming = event.generation
-  return messages.some((message) => {
-    if (message.generation) {
-      return (
-        message.generation.operationId === incoming.operationId &&
-        message.generation.target === incoming.target &&
-        message.generation.kind === incoming.kind
-      )
-    }
-    if (message.generationOperationId === incoming.operationId) {
-      const legacyKind = message.generationPhase === 'complete' ? 'completion' : 'preparation'
-      return legacyKind === incoming.kind
-    }
+  if (!existing) return false
+  if (
+    existing.kind !== incoming.kind ||
+    existing.operationId !== incoming.operationId ||
+    existing.target !== incoming.target ||
+    existing.sourceRevision !== incoming.sourceRevision
+  ) {
     return false
-  })
+  }
+  if (existing.kind === 'completion' && incoming.kind === 'completion') {
+    return (
+      existing.status === incoming.status &&
+      existing.projectId === incoming.projectId &&
+      existing.artifactRevision === incoming.artifactRevision
+    )
+  }
+  if (existing.kind === 'artifact' && incoming.kind === 'artifact') {
+    return (
+      existing.projectId === incoming.projectId &&
+      existing.artifactRevision === incoming.artifactRevision
+    )
+  }
+  return true
+}
+
+function sameGenerationEvent(
+  existing: ProjectAssistantMessage,
+  incoming: GenerationConversationEvent,
+): boolean {
+  if (
+    existing.role !== incoming.role ||
+    existing.content !== incoming.content ||
+    existing.target !== incoming.generation.target
+  ) {
+    return false
+  }
+  return sameGenerationMetadata(existing.generation, incoming.generation)
 }
 
 function appendAssistantEvents(
@@ -448,18 +492,34 @@ function appendAssistantEvents(
         state = createProjectAssistantConversation(state, events[0]!.generation.target)
       }
       let nextState = state
+      const timestamp = nowIso()
       for (const event of events) {
-        const conversation = getActiveProjectAssistantConversation(nextState)
+        const conversationId = findEventConversationId(nextState, event)
+        if (!conversationId) return
+        const conversation = nextState.conversations.find((item) => item.id === conversationId)
         if (!conversation) return
-        if (isGenerationEventRecorded(conversation.messages, event)) continue
-        nextState = appendProjectAssistantMessage(nextState, conversation.id, {
-          id: event.id,
-          role: event.role,
-          content: event.content,
-          createdAt: nowIso(),
-          target: event.generation.target,
-          generation: event.generation,
-        })
+        const existing = conversation.messages.find((message) => message.id === event.id)
+        if (existing && sameGenerationEvent(existing, event)) continue
+        nextState = upsertProjectAssistantMessage(
+          nextState,
+          conversationId,
+          existing
+            ? {
+                ...existing,
+                content: event.content,
+                createdAt: timestamp,
+                target: event.generation.target,
+                generation: event.generation,
+              }
+            : {
+                id: event.id,
+                role: event.role,
+                content: event.content,
+                createdAt: timestamp,
+                target: event.generation.target,
+                generation: event.generation,
+              },
+        )
       }
       if (nextState === state) return
       const updated = await config.projectService.saveProjectAssistantState({
@@ -477,6 +537,7 @@ function appendAssistantEvents(
 function buildStartConversationEvents(
   operationId: string,
   target: GenerationTarget,
+  projectId: string,
   sourceRevision: string | undefined,
   start: GenerationConversationStart,
 ): GenerationConversationEvent[] {
@@ -489,35 +550,66 @@ function buildStartConversationEvents(
       generation: { kind: 'request', operationId, target, ...revision },
     },
     {
-      id: `gen_${operationId}_preparation`,
+      id: generationAssistantMessageId(operationId),
       role: 'assistant',
       content: start.preparation,
-      generation: { kind: 'preparation', operationId, target, ...revision },
+      generation: {
+        kind: 'completion',
+        operationId,
+        target,
+        projectId,
+        status: 'thinking',
+        ...revision,
+      },
     },
   ]
 }
 
-function buildCompletionConversationEvents(
-  operationId: string,
-  target: GenerationTarget,
-  projectId: string,
-  content: string,
-  artifactRevision: string,
-): GenerationConversationEvent[] {
-  return [
-    {
-      id: `gen_${operationId}_completion`,
-      role: 'assistant',
-      content,
-      generation: { kind: 'completion', operationId, target, artifactRevision },
+function buildAssistantProgressEvent(args: {
+  operationId: string
+  target: GenerationTarget
+  projectId: string
+  sourceRevision: string | undefined
+  content: string
+  status: 'thinking' | 'streaming'
+}): GenerationConversationEvent {
+  return {
+    id: generationAssistantMessageId(args.operationId),
+    role: 'assistant',
+    content: args.content,
+    generation: {
+      kind: 'completion',
+      operationId: args.operationId,
+      target: args.target,
+      projectId: args.projectId,
+      status: args.status,
+      ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
     },
-    {
-      id: `gen_${operationId}_artifact`,
-      role: 'assistant',
-      content: '',
-      generation: { kind: 'artifact', operationId, target, projectId, artifactRevision },
+  }
+}
+
+function buildCompletionConversationEvent(args: {
+  operationId: string
+  target: GenerationTarget
+  projectId: string
+  sourceRevision: string | undefined
+  content: string
+  artifactRevision: string
+}): GenerationConversationEvent {
+  return {
+    id: generationAssistantMessageId(args.operationId),
+    role: 'assistant',
+    content: args.content,
+    generation: {
+      kind: 'completion',
+      operationId: args.operationId,
+      target: args.target,
+      projectId: args.projectId,
+      status: 'complete',
+      artifactRevision: args.artifactRevision,
+      ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
     },
-  ]
+  }
 }
 
 function mapFailureKind(code: unknown): GenerationFailureKind {
@@ -564,6 +656,7 @@ async function executeOperation(
       buildStartConversationEvents(
         operationId,
         target,
+        config.projectId,
         internal.snapshot.sourceRevision,
         internal.startConversation,
       ),
@@ -585,6 +678,18 @@ async function executeOperation(
       canUpgrade: undefined,
       progress: internal.snapshot.progress,
     })
+    if (internal.startConversation) {
+      void appendAssistantEvents(config, [
+        buildAssistantProgressEvent({
+          operationId,
+          target,
+          projectId,
+          sourceRevision: internal.snapshot.sourceRevision,
+          content: internal.startConversation.preparation,
+          status: 'streaming',
+        }),
+      ])
+    }
 
     let result: unknown
     if (internal.pendingResult !== undefined) {
@@ -643,16 +748,16 @@ async function executeOperation(
     })
     if (!internal.completedAssistant) {
       internal.completedAssistant = true
-      await appendAssistantEvents(
-        config,
-        buildCompletionConversationEvents(
+      await appendAssistantEvents(config, [
+        buildCompletionConversationEvent({
           operationId,
           target,
-          committedProject.id,
-          completion.content,
-          completion.artifactRevision,
-        ),
-      )
+          projectId: committedProject.id,
+          sourceRevision: internal.snapshot.sourceRevision,
+          content: completion.content,
+          artifactRevision: completion.artifactRevision,
+        }),
+      ])
     }
   } catch (caught) {
     if (controller.signal.aborted) {
@@ -703,6 +808,7 @@ function beginOperation(
     target: GenerationTarget
     jobIdPrefix: string
     conversationContext: GenerationConversationContext
+    startConversation?: GenerationConversationStart
     sourceRevision?: string
     progress?: GenerationProgress
     retry: (
@@ -722,6 +828,9 @@ function beginOperation(
   if (existing && isActiveStatus(existing.snapshot.status)) {
     return { ok: true, alreadyRunning: true }
   }
+  if (existing && existing.snapshot.status === 'completed') {
+    return { ok: false, error: 'This artifact has already been generated.' }
+  }
 
   const operationId = createId(args.jobIdPrefix)
   const timestamp = nowIso()
@@ -738,7 +847,8 @@ function beginOperation(
   const internal: InternalOperation = {
     snapshot,
     conversationContext: args.conversationContext,
-    startConversation: buildGenerationStartMessages(args.conversationContext),
+    startConversation:
+      args.startConversation ?? buildGenerationStartMessages(args.conversationContext),
     retry: async (opId, signal, reportProgress) => args.retry(opId, signal, reportProgress),
     saveResult: args.saveResult,
   }
@@ -837,15 +947,18 @@ export function startSpecGeneration(
   const { project, canvasState } = args
   const sourceRevision = canvasState.hierarchyRevision
   const conversationContext = createSpecGenerationContext(project, canvasState)
+  const startConversation = buildGenerationStartMessages(conversationContext)
   return beginOperation(projectId, {
     target: 'prd',
     jobIdPrefix: 'prdgen',
     conversationContext,
+    startConversation,
     sourceRevision,
     retry: async (_operationId, signal, reportProgress) => {
       const handoff = await config.prdGenerationService.generateInitialPrd({
         project,
         canvasState,
+        instruction: startConversation.instruction,
         planTier: config.planTier,
         signal,
         delayMs: config.prdDelayMs,
@@ -900,10 +1013,12 @@ export function startAcGeneration(
   const document = prdWorkspaceState.document
   const sourceRevision = document.documentRevision
   const conversationContext = createAcGenerationContext(initialProject, prdWorkspaceState)
+  const startConversation = buildGenerationStartMessages(conversationContext)
   return beginOperation(projectId, {
     target: 'ac',
     jobIdPrefix: 'acgen',
     conversationContext,
+    startConversation,
     sourceRevision,
     retry: async (operationId, signal, reportProgress) => {
       const project = await resolveLatestProject(config)
@@ -912,6 +1027,7 @@ export function startAcGeneration(
         operationId,
         project,
         document,
+        instruction: startConversation.instruction,
         planTier: config.planTier,
         signal,
         delayMs: config.acDelayMs,
@@ -978,6 +1094,7 @@ export function startDesignGeneration(
   }
   const sourceRevision = `${document.documentRevision}|${acWorkspace.revision}`
   const conversationContext = createDesignGenerationContext(project, document, acWorkspace)
+  const startConversation = buildGenerationStartMessages(conversationContext)
   // Prefer real screen names once the generator reports them; until then derive
   // skeleton frame titles from the confirmed feature hierarchy.
   const skeletonFrames = deriveDesignSkeletonFrames(project)
@@ -985,6 +1102,7 @@ export function startDesignGeneration(
     target: 'design',
     jobIdPrefix: 'designgen',
     conversationContext,
+    startConversation,
     sourceRevision,
     progress: { design: { frames: skeletonFrames } },
     retry: async (operationId, signal, reportProgress) => {
@@ -994,6 +1112,7 @@ export function startDesignGeneration(
         project,
         document,
         acWorkspace,
+        instruction: startConversation.instruction,
         signal,
         delayMs: config.designGenerationDelayMs,
         onProgress: (progress) => {
@@ -1118,10 +1237,12 @@ export function startTaskGeneration(
     sourceDesignVersionId: project.designGenerationResult?.versionId ?? '',
   }
   const conversationContext = createBuildGenerationContext(project, document, workspace)
+  const startConversation = buildGenerationStartMessages(conversationContext)
   return beginOperation(projectId, {
     target: 'tasks',
     jobIdPrefix: 'taskgen',
     conversationContext,
+    startConversation,
     sourceRevision: revisions.sourceAcRevision,
     progress: { tasks: {} },
     retry: async (operationId, signal, reportProgress) => {
@@ -1129,6 +1250,7 @@ export function startTaskGeneration(
         project,
         workspace,
         operationId,
+        instruction: startConversation.instruction,
         ...revisions,
         signal,
         delayMs: config.taskGenerationDelayMs,

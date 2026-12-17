@@ -148,25 +148,32 @@ function createAcResult(project: ProjectRecord): {
 }
 
 describe('generation conversation context', () => {
-  it('builds project-aware Spec instructions and preparation without activity-log logs', () => {
+  it('keeps the visible Spec prompt concise while preserving structured project context', () => {
     const project = createConversationProject()
     const canvasState = project.featureCanvasState
     if (!canvasState) throw new Error('Expected feature canvas state.')
     const context = createSpecGenerationContext(project, canvasState)
     const start = buildGenerationStartMessages(context)
 
-    expect(start.instruction).toContain('Fintrack')
-    expect(start.instruction).toContain('Record transactions')
-    expect(start.instruction).toContain('React')
-    expect(start.instruction).toContain('PostgreSQL')
-    expect(start.instruction).toContain('Open banking sync')
-    expect(start.preparation).toContain('Record transactions')
-    expect(start.preparation).toContain('Open banking sync')
-    expect(start.instruction).not.toBe('Generate the Spec from the confirmed project scope.')
-    expect(start.preparation).not.toBe('Spec generated.')
+    expect(start.instruction).toBe(
+      'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
+    )
+    expect(start.preparation).toBe("I'm preparing the Spec from your saved project context.")
+    expect(start.instruction).not.toContain('Fintrack')
+    expect(start.instruction).not.toContain('Record transactions')
+    expect(start.instruction).not.toContain('React')
+    expect(start.instruction).not.toContain('PostgreSQL')
+    expect(start.instruction).not.toContain('Open banking sync')
+    expect(start.preparation).not.toContain('Record transactions')
+    expect(start.preparation).not.toContain('Open banking sync')
+    // The structured context still carries the canonical project details.
+    expect(context.featureTitles).toContain('Record transactions')
+    expect(context.stack).toContain('React')
+    expect(context.stack).toContain('PostgreSQL')
+    expect(context.exclusions.some((item) => item.includes('Open banking sync'))).toBe(true)
   })
 
-  it('derives AC, Design, and Build instructions from their confirmed source artifacts', () => {
+  it('keeps AC, Design, and Build prompts concise and artifact-specific', () => {
     const base = createConversationProject()
     const initialized = initializePrdWorkspaceFromProject(base)
     if (!initialized.ok) throw new Error(initialized.error)
@@ -182,28 +189,40 @@ describe('generation conversation context', () => {
     const acStart = buildGenerationStartMessages(
       createAcGenerationContext(project, initialized.state),
     )
-    expect(acStart.instruction).toContain('Account management')
-    expect(acStart.instruction).toContain('Transaction management')
-    expect(acStart.instruction).toMatch(/positive scenarios and negative or failure cases/i)
-    expect(acStart.preparation).toContain('Account management')
+    expect(acStart.instruction).toContain('acceptance criteria')
+    expect(acStart.instruction).toContain('positive and failure cases')
+    expect(acStart.instruction).not.toContain('Account management')
+    expect(acStart.instruction).not.toContain('Transaction management')
+    expect(acStart.preparation).toBe(
+      "I'm preparing the acceptance criteria from the saved Spec and project context.",
+    )
 
     const direction = resolveDesignDirection(project)
     const designStart = buildGenerationStartMessages(
       createDesignGenerationContext(project, initialized.state.document, acWorkspace),
     )
-    expect(designStart.instruction).toContain('Record transactions')
-    expect(designStart.instruction).toContain('Record a valid expense')
-    expect(designStart.instruction).toContain(direction.designSystemPreset)
-    expect(designStart.preparation).toContain(direction.designSystemPreset)
+    expect(designStart.instruction).toContain('design')
+    expect(designStart.instruction).not.toContain('Record transactions')
+    expect(designStart.instruction).not.toContain('Record a valid expense')
+    expect(designStart.instruction).not.toContain(direction.designSystemPreset)
+    expect(designStart.preparation).toBe(
+      "I'm preparing the design from the saved Spec, acceptance criteria, and project context.",
+    )
 
     const buildStart = buildGenerationStartMessages(
       createBuildGenerationContext(project, initialized.state.document, acWorkspace),
     )
+    expect(buildStart.instruction).toContain('build plan')
     expect(buildStart.instruction).toContain('phases, tasks, dependencies, and priorities')
-    expect(buildStart.instruction).toContain('Transaction management')
-    expect(buildStart.instruction).toContain('Record transactions')
-    expect(buildStart.preparation).toContain('Record a valid expense')
-    expect(buildStart.preparation).toContain('2 acceptance criteria')
+    expect(buildStart.instruction).not.toContain('Transaction management')
+    expect(buildStart.instruction).not.toContain('Record transactions')
+    expect(buildStart.preparation).toBe(
+      "I'm preparing the build plan from the saved Spec, acceptance criteria, and project context.",
+    )
+    for (const start of [acStart, designStart, buildStart]) {
+      expect(start.instruction.length).toBeLessThan(240)
+      expect(start.instruction).not.toContain('\n')
+    }
   })
 })
 
@@ -369,30 +388,38 @@ describe('generation completion and artifact card eligibility', () => {
     expect(specCompletion?.artifactRevision).toBe(
       resolveCommittedArtifactRevision(committed, 'prd'),
     )
-    expect(specCompletion?.content).toContain('Product overview')
-    expect(specCompletion?.content).toContain('Open banking sync')
+    expect(specCompletion?.content).toContain('The Spec is ready for Fintrack.')
+    expect(specCompletion?.content).toContain('\n\n- ')
+    expect(specCompletion?.content).toContain('**Product overview**')
+    expect(specCompletion?.content).toContain('**Open banking sync**')
 
     const acCompletion = buildGenerationCompletion(
       createAcGenerationContext(base, initialized.state),
       committed,
     )
     expect(acCompletion?.artifactRevision).toBe(acWorkspace.revision)
+    expect(acCompletion?.content).toContain('The acceptance criteria are ready for Fintrack.')
+    expect(acCompletion?.content).toContain('\n\n- ')
     expect(acCompletion?.content).toContain('2 criteria')
-    expect(acCompletion?.content).toContain('Record a valid expense')
+    expect(acCompletion?.content).toContain('**Record a valid expense**')
 
     const designCompletion = buildGenerationCompletion(
       createDesignGenerationContext(base, initialized.state.document, acWorkspace),
       committed,
     )
     expect(designCompletion?.artifactRevision).toBe(designArtifact.versionId)
-    expect(designCompletion?.content).toContain('Transactions')
-    expect(designCompletion?.content).toContain(designDirection.designSystemPreset)
+    expect(designCompletion?.content).toContain('The design is ready for Fintrack.')
+    expect(designCompletion?.content).toContain('\n\n- ')
+    expect(designCompletion?.content).toContain('**Transactions**')
+    expect(designCompletion?.content).toContain(`**${designDirection.designSystemPreset}**`)
 
     const taskCompletion = buildGenerationCompletion(
       createBuildGenerationContext(base, initialized.state.document, acWorkspace),
       committed,
     )
     expect(taskCompletion?.artifactRevision).toBe('plan-1')
+    expect(taskCompletion?.content).toContain('The build plan is ready for Fintrack.')
+    expect(taskCompletion?.content).toContain('\n\n- ')
     expect(taskCompletion?.content).toContain('2 tasks')
     expect(taskCompletion?.content).toContain('2 phases')
     expect(taskCompletion?.content).toContain('1 dependency link')

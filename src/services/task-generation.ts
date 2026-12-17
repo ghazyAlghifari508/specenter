@@ -33,6 +33,8 @@ export interface TaskGenerationRequest {
   workspace: AcWorkspaceState
   operationId: string
   projectId: string
+  /** Concise visible instruction for the generation request. */
+  instruction?: string
   sourcePrdRevision: string
   sourceAcRevision: string
   sourceFeatureRevision: string

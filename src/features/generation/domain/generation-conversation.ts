@@ -318,184 +318,34 @@ export function createBuildGenerationContext(
   }
 }
 
-function describeScope(context: GenerationConversationContext): string {
-  if (context.featureTitles.length > 0) {
-    return `the confirmed scope (${joinList(context.featureTitles, 5)})`
-  }
-  if (context.modules.length > 0) {
-    return `the confirmed modules (${joinList(context.modules, 5)})`
-  }
-  return 'the confirmed project scope'
-}
-
-function describeStack(context: GenerationConversationContext): string {
-  if (context.stack.length > 0) {
-    return joinList(context.stack, 5)
-  }
-  return 'the confirmed planning decisions'
-}
-
-function describeDiscovery(context: GenerationConversationContext): string {
-  if (context.discoveryHighlights.length > 0) {
-    return `, including ${joinList(context.discoveryHighlights, 2)}`
-  }
-  return ''
-}
-
-function describeExclusions(context: GenerationConversationContext): string {
-  if (context.exclusions.length > 0) {
-    return `Keep ${joinList(context.exclusions, 3)} outside the first release.`
-  }
-  return 'Keep every requirement within the confirmed first-release scope.'
-}
-
-function describeRequirements(context: GenerationConversationContext): string {
-  if (context.requirementTitles.length > 0) {
-    const count = context.requirementTitles.length
-    return `${count} mapped requirement ${plural(count, 'area')}, including ${joinList(context.requirementTitles, 4)}`
-  }
-  if (context.featureTitles.length > 0) {
-    return `the requirements for ${joinList(context.featureTitles, 4)}`
-  }
-  return 'the confirmed Spec requirements'
-}
-
-function designCoverageForBuild(context: GenerationConversationContext): string {
-  if (context.designNotApplicable) {
-    return ' (Design does not apply to this stack)'
-  }
-  if (context.screenCount > 0) {
-    return ` and ${context.screenCount} design ${plural(context.screenCount, 'screen')} (${joinList(context.screenNames, 3)})`
-  }
-  return ''
-}
-
 export function buildGenerationStartMessages(
   context: GenerationConversationContext,
 ): GenerationConversationStart {
-  const name = context.projectName
-  const purposeSentence = context.purpose ? `Product purpose: ${context.purpose}.` : null
-  if (context.target === 'prd') {
-    const instructionParts = [
-      `Create the product specification for ${name} using its confirmed Discovery, scope, and technology stack.`,
-    ]
-    if (purposeSentence) instructionParts.push(purposeSentence)
-    instructionParts.push(`Cover ${describeScope(context)}.`)
-    if (context.subfeatureTitles.length > 0) {
-      instructionParts.push(
-        `Include the confirmed subfeatures, including ${joinList(context.subfeatureTitles, 4)}.`,
-      )
-    }
-    if (context.discoveryHighlights.length > 0) {
-      instructionParts.push(`Reflect the confirmed decisions${describeDiscovery(context)}.`)
-    }
-    if (context.stack.length > 0) {
-      instructionParts.push(`Ground technical requirements in ${describeStack(context)}.`)
-    }
-    instructionParts.push(describeExclusions(context))
-
-    const structureTarget =
-      context.features.length > 0
-        ? joinList(context.featureTitles, 4)
-        : context.modules.length > 0
-          ? joinList(context.modules, 4)
-          : 'the confirmed project scope'
-    const preparationParts = [
-      `I'll structure the Spec around ${structureTarget}.`,
-      context.stack.length > 0
-        ? `I'll use the confirmed ${describeStack(context)} selections${context.subfeatureTitles.length > 0 ? ` and include the verified subfeature details (${joinList(context.subfeatureTitles, 3)})` : ''}.`
-        : `I'll keep the requirements tied to the confirmed Discovery and Scope${context.subfeatureTitles.length > 0 ? `, including ${joinList(context.subfeatureTitles, 3)}` : ''}.`,
-      context.exclusions.length > 0
-        ? `I'll keep ${joinList(context.exclusions, 3)} outside the first release.`
-        : 'I will keep the document aligned to the confirmed first-release boundaries.',
-    ]
-    return {
-      instruction: instructionParts.join(' '),
-      preparation: preparationParts.join(' '),
-    }
+  const starts: Record<ProjectAssistantArtifactTarget, GenerationConversationStart> = {
+    prd: {
+      instruction:
+        'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
+      preparation: "I'm preparing the Spec from your saved project context.",
+    },
+    ac: {
+      instruction:
+        'Create the acceptance criteria from the saved Spec and this project’s planning context. Cover confirmed requirements with testable positive and failure cases, and keep each criterion traceable without adding unconfirmed scope.',
+      preparation: "I'm preparing the acceptance criteria from the saved Spec and project context.",
+    },
+    design: {
+      instruction:
+        'Create the design from the saved Spec, acceptance criteria, and this project’s planning context. Use the confirmed design direction and scope, and do not add unconfirmed screens or requirements.',
+      preparation:
+        "I'm preparing the design from the saved Spec, acceptance criteria, and project context.",
+    },
+    tasks: {
+      instruction:
+        'Create the build plan from the saved Spec, acceptance criteria, and this project’s planning context. Organize confirmed scope into phases, tasks, dependencies, and priorities without adding unconfirmed work.',
+      preparation:
+        "I'm preparing the build plan from the saved Spec, acceptance criteria, and project context.",
+    },
   }
-
-  if (context.target === 'ac') {
-    const requirementDescription = describeRequirements(context)
-    const instructionParts = [`Convert the ${name} Spec into testable acceptance criteria.`]
-    if (purposeSentence) instructionParts.push(purposeSentence)
-    instructionParts.push(
-      `Cover ${requirementDescription} with positive scenarios and negative or failure cases.`,
-      'Keep each criterion traceable to its source requirement and stay within the confirmed first-release scope.',
-    )
-    if (context.subfeatureTitles.length > 0) {
-      instructionParts.push(
-        `Include the subfeature behaviour (${joinList(context.subfeatureTitles, 3)}) where the Spec defines it.`,
-      )
-    }
-    if (context.exclusions.length > 0) {
-      instructionParts.push(`Keep ${joinList(context.exclusions, 3)} out of scope.`)
-    }
-    const preparationParts = [
-      `I'll turn ${requirementDescription} into testable criteria with positive flows and negative or failure cases.`,
-      `Each criterion will stay linked to its source requirement and the confirmed ${joinList(context.featureTitles, 3) || 'feature'} scope.`,
-    ]
-    return {
-      instruction: instructionParts.join(' '),
-      preparation: preparationParts.join(' '),
-    }
-  }
-
-  if (context.target === 'design') {
-    const directionPreset = context.designDirectionPreset ?? 'project'
-    const directionLabel =
-      context.designDirectionSource === 'selected'
-        ? `the selected ${directionPreset} Design Direction`
-        : `the ${directionPreset} Design Direction`
-    const criterionDescription =
-      context.criterionTitles.length > 0
-        ? `, including ${joinList(context.criterionTitles, 3)}`
-        : ''
-    const instructionParts = [
-      `Create the design screens for ${name} from its confirmed UI requirements (${joinList(context.featureTitles, 5) || joinList(context.modules, 4) || 'the confirmed scope'}).`,
-    ]
-    if (purposeSentence) instructionParts.push(purposeSentence)
-    instructionParts.push(
-      `Use ${directionLabel} and ${context.criteriaCount} applicable acceptance ${plural(context.criteriaCount, 'criterion', 'criteria')}${criterionDescription}.`,
-    )
-    if (context.exclusions.length > 0) {
-      instructionParts.push(`Do not add screens for ${joinList(context.exclusions, 3)}.`)
-    }
-    const preparationParts = [
-      `I'll map ${describeScope(context)} into screens and apply the ${directionPreset} design direction.`,
-      `Each screen will stay linked to its confirmed features and the ${context.criteriaCount} acceptance ${plural(context.criteriaCount, 'criterion', 'criteria')}${criterionDescription}.`,
-      context.exclusions.length > 0
-        ? `I'll leave ${joinList(context.exclusions, 3)} out of the design.`
-        : 'I will keep the screens inside the confirmed first-release scope.',
-    ]
-    return {
-      instruction: instructionParts.join(' '),
-      preparation: preparationParts.join(' '),
-    }
-  }
-
-  const designClause = designCoverageForBuild(context)
-  const criterionDescription =
-    context.criterionTitles.length > 0 ? `, including ${joinList(context.criterionTitles, 3)}` : ''
-  const instructionParts = [
-    `Organize the implementation of ${name} into phases, tasks, dependencies, and priorities from its confirmed sources.`,
-  ]
-  if (purposeSentence) instructionParts.push(purposeSentence)
-  instructionParts.push(
-    `Use the Spec requirements (${describeRequirements(context)}), ${context.criteriaCount} acceptance ${plural(context.criteriaCount, 'criterion', 'criteria')}${designClause}, and ${describeScope(context)}.`,
-    'Preserve traceability between tasks, the Spec, acceptance criteria, and confirmed features.',
-  )
-  if (context.exclusions.length > 0) {
-    instructionParts.push(`Do not plan work for ${joinList(context.exclusions, 3)}.`)
-  }
-  const preparationParts = [
-    `I'll break ${describeScope(context)} into phased tasks with prerequisites and priorities.`,
-    `I'll trace the work to the ${context.requirementTitles.length > 0 ? `${context.requirementTitles.length} Spec requirement ${plural(context.requirementTitles.length, 'area')}` : 'Spec requirements'} and ${context.criteriaCount} acceptance ${plural(context.criteriaCount, 'criterion', 'criteria')}${criterionDescription}${designClause}.`,
-  ]
-  return {
-    instruction: instructionParts.join(' '),
-    preparation: preparationParts.join(' '),
-  }
+  return starts[context.target]
 }
 
 export function resolveCommittedArtifactRevision(
@@ -562,29 +412,52 @@ export function buildGenerationCompletion(
 ): GenerationConversationCompletion | null {
   const artifactRevision = resolveCommittedArtifactRevision(committedProject, context.target)
   if (!artifactRevision) return null
+  const projectName = committedProject.name || context.projectName
+  const finish = (
+    summary: string,
+    bullets: readonly string[],
+  ): GenerationConversationCompletion => ({
+    content: [summary, ...(bullets.length > 0 ? ['', ...bullets] : [])].join('\n'),
+    artifactRevision,
+  })
 
   if (context.target === 'prd') {
     const handoff = committedProject.initialPrdHandoff
+    const document = committedProject.prdWorkspaceState?.document
     const headings = uniqueTexts(
-      (handoff?.sections ?? []).map((section) => stripSectionNumber(section.heading)),
+      handoff?.sections.length
+        ? handoff.sections.map((section) => stripSectionNumber(section.heading))
+        : document
+          ? extractTocHeadings(document.content).map((heading) => stripSectionNumber(heading.text))
+          : [],
     )
-    const featureCount = handoff?.featureTraceability.length ?? context.featureTitles.length
-    const parts: string[] = []
+    const featureCount = handoff?.featureTraceability.length ?? 0
+    const exclusions = uniqueTexts(
+      (handoff?.scopeExclusions ?? []).map((exclusion) => exclusion.title),
+    )
+    const bullets: string[] = []
     if (headings.length > 0) {
-      parts.push(
-        `The Spec is ready for ${context.projectName}. It covers ${headings.length} ${plural(headings.length, 'section')}${featureCount > 0 ? ` for ${featureCount} confirmed ${plural(featureCount, 'feature')}` : ''}, including ${joinList(headings, 3)}.`,
+      const shown = headings
+        .slice(0, 3)
+        .map((heading) => `**${heading}**`)
+        .join(', ')
+      const more = headings.length > 3 ? `, and ${headings.length - 3} more` : ''
+      bullets.push(
+        `- Covers ${headings.length} ${plural(headings.length, 'section')}, including ${shown}${more}`,
       )
-    } else {
-      parts.push(`The Spec is ready for ${context.projectName}.`)
     }
-    const exclusions = uniqueTexts([
-      ...(handoff?.scopeExclusions?.map((exclusion) => exclusion.title) ?? []),
-      ...context.exclusions,
-    ])
+    if (featureCount > 0) {
+      bullets.push(`- Traces ${featureCount} confirmed ${plural(featureCount, 'feature')}`)
+    }
     if (exclusions.length > 0) {
-      parts.push(`It keeps ${joinList(exclusions, 3)} outside the first release.`)
+      const shown = exclusions
+        .slice(0, 3)
+        .map((title) => `**${title}**`)
+        .join(', ')
+      const more = exclusions.length > 3 ? `, and ${exclusions.length - 3} more` : ''
+      bullets.push(`- Keeps ${shown}${more} outside the first release`)
     }
-    return { content: parts.join(' '), artifactRevision }
+    return finish(`The Spec is ready for ${projectName}.`, bullets)
   }
 
   if (context.target === 'ac') {
@@ -598,34 +471,53 @@ export function buildGenerationCompletion(
         )
         .filter(Boolean),
     )
-    const scenarioClause =
-      scenarioLabels.length > 0 ? ` with ${joinList(scenarioLabels, 3)} coverage` : ''
-    const moduleClause =
-      modules.length > 0 ? ` across ${modules.length} ${plural(modules.length, 'area')}` : ''
-    const titleClause = titles.length > 0 ? `, including ${joinList(titles, 3)}` : ''
-    return {
-      content:
-        criteria.length > 0
-          ? `The acceptance criteria are ready for ${context.projectName}. They cover ${criteria.length} ${plural(criteria.length, 'criterion', 'criteria')}${moduleClause}${scenarioClause}${titleClause}.`
-          : `The acceptance criteria are ready for ${context.projectName}.`,
-      artifactRevision,
+    const bullets: string[] = []
+    if (criteria.length > 0) {
+      const moduleClause =
+        modules.length > 0 ? ` across ${modules.length} ${plural(modules.length, 'area')}` : ''
+      bullets.push(
+        `- Covers ${criteria.length} ${plural(criteria.length, 'criterion', 'criteria')}${moduleClause}`,
+      )
     }
+    if (scenarioLabels.length > 0) {
+      bullets.push(`- Includes ${joinList(scenarioLabels, 4)} scenarios`)
+    }
+    if (titles.length > 0) {
+      const shown = titles
+        .slice(0, 3)
+        .map((title) => `**${title}**`)
+        .join(', ')
+      const more = titles.length > 3 ? `, and ${titles.length - 3} more` : ''
+      bullets.push(`- Covers criteria such as ${shown}${more}`)
+    }
+    return finish(`The acceptance criteria are ready for ${projectName}.`, bullets)
   }
 
   if (context.target === 'design') {
     const artifact = committedProject.designGenerationResult
     const screens = artifact?.screens ?? []
     const names = uniqueTexts(screens.map((screen) => screen.name))
-    const preset = artifact?.designDirection.designSystemPreset ?? context.designDirectionPreset
+    const preset = artifact?.designDirection.designSystemPreset ?? null
     const criteriaCount = resolveCommittedCriteria(committedProject).length
-    const traceClause =
-      criteriaCount > 0
-        ? ` The screens stay linked to ${criteriaCount} acceptance ${plural(criteriaCount, 'criterion', 'criteria')} and their confirmed features.`
-        : ''
-    return {
-      content: `The design is ready for ${context.projectName}. It includes ${screens.length} ${plural(screens.length, 'screen')}${names.length > 0 ? `, including ${joinList(names, 3)}` : ''}${preset ? `, using the ${preset} design direction` : ''}.${traceClause}`,
-      artifactRevision,
+    const bullets: string[] = []
+    if (screens.length > 0) {
+      const shown = names
+        .slice(0, 3)
+        .map((name) => `**${name}**`)
+        .join(', ')
+      const more = names.length > 3 ? `, and ${names.length - 3} more` : ''
+      const examples = names.length > 0 ? `, including ${shown}${more}` : ''
+      bullets.push(`- Includes ${screens.length} ${plural(screens.length, 'screen')}${examples}`)
     }
+    if (preset) {
+      bullets.push(`- Uses the **${preset}** design direction`)
+    }
+    if (criteriaCount > 0) {
+      bullets.push(
+        `- Stays linked to ${criteriaCount} acceptance ${plural(criteriaCount, 'criterion', 'criteria')} and their confirmed features`,
+      )
+    }
+    return finish(`The design is ready for ${projectName}.`, bullets)
   }
 
   const result = committedProject.taskGenerationResult
@@ -637,20 +529,19 @@ export function buildGenerationCompletion(
   const dependencyLinks = tasks.reduce((total, task) => total + task.prerequisiteTaskIds.length, 0)
   const highPriority = tasks.filter((task) => task.priority === 'high').length
   const phaseTitles = uniqueTexts(phases.map((phase) => phase.title))
-  const dependencyClause =
-    dependencyLinks > 0
-      ? ` with ${dependencyLinks} dependency ${plural(dependencyLinks, 'link')}`
-      : ''
-  const priorityClause =
-    highPriority > 0
-      ? `, including ${highPriority} high-priority ${plural(highPriority, 'task')}`
-      : ''
-  const phaseClause = phaseTitles.length > 0 ? ` It starts with ${joinList(phaseTitles, 3)}.` : ''
-  return {
-    content:
-      tasks.length > 0
-        ? `The build plan is ready for ${context.projectName}. It organizes ${tasks.length} ${plural(tasks.length, 'task')} into ${phaseCount} ${plural(phaseCount, 'phase')}${dependencyClause}${priorityClause}.${phaseClause}`
-        : `The build plan is ready for ${context.projectName}.`,
-    artifactRevision,
+  const bullets: string[] = []
+  if (tasks.length > 0) {
+    const phaseClause = phaseCount > 0 ? ` into ${phaseCount} ${plural(phaseCount, 'phase')}` : ''
+    bullets.push(`- Organizes ${tasks.length} ${plural(tasks.length, 'task')}${phaseClause}`)
   }
+  if (dependencyLinks > 0) {
+    bullets.push(`- Includes ${dependencyLinks} dependency ${plural(dependencyLinks, 'link')}`)
+  }
+  if (highPriority > 0) {
+    bullets.push(`- Highlights ${highPriority} high-priority ${plural(highPriority, 'task')}`)
+  }
+  if (phaseTitles.length > 0) {
+    bullets.push(`- Starts with ${joinList(phaseTitles, 3)}`)
+  }
+  return finish(`The build plan is ready for ${projectName}.`, bullets)
 }

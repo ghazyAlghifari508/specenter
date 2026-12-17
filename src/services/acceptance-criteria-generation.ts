@@ -21,6 +21,8 @@ export interface GenerateAcceptanceCriteriaRequest {
   operationId: string
   project: ProjectRecord
   document: PrdDocument
+  /** Concise visible instruction for the generation request. */
+  instruction?: string
   planTier?: 'free' | 'pro' | 'max' | string | null
   signal?: AbortSignal
   delayMs?: number

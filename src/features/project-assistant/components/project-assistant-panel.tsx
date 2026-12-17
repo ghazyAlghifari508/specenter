@@ -57,6 +57,7 @@ import {
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
 import { resolveProjectAssistantGenerationKind } from '@/features/project-assistant/domain/project-assistant'
+import { AssistantMarkdown } from './assistant-markdown'
 import { GeneratedArtifactCard } from './generated-artifact-card'
 import {
   COMPOSER_TEXTAREA_MAX_HEIGHT,
@@ -199,6 +200,12 @@ export function ProjectAssistantPanel({
   const contextKey = selectedContext ? contextChipLabel(selectedContext, contextLabel) : null
   const previousContextKeyRef = useRef<string | null>(null)
   const showShortcuts = shortcuts.length > 0 && draft.trim().length === 0 && !isGenerating
+  const hasActiveGenerationMessage =
+    conversation?.messages.some(
+      (message) =>
+        message.generation?.kind === 'completion' &&
+        (message.generation.status === 'thinking' || message.generation.status === 'streaming'),
+    ) ?? false
 
   const sortedConversations = useMemo(
     () => sortConversationsByActivity(conversations),
@@ -457,7 +464,7 @@ export function ProjectAssistantPanel({
               onReviewProposal={onReviewProposal}
             />
           ))}
-          {isGenerating ? (
+          {isGenerating && !hasActiveGenerationMessage ? (
             <div className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary">
               <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
                 <BrandMark size={20} />
@@ -642,6 +649,59 @@ export function ProjectAssistantPanel({
   )
 }
 
+const LONG_PROMPT_PREVIEW_CHARS = 220
+const LONG_PROMPT_PREVIEW_LINES = 4
+
+function isLongUserPrompt(content: string): boolean {
+  return (
+    content.length > LONG_PROMPT_PREVIEW_CHARS ||
+    content.split('\n').length > LONG_PROMPT_PREVIEW_LINES
+  )
+}
+
+function previewUserPrompt(content: string): string {
+  if (!isLongUserPrompt(content)) return content
+  const normalized = content.replace(/\r\n/g, '\n')
+  let preview = normalized.split('\n').slice(0, LONG_PROMPT_PREVIEW_LINES).join('\n')
+  if (preview.length > LONG_PROMPT_PREVIEW_CHARS) {
+    preview = preview.slice(0, LONG_PROMPT_PREVIEW_CHARS)
+  }
+  const trimmed = preview.trimEnd()
+  const lastSpace = trimmed.lastIndexOf(' ')
+  const cut = lastSpace > 140 ? trimmed.slice(0, lastSpace) : trimmed
+  return `${cut}…`
+}
+
+function UserPromptBubble({
+  content,
+  generationKind,
+}: {
+  content: string
+  generationKind: string | null
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const long = isLongUserPrompt(content)
+  return (
+    <div className="flex justify-end" data-generation-kind={generationKind ?? undefined}>
+      <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[14px] leading-[23px] text-foreground">
+        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          {long && !expanded ? previewUserPrompt(content) : content}
+        </p>
+        {long ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+            className="mt-1.5 text-[12px] leading-[18px] font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            {expanded ? 'Show less' : 'Show more'}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 function AssistantMessage({
   message,
   proposal,
@@ -678,29 +738,51 @@ function AssistantMessage({
     )
   }
   if (message.role === 'user') {
-    return (
-      <div className="flex justify-end" data-generation-kind={generationKind ?? undefined}>
-        <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[14px] leading-[23px] text-foreground">
-          <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-            {message.content}
-          </p>
-        </div>
-      </div>
-    )
+    return <UserPromptBubble content={message.content} generationKind={generationKind} />
   }
+
+  const generationStatus =
+    generation?.kind === 'completion' ? (generation.status ?? 'complete') : null
+  const isActiveGeneration = generationStatus === 'thinking' || generationStatus === 'streaming'
+  const artifactTarget =
+    generation?.kind === 'completion' &&
+    generationStatus === 'complete' &&
+    generation.artifactRevision &&
+    onOpenArtifact &&
+    (!projectId || !generation.projectId || generation.projectId === projectId)
+      ? generation.target
+      : null
 
   return (
     <div
       className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary"
       data-generation-kind={generationKind ?? undefined}
+      data-generation-status={generationStatus ?? undefined}
+      aria-busy={isActiveGeneration || undefined}
     >
       <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
         <BrandMark size={20} />
         <span>Specenter</span>
       </div>
-      <p className="whitespace-pre-wrap break-words text-foreground [overflow-wrap:anywhere]">
-        {message.content}
-      </p>
+      {isActiveGeneration ? (
+        <p
+          role="status"
+          aria-live="polite"
+          data-generation-progress="true"
+          className="whitespace-pre-wrap break-words text-[14px] leading-[23px] text-foreground [overflow-wrap:anywhere]"
+        >
+          {message.content}
+        </p>
+      ) : (
+        <AssistantMarkdown content={message.content} />
+      )}
+      {artifactTarget && onOpenArtifact ? (
+        <GeneratedArtifactCard
+          target={artifactTarget}
+          projectName={projectName ?? ''}
+          onView={() => onOpenArtifact(artifactTarget)}
+        />
+      ) : null}
       {message.limited ? (
         <p className="text-[12px] text-foreground-muted">
           Limited response — no plan changes applied.
