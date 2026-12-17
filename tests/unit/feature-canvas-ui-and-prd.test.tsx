@@ -551,7 +551,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(4)
     expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
-    expect(container.textContent).toContain('Generate the Spec from the confirmed project scope.')
+    expect(container.textContent).toContain('Create the product specification for InvoiceFlow')
     expect(container.querySelector('header')).not.toBeNull()
     expect(container.querySelector('[aria-label="AI assistant"]')).not.toBeNull()
 

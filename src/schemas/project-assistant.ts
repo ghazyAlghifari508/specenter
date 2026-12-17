@@ -52,6 +52,46 @@ export const SelectedProjectAssistantContextSchema = z.discriminatedUnion('targe
 ])
 export type SelectedProjectAssistantContext = z.infer<typeof SelectedProjectAssistantContextSchema>
 
+/**
+ * Structured metadata for messages tied to one artifact generation operation.
+ *
+ * `kind` distinguishes the user-facing generation request, the assistant's
+ * preparation response, the assistant's completion response, and the artifact
+ * result card. The artifact result additionally binds the card to the project
+ * and the committed artifact revision it represents.
+ */
+const ProjectAssistantGenerationBaseShape = {
+  operationId: z.string().min(1),
+  target: ProjectAssistantArtifactTargetSchema,
+  sourceRevision: z.string().min(1).optional(),
+}
+
+export const ProjectAssistantGenerationMetadataSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('request'),
+    ...ProjectAssistantGenerationBaseShape,
+  }),
+  z.object({
+    kind: z.literal('preparation'),
+    ...ProjectAssistantGenerationBaseShape,
+  }),
+  z.object({
+    kind: z.literal('completion'),
+    ...ProjectAssistantGenerationBaseShape,
+    artifactRevision: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal('artifact'),
+    ...ProjectAssistantGenerationBaseShape,
+    projectId: z.string().min(1),
+    artifactRevision: z.string().min(1),
+  }),
+])
+export type ProjectAssistantGenerationMetadata = z.infer<
+  typeof ProjectAssistantGenerationMetadataSchema
+>
+export type ProjectAssistantGenerationMessageKind = ProjectAssistantGenerationMetadata['kind']
+
 export const ProjectAssistantMessageSchema = z.object({
   id: z.string().min(1),
   role: z.enum(['user', 'assistant']),
@@ -63,7 +103,12 @@ export const ProjectAssistantMessageSchema = z.object({
   context: SelectedProjectAssistantContextSchema.nullable().optional(),
   contextLabel: z.string().optional(),
   limited: z.boolean().optional(),
-  /** System-originated generation message bound to one generation operation. */
+  /** Structured generation conversation metadata (request, responses, card). */
+  generation: ProjectAssistantGenerationMetadataSchema.optional(),
+  /**
+   * Legacy generation activity metadata kept so previously persisted
+   * conversations still parse. New messages use `generation` instead.
+   */
   generationOperationId: z.string().optional(),
   generationPhase: z.enum(['start', 'complete']).optional(),
 })

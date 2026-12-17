@@ -58,6 +58,11 @@ export function ProjectAssistantWorkspacePanel({
     onNavigateArtifact(target)
   }
 
+  function handleOpenArtifact(target: ProjectAssistantArtifactTarget) {
+    if (target === artifactTarget) return
+    onNavigateArtifact(target)
+  }
+
   function submit(message: string, options: ProjectAssistantSubmitOptions) {
     void assistant.submit(message, options)
   }
@@ -73,6 +78,9 @@ export function ProjectAssistantWorkspacePanel({
       error={assistant.error}
       proposalViews={proposalViews}
       selectedContext={matchingContext}
+      projectId={assistant.project?.id}
+      projectName={assistant.project?.name ?? ''}
+      onOpenArtifact={handleOpenArtifact}
       contextLabel={matchingContextLabel}
       contextualActions={matchingContext ? contextualActions : []}
       shortcuts={shortcuts}

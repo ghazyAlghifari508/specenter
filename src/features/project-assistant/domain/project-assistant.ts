@@ -1,6 +1,7 @@
 import type {
   ProjectAssistantArtifactTarget,
   ProjectAssistantConversation,
+  ProjectAssistantGenerationMessageKind,
   ProjectAssistantMessage,
   ProjectAssistantState,
   SelectedProjectAssistantContext,
@@ -212,6 +213,21 @@ export function createLockedAssistantRequest<T extends LockedAssistantRequest>(
   request: T,
 ): Readonly<T> {
   return Object.freeze({ ...request })
+}
+
+/**
+ * Resolves the structured generation message kind. Legacy persisted generation
+ * messages (`generationOperationId` / `generationPhase`) map to their new
+ * equivalents without relying on message text.
+ */
+export function resolveProjectAssistantGenerationKind(
+  message: ProjectAssistantMessage,
+): ProjectAssistantGenerationMessageKind | null {
+  if (message.generation) return message.generation.kind
+  if (message.generationOperationId) {
+    return message.generationPhase === 'complete' ? 'completion' : 'preparation'
+  }
+  return null
 }
 
 export interface ProjectAssistantProposalCandidate {

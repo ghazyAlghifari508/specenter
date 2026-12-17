@@ -556,7 +556,7 @@ function PrdWorkspaceSession({
         return
       }
     }
-    const started = generation.startAcGeneration({ prdWorkspaceState: current })
+    const started = generation.startAcGeneration({ project, prdWorkspaceState: current })
     if (!started.ok) {
       setActionError(started.error ?? "Couldn't start acceptance criteria generation.")
       return

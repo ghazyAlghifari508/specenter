@@ -55,6 +55,8 @@ import {
 } from '@/features/project-assistant/domain/conversation-title'
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
+import { resolveProjectAssistantGenerationKind } from '@/features/project-assistant/domain/project-assistant'
+import { GeneratedArtifactCard } from './generated-artifact-card'
 import {
   COMPOSER_TEXTAREA_MAX_HEIGHT,
   COMPOSER_TEXTAREA_MIN_HEIGHT,
@@ -128,6 +130,9 @@ export interface ProjectAssistantPanelProps {
   error: ProjectAssistantFailure | null
   proposalViews: Record<string, ProjectAssistantProposalView>
   selectedContext: SelectedProjectAssistantContext | null
+  projectId?: string
+  projectName?: string
+  onOpenArtifact?: (target: ProjectAssistantArtifactTarget) => void
   contextLabel?: string | null
   contextualActions?: Array<{ label: string; action: string; prompt: string }>
   shortcuts?: ContextualShortcut[]
@@ -164,6 +169,9 @@ export function ProjectAssistantPanel({
   error,
   proposalViews,
   selectedContext,
+  projectId,
+  projectName,
+  onOpenArtifact,
   contextLabel,
   contextualActions = [],
   shortcuts = [],
@@ -433,6 +441,9 @@ export function ProjectAssistantPanel({
               key={message.id}
               message={message}
               proposal={message.proposalId ? proposalViews[message.proposalId] : undefined}
+              projectId={projectId}
+              projectName={projectName}
+              onOpenArtifact={onOpenArtifact}
               onApplyProposal={onApplyProposal}
               onDiscardProposal={onDiscardProposal}
               onReviewProposal={onReviewProposal}
@@ -626,29 +637,41 @@ export function ProjectAssistantPanel({
 function AssistantMessage({
   message,
   proposal,
+  projectId,
+  projectName,
+  onOpenArtifact,
   onApplyProposal,
   onDiscardProposal,
   onReviewProposal,
 }: {
   message: ProjectAssistantMessage
   proposal?: ProjectAssistantProposalView
+  projectId?: string
+  projectName?: string
+  onOpenArtifact?: (target: ProjectAssistantArtifactTarget) => void
   onApplyProposal: (proposalId: string) => void
   onDiscardProposal: (proposalId: string) => void
   onReviewProposal: (proposalId: string, target: ProjectAssistantArtifactTarget) => void
 }) {
-  if (message.generationOperationId) {
+  const generation = message.generation
+  const generationKind = resolveProjectAssistantGenerationKind(message)
+  if (generation?.kind === 'artifact') {
+    if (!onOpenArtifact) return null
+    if (projectId && generation.projectId !== projectId) return null
+    const artifactTarget = generation.target
     return (
-      <div className="flex items-start gap-2 text-[13px] leading-[20px] text-foreground-secondary">
-        <FileText className="mt-0.5 size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
-        <p className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-          {message.content}
-        </p>
+      <div data-generation-kind={generationKind ?? undefined}>
+        <GeneratedArtifactCard
+          target={artifactTarget}
+          projectName={projectName ?? ''}
+          onView={() => onOpenArtifact(artifactTarget)}
+        />
       </div>
     )
   }
   if (message.role === 'user') {
     return (
-      <div className="flex justify-end">
+      <div className="flex justify-end" data-generation-kind={generationKind ?? undefined}>
         <div className="max-w-[90%] rounded-[10px] bg-surface-selected px-3 py-2 text-[14px] leading-[23px] text-foreground">
           <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
             {message.content}
@@ -659,7 +682,10 @@ function AssistantMessage({
   }
 
   return (
-    <div className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary">
+    <div
+      className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary"
+      data-generation-kind={generationKind ?? undefined}
+    >
       <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
         <BrandMark size={20} />
         <span>Specenter</span>

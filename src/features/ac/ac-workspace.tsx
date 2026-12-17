@@ -825,6 +825,7 @@ function AcWorkspaceSession({
     }
     if (workspaceRef.current.criteria.length > 0 || generation.isActive('ac')) return
     const started = generation.startAcGeneration({
+      project,
       prdWorkspaceState: project.prdWorkspaceState,
     })
     if (!started.ok) {

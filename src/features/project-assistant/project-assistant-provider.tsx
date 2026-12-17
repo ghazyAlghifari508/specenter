@@ -24,6 +24,7 @@ import {
 } from '@/features/project-assistant/domain/project-assistant'
 import { normalizeLegacyConversationTitles } from '@/features/project-assistant/domain/conversation-title'
 import { resolveAssistantRequestTarget } from '@/features/project-assistant/domain/request-routing'
+import { runAssistantPersistence } from '@/features/project-assistant/domain/assistant-persistence-queue'
 import {
   applyProjectAssistantProposal,
   discardProjectAssistantProposal,
@@ -139,7 +140,6 @@ export function ProjectAssistantProvider({
   const stateRef = useRef<ProjectAssistantState | null>(state)
   const initializationRef = useRef<Promise<void> | null>(null)
   const initializedProjectRef = useRef<string | null>(null)
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
   const legacyTitlePersistRef = useRef<ProjectAssistantState | null>(null)
   const currentArtifactRef = useRef<ProjectAssistantArtifactTarget | null>(null)
   const [activeArtifact, setActiveArtifact] = useState<ProjectAssistantArtifactTarget | null>(null)
@@ -193,27 +193,18 @@ export function ProjectAssistantProvider({
     [project],
   )
 
-  const persistState = useCallback(
+  const commitState = useCallback(
     async (
       nextState: ProjectAssistantState,
-      workspaceUpdate?: Parameters<typeof saveMutation.mutateAsync>[0]['workspaceUpdate'],
+      workspaceUpdate: Parameters<typeof saveMutation.mutateAsync>[0]['workspaceUpdate'],
+      previousState: ProjectAssistantState | null,
     ) => {
-      const previousState = stateRef.current
-      stateRef.current = nextState
-      setState(nextState)
-      const operation = saveQueueRef.current.then(() =>
-        saveMutation.mutateAsync({
+      try {
+        const updatedProject = await saveMutation.mutateAsync({
           projectId,
           projectAssistantState: nextState,
           ...(workspaceUpdate ? { workspaceUpdate } : {}),
-        }),
-      )
-      saveQueueRef.current = operation.then(
-        () => undefined,
-        () => undefined,
-      )
-      try {
-        const updatedProject = await operation
+        })
         const savedState = updatedProject.projectAssistantState ?? nextState
         if (stateRef.current === nextState) {
           stateRef.current = savedState
@@ -231,13 +222,32 @@ export function ProjectAssistantProvider({
     [projectId, saveMutation],
   )
 
+  const persistState = useCallback(
+    async (
+      nextState: ProjectAssistantState,
+      workspaceUpdate?: Parameters<typeof saveMutation.mutateAsync>[0]['workspaceUpdate'],
+    ) => {
+      const previousState = stateRef.current
+      stateRef.current = nextState
+      setState(nextState)
+      return runAssistantPersistence(projectId, () =>
+        commitState(nextState, workspaceUpdate, previousState),
+      )
+    },
+    [commitState, projectId],
+  )
+
   // Adopts a persisted state, replacing legacy generic conversation titles
   // ("Conversation 2", …) with contextual ones derived from each
   // conversation's own messages. The normalization is idempotent and is
   // persisted at most once per loaded source state; ids and timestamps are
   // never touched.
   const adoptLoadedState = useCallback(
-    async (savedState: ProjectAssistantState, persistNormalizedTitle: boolean) => {
+    async (
+      savedState: ProjectAssistantState,
+      persistNormalizedTitle: boolean,
+      alreadyQueued = false,
+    ) => {
       const normalized = normalizeLegacyConversationTitles(savedState)
       stateRef.current = normalized
       setState(normalized)
@@ -245,9 +255,13 @@ export function ProjectAssistantProvider({
       if (!persistNormalizedTitle || normalized === savedState) return
       if (legacyTitlePersistRef.current === savedState) return
       legacyTitlePersistRef.current = savedState
-      await persistState(normalized).catch(() => undefined)
+      if (alreadyQueued) {
+        await commitState(normalized, undefined, normalized).catch(() => undefined)
+      } else {
+        await persistState(normalized).catch(() => undefined)
+      }
     },
-    [persistState, projectId],
+    [commitState, persistState, projectId],
   )
 
   useEffect(() => {
@@ -260,40 +274,46 @@ export function ProjectAssistantProvider({
     async (preferredTarget: ProjectAssistantArtifactTarget) => {
       if (initializedProjectRef.current === projectId && stateRef.current) return
       if (initializationRef.current) return initializationRef.current
-      const latestProject =
-        queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
-        project
-      if (!latestProject) return
-      if (latestProject.projectAssistantState) {
-        await adoptLoadedState(latestProject.projectAssistantState, true)
-        return
-      }
+      const initialization = runAssistantPersistence(projectId, async () => {
+        const latestProject =
+          queryClient.getQueryData<ProjectRecord>(projectQueryKeys.detail(ownerId, projectId)) ??
+          project
+        if (!latestProject) return
+        if (latestProject.projectAssistantState) {
+          await adoptLoadedState(latestProject.projectAssistantState, true, true)
+          return
+        }
 
-      const migratedState = migrateProjectAssistantConversations(
-        projectId,
-        {
-          prd: latestProject.prdWorkspaceState?.conversations ?? [],
-          ac: latestProject.acWorkspaceState?.conversations ?? [],
-          tasks: latestProject.taskWorkspaceState?.conversations ?? [],
-          activeConversationIds: {
-            prd: latestProject.prdWorkspaceState?.activeConversationId,
-            ac: latestProject.acWorkspaceState?.activeConversationId,
-            tasks: latestProject.taskWorkspaceState?.activeConversationId ?? undefined,
+        const migratedState = migrateProjectAssistantConversations(
+          projectId,
+          {
+            prd: latestProject.prdWorkspaceState?.conversations ?? [],
+            ac: latestProject.acWorkspaceState?.conversations ?? [],
+            tasks: latestProject.taskWorkspaceState?.conversations ?? [],
+            activeConversationIds: {
+              prd: latestProject.prdWorkspaceState?.activeConversationId,
+              ac: latestProject.acWorkspaceState?.activeConversationId,
+              tasks: latestProject.taskWorkspaceState?.activeConversationId ?? undefined,
+            },
           },
-        },
-        preferredTarget,
-      )
-      const initialization = persistState(migratedState).then(() => {
+          preferredTarget,
+        )
+        const previousState = stateRef.current
+        stateRef.current = migratedState
+        setState(migratedState)
+        await commitState(migratedState, undefined, previousState)
         initializedProjectRef.current = projectId
       })
       initializationRef.current = initialization
       try {
         await initialization
       } finally {
-        initializationRef.current = null
+        if (initializationRef.current === initialization) {
+          initializationRef.current = null
+        }
       }
     },
-    [adoptLoadedState, ownerId, persistState, project, projectId, queryClient],
+    [adoptLoadedState, commitState, ownerId, project, projectId, queryClient],
   )
 
   const setDraft = useCallback((value: string) => {
