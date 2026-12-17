@@ -12,6 +12,7 @@ import {
 } from '@/schemas/tech-stack'
 import { CORE_CATEGORY_DEFINITIONS } from './technology-catalog'
 import { decomposeFeatureSeedNodes } from './feature-decomposition'
+import { extractConfirmedCapabilities, slugifyCapability } from './confirmed-scope-capabilities'
 
 export type RecommendationMode = 'complete' | 'partial' | 'manual-only'
 
@@ -22,6 +23,7 @@ export type ProductDomain =
   | 'education'
   | 'content'
   | 'internal-tool'
+  | 'support'
   | 'generic'
 
 export type ApplicationPlatform =
@@ -90,6 +92,12 @@ export function classifyProjectContext(
     productDomains.push('content')
   }
   if (
+    /\b(support tickets?|support ticket|help ?desk|ticket management|ticketing|customer support|support inbox|issue tracker)\b/.test(
+      domainContext,
+    )
+  ) {
+    productDomains.push('support')
+  } else if (
     /\b(internal tool|staff portal|operations dashboard|internal workflow)\b/.test(domainContext)
   ) {
     productDomains.push('internal-tool')
@@ -991,34 +999,125 @@ function buildFeatureSeedNodesForTemplate(
     ]
   }
 
-  const featureAnswer =
-    options.confirmedDiscovery.items.find((i) => i.code === 'DQ03')?.displayValue ?? 'Core workflow'
-  const featureItems = featureAnswer
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0 && s !== 'No answer selected yet')
-    .slice(0, 4)
+  return buildContextualFeatureSeedNodes(options, 'generic')
+}
 
-  const nodes: FeatureSeedNode[] = [
-    { id: rootId, parentId: null, kind: 'project', title: options.projectName },
-    { id: 'mod_core', parentId: rootId, kind: 'module', title: 'Core Application' },
-  ]
+function moduleTitleForCapability(
+  capability: string,
+  options: {
+    domain: ProductDomain
+    contextText: string
+  },
+): string {
+  const lower = capability.toLowerCase()
+  const isSupport =
+    options.domain === 'support' ||
+    /\b(?:support tickets?|help ?desk|ticket)\b/.test(options.contextText)
 
-  if (featureItems.length === 0) {
-    nodes.push({
-      id: 'feat_workspace',
-      parentId: 'mod_core',
-      kind: 'feature',
-      title: 'Primary workflow',
+  if (
+    /\b(?:admin(?:istration|istrator|istrative)?|settings?|team members?|permissions?|roles?|categor(?:y|ies)|configur\w*|account|profile|sign in|log in|authenticat\w*)\b/.test(
+      lower,
+    )
+  ) {
+    return isSupport ? 'Administration' : 'Account & Settings'
+  }
+  if (isSupport) {
+    return 'Ticket Management'
+  }
+  if (
+    /\b(?:report(?:s|ing)?|analytics?|metrics?|dashboard|overview|summar(?:y|ies)|export)\b/.test(
+      lower,
+    )
+  ) {
+    return 'Reporting'
+  }
+  if (
+    /\b(?:assign\w*|share|invite|collaborat\w*|comments?|notes?|messages?|notifications?|approv\w*)\b/.test(
+      lower,
+    )
+  ) {
+    return 'Collaboration'
+  }
+  if (options.domain === 'content') {
+    return 'Content'
+  }
+  if (/\b(?:tasks?|projects?|milestones?|sprints?|kanban)\b/.test(options.contextText)) {
+    return 'Project Workspace'
+  }
+  return 'Workspace'
+}
+
+/**
+ * Builds capability-driven scope seeds from the confirmed discovery answers.
+ * Reusable across domains: the confirmed capabilities become product features
+ * grouped into meaningful modules. When confirmation lacks concrete
+ * capabilities, only the project root is returned so the incomplete state is
+ * honest instead of fabricating a generic workflow.
+ */
+function buildContextualFeatureSeedNodes(
+  options: {
+    projectName: string
+    confirmedDiscovery: ConfirmedDiscoveryContext
+  },
+  domain: ProductDomain,
+): FeatureSeedNode[] {
+  const rootId = 'node_root'
+  const root: FeatureSeedNode = {
+    id: rootId,
+    parentId: null,
+    kind: 'project',
+    title: options.projectName,
+  }
+  const capabilities = extractConfirmedCapabilities(options.confirmedDiscovery)
+  if (capabilities.length === 0) {
+    return [root]
+  }
+
+  const contextText = `${options.confirmedDiscovery.ideaText} ${options.confirmedDiscovery.items
+    .map((item) => item.displayValue)
+    .join(' ')}`.toLowerCase()
+  const nodes: FeatureSeedNode[] = [root]
+  const moduleIdByTitle = new Map<string, string>()
+  const usedModuleIds = new Set<string>()
+  const usedFeatureIds = new Set<string>()
+
+  const ensureModule = (title: string): string => {
+    const existing = moduleIdByTitle.get(title)
+    if (existing) {
+      return existing
+    }
+    const slug = slugifyCapability(title) || 'module'
+    let candidate = `mod_ctx_${slug}`
+    let counter = 1
+    while (usedModuleIds.has(candidate)) {
+      counter += 1
+      candidate = `mod_ctx_${slug}_${counter}`
+    }
+    usedModuleIds.add(candidate)
+    moduleIdByTitle.set(title, candidate)
+    nodes.push({ id: candidate, parentId: rootId, kind: 'module', title })
+    return candidate
+  }
+
+  for (const capability of capabilities) {
+    const moduleTitle = moduleTitleForCapability(capability, {
+      domain,
+      contextText,
     })
-  } else {
-    featureItems.forEach((label, index) => {
-      nodes.push({
-        id: `feat_custom_${index + 1}`,
-        parentId: 'mod_core',
-        kind: 'feature',
-        title: label,
-      })
+    const moduleId = ensureModule(moduleTitle)
+    const slug = slugifyCapability(capability) || 'feature'
+    let featureId = `feat_ctx_${slug}`
+    let counter = 1
+    while (usedFeatureIds.has(featureId)) {
+      counter += 1
+      featureId = `feat_ctx_${slug}_${counter}`
+    }
+    usedFeatureIds.add(featureId)
+    nodes.push({
+      id: featureId,
+      parentId: moduleId,
+      kind: 'feature',
+      title: capability,
     })
   }
 
@@ -1099,7 +1198,7 @@ function buildDomainFeatureNodes(
     return nodes
   }
 
-  return buildFeatureSeedNodesForTemplate(options, 'generic-web')
+  return buildContextualFeatureSeedNodes(options, domain)
 }
 
 function buildRawFeatureSeedNodes(options: {

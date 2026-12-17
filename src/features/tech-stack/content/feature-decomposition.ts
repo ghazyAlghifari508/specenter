@@ -378,6 +378,106 @@ const BACKEND_RULES: BlueprintRule[] = [
   },
 ]
 
+const SUPPORT_RULES: BlueprintRule[] = [
+  {
+    match: (title) =>
+      /\b(?:create|open|submit|new|intake)\b.*\btickets?\b|\btickets?\b.*\b(?:create|intake)\b/.test(
+        title,
+      ),
+    build: () => [
+      spec('Enter ticket details', 'Capture the requester and the confirmed ticket details.'),
+      spec('Set category and priority', 'Classify the ticket before it enters the queue.'),
+      spec('Submit the ticket', 'Create the ticket once the required fields are valid.'),
+    ],
+  },
+  {
+    match: (title) => /\b(?:internal )?notes?\b/.test(title),
+    build: () => [
+      spec('Write an internal note', 'Capture context that stays with the ticket.'),
+      spec('Mention teammates in notes', 'Notify the people who need the ticket context.'),
+      spec('Keep notes private to the team', 'Separate internal notes from requester replies.'),
+    ],
+  },
+  {
+    match: (title) => /\bassign(?:ment|ments|ed|ee|ees)?\b/.test(title),
+    build: () => [
+      spec('Choose an assignee', 'Select the team member who owns the work.'),
+      spec('Assign or reassign tickets', 'Move ownership as work changes hands.'),
+      spec('Filter tickets by assignee', 'Review the workload assigned to each person.'),
+    ],
+  },
+  {
+    match: (title) => /\bpriorit(?:y|ies|ize|ise|ization|isation)\b/.test(title),
+    build: () => [
+      spec('Set ticket priority', 'Choose the confirmed urgency level for the ticket.'),
+      spec('Adjust priority when needs change', 'Update the urgency as new context arrives.'),
+      spec('Sort tickets by priority', 'Surface the most urgent open tickets first.'),
+    ],
+  },
+  {
+    match: (title) => /\bstatus(?:es)?\b|\bworkflow stages?\b/.test(title),
+    build: () => [
+      spec('Move tickets between statuses', 'Advance work through the confirmed ticket states.'),
+      spec('Show current ticket status', 'Display where each ticket currently stands.'),
+      spec('Review status history', 'Keep a record of the statuses a ticket has passed through.'),
+    ],
+  },
+  {
+    match: (title) =>
+      /\bconversation\b|\bdiscussion\b|\bthread\b|\bticket details?\b|\bticket detail\b/.test(
+        title,
+      ),
+    build: () => [
+      spec('Read the conversation', 'Show the confirmed message history for the ticket.'),
+      spec('Reply to the requester', 'Respond with the confirmed channel and context.'),
+      spec('Review ticket details', 'Display the requester, category, priority, and status.'),
+    ],
+  },
+  {
+    match: (title) =>
+      /\btickets?\b|\bhelp ?desk\b|\bsupport (?:inbox|queue|requests?)\b/.test(title),
+    build: () => [
+      spec('Review the ticket queue', 'List the tickets currently in scope.'),
+      spec('Search and filter tickets', 'Narrow the queue by the confirmed ticket fields.'),
+      spec('Triage incoming tickets', 'Review new tickets before they are assigned.'),
+    ],
+  },
+  {
+    match: (title) => /\breport(?:s|ing)?\b|\banalytics?\b|\bmetrics?\b/.test(title),
+    build: (context) =>
+      includesText(context, /\b(?:tickets?|support|help ?desk)\b/)
+        ? [
+            spec('Summarize ticket volume', 'Count incoming and resolved tickets over time.'),
+            spec('Measure resolution time', 'Report how long tickets take to resolve.'),
+            spec('Compare team workload', 'Show ticket distribution across the team.'),
+          ]
+        : [
+            spec('Choose the reporting period', 'Scope the confirmed reporting range.'),
+            spec('Review summarized metrics', 'Show the confirmed totals and breakdowns.'),
+            spec('Export the report', 'Produce the confirmed report output.'),
+          ],
+  },
+  {
+    match: (title) =>
+      /\badmin(?:istration|istrator|istrative)?\b|\bteam members?\b|\bpermissions?\b|\broles?\b/.test(
+        title,
+      ),
+    build: () => [
+      spec('Manage team members', 'Invite and maintain the people with workspace access.'),
+      spec('Configure categories and rules', 'Maintain the confirmed workspace configuration.'),
+      spec('Review access permissions', 'Control which actions each role can perform.'),
+    ],
+  },
+  {
+    match: (title) => /\bdashboard\b|\boverview\b|\bsummary\b/.test(title),
+    build: () => [
+      spec('Review key totals', 'Show the confirmed headline counts and statuses.'),
+      spec('Check recent activity', 'Show the latest confirmed changes and updates.'),
+      spec('Open items needing attention', 'Surface the confirmed work that needs follow-up.'),
+    ],
+  },
+]
+
 const GENERIC_RULES: BlueprintRule[] = [
   {
     match: (title) =>
@@ -402,11 +502,43 @@ const GENERIC_RULES: BlueprintRule[] = [
   },
   {
     match: (title) =>
-      hasFeature(title, /\b(?:edit|update|manage|configure|set|adjust|customi[sz]e)\b/),
+      hasFeature(
+        title,
+        /\b(?:edit|update|manage|management|configure|set|adjust|customi[sz]e|organi[sz]\w*|maintain)\b/,
+      ),
     build: () => [
       spec('Review current configuration', 'Show the confirmed current values.'),
       spec('Change supported values', 'Apply the confirmed editable fields.'),
       spec('Save the configuration', 'Persist the confirmed changes.'),
+    ],
+  },
+  {
+    match: (title) => hasFeature(title, /\b(?:search|filter|find|sort)\b/),
+    build: () => [
+      spec('Enter search criteria', 'Accept the confirmed search terms.'),
+      spec('Apply filters', 'Narrow the results using the confirmed filter fields.'),
+      spec('Clear active filters', 'Restore the full confirmed result set.'),
+    ],
+  },
+  {
+    match: (title) =>
+      hasFeature(title, /\b(?:sign in|log in|authenticat\w*|sign up|register account)\b/),
+    build: () => [
+      spec('Enter account credentials', 'Collect the confirmed sign-in information.'),
+      spec('Verify access', 'Validate the account before granting entry.'),
+      spec('Restore the active session', 'Keep the signed-in user recognised on return.'),
+    ],
+  },
+  {
+    match: (title) =>
+      hasFeature(
+        title,
+        /\b(?:share|invite|assign\w*|notif\w*|messag\w*|approve|collaborate|coordinate)\b/,
+      ),
+    build: () => [
+      spec('Choose the participants', 'Select the confirmed people involved.'),
+      spec('Send the confirmed request', 'Deliver the confirmed shared action.'),
+      spec('Track the response', 'Show the confirmed state of the shared action.'),
     ],
   },
   {
@@ -426,15 +558,6 @@ const GENERIC_RULES: BlueprintRule[] = [
       spec('Handle sync failures', 'Resolve the confirmed failure states.'),
     ],
   },
-  {
-    match: (title) =>
-      hasFeature(title, /\b(?:share|invite|assign|notify|approve|collaborate|coordinate)\b/),
-    build: () => [
-      spec('Choose the participants', 'Select the confirmed people involved.'),
-      spec('Send the confirmed request', 'Deliver the confirmed shared action.'),
-      spec('Track the response', 'Show the confirmed state of the shared action.'),
-    ],
-  },
 ]
 
 const ALL_RULES = [
@@ -443,18 +566,28 @@ const ALL_RULES = [
   ...FINANCE_RULES,
   ...BOOKING_RULES,
   ...MARKETPLACE_RULES,
+  ...SUPPORT_RULES,
   ...GENERIC_RULES,
 ]
 
 function fallbackSpecs(title: string): SubfeatureSpec[] {
-  const object = title.trim()
+  const object =
+    normalizeTitle(title)
+      .replace(
+        /^(?:manage|create|add|edit|update|record|track|view|browse|review|configure|administer|organize|handle|maintain|submit|approve|assign|schedule|plan)\s+/,
+        '',
+      )
+      .trim() || normalizeTitle(title)
   return [
-    spec('Outline the supported behaviour', `Define what ${lowerFirst(object)} must support.`),
+    spec(`Add ${lowerFirst(object)}`, `Capture the confirmed details for ${lowerFirst(object)}.`),
     spec(
-      'Cover the confirmed states',
-      `Handle the success and failure states of ${lowerFirst(object)}.`,
+      `Edit ${lowerFirst(object)} details`,
+      `Update ${lowerFirst(object)} using the confirmed fields.`,
     ),
-    spec('Present the confirmed outcome', `Show the result of ${lowerFirst(object)} to the user.`),
+    spec(
+      `Review ${lowerFirst(object)} changes`,
+      `Show the confirmed state after changes to ${lowerFirst(object)}.`,
+    ),
   ]
 }
 

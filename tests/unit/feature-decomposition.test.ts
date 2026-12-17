@@ -229,4 +229,65 @@ describe('canonical feature decomposition (R38.40 §4–§6)', () => {
       expect(spec.description.trim().length).toBeGreaterThan(0)
     }
   })
+
+  it('derives real capability features from confirmed BL04 answers instead of a generic Core workflow', () => {
+    const context = confirmed({
+      ideaText:
+        'An internal support ticket application for a product team covering ticket management, assignment, priority and status management, internal notes, reporting, and administration.',
+      projectName: 'Helpdesk',
+      answers: {
+        BL04: 'Ticket management, Assignment, Priority and status management, Internal notes, Reporting, Administration',
+      },
+    })
+    const { nodes, features } = featureTrees(context)
+    const titles = nodes.map((node) => node.title)
+    const featureTitles = features.map(({ feature }) => feature.title)
+
+    expect(titles).not.toContain('Core Application')
+    expect(titles).not.toContain('Core workflow')
+    expect(features.some(({ moduleTitle }) => moduleTitle === 'Ticket Management')).toBe(true)
+    expect(featureTitles).toEqual(
+      expect.arrayContaining([
+        'Ticket management',
+        'Assignment',
+        'Priority and status management',
+        'Internal notes',
+        'Reporting',
+        'Administration',
+      ]),
+    )
+    expect(validateFeatureDecomposition(nodes)).toEqual([])
+    const subfeatures = nodes.filter((node) => node.kind === 'subfeature').map((node) => node.title)
+    expect(subfeatures).not.toContain('Outline the supported behaviour')
+    expect(subfeatures).not.toContain('Cover the confirmed states')
+    expect(subfeatures).not.toContain('Present the confirmed outcome')
+    expect(subfeatures.join(' ')).toMatch(/assignee|ticket|priority|status/i)
+  })
+
+  it('produces different structures for different domains and stays honest for insufficient input', () => {
+    const recipe = confirmed({
+      ideaText: 'A recipe box app for a household.',
+      projectName: 'Recipe Box',
+      answers: {
+        BL04: 'Recipe collection management, Grocery list planning, Meal history',
+      },
+    })
+    const recipeTrees = featureTrees(recipe)
+    expect(recipeTrees.features.map(({ feature }) => feature.title)).toEqual(
+      expect.arrayContaining([
+        'Recipe collection management',
+        'Grocery list planning',
+        'Meal history',
+      ]),
+    )
+    expect(recipeTrees.nodes.some((node) => node.title === 'Ticket Management')).toBe(false)
+
+    const insufficient = confirmed({
+      ideaText: 'Something useful.',
+      projectName: 'Unclear',
+    })
+    const insufficientTrees = featureTrees(insufficient)
+    expect(insufficientTrees.nodes.map((node) => node.kind)).toEqual(['project'])
+    expect(insufficientTrees.features).toEqual([])
+  })
 })
