@@ -35,6 +35,7 @@ import type {
   RenameProjectRequest,
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
+  SaveSitemapRequest,
   SavePrdWorkspaceRequest,
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
@@ -857,6 +858,43 @@ export function createMockProjectService(): ProjectService {
               },
       }
 
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({
+        ...library,
+        projects: nextProjects,
+        updatedAt: nowIso,
+      })
+      return { ...updated }
+    },
+
+    async saveSitemap(request: SaveSitemapRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
+      }
+      if (request.sitemapState.projectId !== request.projectId) {
+        throw new Error('Sitemap does not belong to this project.')
+      }
+
+      const nowIso = new Date().toISOString()
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        sitemapState: {
+          ...request.sitemapState,
+          updatedAt: nowIso,
+        },
+      }
       const nextProjects = [...library.projects]
       nextProjects[targetIndex] = updated
       writeLibraryStore({
