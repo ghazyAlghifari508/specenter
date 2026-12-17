@@ -1,22 +1,23 @@
 import {
-  AlignLeft,
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
   FileText,
-  GitBranch,
-  LayoutGrid,
   ListChecks,
   MessageSquare,
   PanelLeftClose,
   PanelsTopLeft,
+  Pencil,
   Plus,
-  Search,
-  ShieldCheck,
+  Settings2,
+  Split,
   Square,
+  Trash2,
+  Type,
   Workflow,
   X,
+  type LucideIcon,
 } from 'lucide-react'
 import {
   useCallback,
@@ -64,16 +65,15 @@ import {
   resolveComposerMaxHeight,
 } from './composer-autosize'
 
-const SHORTCUT_ICONS: Record<ShortcutIconKey, typeof Search> = {
-  search: Search,
-  'list-checks': ListChecks,
+const SHORTCUT_ICONS: Record<ShortcutIconKey, LucideIcon> = {
   'file-text': FileText,
-  'panels-top-left': PanelsTopLeft,
-  'layout-grid': LayoutGrid,
   workflow: Workflow,
-  'git-branch': GitBranch,
-  'align-left': AlignLeft,
-  'shield-check': ShieldCheck,
+  plus: Plus,
+  pencil: Pencil,
+  split: Split,
+  type: Type,
+  trash: Trash2,
+  settings: Settings2,
 }
 
 function composerPlaceholder(target: ProjectAssistantArtifactTarget): string {
@@ -305,9 +305,17 @@ export function ProjectAssistantPanel({
   function runShortcut(shortcut: ContextualShortcut) {
     if (draft.trim() || isGenerating) return
     // Shortcuts are editable starting points, not instant requests. Put the
-    // prompt in the composer so the user can review it before sending.
+    // prompt in the composer so the user can review and edit it before sending.
     onDraftChange(shortcut.prompt)
-    window.requestAnimationFrame(() => textareaRef.current?.focus())
+    const textarea = textareaRef.current
+    textarea?.focus()
+    window.requestAnimationFrame(() => {
+      const current = textareaRef.current
+      if (!current) return
+      current.focus()
+      const end = current.value.length
+      current.setSelectionRange(end, end)
+    })
   }
 
   function handleScroll() {

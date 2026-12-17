@@ -15,8 +15,13 @@ import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
 import { resolveDesignArtifactScreens } from '@/features/design/domain/artifact-content'
-import { findElementByText, firstHeadingTarget } from '@/features/design/domain/content-editing'
+import {
+  describeDesignElementTarget,
+  findElementByText,
+  firstHeadingTarget,
+} from '@/features/design/domain/content-editing'
 import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { ProjectDesignArtifact, DesignScreen } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
@@ -108,6 +113,133 @@ function contextualProject(overrides: Partial<ProjectRecord> = {}): ProjectRecor
     designGenerationResult: artifact(),
     ...overrides,
   }
+}
+
+function supportProject(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
+  const [fixture] = createSourceProjectFixtures('owner_support')
+  const base: ProjectRecord = {
+    ...fixture!,
+    id: PROJECT_ID,
+    name: 'Deskly',
+    description: 'Support ticket workspace for customer service teams.',
+    featureCanvasState: {
+      ...fixture!.featureCanvasState!,
+      projectId: PROJECT_ID,
+      hierarchyRevision: 'features_support_r1',
+      nodes: [
+        {
+          id: 'root',
+          kind: 'project',
+          parentId: null,
+          title: 'Deskly',
+          description: 'Support ticket workspace for customer service teams.',
+          priority: null,
+          order: 0,
+        },
+        {
+          id: 'mod_support',
+          kind: 'module',
+          parentId: 'root',
+          title: 'Support operations',
+          description: '',
+          priority: null,
+          order: 0,
+        },
+        {
+          id: 'feat_ticket',
+          kind: 'feature',
+          parentId: 'mod_support',
+          title: 'Ticket management',
+          description: 'Support agents manage customer tickets.',
+          priority: 'must-have',
+          order: 0,
+        },
+        {
+          id: 'sub_escalation',
+          kind: 'subfeature',
+          parentId: 'feat_ticket',
+          title: 'Escalation rules',
+          description: 'Rules for escalating tickets.',
+          priority: 'must-have',
+          order: 0,
+        },
+        {
+          id: 'sub_permissions',
+          kind: 'subfeature',
+          parentId: 'feat_ticket',
+          title: 'Agent permissions',
+          description: 'What support agents and administrators can do.',
+          priority: 'must-have',
+          order: 1,
+        },
+        {
+          id: 'sub_lifecycle',
+          kind: 'subfeature',
+          parentId: 'feat_ticket',
+          title: 'Ticket lifecycle',
+          description: 'Assignment, priority, and status transitions.',
+          priority: 'must-have',
+          order: 2,
+        },
+      ],
+      updatedAt: NOW,
+    },
+    designGenerationResult: {
+      ...artifact(),
+      id: 'design_support',
+      screens: [
+        {
+          ...screen('screen_ticket_detail', 'Ticket Detail'),
+          featureIds: ['feat_ticket'],
+        },
+        {
+          ...screen('screen_ticket_queue', 'Ticket Queue'),
+          featureIds: ['feat_ticket'],
+        },
+      ],
+    },
+    acWorkspaceState: {
+      projectId: PROJECT_ID,
+      revision: 'ac_support_r1',
+      criteria: [
+        criterion('AC-S1', 'Assign tickets to support agents', 'feat_ticket', 'Support operations'),
+      ],
+      versions: [],
+      conversations: [],
+      activeConversationId: 'conv_support_ac',
+      source: {
+        operationId: 'op_support_ac',
+        sourcePrdRevision: 'prd_support_r1',
+        sourceMeaningfulPrdRevision: 'prd_support_m1',
+        sourceFeatureRevision: 'features_support_r1',
+        generatedAt: NOW,
+      },
+      nextDisplayNumber: 2,
+    },
+    initialPrdHandoff: {
+      operationId: 'op_support_prd',
+      projectId: PROJECT_ID,
+      projectName: 'Deskly',
+      hierarchyRevision: 'features_support_r1',
+      discoveryRevision: 'disc_support',
+      stackRevision: 'stack_support',
+      status: 'ready',
+      summary: 'Support ticket workspace.',
+      sections: [
+        {
+          id: 'sec_plan_internal',
+          heading: 'Plan Internal',
+          content: 'Support agents handle customer tickets in shared queues.',
+          featureIds: ['feat_ticket', 'sub_escalation', 'sub_permissions', 'sub_lifecycle'],
+        },
+      ],
+      featureTraceability: [],
+      generatedAt: NOW,
+    },
+  }
+  const seeded = initializePrdWorkspaceFromProject(base)
+  if (!seeded.ok) throw new Error('Expected support Spec seed')
+  return { ...base, prdWorkspaceState: seeded.state, ...overrides }
 }
 
 describe('Phase 3 assistant request routing', () => {
@@ -207,12 +339,13 @@ describe('Phase 3 contextual shortcuts', () => {
       },
     })
     const designShortcuts = generateContextualShortcuts({ target: 'design', project })
-    expect(designShortcuts.map((shortcut) => shortcut.label)).toEqual(
-      expect.arrayContaining(['Review Catalog layout', 'Review Checkout flow']),
-    )
+    expect(designShortcuts.map((shortcut) => shortcut.label)).toEqual([
+      'Edit Catalog heading',
+      'Edit Checkout heading',
+    ])
     expect(designShortcuts.map((shortcut) => shortcut.prompt).join(' ')).toContain('Shopfront')
     expect(designShortcuts.map((shortcut) => shortcut.label).join(' ')).not.toMatch(
-      /Fintrack|Transactions/,
+      /Fintrack|Transactions|Review /,
     )
 
     // A project without Checkout/Payment screens does not receive those shortcuts.
@@ -230,7 +363,7 @@ describe('Phase 3 contextual shortcuts', () => {
     expect(financeShortcuts.map((shortcut) => shortcut.label).join(' ')).not.toContain('Checkout')
   })
 
-  it('adapts AC and Build shortcuts to actual criteria and selected tasks', () => {
+  it('adapts AC and Build shortcuts to actual criteria and selected tasks', async () => {
     const project = contextualProject({
       acWorkspaceState: {
         projectId: PROJECT_ID,
@@ -285,10 +418,12 @@ describe('Phase 3 contextual shortcuts', () => {
       },
     })
     const acShortcuts = generateContextualShortcuts({ target: 'ac', project })
-    expect(acShortcuts.map((shortcut) => shortcut.label)).toContain('Check payment failures')
-    expect(
-      acShortcuts.find((shortcut) => shortcut.label === 'Check payment failures')?.prompt,
-    ).toContain('Payment processing')
+    const allAcShortcuts = acShortcuts
+      .map((shortcut) => `${shortcut.label} ${shortcut.prompt}`)
+      .join(' ')
+    expect(allAcShortcuts).toContain('Payment processing')
+    expect(allAcShortcuts).toContain('Reject invalid card payment')
+    expect(allAcShortcuts).not.toMatch(/Review testability|Align with Spec|coverage gaps/i)
 
     const workspace = initializeTaskWorkspace(
       PROJECT_ID,
@@ -321,7 +456,7 @@ describe('Phase 3 contextual shortcuts', () => {
       target: 'tasks',
       project: contextualProject({ taskWorkspaceState: workspace }),
     })
-    expect(withoutSelection.map((shortcut) => shortcut.label)).not.toContain('Split T-021')
+    expect(withoutSelection).toEqual([])
 
     const withSelection = generateContextualShortcuts({
       target: 'tasks',
@@ -335,6 +470,373 @@ describe('Phase 3 contextual shortcuts', () => {
     expect(withSelection.find((shortcut) => shortcut.label === 'Split T-021')?.prompt).toContain(
       'Integrate payment provider',
     )
+
+    const selectedAcContext = {
+      projectId: PROJECT_ID,
+      artifactId: `ac_${PROJECT_ID}`,
+      criterionId: 'AC-1',
+      moduleTitle: 'Checkout',
+      title: 'Reject invalid card payment',
+      givenText: 'a precondition',
+      whenText: 'an action occurs',
+      thenText: 'the expected result is visible',
+      additionalConditions: [],
+      featureId: 'feat_checkout',
+      sourceRequirementIds: [],
+      baseRevision: 'ac_r1',
+    }
+    const selectedShortcuts = generateContextualShortcuts({
+      target: 'ac',
+      project,
+      selectedContext: { target: 'ac', context: selectedAcContext },
+    })
+    const reviseShortcut = selectedShortcuts.find(
+      (shortcut) => shortcut.action.key === 'revise-criterion',
+    )!
+    const acResponse = await mockAcAssistantService.sendInstruction({
+      project,
+      workspace: project.acWorkspaceState!,
+      projectId: PROJECT_ID,
+      artifactId: `ac_${PROJECT_ID}`,
+      baseAcRevision: 'ac_r1',
+      sourcePrdRevision: 'prd_r1',
+      sourceFeatureRevision: 'features_r1',
+      instruction: reviseShortcut.prompt,
+      selectedContext: selectedAcContext,
+      delayMs: 0,
+    })
+    expect(acResponse.kind).toBe('proposal')
+    if (acResponse.kind === 'proposal') {
+      expect(acResponse.proposal.changes[0]?.kind).toBe('modify')
+      expect(acResponse.proposal.changes[0]?.after?.whenText).toContain('explicitly')
+    }
+  })
+
+  it('generates feature-specific Spec actions for the actual project and not for other domains', () => {
+    const support = supportProject()
+    const supportShortcuts = generateContextualShortcuts({ target: 'prd', project: support })
+    const supportText = supportShortcuts
+      .map((shortcut) => `${shortcut.label} ${shortcut.prompt}`)
+      .join(' ')
+    expect(supportText).toMatch(/Escalation rules/)
+    expect(supportText).toMatch(/Agent permissions/)
+    expect(supportText).toMatch(/Ticket lifecycle/)
+    expect(supportText).toContain('Plan Internal')
+    expect(supportText).toContain('Deskly')
+    expect(supportShortcuts.at(-1)?.label).toBe('Change technology stack')
+    expect(supportText).not.toMatch(
+      /Review Overview|Review Product Summary|Find missing requirements|Check scope consistency|Review testability/,
+    )
+    const supportAcText = generateContextualShortcuts({ target: 'ac', project: support })
+      .map((shortcut) => `${shortcut.label} ${shortcut.prompt}`)
+      .join(' ')
+    expect(supportAcText).toMatch(/Ticket management/i)
+    expect(supportAcText).not.toMatch(/Review testability|Align with Spec|coverage gaps/i)
+    const supportDesignText = generateContextualShortcuts({ target: 'design', project: support })
+      .map((shortcut) => `${shortcut.label} ${shortcut.prompt}`)
+      .join(' ')
+    expect(supportDesignText).toContain('Ticket Detail')
+    expect(supportDesignText).toContain('Ticket Queue')
+
+    const [finance] = createSourceProjectFixtures('owner_finance')
+    const financePrd = initializePrdWorkspaceFromProject(finance!)
+    if (!financePrd.ok) throw new Error('Expected finance Spec seed')
+    const financeProject = { ...finance!, prdWorkspaceState: financePrd.state }
+    const financeShortcuts = generateContextualShortcuts({ target: 'prd', project: financeProject })
+    const financeText = financeShortcuts
+      .map((shortcut) => `${shortcut.label} ${shortcut.prompt}`)
+      .join(' ')
+    expect(financeText).toContain('Fintrack')
+    expect(financeText).not.toMatch(
+      /Escalation rules|Agent permissions|Ticket lifecycle|support ticket/i,
+    )
+    const financeDesign = artifact()
+    financeDesign.projectId = finance!.id
+    financeDesign.screens = [
+      screen('screen_tx', 'Transactions'),
+      screen('screen_budget', 'Budgets'),
+    ]
+    const financeDesignText = generateContextualShortcuts({
+      target: 'design',
+      project: { ...finance!, designGenerationResult: financeDesign },
+    })
+      .map((shortcut) => `${shortcut.label} ${shortcut.prompt}`)
+      .join(' ')
+    expect(financeDesignText).toContain('Transactions')
+    expect(financeDesignText).not.toMatch(/Ticket Detail|Ticket Queue|support ticket/i)
+  })
+
+  it('prioritizes the selected Spec requirement and keeps internal identity out of prompts', () => {
+    const support = supportProject()
+    const document = support.prdWorkspaceState!.document
+    const selectedText = 'Support agents handle customer tickets in shared queues.'
+    const shortcuts = generateContextualShortcuts({
+      target: 'prd',
+      project: support,
+      selectedContext: {
+        target: 'prd',
+        context: {
+          projectId: PROJECT_ID,
+          documentId: document.id,
+          baseRevision: document.documentRevision,
+          blockId: null,
+          sectionId: 'sec_plan_internal',
+          sectionTitle: 'Plan Internal',
+          selectedText,
+          contextExcerpt: selectedText,
+        },
+      },
+    })
+    expect(shortcuts.length).toBeGreaterThan(0)
+    expect(shortcuts[0]?.prompt).toContain(selectedText)
+    expect(shortcuts.map((shortcut) => shortcut.prompt).join(' ')).not.toContain(
+      'sec_plan_internal',
+    )
+    expect(shortcuts.map((shortcut) => shortcut.prompt).join(' ')).not.toContain('feat_')
+    expect(shortcuts.map((shortcut) => shortcut.label).at(-1)).toBe('Change technology stack')
+  })
+
+  it('produces supported element-level Design suggestions and drops deleted entities', () => {
+    const designArtifact = artifact()
+    const project = contextualProject({ designGenerationResult: designArtifact })
+    const resolved = resolveDesignArtifactScreens(designArtifact)[0]!
+    const heading = firstHeadingTarget(resolved.html ?? '')!
+    const description = describeDesignElementTarget(resolved.html ?? '', heading)
+    if (!description.ok) throw new Error('Expected selected element description')
+    const selectedContext = {
+      target: 'design' as const,
+      context: {
+        projectId: PROJECT_ID,
+        artifactId: designArtifact.id,
+        versionId: designArtifact.versionId,
+        sourceRevision: designArtifact.versionId,
+        screenId: 'screen_catalog',
+        screenName: 'Catalog',
+        scope: 'element' as const,
+        elementId: heading.elementId ?? null,
+        elementKind: 'heading',
+        elementLabel: 'Catalog',
+        elementPath: [...(heading.path ?? [])],
+        elementTag: heading.tag,
+        elementSignature: heading.signature,
+      },
+    }
+    const shortcuts = generateContextualShortcuts({
+      target: 'design',
+      project,
+      selectedContext,
+    })
+    expect(shortcuts.map((shortcut) => shortcut.label)).toEqual(['Edit Catalog', 'Remove Catalog'])
+    expect(shortcuts.map((shortcut) => shortcut.prompt).join(' ')).toContain('Catalog screen')
+    expect(shortcuts.map((shortcut) => shortcut.prompt).join(' ')).not.toContain('de_')
+
+    const withoutCatalog: ProjectDesignArtifact = {
+      ...designArtifact,
+      screens: designArtifact.screens.filter((item) => item.id !== 'screen_catalog'),
+    }
+    const afterDelete = generateContextualShortcuts({
+      target: 'design',
+      project: contextualProject({ designGenerationResult: withoutCatalog }),
+      selectedContext,
+    })
+    expect(afterDelete.map((shortcut) => shortcut.label).join(' ')).not.toContain('Catalog')
+  })
+
+  it('removes shortcuts for deleted criteria and tasks', () => {
+    const base = contextualProject({
+      featureCanvasState: {
+        ...contextualProject().featureCanvasState!,
+        nodes: [
+          {
+            id: 'root',
+            kind: 'project',
+            parentId: null,
+            title: 'Shopfront',
+            description: '',
+            priority: 'must-have',
+            order: 0,
+          },
+          {
+            id: 'feat_checkout',
+            kind: 'feature',
+            parentId: 'root',
+            title: 'Payment processing',
+            description: '',
+            priority: 'must-have',
+            order: 1,
+          },
+        ],
+      },
+      acWorkspaceState: {
+        projectId: PROJECT_ID,
+        revision: 'ac_r1',
+        criteria: [criterion('AC-1', 'Reject invalid card payment', 'feat_checkout', 'Checkout')],
+        versions: [],
+        conversations: [],
+        activeConversationId: 'conv_ac',
+        source: {
+          operationId: 'op_r1',
+          sourcePrdRevision: 'prd_r1',
+          sourceMeaningfulPrdRevision: 'prd_m1',
+          sourceFeatureRevision: 'features_r1',
+          generatedAt: NOW,
+        },
+        nextDisplayNumber: 2,
+      },
+    })
+    const acSelection = {
+      target: 'ac' as const,
+      context: {
+        projectId: PROJECT_ID,
+        artifactId: `ac_${PROJECT_ID}`,
+        criterionId: 'AC-1',
+        moduleTitle: 'Checkout',
+        title: 'Reject invalid card payment',
+        givenText: 'a precondition',
+        whenText: 'an action occurs',
+        thenText: 'the expected result is visible',
+        additionalConditions: [],
+        featureId: 'feat_checkout',
+        sourceRequirementIds: [],
+        baseRevision: 'ac_r1',
+      },
+    }
+    const withCriterion = generateContextualShortcuts({
+      target: 'ac',
+      project: base,
+      selectedContext: acSelection,
+    })
+    expect(withCriterion.map((shortcut) => shortcut.prompt).join(' ')).toContain('AC-1')
+    const deletedCriterion = {
+      ...base,
+      acWorkspaceState: { ...base.acWorkspaceState!, criteria: [] },
+    }
+    expect(
+      generateContextualShortcuts({
+        target: 'ac',
+        project: deletedCriterion,
+        selectedContext: acSelection,
+      }),
+    ).toEqual([])
+
+    const workspace = initializeTaskWorkspace(
+      PROJECT_ID,
+      {
+        operationId: 'op_tasks_delete',
+        projectId: PROJECT_ID,
+        sourcePrdRevision: 'prd_r1',
+        sourceAcRevision: 'ac_r1',
+        sourceFeatureRevision: 'features_r1',
+        sourceStackRevision: 'stack_r1',
+        generatedAt: NOW,
+        tasks: [
+          {
+            id: 'task_only',
+            displayId: 'T-014',
+            title: 'Build ticket assignment',
+            description: 'Assign tickets to agents.',
+            groupId: 'core',
+            featureIds: [],
+            sourceRequirementIds: [],
+            sourceCriterionIds: [],
+            prerequisiteTaskIds: [],
+            status: 'To do',
+          },
+        ],
+      },
+      NOW,
+    )
+    const taskSelection = {
+      target: 'tasks' as const,
+      context: { projectId: PROJECT_ID, selectedTaskIds: ['task_only'] },
+    }
+    expect(
+      generateContextualShortcuts({
+        target: 'tasks',
+        project: contextualProject({ taskWorkspaceState: workspace }),
+        selectedContext: taskSelection,
+      }).map((shortcut) => shortcut.label),
+    ).toEqual(['Split T-014'])
+    const emptyTasks = { ...workspace, tasks: [] }
+    expect(
+      generateContextualShortcuts({
+        target: 'tasks',
+        project: contextualProject({ taskWorkspaceState: emptyTasks }),
+        selectedContext: taskSelection,
+      }),
+    ).toEqual([])
+  })
+
+  it('maps generated Spec and Design shortcuts to supported assistant behavior', async () => {
+    const support = supportProject()
+    const specShortcuts = generateContextualShortcuts({ target: 'prd', project: support })
+    const extendShortcut = specShortcuts.find((item) => item.label === 'Extend Escalation rules')!
+    const specResponse = await mockPrdAssistantService.sendInstruction({
+      project: support,
+      document: support.prdWorkspaceState!.document,
+      instruction: extendShortcut.prompt,
+      delayMs: 0,
+    })
+    expect(specResponse.kind).toBe('proposal')
+    if (specResponse.kind === 'proposal') {
+      expect(JSON.stringify(specResponse.proposal.proposedContent)).toContain('Escalation rules')
+      expect(specResponse.proposal.affectedSections.map((section) => section.heading)).toContain(
+        '1. Plan Internal',
+      )
+    }
+
+    const designArtifact = artifact()
+    const designProject = contextualProject({ designGenerationResult: designArtifact })
+    const designShortcuts = generateContextualShortcuts({
+      target: 'design',
+      project: designProject,
+    })
+    const headingShortcut = designShortcuts.find((item) => item.label === 'Edit Catalog heading')!
+    const resolved = resolveDesignArtifactScreens(designArtifact)[0]!
+    const heading = firstHeadingTarget(resolved.html ?? '')!
+    const designResponse = await mockDesignAssistantService.sendInstruction({
+      projectId: PROJECT_ID,
+      projectName: 'Shopfront',
+      artifactId: designArtifact.id,
+      versionId: designArtifact.versionId,
+      screenId: 'screen_catalog',
+      screenName: 'Catalog',
+      scope: 'frame',
+      screens: resolved ? [resolved, ...resolveDesignArtifactScreens(designArtifact).slice(1)] : [],
+      instruction: headingShortcut.prompt,
+      designDirection: designArtifact.designDirection,
+      sourceDocument: null,
+      criteria: [],
+      delayMs: 0,
+      elementPath: heading.path,
+      elementTag: heading.tag,
+      elementSignature: heading.signature,
+    })
+    expect(designResponse.kind).toBe('proposal')
+    expect(designResponse.proposal?.proposedScreens[0]?.html).toContain('New heading')
+    expect(designResponse.proposal?.proposedScreens[0]?.html).not.toContain('>Catalog</h1>')
+  })
+
+  it('keeps the technology stack shortcut honest and routes it to the canonical workflow', async () => {
+    const support = supportProject()
+    const shortcut = generateContextualShortcuts({ target: 'prd', project: support }).find(
+      (item) => item.label === 'Change technology stack',
+    )
+    expect(shortcut).toBeDefined()
+    expect(shortcut?.prompt).toContain('Deskly')
+    expect(shortcut?.prompt).toMatch(/Tech Stack/i)
+    expect(shortcut?.prompt).not.toMatch(
+      /I (?:have )?(?:changed|updated|saved) the (?:technology )?stack/i,
+    )
+    const response = await mockPrdAssistantService.sendInstruction({
+      project: support,
+      document: support.prdWorkspaceState!.document,
+      instruction: shortcut!.prompt,
+      delayMs: 0,
+    })
+    expect(response.kind).toBe('informational')
+    expect(response.assistantMessage).toContain('Tech Stack editor')
+    expect(response.assistantMessage).toContain('No technology stack changes were made')
   })
 
   it('submits a shortcut with its target and matching selected context', () => {

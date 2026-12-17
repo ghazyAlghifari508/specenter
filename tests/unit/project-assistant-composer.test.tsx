@@ -11,6 +11,7 @@ import {
   ProjectAssistantPanel,
   type ProjectAssistantPanelProps,
 } from '@/features/project-assistant/components/project-assistant-panel'
+import type { ContextualShortcut } from '@/features/project-assistant/domain/contextual-shortcuts'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   ProjectAssistantProvider,
@@ -356,6 +357,55 @@ describe('assistant composer auto-growth', () => {
     expect(
       composer().querySelector('button[aria-label="Remove Implement Monthly budget context"]'),
     ).toBeNull()
+  })
+
+  it('fills the composer from a shortcut without submitting and never overwrites a draft', async () => {
+    const shortcut: ContextualShortcut = {
+      id: 'prd-extend-feat',
+      label: 'Extend Checkout',
+      icon: 'plus',
+      prompt: 'Extend the functional requirements for Checkout in the Shopfront Spec.',
+      target: 'prd',
+      action: { kind: 'simple', key: 'extend-feature' },
+    }
+    await render({ shortcuts: [shortcut], draft: '' })
+    const strip = container.querySelector('[data-testid="assistant-shortcut-strip"]')!
+    const button = strip.querySelector<HTMLButtonElement>('button')!
+    expect(button.textContent).toContain('Extend Checkout')
+    await act(async () => {
+      button.click()
+    })
+    expect(handlers.onDraftChange).toHaveBeenCalledWith(shortcut.prompt)
+    expect(handlers.onSubmit).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(textarea())
+
+    await render({ shortcuts: [shortcut], draft: 'Existing typed draft' })
+    expect(container.querySelector('[data-testid="assistant-shortcut-strip"]')).toBeNull()
+    expect(handlers.onDraftChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the selected context chip metadata when submitting a filled draft', async () => {
+    const selectedContext = {
+      target: 'tasks' as const,
+      context: { projectId: 'project-1', selectedTaskIds: ['task_1'] },
+    }
+    await render({
+      target: 'tasks',
+      draft: 'Split T-014 into smaller tasks',
+      selectedContext,
+      contextLabel: 'Implement Monthly budget',
+    })
+    expect(composer().textContent).toContain('Implement Monthly budget')
+    const sendButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Send message"]',
+    )!
+    await act(async () => {
+      sendButton.click()
+    })
+    expect(handlers.onSubmit).toHaveBeenCalledWith('Split T-014 into smaller tasks', {
+      target: 'tasks',
+      context: selectedContext,
+    })
   })
 })
 
