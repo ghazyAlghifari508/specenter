@@ -265,7 +265,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders Map by default and switches between Map, Sitemap, and Wireframe', async () => {
+  it('renders Features Map by default and switches between Features Map, Sitemap, and Wireframe', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -314,7 +314,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const viewToggles = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).map((btn) => btn.textContent?.trim())
-    expect(viewToggles).toEqual(['Map', 'Sitemap', 'Wireframe'])
+    expect(viewToggles).toEqual(['Features Map', 'Sitemap', 'Wireframe'])
     expect(viewToggles).not.toContain('Explorer')
 
     // Switch to Sitemap: Relume-style page canvas renders on the same scope.
@@ -370,10 +370,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')).not.toBeNull()
     expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.readOnly).toBe(false)
 
-    // Switch back to Map.
+    // Switch back to Features Map.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Map')
+    ).find((btn) => btn.textContent?.trim() === 'Features Map')
     await clickElement(mapToggle ?? null)
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
@@ -639,7 +639,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
   })
 
-  it('renders reference mode without mutation controls in Map, Sitemap, and Wireframe', async () => {
+  it('renders reference mode without mutation controls in Features Map, Sitemap, and Wireframe', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -830,10 +830,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       ),
     ).toBe(false)
 
-    // Switching Map -> Sitemap preserves pages and selection without regenerating.
+    // Switching Features Map -> Sitemap preserves pages and selection without regenerating.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Map')
+    ).find((btn) => btn.textContent?.trim() === 'Features Map')
     await clickElement(mapToggle ?? null)
     await flushUi(4)
     const sitemapToggleAgain = Array.from(

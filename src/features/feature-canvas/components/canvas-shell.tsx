@@ -156,7 +156,7 @@ export function CanvasShell({
               value={scopeView}
               onValueChange={onScopeViewChange}
               options={[
-                { value: 'map', label: 'Map' },
+                { value: 'map', label: 'Features Map' },
                 { value: 'sitemap', label: 'Sitemap' },
                 { value: 'wireframe', label: 'Wireframe' },
               ]}
