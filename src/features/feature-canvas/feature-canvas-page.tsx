@@ -48,15 +48,9 @@ import type {
 } from './domain/hierarchy-schema'
 import { computeHierarchyRevision } from './domain/hierarchy-schema'
 import {
-  commandAddExclusion,
   commandAddNode,
   commandDeleteBranches,
-  commandExcludeBranch,
-  commandIncludeManualExclusion,
-  commandRemoveExclusion,
   commandReorderNode,
-  commandRestoreExclusion,
-  commandUpdateExclusion,
   commandUpdateNode,
   type CommandResult,
 } from './domain/hierarchy-commands'
@@ -66,11 +60,7 @@ import {
   getScopeExclusions,
   getVisibleHierarchyProjection,
 } from './domain/hierarchy-selectors'
-import {
-  VALID_PARENT_KIND,
-  getDescendantIds,
-  validateHierarchy,
-} from './domain/hierarchy-validation'
+import { getDescendantIds, validateHierarchy } from './domain/hierarchy-validation'
 import { runAutoLayoutInWorker } from './layout/layout-worker'
 import { useFeatureCanvasStore } from './store/feature-canvas-store'
 export interface FeatureCanvasPageProps {
@@ -591,103 +581,10 @@ function FeatureCanvasPageContent({
     [applyScopeCommand, canvasState, referenceMode],
   )
 
-  const handleScopeExcludeNode = useCallback(
-    (payload: { nodeId: string; reason: string }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      return applyScopeCommand(commandExcludeBranch(canvasState, payload.nodeId, payload.reason))
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
   const handleScopeDeleteNode = useCallback(
     (nodeId: string): string | undefined => {
       if (referenceMode || !canvasState) return 'This scope is read-only.'
       return applyScopeCommand(commandDeleteBranches(canvasState, [nodeId]))
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeAddExclusion = useCallback(
-    (payload: { title: string; reason: string }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      return applyScopeCommand(commandAddExclusion(canvasState, payload))
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeEditExclusion = useCallback(
-    (payload: { exclusionId: string; title: string; reason: string }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      return applyScopeCommand(commandUpdateExclusion(canvasState, payload))
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeRemoveExclusion = useCallback(
-    (exclusionId: string) => {
-      if (referenceMode || !canvasState) return
-      const error = applyScopeCommand(commandRemoveExclusion(canvasState, exclusionId))
-      if (error) setInlineToast(error)
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeRestoreSubmit = useCallback(
-    (payload: { exclusionId: string; destinationParentId: string }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      const error = applyScopeCommand(
-        commandRestoreExclusion(canvasState, payload.exclusionId, {
-          destinationParentId: payload.destinationParentId,
-        }),
-      )
-      return error
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeRestoreExclusion = useCallback(
-    (exclusionId: string) => {
-      if (referenceMode || !canvasState) return
-      const exclusion = getScopeExclusions(canvasState).find((item) => item.id === exclusionId)
-      if (!exclusion) return
-      const branchIds = new Set(exclusion.branchNodes.map((n) => n.id))
-      const root = exclusion.branchNodes.find((n) => !n.parentId || !branchIds.has(n.parentId))
-      if (!root) {
-        setScopeDialog({ kind: 'include-exclusion', exclusionId })
-        return
-      }
-      const originalParent = canvasState.nodes.find((n) => n.id === root.parentId)
-      const canRestoreInPlace =
-        originalParent != null && originalParent.kind === VALID_PARENT_KIND[root.kind]
-      if (!canRestoreInPlace) {
-        setScopeDialog({ kind: 'restore-exclusion', exclusionId })
-        return
-      }
-      const error = handleScopeRestoreSubmit({
-        exclusionId,
-        destinationParentId: root.parentId ?? '',
-      })
-      if (error) setInlineToast(error)
-    },
-    [canvasState, handleScopeRestoreSubmit, referenceMode],
-  )
-
-  const handleScopeIncludeExclusion = useCallback(
-    (payload: {
-      exclusionId: string
-      parentId: string
-      title: string
-      description: string
-      priority: FeaturePriority | null
-    }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      const result = commandIncludeManualExclusion(canvasState, payload.exclusionId, {
-        parentId: payload.parentId,
-        title: payload.title,
-        description: payload.description,
-        priority: payload.priority,
-      })
-      return applyScopeCommand(result)
     },
     [applyScopeCommand, canvasState, referenceMode],
   )
@@ -1100,8 +997,6 @@ function FeatureCanvasPageContent({
   const singleSelectedNode = selectedNodes.length === 1 ? selectedNodes[0]! : null
   const showInspector = inspectorOpen && selectedNodes.length > 0
 
-  const scopeExclusions = canvasState ? getScopeExclusions(canvasState) : []
-
   const mapInspectorPanel = showInspector ? (
     <aside
       aria-label="Node inspector"
@@ -1118,7 +1013,6 @@ function FeatureCanvasPageContent({
           onEditNode={(node) => setScopeDialog({ kind: 'edit-node', nodeId: node.id })}
           onAddChild={openAddChildDialog}
           onMoveNode={handleScopeMoveNode}
-          onExcludeNode={(node) => setScopeDialog({ kind: 'exclude-node', nodeId: node.id })}
           onDeleteNode={(node) => setScopeDialog({ kind: 'delete-node', nodeId: node.id })}
           onClose={() => setInspectorOpen(false)}
           onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
@@ -1245,8 +1139,6 @@ function FeatureCanvasPageContent({
             toolMode={toolMode}
             fitViewNonce={fitViewNonce}
             viewport={canvasState?.viewport ?? null}
-            exclusionCount={scopeExclusions.length}
-            onManageExclusions={() => setScopeDialog({ kind: 'exclusions' })}
             onSelectNodes={(nodeIds, openInspector) => setSelection(nodeIds, { openInspector })}
             onToggleCollapse={toggleCollapseNode}
             onChangeToolMode={setToolMode}
@@ -1260,24 +1152,12 @@ function FeatureCanvasPageContent({
         )}
       </CanvasShell>
       <ScopeDialogs
-        dialog={
-          referenceMode ? (scopeDialog?.kind === 'exclusions' ? scopeDialog : null) : scopeDialog
-        }
+        dialog={referenceMode ? null : scopeDialog}
         nodes={activeNodes}
-        exclusions={scopeExclusions}
-        editable={!referenceMode}
-        onOpenDialog={setScopeDialog}
-        onRemoveExclusion={handleScopeRemoveExclusion}
-        onRequestRestoreExclusion={handleScopeRestoreExclusion}
         onClose={() => setScopeDialog(null)}
         onAddNode={handleScopeAddNode}
         onEditNode={handleScopeEditNode}
-        onExcludeNode={handleScopeExcludeNode}
         onDeleteNode={handleScopeDeleteNode}
-        onAddExclusion={handleScopeAddExclusion}
-        onEditExclusion={handleScopeEditExclusion}
-        onIncludeExclusion={handleScopeIncludeExclusion}
-        onRestoreExclusion={handleScopeRestoreSubmit}
       />
     </>
   )

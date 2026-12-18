@@ -655,7 +655,7 @@ function SitemapCanvasInner({
         </div>
       ) : null}
 
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-20 -translate-x-1/2">
         <div className="pointer-events-auto">
           <CanvasZoomControls
             zoom={zoom}

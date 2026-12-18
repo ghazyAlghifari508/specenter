@@ -265,7 +265,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders the Scope Map by default and switches between Map and Sitemap', async () => {
+  it('renders Features by default and switches between Features and Sitemap', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -304,7 +304,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     ).toBe(true)
     expect(container.querySelector('input[aria-label="Search scope"]')).toBeNull()
 
-    // Map is the default view: React Flow canvas renders, Explorer is removed.
+    // Features is the default view: React Flow canvas renders, Explorer is removed.
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Show hierarchy outline"]')).toBeNull()
@@ -314,7 +314,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const viewToggles = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).map((btn) => btn.textContent?.trim())
-    expect(viewToggles).toEqual(['Map', 'Sitemap'])
+    expect(viewToggles).toEqual(['Features', 'Sitemap'])
     expect(viewToggles).not.toContain('Explorer')
     expect(viewToggles).not.toContain('Wireframe')
 
@@ -345,10 +345,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
     ).toBeNull()
 
-    // Switch back to Map.
+    // Switch back to Features.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Map')
+    ).find((btn) => btn.textContent?.trim() === 'Features')
     await clickElement(mapToggle ?? null)
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
@@ -591,7 +591,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(saved?.initialPrdHandoff ?? null).not.toBeNull()
   })
 
-  it('excludes a feature to Out of scope through the Map inspector and restores it with the same identity', async () => {
+  it('does not expose scope exclusion actions on the Features canvas', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -599,7 +599,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await renderFeatureCanvasRoute({ projectService })
     await flushUi(4)
 
-    // Select the canonical feature node directly on the Map.
     const invoiceNode = Array.from(
       container.querySelectorAll<HTMLElement>('.react-flow__node'),
     ).find((node) => node.textContent?.includes('Invoice builder'))
@@ -607,57 +606,13 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(invoiceNode ?? null)
     await flushUi(4)
     expect(container.textContent).toContain('feature details')
-    expect(container.textContent).toContain('Invoice builder')
 
-    const excludeAction = Array.from(container.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.trim() === 'Exclude from scope',
-    )
-    expect(excludeAction).toBeDefined()
-    await clickElement(excludeAction ?? null)
-    await flushUi(4)
-
-    const reasonInput = document.body.querySelector<HTMLTextAreaElement>('#scope-exclude-reason')
-    expect(reasonInput).not.toBeNull()
-    await setInputValue(reasonInput!, 'Deferred to phase two')
-    await flushUi(2)
-    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
-    const confirmButton = Array.from(dialog.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.trim() === 'Exclude from scope',
-    )
-    await clickElement(confirmButton ?? null)
-    await flushUi(6)
-
-    // Feature removed from the active scope; recorded under Out of scope.
-    expect(container.querySelector('[data-testid="canvas-node-feat_inv"]')).toBeNull()
-    const stateAfterExclude = useFeatureCanvasStore.getState().canvasState
-    expect(stateAfterExclude?.nodes.some((n) => n.id === 'feat_inv')).toBe(false)
-    expect(stateAfterExclude?.scopeExclusions[0]?.title).toBe('Invoice builder')
-    expect(stateAfterExclude?.scopeExclusions[0]?.branchNodes.map((n) => n.id)).toContain(
-      'feat_inv',
-    )
-
-    const outOfScopeButton = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Out of scope"]',
-    )
-    expect(outOfScopeButton).not.toBeNull()
-    await clickElement(outOfScopeButton)
-    await flushUi(4)
-    const exclusionsDialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
-    expect(exclusionsDialog.textContent).toContain('Invoice builder')
-    expect(exclusionsDialog.textContent).toContain('Deferred to phase two')
-
-    const restoreButton = Array.from(exclusionsDialog.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.trim() === 'Restore to scope',
-    )
-    await clickElement(restoreButton ?? null)
-    await flushUi(6)
-
-    const stateAfterRestore = useFeatureCanvasStore.getState().canvasState
-    expect(stateAfterRestore?.scopeExclusions).toEqual([])
-    const restored = stateAfterRestore?.nodes.find((n) => n.id === 'feat_inv')
-    expect(restored?.title).toBe('Invoice builder')
-    expect(restored?.parentId).toBe('mod_billing')
-    expect(container.querySelector('[data-testid="canvas-node-feat_inv"]')).not.toBeNull()
+    expect(
+      Array.from(container.querySelectorAll('button')).some(
+        (btn) => btn.textContent?.trim() === 'Exclude from scope',
+      ),
+    ).toBe(false)
+    expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
   })
 
   it('renders reference mode without mutation controls in Map and Sitemap', async () => {
@@ -674,22 +629,9 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(findButtonByText(container, 'Add feature')).toBeNull()
     expect(container.querySelector('select[aria-label^="Priority for"]')).toBeNull()
     expect(container.querySelector('button[aria-label^="More actions for"]')).toBeNull()
-    const outOfScopeButton = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Out of scope"]',
-    )
-    expect(outOfScopeButton).not.toBeNull()
-    await clickElement(outOfScopeButton)
-    await flushUi(3)
-    const exclusionsDialog = document.body.querySelector<HTMLElement>('[role="dialog"]')!
-    expect(exclusionsDialog.textContent).toContain('No explicit exclusions yet.')
-    expect(findButtonByText(exclusionsDialog, 'Add exclusion')).toBeNull()
-    const closeDialogButton = Array.from(exclusionsDialog.querySelectorAll('button')).find(
-      (btn) => btn.textContent?.trim() === 'Close',
-    )
-    await clickElement(closeDialogButton ?? null)
-    await flushUi(2)
+    expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
 
-    // Map node selection stays read-only: no edit, exclude, delete, or add actions.
+    // Map node selection stays read-only: no edit, delete, or add actions.
     const invoiceNode = Array.from(
       container.querySelectorAll<HTMLElement>('.react-flow__node'),
     ).find((node) => node.textContent?.includes('Invoice builder'))
@@ -845,10 +787,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(savedPages.some((page) => page.name === 'New page')).toBe(true)
     expect(savedPages.some((page) => page.name === 'Should not persist')).toBe(false)
 
-    // Switching Map -> Sitemap preserves pages and selection without regenerating.
+    // Switching Features -> Sitemap preserves pages and selection without regenerating.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Map')
+    ).find((btn) => btn.textContent?.trim() === 'Features')
     await clickElement(mapToggle ?? null)
     await flushUi(4)
     const sitemapToggleAgain = Array.from(

@@ -60,7 +60,7 @@ export function SitemapWorkspaceView({
                 </Button>
               ) : null}
               <Button type="button" variant="secondary" size="sm" onClick={onOpenMap}>
-                Open Map
+                Open Features
               </Button>
             </div>
           }

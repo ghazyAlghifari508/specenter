@@ -1,7 +1,6 @@
 import {
   ArrowDown,
   ArrowUp,
-  Ban,
   ChevronDown,
   ChevronRight,
   FolderKanban,
@@ -26,7 +25,6 @@ export interface NodeInspectorProps {
   onEditNode?: (node: FeatureHierarchyNode) => void
   onAddChild?: (node: FeatureHierarchyNode) => void
   onMoveNode?: (nodeId: string, direction: 'up' | 'down') => void
-  onExcludeNode?: (node: FeatureHierarchyNode) => void
   onDeleteNode?: (node: FeatureHierarchyNode) => void
 }
 
@@ -42,7 +40,6 @@ export function NodeInspector({
   onEditNode,
   onAddChild,
   onMoveNode,
-  onExcludeNode,
   onDeleteNode,
 }: NodeInspectorProps) {
   const parent = node.parentId ? allNodes.find((item) => item.id === node.parentId) : null
@@ -57,7 +54,6 @@ export function NodeInspector({
   const siblingIndex = siblings.findIndex((item) => item.id === node.id)
   const childKindLabel =
     node.kind === 'project' ? 'module' : node.kind === 'module' ? 'feature' : 'subfeature'
-  const canExclude = node.kind === 'feature' || node.kind === 'subfeature'
 
   return (
     <div className="nodrag nopan nowheel flex h-full flex-col">
@@ -199,19 +195,6 @@ export function NodeInspector({
               Move down
             </Button>
           </div>
-        ) : null}
-
-        {editable && canExclude && onExcludeNode ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start gap-1.5"
-            onClick={() => onExcludeNode(node)}
-          >
-            <Ban className="size-3.5" aria-hidden="true" />
-            Exclude from scope
-          </Button>
         ) : null}
 
         {editable && node.kind !== 'project' && onDeleteNode ? (

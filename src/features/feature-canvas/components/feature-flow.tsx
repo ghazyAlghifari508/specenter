@@ -9,9 +9,7 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Ban } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 import {
   type FeatureHierarchyNode,
@@ -53,8 +51,6 @@ export interface FeatureFlowProps {
   toolMode: CanvasToolMode
   fitViewNonce: number
   viewport?: ViewportState | null
-  exclusionCount?: number
-  onManageExclusions?: () => void
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
   onChangeToolMode: (mode: CanvasToolMode) => void
@@ -70,8 +66,6 @@ function FeatureFlowCanvasInner({
   toolMode,
   fitViewNonce,
   viewport,
-  exclusionCount = 0,
-  onManageExclusions,
   onSelectNodes,
   onToggleCollapse,
   onChangeToolMode,
@@ -495,8 +489,9 @@ function FeatureFlowCanvasInner({
         </div>
       </div>
 
-      {/* Bottom Zoom Controls */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+      {/* Bottom Zoom Controls — centered on the full workspace so the right
+          inspector never shifts the camera controls. */}
+      <div className="pointer-events-none fixed bottom-4 left-1/2 z-20 -translate-x-1/2">
         <div className="pointer-events-auto">
           <CanvasZoomControls
             zoom={zoom}
@@ -509,26 +504,6 @@ function FeatureFlowCanvasInner({
           />
         </div>
       </div>
-
-      {/* Out of scope access lives on the Map canvas. */}
-      {onManageExclusions ? (
-        <div className="pointer-events-none absolute top-4 right-4 z-20">
-          <div className="pointer-events-auto">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-label={`Out of scope (${exclusionCount})`}
-              className="h-8 gap-1.5 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
-              onClick={onManageExclusions}
-            >
-              <Ban className="size-3.5" aria-hidden="true" />
-              <span>Out of scope</span>
-              <span className="text-foreground-muted">{exclusionCount}</span>
-            </Button>
-          </div>
-        </div>
-      ) : null}
 
       {viewAllFeatureId ? (
         <Dialog

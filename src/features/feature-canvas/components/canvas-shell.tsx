@@ -143,25 +143,26 @@ export function CanvasShell({
         </div>
       ) : null}
 
-      {/* Main Workspace Area: Map/Sitemap + Right Inspector */}
+      {/* Main Workspace Area: Features/Sitemap + Right Inspector */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-canvas-bg">
-        <main className="relative min-w-0 flex-1 overflow-hidden">
-          {/* Floating Map/Sitemap switcher */}
-          <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
-            <div className="pointer-events-auto rounded-[10px] border border-border bg-surface/95 p-0.5 shadow-[var(--shadow-composer)] backdrop-blur-sm">
-              <SegmentedControl<ScopeView>
-                ariaLabel="Scope view"
-                size="sm"
-                className="border-transparent bg-transparent"
-                value={scopeView}
-                onValueChange={onScopeViewChange}
-                options={[
-                  { value: 'map', label: 'Map' },
-                  { value: 'sitemap', label: 'Sitemap' },
-                ]}
-              />
-            </div>
+        {/* The view switcher is centered on the full workspace, not the canvas
+            column, so opening the inspector never shifts it. */}
+        <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
+          <div className="pointer-events-auto rounded-[10px] border border-border bg-surface/95 p-0.5 shadow-[var(--shadow-composer)] backdrop-blur-sm">
+            <SegmentedControl<ScopeView>
+              ariaLabel="Scope view"
+              size="sm"
+              className="border-transparent bg-transparent"
+              value={scopeView}
+              onValueChange={onScopeViewChange}
+              options={[
+                { value: 'map', label: 'Features' },
+                { value: 'sitemap', label: 'Sitemap' },
+              ]}
+            />
           </div>
+        </div>
+        <main className="relative min-w-0 flex-1 overflow-hidden">
           <div className="relative flex h-full w-full flex-col">{children}</div>
         </main>
         {inspectorAside}
