@@ -20,7 +20,7 @@ export interface SitemapGenerationInput {
   projectId: string
   confirmedDiscovery: ConfirmedDiscoveryContext
   featureCanvas: ProjectFeatureCanvasState
-  /** Existing sitemap state, when present (used only by explicit reconciliation). */
+  /** Existing sitemap state, when present, to preserve stable page identities. */
   existing?: ProjectSitemapState | null
 }
 
@@ -69,7 +69,7 @@ function nextAvailableSlug(pages: readonly SitemapPage[], desired: string): stri
  * of the screen/page that supports it. A feature with no subfeatures remains
  * represented by its own confirmed capability instead of inventing detail.
  */
-export function createFeatureSections(
+function createFeatureSections(
   feature: FeatureHierarchyNode,
   nodes: readonly FeatureHierarchyNode[],
   usedIds: Set<string>,

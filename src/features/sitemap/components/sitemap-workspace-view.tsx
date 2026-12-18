@@ -1,4 +1,3 @@
-import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { SitemapWorkspace } from '../hooks/use-sitemap-workspace'
@@ -18,7 +17,7 @@ export function SitemapWorkspaceView({
   onOpenMap,
   onError,
 }: SitemapWorkspaceViewProps) {
-  const { state, sourceStatus, settingsPageId } = workspace
+  const { state, settingsPageId } = workspace
 
   if (state?.applicability === 'not-applicable') {
     return (
@@ -45,24 +44,9 @@ export function SitemapWorkspaceView({
           title="Sitemap needs a confirmed Scope"
           description={description}
           action={
-            <div className="flex items-center gap-2">
-              {editable ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    const error = workspace.createFirstPage()
-                    if (error) onError(error)
-                  }}
-                >
-                  Create page
-                </Button>
-              ) : null}
-              <Button type="button" variant="secondary" size="sm" onClick={onOpenMap}>
-                Open Features
-              </Button>
-            </div>
+            <Button type="button" variant="secondary" size="sm" onClick={onOpenMap}>
+              Open Features
+            </Button>
           }
         />
       </div>
@@ -72,14 +56,6 @@ export function SitemapWorkspaceView({
   const settingsPage = settingsPageId
     ? (state.pages.find((page) => page.id === settingsPageId) ?? null)
     : null
-  const showSourceBanner = !sourceStatus.inSync
-  const bannerDescription = sourceStatus.scopeChanged
-    ? sourceStatus.hasReferenceIssues
-      ? `Scope changed since this sitemap was derived, and ${sourceStatus.missingLinkCount} linked reference${sourceStatus.missingLinkCount === 1 ? '' : 's'} no longer exist in Scope.`
-      : 'Scope changed since this sitemap was derived.'
-    : sourceStatus.hasReferenceIssues
-      ? `${sourceStatus.missingLinkCount} linked reference${sourceStatus.missingLinkCount === 1 ? '' : 's'} no longer exist in Scope.`
-      : ''
 
   return (
     <div className="relative h-full w-full">
@@ -93,7 +69,6 @@ export function SitemapWorkspaceView({
         onSelectPage={workspace.setSelectedPageId}
         onRenamePage={workspace.renamePage}
         onRenameSection={workspace.renameSection}
-        onAddPage={workspace.addPage}
         onAddSection={workspace.addSection}
         onReorderPage={workspace.reorderPage}
         onReorderSection={workspace.reorderSection}
@@ -105,30 +80,6 @@ export function SitemapWorkspaceView({
         onArrange={workspace.arrange}
         onError={onError}
       />
-
-      {showSourceBanner ? (
-        <div
-          role="status"
-          className="pointer-events-none absolute top-14 left-1/2 z-20 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2 rounded-[9px] border border-border bg-surface/95 px-3 py-1.5 text-[12px] text-foreground shadow-[var(--shadow-composer)] backdrop-blur-sm"
-        >
-          <RefreshCw className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-          <span className="min-w-0">{bannerDescription}</span>
-          {editable ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="pointer-events-auto h-7 shrink-0 px-2.5 text-[12px]"
-              onClick={() => {
-                const error = workspace.reconcile()
-                if (error) onError(error)
-              }}
-            >
-              Reconcile with Scope
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
 
       {settingsPage ? (
         <SitemapPageSettingsDialog

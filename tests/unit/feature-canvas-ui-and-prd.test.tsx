@@ -329,7 +329,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Authentication')
     expect(container.textContent).toContain('Billing')
     expect(container.textContent).not.toContain('Dashboard')
-    expect(container.textContent).toContain('Add page')
+    expect(container.textContent).toContain('Arrange')
     expect(
       container.querySelector(
         '[data-testid="sitemap-canvas"] [data-testid="adaptive-grid-background"]',
@@ -649,7 +649,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(sitemapToggle ?? null)
     await flushUi(8)
     expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
-    expect(findButtonByText(container, 'Add page')).toBeNull()
     expect(findButtonByText(container, 'Arrange')).toBeNull()
     expect(container.querySelector('button[aria-label^="Page actions for"]')).toBeNull()
 
@@ -769,11 +768,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
     await flushUi(4)
 
-    const addPageButton = findButtonByText(container, 'Add page')
-    await clickElement(addPageButton)
-    await flushUi(5)
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe('New page')
-
     await flushUi(70)
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
@@ -784,8 +778,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(renamed).toBeDefined()
     expect(renamed?.slug).toBe('/billing')
     expect(renamed?.sections.some((section) => section.title === 'Summary')).toBe(true)
-    expect(savedPages.some((page) => page.name === 'New page')).toBe(true)
     expect(savedPages.some((page) => page.name === 'Should not persist')).toBe(false)
+    expect(
+      Array.from(container.querySelectorAll('button')).some(
+        (button) => button.textContent?.trim() === 'Add page',
+      ),
+    ).toBe(false)
 
     // Switching Features -> Sitemap preserves pages and selection without regenerating.
     const mapToggle = Array.from(

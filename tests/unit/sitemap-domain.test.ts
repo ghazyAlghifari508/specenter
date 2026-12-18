@@ -7,7 +7,6 @@ import {
   type ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import {
-  commandAddPage,
   commandAddSection,
   commandApplySitemapAutoLayout,
   commandCommitSitemapLayout,
@@ -21,15 +20,8 @@ import {
   commandUpdatePageMeta,
 } from '@/features/sitemap/domain/sitemap-commands'
 import { generateSitemapFromScope } from '@/features/sitemap/domain/sitemap-generator'
-import { reconcileSitemapWithScope } from '@/features/sitemap/domain/sitemap-reconcile'
-import {
-  getSitemapSourceStatus,
-  resolveSitemapPositions,
-} from '@/features/sitemap/domain/sitemap-selectors'
-import {
-  normalizeSitemapSlug,
-  type ProjectSitemapState,
-} from '@/features/sitemap/domain/sitemap-schema'
+import { resolveSitemapPositions } from '@/features/sitemap/domain/sitemap-selectors'
+import type { ProjectSitemapState } from '@/features/sitemap/domain/sitemap-schema'
 import { validateSitemap } from '@/features/sitemap/domain/sitemap-validation'
 import { computeSitemapLayoutPositions } from '@/features/sitemap/layout/sitemap-layout'
 import {
@@ -434,38 +426,11 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(fit.zoom).toBeLessThanOrEqual(1)
     expect((bounds.x + bounds.width / 2) * fit.zoom + fit.x).toBeCloseTo(500, 0)
     expect((bounds.y + bounds.height / 2) * fit.zoom + fit.y).toBeCloseTo(350, 0)
-    expect(
-      isSitemapViewportValid({
-        viewport: fit,
-        bounds,
-        canvasWidth: 1000,
-        canvasHeight: 700,
-      }),
-    ).toBe(true)
-    expect(
-      isSitemapViewportValid({
-        viewport: { x: 99_999, y: 99_999, zoom: 1 },
-        bounds,
-        canvasWidth: 1000,
-        canvasHeight: 700,
-      }),
-    ).toBe(false)
-    expect(
-      isSitemapViewportValid({
-        viewport: { x: 0, y: 0, zoom: 5 },
-        bounds,
-        canvasWidth: 1000,
-        canvasHeight: 700,
-      }),
-    ).toBe(false)
-    expect(
-      isSitemapViewportValid({
-        viewport: null,
-        bounds,
-        canvasWidth: 1000,
-        canvasHeight: 700,
-      }),
-    ).toBe(false)
+    expect(isSitemapViewportValid(fit)).toBe(true)
+    // Exploring an empty region is valid and must survive remounts.
+    expect(isSitemapViewportValid({ x: 99_999, y: 99_999, zoom: 1 })).toBe(true)
+    expect(isSitemapViewportValid({ x: 0, y: 0, zoom: 5 })).toBe(false)
+    expect(isSitemapViewportValid(null)).toBe(false)
 
     const assignment = state.pages.find((page) => page.name === 'Assignment')!
     const stale = commandCommitSitemapLayout(state, {
@@ -487,119 +452,113 @@ describe('R3 sitemap generation from confirmed scope', () => {
 })
 
 describe('R3 sitemap page and section editing commands', () => {
-  it('adds, renames, reorders, reparents, and deletes pages and sections with validation', () => {
+  it('renames, reorders, reparents, and deletes pages and sections with validation', () => {
     const { state } = supportSitemap()
     const dashboard = state.pages.find((page) => page.name === 'Ticket management')!
     const inbox = state.pages.find((page) => page.name === 'Reporting')!
     const settings = state.pages.find((page) => page.name === 'Administration')!
 
-    const added = commandAddPage(state, { name: 'Knowledge Base', parentPageId: dashboard.id })
-    expect(added.ok).toBe(true)
-    expect(added.createdPageId).toBeTruthy()
-    const addedState = added.nextState!
-    const addedPage = addedState.pages.find((page) => page.id === added.createdPageId)!
-    expect(addedPage.slug).toBe('/knowledge-base')
-    expect(normalizeSitemapSlug('  /Tickets//New  ')).toBe('/tickets/new')
-
-    const renamed = commandUpdatePageMeta(addedState, {
-      pageId: addedPage.id,
-      name: 'Help Library',
-      slug: '/help',
-      title: 'Help Library | Plan Internal',
+    const renamed = commandUpdatePageMeta(state, {
+      pageId: inbox.id,
+      name: 'Support Queue',
+      slug: '/support-queue',
+      title: 'Support Queue | Plan Internal',
       description: 'Guides for support agents.',
     })
     expect(renamed.ok).toBe(true)
-    const renamedPage = renamed.nextState!.pages.find((page) => page.id === addedPage.id)!
-    expect(renamedPage.id).toBe(addedPage.id)
-    expect(renamedPage.name).toBe('Help Library')
-    expect(renamedPage.slug).toBe('/help')
+    const renamedPage = renamed.nextState!.pages.find((page) => page.id === inbox.id)!
+    expect(renamedPage.id).toBe(inbox.id)
+    expect(renamedPage.name).toBe('Support Queue')
+    expect(renamedPage.slug).toBe('/support-queue')
 
     const duplicateSlug = commandUpdatePageMeta(renamed.nextState!, {
-      pageId: addedPage.id,
-      slug: '/reporting',
+      pageId: settings.id,
+      slug: '/support-queue',
     })
     expect(duplicateSlug.ok).toBe(false)
     expect(duplicateSlug.nextState).toBeUndefined()
-    expect(renamed.nextState!.pages.find((page) => page.id === addedPage.id)?.slug).toBe('/help')
+    expect(renamed.nextState!.pages.find((page) => page.id === inbox.id)?.slug).toBe(
+      '/support-queue',
+    )
 
     const sectionAdded = commandAddSection(renamed.nextState!, {
-      pageId: addedPage.id,
-      title: 'Search articles',
+      pageId: inbox.id,
+      title: 'Saved views',
     })
     expect(sectionAdded.ok).toBe(true)
     const sectionId = sectionAdded.createdSectionId!
     const sectionRenamed = commandRenameSection(sectionAdded.nextState!, {
-      pageId: addedPage.id,
-      sectionId: sectionId,
-      title: 'Search help articles',
+      pageId: inbox.id,
+      sectionId,
+      title: 'Team views',
     })
     const afterRename = commandAddSection(sectionRenamed.nextState!, {
-      pageId: addedPage.id,
-      title: 'Popular topics',
+      pageId: inbox.id,
+      title: 'Popular filters',
     })
     const secondSectionId = afterRename.createdSectionId!
     const reorderedSections = commandReorderSection(afterRename.nextState!, {
-      pageId: addedPage.id,
+      pageId: inbox.id,
       sectionId: secondSectionId,
       direction: 'up',
     })
     expect(reorderedSections.ok).toBe(true)
     const reorderedSectionTitles = reorderedSections
-      .nextState!.pages.find((page) => page.id === addedPage.id)!
+      .nextState!.pages.find((page) => page.id === inbox.id)!
       .sections.sort((a, b) => a.order - b.order)
       .map((section) => section.title)
-    expect(reorderedSectionTitles).toEqual(['Popular topics', 'Search help articles'])
+    expect(reorderedSectionTitles.slice(-2)).toEqual(['Popular filters', 'Team views'])
 
     const deletedSection = commandDeleteSection(reorderedSections.nextState!, {
-      pageId: addedPage.id,
+      pageId: inbox.id,
       sectionId,
     })
     expect(deletedSection.ok).toBe(true)
     expect(
       deletedSection
-        .nextState!.pages.find((page) => page.id === addedPage.id)!
+        .nextState!.pages.find((page) => page.id === inbox.id)!
         .sections.map((section) => section.id),
     ).not.toContain(sectionId)
 
-    const reordered = commandReorderPage(renamed.nextState!, addedPage.id, 'up')
+    const reordered = commandReorderPage(renamed.nextState!, inbox.id, 'up')
     expect(reordered.ok).toBe(true)
     const siblingOrder = reordered
       .nextState!.pages.filter((page) => page.parentPageId === dashboard.id)
       .sort((a, b) => a.order - b.order)
       .map((page) => page.id)
-    expect(siblingOrder.indexOf(addedPage.id)).toBeGreaterThanOrEqual(0)
-    expect(siblingOrder.indexOf(addedPage.id)).toBeLessThan(siblingOrder.indexOf(settings.id))
+    expect(siblingOrder.indexOf(inbox.id)).toBeGreaterThanOrEqual(0)
+    expect(siblingOrder.indexOf(inbox.id)).toBeLessThan(siblingOrder.indexOf(settings.id))
 
-    const childAdded = commandAddPage(reordered.nextState!, {
-      name: 'Report Details',
-      parentPageId: inbox.id,
-    })
-    expect(childAdded.ok).toBe(true)
-    const childId = childAdded.createdPageId!
-    const withChild = childAdded.nextState!
+    const nested = commandReparentPage(reordered.nextState!, settings.id, inbox.id)
+    expect(nested.ok).toBe(true)
+    expect(nested.nextState!.pages.find((page) => page.id === settings.id)?.parentPageId).toBe(
+      inbox.id,
+    )
 
-    const cycle = commandReparentPage(withChild, inbox.id, childId)
+    const cycle = commandReparentPage(nested.nextState!, inbox.id, settings.id)
     expect(cycle.ok).toBe(false)
     expect(cycle.error).toMatch(/descendant/i)
-    const self = commandReparentPage(withChild, inbox.id, inbox.id)
+    const self = commandReparentPage(nested.nextState!, inbox.id, inbox.id)
     expect(self.ok).toBe(false)
-    const rootMove = commandReparentPage(withChild, dashboard.id, inbox.id)
+    const rootMove = commandReparentPage(nested.nextState!, dashboard.id, inbox.id)
     expect(rootMove.ok).toBe(false)
 
-    const reparented = commandReparentPage(withChild, addedPage.id, dashboard.id)
-    expect(reparented.ok).toBe(true)
-    const rootDelete = commandDeletePage(reparented.nextState!, dashboard.id)
+    const restored = commandReparentPage(nested.nextState!, settings.id, dashboard.id)
+    expect(restored.ok).toBe(true)
+    const nestedAgain = commandReparentPage(restored.nextState!, settings.id, inbox.id)
+    expect(nestedAgain.ok).toBe(true)
+    const rootDelete = commandDeletePage(nestedAgain.nextState!, dashboard.id)
     expect(rootDelete.ok).toBe(false)
-    const deleteInbox = commandDeletePage(reparented.nextState!, inbox.id)
+    const deleteInbox = commandDeletePage(nestedAgain.nextState!, inbox.id)
     expect(deleteInbox.ok).toBe(true)
     const remainingIds = deleteInbox.nextState!.pages.map((page) => page.id)
     expect(remainingIds).not.toContain(inbox.id)
-    expect(remainingIds).not.toContain(childId)
+    expect(remainingIds).not.toContain(settings.id)
     expect(validateSitemap(deleteInbox.nextState!.pages).valid).toBe(true)
   })
 })
 
-describe('R3 sitemap persistence, scope linking, and reconciliation', () => {
+describe('R3 sitemap persistence and scope linking', () => {
   it('persists sitemap edits through the project service and keeps Scope features intact on page deletion', async () => {
     const service = createMockProjectService()
     const { canvas, state } = supportSitemap()
@@ -673,117 +632,6 @@ describe('R3 sitemap persistence, scope linking, and reconciliation', () => {
       featureCanvas: legacy!.featureCanvasState!,
     })
     expect(generatedForLegacy.status).toBe('ready')
-  })
-
-  it('flags stale scope references and reconciles without overwriting manual sitemap edits', () => {
-    const serviceProject = makeProject({
-      id: 'proj_scope_change',
-      ownerId: OWNER_ID,
-    })
-    const { context, canvas, state } = supportSitemap()
-    const inbox = state.pages.find((page) => page.name === 'Reporting')!
-    const manual = commandUpdatePageMeta(state, {
-      pageId: inbox.id,
-      name: 'Support Queue',
-      slug: '/support-queue',
-      title: 'Support Queue | Plan Internal',
-      description: 'Manually edited queue description.',
-    }).nextState!
-    const withSection = commandAddSection(manual, {
-      pageId: inbox.id,
-      title: 'Saved views',
-    }).nextState!
-    const withManualPosition = commandCommitSitemapLayout(withSection, {
-      [inbox.id]: { x: 777, y: 333 },
-    })
-
-    // Simulate a Scope change: remove one feature and add a new capability.
-    const removedFeature = canvas.nodes.find(
-      (node) => node.kind === 'feature' && /internal notes/i.test(node.title),
-    )!
-    const nextNodes: FeatureHierarchyNode[] = canvas.nodes
-      .filter((node) => node.id !== removedFeature.id && node.parentId !== removedFeature.id)
-      .map((node) => {
-        if (node.id !== 'node_root') {
-          return node
-        }
-        return node
-      })
-    const ticketModule = nextNodes.find((node) => node.title === 'Ticket Management')!
-    nextNodes.push({
-      id: 'feat_ctx_knowledge_base',
-      kind: 'feature',
-      parentId: ticketModule.id,
-      title: 'Knowledge base',
-      description: 'Confirmed help articles for support agents.',
-      priority: 'should-have',
-      order: 99,
-    })
-    nextNodes.push({
-      id: 'sub_ctx_kb_search',
-      kind: 'subfeature',
-      parentId: 'feat_ctx_knowledge_base',
-      title: 'Search articles',
-      description: 'Find confirmed help articles.',
-      priority: 'should-have',
-      order: 0,
-    })
-    const nextCanvas: ProjectFeatureCanvasState = {
-      ...canvas,
-      nodes: nextNodes,
-      hierarchyRevision: computeHierarchyRevision(nextNodes),
-    }
-
-    const status = getSitemapSourceStatus(
-      withManualPosition,
-      nextCanvas.nodes,
-      nextCanvas.hierarchyRevision,
-    )
-    expect(status.scopeChanged).toBe(true)
-    expect(status.hasReferenceIssues).toBe(true)
-    expect(status.missingFeatureIds).toContain(removedFeature.id)
-
-    const reconciled = reconcileSitemapWithScope({
-      projectId: serviceProject.id,
-      confirmedDiscovery: context,
-      featureCanvas: nextCanvas,
-      existing: withManualPosition,
-    })
-    expect(reconciled.status).toBe('ready')
-    if (reconciled.status !== 'ready') {
-      return
-    }
-    const nextInbox = reconciled.state.pages.find((page) => page.id === inbox.id)!
-    expect(nextInbox.name).toBe('Support Queue')
-    expect(nextInbox.slug).toBe('/support-queue')
-    expect(nextInbox.title).toBe('Support Queue | Plan Internal')
-    expect(nextInbox.description).toBe('Manually edited queue description.')
-    expect(nextInbox.sections.some((section) => section.title === 'Saved views')).toBe(true)
-    expect(reconciled.state.positions[inbox.id]).toEqual({ x: 777, y: 333 })
-    expect(reconciled.state.sourceHierarchyRevision).toBe(nextCanvas.hierarchyRevision)
-    expect(reconciled.state.revision).not.toBe(withManualPosition.revision)
-
-    const allLinks = [
-      ...reconciled.state.pages.flatMap((page) => page.linkedFeatureIds),
-      ...reconciled.state.pages.flatMap((page) =>
-        page.sections.flatMap((section) => section.linkedFeatureIds),
-      ),
-    ]
-    expect(allLinks).not.toContain(removedFeature.id)
-    expect(allLinks).toContain('feat_ctx_knowledge_base')
-    expect(
-      reconciled.state.pages.some(
-        (page) =>
-          page.linkedFeatureIds.includes('feat_ctx_knowledge_base') ||
-          page.sections.some((section) =>
-            section.linkedFeatureIds.includes('feat_ctx_knowledge_base'),
-          ),
-      ),
-    ).toBe(true)
-    expect(validateSitemap(reconciled.state.pages).valid).toBe(true)
-
-    // Media/route state used by persistence must still round-trip the reconciled edits.
-    expect(nextInbox.slug).not.toBe('/tickets')
   })
 
   it('exposes a typed wireframe source contract with stable ids and revision tracking', () => {

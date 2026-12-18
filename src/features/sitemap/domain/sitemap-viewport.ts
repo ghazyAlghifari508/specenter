@@ -84,46 +84,21 @@ export function computeSitemapFitViewport(options: {
 }
 
 /**
- * A saved viewport is reusable only when it uses finite values inside the
- * shared zoom limits and still intersects a meaningful part of the current
- * sitemap bounds on the measured canvas. Stale/off-canvas cameras fall back
- * to a fresh fit instead of restoring an arbitrary position.
+ * A saved camera is reusable whenever it has finite coordinates inside the
+ * shared zoom limits. Exploring an empty part of the canvas is valid user
+ * intent, so content intersection must not invalidate it.
  */
-export function isSitemapViewportValid(options: {
-  viewport: SitemapViewportState | null | undefined
-  bounds: SitemapBounds | null
-  canvasWidth: number
-  canvasHeight: number
-}): boolean {
-  const { viewport, bounds, canvasWidth, canvasHeight } = options
+export function isSitemapViewportValid(viewport: SitemapViewportState | null | undefined): boolean {
   if (!viewport) {
     return false
   }
-  if (
-    !Number.isFinite(viewport.x) ||
-    !Number.isFinite(viewport.y) ||
-    !Number.isFinite(viewport.zoom)
-  ) {
-    return false
-  }
-  if (viewport.zoom < MIN_CANVAS_ZOOM - 0.001 || viewport.zoom > MAX_CANVAS_ZOOM + 0.001) {
-    return false
-  }
-  if (!bounds) {
-    return true
-  }
-  if (canvasWidth <= 0 || canvasHeight <= 0) {
-    return true
-  }
-  const left = bounds.x * viewport.zoom + viewport.x
-  const top = bounds.y * viewport.zoom + viewport.y
-  const right = (bounds.x + bounds.width) * viewport.zoom + viewport.x
-  const bottom = (bounds.y + bounds.height) * viewport.zoom + viewport.y
-  const visibleWidth = Math.min(canvasWidth, right) - Math.max(0, left)
-  const visibleHeight = Math.min(canvasHeight, bottom) - Math.max(0, top)
-  const minVisibleWidth = Math.min(32, Math.max(1, bounds.width * viewport.zoom * 0.1))
-  const minVisibleHeight = Math.min(32, Math.max(1, bounds.height * viewport.zoom * 0.1))
-  return visibleWidth > minVisibleWidth && visibleHeight > minVisibleHeight
+  return (
+    Number.isFinite(viewport.x) &&
+    Number.isFinite(viewport.y) &&
+    Number.isFinite(viewport.zoom) &&
+    viewport.zoom >= MIN_CANVAS_ZOOM - 0.001 &&
+    viewport.zoom <= MAX_CANVAS_ZOOM + 0.001
+  )
 }
 
 /**

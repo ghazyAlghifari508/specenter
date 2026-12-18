@@ -55,7 +55,7 @@ export type SitemapApplicability = z.infer<typeof SitemapApplicabilitySchema>
 export const ProjectSitemapStateSchema = z.object({
   projectId: z.string().min(1),
   revision: z.string().min(1),
-  /** Scope hierarchy revision this sitemap was derived from or last reconciled against. */
+  /** Scope hierarchy revision this sitemap was derived from. */
   sourceHierarchyRevision: z.string().min(1),
   applicability: SitemapApplicabilitySchema.default('applicable'),
   notApplicableReason: z.string().default(''),

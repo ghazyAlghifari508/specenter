@@ -9,7 +9,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react'
-import { Plus, Rows3 } from 'lucide-react'
+import { Rows3 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -38,7 +38,6 @@ import {
   getOrderedSitemapChildren,
   getOrderedSitemapPages,
   getOrderedSitemapSections,
-  getSitemapRootPage,
   resolveSitemapPositions,
 } from '../domain/sitemap-selectors'
 import {
@@ -75,7 +74,6 @@ export interface SitemapCanvasProps {
   onSelectPage: (pageId: string | null) => void
   onRenamePage: (pageId: string, name: string) => string | undefined
   onRenameSection: (pageId: string, sectionId: string, title: string) => string | undefined
-  onAddPage: (parentPageId: string | null) => void
   onAddSection: (pageId: string) => SitemapAddSectionResult
   onReorderPage: (pageId: string, direction: 'up' | 'down') => void
   onReorderSection: (pageId: string, sectionId: string, direction: 'up' | 'down') => void
@@ -116,7 +114,6 @@ function SitemapCanvasInner({
   onSelectPage,
   onRenamePage,
   onRenameSection,
-  onAddPage,
   onAddSection,
   onReorderPage,
   onReorderSection,
@@ -186,7 +183,6 @@ function SitemapCanvasInner({
     return { ...resolved, ...dragPositions }
   }, [state, dragPositions])
 
-  const rootPage = useMemo(() => getSitemapRootPage(state.pages), [state.pages])
   const orderedPages = useMemo(() => getOrderedSitemapPages(state.pages), [state.pages])
 
   useEffect(() => {
@@ -227,7 +223,6 @@ function SitemapCanvasInner({
         editingSectionId:
           editing?.kind === 'section' && editing.pageId === page.id ? editing.sectionId : null,
         actions: {
-          onAddChildPage: (pageId) => onAddPage(pageId),
           onAddSection: (pageId) => {
             const result = onAddSection(pageId)
             if (result.error) {
@@ -291,7 +286,6 @@ function SitemapCanvasInner({
     canEdit,
     editing,
     isPanMode,
-    onAddPage,
     onAddSection,
     onError,
     onOpenPageSettings,
@@ -381,8 +375,9 @@ function SitemapCanvasInner({
     [canvasSize.height, canvasSize.width, orderedPages, positions, reactFlow],
   )
 
-  // Restore a valid saved Sitemap viewport, otherwise fit all loaded nodes
-  // using the measured canvas dimensions. Runs once per Sitemap mount.
+  // Restore the saved Sitemap camera, otherwise fit all loaded nodes using
+  // the measured canvas dimensions. This is a one-shot apply: later edits,
+  // saves, or viewport changes must never snap the camera back.
   useEffect(() => {
     if (
       didInitViewportRef.current ||
@@ -391,50 +386,30 @@ function SitemapCanvasInner({
       canvasSize.width <= 0 ||
       canvasSize.height <= 0
     ) {
-      return undefined
+      return
+    }
+    didInitViewportRef.current = true
+    const savedViewport = state.viewport
+    if (savedViewport && isSitemapViewportValid(savedViewport)) {
+      setZoom(savedViewport.zoom)
+      void reactFlow.setViewport(savedViewport, { duration: 0 })
+      return
     }
     const bounds = computeSitemapBounds(orderedPages, positions)
     if (!bounds) {
-      return undefined
+      return
     }
-    const timer = window.setTimeout(() => {
-      if (didInitViewportRef.current) {
-        return
-      }
-      didInitViewportRef.current = true
-      const savedViewport = state.viewport
-      if (
-        savedViewport &&
-        isSitemapViewportValid({
-          viewport: savedViewport,
-          bounds,
-          canvasWidth: canvasSize.width,
-          canvasHeight: canvasSize.height,
-        })
-      ) {
-        setZoom(savedViewport.zoom)
-        void reactFlow.setViewport(savedViewport, { duration: 0 })
-        return
-      }
-      const fitViewport = computeSitemapFitViewport({
-        bounds,
-        canvasWidth: canvasSize.width,
-        canvasHeight: canvasSize.height,
-      })
-      setZoom(fitViewport.zoom)
-      void reactFlow.setViewport(fitViewport, { duration: 0 })
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [
-    canvasSize.height,
-    canvasSize.width,
-    flowNodes.length,
-    flowReady,
-    orderedPages,
-    positions,
-    reactFlow,
-    state.viewport,
-  ])
+    const fitViewport = computeSitemapFitViewport({
+      bounds,
+      canvasWidth: canvasSize.width,
+      canvasHeight: canvasSize.height,
+    })
+    setZoom(fitViewport.zoom)
+    void reactFlow.setViewport(fitViewport, { duration: 0 })
+    // Camera initialization runs once prerequisites are ready. Re-running it
+    // after interaction would overwrite the user's viewport.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canvasSize.height, canvasSize.width, flowNodes.length, flowReady, reactFlow])
 
   useEffect(() => {
     if (fitViewNonce <= 0) {
@@ -631,16 +606,6 @@ function SitemapCanvasInner({
       {editable ? (
         <div className="pointer-events-none absolute top-4 right-4 z-20">
           <div className="pointer-events-auto flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="nodrag nopan h-8 gap-1 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
-              onClick={() => onAddPage(rootPage?.id ?? null)}
-            >
-              <Plus className="size-3.5" aria-hidden="true" />
-              Add page
-            </Button>
             <Button
               type="button"
               variant="secondary"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import type { ProjectRecord } from '@/schemas/project'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
@@ -9,8 +9,6 @@ import type {
 import { useSaveSitemapMutation } from '@/features/projects/hooks/use-projects'
 import type { ProjectService } from '@/services/projects'
 import {
-  computeSitemapRevision,
-  commandAddPage,
   commandAddSection,
   commandApplySitemapAutoLayout,
   commandCommitSitemapLayout,
@@ -29,8 +27,6 @@ import {
   generateSitemapFromScope,
   isLegacyGeneratedSitemap,
 } from '../domain/sitemap-generator'
-import { reconcileSitemapWithScope } from '../domain/sitemap-reconcile'
-import { getSitemapSourceStatus, type SitemapSourceStatus } from '../domain/sitemap-selectors'
 import type {
   ProjectSitemapState,
   SitemapNodePosition,
@@ -55,7 +51,6 @@ export interface SitemapWorkspace {
   toolMode: CanvasToolMode
   fitViewNonce: number
   settingsPageId: string | null
-  sourceStatus: SitemapSourceStatus
   setSelectedPageId: (pageId: string | null) => void
   setToolMode: (mode: CanvasToolMode) => void
   setSettingsPageId: (pageId: string | null) => void
@@ -66,7 +61,6 @@ export interface SitemapWorkspace {
     pageId: string,
     patch: { name?: string; slug?: string; title?: string; description?: string },
   ) => string | undefined
-  addPage: (parentPageId: string | null) => string | undefined
   addSection: (pageId: string) => { sectionId?: string; error?: string }
   reorderPage: (pageId: string, direction: 'up' | 'down') => void
   reorderSection: (pageId: string, sectionId: string, direction: 'up' | 'down') => void
@@ -76,8 +70,6 @@ export interface SitemapWorkspace {
   movePagePosition: (positions: Record<string, SitemapNodePosition>) => void
   setViewport: (viewport: SitemapViewportState) => void
   arrange: () => void
-  reconcile: () => string | undefined
-  createFirstPage: () => string | undefined
 }
 
 function getConfirmedDiscovery(project: ProjectRecord | null): ConfirmedDiscoveryContext | null {
@@ -100,15 +92,8 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
   const initializedProjectRef = useRef<string | null>(null)
   const latestStateRef = useRef<ProjectSitemapState | null>(null)
   const stateRef = useRef<ProjectSitemapState | null>(null)
-  const canvasRef = useRef<ProjectFeatureCanvasState | null>(canvasState)
-  const discoveryRef = useRef<ConfirmedDiscoveryContext | null>(getConfirmedDiscovery(project))
   const saveTimerRef = useRef<number | null>(null)
   const mountedRef = useRef(true)
-
-  useEffect(() => {
-    canvasRef.current = canvasState
-    discoveryRef.current = getConfirmedDiscovery(project)
-  }, [canvasState, project])
 
   useEffect(() => {
     mountedRef.current = true
@@ -337,24 +322,6 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     [applyCommand],
   )
 
-  const addPage = useCallback(
-    (parentPageId: string | null): string | undefined => {
-      const current = stateRef.current
-      if (!current) return 'Sitemap is not ready.'
-      const result = commandAddPage(current, {
-        name: 'New page',
-        parentPageId,
-      })
-      const error = applyCommand(result, { relayout: true })
-      if (error) return error
-      if (result.createdPageId) {
-        setSelectedPageIdState(result.createdPageId)
-      }
-      return undefined
-    },
-    [applyCommand],
-  )
-
   const addSection = useCallback(
     (pageId: string): { sectionId?: string; error?: string } => {
       if (referenceMode) return { error: 'This sitemap is read-only.' }
@@ -454,86 +421,6 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     setFitViewNonce((nonce) => nonce + 1)
   }, [referenceMode, updateState])
 
-  const createFirstPage = useCallback((): string | undefined => {
-    if (referenceMode) return 'This sitemap is read-only.'
-    const current = stateRef.current
-    const canvas = canvasRef.current
-    const projectId = project?.id
-    if (!canvas || !projectId) {
-      return 'Confirmed Scope is required before creating a page.'
-    }
-    const base: ProjectSitemapState = current ?? {
-      projectId,
-      revision: computeSitemapRevision([]),
-      sourceHierarchyRevision: canvas.hierarchyRevision,
-      applicability: 'applicable',
-      notApplicableReason: '',
-      pages: [],
-      positions: {},
-      hasInitialLayout: true,
-      viewport: null,
-      updatedAt: new Date().toISOString(),
-    }
-    const result = commandAddPage(base, { name: 'New page', parentPageId: null })
-    if (!result.ok || !result.nextState) {
-      return result.error ?? 'Could not create a page.'
-    }
-    updateState(result.nextState)
-    if (result.createdPageId) {
-      setSelectedPageIdState(result.createdPageId)
-    }
-    return undefined
-  }, [project?.id, referenceMode, updateState])
-
-  const reconcile = useCallback((): string | undefined => {
-    if (referenceMode) return 'This sitemap is read-only.'
-    const current = stateRef.current
-    const canvas = canvasRef.current
-    const confirmed = discoveryRef.current
-    if (!project || !canvas || !confirmed) {
-      return 'Confirmed Scope and Discovery are required to reconcile the sitemap.'
-    }
-    const result = reconcileSitemapWithScope({
-      projectId: project.id,
-      confirmedDiscovery: confirmed,
-      featureCanvas: canvas,
-      existing:
-        current ??
-        buildNotApplicableSitemapState({
-          projectId: project.id,
-          reason: '',
-          sourceHierarchyRevision: canvas.hierarchyRevision,
-        }),
-    })
-    if (result.status === 'not-applicable') {
-      updateState(
-        buildNotApplicableSitemapState({
-          projectId: project.id,
-          reason: result.reason,
-          sourceHierarchyRevision: canvas.hierarchyRevision,
-          existing: current,
-        }),
-      )
-      setSelectedPageIdState(null)
-      return undefined
-    }
-    if (result.status === 'insufficient') {
-      return result.reason
-    }
-    updateState(result.state)
-    return undefined
-  }, [project, referenceMode, updateState])
-
-  const sourceStatus = useMemo(
-    () =>
-      getSitemapSourceStatus(
-        state,
-        canvasState?.nodes ?? [],
-        canvasState?.hierarchyRevision ?? null,
-      ),
-    [canvasState?.hierarchyRevision, canvasState?.nodes, state],
-  )
-
   return {
     state,
     insufficientReason,
@@ -543,7 +430,6 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     toolMode,
     fitViewNonce,
     settingsPageId,
-    sourceStatus,
     setSelectedPageId,
     setToolMode,
     setSettingsPageId,
@@ -551,7 +437,6 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     renamePage,
     renameSection,
     updatePageMeta,
-    addPage,
     addSection,
     reorderPage,
     reorderSection,
@@ -561,7 +446,5 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     movePagePosition,
     setViewport,
     arrange,
-    reconcile,
-    createFirstPage,
   }
 }

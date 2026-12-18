@@ -12,7 +12,6 @@ import {
 import { SITEMAP_NODE_WIDTH, SITEMAP_SECTION_ROW_HEIGHT } from '../layout/sitemap-layout'
 
 export interface SitemapNodeActions {
-  onAddChildPage: (pageId: string) => void
   onAddSection: (pageId: string) => void
   onRenamePage: (pageId: string) => void
   onRenameSection: (pageId: string, sectionId: string) => void
@@ -102,9 +101,6 @@ export const SitemapPageCanvasNode = memo(function SitemapPageCanvasNode({
             <DropdownMenuContent align="end" sideOffset={4}>
               <DropdownMenuItem onClick={() => actions.onRenamePage(data.pageId)}>
                 Rename page
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => actions.onAddChildPage(data.pageId)}>
-                Add child page
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => actions.onAddSection(data.pageId)}>
                 Add section
