@@ -253,7 +253,7 @@ window.__specenterDesignEditBridge=true;
 var PROTECTED={html:1,head:1,body:1,script:1,style:1,meta:1,link:1,title:1,base:1,'#document':1};
 var style=document.createElement('style');
 style.setAttribute('data-specenter-bridge','');
-style.textContent='[data-specenter-hover]{outline:1.5px solid rgba(59,130,246,0.55)!important;outline-offset:1px!important;cursor:pointer!important}[data-specenter-selected]{outline:2px solid rgb(37,99,235)!important;outline-offset:2px!important}[contenteditable="true"]{outline:2px dashed rgb(37,99,235)!important;outline-offset:2px!important;cursor:text!important;min-width:1ch}';
+style.textContent='[data-specenter-hover]{outline:1.5px solid rgba(59,130,246,0.55)!important;outline-offset:1px!important;cursor:pointer!important}[contenteditable="true"]{outline:2px dashed rgb(37,99,235)!important;outline-offset:2px!important;cursor:text!important;min-width:1ch}';
 (document.head||document.documentElement).appendChild(style);
 var selected=null,selectedInfo=null,hovered=null,editing=null;
 function norm(v){return String(v==null?'':v).replace(/\\s+/g,' ').trim().slice(0,200)}

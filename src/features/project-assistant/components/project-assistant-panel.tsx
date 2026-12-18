@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   FileText,
+  House,
   ListChecks,
   MessageSquare,
   PanelLeftClose,
@@ -108,14 +109,30 @@ function contextChipLabel(
   return context.context.selectedTaskIds[0] ?? 'Task'
 }
 
-function contextChipIcon(target: ProjectAssistantArtifactTarget, className: string) {
-  if (target === 'prd') {
+const TEXT_ELEMENT_KINDS: Record<string, true> = {
+  heading: true,
+  paragraph: true,
+  button: true,
+  link: true,
+  label: true,
+  input: true,
+}
+
+function contextChipIcon(context: SelectedProjectAssistantContext, className: string) {
+  if (context.target === 'prd') {
     return <FileText className={className} aria-hidden="true" />
   }
-  if (target === 'ac') {
+  if (context.target === 'ac') {
     return <ListChecks className={className} aria-hidden="true" />
   }
-  if (target === 'design') {
+  if (context.target === 'design') {
+    if (context.context.scope === 'frame') {
+      return <House className={className} aria-hidden="true" />
+    }
+    const kind = context.context.elementKind
+    if (!kind || TEXT_ELEMENT_KINDS[kind]) {
+      return <Type className={className} aria-hidden="true" />
+    }
     return <PanelsTopLeft className={className} aria-hidden="true" />
   }
   return <Workflow className={className} aria-hidden="true" />
@@ -198,7 +215,7 @@ export function ProjectAssistantPanel({
 
   const hasMessages = Boolean(conversation?.messages.length)
   const contextKey = selectedContext ? contextChipLabel(selectedContext, contextLabel) : null
-  const previousContextKeyRef = useRef<string | null>(null)
+  const previousContextRef = useRef<SelectedProjectAssistantContext | null>(null)
   const showShortcuts = shortcuts.length > 0 && draft.trim().length === 0 && !isGenerating
 
   const sortedConversations = useMemo(
@@ -259,12 +276,12 @@ export function ProjectAssistantPanel({
   }
 
   useEffect(() => {
-    const previousKey = previousContextKeyRef.current
-    previousContextKeyRef.current = contextKey
-    if (contextKey && contextKey !== previousKey) {
+    const previous = previousContextRef.current
+    previousContextRef.current = selectedContext
+    if (selectedContext && selectedContext !== previous) {
       focusComposerAtEnd()
     }
-  }, [contextKey])
+  }, [selectedContext])
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing) return
@@ -550,10 +567,7 @@ export function ProjectAssistantPanel({
           {selectedContext ? (
             <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-1.5 px-0.5">
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-surface-selected px-2 py-0.5 text-[12px] leading-[18px] font-medium text-foreground">
-                {contextChipIcon(
-                  selectedContext.target,
-                  'size-3.5 shrink-0 text-foreground-secondary',
-                )}
+                {contextChipIcon(selectedContext, 'size-3.5 shrink-0 text-foreground-secondary')}
                 <span
                   className="min-w-0 max-w-[150px] truncate"
                   title={contextLabel ?? contextKey ?? undefined}

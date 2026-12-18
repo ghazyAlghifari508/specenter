@@ -330,6 +330,54 @@ describe('assistant composer auto-growth', () => {
     })
     expect(document.activeElement).toBe(field)
   })
+  it('uses frame and text icons for design context and refocuses when the selection changes to a same-label element', async () => {
+    const frameContext: ProjectAssistantPanelProps['selectedContext'] = {
+      target: 'design',
+      context: {
+        projectId: 'project-1',
+        artifactId: 'design-1',
+        versionId: 'designver_1',
+        sourceRevision: 'designver_1',
+        screenId: 'screen_catalog',
+        screenName: 'Catalog',
+        scope: 'frame',
+      },
+    }
+    await render({ target: 'design', selectedContext: frameContext })
+    expect(composer().querySelector('.lucide-house')).not.toBeNull()
+    expect(composer().querySelector('.lucide-sparkles')).toBeNull()
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+    expect(document.activeElement).toBe(textarea())
+
+    textarea().blur()
+    expect(document.activeElement).not.toBe(textarea())
+    const elementContext: ProjectAssistantPanelProps['selectedContext'] = {
+      target: 'design',
+      context: {
+        ...frameContext.context,
+        scope: 'element',
+        elementId: null,
+        elementKind: 'heading',
+        elementLabel: 'Catalog',
+        elementPath: [0, 1, 0, 0],
+        elementTag: 'h1',
+        elementSignature: 'h1|Catalog|',
+      },
+    }
+    await render({ target: 'design', selectedContext: elementContext })
+    expect(composer().querySelector('.lucide-type')).not.toBeNull()
+    expect(composer().querySelector('button[aria-label="Remove Catalog context"]')).not.toBeNull()
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    })
+    expect(document.activeElement).toBe(textarea())
+  })
   it('removing the task context clears only the context and preserves the draft', async () => {
     await render({
       target: 'tasks',

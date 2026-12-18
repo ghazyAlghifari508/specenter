@@ -349,6 +349,11 @@ describe('Design workspace history and editing integration', () => {
     expect(
       container.querySelector('button[aria-label="Remove Featured Products context"]'),
     ).not.toBeNull()
+    const composerInput = container.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Ask anything about your project"]',
+    )
+    expect(composerInput).not.toBeNull()
+    expect(document.activeElement).toBe(composerInput)
 
     // Commit an inline text edit through the bridge message; the workspace
     // persists it through the project service, advances the revision, and

@@ -790,8 +790,21 @@ describe('DesignCanvas direct editing UI', () => {
     const onAttachElementContext = vi.fn()
     const onCommitContent = vi.fn(async () => ({ ok: true as const, versionId: 'v2' }))
     render({ onAttachElementContext, onCommitContent })
+    click(container.querySelector('button[aria-label="Select frame Catalog"]'))
+    const frameSurface = container.querySelector<HTMLElement>(
+      '[data-frame-id="screen_catalog"] > div',
+    )!
+    expect(frameSurface.className).toContain('outline-accent')
+    expect(container.querySelector('[data-testid="frame-toolbar"]')).not.toBeNull()
     click(container.querySelector('[data-testid="design-edit-tool"]'))
     selectHeading()
+    // Selecting an element leaves only that element outlined and hides the
+    // frame-level selection outline/toolbar.
+    const editingFrameSurface = container.querySelector<HTMLElement>(
+      '[data-frame-id="screen_catalog"] > div',
+    )!
+    expect(editingFrameSurface.className).not.toContain('outline-accent')
+    expect(container.querySelector('[data-testid="frame-toolbar"]')).toBeNull()
 
     const menu = container.querySelector('[data-testid="design-element-menu"]')
     expect(menu).not.toBeNull()
@@ -822,6 +835,23 @@ describe('DesignCanvas direct editing UI', () => {
       kind: 'heading',
     })
     expect(onCommitContent).not.toHaveBeenCalled()
+  })
+
+  it('keeps the element menu inside the canvas when the selection is near the right and bottom edges', () => {
+    const onCommitContent = vi.fn(async () => ({ ok: true as const, versionId: 'v2' }))
+    render({ onCommitContent })
+    click(container.querySelector('[data-testid="design-edit-tool"]'))
+    selectHeading('screen_catalog', {
+      ...headingElementInfo(),
+      rect: { left: 1400, top: 1000, width: 200, height: 40 },
+    })
+    const menu = container.querySelector<HTMLElement>('[data-testid="design-element-menu"]')!
+    const left = Number.parseFloat(menu.style.left)
+    const top = Number.parseFloat(menu.style.top)
+    expect(left).toBeGreaterThanOrEqual(8)
+    expect(left + 280).toBeLessThanOrEqual(1200 - 8)
+    expect(top).toBeGreaterThanOrEqual(8)
+    expect(top + 42).toBeLessThanOrEqual(800 - 8)
   })
 
   it('omits Edit text for image-only elements and distinguishes identical labels by identity', () => {

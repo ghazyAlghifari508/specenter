@@ -299,6 +299,8 @@ export function DesignCanvas({
   } | null>(null)
   const elementSelectionRef = useRef(elementSelection)
   elementSelectionRef.current = elementSelection
+  const elementMenuRef = useRef<HTMLDivElement | null>(null)
+  const [elementMenuSize, setElementMenuSize] = useState({ width: 0, height: 0 })
   const [textEditing, setTextEditing] = useState<{
     screenId: string
     elementId: string | null
@@ -729,7 +731,10 @@ export function DesignCanvas({
         setElementSelection(null)
         setTextEditing(null)
         textEditingRef.current = null
+        selectedRef.current = null
+        setSelectedId(null)
         callbacksRef.current.onElementSelectionCleared?.()
+        callbacksRef.current.onCanvasDeselect?.()
         return
       }
       if (message.event === 'text-start') {
@@ -1242,6 +1247,7 @@ export function DesignCanvas({
     : null
   const elementOverlay = (() => {
     if (!elementSelection || !view || !editingMode) return null
+    if (size.width === 0 || size.height === 0) return null
     const baseBound = bounds.find((entry) => entry.screenId === elementSelection.screenId)
     if (!baseBound) return null
     const dragPosition = dragPositions[elementSelection.screenId]
@@ -1251,12 +1257,51 @@ export function DesignCanvas({
     const y = view.pan.y + (bound.y + DESIGN_FRAME_HEADER_PX + rect.top) * view.zoom
     const width = Math.max(2, rect.width * view.zoom)
     const height = Math.max(2, rect.height * view.zoom)
-    const menuWidth = 232
-    const left = Math.min(Math.max(8, x), Math.max(8, size.width - menuWidth - 8))
-    const rawTop = y + height + 6
-    const top = rawTop + 46 > size.height ? Math.max(8, y - 46) : rawTop
-    return { x, y, width, height, left, top }
+    const margin = 8
+    const fallbackMenuWidth = elementSelection.element.textEditable ? 296 : 208
+    const measuredWidth = elementMenuSize.width > 0 ? elementMenuSize.width : fallbackMenuWidth
+    const menuWidth = Math.min(measuredWidth, Math.max(0, size.width - margin * 2))
+    const menuHeight = elementMenuSize.height > 0 ? elementMenuSize.height : 42
+    const maxLeft = Math.max(margin, size.width - menuWidth - margin)
+    let left = x
+    if (left + menuWidth > size.width - margin) {
+      left = Math.max(margin, x + width - menuWidth)
+    }
+    left = Math.min(Math.max(margin, left), maxLeft)
+    const maxTop = Math.max(margin, size.height - menuHeight - margin)
+    const belowTop = y + height + 6
+    const aboveTop = y - menuHeight - 6
+    const preferredTop = belowTop + menuHeight <= size.height - margin ? belowTop : aboveTop
+    const top = Math.min(Math.max(margin, preferredTop), maxTop)
+    return {
+      x,
+      y,
+      width,
+      height,
+      left,
+      top,
+      maxWidth: Math.max(0, size.width - margin * 2),
+    }
   })()
+  const showElementMenu = Boolean(editingMode && elementSelection && !textEditing)
+  useLayoutEffect(() => {
+    if (!showElementMenu) return
+    const menu = elementMenuRef.current
+    if (!menu) return
+    const measured = { width: menu.offsetWidth, height: menu.offsetHeight }
+    if (measured.width <= 0 && measured.height <= 0) return
+    setElementMenuSize((previous) =>
+      previous.width === measured.width && previous.height === measured.height
+        ? previous
+        : measured,
+    )
+  }, [
+    showElementMenu,
+    elementSelection?.screenId,
+    elementSelection?.element.elementId,
+    elementSelection?.element.signature,
+    elementSelection?.element.textEditable,
+  ])
   const directEditErrorMessage = pendingTextEdit?.error ?? editError
 
   const startPreview = useCallback((screenId: string) => {
@@ -1309,7 +1354,10 @@ export function DesignCanvas({
           const renderedBound: FrameBounds = dragPosition
             ? { ...bound, x: dragPosition.x, y: dragPosition.y }
             : bound
-          const selected = selectedId === bound.screenId
+          // While an element is being edited, only that element is outlined;
+          // the parent frame outline and frame toolbar step aside.
+          const elementOwnsSelection = editingMode && elementSelection?.screenId === bound.screenId
+          const selected = selectedId === bound.screenId && !elementOwnsSelection
           return (
             <DesignFrame
               key={bound.screenId}
@@ -1341,7 +1389,9 @@ export function DesignCanvas({
             const renderedBound: FrameBounds = dragPosition
               ? { ...bound, x: dragPosition.x, y: dragPosition.y }
               : bound
-            const selected = selectedId === bound.screenId
+            const elementOwnsSelection =
+              editingMode && elementSelection?.screenId === bound.screenId
+            const selected = selectedId === bound.screenId && !elementOwnsSelection
             return (
               <DesignFrameScreenOverlay
                 key={bound.screenId}
@@ -1394,12 +1444,17 @@ export function DesignCanvas({
           />
           {!textEditing ? (
             <div
+              ref={elementMenuRef}
               role="menu"
               aria-label={`Element actions for ${elementSelection.element.label}`}
               data-testid="design-element-menu"
               data-selected-element-id={elementSelection.element.elementId ?? ''}
-              className="pointer-events-auto absolute flex items-center gap-0.5 rounded-[9px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
-              style={{ left: elementOverlay.left, top: elementOverlay.top }}
+              className="pointer-events-auto absolute flex max-w-full flex-wrap items-center gap-0.5 rounded-[9px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
+              style={{
+                left: elementOverlay.left,
+                top: elementOverlay.top,
+                maxWidth: elementOverlay.maxWidth,
+              }}
               onPointerDown={(event) => event.stopPropagation()}
             >
               <button
