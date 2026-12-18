@@ -775,6 +775,12 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   font-family: var(--font-sans);
 }
 
+/* Select mode drags a selection rectangle; the canvas itself is not a link. */
+.sitemap-flow .react-flow__pane.selection,
+.sitemap-flow .react-flow__pane.selection::before {
+  cursor: default;
+}
+
 .sitemap-flow .react-flow__edge-path {
   stroke: var(--canvas-edge);
 }
