@@ -1,3 +1,9 @@
+import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import type {
+  FeatureHierarchyNode,
+  FeatureNodeKind,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
+import { classifyProjectContext } from '@/features/tech-stack/content/recommendation-fixtures'
 import type { ProjectRecord } from '@/schemas/project'
 import type { ProjectSitemapState, SitemapApplicability } from './sitemap-schema'
 
@@ -69,6 +75,11 @@ export interface WireframeSourceSnapshot {
   pages: readonly WireframePageSource[]
 }
 
+export type WireframeSourceProject = Pick<ProjectRecord, 'id' | 'sitemapState'> &
+  Partial<
+    Pick<ProjectRecord, 'confirmedDiscovery' | 'featureGenerationHandoff' | 'featureCanvasState'>
+  >
+
 export interface WireframeSourceReader {
   /** Returns null when the project has no canonical sitemap yet. */
   read(project: WireframeSourceProject): WireframeSourceSnapshot | null
@@ -92,6 +103,19 @@ export function buildWireframeSourceSnapshot(
     sourceHierarchyRevision: state.sourceHierarchyRevision,
     applicability: state.applicability,
     notApplicableReason: state.notApplicableReason,
+    projectName: confirmed?.projectName ?? '',
+    ideaText: confirmed?.ideaText ?? '',
+    projectDomains: classification?.productDomains ?? ['generic'],
+    platform: classification?.platform ?? 'unspecified',
+    confirmedRequirements: confirmed
+      ? confirmed.items.map((item) => item.displayValue.trim()).filter((value) => value.length > 0)
+      : [],
+    features: (context.featureNodes ?? []).map((node) => ({
+      id: node.id,
+      kind: node.kind,
+      title: node.title,
+      description: node.description,
+    })),
     pages: [...state.pages]
       .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
       .map((page) => ({
@@ -121,7 +145,12 @@ export function getProjectWireframeSource(
   if (!project.sitemapState) {
     return null
   }
-  return buildWireframeSourceSnapshot(project.sitemapState)
+  const confirmedDiscovery =
+    project.confirmedDiscovery ?? project.featureGenerationHandoff?.confirmedDiscovery ?? null
+  return buildWireframeSourceSnapshot(project.sitemapState, {
+    confirmedDiscovery,
+    featureNodes: project.featureCanvasState?.nodes ?? [],
+  })
 }
 
 export const projectWireframeSourceReader: WireframeSourceReader = {
