@@ -802,6 +802,15 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   stroke: var(--accent);
 }
 
+.wireframe-canvas-surface {
+  --feature-canvas-dot: #bfc3cb;
+  background-color: var(--canvas-surface);
+}
+
+.dark .wireframe-canvas-surface {
+  --feature-canvas-dot: #3f3f3f;
+}
+
 .feature-canvas-surface,
 .sitemap-canvas-surface {
   --feature-canvas-dot: #b4bac5;

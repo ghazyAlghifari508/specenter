@@ -37,9 +37,13 @@ import { MultiSelectInspector } from './components/inspectors/multi-select-inspe
 import { NodeInspector } from './components/inspectors/node-inspector'
 import { ScopeDialogs, type ScopeDialog } from './components/scope-dialogs'
 import { SitemapInspector } from '@/features/sitemap/components/sitemap-inspector'
+import { SitemapPageSettingsDialog } from '@/features/sitemap/components/sitemap-settings-dialog'
 import { SitemapWorkspaceView } from '@/features/sitemap/components/sitemap-workspace-view'
 import { useSitemapWorkspace } from '@/features/sitemap/hooks/use-sitemap-workspace'
 import { getSitemapPageById } from '@/features/sitemap/domain/sitemap-selectors'
+import { WireframePageInspector } from '@/features/wireframe/components/wireframe-page-inspector'
+import { WireframeWorkspaceView } from '@/features/wireframe/components/wireframe-workspace-view'
+import { useWireframeWorkspace } from '@/features/wireframe/hooks/use-wireframe-workspace'
 import type {
   FeatureHierarchyNode,
   FeaturePriority,
@@ -286,6 +290,28 @@ function FeatureCanvasPageContent({
     ownerId,
     projectService,
     referenceMode,
+  })
+  const sitemapState = sitemap.state
+  const sitemapSaveStatus = sitemap.saveStatus
+  const persistSitemapNow = sitemap.persistNow
+  const ensureSitemapPersisted = useCallback(async () => {
+    if (!sitemapState || sitemapSaveStatus === 'saved') return true
+    return persistSitemapNow()
+  }, [sitemapState, sitemapSaveStatus, persistSitemapNow])
+  const wireframe = useWireframeWorkspace({
+    project,
+    sitemapState: sitemap.state,
+    ownerId,
+    projectService,
+    referenceMode,
+    ensureSitemapPersisted,
+    readSitemapState: sitemap.getState,
+    sitemapActions: {
+      renameSection: sitemap.renameSection,
+      reorderSection: sitemap.reorderSection,
+      addSection: sitemap.addSection,
+      deleteSection: sitemap.deleteSection,
+    },
   })
 
   // Hydrate Feature Canvas store once per project load cleanly (persisting existing edits!)
@@ -775,6 +801,20 @@ function FeatureCanvasPageContent({
         return
       }
     }
+    if (sitemap.state && sitemap.saveStatus !== 'saved') {
+      const saved = await sitemap.persistNow()
+      if (!saved) {
+        setInlineToast("Couldn't save Sitemap changes before generating the Spec.")
+        return
+      }
+    }
+    if (wireframe.state && wireframe.saveStatus !== 'saved') {
+      const saved = await wireframe.persistNow()
+      if (!saved) {
+        setInlineToast("Couldn't save Wireframe changes before generating the Spec.")
+        return
+      }
+    }
 
     const result = generation.startSpecGeneration({
       project,
@@ -798,7 +838,9 @@ function FeatureCanvasPageContent({
     project,
     referenceMode,
     saveStatus,
+    sitemap,
     validation.valid,
+    wireframe,
   ])
 
   const handleSaveAndExit = useCallback(async () => {
@@ -809,9 +851,12 @@ function FeatureCanvasPageContent({
     if (sitemap.state) {
       await sitemap.persistNow()
     }
+    if (wireframe.state) {
+      await wireframe.persistNow()
+    }
     setIsSavingAndExiting(false)
     await navigate({ to: '/app' })
-  }, [canvasState, navigate, persistCanvasNow, sitemap])
+  }, [canvasState, navigate, persistCanvasNow, sitemap, wireframe])
 
   const handleBackToWorkspace = useCallback(async () => {
     if (!referenceMode && canvasState && saveStatus === 'dirty') {
@@ -819,6 +864,9 @@ function FeatureCanvasPageContent({
     }
     if (!referenceMode && sitemap.state && sitemap.saveStatus === 'dirty') {
       await sitemap.persistNow()
+    }
+    if (!referenceMode && wireframe.state && wireframe.saveStatus !== 'saved') {
+      await wireframe.persistNow()
     }
     if (!returnTo) {
       await navigate({ to: '/app' })
@@ -851,6 +899,7 @@ function FeatureCanvasPageContent({
     returnTo,
     saveStatus,
     sitemap,
+    wireframe,
   ])
 
   // Loading & Error / Guard States
@@ -936,15 +985,32 @@ function FeatureCanvasPageContent({
 
   const activeNodes = canvasState?.nodes ?? []
   const collapsedIds = canvasState?.collapsedIds ?? []
-  const activeSaveStatus = scopeView === 'sitemap' ? sitemap.saveStatus : saveStatus
+  const activeSaveStatus =
+    scopeView === 'sitemap'
+      ? sitemap.saveStatus
+      : scopeView === 'wireframe'
+        ? wireframe.saveStatus
+        : saveStatus
   const activeSaveErrorMessage =
-    scopeView === 'sitemap' ? sitemap.saveErrorMessage : saveErrorMessage
+    scopeView === 'sitemap'
+      ? sitemap.saveErrorMessage
+      : scopeView === 'wireframe'
+        ? wireframe.saveErrorMessage
+        : saveErrorMessage
 
   const retryActiveSave = () => {
     if (scopeView === 'sitemap') {
       void sitemap.persistNow().then((ok) => {
         if (!ok) {
           setInlineToast(sitemap.saveErrorMessage ?? "Couldn't save sitemap.")
+        }
+      })
+      return
+    }
+    if (scopeView === 'wireframe') {
+      void wireframe.persistNow().then((ok) => {
+        if (!ok) {
+          setInlineToast(wireframe.saveErrorMessage ?? "Couldn't save wireframe.")
         }
       })
       return
@@ -1074,7 +1140,54 @@ function FeatureCanvasPageContent({
     </aside>
   ) : null
 
-  const activeInspector = scopeView === 'sitemap' ? sitemapInspectorPanel : mapInspectorPanel
+  const selectedWireframePage = getSitemapPageById(sitemap.state, wireframe.selectedPageId)
+  const selectedWireframeArtifactPage = wireframe.selectedPageId
+    ? (wireframe.state?.pages.find((page) => page.pageId === wireframe.selectedPageId) ?? null)
+    : null
+  const wireframeInspectorPanel =
+    selectedWireframePage && selectedWireframeArtifactPage ? (
+      <aside
+        aria-label="Page inspector"
+        className="fixed inset-x-0 bottom-0 z-40 max-h-[534px] rounded-t-[16px] border-t border-border bg-surface shadow-[var(--shadow-composer)] md:static md:z-auto md:h-full md:max-h-none md:w-[300px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l"
+      >
+        <WireframePageInspector
+          key={selectedWireframePage.id}
+          page={selectedWireframePage}
+          wireframePage={selectedWireframeArtifactPage}
+          nodes={activeNodes}
+          editable={!referenceMode}
+          selectedSectionId={wireframe.selectedSectionId}
+          onChangeMeta={(patch) => sitemap.updatePageMeta(selectedWireframePage.id, patch)}
+          onOpenSettings={() => sitemap.setSettingsPageId(selectedWireframePage.id)}
+          onClose={() => wireframe.selectPage(null)}
+          onRenameSection={(sectionId, title) =>
+            wireframe.renameSection(selectedWireframePage.id, sectionId, title)
+          }
+          onReorderSection={(sectionId, direction) =>
+            wireframe.reorderSection(selectedWireframePage.id, sectionId, direction)
+          }
+          onChangeSectionLayout={(sectionId, layout) =>
+            wireframe.updateSectionLayout(selectedWireframePage.id, sectionId, layout)
+          }
+          onChangeSectionContent={(sectionId, content) =>
+            wireframe.updateSectionContent(selectedWireframePage.id, sectionId, content)
+          }
+          onResetSection={(sectionId) =>
+            wireframe.resetSectionToDefault(selectedWireframePage.id, sectionId)
+          }
+          onClearSection={wireframe.clearSectionSelection}
+        />
+      </aside>
+    ) : null
+
+  const activeInspector =
+    scopeView === 'sitemap'
+      ? sitemapInspectorPanel
+      : scopeView === 'wireframe'
+        ? wireframeInspectorPanel
+        : mapInspectorPanel
+
+  const settingsPage = getSitemapPageById(sitemap.state, sitemap.settingsPageId)
 
   return (
     <>
@@ -1098,6 +1211,9 @@ function FeatureCanvasPageContent({
                 }
                 if (sitemap.state && sitemap.saveStatus === 'dirty') {
                   await sitemap.persistNow()
+                }
+                if (wireframe.state && wireframe.saveStatus !== 'saved') {
+                  await wireframe.persistNow()
                 }
                 await navigate({
                   to:
@@ -1146,6 +1262,16 @@ function FeatureCanvasPageContent({
             onOpenMap={() => setScopeView('map')}
             onError={(message) => setInlineToast(message)}
           />
+        ) : scopeView === 'wireframe' ? (
+          <WireframeWorkspaceView
+            workspace={wireframe}
+            sitemapState={sitemap.state}
+            sitemapInsufficientReason={sitemap.insufficientReason}
+            editable={!referenceMode}
+            onOpenMap={() => setScopeView('map')}
+            onOpenSitemap={() => setScopeView('sitemap')}
+            onError={(message) => setInlineToast(message)}
+          />
         ) : counts.moduleCount === 0 && rootNode ? (
           <EmptyHierarchyState projectName={displayProjectName} />
         ) : (
@@ -1177,6 +1303,17 @@ function FeatureCanvasPageContent({
         onEditNode={handleScopeEditNode}
         onDeleteNode={handleScopeDeleteNode}
       />
+      {!referenceMode && settingsPage ? (
+        <SitemapPageSettingsDialog
+          key={settingsPage.id}
+          page={settingsPage}
+          pages={sitemap.state?.pages ?? []}
+          onClose={() => sitemap.setSettingsPageId(null)}
+          onReparent={(pageId, targetParentId) => sitemap.reparentPage(pageId, targetParentId)}
+          onReorder={(pageId, direction) => sitemap.reorderPage(pageId, direction)}
+          onDelete={(pageId) => sitemap.deletePage(pageId)}
+        />
+      ) : null}
     </>
   )
 }

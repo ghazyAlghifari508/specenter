@@ -54,6 +54,7 @@ export interface SitemapWorkspace {
   setSelectedPageId: (pageId: string | null) => void
   setToolMode: (mode: CanvasToolMode) => void
   setSettingsPageId: (pageId: string | null) => void
+  getState: () => ProjectSitemapState | null
   persistNow: () => Promise<boolean>
   renamePage: (pageId: string, name: string) => string | undefined
   renameSection: (pageId: string, sectionId: string, title: string) => string | undefined
@@ -435,6 +436,7 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     setSelectedPageId,
     setToolMode,
     setSettingsPageId,
+    getState: () => stateRef.current,
     persistNow,
     renamePage,
     renameSection,

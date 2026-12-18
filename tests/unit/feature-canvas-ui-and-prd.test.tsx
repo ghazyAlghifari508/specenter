@@ -265,7 +265,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders Features by default and switches between Features and Sitemap', async () => {
+  it('renders Map by default and switches between Map, Sitemap, and Wireframe', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -304,7 +304,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     ).toBe(true)
     expect(container.querySelector('input[aria-label="Search scope"]')).toBeNull()
 
-    // Features is the default view: React Flow canvas renders, Explorer is removed.
+    // Map is the default view: React Flow canvas renders, Explorer is removed.
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Show hierarchy outline"]')).toBeNull()
@@ -314,9 +314,8 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const viewToggles = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).map((btn) => btn.textContent?.trim())
-    expect(viewToggles).toEqual(['Features', 'Sitemap'])
+    expect(viewToggles).toEqual(['Map', 'Sitemap', 'Wireframe'])
     expect(viewToggles).not.toContain('Explorer')
-    expect(viewToggles).not.toContain('Wireframe')
 
     // Switch to Sitemap: Relume-style page canvas renders on the same scope.
     const sitemapToggle = Array.from(
@@ -345,14 +344,41 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
     ).toBeNull()
 
-    // Switch back to Features.
+    // Wireframe is the third Scope mode and consumes the same canonical Sitemap.
+    const wireframeToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggle ?? null)
+    await flushUi(10)
+    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
+    const frames = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-testid="wireframe-frame"]'),
+    )
+    expect(frames).toHaveLength(2)
+    expect(frames.map((frame) => frame.dataset.layout)).toContain('authentication')
+    expect(frames.some((frame) => frame.textContent?.includes('Authentication'))).toBe(true)
+    expect(frames.some((frame) => frame.textContent?.includes('Billing'))).toBe(true)
+    expect(container.querySelector('button[aria-label="Desktop preview"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Tablet preview"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Mobile preview"]')).not.toBeNull()
+
+    const frameSelect = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Select frame"]',
+    )
+    await clickElement(frameSelect)
+    await flushUi(3)
+    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')).not.toBeNull()
+    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.readOnly).toBe(false)
+
+    // Switch back to Map.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Features')
+    ).find((btn) => btn.textContent?.trim() === 'Map')
     await clickElement(mapToggle ?? null)
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="sitemap-canvas"]')).toBeNull()
+    expect(container.querySelector('[data-testid="wireframe-canvas"]')).toBeNull()
   })
 
   it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
@@ -613,11 +639,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
   })
 
-  it('renders reference mode without mutation controls in Map and Sitemap', async () => {
+  it('renders reference mode without mutation controls in Map, Sitemap, and Wireframe', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
     const saveSitemapSpy = vi.spyOn(projectService, 'saveSitemap')
+    const saveWireframeSpy = vi.spyOn(projectService, 'saveWireframe')
 
     await renderFeatureCanvasRoute({ projectService, referenceMode: true })
     await flushUi(4)
@@ -660,13 +687,33 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(pageNameInput?.readOnly).toBe(true)
     expect(findButtonByText(container, 'Page Settings')).toBeNull()
 
+    // Wireframe selection, pan, and zoom remain available in read-only mode;
+    // editing and persistence controls stay disabled/hidden.
+    const wireframeToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggle ?? null)
+    await flushUi(8)
+    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
+    const frameSelect = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Select frame"]',
+    )
+    await clickElement(frameSelect)
+    await flushUi(3)
+    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.readOnly).toBe(true)
+    expect(container.querySelector('button[aria-label="Desktop preview"]')).toBeNull()
+    expect(findButtonByText(container, 'Page Settings')).toBeNull()
+    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
+
     await flushUi(65)
     expect(saveSitemapSpy).not.toHaveBeenCalled()
+    expect(saveWireframeSpy).not.toHaveBeenCalled()
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
     })
     expect(persisted?.sitemapState).toBeUndefined()
+    expect(persisted?.wireframeState).toBeUndefined()
   })
 
   it('edits sitemap page metadata, adds pages, and keeps edits when switching views', async () => {
@@ -783,10 +830,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       ),
     ).toBe(false)
 
-    // Switching Features -> Sitemap preserves pages and selection without regenerating.
+    // Switching Map -> Sitemap preserves pages and selection without regenerating.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Features')
+    ).find((btn) => btn.textContent?.trim() === 'Map')
     await clickElement(mapToggle ?? null)
     await flushUi(4)
     const sitemapToggleAgain = Array.from(

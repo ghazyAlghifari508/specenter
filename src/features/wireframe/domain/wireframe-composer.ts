@@ -14,6 +14,7 @@ import type {
   WireframeSectionSource,
   WireframeSourceSnapshot,
 } from '@/features/sitemap/domain/wireframe-source'
+import { clampWireframeZoom } from './wireframe-viewport'
 
 const FRAME_GAP = 96
 const FRAME_PADDING = 96
@@ -114,7 +115,7 @@ export function classifyWireframePageLayout(
   )
 
   if (
-    /\b(?:login|sign[ -]?in|sign[ -]?up|registration|forgot password|reset password)\b/i.test(
+    /\b(?:login|sign[ -]?in|sign[ -]?up|register|registration|auth(?:entication)?|forgot password|reset password)\b/i.test(
       pageName,
     )
   ) {
@@ -414,7 +415,9 @@ export function computeWireframeFitViewport(
   const padding = 48
   const usableWidth = Math.max(1, canvasWidth - padding * 2)
   const usableHeight = Math.max(1, canvasHeight - padding * 2)
-  const zoom = Math.max(0.25, Math.min(2, usableWidth / contentWidth, usableHeight / contentHeight))
+  const zoom = clampWireframeZoom(
+    Math.min(usableWidth / contentWidth, usableHeight / contentHeight),
+  )
   const centerX = minX + contentWidth / 2
   const centerY = minY + contentHeight / 2
   return {

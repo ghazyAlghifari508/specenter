@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -21,6 +21,8 @@ export interface SitemapInspectorProps {
   onChangeMeta: (patch: SitemapPageMetaPatch) => string | undefined
   onOpenSettings: () => void
   onClose: () => void
+  /** Optional contextual editor appended below canonical page metadata. */
+  sectionEditor?: ReactNode
 }
 
 const COMPACT_INPUT_CLASS =
@@ -35,6 +37,7 @@ export function SitemapInspector({
   onChangeMeta,
   onOpenSettings,
   onClose,
+  sectionEditor,
 }: SitemapInspectorProps) {
   const [name, setName] = useState(page.name)
   const [slug, setSlug] = useState(page.slug)
@@ -230,6 +233,7 @@ export function SitemapInspector({
             </ul>
           </div>
         ) : null}
+        {sectionEditor}
       </div>
 
       {canOpenSettings ? (

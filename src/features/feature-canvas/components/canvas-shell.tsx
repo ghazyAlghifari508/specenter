@@ -16,7 +16,7 @@ export interface CanvasShellRecoveryBanner {
   actionBusy?: boolean
 }
 
-export type ScopeView = 'map' | 'sitemap'
+export type ScopeView = 'map' | 'sitemap' | 'wireframe'
 
 export interface CanvasShellProps {
   projectName: string
@@ -143,7 +143,7 @@ export function CanvasShell({
         </div>
       ) : null}
 
-      {/* Main Workspace Area: Features/Sitemap + Right Inspector */}
+      {/* Main Workspace Area: Map/Sitemap/Wireframe + Right Inspector */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-canvas-bg">
         {/* The view switcher is centered on the full workspace, not the canvas
             column, so opening the inspector never shifts it. */}
@@ -156,8 +156,9 @@ export function CanvasShell({
               value={scopeView}
               onValueChange={onScopeViewChange}
               options={[
-                { value: 'map', label: 'Features' },
+                { value: 'map', label: 'Map' },
                 { value: 'sitemap', label: 'Sitemap' },
+                { value: 'wireframe', label: 'Wireframe' },
               ]}
             />
           </div>

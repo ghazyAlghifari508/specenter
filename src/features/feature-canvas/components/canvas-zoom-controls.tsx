@@ -1,4 +1,5 @@
 import { ChevronDown, Maximize2, Minus, Plus } from 'lucide-react'
+import { cn } from '@/lib/cn'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +15,10 @@ export const MAX_CANVAS_ZOOM = 2
 export interface CanvasZoomControlsProps {
   zoom: number
   hasSelection: boolean
+  minZoom?: number
+  maxZoom?: number
+  /** Render without the outer floating pill when composed into a larger toolbar. */
+  chrome?: boolean
   onZoomIn: () => void
   onZoomOut: () => void
   onSelectZoomPreset: (zoom: number) => void
@@ -24,6 +29,9 @@ export interface CanvasZoomControlsProps {
 export function CanvasZoomControls({
   zoom,
   hasSelection,
+  minZoom = MIN_CANVAS_ZOOM,
+  maxZoom = MAX_CANVAS_ZOOM,
+  chrome = true,
   onZoomIn,
   onZoomOut,
   onSelectZoomPreset,
@@ -36,13 +44,18 @@ export function CanvasZoomControls({
     <div
       role="group"
       aria-label="Canvas zoom controls"
-      className="nodrag nopan nowheel flex h-9 items-center gap-0.5 rounded-[10px] border border-border bg-canvas-surface px-1 shadow-[var(--shadow-composer)]"
+      className={cn(
+        'nodrag nopan nowheel flex items-center gap-0.5',
+        chrome
+          ? 'h-9 rounded-[10px] border border-border bg-canvas-surface px-1 shadow-[var(--shadow-composer)]'
+          : 'h-8',
+      )}
     >
       <button
         type="button"
         aria-label="Zoom out"
         title="Zoom out"
-        disabled={zoom <= MIN_CANVAS_ZOOM + 0.001}
+        disabled={zoom <= minZoom + 0.001}
         onClick={onZoomOut}
         className="inline-flex size-7 items-center justify-center rounded-[7px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent"
       >
@@ -75,7 +88,7 @@ export function CanvasZoomControls({
         type="button"
         aria-label="Zoom in"
         title="Zoom in"
-        disabled={zoom >= MAX_CANVAS_ZOOM - 0.001}
+        disabled={zoom >= maxZoom - 0.001}
         onClick={onZoomIn}
         className="inline-flex size-7 items-center justify-center rounded-[7px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-accent"
       >

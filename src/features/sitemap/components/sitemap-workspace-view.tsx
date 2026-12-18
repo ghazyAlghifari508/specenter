@@ -2,7 +2,6 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { SitemapWorkspace } from '../hooks/use-sitemap-workspace'
 import { SitemapCanvas } from './sitemap-canvas'
-import { SitemapPageSettingsDialog } from './sitemap-settings-dialog'
 
 export interface SitemapWorkspaceViewProps {
   workspace: SitemapWorkspace
@@ -17,7 +16,7 @@ export function SitemapWorkspaceView({
   onOpenMap,
   onError,
 }: SitemapWorkspaceViewProps) {
-  const { state, settingsPageId } = workspace
+  const { state } = workspace
 
   if (state?.applicability === 'not-applicable') {
     return (
@@ -53,10 +52,6 @@ export function SitemapWorkspaceView({
     )
   }
 
-  const settingsPage = settingsPageId
-    ? (state.pages.find((page) => page.id === settingsPageId) ?? null)
-    : null
-
   return (
     <div className="relative h-full w-full">
       <SitemapCanvas
@@ -80,18 +75,6 @@ export function SitemapWorkspaceView({
         onArrange={workspace.arrange}
         onError={onError}
       />
-
-      {settingsPage ? (
-        <SitemapPageSettingsDialog
-          key={settingsPage.id}
-          page={settingsPage}
-          pages={state.pages}
-          onClose={() => workspace.setSettingsPageId(null)}
-          onReparent={(pageId, targetParentId) => workspace.reparentPage(pageId, targetParentId)}
-          onReorder={(pageId, direction) => workspace.reorderPage(pageId, direction)}
-          onDelete={(pageId) => workspace.deletePage(pageId)}
-        />
-      ) : null}
     </div>
   )
 }

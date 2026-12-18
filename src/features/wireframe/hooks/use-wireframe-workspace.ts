@@ -34,6 +34,13 @@ import type {
   WireframeViewportState,
 } from '../domain/wireframe-schema'
 
+export interface WireframeSitemapSectionActions {
+  renameSection: (pageId: string, sectionId: string, title: string) => string | undefined
+  reorderSection: (pageId: string, sectionId: string, direction: 'up' | 'down') => void
+  addSection: (pageId: string) => { sectionId?: string; error?: string }
+  deleteSection: (pageId: string, sectionId: string) => string | undefined
+}
+
 export interface WireframeWorkspaceInput {
   project: ProjectRecord | null
   sitemapState: ProjectSitemapState | null
@@ -42,6 +49,9 @@ export interface WireframeWorkspaceInput {
   referenceMode: boolean
   /** Persists pending Sitemap edits before a wireframe write is attempted. */
   ensureSitemapPersisted?: () => Promise<boolean>
+  /** Sitemap actions whose local state is exposed before React re-renders. */
+  readSitemapState?: () => ProjectSitemapState | null
+  sitemapActions?: WireframeSitemapSectionActions
 }
 
 export interface WireframeWorkspace {
@@ -71,6 +81,10 @@ export interface WireframeWorkspace {
   ) => string | undefined
   resetSectionToDefault: (pageId: string, sectionId: string) => string | undefined
   setPageDevice: (pageId: string, device: WireframeDevice) => string | undefined
+  renameSection: (pageId: string, sectionId: string, title: string) => string | undefined
+  reorderSection: (pageId: string, sectionId: string, direction: 'up' | 'down') => void
+  addSection: (pageId: string) => string | undefined
+  deleteSection: (pageId: string, sectionId: string) => string | undefined
   fitAllFrames: () => void
   dismissConflicts: () => void
   resyncWithSitemap: () => void
@@ -80,8 +94,16 @@ const CONTENT_SAVE_DEBOUNCE_MS = 550
 const CANVAS_SAVE_DEBOUNCE_MS = 350
 
 export function useWireframeWorkspace(input: WireframeWorkspaceInput): WireframeWorkspace {
-  const { project, sitemapState, ownerId, projectService, referenceMode, ensureSitemapPersisted } =
-    input
+  const {
+    project,
+    sitemapState,
+    ownerId,
+    projectService,
+    referenceMode,
+    ensureSitemapPersisted,
+    readSitemapState,
+    sitemapActions,
+  } = input
   const projectId = project?.id ?? null
   const saveMutation = useSaveWireframeMutation(ownerId, projectService)
   const canvasMutation = useUpdateWireframeCanvasMutation(ownerId, projectService)
@@ -110,11 +132,16 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const canvasChainRef = useRef<Promise<void>>(Promise.resolve())
   const scheduleCanvasSaveRef = useRef<() => void>(() => undefined)
   const ensureSitemapRef = useRef(ensureSitemapPersisted)
+  const readSitemapStateRef = useRef(readSitemapState)
+  const sitemapActionsRef = useRef(sitemapActions)
+  const pendingSectionSelectionRef = useRef<{ pageId: string; sectionId: string } | null>(null)
   const saveMutationRef = useRef(saveMutation)
   const canvasMutationRef = useRef(canvasMutation)
 
   projectRef.current = project
   ensureSitemapRef.current = ensureSitemapPersisted
+  readSitemapStateRef.current = readSitemapState
+  sitemapActionsRef.current = sitemapActions
   saveMutationRef.current = saveMutation
   canvasMutationRef.current = canvasMutation
 
@@ -328,6 +355,17 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
         setSelectedSectionIdState(null)
       }
     }
+    const pending = pendingSectionSelectionRef.current
+    if (
+      pending &&
+      state.pages
+        .find((page) => page.pageId === pending.pageId)
+        ?.sectionLayouts.some((section) => section.sectionId === pending.sectionId)
+    ) {
+      pendingSectionSelectionRef.current = null
+      setSelectedPageIdState(pending.pageId)
+      setSelectedSectionIdState(pending.sectionId)
+    }
   }, [selectedPageId, selectedSectionId, state])
 
   // Cleanup timers and prevent late saves from mutating UI state.
@@ -515,6 +553,98 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     [applyContentCommand, referenceMode],
   )
 
+  const reconcileFromLatestSitemap = useCallback(() => {
+    const current = stateRef.current
+    const latestSitemap = readSitemapStateRef.current?.()
+    const currentProject = projectRef.current
+    if (!current || !latestSitemap || !currentProject) {
+      return null
+    }
+    if (latestSitemap.revision === current.sourceSitemapRevision) {
+      return null
+    }
+    const confirmedDiscovery =
+      currentProject.confirmedDiscovery ??
+      currentProject.featureGenerationHandoff?.confirmedDiscovery ??
+      null
+    const nextSnapshot = buildWireframeSourceSnapshot(latestSitemap, {
+      confirmedDiscovery,
+      featureNodes: currentProject.featureCanvasState?.nodes ?? [],
+    })
+    const reconciled = reconcileWireframeWithSitemap(current, nextSnapshot)
+    const currentPending = pendingSectionSelectionRef.current
+    if (referenceMode) {
+      stateRef.current = reconciled
+      setState(reconciled)
+      applySaveStatus('saved', null)
+    } else {
+      updateLocalState(reconciled)
+    }
+    if (
+      currentPending &&
+      reconciled.pages
+        .find((page) => page.pageId === currentPending.pageId)
+        ?.sectionLayouts.some((section) => section.sectionId === currentPending.sectionId)
+    ) {
+      pendingSectionSelectionRef.current = null
+      setSelectedPageIdState(currentPending.pageId)
+      setSelectedSectionIdState(currentPending.sectionId)
+    }
+    return reconciled
+  }, [applySaveStatus, referenceMode, updateLocalState])
+
+  const renameSection = useCallback(
+    (pageId: string, sectionId: string, title: string): string | undefined => {
+      if (referenceMode) return 'This wireframe is read-only.'
+      const actions = sitemapActionsRef.current
+      if (!actions) return 'Sitemap editing is unavailable.'
+      const error = actions.renameSection(pageId, sectionId, title)
+      if (error) return error
+      reconcileFromLatestSitemap()
+      return undefined
+    },
+    [reconcileFromLatestSitemap, referenceMode],
+  )
+
+  const reorderSection = useCallback(
+    (pageId: string, sectionId: string, direction: 'up' | 'down') => {
+      if (referenceMode) return
+      sitemapActionsRef.current?.reorderSection(pageId, sectionId, direction)
+      reconcileFromLatestSitemap()
+    },
+    [reconcileFromLatestSitemap, referenceMode],
+  )
+
+  const addSection = useCallback(
+    (pageId: string): string | undefined => {
+      if (referenceMode) return 'This wireframe is read-only.'
+      const actions = sitemapActionsRef.current
+      if (!actions) return 'Sitemap editing is unavailable.'
+      const result = actions.addSection(pageId)
+      if (result.error) return result.error
+      if (result.sectionId) {
+        pendingSectionSelectionRef.current = { pageId, sectionId: result.sectionId }
+      }
+      reconcileFromLatestSitemap()
+      return undefined
+    },
+    [reconcileFromLatestSitemap, referenceMode],
+  )
+
+  const deleteSection = useCallback(
+    (pageId: string, sectionId: string): string | undefined => {
+      if (referenceMode) return 'This wireframe is read-only.'
+      const actions = sitemapActionsRef.current
+      if (!actions) return 'Sitemap editing is unavailable.'
+      const error = actions.deleteSection(pageId, sectionId)
+      if (error) return error
+      setSelectedSectionIdState((current) => (current === sectionId ? null : current))
+      reconcileFromLatestSitemap()
+      return undefined
+    },
+    [reconcileFromLatestSitemap, referenceMode],
+  )
+
   const fitAllFrames = useCallback(() => {
     const current = stateRef.current
     if (!current) return
@@ -563,6 +693,10 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     updateSectionContent,
     resetSectionToDefault,
     setPageDevice,
+    renameSection,
+    reorderSection,
+    addSection,
+    deleteSection,
     fitAllFrames,
     dismissConflicts,
     resyncWithSitemap,
