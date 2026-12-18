@@ -4,6 +4,7 @@ import {
   ProjectFeatureCanvasStateSchema,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { ProjectSitemapStateSchema } from '@/features/sitemap/domain/sitemap-schema'
+import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
 import { AcWorkspaceStateSchema } from './ac'
 import {
   AcceptanceCriteriaGenerationResultSchema,
@@ -88,6 +89,7 @@ export const ProjectRecordSchema = z.object({
   featureGenerationHandoff: FeatureGenerationHandoffSchema.nullable().optional(),
   featureCanvasState: ProjectFeatureCanvasStateSchema.nullable().optional(),
   sitemapState: ProjectSitemapStateSchema.nullable().optional(),
+  wireframeState: ProjectWireframeStateSchema.nullable().optional(),
   initialPrdHandoff: InitialPrdHandoffSchema.nullable().optional(),
   prdWorkspaceState: ProjectPrdWorkspaceStateSchema.nullable().optional(),
   acWorkspaceState: AcWorkspaceStateSchema.nullable().optional(),

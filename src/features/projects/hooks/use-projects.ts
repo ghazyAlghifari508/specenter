@@ -11,6 +11,8 @@ import type {
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
   SaveSitemapRequest,
+  SaveWireframeRequest,
+  UpdateWireframeCanvasRequest,
   SavePrdWorkspaceRequest,
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
@@ -262,6 +264,36 @@ export function useSaveSitemapMutation(
   return useMutation({
     mutationFn: (payload: Omit<SaveSitemapRequest, 'ownerId'>) =>
       projectService.saveSitemap({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveWireframeMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<SaveWireframeRequest, 'ownerId'>) =>
+      projectService.saveWireframe({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useUpdateWireframeCanvasMutation(
+  ownerId: string,
+  projectService: ProjectService = mockProjectService,
+) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (payload: Omit<UpdateWireframeCanvasRequest, 'ownerId'>) =>
+      projectService.updateWireframeCanvas({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

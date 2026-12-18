@@ -36,6 +36,8 @@ import type {
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
   SaveSitemapRequest,
+  SaveWireframeRequest,
+  UpdateWireframeCanvasRequest,
   SavePrdWorkspaceRequest,
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
@@ -892,6 +894,92 @@ export function createMockProjectService(): ProjectService {
         updatedAt: nowIso,
         sitemapState: {
           ...request.sitemapState,
+          updatedAt: nowIso,
+        },
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({
+        ...library,
+        projects: nextProjects,
+        updatedAt: nowIso,
+      })
+      return { ...updated }
+    },
+
+    async saveWireframe(request: SaveWireframeRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
+      }
+      if (request.wireframeState.projectId !== request.projectId) {
+        throw new Error('Wireframe does not belong to this project.')
+      }
+      // A wireframe may only advance from a source Sitemap revision that
+      // actually exists on the project. This rejects stale writes prepared
+      // against a replaced Sitemap without blocking normal reconciliation.
+      if (
+        existing.sitemapState &&
+        request.wireframeState.sourceSitemapRevision !== existing.sitemapState.revision
+      ) {
+        // Sitemap autosave may still be in flight for the same edit session;
+        // the hook retries with the current canonical snapshot.
+        throw new Error('Wireframe is out of sync with the current Sitemap revision.')
+      }
+
+      const nowIso = new Date().toISOString()
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        wireframeState: {
+          ...request.wireframeState,
+          updatedAt: nowIso,
+        },
+      }
+      const nextProjects = [...library.projects]
+      nextProjects[targetIndex] = updated
+      writeLibraryStore({
+        ...library,
+        projects: nextProjects,
+        updatedAt: nowIso,
+      })
+      return { ...updated }
+    },
+
+    async updateWireframeCanvas(request: UpdateWireframeCanvasRequest): Promise<ProjectRecord> {
+      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
+      const library = readLibraryStore(request.ownerId)
+      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
+      if (targetIndex === -1) {
+        throw new Error('Project no longer exists.')
+      }
+      const existing = library.projects[targetIndex]!
+      if (existing.lifecycle === 'archived') {
+        throw new Error('Archived projects cannot be edited.')
+      }
+      if (hasCommittedPrd(existing)) {
+        throw new PlanningWorkflowLockedError()
+      }
+      const wireframe = existing.wireframeState
+      if (!wireframe) {
+        throw new Error('No wireframe exists for this project.')
+      }
+      const nowIso = new Date().toISOString()
+      const updated: ProjectRecord = {
+        ...existing,
+        updatedAt: nowIso,
+        wireframeState: {
+          ...wireframe,
+          canvasState: request.canvasState,
           updatedAt: nowIso,
         },
       }

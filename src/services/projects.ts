@@ -11,6 +11,10 @@ import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantState } from '@/schemas/project-assistant'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectSitemapState } from '@/features/sitemap/domain/sitemap-schema'
+import type {
+  ProjectWireframeState,
+  WireframeCanvasState,
+} from '@/features/wireframe/domain/wireframe-schema'
 
 export type ProjectAssistantWorkspaceUpdate =
   | { target: 'prd'; state: ProjectPrdWorkspaceState }
@@ -108,6 +112,20 @@ export interface SaveSitemapRequest {
   delayMs?: number
 }
 
+export interface SaveWireframeRequest {
+  ownerId: string
+  projectId: string
+  wireframeState: ProjectWireframeState
+  delayMs?: number
+}
+
+export interface UpdateWireframeCanvasRequest {
+  ownerId: string
+  projectId: string
+  canvasState: WireframeCanvasState
+  delayMs?: number
+}
+
 export interface CompleteFeaturesGeneratePrdRequest {
   ownerId: string
   projectId: string
@@ -198,6 +216,8 @@ export interface ProjectService {
   ) => Promise<ProjectRecord>
   saveFeatureCanvas: (request: SaveFeatureCanvasRequest) => Promise<ProjectRecord>
   saveSitemap: (request: SaveSitemapRequest) => Promise<ProjectRecord>
+  saveWireframe: (request: SaveWireframeRequest) => Promise<ProjectRecord>
+  updateWireframeCanvas: (request: UpdateWireframeCanvasRequest) => Promise<ProjectRecord>
   completeFeaturesAndGeneratePrd: (
     request: CompleteFeaturesGeneratePrdRequest,
   ) => Promise<ProjectRecord>

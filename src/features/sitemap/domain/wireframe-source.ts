@@ -10,6 +10,31 @@ export interface WireframeSectionSource {
   linkedFeatureIds: readonly string[]
 }
 
+export type WireframeProjectDomain =
+  | 'finance'
+  | 'booking'
+  | 'marketplace'
+  | 'education'
+  | 'content'
+  | 'internal-tool'
+  | 'support'
+  | 'generic'
+
+export type WireframeProjectPlatform =
+  | 'web'
+  | 'mobile'
+  | 'desktop'
+  | 'backend-api'
+  | 'multi-platform'
+  | 'unspecified'
+
+export interface WireframeFeatureSummary {
+  id: string
+  kind: FeatureNodeKind
+  title: string
+  description: string
+}
+
 export interface WireframePageSource {
   pageId: string
   parentPageId: string | null
@@ -35,15 +60,31 @@ export interface WireframeSourceSnapshot {
   sourceHierarchyRevision: string
   applicability: SitemapApplicability
   notApplicableReason: string
+  projectName: string
+  ideaText: string
+  projectDomains: readonly WireframeProjectDomain[]
+  platform: WireframeProjectPlatform
+  confirmedRequirements: readonly string[]
+  features: readonly WireframeFeatureSummary[]
   pages: readonly WireframePageSource[]
 }
 
 export interface WireframeSourceReader {
   /** Returns null when the project has no canonical sitemap yet. */
-  read(project: Pick<ProjectRecord, 'id' | 'sitemapState'>): WireframeSourceSnapshot | null
+  read(project: WireframeSourceProject): WireframeSourceSnapshot | null
 }
 
-export function buildWireframeSourceSnapshot(state: ProjectSitemapState): WireframeSourceSnapshot {
+export interface WireframeSourceContext {
+  confirmedDiscovery?: ConfirmedDiscoveryContext | null
+  featureNodes?: readonly FeatureHierarchyNode[]
+}
+
+export function buildWireframeSourceSnapshot(
+  state: ProjectSitemapState,
+  context: WireframeSourceContext = {},
+): WireframeSourceSnapshot {
+  const confirmed = context.confirmedDiscovery ?? null
+  const classification = confirmed ? classifyProjectContext(confirmed) : null
   return {
     version: WIREFRAME_SOURCE_CONTRACT_VERSION,
     projectId: state.projectId,
@@ -75,7 +116,7 @@ export function buildWireframeSourceSnapshot(state: ProjectSitemapState): Wirefr
 }
 
 export function getProjectWireframeSource(
-  project: Pick<ProjectRecord, 'id' | 'sitemapState'>,
+  project: WireframeSourceProject,
 ): WireframeSourceSnapshot | null {
   if (!project.sitemapState) {
     return null
