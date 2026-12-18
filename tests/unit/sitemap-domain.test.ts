@@ -23,10 +23,16 @@ import { generateSitemapFromScope } from '@/features/sitemap/domain/sitemap-gene
 import { resolveSitemapPositions } from '@/features/sitemap/domain/sitemap-selectors'
 import type { ProjectSitemapState } from '@/features/sitemap/domain/sitemap-schema'
 import { validateSitemap } from '@/features/sitemap/domain/sitemap-validation'
-import { computeSitemapLayoutPositions } from '@/features/sitemap/layout/sitemap-layout'
+import {
+  computeSitemapLayoutPositions,
+  SITEMAP_NODE_WIDTH,
+} from '@/features/sitemap/layout/sitemap-layout'
 import {
   computeSitemapBounds,
   computeSitemapFitViewport,
+  computeSitemapInitialViewport,
+  getSitemapReadableZoom,
+  isSitemapViewportRestorable,
   isSitemapViewportValid,
 } from '@/features/sitemap/domain/sitemap-viewport'
 import {
@@ -394,6 +400,23 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(Math.abs(positions[reporting.id]!.x - positions[administration.id]!.x)).toBeGreaterThan(
       200,
     )
+    const childXs = [assignment, reporting, administration].map((page) => positions[page.id]!.x)
+    const parentCenter = positions[root.id]!.x + SITEMAP_NODE_WIDTH / 2
+    const childSpanCenter = (Math.min(...childXs) + Math.max(...childXs) + SITEMAP_NODE_WIDTH) / 2
+    expect(parentCenter).toBeCloseTo(childSpanCenter, 0)
+    for (let index = 0; index < state.pages.length; index += 1) {
+      for (let other = index + 1; other < state.pages.length; other += 1) {
+        const first = state.pages[index]!
+        const second = state.pages[other]!
+        const firstPosition = positions[first.id]!
+        const secondPosition = positions[second.id]!
+        if (Math.abs(firstPosition.y - secondPosition.y) < 1) {
+          expect(Math.abs(firstPosition.x - secondPosition.x)).toBeGreaterThanOrEqual(
+            SITEMAP_NODE_WIDTH,
+          )
+        }
+      }
+    }
 
     const moved = commandCommitSitemapLayout(state, {
       [assignment.id]: { x: 900, y: 500 },
@@ -411,7 +434,7 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(arranged.hasInitialLayout).toBe(true)
   })
 
-  it('fits the camera to all Sitemap node bounds and rejects stale cameras or coordinates', () => {
+  it('fits the complete graph explicitly while keeping the initial narrow focus readable', () => {
     const { state } = supportSitemap()
     const positions = resolveSitemapPositions(state)
     const bounds = computeSitemapBounds(state.pages, positions)
@@ -427,10 +450,80 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect((bounds.x + bounds.width / 2) * fit.zoom + fit.x).toBeCloseTo(500, 0)
     expect((bounds.y + bounds.height / 2) * fit.zoom + fit.y).toBeCloseTo(350, 0)
     expect(isSitemapViewportValid(fit)).toBe(true)
-    // Exploring an empty region is valid and must survive remounts.
-    expect(isSitemapViewportValid({ x: 99_999, y: 99_999, zoom: 1 })).toBe(true)
     expect(isSitemapViewportValid({ x: 0, y: 0, zoom: 5 })).toBe(false)
     expect(isSitemapViewportValid(null)).toBe(false)
+
+    const readableZoom = getSitemapReadableZoom()
+    const narrowFullFit = computeSitemapFitViewport({
+      bounds,
+      canvasWidth: 390,
+      canvasHeight: 700,
+    })
+    expect(narrowFullFit.zoom).toBeLessThan(readableZoom)
+    const narrowInitial = computeSitemapInitialViewport({
+      pages: state.pages,
+      positions,
+      canvasWidth: 390,
+      canvasHeight: 700,
+    })
+    expect(narrowInitial).not.toBeNull()
+    expect(narrowInitial?.zoom).toBeGreaterThanOrEqual(readableZoom)
+    expect(narrowInitial?.zoom).toBeGreaterThan(narrowFullFit.zoom)
+
+    const desktopFullFit = computeSitemapFitViewport({
+      bounds,
+      canvasWidth: 1400,
+      canvasHeight: 900,
+    })
+    const desktopInitial = computeSitemapInitialViewport({
+      pages: state.pages,
+      positions,
+      canvasWidth: 1400,
+      canvasHeight: 900,
+    })
+    expect(desktopInitial?.zoom).toBe(desktopFullFit.zoom)
+
+    const compatibleSaved = {
+      ...narrowInitial!,
+      canvasWidth: 390,
+      canvasHeight: 700,
+    }
+    expect(
+      isSitemapViewportRestorable({
+        viewport: compatibleSaved,
+        pages: state.pages,
+        positions,
+        canvasWidth: 390,
+        canvasHeight: 700,
+      }),
+    ).toBe(true)
+    expect(
+      isSitemapViewportRestorable({
+        viewport: compatibleSaved,
+        pages: state.pages,
+        positions,
+        canvasWidth: 844,
+        canvasHeight: 700,
+      }),
+    ).toBe(false)
+    expect(
+      isSitemapViewportRestorable({
+        viewport: { ...narrowFullFit, canvasWidth: 390, canvasHeight: 700 },
+        pages: state.pages,
+        positions,
+        canvasWidth: 390,
+        canvasHeight: 700,
+      }),
+    ).toBe(true)
+    expect(
+      isSitemapViewportRestorable({
+        viewport: { x: narrowFullFit.x, y: narrowFullFit.y, zoom: narrowFullFit.zoom },
+        pages: state.pages,
+        positions,
+        canvasWidth: 390,
+        canvasHeight: 700,
+      }),
+    ).toBe(false)
 
     const assignment = state.pages.find((page) => page.name === 'Assignment')!
     const stale = commandCommitSitemapLayout(state, {

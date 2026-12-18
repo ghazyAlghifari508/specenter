@@ -402,7 +402,9 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
         current.viewport &&
         current.viewport.x === viewport.x &&
         current.viewport.y === viewport.y &&
-        current.viewport.zoom === viewport.zoom
+        current.viewport.zoom === viewport.zoom &&
+        current.viewport.canvasWidth === viewport.canvasWidth &&
+        current.viewport.canvasHeight === viewport.canvasHeight
       ) {
         return
       }

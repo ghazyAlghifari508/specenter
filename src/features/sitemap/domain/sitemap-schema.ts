@@ -41,6 +41,9 @@ export const SitemapViewportStateSchema = z.object({
   x: z.number(),
   y: z.number(),
   zoom: z.number(),
+  /** Canvas size when the camera was saved, used for device compatibility. */
+  canvasWidth: z.number().positive().optional(),
+  canvasHeight: z.number().positive().optional(),
 })
 export type SitemapViewportState = z.infer<typeof SitemapViewportStateSchema>
 

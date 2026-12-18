@@ -43,7 +43,10 @@ import {
 import {
   computeSitemapBounds,
   computeSitemapFitViewport,
-  isSitemapViewportValid,
+  computeSitemapInitialViewport,
+  getSitemapReadableZoom,
+  hasVisibleSitemapPage,
+  isSitemapViewportRestorable,
 } from '../domain/sitemap-viewport'
 import { getSitemapDescendantIds } from '../domain/sitemap-validation'
 import { measureSitemapNodeHeight, SITEMAP_NODE_WIDTH } from '../layout/sitemap-layout'
@@ -137,6 +140,7 @@ function SitemapCanvasInner({
   const [flowReady, setFlowReady] = useState(false)
   const canvasContainerRef = useRef<HTMLDivElement | null>(null)
   const didInitViewportRef = useRef(false)
+  const lastCanvasSizeRef = useRef<{ width: number; height: number } | null>(null)
   const editTimerRef = useRef<number | null>(null)
 
   const scheduleEditing = useCallback((target: EditingTarget) => {
@@ -389,23 +393,36 @@ function SitemapCanvasInner({
       return
     }
     didInitViewportRef.current = true
+    lastCanvasSizeRef.current = {
+      width: canvasSize.width,
+      height: canvasSize.height,
+    }
     const savedViewport = state.viewport
-    if (savedViewport && isSitemapViewportValid(savedViewport)) {
+    if (
+      savedViewport &&
+      isSitemapViewportRestorable({
+        viewport: savedViewport,
+        pages: orderedPages,
+        positions,
+        canvasWidth: canvasSize.width,
+        canvasHeight: canvasSize.height,
+      })
+    ) {
       setZoom(savedViewport.zoom)
       void reactFlow.setViewport(savedViewport, { duration: 0 })
       return
     }
-    const bounds = computeSitemapBounds(orderedPages, positions)
-    if (!bounds) {
-      return
-    }
-    const fitViewport = computeSitemapFitViewport({
-      bounds,
+    const initialViewport = computeSitemapInitialViewport({
+      pages: orderedPages,
+      positions,
       canvasWidth: canvasSize.width,
       canvasHeight: canvasSize.height,
     })
-    setZoom(fitViewport.zoom)
-    void reactFlow.setViewport(fitViewport, { duration: 0 })
+    if (!initialViewport) {
+      return
+    }
+    setZoom(initialViewport.zoom)
+    void reactFlow.setViewport(initialViewport, { duration: 0 })
     // Camera initialization runs once prerequisites are ready. Re-running it
     // after interaction would overwrite the user's viewport.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -420,6 +437,62 @@ function SitemapCanvasInner({
     }, 0)
     return () => window.clearTimeout(timer)
   }, [fitToContent, fitViewNonce])
+
+  // Significant canvas resizes (rotation, split screen, opening a docked
+  // inspector on a narrow screen) keep a readable camera when possible and
+  // otherwise reframe on the root. Small resizes and content edits never fit.
+  useEffect(() => {
+    if (
+      !didInitViewportRef.current ||
+      canvasSize.width <= 0 ||
+      canvasSize.height <= 0 ||
+      flowNodes.length === 0
+    ) {
+      return
+    }
+    const previous = lastCanvasSizeRef.current
+    if (!previous || previous.width <= 0 || previous.height <= 0) {
+      lastCanvasSizeRef.current = { ...canvasSize }
+      return
+    }
+    const widthRatio = canvasSize.width / previous.width
+    const heightRatio = canvasSize.height / previous.height
+    const significant =
+      widthRatio < 0.72 || widthRatio > 1.39 || heightRatio < 0.72 || heightRatio > 1.39
+    lastCanvasSizeRef.current = { ...canvasSize }
+    if (!significant) {
+      return
+    }
+    const currentViewport = reactFlow.getViewport()
+    const readable =
+      currentViewport.zoom >= getSitemapReadableZoom() &&
+      hasVisibleSitemapPage({
+        viewport: currentViewport,
+        pages: orderedPages,
+        positions,
+        canvasWidth: canvasSize.width,
+        canvasHeight: canvasSize.height,
+      })
+    if (readable) {
+      onViewportChange({
+        ...currentViewport,
+        canvasWidth: canvasSize.width,
+        canvasHeight: canvasSize.height,
+      })
+      return
+    }
+    const initialViewport = computeSitemapInitialViewport({
+      pages: orderedPages,
+      positions,
+      canvasWidth: canvasSize.width,
+      canvasHeight: canvasSize.height,
+    })
+    if (!initialViewport) {
+      return
+    }
+    setZoom(initialViewport.zoom)
+    void reactFlow.setViewport(initialViewport, { duration: 0 })
+  }, [canvasSize, flowNodes.length, onViewportChange, orderedPages, positions, reactFlow])
 
   // Keyboard: V select, H hand, Space temporary pan, Escape clears selection.
   useEffect(() => {
@@ -564,7 +637,11 @@ function SitemapCanvasInner({
         }}
         onMoveEnd={(_event, viewport) => {
           setZoom(viewport.zoom)
-          onViewportChange(viewport)
+          onViewportChange({
+            ...viewport,
+            canvasWidth: canvasSize.width,
+            canvasHeight: canvasSize.height,
+          })
         }}
       >
         <ReactFlowAdaptiveGridBackground />
@@ -604,7 +681,7 @@ function SitemapCanvasInner({
       </div>
 
       {editable ? (
-        <div className="pointer-events-none absolute top-4 right-4 z-20">
+        <div className="pointer-events-none absolute top-14 right-4 z-20 sm:top-4">
           <div className="pointer-events-auto flex items-center gap-1.5">
             <Button
               type="button"
