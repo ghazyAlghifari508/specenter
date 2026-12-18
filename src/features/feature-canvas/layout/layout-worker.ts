@@ -8,12 +8,13 @@ export interface AutoLayoutResult {
   positions: Record<string, NodePosition>
 }
 
-let sharedWorker: Worker | null = null
-let activePending: {
-  operationId: number
+interface PendingLayoutRequest {
   resolve: (value: AutoLayoutResult) => void
   reject: (reason?: unknown) => void
-} | null = null
+}
+
+let sharedWorker: Worker | null = null
+const pendingRequests = new Map<number, PendingLayoutRequest>()
 
 function canUseWebWorker(): boolean {
   return (
@@ -22,6 +23,14 @@ function canUseWebWorker(): boolean {
     typeof import.meta !== 'undefined' &&
     !import.meta.env.VITEST
   )
+}
+
+function rejectAllPending(reason: Error): void {
+  const requests = Array.from(pendingRequests.values())
+  pendingRequests.clear()
+  for (const request of requests) {
+    request.reject(reason)
+  }
 }
 
 function getOrCreateWorker(): Worker {
@@ -35,11 +44,11 @@ function getOrCreateWorker(): Worker {
 
   worker.onmessage = (event: MessageEvent<ElkWorkerResponse>) => {
     const data = event.data
-    if (!activePending || activePending.operationId !== data.operationId) {
+    const pending = pendingRequests.get(data.operationId)
+    if (!pending) {
       return
     }
-    const pending = activePending
-    activePending = null
+    pendingRequests.delete(data.operationId)
 
     if (data.error || !data.positions) {
       pending.reject(new Error(data.error ?? 'Auto layout did not return positions.'))
@@ -54,11 +63,7 @@ function getOrCreateWorker(): Worker {
   }
 
   worker.onerror = (err) => {
-    if (activePending) {
-      const pending = activePending
-      activePending = null
-      pending.reject(new Error(err.message || 'ELK worker crashed.'))
-    }
+    rejectAllPending(new Error(err.message || 'ELK worker crashed.'))
     sharedWorker?.terminate()
     sharedWorker = null
   }
@@ -74,6 +79,8 @@ export async function runAutoLayoutInWorker(payload: {
   dimensions?: NodeDimensionsMap
 }): Promise<AutoLayoutResult> {
   if (!canUseWebWorker()) {
+    // Keep bundled ELK out of the main client graph; this path only runs when
+    // the platform cannot host the layout worker (tests, worker-less shells).
     const elkModule = await import('elkjs/lib/elk.bundled.js')
     const ElkCtor = elkModule.default
     const elk = new ElkCtor()
@@ -86,18 +93,9 @@ export async function runAutoLayoutInWorker(payload: {
   }
 
   return new Promise<AutoLayoutResult>((resolve, reject) => {
-    if (activePending) {
-      activePending.reject(new Error('Superseded by newer layout request.'))
-      activePending = null
-    }
-
+    pendingRequests.set(payload.operationId, { resolve, reject })
     try {
       const worker = getOrCreateWorker()
-      activePending = {
-        operationId: payload.operationId,
-        resolve,
-        reject,
-      }
       const message: ElkWorkerRequest = {
         operationId: payload.operationId,
         hierarchyRevision: payload.hierarchyRevision,
@@ -106,16 +104,16 @@ export async function runAutoLayoutInWorker(payload: {
       }
       worker.postMessage(message)
     } catch (err) {
-      activePending = null
+      pendingRequests.delete(payload.operationId)
       reject(err)
     }
   })
 }
 
 export function terminateElkLayoutWorker(): void {
+  rejectAllPending(new Error('Auto layout worker was terminated.'))
   if (sharedWorker) {
     sharedWorker.terminate()
     sharedWorker = null
   }
-  activePending = null
 }

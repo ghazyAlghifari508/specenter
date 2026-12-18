@@ -56,6 +56,7 @@ import {
 } from './domain/hierarchy-commands'
 import {
   buildInitialCanvasStateFromHandoff,
+  computeDeterministicHierarchyPositions,
   computeHierarchyCounts,
   getScopeExclusions,
   getVisibleHierarchyProjection,
@@ -335,11 +336,15 @@ function FeatureCanvasPageContent({
     }
     const opId = beginAutoLayout()
     const expectedRevision = current.hierarchyRevision
+    const visibleNodes = getVisibleHierarchyProjection(
+      current.nodes,
+      current.collapsedIds,
+    ).visibleNodes
     try {
       const result = await runAutoLayoutInWorker({
         operationId: opId,
         hierarchyRevision: expectedRevision,
-        nodes: getVisibleHierarchyProjection(current.nodes, current.collapsedIds).visibleNodes,
+        nodes: visibleNodes,
       })
       const applied = applyAutoLayoutResult(
         result.operationId,
@@ -350,8 +355,21 @@ function FeatureCanvasPageContent({
         setFitViewNonce((n) => n + 1)
       }
     } catch {
-      failAutoLayout(opId)
-      setInlineToast("Auto layout couldn't complete. Try again.")
+      // A worker failure must not block planning. The deterministic layout is
+      // synchronous and produces the same hierarchy arrangement, so recover on
+      // the main thread instead of surfacing a transient layout error.
+      try {
+        const applied = applyAutoLayoutResult(
+          opId,
+          expectedRevision,
+          computeDeterministicHierarchyPositions(visibleNodes),
+        )
+        if (applied) {
+          setFitViewNonce((n) => n + 1)
+        }
+      } catch {
+        failAutoLayout(opId)
+      }
     }
   }, [applyAutoLayoutResult, beginAutoLayout, failAutoLayout])
 
