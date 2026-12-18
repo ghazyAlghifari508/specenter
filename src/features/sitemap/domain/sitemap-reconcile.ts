@@ -1,18 +1,19 @@
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
-import type {
-  FeatureHierarchyNode,
-  ProjectFeatureCanvasState,
-} from '@/features/feature-canvas/domain/hierarchy-schema'
+import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import {
   createSitemapId,
   normalizeSitemapSlug,
   type ProjectSitemapState,
   type SitemapPage,
-  type SitemapSection,
 } from './sitemap-schema'
 import { computeSitemapRevision } from './sitemap-commands'
 import { computeSitemapLayoutPositions } from '../layout/sitemap-layout'
-import { generateSitemapFromScope, type SitemapGenerationResult } from './sitemap-generator'
+import {
+  createFeatureSections,
+  generateSitemapFromScope,
+  SITEMAP_GENERATOR_VERSION,
+  type SitemapGenerationResult,
+} from './sitemap-generator'
 
 export interface ReconcileSitemapInput {
   projectId: string
@@ -96,16 +97,21 @@ export function reconcileSitemapWithScope(input: ReconcileSitemapInput): Sitemap
     const pageName = feature.title
     const pageId = createSitemapId('page', feature.title, Array.from(allIds))
     allIds.add(pageId)
+    const parentPageId = rootPage?.id ?? null
+    const siblingOrders = pages
+      .filter((page) => page.parentPageId === parentPageId)
+      .map((page) => page.order)
+    const nextOrder = (siblingOrders.length > 0 ? Math.max(...siblingOrders) : -1) + 1
     pages.push({
       id: pageId,
-      parentPageId: rootPage?.id ?? null,
+      parentPageId,
       name: pageName,
       slug: uniqueSlug(pages, normalizeSitemapSlug(pageName)),
       title: pageName,
       description: feature.description,
-      sections: buildFeatureSections(feature, featureCanvas.nodes, allIds),
+      sections: createFeatureSections(feature, featureCanvas.nodes, allIds),
       linkedFeatureIds: [feature.id],
-      order: pages.filter((page) => page.parentPageId === (rootPage?.id ?? null)).length,
+      order: nextOrder,
     })
     referencedIds.add(feature.id)
   }
@@ -130,30 +136,8 @@ export function reconcileSitemapWithScope(input: ReconcileSitemapInput): Sitemap
       pages,
       positions,
       hasInitialLayout: true,
+      generatorVersion: SITEMAP_GENERATOR_VERSION,
       updatedAt: new Date().toISOString(),
     },
   }
-}
-
-function buildFeatureSections(
-  feature: FeatureHierarchyNode,
-  nodes: readonly FeatureHierarchyNode[],
-  usedIds: Set<string>,
-): SitemapSection[] {
-  const subfeatures = nodes
-    .filter((node) => node.kind === 'subfeature' && node.parentId === feature.id)
-    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-  const source = subfeatures.length > 0 ? subfeatures : [feature]
-  return source.map((node, index) => {
-    const idSeed = `${feature.id}-${node.title}`
-    const existingIds = new Set(usedIds)
-    const id = createSitemapId('section', idSeed, Array.from(existingIds))
-    usedIds.add(id)
-    return {
-      id,
-      title: node.title,
-      order: index,
-      linkedFeatureIds: [node.id],
-    }
-  })
 }

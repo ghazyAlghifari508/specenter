@@ -27,6 +27,7 @@ import {
 import {
   buildNotApplicableSitemapState,
   generateSitemapFromScope,
+  isLegacyGeneratedSitemap,
 } from '../domain/sitemap-generator'
 import { reconcileSitemapWithScope } from '../domain/sitemap-reconcile'
 import { getSitemapSourceStatus, type SitemapSourceStatus } from '../domain/sitemap-selectors'
@@ -166,7 +167,7 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     if (!project || initializedProjectRef.current === project.id) {
       return
     }
-    if (project.sitemapState) {
+    if (project.sitemapState && !isLegacyGeneratedSitemap(project.sitemapState)) {
       initializedProjectRef.current = project.id
       stateRef.current = project.sitemapState
       latestStateRef.current = project.sitemapState
@@ -175,10 +176,25 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       return
     }
     if (!canvasState) {
+      if (project.sitemapState) {
+        initializedProjectRef.current = project.id
+        stateRef.current = project.sitemapState
+        latestStateRef.current = project.sitemapState
+        setState(project.sitemapState)
+        setSaveStatus('saved')
+      }
       return
     }
     const confirmed = getConfirmedDiscovery(project)
     if (!confirmed) {
+      if (project.sitemapState) {
+        initializedProjectRef.current = project.id
+        stateRef.current = project.sitemapState
+        latestStateRef.current = project.sitemapState
+        setState(project.sitemapState)
+        setSaveStatus('saved')
+        return
+      }
       initializedProjectRef.current = project.id
       setInsufficientReason(
         'Confirmed Discovery is not available for this project, so no pages could be derived.',
@@ -189,6 +205,7 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       projectId: project.id,
       confirmedDiscovery: confirmed,
       featureCanvas: canvasState,
+      existing: project.sitemapState ?? null,
     })
     initializedProjectRef.current = project.id
     if (generated.status === 'ready') {

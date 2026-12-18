@@ -326,8 +326,19 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await flushUi(8)
     expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    expect(container.textContent).toContain('Authentication')
     expect(container.textContent).toContain('Billing')
+    expect(container.textContent).not.toContain('Dashboard')
     expect(container.textContent).toContain('Add page')
+    expect(
+      container.querySelector(
+        '[data-testid="sitemap-canvas"] [data-testid="adaptive-grid-background"]',
+      ),
+    ).not.toBeNull()
+    expect(container.querySelector('.sitemap-flow .react-flow__minimap')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Select tool"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Pan tool"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="Fit canvas to view"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(findButtonByText(container, 'Edit with AI')).toBeNull()
     expect(

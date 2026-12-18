@@ -764,10 +764,6 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   color: var(--foreground);
 }
 
-.sitemap-canvas-surface {
-  background-color: var(--canvas-surface);
-}
-
 .sitemap-flow.react-flow {
   position: relative;
   z-index: 1;
@@ -787,7 +783,8 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   stroke: var(--accent);
 }
 
-.feature-canvas-surface {
+.feature-canvas-surface,
+.sitemap-canvas-surface {
   --feature-canvas-dot: #b4bac5;
   --feature-minimap-bg: #f8f9fb;
   --feature-minimap-border: #c7cdd5;
@@ -799,7 +796,8 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --xy-background-pattern-color: var(--feature-canvas-dot);
 }
 
-.dark .feature-canvas-surface {
+.dark .feature-canvas-surface,
+.dark .sitemap-canvas-surface {
   --feature-canvas-dot: #4c4c4c;
   --feature-minimap-bg: #24272b;
   --feature-minimap-border: #555b63;

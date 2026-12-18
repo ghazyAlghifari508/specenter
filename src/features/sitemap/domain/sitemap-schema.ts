@@ -64,6 +64,8 @@ export const ProjectSitemapStateSchema = z.object({
   /** Layout-only flags/camera state; never part of a content revision. */
   hasInitialLayout: z.boolean().default(false),
   viewport: SitemapViewportStateSchema.nullable().optional(),
+  /** Tracks deterministic generator contract version for safe legacy migration. */
+  generatorVersion: z.number().int().min(1).optional(),
   updatedAt: z.string(),
 })
 export type ProjectSitemapState = z.infer<typeof ProjectSitemapStateSchema>

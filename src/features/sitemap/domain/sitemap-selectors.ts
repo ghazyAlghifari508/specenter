@@ -2,6 +2,7 @@ import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hier
 import type { ProjectSitemapState, SitemapPage, SitemapSection } from './sitemap-schema'
 import { getSitemapDescendantIds, validateSitemap } from './sitemap-validation'
 import { computeSitemapLayoutPositions } from '../layout/sitemap-layout'
+import { resolveRenderableSitemapPositions } from './sitemap-viewport'
 
 function sortByOrder<T extends { order: number; id: string }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
@@ -117,17 +118,14 @@ export function getSitemapNodePosition(
 
 /**
  * Positions for rendering: stored positions win (including manual moves);
- * missing positions fall back to deterministic layout so every page renders.
+ * missing or clearly stale/off-canvas coordinates fall back to the
+ * deterministic layout so every page remains visible and readable.
  */
 export function resolveSitemapPositions(
   state: ProjectSitemapState,
 ): Record<string, { x: number; y: number }> {
   const fallback = computeSitemapLayoutPositions(state.pages)
-  const result: Record<string, { x: number; y: number }> = {}
-  for (const page of state.pages) {
-    result[page.id] = state.positions[page.id] ?? fallback[page.id] ?? { x: 0, y: 0 }
-  }
-  return result
+  return resolveRenderableSitemapPositions(state, fallback)
 }
 
 export interface SitemapCounts {

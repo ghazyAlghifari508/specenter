@@ -33,6 +33,11 @@ import {
 import { validateSitemap } from '@/features/sitemap/domain/sitemap-validation'
 import { computeSitemapLayoutPositions } from '@/features/sitemap/layout/sitemap-layout'
 import {
+  computeSitemapBounds,
+  computeSitemapFitViewport,
+  isSitemapViewportValid,
+} from '@/features/sitemap/domain/sitemap-viewport'
+import {
   buildWireframeSourceSnapshot,
   getProjectWireframeSource,
   resolveWireframePageSelection,
@@ -190,26 +195,33 @@ afterEach(() => {
 })
 
 describe('R3 sitemap generation from confirmed scope', () => {
-  it('creates stable page identities and valid hierarchy from actual confirmed support scope', () => {
+  it('creates separate connected pages from actual confirmed support workflows', () => {
     const { canvas, state } = supportSitemap()
     const byName = new Map(state.pages.map((page) => [page.name, page]))
-    const dashboard = byName.get('Dashboard')!
-    const inbox = byName.get('Ticket Inbox')!
-    const detail = byName.get('Ticket Detail')!
-    const reports = byName.get('Reports')!
-    const settings = byName.get('Settings')!
+    const root = byName.get('Ticket management')!
+    const assignment = byName.get('Assignment')!
+    const priority = byName.get('Priority and status management')!
+    const internalNotes = byName.get('Internal notes')!
+    const reporting = byName.get('Reporting')!
+    const administration = byName.get('Administration')!
 
-    expect(dashboard).toBeDefined()
-    expect(inbox).toBeDefined()
-    expect(detail).toBeDefined()
-    expect(reports).toBeDefined()
-    expect(settings).toBeDefined()
-    expect(dashboard.parentPageId).toBeNull()
-    expect(inbox.parentPageId).toBe(dashboard.id)
-    expect(detail.parentPageId).toBe(inbox.id)
-    expect(reports.parentPageId).toBe(dashboard.id)
-    expect(settings.parentPageId).toBe(dashboard.id)
-    expect(validateSitemap(state.pages)).toMatchObject({ valid: true, rootPageId: dashboard.id })
+    expect(root).toBeDefined()
+    expect(assignment).toBeDefined()
+    expect(priority).toBeDefined()
+    expect(internalNotes).toBeDefined()
+    expect(reporting).toBeDefined()
+    expect(administration).toBeDefined()
+    expect(state.pages).toHaveLength(6)
+    expect(state.pages.map((page) => page.name)).not.toEqual(
+      expect.arrayContaining(['Dashboard', 'Ticket Inbox', 'Ticket Detail', 'Settings']),
+    )
+    expect(root.parentPageId).toBeNull()
+    expect(assignment.parentPageId).toBe(root.id)
+    expect(priority.parentPageId).toBe(root.id)
+    expect(internalNotes.parentPageId).toBe(root.id)
+    expect(reporting.parentPageId).toBe(root.id)
+    expect(administration.parentPageId).toBe(root.id)
+    expect(validateSitemap(state.pages)).toMatchObject({ valid: true, rootPageId: root.id })
     expect(state.sourceHierarchyRevision).toBe(canvas.hierarchyRevision)
 
     const activeIds = new Set(canvas.nodes.map((node) => node.id))
@@ -224,8 +236,15 @@ describe('R3 sitemap generation from confirmed scope', () => {
         }
       }
     }
-    expect(inbox.sections.map((section) => section.title)).toEqual(
-      expect.arrayContaining(['Ticket list', 'Filters']),
+    expect(root.linkedFeatureIds).toHaveLength(1)
+    expect(internalNotes.sections.map((section) => section.title)).toContain(
+      'Write an internal note',
+    )
+    expect(reporting.sections.map((section) => section.title).join(' ')).toMatch(
+      /report|metric|period/i,
+    )
+    expect(administration.sections.map((section) => section.title).join(' ')).toMatch(
+      /administration|configuration/i,
     )
 
     const regenerated = generateSitemapFromScope({
@@ -242,6 +261,32 @@ describe('R3 sitemap generation from confirmed scope', () => {
     }
   })
 
+  it('keeps a genuine single-workflow project to one page tied to its source feature', () => {
+    const single = confirmed({
+      ideaText: 'A small support ticket application with one confirmed capability.',
+      projectName: 'Single Desk',
+      capabilities: ['Reporting'],
+    })
+    const singleCanvas = buildCanvas(single)
+    const result = generateSitemapFromScope({
+      projectId: 'proj_single',
+      confirmedDiscovery: single,
+      featureCanvas: singleCanvas,
+    })
+    expect(result.status).toBe('ready')
+    if (result.status !== 'ready') {
+      return
+    }
+    const feature = singleCanvas.nodes.find((node) => node.kind === 'feature')!
+    expect(result.state.pages).toHaveLength(1)
+    const [page] = result.state.pages
+    expect(page?.parentPageId).toBeNull()
+    expect(page?.linkedFeatureIds).toEqual([feature.id])
+    expect(page?.description).toContain(feature.title)
+    expect(page?.sections.length).toBeGreaterThan(0)
+    expect(validateSitemap(result.state.pages).valid).toBe(true)
+  })
+
   it('produces domain-specific structures and does not invent unsupported pages', () => {
     const supportOnlyTickets = confirmed({
       ideaText: 'An internal support ticket application for a small product team.',
@@ -256,7 +301,9 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(ticketResult.status).toBe('ready')
     if (ticketResult.status === 'ready') {
       const names = ticketResult.state.pages.map((page) => page.name)
-      expect(names).toEqual(expect.arrayContaining(['Dashboard', 'Ticket Inbox', 'Reports']))
+      expect(names).toEqual(expect.arrayContaining(['Ticket management', 'Reporting']))
+      expect(names).not.toContain('Dashboard')
+      expect(names).not.toContain('Ticket Inbox')
       expect(names).not.toContain('Settings')
       expect(names).not.toContain('Ticket Detail')
       expect(names).not.toContain('About')
@@ -277,7 +324,16 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(financeResult.status).toBe('ready')
     if (financeResult.status === 'ready') {
       const names = financeResult.state.pages.map((page) => page.name)
-      expect(names).toEqual(expect.arrayContaining(['Home', 'Transactions', 'Budgets', 'Reports']))
+      expect(names).toEqual(
+        expect.arrayContaining([
+          'Financial overview',
+          'Add transaction',
+          'Transaction history',
+          'Monthly budget',
+          'Expense reports',
+        ]),
+      )
+      expect(names).not.toContain('Home')
       expect(names).not.toContain('Ticket Inbox')
       expect(names).not.toContain('Ticket Detail')
     }
@@ -294,7 +350,14 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(bookingResult.status).toBe('ready')
     if (bookingResult.status === 'ready') {
       const names = bookingResult.state.pages.map((page) => page.name)
-      expect(names).toEqual(expect.arrayContaining(['Home', 'Appointments']))
+      expect(names).toEqual(
+        expect.arrayContaining([
+          'View appointment availability',
+          'Create an appointment booking',
+          'Manage an existing booking',
+        ]),
+      )
+      expect(names).not.toContain('Home')
       expect(names).not.toContain('Ticket Inbox')
     }
   })
@@ -327,22 +390,25 @@ describe('R3 sitemap generation from confirmed scope', () => {
   it('lays out the root above children with non-overlapping siblings and ignores layout in revisions', () => {
     const { state } = supportSitemap()
     const positions = resolveSitemapPositions(state)
-    const dashboard = state.pages.find((page) => page.name === 'Dashboard')!
-    const inbox = state.pages.find((page) => page.name === 'Ticket Inbox')!
-    const reports = state.pages.find((page) => page.name === 'Reports')!
-    const settings = state.pages.find((page) => page.name === 'Settings')!
+    const root = state.pages.find((page) => page.parentPageId === null)!
+    const assignment = state.pages.find((page) => page.name === 'Assignment')!
+    const reporting = state.pages.find((page) => page.name === 'Reporting')!
+    const administration = state.pages.find((page) => page.name === 'Administration')!
 
-    expect(positions[dashboard.id]!.y).toBeLessThan(positions[inbox.id]!.y)
-    expect(positions[inbox.id]!.y).toBe(positions[reports.id]!.y)
-    expect(positions[reports.id]!.y).toBe(positions[settings.id]!.y)
-    expect(Math.abs(positions[inbox.id]!.x - positions[reports.id]!.x)).toBeGreaterThan(200)
-    expect(Math.abs(positions[reports.id]!.x - positions[settings.id]!.x)).toBeGreaterThan(200)
+    expect(positions[root.id]!.y).toBeLessThan(positions[assignment.id]!.y)
+    expect(positions[assignment.id]!.y).toBe(positions[reporting.id]!.y)
+    expect(positions[reporting.id]!.y).toBe(positions[administration.id]!.y)
+    expect(Math.abs(positions[assignment.id]!.x - positions[reporting.id]!.x)).toBeGreaterThan(200)
+    expect(Math.abs(positions[reporting.id]!.x - positions[administration.id]!.x)).toBeGreaterThan(
+      200,
+    )
 
     const moved = commandCommitSitemapLayout(state, {
-      [inbox.id]: { x: 900, y: 500 },
+      [assignment.id]: { x: 900, y: 500 },
     })
     expect(moved.revision).toBe(state.revision)
-    expect(moved.positions[inbox.id]).toEqual({ x: 900, y: 500 })
+    expect(moved.positions[assignment.id]).toEqual({ x: 900, y: 500 })
+    expect(resolveSitemapPositions(moved)[assignment.id]).toEqual({ x: 900, y: 500 })
     const viewport = commandSetSitemapViewport(moved, { x: 20, y: 30, zoom: 0.8 })
     expect(viewport.revision).toBe(state.revision)
     const arranged = commandApplySitemapAutoLayout(
@@ -352,15 +418,80 @@ describe('R3 sitemap generation from confirmed scope', () => {
     expect(arranged.revision).toBe(state.revision)
     expect(arranged.hasInitialLayout).toBe(true)
   })
+
+  it('fits the camera to all Sitemap node bounds and rejects stale cameras or coordinates', () => {
+    const { state } = supportSitemap()
+    const positions = resolveSitemapPositions(state)
+    const bounds = computeSitemapBounds(state.pages, positions)
+    expect(bounds).not.toBeNull()
+    if (!bounds) return
+    const fit = computeSitemapFitViewport({
+      bounds,
+      canvasWidth: 1000,
+      canvasHeight: 700,
+    })
+    expect(fit.zoom).toBeGreaterThanOrEqual(0.25)
+    expect(fit.zoom).toBeLessThanOrEqual(1)
+    expect((bounds.x + bounds.width / 2) * fit.zoom + fit.x).toBeCloseTo(500, 0)
+    expect((bounds.y + bounds.height / 2) * fit.zoom + fit.y).toBeCloseTo(350, 0)
+    expect(
+      isSitemapViewportValid({
+        viewport: fit,
+        bounds,
+        canvasWidth: 1000,
+        canvasHeight: 700,
+      }),
+    ).toBe(true)
+    expect(
+      isSitemapViewportValid({
+        viewport: { x: 99_999, y: 99_999, zoom: 1 },
+        bounds,
+        canvasWidth: 1000,
+        canvasHeight: 700,
+      }),
+    ).toBe(false)
+    expect(
+      isSitemapViewportValid({
+        viewport: { x: 0, y: 0, zoom: 5 },
+        bounds,
+        canvasWidth: 1000,
+        canvasHeight: 700,
+      }),
+    ).toBe(false)
+    expect(
+      isSitemapViewportValid({
+        viewport: null,
+        bounds,
+        canvasWidth: 1000,
+        canvasHeight: 700,
+      }),
+    ).toBe(false)
+
+    const assignment = state.pages.find((page) => page.name === 'Assignment')!
+    const stale = commandCommitSitemapLayout(state, {
+      [assignment.id]: { x: 99_999, y: 99_999 },
+    })
+    const renderable = resolveSitemapPositions(stale)
+    expect(renderable[assignment.id]).not.toEqual({ x: 99_999, y: 99_999 })
+    const staleBounds = computeSitemapBounds(stale.pages, renderable)
+    expect(staleBounds).not.toBeNull()
+    if (staleBounds) {
+      const staleFit = computeSitemapFitViewport({
+        bounds: staleBounds,
+        canvasWidth: 1000,
+        canvasHeight: 700,
+      })
+      expect(staleFit.zoom).toBe(fit.zoom)
+    }
+  })
 })
 
 describe('R3 sitemap page and section editing commands', () => {
   it('adds, renames, reorders, reparents, and deletes pages and sections with validation', () => {
     const { state } = supportSitemap()
-    const dashboard = state.pages.find((page) => page.name === 'Dashboard')!
-    const inbox = state.pages.find((page) => page.name === 'Ticket Inbox')!
-    const detail = state.pages.find((page) => page.name === 'Ticket Detail')!
-    const settings = state.pages.find((page) => page.name === 'Settings')!
+    const dashboard = state.pages.find((page) => page.name === 'Ticket management')!
+    const inbox = state.pages.find((page) => page.name === 'Reporting')!
+    const settings = state.pages.find((page) => page.name === 'Administration')!
 
     const added = commandAddPage(state, { name: 'Knowledge Base', parentPageId: dashboard.id })
     expect(added.ok).toBe(true)
@@ -385,7 +516,7 @@ describe('R3 sitemap page and section editing commands', () => {
 
     const duplicateSlug = commandUpdatePageMeta(renamed.nextState!, {
       pageId: addedPage.id,
-      slug: '/tickets',
+      slug: '/reporting',
     })
     expect(duplicateSlug.ok).toBe(false)
     expect(duplicateSlug.nextState).toBeUndefined()
@@ -430,29 +561,32 @@ describe('R3 sitemap page and section editing commands', () => {
         .sections.map((section) => section.id),
     ).not.toContain(sectionId)
 
-    const beforeReorderOrder = renamed.nextState!.pages.find(
-      (page) => page.id === addedPage.id,
-    )!.order
     const reordered = commandReorderPage(renamed.nextState!, addedPage.id, 'up')
     expect(reordered.ok).toBe(true)
     const siblingOrder = reordered
       .nextState!.pages.filter((page) => page.parentPageId === dashboard.id)
       .sort((a, b) => a.order - b.order)
       .map((page) => page.id)
-    expect(reordered.nextState!.pages.find((page) => page.id === addedPage.id)!.order).toBe(
-      beforeReorderOrder - 1,
-    )
+    expect(siblingOrder.indexOf(addedPage.id)).toBeGreaterThanOrEqual(0)
     expect(siblingOrder.indexOf(addedPage.id)).toBeLessThan(siblingOrder.indexOf(settings.id))
 
-    const cycle = commandReparentPage(reordered.nextState!, inbox.id, detail.id)
+    const childAdded = commandAddPage(reordered.nextState!, {
+      name: 'Report Details',
+      parentPageId: inbox.id,
+    })
+    expect(childAdded.ok).toBe(true)
+    const childId = childAdded.createdPageId!
+    const withChild = childAdded.nextState!
+
+    const cycle = commandReparentPage(withChild, inbox.id, childId)
     expect(cycle.ok).toBe(false)
     expect(cycle.error).toMatch(/descendant/i)
-    const self = commandReparentPage(reordered.nextState!, inbox.id, inbox.id)
+    const self = commandReparentPage(withChild, inbox.id, inbox.id)
     expect(self.ok).toBe(false)
-    const rootMove = commandReparentPage(reordered.nextState!, dashboard.id, inbox.id)
+    const rootMove = commandReparentPage(withChild, dashboard.id, inbox.id)
     expect(rootMove.ok).toBe(false)
 
-    const reparented = commandReparentPage(reordered.nextState!, addedPage.id, dashboard.id)
+    const reparented = commandReparentPage(withChild, addedPage.id, dashboard.id)
     expect(reparented.ok).toBe(true)
     const rootDelete = commandDeletePage(reparented.nextState!, dashboard.id)
     expect(rootDelete.ok).toBe(false)
@@ -460,7 +594,7 @@ describe('R3 sitemap page and section editing commands', () => {
     expect(deleteInbox.ok).toBe(true)
     const remainingIds = deleteInbox.nextState!.pages.map((page) => page.id)
     expect(remainingIds).not.toContain(inbox.id)
-    expect(remainingIds).not.toContain(detail.id)
+    expect(remainingIds).not.toContain(childId)
     expect(validateSitemap(deleteInbox.nextState!.pages).valid).toBe(true)
   })
 })
@@ -477,7 +611,7 @@ describe('R3 sitemap persistence, scope linking, and reconciliation', () => {
     })
     seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
 
-    const inbox = state.pages.find((page) => page.name === 'Ticket Inbox')!
+    const inbox = state.pages.find((page) => page.name === 'Reporting')!
     const deleted = commandDeletePage(state, inbox.id)
     expect(deleted.ok).toBe(true)
     const saved = await service.saveSitemap({
@@ -547,7 +681,7 @@ describe('R3 sitemap persistence, scope linking, and reconciliation', () => {
       ownerId: OWNER_ID,
     })
     const { context, canvas, state } = supportSitemap()
-    const inbox = state.pages.find((page) => page.name === 'Ticket Inbox')!
+    const inbox = state.pages.find((page) => page.name === 'Reporting')!
     const manual = commandUpdatePageMeta(state, {
       pageId: inbox.id,
       name: 'Support Queue',
@@ -660,8 +794,8 @@ describe('R3 sitemap persistence, scope linking, and reconciliation', () => {
     expect(snapshot.applicability).toBe('applicable')
     expect(snapshot.pages.length).toBe(state.pages.length)
     expect(snapshot.pages.every((page) => page.sections.length > 0)).toBe(true)
-    const inbox = state.pages.find((page) => page.name === 'Ticket Inbox')!
-    expect(resolveWireframePageSelection(snapshot, inbox.id)).toBe(inbox.id)
+    const reporting = state.pages.find((page) => page.name === 'Reporting')!
+    expect(resolveWireframePageSelection(snapshot, reporting.id)).toBe(reporting.id)
     expect(resolveWireframePageSelection(snapshot, 'missing_page')).toBe(snapshot.pages[0]!.pageId)
   })
 })

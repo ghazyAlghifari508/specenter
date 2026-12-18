@@ -3,8 +3,10 @@ import type { SitemapNodePosition, SitemapPage } from '../domain/sitemap-schema'
 export const SITEMAP_NODE_WIDTH = 236
 export const SITEMAP_NODE_HEADER_HEIGHT = 34
 export const SITEMAP_SECTION_ROW_HEIGHT = 30
-export const SITEMAP_NODE_BOTTOM_PADDING = 4
-export const SITEMAP_NODE_EMPTY_HEIGHT = 64
+/** Vertical border contribution (top + bottom) of the page node shell. */
+export const SITEMAP_NODE_BOTTOM_PADDING = 2
+export const SITEMAP_NODE_EMPTY_HEIGHT =
+  SITEMAP_NODE_HEADER_HEIGHT + SITEMAP_SECTION_ROW_HEIGHT + SITEMAP_NODE_BOTTOM_PADDING
 
 const SITEMAP_COLUMN_GAP = 36
 const SITEMAP_ROW_GAP = 64
@@ -12,11 +14,11 @@ const SITEMAP_ORIGIN_X = 40
 const SITEMAP_ORIGIN_Y = 40
 
 export function measureSitemapNodeHeight(page: Pick<SitemapPage, 'sections'>): number {
-  return page.sections.length === 0
-    ? SITEMAP_NODE_EMPTY_HEIGHT
-    : SITEMAP_NODE_HEADER_HEIGHT +
-        page.sections.length * SITEMAP_SECTION_ROW_HEIGHT +
-        SITEMAP_NODE_BOTTOM_PADDING
+  return (
+    SITEMAP_NODE_HEADER_HEIGHT +
+    Math.max(1, page.sections.length) * SITEMAP_SECTION_ROW_HEIGHT +
+    SITEMAP_NODE_BOTTOM_PADDING
+  )
 }
 
 /**

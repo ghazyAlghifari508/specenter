@@ -1,6 +1,7 @@
 import '@xyflow/react/dist/style.css'
 import {
   type Edge,
+  MiniMap,
   type NodeMouseHandler,
   type OnNodeDrag,
   type OnNodesChange,
@@ -21,9 +22,12 @@ import {
 } from '@/components/ui/dialog'
 import { useTheme } from '@/lib/theme'
 import {
+  CanvasZoomControls,
   MAX_CANVAS_ZOOM,
   MIN_CANVAS_ZOOM,
 } from '@/features/feature-canvas/components/canvas-zoom-controls'
+import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { ReactFlowAdaptiveGridBackground } from '@/features/feature-canvas/components/react-flow-adaptive-grid-background'
 import type { CanvasToolMode } from '@/features/feature-canvas/store/feature-canvas-store'
 import type {
   ProjectSitemapState,
@@ -37,14 +41,19 @@ import {
   getSitemapRootPage,
   resolveSitemapPositions,
 } from '../domain/sitemap-selectors'
+import {
+  computeSitemapBounds,
+  computeSitemapFitViewport,
+  isSitemapViewportValid,
+} from '../domain/sitemap-viewport'
 import { getSitemapDescendantIds } from '../domain/sitemap-validation'
+import { measureSitemapNodeHeight, SITEMAP_NODE_WIDTH } from '../layout/sitemap-layout'
 import { SitemapOrthogonalEdge, type SitemapFlowEdge } from './sitemap-edge'
 import {
   SitemapPageCanvasNode,
   type SitemapFlowNode,
   type SitemapPageNodeData,
 } from './sitemap-page-node'
-import { SitemapToolbar } from './sitemap-toolbar'
 
 const NODE_TYPES = {
   sitemapPage: SitemapPageCanvasNode,
@@ -127,6 +136,9 @@ function SitemapCanvasInner({
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null)
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [dragPositions, setDragPositions] = useState<Record<string, SitemapNodePosition>>({})
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 })
+  const [flowReady, setFlowReady] = useState(false)
+  const canvasContainerRef = useRef<HTMLDivElement | null>(null)
   const didInitViewportRef = useRef(false)
   const editTimerRef = useRef<number | null>(null)
 
@@ -142,6 +154,29 @@ function SitemapCanvasInner({
     return () => {
       window.clearTimeout(editTimerRef.current ?? undefined)
     }
+  }, [])
+
+  useEffect(() => {
+    const element = canvasContainerRef.current
+    if (!element) {
+      return undefined
+    }
+    const measure = () => {
+      const rect = element.getBoundingClientRect()
+      const width = Math.round(element.clientWidth || rect.width)
+      const height = Math.round(element.clientHeight || rect.height)
+      setCanvasSize((previous) =>
+        previous.width === width && previous.height === height ? previous : { width, height },
+      )
+    }
+    measure()
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(measure)
+      observer.observe(element)
+      return () => observer.disconnect()
+    }
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
   }, [])
 
   const isPanMode = toolMode === 'pan' || spacePressed
@@ -243,6 +278,8 @@ function SitemapCanvasInner({
         id: page.id,
         type: 'sitemapPage',
         position: pos,
+        initialWidth: SITEMAP_NODE_WIDTH,
+        initialHeight: measureSitemapNodeHeight(page),
         selected: selectedPageId === page.id,
         draggable: canEdit,
         selectable: !isPanMode,
@@ -327,34 +364,87 @@ function SitemapCanvasInner({
     [canEdit, onMovePagePosition],
   )
 
-  // Initial viewport restore or fit, once per mount.
+  const fitToContent = useCallback(
+    (duration = 0) => {
+      const bounds = computeSitemapBounds(orderedPages, positions)
+      if (!bounds || canvasSize.width <= 0 || canvasSize.height <= 0) {
+        return
+      }
+      const nextViewport = computeSitemapFitViewport({
+        bounds,
+        canvasWidth: canvasSize.width,
+        canvasHeight: canvasSize.height,
+      })
+      setZoom(nextViewport.zoom)
+      void reactFlow.setViewport(nextViewport, { duration })
+    },
+    [canvasSize.height, canvasSize.width, orderedPages, positions, reactFlow],
+  )
+
+  // Restore a valid saved Sitemap viewport, otherwise fit all loaded nodes
+  // using the measured canvas dimensions. Runs once per Sitemap mount.
   useEffect(() => {
-    if (didInitViewportRef.current || flowNodes.length === 0) {
+    if (
+      didInitViewportRef.current ||
+      !flowReady ||
+      flowNodes.length === 0 ||
+      canvasSize.width <= 0 ||
+      canvasSize.height <= 0
+    ) {
       return undefined
     }
-    didInitViewportRef.current = true
+    const bounds = computeSitemapBounds(orderedPages, positions)
+    if (!bounds) {
+      return undefined
+    }
     const timer = window.setTimeout(() => {
-      if (state.viewport) {
-        void reactFlow.setViewport(state.viewport)
-        setZoom(state.viewport.zoom)
-      } else {
-        void reactFlow.fitView({ padding: 0.25, maxZoom: 1, duration: 150 })
+      if (didInitViewportRef.current) {
+        return
       }
-    }, 30)
+      didInitViewportRef.current = true
+      const savedViewport = state.viewport
+      if (
+        savedViewport &&
+        isSitemapViewportValid({
+          viewport: savedViewport,
+          bounds,
+          canvasWidth: canvasSize.width,
+          canvasHeight: canvasSize.height,
+        })
+      ) {
+        setZoom(savedViewport.zoom)
+        void reactFlow.setViewport(savedViewport, { duration: 0 })
+        return
+      }
+      const fitViewport = computeSitemapFitViewport({
+        bounds,
+        canvasWidth: canvasSize.width,
+        canvasHeight: canvasSize.height,
+      })
+      setZoom(fitViewport.zoom)
+      void reactFlow.setViewport(fitViewport, { duration: 0 })
+    }, 0)
     return () => window.clearTimeout(timer)
-    // Initial mount only; later state updates must not reset the camera.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flowNodes.length, reactFlow])
+  }, [
+    canvasSize.height,
+    canvasSize.width,
+    flowNodes.length,
+    flowReady,
+    orderedPages,
+    positions,
+    reactFlow,
+    state.viewport,
+  ])
 
   useEffect(() => {
-    if (fitViewNonce > 0) {
-      const timer = window.setTimeout(() => {
-        void reactFlow.fitView({ padding: 0.25, maxZoom: 1, duration: 200 })
-      }, 20)
-      return () => window.clearTimeout(timer)
+    if (fitViewNonce <= 0) {
+      return undefined
     }
-    return undefined
-  }, [fitViewNonce, reactFlow])
+    const timer = window.setTimeout(() => {
+      fitToContent(200)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [fitToContent, fitViewNonce])
 
   // Keyboard: V select, H hand, Space temporary pan, Escape clears selection.
   useEffect(() => {
@@ -424,9 +514,30 @@ function SitemapCanvasInner({
     void reactFlow.zoomTo(nextZoom, { duration: 150 })
   }, [reactFlow, zoom])
 
+  const handleSelectZoomPreset = useCallback(
+    (preset: number) => {
+      const nextZoom = Math.max(MIN_CANVAS_ZOOM, Math.min(MAX_CANVAS_ZOOM, preset))
+      setZoom(nextZoom)
+      void reactFlow.zoomTo(nextZoom, { duration: 150 })
+    },
+    [reactFlow],
+  )
+
   const handleFitToView = useCallback(() => {
-    void reactFlow.fitView({ padding: 0.25, maxZoom: 1.2, duration: 200 })
-  }, [reactFlow])
+    fitToContent(200)
+  }, [fitToContent])
+
+  const handleZoomToSelection = useCallback(() => {
+    if (!selectedPageId) {
+      return
+    }
+    void reactFlow.fitView({
+      nodes: [{ id: selectedPageId }],
+      padding: 0.35,
+      maxZoom: 1.25,
+      duration: 220,
+    })
+  }, [reactFlow, selectedPageId])
 
   const deleteLabel = deleteTargetLabel(state, deleteTarget)
   const deleteDescendantCount =
@@ -436,6 +547,7 @@ function SitemapCanvasInner({
 
   return (
     <div
+      ref={canvasContainerRef}
       data-testid="sitemap-canvas"
       data-tool-mode={isPanMode ? 'pan' : 'select'}
       className="sitemap-canvas-surface relative h-full w-full overflow-hidden"
@@ -462,6 +574,7 @@ function SitemapCanvasInner({
         deleteKeyCode={null}
         className="sitemap-flow"
         proOptions={{ hideAttribution: true }}
+        onInit={() => setFlowReady(true)}
         onNodesChange={handleNodesChange}
         onNodeClick={handleNodeClick}
         onNodeDragStop={handleNodeDragStop}
@@ -479,43 +592,79 @@ function SitemapCanvasInner({
           onViewportChange(viewport)
         }}
       >
-        {null}
+        <ReactFlowAdaptiveGridBackground />
+        <MiniMap
+          pannable
+          zoomable
+          bgColor="var(--feature-minimap-bg)"
+          maskColor="var(--feature-minimap-mask)"
+          maskStrokeColor="var(--feature-minimap-mask-stroke)"
+          maskStrokeWidth={1}
+          nodeStrokeColor={(node) =>
+            node.id === selectedPageId ? 'var(--accent)' : 'var(--feature-minimap-node-stroke)'
+          }
+          nodeBorderRadius={4}
+          style={{
+            width: 180,
+            height: 110,
+            backgroundColor: 'var(--feature-minimap-bg)',
+            border: '1px solid var(--feature-minimap-border)',
+            borderRadius: '10px',
+            overflow: 'hidden',
+          }}
+          nodeColor={(node) =>
+            node.id === selectedPageId ? 'var(--accent)' : 'var(--feature-minimap-node)'
+          }
+          className="hidden sm:block"
+        />
       </ReactFlow>
 
+      <div className="pointer-events-none absolute top-4 left-4 z-20">
+        <div className="pointer-events-auto">
+          <FloatingTools
+            toolMode={isPanMode ? 'pan' : 'select'}
+            onChangeToolMode={onToolModeChange}
+          />
+        </div>
+      </div>
+
       {editable ? (
-        <div className="absolute top-3 left-3 z-20 flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="nodrag nopan h-8 gap-1 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
-            onClick={() => onAddPage(rootPage?.id ?? null)}
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            Add page
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="nodrag nopan h-8 gap-1 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
-            onClick={onArrange}
-          >
-            <Rows3 className="size-3.5" aria-hidden="true" />
-            Arrange
-          </Button>
+        <div className="pointer-events-none absolute top-4 right-4 z-20">
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="nodrag nopan h-8 gap-1 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
+              onClick={() => onAddPage(rootPage?.id ?? null)}
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              Add page
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="nodrag nopan h-8 gap-1 px-2.5 text-[12px] shadow-[var(--shadow-composer)]"
+              onClick={onArrange}
+            >
+              <Rows3 className="size-3.5" aria-hidden="true" />
+              Arrange
+            </Button>
+          </div>
         </div>
       ) : null}
 
       <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
         <div className="pointer-events-auto">
-          <SitemapToolbar
-            toolMode={isPanMode ? 'pan' : 'select'}
+          <CanvasZoomControls
             zoom={zoom}
-            onChangeToolMode={onToolModeChange}
+            hasSelection={Boolean(selectedPageId)}
             onZoomIn={handleZoomIn}
             onZoomOut={handleZoomOut}
+            onSelectZoomPreset={handleSelectZoomPreset}
             onFitToView={handleFitToView}
+            onZoomToSelection={handleZoomToSelection}
           />
         </div>
       </div>
