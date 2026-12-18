@@ -200,12 +200,6 @@ export function ProjectAssistantPanel({
   const contextKey = selectedContext ? contextChipLabel(selectedContext, contextLabel) : null
   const previousContextKeyRef = useRef<string | null>(null)
   const showShortcuts = shortcuts.length > 0 && draft.trim().length === 0 && !isGenerating
-  const hasActiveGenerationMessage =
-    conversation?.messages.some(
-      (message) =>
-        message.generation?.kind === 'completion' &&
-        (message.generation.status === 'thinking' || message.generation.status === 'streaming'),
-    ) ?? false
 
   const sortedConversations = useMemo(
     () => sortConversationsByActivity(conversations),
@@ -428,7 +422,7 @@ export function ProjectAssistantPanel({
       <div
         ref={messageAreaRef}
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3.5"
+        className="assistant-conversation-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3.5"
         data-testid="project-assistant-conversation"
       >
         {!hasMessages && !isGenerating ? (
@@ -464,15 +458,6 @@ export function ProjectAssistantPanel({
               onReviewProposal={onReviewProposal}
             />
           ))}
-          {isGenerating && !hasActiveGenerationMessage ? (
-            <div className="space-y-2 text-[14px] leading-[23px] text-foreground-secondary">
-              <div className="flex items-center gap-1.5 text-[13px] leading-[18px] font-medium text-foreground-secondary">
-                <BrandMark size={20} />
-                <span>Specenter</span>
-              </div>
-              <p className="assistant-thinking text-[14px] text-foreground-muted">Thinking...</p>
-            </div>
-          ) : null}
           {error ? (
             <div
               role="alert"
@@ -765,14 +750,23 @@ function AssistantMessage({
         <span>Specenter</span>
       </div>
       {isActiveGeneration ? (
-        <p
-          role="status"
-          aria-live="polite"
-          data-generation-progress="true"
-          className="whitespace-pre-wrap break-words text-[14px] leading-[23px] text-foreground [overflow-wrap:anywhere]"
-        >
-          {message.content}
-        </p>
+        <div className="space-y-2">
+          <p
+            role="status"
+            aria-live="polite"
+            data-generation-progress="true"
+            className="whitespace-pre-wrap break-words text-[14px] leading-[23px] text-foreground [overflow-wrap:anywhere]"
+          >
+            {message.content}
+          </p>
+          <span
+            aria-hidden="true"
+            data-generation-progress-indicator="true"
+            className="block h-[2px] w-full max-w-[220px] overflow-hidden rounded-full bg-border"
+          >
+            <span className="generation-progress-indicator block h-full w-[34%] rounded-full bg-accent" />
+          </span>
+        </div>
       ) : (
         <AssistantMarkdown content={message.content} />
       )}

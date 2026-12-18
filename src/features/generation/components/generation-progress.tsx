@@ -585,33 +585,82 @@ export function DesignGenerationView({
   )
 }
 
-function BuildPhasesSkeleton() {
+function BuildPhasesSkeleton({ phases }: { phases?: readonly { id: string; title: string }[] }) {
+  const rendered =
+    phases && phases.length > 0
+      ? phases.map((phase, index) => ({
+          key: phase.id,
+          number: index + 1,
+          title: phase.title,
+        }))
+      : [0, 1, 2].map((index) => ({
+          key: `placeholder-${index}`,
+          number: index + 1,
+          title: null,
+        }))
   return (
-    <div
-      className="mx-auto w-full max-w-[1040px] px-5 py-8 sm:px-8"
-      data-testid="build-skeleton-phases"
-    >
-      <div className="space-y-8">
-        {[0, 1, 2].map((phase) => (
-          <div key={phase} className="flex gap-4">
-            <Skeleton className="mt-1 size-7 shrink-0 rounded-full" />
-            <div className="min-w-0 flex-1">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="mt-2 h-3 w-72 max-w-full" />
-              <div className="mt-4 space-y-3 border-l border-border pl-5">
-                {[0, 1, 2].map((task) => (
-                  <div key={task} className="flex items-center gap-3">
-                    <Skeleton className="size-4 shrink-0 rounded-[4px]" />
-                    <Skeleton className="h-3 w-12 shrink-0" />
-                    <Skeleton className="h-3 flex-1" />
-                    <Skeleton className="hidden h-3 w-20 shrink-0 sm:block" />
-                    <Skeleton className="h-6 w-20 shrink-0" />
-                  </div>
-                ))}
-              </div>
-            </div>
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="build-skeleton-phases">
+      <div className="task-phases-scroll min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-6 pt-4 lg:px-6">
+        <div className="w-full min-w-0">
+          <div className="flex items-center gap-2 pb-1">
+            <Skeleton className="size-4 shrink-0 rounded-[4px]" />
+            <h2 className="text-[15px] font-semibold text-foreground">Build plan</h2>
+            <Skeleton className="h-3 w-44 max-w-[45%]" />
           </div>
-        ))}
+          <ol className="relative mt-2">
+            {rendered.map((phase, index) => (
+              <li key={phase.key} className="relative pb-5 last:pb-0">
+                {index < rendered.length - 1 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-[13px] top-8 w-px bg-border-subtle"
+                  />
+                ) : null}
+                <div className="relative flex items-start gap-2.5">
+                  <span className="flex size-[27px] shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[11px] font-semibold tabular-nums text-foreground-muted">
+                    {String(phase.number).padStart(2, '0')}
+                  </span>
+                  <Skeleton className="mt-1.5 size-4 shrink-0 rounded-[4px]" />
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      {phase.title ? (
+                        <span className="block text-[15px] font-semibold leading-5 break-words text-foreground">
+                          {phase.title}
+                        </span>
+                      ) : (
+                        <Skeleton className="h-5 w-44 max-w-[55%]" />
+                      )}
+                      <Skeleton className="mt-0.5 h-[18px] w-72 max-w-full" />
+                    </div>
+                    <span className="flex shrink-0 items-center gap-1 pt-0.5">
+                      <Skeleton className="h-3 w-8" />
+                      <Skeleton className="size-4 rounded-full" />
+                    </span>
+                  </div>
+                </div>
+                {index === 0 ? (
+                  <div className="@container ml-[37px] mt-1.5 min-w-0">
+                    {[0, 1, 2].map((task) => (
+                      <div
+                        key={task}
+                        className="flex min-h-[40px] min-w-0 items-center gap-2.5 border-b border-border-subtle py-1.5 pr-1 last:border-b-0"
+                      >
+                        <Skeleton className="size-4 shrink-0 rounded-[4px]" />
+                        <Skeleton className="hidden h-3 w-[52px] shrink-0 @[560px]:block" />
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <Skeleton className="h-3 flex-1" />
+                        </div>
+                        <Skeleton className="hidden h-3 w-[140px] shrink-0 @[1100px]:block" />
+                        <Skeleton className="hidden h-3 w-[104px] shrink-0 @[900px]:block" />
+                        <Skeleton className="h-5 w-16 shrink-0 @[900px]:hidden" />
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </div>
   )
@@ -725,9 +774,7 @@ export function BuildGenerationView({
         ) : view === 'kanban' ? (
           <BuildBoardSkeleton />
         ) : (
-          <div className="h-full overflow-y-auto">
-            <BuildPhasesSkeleton />
-          </div>
+          <BuildPhasesSkeleton phases={operation.progress?.tasks?.phases} />
         )}
       </div>
     </div>

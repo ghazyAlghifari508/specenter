@@ -114,6 +114,20 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
   return count === 1 ? singular : pluralForm
 }
 
+function projectPossessive(name: string): string {
+  const trimmed = name.trim()
+  return trimmed.endsWith('s') ? `${trimmed}'` : `${trimmed}'s`
+}
+
+function resolveScopeFocus(context: GenerationConversationContext): string {
+  const candidates = uniqueTexts([
+    ...context.featureTitles,
+    ...context.requirementTitles,
+    ...context.modules,
+  ])
+  return joinList(candidates, 4)
+}
+
 function emptyCanvasState(project: ProjectRecord): ProjectFeatureCanvasState {
   return {
     projectId: project.id,
@@ -321,28 +335,29 @@ export function createBuildGenerationContext(
 export function buildGenerationStartMessages(
   context: GenerationConversationContext,
 ): GenerationConversationStart {
+  const projectName = context.projectName.trim() || 'this project'
+  const project = projectPossessive(projectName)
+  const focus = resolveScopeFocus(context)
   const starts: Record<ProjectAssistantArtifactTarget, GenerationConversationStart> = {
     prd: {
       instruction:
         'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
-      preparation: "I'm preparing the Spec from your saved project context.",
+      preparation: `I'll create the Spec for ${projectName} from the saved planning context${focus ? `, centering it on ${focus}` : ''}.\n\nI'll preserve the confirmed decisions and scope, choose a structure that fits the product, and avoid unconfirmed requirements.`,
     },
     ac: {
       instruction:
         'Create the acceptance criteria from the saved Spec and this project’s planning context. Cover confirmed requirements with testable positive and failure cases, and keep each criterion traceable without adding unconfirmed scope.',
-      preparation: "I'm preparing the acceptance criteria from the saved Spec and project context.",
+      preparation: `I'll derive the acceptance criteria for ${projectName} from the saved Spec${focus ? `, centered on ${focus}` : ''}.\n\nEach criterion will pair a confirmed requirement with testable success and failure cases, and stay traceable to the saved scope.`,
     },
     design: {
       instruction:
         'Create the design from the saved Spec, acceptance criteria, and this project’s planning context. Use the confirmed design direction and scope, and do not add unconfirmed screens or requirements.',
-      preparation:
-        "I'm preparing the design from the saved Spec, acceptance criteria, and project context.",
+      preparation: `I'll design ${projectName} from the saved Spec and acceptance criteria${focus ? `, covering ${focus}` : ''}.\n\nI'll use the confirmed design direction and limit the screens to requirements the saved artifacts support.`,
     },
     tasks: {
       instruction:
         'Create the build plan from the saved Spec, acceptance criteria, and this project’s planning context. Organize confirmed scope into phases, tasks, dependencies, and priorities without adding unconfirmed work.',
-      preparation:
-        "I'm preparing the build plan from the saved Spec, acceptance criteria, and project context.",
+      preparation: `I'll organize ${project} implementation around the confirmed application architecture${focus ? `, including ${focus}` : ''}.\n\nI'll break the work into actionable phases and tasks, preserving the dependencies and priorities established in the saved planning context.`,
     },
   }
   return starts[context.target]
@@ -435,16 +450,16 @@ export function buildGenerationCompletion(
     const exclusions = uniqueTexts(
       (handoff?.scopeExclusions ?? []).map((exclusion) => exclusion.title),
     )
-    const bullets: string[] = []
-    if (headings.length > 0) {
-      const shown = headings
-        .slice(0, 3)
-        .map((heading) => `**${heading}**`)
-        .join(', ')
-      const more = headings.length > 3 ? `, and ${headings.length - 3} more` : ''
-      bullets.push(
-        `- Covers ${headings.length} ${plural(headings.length, 'section')}, including ${shown}${more}`,
-      )
+    const bullets =
+      handoff && handoff.sections.length > 0
+        ? handoff.sections.slice(0, 4).map((section) => {
+            const heading = stripSectionNumber(section.heading)
+            const summary = compactText(trimPeriod(section.content), 110)
+            return `- **${heading}**${summary ? `: ${summary}` : ''}`
+          })
+        : headings.slice(0, 4).map((heading) => `- **${heading}**`)
+    if (headings.length > 4) {
+      bullets.push(`- Plus ${headings.length - 4} more ${plural(headings.length - 4, 'section')}`)
     }
     if (featureCount > 0) {
       bullets.push(`- Traces ${featureCount} confirmed ${plural(featureCount, 'feature')}`)
@@ -457,7 +472,10 @@ export function buildGenerationCompletion(
       const more = exclusions.length > 3 ? `, and ${exclusions.length - 3} more` : ''
       bullets.push(`- Keeps ${shown}${more} outside the first release`)
     }
-    return finish(`The Spec is ready for ${projectName}.`, bullets)
+    return finish(
+      `${projectPossessive(projectName)} Spec is ready. It follows the saved planning context and preserves the confirmed scope without adding requirements.`,
+      bullets,
+    )
   }
 
   if (context.target === 'ac') {
@@ -471,26 +489,29 @@ export function buildGenerationCompletion(
         )
         .filter(Boolean),
     )
-    const bullets: string[] = []
-    if (criteria.length > 0) {
-      const moduleClause =
-        modules.length > 0 ? ` across ${modules.length} ${plural(modules.length, 'area')}` : ''
+    const bullets = criteria
+      .slice(0, 4)
+      .map(
+        (criterion) =>
+          `- **${criterion.title}**${criterion.moduleTitle ? ` — ${criterion.moduleTitle}` : ''}`,
+      )
+    if (titles.length > 4) {
       bullets.push(
-        `- Covers ${criteria.length} ${plural(criteria.length, 'criterion', 'criteria')}${moduleClause}`,
+        `- Plus ${titles.length - 4} more ${plural(titles.length - 4, 'criterion', 'criteria')}`,
+      )
+    }
+    if (modules.length > 0) {
+      bullets.push(
+        `- Spans ${modules.length} confirmed ${plural(modules.length, 'area')}: ${joinList(modules, 4)}`,
       )
     }
     if (scenarioLabels.length > 0) {
-      bullets.push(`- Includes ${joinList(scenarioLabels, 4)} scenarios`)
+      bullets.push(`- Exercises ${joinList(scenarioLabels, 4)} scenarios`)
     }
-    if (titles.length > 0) {
-      const shown = titles
-        .slice(0, 3)
-        .map((title) => `**${title}**`)
-        .join(', ')
-      const more = titles.length > 3 ? `, and ${titles.length - 3} more` : ''
-      bullets.push(`- Covers criteria such as ${shown}${more}`)
-    }
-    return finish(`The acceptance criteria are ready for ${projectName}.`, bullets)
+    return finish(
+      `${projectPossessive(projectName)} acceptance criteria are ready. They turn the saved Spec into testable checks without adding unconfirmed scope.`,
+      bullets,
+    )
   }
 
   if (context.target === 'design') {
@@ -499,15 +520,9 @@ export function buildGenerationCompletion(
     const names = uniqueTexts(screens.map((screen) => screen.name))
     const preset = artifact?.designDirection.designSystemPreset ?? null
     const criteriaCount = resolveCommittedCriteria(committedProject).length
-    const bullets: string[] = []
-    if (screens.length > 0) {
-      const shown = names
-        .slice(0, 3)
-        .map((name) => `**${name}**`)
-        .join(', ')
-      const more = names.length > 3 ? `, and ${names.length - 3} more` : ''
-      const examples = names.length > 0 ? `, including ${shown}${more}` : ''
-      bullets.push(`- Includes ${screens.length} ${plural(screens.length, 'screen')}${examples}`)
+    const bullets = names.slice(0, 4).map((name) => `- **${name}**`)
+    if (names.length > 4) {
+      bullets.push(`- Plus ${names.length - 4} more ${plural(names.length - 4, 'screen')}`)
     }
     if (preset) {
       bullets.push(`- Uses the **${preset}** design direction`)
@@ -517,7 +532,9 @@ export function buildGenerationCompletion(
         `- Stays linked to ${criteriaCount} acceptance ${plural(criteriaCount, 'criterion', 'criteria')} and their confirmed features`,
       )
     }
-    return finish(`The design is ready for ${projectName}.`, bullets)
+    const screenClause =
+      screens.length > 0 ? ` It covers ${screens.length} ${plural(screens.length, 'screen')}.` : ''
+    return finish(`${projectPossessive(projectName)} design is ready.${screenClause}`, bullets)
   }
 
   const result = committedProject.taskGenerationResult
@@ -528,20 +545,34 @@ export function buildGenerationCompletion(
   const phaseCount = phases.length > 0 ? phases.length : phaseIds.size
   const dependencyLinks = tasks.reduce((total, task) => total + task.prerequisiteTaskIds.length, 0)
   const highPriority = tasks.filter((task) => task.priority === 'high').length
-  const phaseTitles = uniqueTexts(phases.map((phase) => phase.title))
   const bullets: string[] = []
-  if (tasks.length > 0) {
-    const phaseClause = phaseCount > 0 ? ` into ${phaseCount} ${plural(phaseCount, 'phase')}` : ''
-    bullets.push(`- Organizes ${tasks.length} ${plural(tasks.length, 'task')}${phaseClause}`)
+  for (const phase of phases.slice(0, 6)) {
+    const taskCount = tasks.filter((task) => (task.phaseId ?? task.groupId) === phase.id).length
+    const detail = phase.description
+      ? compactText(trimPeriod(phase.description), 100)
+      : `${taskCount} ${plural(taskCount, 'task')}`
+    bullets.push(`- **${phase.title}:** ${detail}`)
   }
-  if (dependencyLinks > 0) {
-    bullets.push(`- Includes ${dependencyLinks} dependency ${plural(dependencyLinks, 'link')}`)
+  if (phases.length > 6) {
+    bullets.push(`- Plus ${phases.length - 6} more ${plural(phases.length - 6, 'phase')}`)
   }
-  if (highPriority > 0) {
-    bullets.push(`- Highlights ${highPriority} high-priority ${plural(highPriority, 'task')}`)
+  if (phases.length === 0) {
+    if (tasks.length > 0) {
+      bullets.push(
+        `- Organizes ${tasks.length} ${plural(tasks.length, 'task')} with their dependencies and priorities`,
+      )
+    }
+    if (dependencyLinks > 0) {
+      bullets.push(`- Includes ${dependencyLinks} dependency ${plural(dependencyLinks, 'link')}`)
+    }
+    if (highPriority > 0) {
+      bullets.push(`- Highlights ${highPriority} high-priority ${plural(highPriority, 'task')}`)
+    }
   }
-  if (phaseTitles.length > 0) {
-    bullets.push(`- Starts with ${joinList(phaseTitles, 3)}`)
-  }
-  return finish(`The build plan is ready for ${projectName}.`, bullets)
+  const phaseClause = phaseCount > 0 ? ` into ${phaseCount} ${plural(phaseCount, 'phase')}` : ''
+  const summary =
+    phases.length > 0
+      ? `${projectPossessive(projectName)} Build plan is ready. I've organized the implementation${phaseClause}:`
+      : `${projectPossessive(projectName)} Build plan is ready.`
+  return finish(summary, bullets)
 }

@@ -59,7 +59,7 @@ function createConversation(options?: {
         role: 'assistant',
         content:
           options?.assistantContent ??
-          'The Spec is ready for Plan Internal.\n\n- Covers **Product overview** and **Requirements**\n- Keeps **Out of scope** outside the first release',
+          "Plan Internal's Spec is ready.\n\n- **Product overview**\n- **Requirements**\n- Keeps **Out of scope** outside the first release",
         createdAt,
         target: 'prd',
         generation: assistantGeneration,
@@ -129,16 +129,22 @@ describe('generation conversation presentation', () => {
     const renderedMessages = container.querySelectorAll('[data-generation-kind]')
     expect(renderedMessages).toHaveLength(2)
 
+    const conversationArea = container.querySelector(
+      '[data-testid="project-assistant-conversation"]',
+    )
+    expect(conversationArea?.className).toContain('assistant-conversation-scroll')
+    expect(conversationArea?.className).toContain('overflow-y-auto')
+
     const request = container.querySelector('[data-generation-kind="request"]')
     expect(request?.textContent).toContain('Create the Spec from this project')
     expect(request?.querySelector('button')).toBeNull()
 
     const assistant = container.querySelector('[data-generation-kind="completion"]')
     expect(assistant?.getAttribute('data-generation-status')).toBe('complete')
-    expect(assistant?.textContent).toContain('The Spec is ready for Plan Internal.')
+    expect(assistant?.textContent).toContain("Plan Internal's Spec is ready.")
     expect(assistant?.querySelector('[data-testid="assistant-markdown"]')).not.toBeNull()
     expect(assistant?.querySelector('strong')?.textContent).toBe('Product overview')
-    expect(assistant?.querySelectorAll('ul li')).toHaveLength(2)
+    expect(assistant?.querySelectorAll('ul li')).toHaveLength(3)
 
     const card = assistant?.querySelector('[data-testid="generated-artifact-card"]')
     expect(card).not.toBeNull()
@@ -157,15 +163,17 @@ describe('generation conversation presentation', () => {
   it('shows progress inside the same assistant message without a second loading indicator', async () => {
     const conversation = createConversation({
       assistantStatus: 'thinking',
-      assistantContent: "I'm preparing the Spec from your saved project context.",
+      assistantContent:
+        "I'll create the Spec for Plan Internal from the saved planning context, centering it on Product overview.\n\nI'll preserve the confirmed decisions and scope, choose a structure that fits the product, and avoid unconfirmed requirements.",
     })
     await render({ conversation, isGenerating: true })
 
     const assistant = container.querySelector('[data-generation-kind="completion"]')
     expect(assistant?.getAttribute('data-generation-status')).toBe('thinking')
-    expect(assistant?.querySelector('[data-generation-progress="true"]')?.textContent).toBe(
-      "I'm preparing the Spec from your saved project context.",
+    expect(assistant?.querySelector('[data-generation-progress="true"]')?.textContent).toContain(
+      "I'll create the Spec for Plan Internal",
     )
+    expect(assistant?.querySelector('[data-generation-progress-indicator="true"]')).not.toBeNull()
     expect(assistant?.querySelector('[data-testid="generated-artifact-card"]')).toBeNull()
     expect(container.querySelector('.assistant-thinking')).toBeNull()
   })
@@ -202,7 +210,7 @@ describe('generation conversation presentation', () => {
     await render({ projectId: 'project-2' })
     expect(container.querySelector('[data-testid="generated-artifact-card"]')).toBeNull()
     expect(container.querySelector('[data-generation-kind="completion"]')?.textContent).toContain(
-      'The Spec is ready for Plan Internal.',
+      "Plan Internal's Spec is ready.",
     )
   })
 })

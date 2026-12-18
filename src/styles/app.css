@@ -434,6 +434,19 @@
   height: 0;
 }
 
+/* Assistant conversation: native wheel, touch, trackpad and programmatic
+ * scrolling stay available; only the visible vertical scrollbar is hidden. */
+.assistant-conversation-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.assistant-conversation-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .assistant-composer-textarea {
   --composer-scroll-thumb: #b7b9be;
   --composer-scroll-thumb-hover: #92959b;

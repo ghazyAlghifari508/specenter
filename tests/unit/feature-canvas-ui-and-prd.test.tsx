@@ -560,9 +560,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain(
       'Create the Spec from this project’s saved planning context.',
     )
-    expect(container.textContent).toContain(
-      "I'm preparing the Spec from your saved project context.",
-    )
+    expect(container.textContent).toContain("I'll create the Spec for InvoiceFlow")
     expect(container.querySelector('header')).not.toBeNull()
     expect(container.querySelector('[aria-label="AI assistant"]')).not.toBeNull()
 

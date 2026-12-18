@@ -158,13 +158,16 @@ describe('generation conversation context', () => {
     expect(start.instruction).toBe(
       'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
     )
-    expect(start.preparation).toBe("I'm preparing the Spec from your saved project context.")
+    expect(start.preparation).toContain("I'll create the Spec for Fintrack")
     expect(start.instruction).not.toContain('Fintrack')
     expect(start.instruction).not.toContain('Record transactions')
     expect(start.instruction).not.toContain('React')
     expect(start.instruction).not.toContain('PostgreSQL')
     expect(start.instruction).not.toContain('Open banking sync')
-    expect(start.preparation).not.toContain('Record transactions')
+    expect(start.preparation).toContain('Fintrack')
+    expect(start.preparation).toContain('saved planning context')
+    expect(start.preparation).toContain('Record transactions')
+    expect(start.preparation).toContain('\n\n')
     expect(start.preparation).not.toContain('Open banking sync')
     // The structured context still carries the canonical project details.
     expect(context.featureTitles).toContain('Record transactions')
@@ -193,9 +196,8 @@ describe('generation conversation context', () => {
     expect(acStart.instruction).toContain('positive and failure cases')
     expect(acStart.instruction).not.toContain('Account management')
     expect(acStart.instruction).not.toContain('Transaction management')
-    expect(acStart.preparation).toBe(
-      "I'm preparing the acceptance criteria from the saved Spec and project context.",
-    )
+    expect(acStart.preparation).toContain('acceptance criteria for Fintrack')
+    expect(acStart.preparation).toContain('testable success and failure cases')
 
     const direction = resolveDesignDirection(project)
     const designStart = buildGenerationStartMessages(
@@ -205,9 +207,8 @@ describe('generation conversation context', () => {
     expect(designStart.instruction).not.toContain('Record transactions')
     expect(designStart.instruction).not.toContain('Record a valid expense')
     expect(designStart.instruction).not.toContain(direction.designSystemPreset)
-    expect(designStart.preparation).toBe(
-      "I'm preparing the design from the saved Spec, acceptance criteria, and project context.",
-    )
+    expect(designStart.preparation).toContain('design Fintrack')
+    expect(designStart.preparation).toContain('confirmed design direction')
 
     const buildStart = buildGenerationStartMessages(
       createBuildGenerationContext(project, initialized.state.document, acWorkspace),
@@ -216,9 +217,9 @@ describe('generation conversation context', () => {
     expect(buildStart.instruction).toContain('phases, tasks, dependencies, and priorities')
     expect(buildStart.instruction).not.toContain('Transaction management')
     expect(buildStart.instruction).not.toContain('Record transactions')
-    expect(buildStart.preparation).toBe(
-      "I'm preparing the build plan from the saved Spec, acceptance criteria, and project context.",
-    )
+    expect(buildStart.preparation).toContain("organize Fintrack's implementation")
+    expect(buildStart.preparation).toContain('actionable phases and tasks')
+    expect(buildStart.preparation).toContain('dependencies and priorities')
     for (const start of [acStart, designStart, buildStart]) {
       expect(start.instruction.length).toBeLessThan(240)
       expect(start.instruction).not.toContain('\n')
@@ -388,7 +389,7 @@ describe('generation completion and artifact card eligibility', () => {
     expect(specCompletion?.artifactRevision).toBe(
       resolveCommittedArtifactRevision(committed, 'prd'),
     )
-    expect(specCompletion?.content).toContain('The Spec is ready for Fintrack.')
+    expect(specCompletion?.content).toContain("Fintrack's Spec is ready.")
     expect(specCompletion?.content).toContain('\n\n- ')
     expect(specCompletion?.content).toContain('**Product overview**')
     expect(specCompletion?.content).toContain('**Open banking sync**')
@@ -398,17 +399,17 @@ describe('generation completion and artifact card eligibility', () => {
       committed,
     )
     expect(acCompletion?.artifactRevision).toBe(acWorkspace.revision)
-    expect(acCompletion?.content).toContain('The acceptance criteria are ready for Fintrack.')
+    expect(acCompletion?.content).toContain("Fintrack's acceptance criteria are ready.")
     expect(acCompletion?.content).toContain('\n\n- ')
-    expect(acCompletion?.content).toContain('2 criteria')
     expect(acCompletion?.content).toContain('**Record a valid expense**')
+    expect(acCompletion?.content).toContain('positive')
 
     const designCompletion = buildGenerationCompletion(
       createDesignGenerationContext(base, initialized.state.document, acWorkspace),
       committed,
     )
     expect(designCompletion?.artifactRevision).toBe(designArtifact.versionId)
-    expect(designCompletion?.content).toContain('The design is ready for Fintrack.')
+    expect(designCompletion?.content).toContain("Fintrack's design is ready.")
     expect(designCompletion?.content).toContain('\n\n- ')
     expect(designCompletion?.content).toContain('**Transactions**')
     expect(designCompletion?.content).toContain(`**${designDirection.designSystemPreset}**`)
@@ -418,11 +419,11 @@ describe('generation completion and artifact card eligibility', () => {
       committed,
     )
     expect(taskCompletion?.artifactRevision).toBe('plan-1')
-    expect(taskCompletion?.content).toContain('The build plan is ready for Fintrack.')
+    expect(taskCompletion?.content).toContain("Fintrack's Build plan is ready.")
+    expect(taskCompletion?.content).toContain('into 2 phases')
     expect(taskCompletion?.content).toContain('\n\n- ')
-    expect(taskCompletion?.content).toContain('2 tasks')
-    expect(taskCompletion?.content).toContain('2 phases')
-    expect(taskCompletion?.content).toContain('1 dependency link')
+    expect(taskCompletion?.content).toContain('**Foundation:**')
+    expect(taskCompletion?.content).toContain('**Transactions:**')
 
     expect(
       buildGenerationCompletion(specContext, {

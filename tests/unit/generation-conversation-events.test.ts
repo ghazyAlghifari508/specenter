@@ -152,7 +152,7 @@ describe('generation conversation events', () => {
     const assistant = generationMessages[1]!
     expect(assistant.role).toBe('assistant')
     expect(assistant.id).toBe(`gen_${operation?.operationId}_assistant`)
-    expect(assistant.content).toContain('The Spec is ready for Fintrack.')
+    expect(assistant.content).toContain("Fintrack's Spec is ready.")
     expect(assistant.content).toContain('\n\n- ')
     expect(assistant.content).not.toBe('Spec generated.')
     if (assistant.generation?.kind !== 'completion') {
@@ -219,7 +219,8 @@ describe('generation conversation events', () => {
       expect(generationMessages).toHaveLength(2)
       const assistant = generationMessages[1]!
       expect(assistant.role).toBe('assistant')
-      expect(assistant.content).toBe("I'm preparing the Spec from your saved project context.")
+      expect(assistant.content).toContain("I'll create the Spec for Fintrack")
+      expect(assistant.content).toContain('Record transactions')
       if (assistant.generation?.kind !== 'completion') {
         throw new Error('Expected completion metadata during generation.')
       }
@@ -248,7 +249,7 @@ describe('generation conversation events', () => {
     )
     expect(generationMessages).toHaveLength(2)
     expect(generationMessages[1]?.id).toBe(assistantId)
-    expect(generationMessages[1]?.content).toContain('The Spec is ready for Fintrack.')
+    expect(generationMessages[1]?.content).toContain("Fintrack's Spec is ready.")
     if (generationMessages[1]?.generation?.kind !== 'completion') {
       throw new Error('Expected completed assistant metadata.')
     }
