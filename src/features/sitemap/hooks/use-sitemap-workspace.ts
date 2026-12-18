@@ -79,12 +79,24 @@ function getConfirmedDiscovery(project: ProjectRecord | null): ConfirmedDiscover
   )
 }
 
+const LAYOUT_SAVE_DEBOUNCE_MS = 350
+
+function getSitemapLayoutSnapshot(state: ProjectSitemapState | null): string | null {
+  if (!state) return null
+  return JSON.stringify({
+    viewport: state.viewport ?? null,
+    positions: state.positions,
+    hasInitialLayout: state.hasInitialLayout,
+  })
+}
+
 export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorkspace {
   const { project, canvasState, ownerId, projectService, referenceMode } = input
   const saveMutation = useSaveSitemapMutation(ownerId, projectService)
   const [state, setState] = useState<ProjectSitemapState | null>(null)
   const [insufficientReason, setInsufficientReason] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<CanvasSaveStatus>('saved')
+  const saveStatusRef = useRef<CanvasSaveStatus>('saved')
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null)
   const [selectedPageId, setSelectedPageIdState] = useState<string | null>(null)
   const [toolMode, setToolMode] = useState<CanvasToolMode>('select')
@@ -94,6 +106,10 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
   const latestStateRef = useRef<ProjectSitemapState | null>(null)
   const stateRef = useRef<ProjectSitemapState | null>(null)
   const saveTimerRef = useRef<number | null>(null)
+  const layoutTimerRef = useRef<number | null>(null)
+  const lastPersistedLayoutRef = useRef<string | null>(null)
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve())
+  const scheduleLayoutSaveRef = useRef<() => void>(() => undefined)
   const mountedRef = useRef(true)
 
   useEffect(() => {
@@ -101,50 +117,72 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     return () => {
       mountedRef.current = false
       window.clearTimeout(saveTimerRef.current ?? undefined)
+      window.clearTimeout(layoutTimerRef.current ?? undefined)
     }
   }, [])
+
+  const applySaveStatus = useCallback(
+    (nextStatus: CanvasSaveStatus, message: string | null = null) => {
+      saveStatusRef.current = nextStatus
+      setSaveStatus(nextStatus)
+      setSaveErrorMessage(message)
+    },
+    [],
+  )
 
   const persistState = useCallback(
     async (nextState: ProjectSitemapState): Promise<boolean> => {
       if (!project || referenceMode) {
         return true
       }
-      latestStateRef.current = nextState
-      setSaveStatus('saving')
-      setSaveErrorMessage(null)
-      try {
-        await saveMutation.mutateAsync({
-          projectId: project.id,
-          sitemapState: nextState,
-        })
-        if (mountedRef.current && latestStateRef.current === nextState) {
-          setSaveStatus('saved')
+      const run = async (): Promise<boolean> => {
+        latestStateRef.current = nextState
+        applySaveStatus('saving', null)
+        try {
+          await saveMutation.mutateAsync({
+            projectId: project.id,
+            sitemapState: nextState,
+          })
+          if (mountedRef.current) {
+            const savedLayout = getSitemapLayoutSnapshot(nextState)
+            lastPersistedLayoutRef.current = savedLayout
+            if (latestStateRef.current === nextState) {
+              applySaveStatus('saved', null)
+            }
+            const latestLayout = getSitemapLayoutSnapshot(stateRef.current)
+            if (latestLayout !== savedLayout && saveStatusRef.current === 'saved') {
+              scheduleLayoutSaveRef.current()
+            }
+          }
+          return true
+        } catch (err) {
+          if (mountedRef.current && latestStateRef.current === nextState) {
+            applySaveStatus('error', err instanceof Error ? err.message : "Couldn't save sitemap")
+          }
+          return false
         }
-        return true
-      } catch (err) {
-        if (mountedRef.current && latestStateRef.current === nextState) {
-          setSaveStatus('error')
-          setSaveErrorMessage(err instanceof Error ? err.message : "Couldn't save sitemap")
-        }
-        return false
       }
+      const task = saveChainRef.current.catch(() => undefined).then(run)
+      saveChainRef.current = task.then(() => undefined)
+      return task
     },
-    [project, referenceMode, saveMutation],
+    [applySaveStatus, project, referenceMode, saveMutation],
   )
 
   const updateState = useCallback(
     (nextState: ProjectSitemapState, options?: { markDirty?: boolean }) => {
       const markDirty = options?.markDirty ?? true
       stateRef.current = nextState
-      latestStateRef.current = nextState
+      if (markDirty) {
+        latestStateRef.current = nextState
+      }
       setState(nextState)
       setInsufficientReason(null)
       if (markDirty && !referenceMode) {
-        setSaveStatus('dirty')
-        setSaveErrorMessage(null)
+        applySaveStatus('dirty', null)
       }
     },
-    [referenceMode],
+    [applySaveStatus, referenceMode],
   )
 
   // One-time hydration: persisted sitemap wins; legacy projects without one
@@ -153,21 +191,22 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     if (!project || initializedProjectRef.current === project.id) {
       return
     }
+    const adoptPersistedSitemap = (persisted: ProjectSitemapState) => {
+      stateRef.current = persisted
+      latestStateRef.current = persisted
+      lastPersistedLayoutRef.current = getSitemapLayoutSnapshot(persisted)
+      setState(persisted)
+      applySaveStatus('saved', null)
+    }
     if (project.sitemapState && !isLegacyGeneratedSitemap(project.sitemapState)) {
       initializedProjectRef.current = project.id
-      stateRef.current = project.sitemapState
-      latestStateRef.current = project.sitemapState
-      setState(project.sitemapState)
-      setSaveStatus('saved')
+      adoptPersistedSitemap(project.sitemapState)
       return
     }
     if (!canvasState) {
       if (project.sitemapState) {
         initializedProjectRef.current = project.id
-        stateRef.current = project.sitemapState
-        latestStateRef.current = project.sitemapState
-        setState(project.sitemapState)
-        setSaveStatus('saved')
+        adoptPersistedSitemap(project.sitemapState)
       }
       return
     }
@@ -175,10 +214,7 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
     if (!confirmed) {
       if (project.sitemapState) {
         initializedProjectRef.current = project.id
-        stateRef.current = project.sitemapState
-        latestStateRef.current = project.sitemapState
-        setState(project.sitemapState)
-        setSaveStatus('saved')
+        adoptPersistedSitemap(project.sitemapState)
         return
       }
       initializedProjectRef.current = project.id
@@ -199,7 +235,7 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       latestStateRef.current = generated.state
       setState(generated.state)
       setInsufficientReason(null)
-      setSaveStatus(referenceMode ? 'saved' : 'dirty')
+      applySaveStatus(referenceMode ? 'saved' : 'dirty', null)
       if (!referenceMode) {
         void persistState(generated.state)
       }
@@ -216,15 +252,15 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       setState(nextState)
       setInsufficientReason(null)
       if (referenceMode) {
-        setSaveStatus('saved')
+        applySaveStatus('saved', null)
       } else {
-        setSaveStatus('dirty')
+        applySaveStatus('dirty', null)
         void persistState(nextState)
       }
       return
     }
     setInsufficientReason(generated.reason)
-  }, [canvasState, persistState, project, referenceMode])
+  }, [applySaveStatus, canvasState, persistState, project, referenceMode])
 
   // Debounced autosave for content and layout edits.
   useEffect(() => {
@@ -266,9 +302,73 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       return true
     }
     window.clearTimeout(saveTimerRef.current ?? undefined)
+    window.clearTimeout(layoutTimerRef.current ?? undefined)
     saveTimerRef.current = null
+    layoutTimerRef.current = null
     return persistState(current)
   }, [persistState, referenceMode])
+
+  const persistLayoutOnly = useCallback(async (): Promise<boolean> => {
+    if (!project || referenceMode) {
+      return true
+    }
+    const run = async (): Promise<boolean> => {
+      if (saveStatusRef.current !== 'saved') {
+        return true
+      }
+      const current = stateRef.current
+      if (!current) {
+        return true
+      }
+      const snapshot = getSitemapLayoutSnapshot(current)
+      if (snapshot === lastPersistedLayoutRef.current) {
+        return true
+      }
+      try {
+        await saveMutation.mutateAsync({
+          projectId: project.id,
+          sitemapState: current,
+        })
+        if (mountedRef.current) {
+          lastPersistedLayoutRef.current = snapshot
+          const latestSnapshot = getSitemapLayoutSnapshot(stateRef.current)
+          if (latestSnapshot !== snapshot && saveStatusRef.current === 'saved') {
+            scheduleLayoutSaveRef.current()
+          }
+        }
+        return true
+      } catch (err) {
+        if (mountedRef.current) {
+          applySaveStatus('error', err instanceof Error ? err.message : "Couldn't save sitemap")
+        }
+        return false
+      }
+    }
+    const task = saveChainRef.current.catch(() => undefined).then(run)
+    saveChainRef.current = task.then(() => undefined)
+    return task
+  }, [applySaveStatus, project, referenceMode, saveMutation])
+
+  const scheduleLayoutSave = useCallback(() => {
+    if (referenceMode) return
+    window.clearTimeout(layoutTimerRef.current ?? undefined)
+    layoutTimerRef.current = window.setTimeout(() => {
+      layoutTimerRef.current = null
+      void persistLayoutOnly()
+    }, LAYOUT_SAVE_DEBOUNCE_MS)
+  }, [persistLayoutOnly, referenceMode])
+  scheduleLayoutSaveRef.current = scheduleLayoutSave
+
+  const updateLayoutState = useCallback(
+    (nextState: ProjectSitemapState) => {
+      updateState(nextState, { markDirty: false })
+      if (referenceMode) return
+      if (saveStatusRef.current === 'saved') {
+        scheduleLayoutSave()
+      }
+    },
+    [referenceMode, scheduleLayoutSave, updateState],
+  )
 
   const applyCommand = useCallback(
     (result: SitemapCommandResult, options?: { relayout?: boolean }): string | undefined => {
@@ -390,9 +490,9 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       if (referenceMode) return
       const current = stateRef.current
       if (!current) return
-      updateState(commandCommitSitemapLayout(current, positions))
+      updateLayoutState(commandCommitSitemapLayout(current, positions))
     },
-    [referenceMode, updateState],
+    [referenceMode, updateLayoutState],
   )
 
   const setViewport = useCallback(
@@ -409,20 +509,20 @@ export function useSitemapWorkspace(input: SitemapWorkspaceInput): SitemapWorksp
       ) {
         return
       }
-      updateState(commandSetSitemapViewport(current, viewport))
+      updateLayoutState(commandSetSitemapViewport(current, viewport))
     },
-    [updateState],
+    [updateLayoutState],
   )
 
   const arrange = useCallback(() => {
     if (referenceMode) return
     const current = stateRef.current
     if (!current) return
-    updateState(
+    updateLayoutState(
       commandApplySitemapAutoLayout(current, computeSitemapLayoutPositions(current.pages)),
     )
     setFitViewNonce((nonce) => nonce + 1)
-  }, [referenceMode, updateState])
+  }, [referenceMode, updateLayoutState])
 
   return {
     state,
