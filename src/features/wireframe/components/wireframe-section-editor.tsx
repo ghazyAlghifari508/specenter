@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, RotateCcw, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,6 +22,7 @@ export interface WireframeSectionEditorProps {
   onChangeLayout: (layoutType: WireframeLayoutType) => string | undefined
   onChangeContent: (content: Partial<WireframeSectionContent>) => string | undefined
   onReset: () => string | undefined
+  onDelete?: () => string | undefined
   onClose: () => void
 }
 
@@ -41,6 +42,7 @@ export function WireframeSectionEditor({
   onChangeLayout,
   onChangeContent,
   onReset,
+  onDelete,
   onClose,
 }: WireframeSectionEditorProps) {
   const [draftTitle, setDraftTitle] = useState(title)
@@ -259,6 +261,21 @@ export function WireframeSectionEditor({
           <RotateCcw className="size-3" aria-hidden="true" />
           Restore default
         </Button>
+        {onDelete ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-[11px] text-danger-text"
+            onClick={() => {
+              const deleteError = onDelete()
+              setError(deleteError ?? null)
+            }}
+          >
+            <Trash2 className="size-3" aria-hidden="true" />
+            Delete section
+          </Button>
+        ) : null}
       </div>
     </div>
   )

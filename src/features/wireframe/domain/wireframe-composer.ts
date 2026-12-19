@@ -13,7 +13,7 @@ import type {
   WireframeProjectDomain,
   WireframeSectionSource,
   WireframeSourceSnapshot,
-} from '@/features/sitemap/domain/wireframe-source'
+} from './wireframe-source'
 import { clampWireframeZoom } from './wireframe-viewport'
 
 const FRAME_GAP = 96
@@ -211,9 +211,9 @@ export function classifyWireframePageLayout(
 }
 
 /**
- * Classifies a Sitemap section into a concrete low-fidelity structure. Unknown
- * sections preserve the Sitemap title and fall back to a conservative neutral
- * content structure rather than inventing unsupported behavior.
+ * Classifies a screen section into a concrete low-fidelity structure. Unknown
+ * sections preserve the confirmed section title and fall back to a conservative
+ * neutral content structure rather than inventing unsupported behavior.
  */
 export function classifyWireframeSectionLayout(
   snapshot: WireframeSourceSnapshot,
@@ -314,6 +314,8 @@ export function generateSectionLayout(
   }
   return {
     sectionId: section.id,
+    title: section.title,
+    linkedFeatureIds: [...section.linkedFeatureIds],
     layoutType,
     content,
     order,
@@ -341,6 +343,13 @@ export function createWireframePage(
   return {
     pageId: page.pageId,
     sourceSitemapRevision: snapshot.sourceSitemapRevision,
+    name: page.name,
+    slug: page.slug,
+    title: page.title,
+    description: page.description,
+    parentPageId: page.parentPageId,
+    order: page.order,
+    linkedFeatureIds: [...page.linkedFeatureIds],
     layout: classifyWireframePageLayout(snapshot, page),
     sectionLayouts: sections.map((section, index) =>
       generateSectionLayout(snapshot, page, section, index),

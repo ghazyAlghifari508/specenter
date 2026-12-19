@@ -16,7 +16,6 @@ import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { computeHierarchyRevision } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import { computeSitemapRevision } from '@/features/sitemap/domain/sitemap-commands'
 import type { ProjectSitemapState, SitemapPage } from '@/features/sitemap/domain/sitemap-schema'
 import { WIREFRAME_DEVICE_VIEWPORTS } from '@/features/wireframe/domain/wireframe-schema'
 import { ThemeProvider } from '@/lib/theme'
@@ -172,7 +171,7 @@ function seedProject(options: { sitemapState?: ProjectSitemapState } = {}): Proj
   const nodes = featureNodes()
   const sitemapState: ProjectSitemapState = options.sitemapState ?? {
     projectId: PROJECT_ID,
-    revision: computeSitemapRevision(sitemapPages()),
+    revision: 'map_legacy',
     sourceHierarchyRevision: computeHierarchyRevision(nodes),
     applicability: 'applicable',
     notApplicableReason: '',
@@ -342,7 +341,7 @@ describe('R4 Wireframe workspace UI', () => {
     await flushUi(8)
   }
 
-  it('maps Sitemap pages to composed frames and supports selection, pan, zoom, and responsive device layout', async () => {
+  it('maps wireframe-owned screens to composed frames and supports selection, pan, zoom, and responsive device layout', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
     const projectService = createMockProjectService()
     await renderWireframeRoute({ projectService })
@@ -393,14 +392,16 @@ describe('R4 Wireframe workspace UI', () => {
     expect(surface?.className).toContain('border-accent')
     const inspector = container.querySelector<HTMLElement>('aside[aria-label="Page inspector"]')
     expect(inspector).not.toBeNull()
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe(
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.value).toBe(
       'Ticket Inbox',
     )
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-slug')?.value).toBe('/tickets')
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-title')?.value).toBe(
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-slug')?.value).toBe(
+      '/tickets',
+    )
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-title')?.value).toBe(
       'Ticket Inbox | Helpdesk',
     )
-    expect(container.querySelector<HTMLTextAreaElement>('#sitemap-page-description')?.value).toBe(
+    expect(container.querySelector<HTMLTextAreaElement>('#wireframe-page-description')?.value).toBe(
       'Browse support tickets across the workspace.',
     )
     expect(findButtonByText(inspector ?? container, 'Page Settings')).toBeNull()
@@ -590,26 +591,24 @@ describe('R4 Wireframe workspace UI', () => {
       ownerId: TEST_USER.id,
       projectId: PROJECT_ID,
     })
-    const savedSitemapPage = savedAfterEdits?.sitemapState?.pages.find(
-      (page) => page.id === 'page_tickets',
-    )
-    const savedOrderedSections = [...(savedSitemapPage?.sections ?? [])].sort(
-      (a, b) => a.order - b.order || a.id.localeCompare(b.id),
-    )
-    expect(savedOrderedSections.map((section) => section.id)).toEqual(['sec_list', 'sec_search'])
-    expect(savedOrderedSections[0]?.title).toBe('Ticket metrics')
     const savedWireframePage = savedAfterEdits?.wireframeState?.pages.find(
       (page) => page.pageId === 'page_tickets',
     )
+    const savedOrderedSections = [...(savedWireframePage?.sectionLayouts ?? [])].sort(
+      (a, b) => a.order - b.order || a.sectionId.localeCompare(b.sectionId),
+    )
+    expect(savedOrderedSections.map((section) => section.sectionId)).toEqual([
+      'sec_list',
+      'sec_search',
+    ])
+    expect(savedOrderedSections[0]?.title).toBe('Ticket metrics')
     const savedManualSection = savedWireframePage?.sectionLayouts.find(
       (section) => section.sectionId === 'sec_list',
     )
     expect(savedManualSection?.layoutType).toBe('reporting')
     expect(savedManualSection?.content.description).toBe('Ticket trends and resolution metrics.')
     expect(savedManualSection?.manuallyEdited).toBe(true)
-    expect(savedAfterEdits?.wireframeState?.sourceSitemapRevision).toBe(
-      savedAfterEdits?.sitemapState?.revision,
-    )
+    expect(savedWireframePage?.name).toBe('Ticket Inbox')
 
     // Restore default regenerates this section only and persists.
     await clickElement(findButtonByText(editor ?? container, 'Restore default'))
@@ -664,10 +663,39 @@ describe('R4 Wireframe workspace UI', () => {
       ownerId: TEST_USER.id,
       projectId: PROJECT_ID,
     })
-    expect(persisted?.sitemapState?.pages.map((page) => page.id)).toEqual(['page_tickets'])
     expect(persisted?.wireframeState?.pages.map((page) => page.pageId)).toEqual(['page_tickets'])
     expect(persisted?.featureCanvasState?.nodes.map((node) => node.id)).toContain('feat_inbox')
     expect(persisted?.featureCanvasState?.nodes.map((node) => node.id)).toContain('feat_reports')
+  })
+
+  it('adds and deletes sections directly in Wireframe without a Sitemap workflow', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
+    const projectService = createMockProjectService()
+    await renderWireframeRoute({ projectService })
+    await enterWireframe()
+
+    const ticketsSurface = container.querySelector<HTMLElement>(
+      '[data-testid="wireframe-surface-page_tickets"]',
+    )
+    await clickElement(ticketsSurface ?? null)
+    await flushUi(2)
+    await clickElement(findButtonByText(container, 'Add section'))
+    await flushUi(3)
+    const sections = Array.from(
+      ticketsSurface?.querySelectorAll<HTMLElement>('[data-wireframe-section-id]') ?? [],
+    )
+    expect(sections).toHaveLength(3)
+    const newSectionId = sections[2]?.dataset.wireframeSectionId
+    expect(newSectionId).toBeDefined()
+    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).not.toBeNull()
+
+    await clickElement(findButtonByText(container, 'Delete section'))
+    await flushUi(3)
+    expect(
+      Array.from(
+        ticketsSurface?.querySelectorAll<HTMLElement>('[data-wireframe-section-id]') ?? [],
+      ),
+    ).toHaveLength(2)
   })
 
   it('shows an honest not-applicable state for API-only projects without fabricating frames', async () => {

@@ -192,5 +192,22 @@ export function buildUserFlowContent(context: ResolvedPrdContext, sectionNumber:
     ].join('\n'),
   )
 
+  if (context.wireframeScreens.length > 0) {
+    const savedScreenLines = context.wireframeScreens.map((screen) => {
+      const sectionTitles = screen.sections.map((section) => section.title).filter(Boolean)
+      const sectionsCopy =
+        sectionTitles.length > 0 ? sectionTitles.join(', ') : 'no sections confirmed'
+      return `- **${screen.name}** (${screen.pageId}): ${sectionsCopy}.`
+    })
+    sections.push(
+      [
+        `### ${sectionNumber}.4 Saved wireframe screens`,
+        'The saved Wireframe structure for this project defines these screens and their sections:',
+        '',
+        savedScreenLines.join('\n'),
+      ].join('\n'),
+    )
+  }
+
   return sections.join('\n\n')
 }

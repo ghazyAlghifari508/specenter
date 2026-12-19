@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ProjectRecord } from '@/schemas/project'
-import type { ProjectSitemapState } from '@/features/sitemap/domain/sitemap-schema'
-import {
-  buildWireframeSourceSnapshot,
-  type WireframeSourceSnapshot,
-} from '@/features/sitemap/domain/wireframe-source'
+import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type {
   CanvasSaveStatus,
   CanvasToolMode,
@@ -15,17 +11,29 @@ import {
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectService } from '@/services/projects'
 import {
-  commandClearWireframeConflicts,
+  commandAddWireframeSection,
+  commandDeleteWireframePage,
+  commandDeleteWireframeSection,
+  commandRenameWireframeSection,
+  commandReorderWireframePage,
+  commandReorderWireframeSection,
+  commandReparentWireframePage,
   commandResetWireframeSectionToDefault,
   commandSetWireframeDevice,
   commandSetWireframeViewport,
+  commandUpdateWireframePageMeta,
   commandUpdateWireframeSectionContent,
   commandUpdateWireframeSectionLayout,
-  reconcileWireframeWithSitemap,
   resolveWireframeSelectedPage,
-  wireframeNeedsPersistence,
-  wireframeNeedsReconcile,
 } from '../domain/wireframe-commands'
+import {
+  resolveProjectWireframe,
+  type ProjectWireframeResolution,
+} from '../domain/wireframe-migration'
+import {
+  buildWireframeSourceSnapshot,
+  type WireframeSourceSnapshot,
+} from '../domain/wireframe-source'
 import type {
   ProjectWireframeState,
   WireframeDevice,
@@ -34,29 +42,18 @@ import type {
   WireframeViewportState,
 } from '../domain/wireframe-schema'
 
-export interface WireframeSitemapSectionActions {
-  renameSection: (pageId: string, sectionId: string, title: string) => string | undefined
-  reorderSection: (pageId: string, sectionId: string, direction: 'up' | 'down') => void
-  addSection: (pageId: string) => { sectionId?: string; error?: string }
-  deleteSection: (pageId: string, sectionId: string) => string | undefined
-}
-
 export interface WireframeWorkspaceInput {
   project: ProjectRecord | null
-  sitemapState: ProjectSitemapState | null
+  canvasState?: ProjectFeatureCanvasState | null
   ownerId: string
   projectService: ProjectService
   referenceMode: boolean
-  /** Persists pending Sitemap edits before a wireframe write is attempted. */
-  ensureSitemapPersisted?: () => Promise<boolean>
-  /** Sitemap actions whose local state is exposed before React re-renders. */
-  readSitemapState?: () => ProjectSitemapState | null
-  sitemapActions?: WireframeSitemapSectionActions
 }
 
 export interface WireframeWorkspace {
   snapshot: WireframeSourceSnapshot | null
   state: ProjectWireframeState | null
+  insufficientReason: string | null
   saveStatus: CanvasSaveStatus
   saveErrorMessage: string | null
   selectedPageId: string | null
@@ -69,6 +66,10 @@ export interface WireframeWorkspace {
   clearSectionSelection: () => void
   setViewport: (viewport: WireframeViewportState) => void
   persistNow: () => Promise<boolean>
+  updatePageMeta: (
+    pageId: string,
+    patch: { name?: string; slug?: string; title?: string; description?: string },
+  ) => string | undefined
   updateSectionLayout: (
     pageId: string,
     sectionId: string,
@@ -83,32 +84,25 @@ export interface WireframeWorkspace {
   setPageDevice: (pageId: string, device: WireframeDevice) => string | undefined
   renameSection: (pageId: string, sectionId: string, title: string) => string | undefined
   reorderSection: (pageId: string, sectionId: string, direction: 'up' | 'down') => void
-  addSection: (pageId: string) => string | undefined
+  addSection: (pageId: string, title?: string) => string | undefined
   deleteSection: (pageId: string, sectionId: string) => string | undefined
+  deletePage: (pageId: string) => string | undefined
+  reparentPage: (pageId: string, targetParentPageId: string | null) => string | undefined
+  reorderPage: (pageId: string, direction: 'up' | 'down') => void
   fitAllFrames: () => void
-  dismissConflicts: () => void
-  resyncWithSitemap: () => void
 }
 
 const CONTENT_SAVE_DEBOUNCE_MS = 550
 const CANVAS_SAVE_DEBOUNCE_MS = 350
 
 export function useWireframeWorkspace(input: WireframeWorkspaceInput): WireframeWorkspace {
-  const {
-    project,
-    sitemapState,
-    ownerId,
-    projectService,
-    referenceMode,
-    ensureSitemapPersisted,
-    readSitemapState,
-    sitemapActions,
-  } = input
+  const { project, canvasState, ownerId, projectService, referenceMode } = input
   const projectId = project?.id ?? null
   const saveMutation = useSaveWireframeMutation(ownerId, projectService)
   const canvasMutation = useUpdateWireframeCanvasMutation(ownerId, projectService)
 
   const [state, setState] = useState<ProjectWireframeState | null>(null)
+  const [insufficientReason, setInsufficientReason] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<CanvasSaveStatus>('saved')
   const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null)
   const [selectedPageId, setSelectedPageIdState] = useState<string | null>(null)
@@ -117,12 +111,11 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const [fitViewNonce, setFitViewNonce] = useState(0)
 
   const projectRef = useRef<ProjectRecord | null>(project)
-  const snapshotRef = useRef<WireframeSourceSnapshot | null>(null)
+  const canvasStateRef = useRef<ProjectFeatureCanvasState | null | undefined>(canvasState)
   const stateRef = useRef<ProjectWireframeState | null>(null)
   const initializedProjectRef = useRef<string | null>(null)
   const hasPersistedRef = useRef(false)
   const saveStatusRef = useRef<CanvasSaveStatus>('saved')
-  const saveErrorMessageRef = useRef<string | null>(null)
   const mountedRef = useRef(true)
   const contentTimerRef = useRef<number | null>(null)
   const canvasTimerRef = useRef<number | null>(null)
@@ -131,41 +124,30 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const saveChainRef = useRef<Promise<void>>(Promise.resolve())
   const canvasChainRef = useRef<Promise<void>>(Promise.resolve())
   const scheduleCanvasSaveRef = useRef<() => void>(() => undefined)
-  const ensureSitemapRef = useRef(ensureSitemapPersisted)
-  const readSitemapStateRef = useRef(readSitemapState)
-  const sitemapActionsRef = useRef(sitemapActions)
-  const pendingSectionSelectionRef = useRef<{ pageId: string; sectionId: string } | null>(null)
   const saveMutationRef = useRef(saveMutation)
   const canvasMutationRef = useRef(canvasMutation)
 
   projectRef.current = project
-  ensureSitemapRef.current = ensureSitemapPersisted
-  readSitemapStateRef.current = readSitemapState
-  sitemapActionsRef.current = sitemapActions
+  canvasStateRef.current = canvasState
   saveMutationRef.current = saveMutation
   canvasMutationRef.current = canvasMutation
 
   const snapshot = useMemo<WireframeSourceSnapshot | null>(() => {
-    if (!project || !sitemapState) {
-      return null
-    }
+    if (!state || !project) return null
     const confirmedDiscovery =
       project.confirmedDiscovery ?? project.featureGenerationHandoff?.confirmedDiscovery ?? null
-    return buildWireframeSourceSnapshot(sitemapState, {
+    const features = canvasState ?? project.featureCanvasState
+    return buildWireframeSourceSnapshot(state, {
       confirmedDiscovery,
-      featureNodes: project.featureCanvasState?.nodes ?? [],
+      featureNodes: features?.nodes ?? [],
+      sourceHierarchyRevision: features?.hierarchyRevision,
     })
-  }, [project, sitemapState])
+  }, [canvasState, project, state])
+  const snapshotRef = useRef<WireframeSourceSnapshot | null>(snapshot)
   snapshotRef.current = snapshot
-  const snapshotKey = snapshot
-    ? `${snapshot.projectId}:${snapshot.sourceSitemapRevision}:${snapshot.applicability}:${snapshot.pages
-        .map((page) => `${page.pageId}[${page.sections.map((section) => section.id).join(',')}]`)
-        .join('|')}`
-    : null
 
   const applySaveStatus = useCallback((next: CanvasSaveStatus, message: string | null = null) => {
     saveStatusRef.current = next
-    saveErrorMessageRef.current = message
     if (mountedRef.current) {
       setSaveStatus(next)
       setSaveErrorMessage(message)
@@ -186,21 +168,8 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const persistState = useCallback(
     async (targetState: ProjectWireframeState): Promise<boolean> => {
       const currentProjectId = projectRef.current?.id
-      if (!currentProjectId || referenceMode) {
-        return true
-      }
+      if (!currentProjectId || referenceMode) return true
       const run = async (): Promise<boolean> => {
-        const ensure = ensureSitemapRef.current
-        if (ensure) {
-          const sitemapSaved = await ensure()
-          if (!sitemapSaved) {
-            applySaveStatus(
-              'error',
-              "Couldn't save Sitemap changes required by this wireframe edit. Retry to keep them in sync.",
-            )
-            return false
-          }
-        }
         if (stateRef.current === targetState) {
           applySaveStatus('saving', null)
         }
@@ -216,9 +185,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
             applySaveStatus('saved', null)
           } else if (saveStatusRef.current === 'saving') {
             applySaveStatus('saved', null)
-            if (canvasDirtyRef.current) {
-              scheduleCanvasSaveRef.current()
-            }
+            if (canvasDirtyRef.current) scheduleCanvasSaveRef.current()
           }
           return true
         } catch (error) {
@@ -275,9 +242,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   }, [applySaveStatus, referenceMode])
 
   const scheduleCanvasSave = useCallback(() => {
-    if (referenceMode || !hasPersistedRef.current || saveStatusRef.current !== 'saved') {
-      return
-    }
+    if (referenceMode || !hasPersistedRef.current || saveStatusRef.current !== 'saved') return
     window.clearTimeout(canvasTimerRef.current ?? undefined)
     canvasTimerRef.current = window.setTimeout(() => {
       canvasTimerRef.current = null
@@ -287,57 +252,44 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   }, [persistCanvasOnly, referenceMode])
   scheduleCanvasSaveRef.current = scheduleCanvasSave
 
-  // Hydrate once (or adopt Sitemap structural changes) without copying Sitemap
-  // into a second independent hierarchy.
+  // Hydrate or deterministically migrate the canonical wireframe structure once
+  // per project. Wireframe owns screens and sections; no Sitemap dependency
+  // remains after this normalization.
   useEffect(() => {
     if (!projectId) return
+    if (initializedProjectRef.current === projectId) return
     const currentProject = projectRef.current
-    const currentSnapshot = snapshotRef.current
-    if (!currentProject || !currentSnapshot) return
-
-    if (initializedProjectRef.current !== projectId) {
-      initializedProjectRef.current = projectId
-      const persisted =
-        currentProject.wireframeState?.projectId === projectId
-          ? currentProject.wireframeState
-          : null
-      const base = wireframeNeedsReconcile(persisted, currentSnapshot)
-        ? reconcileWireframeWithSitemap(persisted, currentSnapshot)
-        : persisted
-      const nextState = base ?? reconcileWireframeWithSitemap(null, currentSnapshot)
-      hasPersistedRef.current = Boolean(persisted)
-      lastPersistedCanvasRef.current = persisted ? JSON.stringify(persisted.canvasState) : null
-      stateRef.current = nextState
-      setState(nextState)
-      if (referenceMode) {
-        applySaveStatus('saved', null)
-      } else {
-        const needsSave = !persisted || wireframeNeedsPersistence(persisted, nextState)
-        applySaveStatus(needsSave ? 'dirty' : 'saved', null)
-      }
+    if (!currentProject) return
+    // Wait for a Scope-derived canvas that is still hydrating from the
+    // feature generation handoff before deriving screens from it.
+    if (
+      !canvasStateRef.current &&
+      !currentProject.featureCanvasState &&
+      !currentProject.wireframeState &&
+      !currentProject.sitemapState
+    ) {
       return
     }
-
-    const currentState = stateRef.current
-    if (!currentState) {
-      const reconciled = reconcileWireframeWithSitemap(null, currentSnapshot)
-      updateLocalState(reconciled)
-      return
-    }
-    if (!wireframeNeedsReconcile(currentState, currentSnapshot)) {
-      return
-    }
-    const reconciled = reconcileWireframeWithSitemap(currentState, currentSnapshot)
+    initializedProjectRef.current = projectId
+    const resolution: ProjectWireframeResolution = resolveProjectWireframe({
+      project: currentProject,
+      canvasState: canvasStateRef.current,
+    })
+    hasPersistedRef.current = Boolean(currentProject.wireframeState)
+    lastPersistedCanvasRef.current = currentProject.wireframeState
+      ? JSON.stringify(currentProject.wireframeState.canvasState)
+      : null
+    stateRef.current = resolution.state
+    setState(resolution.state)
+    setInsufficientReason(resolution.insufficientReason)
     if (referenceMode) {
-      stateRef.current = reconciled
-      setState(reconciled)
       applySaveStatus('saved', null)
     } else {
-      updateLocalState(reconciled)
+      applySaveStatus(resolution.needsPersistence ? 'dirty' : 'saved', null)
     }
-  }, [applySaveStatus, projectId, referenceMode, snapshotKey, updateLocalState])
+  }, [applySaveStatus, canvasState, projectId, referenceMode])
 
-  // Keep selection valid as pages/sections are removed or Sitemap changes.
+  // Keep selection valid as pages/sections are removed.
   useEffect(() => {
     if (!state) {
       if (selectedPageId !== null) setSelectedPageIdState(null)
@@ -355,20 +307,8 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
         setSelectedSectionIdState(null)
       }
     }
-    const pending = pendingSectionSelectionRef.current
-    if (
-      pending &&
-      state.pages
-        .find((page) => page.pageId === pending.pageId)
-        ?.sectionLayouts.some((section) => section.sectionId === pending.sectionId)
-    ) {
-      pendingSectionSelectionRef.current = null
-      setSelectedPageIdState(pending.pageId)
-      setSelectedSectionIdState(pending.sectionId)
-    }
   }, [selectedPageId, selectedSectionId, state])
 
-  // Cleanup timers and prevent late saves from mutating UI state.
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -380,7 +320,6 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     }
   }, [])
 
-  // Reset local state when the owning project changes underneath this hook.
   useEffect(() => {
     return () => {
       initializedProjectRef.current = null
@@ -393,9 +332,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
 
   // Debounced autosave for content/layout edits.
   useEffect(() => {
-    if (referenceMode || saveStatus !== 'dirty' || !state) {
-      return undefined
-    }
+    if (referenceMode || saveStatus !== 'dirty' || !state) return undefined
     window.clearTimeout(contentTimerRef.current ?? undefined)
     contentTimerRef.current = window.setTimeout(() => {
       contentTimerRef.current = null
@@ -427,18 +364,14 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
       setSelectedSectionIdState(null)
       return
     }
-    if (!stateRef.current?.pages.some((page) => page.pageId === pageId)) {
-      return
-    }
+    if (!stateRef.current?.pages.some((page) => page.pageId === pageId)) return
     setSelectedPageIdState(pageId)
     setSelectedSectionIdState(null)
   }, [])
 
   const selectSection = useCallback((pageId: string, sectionId: string) => {
     const page = stateRef.current?.pages.find((candidate) => candidate.pageId === pageId)
-    if (!page?.sectionLayouts.some((section) => section.sectionId === sectionId)) {
-      return
-    }
+    if (!page?.sectionLayouts.some((section) => section.sectionId === sectionId)) return
     setSelectedPageIdState(pageId)
     setSelectedSectionIdState(sectionId)
   }, [])
@@ -489,18 +422,26 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     [updateLocalState],
   )
 
+  const updatePageMeta = useCallback(
+    (
+      pageId: string,
+      patch: { name?: string; slug?: string; title?: string; description?: string },
+    ): string | undefined => {
+      if (referenceMode) return 'This wireframe is read-only.'
+      const current = stateRef.current
+      if (!current) return 'Wireframe is not ready.'
+      return applyContentCommand(commandUpdateWireframePageMeta(current, { pageId, ...patch }))
+    },
+    [applyContentCommand, referenceMode],
+  )
+
   const updateSectionLayout = useCallback(
     (pageId: string, sectionId: string, layoutType: WireframeLayoutType): string | undefined => {
       if (referenceMode) return 'This wireframe is read-only.'
       const current = stateRef.current
-      const currentSnapshot = snapshotRef.current
-      if (!current || !currentSnapshot) return 'Wireframe is not ready.'
+      if (!current) return 'Wireframe is not ready.'
       return applyContentCommand(
-        commandUpdateWireframeSectionLayout(current, currentSnapshot, {
-          pageId,
-          sectionId,
-          layoutType,
-        }),
+        commandUpdateWireframeSectionLayout(current, { pageId, sectionId, layoutType }),
       )
     },
     [applyContentCommand, referenceMode],
@@ -514,14 +455,9 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     ): string | undefined => {
       if (referenceMode) return 'This wireframe is read-only.'
       const current = stateRef.current
-      const currentSnapshot = snapshotRef.current
-      if (!current || !currentSnapshot) return 'Wireframe is not ready.'
+      if (!current) return 'Wireframe is not ready.'
       return applyContentCommand(
-        commandUpdateWireframeSectionContent(current, currentSnapshot, {
-          pageId,
-          sectionId,
-          content,
-        }),
+        commandUpdateWireframeSectionContent(current, { pageId, sectionId, content }),
       )
     },
     [applyContentCommand, referenceMode],
@@ -534,10 +470,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
       const currentSnapshot = snapshotRef.current
       if (!current || !currentSnapshot) return 'Wireframe is not ready.'
       return applyContentCommand(
-        commandResetWireframeSectionToDefault(current, currentSnapshot, {
-          pageId,
-          sectionId,
-        }),
+        commandResetWireframeSectionToDefault(current, currentSnapshot, { pageId, sectionId }),
       )
     },
     [applyContentCommand, referenceMode],
@@ -553,130 +486,110 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     [applyContentCommand, referenceMode],
   )
 
-  const reconcileFromLatestSitemap = useCallback(() => {
-    const current = stateRef.current
-    const latestSitemap = readSitemapStateRef.current?.()
-    const currentProject = projectRef.current
-    if (!current || !latestSitemap || !currentProject) {
-      return null
-    }
-    if (latestSitemap.revision === current.sourceSitemapRevision) {
-      return null
-    }
-    const confirmedDiscovery =
-      currentProject.confirmedDiscovery ??
-      currentProject.featureGenerationHandoff?.confirmedDiscovery ??
-      null
-    const nextSnapshot = buildWireframeSourceSnapshot(latestSitemap, {
-      confirmedDiscovery,
-      featureNodes: currentProject.featureCanvasState?.nodes ?? [],
-    })
-    const reconciled = reconcileWireframeWithSitemap(current, nextSnapshot)
-    const currentPending = pendingSectionSelectionRef.current
-    if (referenceMode) {
-      stateRef.current = reconciled
-      setState(reconciled)
-      applySaveStatus('saved', null)
-    } else {
-      updateLocalState(reconciled)
-    }
-    if (
-      currentPending &&
-      reconciled.pages
-        .find((page) => page.pageId === currentPending.pageId)
-        ?.sectionLayouts.some((section) => section.sectionId === currentPending.sectionId)
-    ) {
-      pendingSectionSelectionRef.current = null
-      setSelectedPageIdState(currentPending.pageId)
-      setSelectedSectionIdState(currentPending.sectionId)
-    }
-    return reconciled
-  }, [applySaveStatus, referenceMode, updateLocalState])
-
   const renameSection = useCallback(
     (pageId: string, sectionId: string, title: string): string | undefined => {
       if (referenceMode) return 'This wireframe is read-only.'
-      const actions = sitemapActionsRef.current
-      if (!actions) return 'Sitemap editing is unavailable.'
-      const error = actions.renameSection(pageId, sectionId, title)
-      if (error) return error
-      reconcileFromLatestSitemap()
-      return undefined
+      const current = stateRef.current
+      if (!current) return 'Wireframe is not ready.'
+      return applyContentCommand(
+        commandRenameWireframeSection(current, { pageId, sectionId, title }),
+      )
     },
-    [reconcileFromLatestSitemap, referenceMode],
+    [applyContentCommand, referenceMode],
   )
 
   const reorderSection = useCallback(
     (pageId: string, sectionId: string, direction: 'up' | 'down') => {
       if (referenceMode) return
-      sitemapActionsRef.current?.reorderSection(pageId, sectionId, direction)
-      reconcileFromLatestSitemap()
+      const current = stateRef.current
+      if (!current) return
+      const result = commandReorderWireframeSection(current, { pageId, sectionId, direction })
+      if (!result.ok) return
+      applyContentCommand(result)
     },
-    [reconcileFromLatestSitemap, referenceMode],
+    [applyContentCommand, referenceMode],
   )
 
   const addSection = useCallback(
-    (pageId: string): string | undefined => {
+    (pageId: string, title?: string): string | undefined => {
       if (referenceMode) return 'This wireframe is read-only.'
-      const actions = sitemapActionsRef.current
-      if (!actions) return 'Sitemap editing is unavailable.'
-      const result = actions.addSection(pageId)
-      if (result.error) return result.error
-      if (result.sectionId) {
-        pendingSectionSelectionRef.current = { pageId, sectionId: result.sectionId }
+      const current = stateRef.current
+      if (!current) return 'Wireframe is not ready.'
+      const result = commandAddWireframeSection(current, snapshotRef.current, { pageId, title })
+      const error = applyContentCommand(result)
+      if (!error && result.createdSectionId) {
+        setSelectedPageIdState(pageId)
+        setSelectedSectionIdState(result.createdSectionId)
       }
-      reconcileFromLatestSitemap()
-      return undefined
+      return error
     },
-    [reconcileFromLatestSitemap, referenceMode],
+    [applyContentCommand, referenceMode],
   )
 
   const deleteSection = useCallback(
     (pageId: string, sectionId: string): string | undefined => {
       if (referenceMode) return 'This wireframe is read-only.'
-      const actions = sitemapActionsRef.current
-      if (!actions) return 'Sitemap editing is unavailable.'
-      const error = actions.deleteSection(pageId, sectionId)
-      if (error) return error
-      setSelectedSectionIdState((current) => (current === sectionId ? null : current))
-      reconcileFromLatestSitemap()
-      return undefined
+      const current = stateRef.current
+      if (!current) return 'Wireframe is not ready.'
+      const error = applyContentCommand(
+        commandDeleteWireframeSection(current, { pageId, sectionId }),
+      )
+      if (!error) {
+        setSelectedSectionIdState((selected) => (selected === sectionId ? null : selected))
+      }
+      return error
     },
-    [reconcileFromLatestSitemap, referenceMode],
+    [applyContentCommand, referenceMode],
+  )
+
+  const deletePage = useCallback(
+    (pageId: string): string | undefined => {
+      if (referenceMode) return 'This wireframe is read-only.'
+      const current = stateRef.current
+      if (!current) return 'Wireframe is not ready.'
+      const error = applyContentCommand(commandDeleteWireframePage(current, pageId))
+      if (!error) {
+        setSelectedPageIdState((selected) => (selected === pageId ? null : selected))
+        setSelectedSectionIdState(null)
+      }
+      return error
+    },
+    [applyContentCommand, referenceMode],
+  )
+
+  const reparentPage = useCallback(
+    (pageId: string, targetParentPageId: string | null): string | undefined => {
+      if (referenceMode) return 'This wireframe is read-only.'
+      const current = stateRef.current
+      if (!current) return 'Wireframe is not ready.'
+      return applyContentCommand(
+        commandReparentWireframePage(current, { pageId, targetParentPageId }),
+      )
+    },
+    [applyContentCommand, referenceMode],
+  )
+
+  const reorderPage = useCallback(
+    (pageId: string, direction: 'up' | 'down') => {
+      if (referenceMode) return
+      const current = stateRef.current
+      if (!current) return
+      const result = commandReorderWireframePage(current, { pageId, direction })
+      if (result.ok) applyContentCommand(result)
+    },
+    [applyContentCommand, referenceMode],
   )
 
   const fitAllFrames = useCallback(() => {
-    const current = stateRef.current
-    if (!current) return
     setFitViewNonce((nonce) => nonce + 1)
   }, [])
-
-  const dismissConflicts = useCallback(() => {
-    if (referenceMode) return
-    const current = stateRef.current
-    if (!current || current.conflicts.length === 0) return
-    updateLocalState(commandClearWireframeConflicts(current))
-  }, [referenceMode, updateLocalState])
-
-  const resyncWithSitemap = useCallback(() => {
-    const current = stateRef.current
-    const currentSnapshot = snapshotRef.current
-    if (!current || !currentSnapshot) return
-    const reconciled = reconcileWireframeWithSitemap(current, currentSnapshot)
-    if (referenceMode) {
-      stateRef.current = reconciled
-      setState(reconciled)
-      applySaveStatus('saved', null)
-      return
-    }
-    updateLocalState(reconciled)
-  }, [applySaveStatus, referenceMode, updateLocalState])
 
   const resolvedSelectedPageId = resolveWireframeSelectedPage(state ?? null, selectedPageId)
 
   return {
     snapshot,
     state,
+    insufficientReason,
     saveStatus,
     saveErrorMessage,
     selectedPageId: resolvedSelectedPageId,
@@ -689,6 +602,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     clearSectionSelection,
     setViewport,
     persistNow,
+    updatePageMeta,
     updateSectionLayout,
     updateSectionContent,
     resetSectionToDefault,
@@ -697,8 +611,9 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     reorderSection,
     addSection,
     deleteSection,
+    deletePage,
+    reparentPage,
+    reorderPage,
     fitAllFrames,
-    dismissConflicts,
-    resyncWithSitemap,
   }
 }

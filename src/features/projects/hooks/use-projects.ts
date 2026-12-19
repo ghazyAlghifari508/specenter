@@ -10,7 +10,6 @@ import type {
   ProjectService,
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
-  SaveSitemapRequest,
   SaveWireframeRequest,
   UpdateWireframeCanvasRequest,
   SavePrdWorkspaceRequest,
@@ -249,21 +248,6 @@ export function useSaveFeatureCanvasMutation(
   return useMutation({
     mutationFn: (payload: Omit<SaveFeatureCanvasRequest, 'ownerId'>) =>
       projectService.saveFeatureCanvas({ ...payload, ownerId }),
-    onSuccess: (updated) => {
-      upsertProjectInCache(queryClient, ownerId, updated)
-    },
-  })
-}
-
-export function useSaveSitemapMutation(
-  ownerId: string,
-  projectService: ProjectService = mockProjectService,
-) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (payload: Omit<SaveSitemapRequest, 'ownerId'>) =>
-      projectService.saveSitemap({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

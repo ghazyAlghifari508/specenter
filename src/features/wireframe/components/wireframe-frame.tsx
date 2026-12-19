@@ -4,7 +4,7 @@ import type {
   WireframePageSource,
   WireframeSectionSource,
   WireframeSourceSnapshot,
-} from '@/features/sitemap/domain/wireframe-source'
+} from '../domain/wireframe-source'
 import { computeWireframeFrameSize } from '../domain/wireframe-composer'
 import type {
   WireframeLayoutType,

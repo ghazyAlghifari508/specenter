@@ -9,43 +9,66 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/select'
-import type { SitemapPage } from '../domain/sitemap-schema'
-import { getOrderedSitemapChildren, getSitemapRemovalIds } from '../domain/sitemap-selectors'
-import { validateReparentPage } from '../domain/sitemap-validation'
+import type { WireframePage } from '../domain/wireframe-schema'
 
-export interface SitemapPageSettingsDialogProps {
-  page: SitemapPage
-  pages: readonly SitemapPage[]
+export interface WireframePageSettingsDialogProps {
+  page: WireframePage
+  pages: readonly WireframePage[]
   onClose: () => void
-  onReparent: (pageId: string, targetParentId: string) => string | undefined
+  onReparent: (pageId: string, targetParentId: string | null) => string | undefined
   onReorder: (pageId: string, direction: 'up' | 'down') => void
   onDelete: (pageId: string) => string | undefined
 }
 
-export function SitemapPageSettingsDialog({
+function descendantsOf(pages: readonly WireframePage[], pageId: string): Set<string> {
+  const removed = new Set([pageId])
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const page of pages) {
+      if (page.parentPageId && removed.has(page.parentPageId) && !removed.has(page.pageId)) {
+        removed.add(page.pageId)
+        changed = true
+      }
+    }
+  }
+  return removed
+}
+
+export function WireframePageSettingsDialog({
   page,
   pages,
   onClose,
   onReparent,
   onReorder,
   onDelete,
-}: SitemapPageSettingsDialogProps) {
-  const parentOptions = pages
-    .filter((candidate) => validateReparentPage(pages, page.id, candidate.id).valid)
-    .map((candidate) => ({
-      value: candidate.id,
-      label: candidate.id === page.parentPageId ? `${candidate.name} (current)` : candidate.name,
-    }))
-  const [targetParentId, setTargetParentId] = useState(
-    page.parentPageId && parentOptions.some((option) => option.value === page.parentPageId)
-      ? page.parentPageId
-      : (parentOptions[0]?.value ?? ''),
-  )
+}: WireframePageSettingsDialogProps) {
+  const descendants = descendantsOf(pages, page.pageId)
+  const parentOptions = [
+    ...(page.parentPageId !== null ? [{ value: '', label: 'Top level' }] : []),
+    ...pages
+      .filter(
+        (candidate) =>
+          candidate.pageId !== page.pageId &&
+          !descendants.has(candidate.pageId) &&
+          candidate.parentPageId !== null,
+      )
+      .map((candidate) => ({
+        value: candidate.pageId,
+        label:
+          candidate.pageId === page.parentPageId
+            ? `${candidate.name ?? candidate.pageId} (current)`
+            : (candidate.name ?? candidate.pageId),
+      })),
+  ]
+  const [targetParentId, setTargetParentId] = useState(page.parentPageId ?? '')
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const siblings = getOrderedSitemapChildren(pages, page.parentPageId)
-  const siblingIndex = siblings.findIndex((sibling) => sibling.id === page.id)
-  const descendantCount = getSitemapRemovalIds(pages, page.id).length - 1
+  const siblings = pages
+    .filter((candidate) => (candidate.parentPageId ?? null) === (page.parentPageId ?? null))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.pageId.localeCompare(b.pageId))
+  const siblingIndex = siblings.findIndex((sibling) => sibling.pageId === page.pageId)
+  const descendantCount = descendants.size - 1
 
   return (
     <Dialog
@@ -59,14 +82,14 @@ export function SitemapPageSettingsDialog({
           <DialogHeader>
             <DialogTitle>Page Settings</DialogTitle>
             <DialogDescription>
-              Move “{page.name}” within the sitemap or remove it. Scope capabilities are never
-              deleted from the Map.
+              Move “{page.name ?? page.pageId}” within the wireframe screens or remove it. Scope
+              capabilities are never deleted from the Map.
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-1.5">
             <label
-              htmlFor="sitemap-parent-page"
+              htmlFor="wireframe-parent-page"
               className="text-[12px] font-medium text-foreground"
             >
               Parent page
@@ -84,9 +107,9 @@ export function SitemapPageSettingsDialog({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={!targetParentId || targetParentId === page.parentPageId}
+              disabled={!targetParentId || targetParentId === (page.parentPageId ?? '')}
               onClick={() => {
-                const moveError = onReparent(page.id, targetParentId)
+                const moveError = onReparent(page.pageId, targetParentId || null)
                 if (moveError) {
                   setError(moveError)
                   return
@@ -104,7 +127,7 @@ export function SitemapPageSettingsDialog({
               variant="secondary"
               size="sm"
               disabled={siblingIndex <= 0}
-              onClick={() => onReorder(page.id, 'up')}
+              onClick={() => onReorder(page.pageId, 'up')}
             >
               Move up
             </Button>
@@ -113,7 +136,7 @@ export function SitemapPageSettingsDialog({
               variant="secondary"
               size="sm"
               disabled={siblingIndex < 0 || siblingIndex >= siblings.length - 1}
-              onClick={() => onReorder(page.id, 'down')}
+              onClick={() => onReorder(page.pageId, 'down')}
             >
               Move down
             </Button>
@@ -123,7 +146,7 @@ export function SitemapPageSettingsDialog({
             {confirmDelete ? (
               <div className="space-y-2.5">
                 <p className="text-[12.5px] text-foreground-secondary">
-                  Delete “{page.name}”
+                  Delete “{page.name ?? page.pageId}”
                   {descendantCount > 0
                     ? ` and ${descendantCount} nested child page${descendantCount === 1 ? '' : 's'}`
                     : ''}
@@ -143,7 +166,7 @@ export function SitemapPageSettingsDialog({
                     variant="destructive"
                     size="sm"
                     onClick={() => {
-                      const deleteError = onDelete(page.id)
+                      const deleteError = onDelete(page.pageId)
                       if (deleteError) {
                         setError(deleteError)
                         return

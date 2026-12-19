@@ -924,18 +924,6 @@ export function createMockProjectService(): ProjectService {
       if (request.wireframeState.projectId !== request.projectId) {
         throw new Error('Wireframe does not belong to this project.')
       }
-      // A wireframe may only advance from a source Sitemap revision that
-      // actually exists on the project. This rejects stale writes prepared
-      // against a replaced Sitemap without blocking normal reconciliation.
-      if (
-        existing.sitemapState &&
-        request.wireframeState.sourceSitemapRevision !== existing.sitemapState.revision
-      ) {
-        // Sitemap autosave may still be in flight for the same edit session;
-        // the hook retries with the current canonical snapshot.
-        throw new Error('Wireframe is out of sync with the current Sitemap revision.')
-      }
-
       const nowIso = new Date().toISOString()
       const updated: ProjectRecord = {
         ...existing,

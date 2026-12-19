@@ -16,7 +16,7 @@ import {
   normalizeWheelDelta,
 } from '@/features/design/domain/canvas-gesture'
 import type { CanvasView } from '@/features/design/domain/canvas-layout'
-import type { WireframeSourceSnapshot } from '@/features/sitemap/domain/wireframe-source'
+import type { WireframeSourceSnapshot } from '../domain/wireframe-source'
 import { computeWireframeFitViewport, getWireframePageBounds } from '../domain/wireframe-composer'
 import {
   clampWireframeZoom,

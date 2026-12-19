@@ -5,6 +5,10 @@ import type {
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectRecord } from '@/schemas/project'
 import {
+  getSavedWireframeScreens,
+  type SavedWireframeScreen,
+} from '@/features/wireframe/domain/wireframe-source'
+import {
   resolveConfirmedCapabilities,
   resolveConfirmedTechnologySelections,
   type ConfirmedCapabilities,
@@ -60,6 +64,8 @@ export interface ResolvedPrdContext {
   excludedFeatures: FeatureHierarchyNode[]
   scopeExclusions: ScopeExclusion[]
   subfeaturesByFeature: Map<string, FeatureHierarchyNode[]>
+  /** Saved Wireframe screen/section structure when the project has one. */
+  wireframeScreens: SavedWireframeScreen[]
   exclusions: string[]
   unresolved: string[]
 }
@@ -333,6 +339,7 @@ export function resolvePrdContext(
     excludedFeatures,
     scopeExclusions: canvasState.scopeExclusions ?? [],
     subfeaturesByFeature,
+    wireframeScreens: getSavedWireframeScreens(project),
     exclusions,
     unresolved,
   }

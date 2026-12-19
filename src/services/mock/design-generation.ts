@@ -8,6 +8,7 @@ import {
 } from '@/features/projects/domain/artifact-availability'
 import { resolveConfirmedCapabilities } from '@/features/tech-stack/domain/stack-capabilities'
 import type { DesignScreen } from '@/schemas/design'
+import { getSavedWireframeScreens } from '@/features/wireframe/domain/wireframe-source'
 import {
   DesignGenerationError,
   type DesignGenerationService,
@@ -105,6 +106,7 @@ export function createMockDesignGenerationService(): DesignGenerationService {
         platform,
         direction: designDirection,
         nowIso,
+        savedScreens: getSavedWireframeScreens(project),
       })
       if (screens.length === 0) {
         throw new DesignGenerationError(

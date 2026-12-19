@@ -3,49 +3,47 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import type { ProjectRecord } from '@/schemas/project'
 import { ProjectRecordSchema } from '@/schemas/project'
-import {
-  buildWireframeSourceSnapshot,
-  getProjectWireframeSource,
-} from '@/features/sitemap/domain/wireframe-source'
-import {
-  commandAddSection,
-  commandDeletePage,
-  commandDeleteSection,
-  commandRenameSection,
-  commandReorderSection,
-  commandUpdatePageMeta,
-  computeSitemapRevision,
-} from '@/features/sitemap/domain/sitemap-commands'
+import type {
+  FeatureHierarchyNode,
+  ProjectFeatureCanvasState,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
+import { computeHierarchyRevision } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectSitemapState, SitemapPage } from '@/features/sitemap/domain/sitemap-schema'
-import { computeWireframePositions } from '@/features/wireframe/domain/wireframe-composer'
 import {
+  commandAddWireframeSection,
+  commandDeleteWireframePage,
+  commandDeleteWireframeSection,
+  commandRenameWireframeSection,
+  commandReorderWireframeSection,
   commandResetWireframeSectionToDefault,
   commandSetWireframeDevice,
+  commandUpdateWireframePageMeta,
   commandUpdateWireframeSectionContent,
   commandUpdateWireframeSectionLayout,
-  initializeWireframeState,
-  reconcileWireframeWithSitemap,
-  wireframeNeedsReconcile,
 } from '@/features/wireframe/domain/wireframe-commands'
+import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
+import {
+  buildWireframeSourceSnapshot,
+  getSavedWireframeScreens,
+} from '@/features/wireframe/domain/wireframe-source'
 import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
+import { buildAdaptivePrd } from '@/features/prd/domain/generation/build-prd'
+import { buildDesignScreensFromState } from '@/features/design/domain/design-generation'
+import { resolveDesignDirection } from '@/features/design/domain/design-generation'
 import {
   clearMockProjectLibrary,
   createMockProjectService,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 
-const OWNER_ID = 'user_r4_wireframe'
+const OWNER_ID = 'user_wireframe_domain'
 const NOW = '2026-12-18T10:00:00.000Z'
 
-function confirmedDiscovery(options: {
-  projectId?: string
-  ideaText: string
-  projectName?: string
-}): ConfirmedDiscoveryContext {
+function confirmedDiscovery(projectId = 'proj_wire'): ConfirmedDiscoveryContext {
   return {
-    projectId: options.projectId ?? 'proj_r4',
-    projectName: options.projectName ?? 'Service Desk',
-    ideaText: options.ideaText,
+    projectId,
+    projectName: 'Service Desk',
+    ideaText: 'Support ticket workspace for product teams.',
     categoryKey: 'generic',
     analysisSummary: 'Confirmed requirements.',
     items: [],
@@ -53,50 +51,136 @@ function confirmedDiscovery(options: {
   }
 }
 
-function sitemapPage(
-  id: string,
-  name: string,
-  options: {
-    slug?: string
-    parentPageId?: string | null
-    order?: number
-    description?: string
-    sections?: { id: string; title: string; order?: number }[]
-  } = {},
-): SitemapPage {
+function featureNodes(projectId = 'proj_wire'): FeatureHierarchyNode[] {
+  return [
+    {
+      id: `root_${projectId}`,
+      kind: 'project',
+      parentId: null,
+      title: 'Service Desk',
+      description: '',
+      priority: null,
+      order: 0,
+    },
+    {
+      id: 'mod_support',
+      kind: 'module',
+      parentId: `root_${projectId}`,
+      title: 'Support',
+      description: 'Support workflows.',
+      priority: null,
+      order: 1,
+    },
+    {
+      id: 'feat_tickets',
+      kind: 'feature',
+      parentId: 'mod_support',
+      title: 'Ticket Inbox',
+      description: 'Browse support tickets.',
+      priority: 'must-have',
+      order: 1,
+    },
+    {
+      id: 'sub_search',
+      kind: 'subfeature',
+      parentId: 'feat_tickets',
+      title: 'Search and filters',
+      description: '',
+      priority: 'must-have',
+      order: 1,
+    },
+    {
+      id: 'sub_list',
+      kind: 'subfeature',
+      parentId: 'feat_tickets',
+      title: 'Ticket list',
+      description: '',
+      priority: 'must-have',
+      order: 2,
+    },
+    {
+      id: 'mod_reporting',
+      kind: 'module',
+      parentId: `root_${projectId}`,
+      title: 'Reporting',
+      description: '',
+      priority: null,
+      order: 2,
+    },
+    {
+      id: 'feat_reports',
+      kind: 'feature',
+      parentId: 'mod_reporting',
+      title: 'Support Reports',
+      description: 'Support volume trends.',
+      priority: 'should-have',
+      order: 1,
+    },
+  ]
+}
+
+function canvasState(projectId = 'proj_wire'): ProjectFeatureCanvasState {
+  const nodes = featureNodes(projectId)
   return {
-    id,
-    parentPageId: options.parentPageId ?? null,
-    name,
-    slug: options.slug ?? `/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-    title: `${name} | Project`,
-    description: options.description ?? `${name} page`,
-    sections: (options.sections ?? [{ id: `${id}_section`, title: `${name} list` }]).map(
-      (section, index) => ({
-        id: section.id,
-        title: section.title,
-        linkedFeatureIds: [],
-        order: section.order ?? index,
-      }),
-    ),
-    linkedFeatureIds: [],
-    order: options.order ?? 0,
-    ...(options.parentPageId !== undefined ? { parentPageId: options.parentPageId } : {}),
+    projectId,
+    hierarchyRevision: computeHierarchyRevision(nodes),
+    discoveryRevision: 'disc',
+    stackRevision: 'stack',
+    nodes,
+    positions: {},
+    hasInitialLayout: true,
+    collapsedIds: [],
+    viewport: null,
+    scopeExclusions: [],
+    updatedAt: NOW,
   }
 }
 
-function sitemapState(
-  projectId: string,
-  pages: SitemapPage[],
-  options: { applicability?: 'applicable' | 'not-applicable'; reason?: string } = {},
-): ProjectSitemapState {
+function sitemapPages(): SitemapPage[] {
+  return [
+    {
+      id: 'page_tickets',
+      parentPageId: null,
+      name: 'Ticket Inbox',
+      slug: '/tickets',
+      title: 'Ticket Inbox | Helpdesk',
+      description: 'Browse support tickets across the workspace.',
+      sections: [
+        {
+          id: 'sec_search',
+          title: 'Search and filters',
+          linkedFeatureIds: ['sub_search'],
+          order: 0,
+        },
+        { id: 'sec_list', title: 'Ticket list', linkedFeatureIds: ['sub_list'], order: 1 },
+      ],
+      linkedFeatureIds: ['feat_tickets'],
+      order: 0,
+    },
+    {
+      id: 'page_reports',
+      parentPageId: 'page_tickets',
+      name: 'Reports',
+      slug: '/reports',
+      title: 'Reports | Helpdesk',
+      description: 'Support volume and resolution trends.',
+      sections: [
+        { id: 'sec_volume', title: 'Ticket volume', linkedFeatureIds: ['feat_reports'], order: 0 },
+      ],
+      linkedFeatureIds: ['feat_reports'],
+      order: 1,
+    },
+  ]
+}
+
+function legacySitemap(projectId = 'proj_wire'): ProjectSitemapState {
   return {
     projectId,
-    revision: computeSitemapRevision(pages),
-    sourceHierarchyRevision: 'hier_r4',
-    applicability: options.applicability ?? 'applicable',
-    notApplicableReason: options.reason ?? '',
-    pages,
+    revision: 'map_legacy',
+    sourceHierarchyRevision: 'hier_legacy',
+    applicability: 'applicable',
+    notApplicableReason: '',
+    pages: sitemapPages(),
     positions: {},
     hasInitialLayout: true,
     viewport: null,
@@ -105,10 +189,84 @@ function sitemapState(
   }
 }
 
-function buildProject(
-  overrides: Partial<ProjectRecord> & { id: string; ownerId: string },
-): ProjectRecord {
+function legacyWireframe(): ProjectWireframeState {
   return {
+    projectId: 'proj_wire',
+    revision: 'wire_legacy',
+    layoutRevision: 1,
+    sourceSitemapRevision: 'map_legacy',
+    applicability: 'applicable',
+    notApplicableReason: '',
+    pages: [
+      {
+        pageId: 'page_tickets',
+        sourceSitemapRevision: 'map_legacy',
+        layout: 'table-list',
+        linkedFeatureIds: [],
+        manuallyEdited: true,
+        device: 'tablet',
+        position: { x: 120, y: 140 },
+        updatedAt: NOW,
+        sectionLayouts: [
+          {
+            sectionId: 'sec_search',
+            linkedFeatureIds: [],
+            layoutType: 'form',
+            content: { description: 'Custom search copy.', placeholder: { rows: 3 } },
+            order: 0,
+            manuallyEdited: true,
+          },
+          {
+            sectionId: 'sec_list',
+            linkedFeatureIds: [],
+            layoutType: 'reporting',
+            content: { description: 'Custom list copy.', placeholder: { rows: 4 } },
+            order: 1,
+            manuallyEdited: true,
+          },
+        ],
+      },
+      {
+        pageId: 'page_reports',
+        sourceSitemapRevision: 'map_legacy',
+        layout: 'reporting',
+        linkedFeatureIds: [],
+        manuallyEdited: false,
+        device: 'desktop',
+        updatedAt: NOW,
+        sectionLayouts: [
+          {
+            sectionId: 'sec_volume',
+            linkedFeatureIds: [],
+            layoutType: 'table-list',
+            content: { description: 'Volume copy.', placeholder: { rows: 5 } },
+            order: 0,
+            manuallyEdited: false,
+          },
+        ],
+      },
+    ],
+    positions: {
+      page_tickets: { x: 120, y: 140 },
+      page_reports: { x: 1400, y: 140 },
+    },
+    canvasState: {
+      viewport: { x: 12, y: -8, zoom: 0.75, canvasWidth: 1200, canvasHeight: 800 },
+      selectedPageId: 'page_tickets',
+    },
+    conflicts: [],
+    generatorVersion: 1,
+    updatedAt: NOW,
+  }
+}
+
+function buildProject(
+  overrides: Partial<ProjectRecord> & { id?: string; ownerId?: string } = {},
+): ProjectRecord {
+  const id = overrides.id ?? 'proj_wire'
+  return ProjectRecordSchema.parse({
+    id,
+    ownerId: overrides.ownerId ?? OWNER_ID,
     name: 'Service Desk',
     description: 'Support ticket workspace.',
     lifecycle: 'active',
@@ -120,12 +278,10 @@ function buildProject(
     mainPreview: { kind: 'features', documentLabel: 'Feature Canvas', overviewHeading: 'Scope' },
     acceptancePreview: null,
     taskGraphPreview: null,
+    confirmedDiscovery: confirmedDiscovery(id),
+    featureCanvasState: canvasState(id),
     ...overrides,
-  }
-}
-
-function initializeFromSitemap(state: ProjectSitemapState): ProjectWireframeState {
-  return initializeWireframeState(buildWireframeSourceSnapshot(state), NOW)
+  })
 }
 
 beforeEach(() => {
@@ -136,563 +292,372 @@ afterEach(() => {
   clearMockProjectLibrary()
 })
 
-describe('R4 wireframe canonical model and composition', () => {
-  it('maps every Sitemap page id to the correct wireframe frame and derives layout revisions', () => {
-    const pages = [
-      sitemapPage('page_dashboard', 'Dashboard', {
-        sections: [
-          { id: 'sec_metrics', title: 'Summary metrics' },
-          { id: 'sec_recent', title: 'Recent tickets' },
-        ],
-      }),
-      sitemapPage('page_tickets', 'Ticket Inbox', {
-        order: 1,
-        sections: [
-          { id: 'sec_search', title: 'Search and filters' },
-          { id: 'sec_ticket_list', title: 'Ticket list' },
-        ],
-      }),
-      sitemapPage('page_reporting', 'Reports', {
-        order: 2,
-        sections: [
-          { id: 'sec_volume', title: 'Ticket volume' },
-          { id: 'sec_breakdown', title: 'Category breakdown' },
-        ],
-      }),
-    ]
-    const sitemap = sitemapState('proj_r4', pages)
-    const wireframe = initializeFromSitemap(sitemap)
-
-    expect(wireframe.projectId).toBe('proj_r4')
-    expect(wireframe.sourceSitemapRevision).toBe(sitemap.revision)
-    expect(wireframe.pages.map((page) => page.pageId)).toEqual(pages.map((page) => page.id))
-    for (const page of wireframe.pages) {
-      expect(page.sourceSitemapRevision).toBe(sitemap.revision)
-      expect(page.device).toBe('desktop')
-      expect(page.position).toBeDefined()
-      expect(page.sectionLayouts.map((section) => section.sectionId)).toEqual(
-        pages
-          .find((candidate) => candidate.id === page.pageId)!
-          .sections.sort((a, b) => a.order - b.order)
-          .map((section) => section.id),
-      )
-    }
-    expect(wireframe.layoutRevision).toBe(1)
-    expect(wireframe.revision).toMatch(/^wire_/)
-    expect(wireframe.pages[0]?.layout).toBe('dashboard')
-    expect(wireframe.pages[1]?.layout).toBe('table-list')
-    expect(wireframe.pages[2]?.layout).toBe('reporting')
-  })
-
-  it('selects page-specific compositions for finance, commerce, booking, auth, and settings pages', () => {
-    const financeSitemap = sitemapState('proj_finance', [
-      sitemapPage('page_overview', 'Financial overview', {
-        sections: [{ id: 'sec_overview', title: 'Spending summary' }],
-      }),
-      sitemapPage('page_add', 'Add transaction', {
-        order: 1,
-        sections: [{ id: 'sec_form', title: 'Transaction details' }],
-      }),
-      sitemapPage('page_history', 'Transaction history', {
-        order: 2,
-        sections: [{ id: 'sec_history', title: 'Transaction list' }],
-      }),
-      sitemapPage('page_budget', 'Monthly budget', {
-        order: 3,
-        sections: [{ id: 'sec_budget', title: 'Budget reporting' }],
-      }),
-      sitemapPage('page_reports', 'Expense reports', {
-        order: 4,
-        sections: [{ id: 'sec_reports', title: 'Spending breakdown' }],
-      }),
-    ])
-    const finance = initializeWireframeState(
-      buildWireframeSourceSnapshot(financeSitemap, {
-        confirmedDiscovery: confirmedDiscovery({
-          ideaText:
-            'A personal finance web application for expense tracking, monthly budgets, and spending reports.',
-        }),
-      }),
-      NOW,
-    )
-    const financeLayouts = Object.fromEntries(
-      finance.pages.map((page) => [page.pageId, page.layout]),
-    )
-    expect(financeLayouts.page_overview).toBe('dashboard')
-    expect(financeLayouts.page_add).toBe('form')
-    expect(financeLayouts.page_history).toBe('table-list')
-    expect(financeLayouts.page_budget).toBe('reporting')
-    expect(financeLayouts.page_reports).toBe('reporting')
-
-    const bookingSitemap = sitemapState('proj_booking', [
-      sitemapPage('page_availability', 'View appointment availability', {
-        sections: [{ id: 'sec_calendar', title: 'Availability calendar' }],
-      }),
-      sitemapPage('page_create', 'Create an appointment booking', {
-        order: 1,
-        sections: [{ id: 'sec_details', title: 'Appointment details' }],
-      }),
-      sitemapPage('page_manage', 'Manage an existing booking', {
-        order: 2,
-        sections: [{ id: 'sec_bookings', title: 'Booking list' }],
-      }),
-    ])
-    const booking = initializeWireframeState(
-      buildWireframeSourceSnapshot(bookingSitemap, {
-        confirmedDiscovery: confirmedDiscovery({
-          ideaText: 'An appointment booking web app for independent salons.',
-        }),
-      }),
-      NOW,
-    )
-    expect(booking.pages.map((page) => page.layout)).toEqual([
-      'calendar-scheduling',
-      'form',
-      'table-list',
-    ])
-
-    const mixed = initializeFromSitemap(
-      sitemapState('proj_mixed', [
-        sitemapPage('page_products', 'Product catalog', {
-          sections: [{ id: 'sec_grid', title: 'Product grid' }],
-        }),
-        sitemapPage('page_signin', 'Sign in', {
-          order: 1,
-          sections: [{ id: 'sec_auth', title: 'Login form' }],
-        }),
-        sitemapPage('page_settings', 'Profile settings', {
-          order: 2,
-          sections: [{ id: 'sec_prefs', title: 'Profile settings' }],
-        }),
-        sitemapPage('page_detail', 'Ticket Detail', {
-          order: 3,
-          sections: [{ id: 'sec_conversation', title: 'Conversation' }],
-        }),
-        sitemapPage('page_unknown', 'Partner portal', {
-          order: 4,
-          sections: [
-            { id: 'sec_unknown', title: 'Partner onboarding steps' },
-            { id: 'sec_notes', title: 'Internal notes' },
-          ],
-        }),
-      ]),
-    )
-    expect(mixed.pages.find((page) => page.pageId === 'page_products')?.layout).toBe('catalog-grid')
-    expect(mixed.pages.find((page) => page.pageId === 'page_signin')?.layout).toBe('authentication')
-    expect(mixed.pages.find((page) => page.pageId === 'page_settings')?.layout).toBe('settings')
-    expect(mixed.pages.find((page) => page.pageId === 'page_detail')?.layout).toBe('detail')
-    const unknownPage = mixed.pages.find((page) => page.pageId === 'page_unknown')!
-    expect(
-      unknownPage.sectionLayouts.find((section) => section.sectionId === 'sec_unknown')?.layoutType,
-    ).toBe('generic')
-    expect(
-      unknownPage.sectionLayouts.find((section) => section.sectionId === 'sec_notes')?.layoutType,
-    ).toBe('detail')
-  })
-
-  it('keeps legacy and API-only projects loadable without fabricating UI wireframes', async () => {
-    const apiSitemap = sitemapState('proj_api', [], {
-      applicability: 'not-applicable',
-      reason: 'This project is an API-only service, so it has no user-facing pages or screens.',
+describe('Wireframe canonical screen model and scope derivation', () => {
+  it('derives screens and sections directly from confirmed Scope without a Sitemap', () => {
+    const project = buildProject()
+    const resolution = resolveProjectWireframe({
+      project,
+      canvasState: canvasState(),
+      nowIso: NOW,
     })
+    expect(resolution.insufficientReason).toBeNull()
+    expect(resolution.needsPersistence).toBe(true)
+    const state = resolution.state!
+    expect(state.applicability).toBe('applicable')
+    expect(state.pages.map((page) => page.name).sort()).toEqual(['Reporting', 'Support'])
+    const support = state.pages.find((page) => page.name === 'Support')!
+    expect(support.layout).toBe('table-list')
+    expect(support.sectionLayouts.map((section) => section.title)).toEqual([
+      'Search and filters',
+      'Ticket list',
+    ])
+    expect(support.linkedFeatureIds).toEqual(['feat_tickets'])
+    expect(support.slug).toBe('/support')
+    expect(state.pages.some((page) => page.parentPageId === null)).toBe(true)
+    expect(state.conflicts).toEqual([])
+  })
+
+  it('keeps API-only projects explicitly not applicable and does not invent screens', () => {
+    const project = buildProject({
+      confirmedDiscovery: {
+        ...confirmedDiscovery(),
+        ideaText: 'Backend-only REST API service for internal billing.',
+      },
+    })
+    const resolution = resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW })
+    expect(resolution.state?.applicability).toBe('not-applicable')
+    expect(resolution.state?.pages).toEqual([])
+    expect(resolution.state?.notApplicableReason).toContain('API-only')
+  })
+
+  it('migrates a legacy Sitemap-backed wireframe deterministically and idempotently', () => {
     const legacyProject = buildProject({
-      id: 'proj_api',
-      ownerId: OWNER_ID,
-      sitemapState: apiSitemap,
+      sitemapState: legacySitemap(),
+      wireframeState: legacyWireframe(),
     })
-    const parsedLegacy = ProjectRecordSchema.safeParse(legacyProject)
-    expect(parsedLegacy.success).toBe(true)
-    expect(parsedLegacy.success ? parsedLegacy.data.wireframeState : null).toBeUndefined()
+    const first = resolveProjectWireframe({
+      project: legacyProject,
+      canvasState: canvasState(),
+      nowIso: NOW,
+    })
+    const state = first.state!
+    expect(first.needsPersistence).toBe(true)
+    expect(state.generatorVersion).toBe(2)
+    expect(state.pages.map((page) => page.pageId)).toEqual(['page_tickets', 'page_reports'])
+    const tickets = state.pages[0]!
+    expect(tickets.name).toBe('Ticket Inbox')
+    expect(tickets.slug).toBe('/tickets')
+    expect(tickets.title).toBe('Ticket Inbox | Helpdesk')
+    expect(tickets.description).toContain('Browse support tickets')
+    expect(tickets.device).toBe('tablet')
+    expect(state.positions.page_tickets).toEqual({ x: 120, y: 140 })
+    expect(tickets.sectionLayouts.map((section) => section.sectionId)).toEqual([
+      'sec_search',
+      'sec_list',
+    ])
+    const listSection = tickets.sectionLayouts[1]!
+    expect(listSection.title).toBe('Ticket list')
+    expect(listSection.layoutType).toBe('reporting')
+    expect(listSection.content.description).toBe('Custom list copy.')
+    expect(listSection.manuallyEdited).toBe(true)
+    expect(listSection.linkedFeatureIds).toEqual(['sub_list'])
+    expect(state.canvasState.viewport).toEqual({
+      x: 12,
+      y: -8,
+      zoom: 0.75,
+      canvasWidth: 1200,
+      canvasHeight: 800,
+    })
 
-    seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [legacyProject] })
-    const service = createMockProjectService()
-    const loaded = await service.getProject({ ownerId: OWNER_ID, projectId: 'proj_api' })
-    if (!loaded) {
-      throw new Error('Expected the legacy project to remain loadable.')
-    }
-    expect(loaded.wireframeState).toBeUndefined()
-    const source = getProjectWireframeSource(loaded)
-    if (!source) {
-      throw new Error('Expected a wireframe source for the loaded project.')
-    }
-    expect(source.applicability).toBe('not-applicable')
-    const state = initializeWireframeState(source, NOW)
-    expect(state.applicability).toBe('not-applicable')
-    expect(state.pages).toEqual([])
-    expect(state.notApplicableReason).toContain('API-only')
+    // Repeated migration is idempotent: no duplicates and no further persistence.
+    const second = resolveProjectWireframe({
+      project: { ...legacyProject, wireframeState: state },
+      canvasState: canvasState(),
+      nowIso: '2026-12-19T10:00:00.000Z',
+    })
+    expect(second.needsPersistence).toBe(false)
+    expect(second.state).toBe(state)
+    expect(second.state?.pages).toHaveLength(2)
+    expect(second.state?.pages[0]?.sectionLayouts).toHaveLength(2)
+  })
 
-    const noSitemapProject = buildProject({ id: 'proj_no_sitemap', ownerId: OWNER_ID })
-    expect(getProjectWireframeSource(noSitemapProject)).toBeNull()
+  it('preserves legacy wireframe frames even when a page is absent from the legacy Sitemap', () => {
+    const sitemap = legacySitemap()
+    sitemap.pages = sitemap.pages.filter((page) => page.id !== 'page_reports')
+    const legacy = legacyWireframe()
+    const project = buildProject({ sitemapState: sitemap, wireframeState: legacy })
+    const resolution = resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW })
+    expect(resolution.state?.pages.map((page) => page.pageId)).toEqual([
+      'page_tickets',
+      'page_reports',
+    ])
+    expect(resolution.state?.pages[1]?.name).toBe('Reports')
+    expect(resolution.state?.pages[1]?.sectionLayouts[0]?.title).toBe('Volume')
+  })
+
+  it('initializes wireframe state from a legacy project that only has Sitemap data', () => {
+    const project = buildProject({ sitemapState: legacySitemap() })
+    const resolution = resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW })
+    expect(resolution.state?.pages.map((page) => page.pageId)).toEqual([
+      'page_tickets',
+      'page_reports',
+    ])
+    expect(resolution.state?.pages[0]?.name).toBe('Ticket Inbox')
+    expect(resolution.state?.pages[0]?.sectionLayouts.map((section) => section.title)).toEqual([
+      'Search and filters',
+      'Ticket list',
+    ])
   })
 })
 
-describe('R4 sitemap and wireframe synchronization', () => {
-  function baseSitemap(): ProjectSitemapState {
-    return sitemapState('proj_sync', [
-      sitemapPage('page_inbox', 'Ticket Inbox', {
-        description: 'Browse support tickets.',
-        sections: [
-          { id: 'sec_search', title: 'Search and filters', order: 0 },
-          { id: 'sec_list', title: 'Ticket list', order: 1 },
-          { id: 'sec_notes', title: 'Internal notes', order: 2 },
-        ],
-      }),
-      sitemapPage('page_reports', 'Reports', {
-        parentPageId: 'page_inbox',
-        order: 1,
-        sections: [{ id: 'sec_volume', title: 'Ticket volume' }],
-      }),
-    ])
+describe('Wireframe-owned page and section commands', () => {
+  function canonicalState(): ProjectWireframeState {
+    const project = buildProject({
+      sitemapState: legacySitemap(),
+      wireframeState: legacyWireframe(),
+    })
+    return resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW }).state!
   }
 
-  it('renames pages and sections without losing manual wireframe content, and reconciles additions/reorders by stable id', () => {
-    const original = baseSitemap()
-    const wireframe = initializeFromSitemap(original)
-    const editedSection = wireframe.pages[0]!.sectionLayouts.find(
-      (section) => section.sectionId === 'sec_list',
-    )!
-    const manualContent = commandUpdateWireframeSectionContent(
-      wireframe,
-      buildWireframeSourceSnapshot(original),
-      {
-        pageId: 'page_inbox',
-        sectionId: 'sec_list',
-        content: { description: 'Custom ticket list placeholder.' },
-      },
-    )
-    expect(manualContent.ok).toBe(true)
-    const manualLayout = commandUpdateWireframeSectionLayout(
-      manualContent.nextState!,
-      buildWireframeSourceSnapshot(original),
-      {
-        pageId: 'page_inbox',
-        sectionId: 'sec_notes',
-        layoutType: 'form',
-      },
-    )
-    expect(manualLayout.ok).toBe(true)
-    expect(editedSection.sectionId).toBe('sec_list')
-
-    const renamedPage = commandUpdatePageMeta(original, {
-      pageId: 'page_inbox',
+  it('edits page metadata, guards duplicate slugs, and keeps stable ids', () => {
+    const state = canonicalState()
+    const renamed = commandUpdateWireframePageMeta(state, {
+      pageId: 'page_tickets',
       name: 'Support Queue',
       description: 'Manage support requests.',
     })
-    expect(renamedPage.ok).toBe(true)
-    const renamedSection = commandRenameSection(renamedPage.nextState!, {
-      pageId: 'page_inbox',
+    expect(renamed.ok).toBe(true)
+    expect(renamed.nextState?.pages[0]?.name).toBe('Support Queue')
+    expect(renamed.nextState?.pages[0]?.slug).toBe('/tickets')
+
+    const duplicateSlug = commandUpdateWireframePageMeta(renamed.nextState!, {
+      pageId: 'page_reports',
+      slug: '/tickets',
+    })
+    expect(duplicateSlug.ok).toBe(false)
+    expect(duplicateSlug.error).toContain('already used')
+
+    const emptyName = commandUpdateWireframePageMeta(state, {
+      pageId: 'page_tickets',
+      name: '   ',
+    })
+    expect(emptyName.ok).toBe(false)
+  })
+
+  it('adds, renames, reorders, resets, and deletes sections inside the owning page', () => {
+    const state = canonicalState()
+    const snapshot = buildWireframeSourceSnapshot(state, {
+      confirmedDiscovery: confirmedDiscovery(),
+      featureNodes: featureNodes(),
+    })
+    const added = commandAddWireframeSection(state, snapshot, {
+      pageId: 'page_tickets',
+      title: 'Saved views',
+    })
+    expect(added.ok).toBe(true)
+    const addedId = added.createdSectionId!
+    expect(addedId).toMatch(/^section_/)
+    expect(added.nextState?.pages[0]?.sectionLayouts.map((section) => section.title)).toContain(
+      'Saved views',
+    )
+
+    const renamed = commandRenameWireframeSection(added.nextState!, {
+      pageId: 'page_tickets',
       sectionId: 'sec_list',
       title: 'Open ticket table',
     })
-    const addedSection = commandAddSection(renamedSection.nextState!, {
-      pageId: 'page_inbox',
-      title: 'Saved views',
-    })
-    expect(addedSection.createdSectionId).toBeDefined()
-    const reordered = commandReorderSection(addedSection.nextState!, {
-      pageId: 'page_inbox',
-      sectionId: addedSection.createdSectionId!,
+    expect(renamed.ok).toBe(true)
+    const reordered = commandReorderWireframeSection(renamed.nextState!, {
+      pageId: 'page_tickets',
+      sectionId: addedId,
       direction: 'up',
     })
     expect(reordered.ok).toBe(true)
-    const updatedSitemap = reordered.nextState!
-    const snapshot = buildWireframeSourceSnapshot(updatedSitemap)
-
-    expect(wireframeNeedsReconcile(manualLayout.nextState!, snapshot)).toBe(true)
-    const reconciled = reconcileWireframeWithSitemap(manualLayout.nextState, snapshot, NOW)
-    const page = reconciled.pages.find((candidate) => candidate.pageId === 'page_inbox')!
-    expect(page.layout).toBe('table-list')
-    expect(reconciled.sourceSitemapRevision).toBe(updatedSitemap.revision)
-    expect(buildWireframeSourceSnapshot(updatedSitemap).pages[0]?.name).toBe('Support Queue')
-
-    const listSection = page.sectionLayouts.find((section) => section.sectionId === 'sec_list')!
-    expect(listSection.content.description).toBe('Custom ticket list placeholder.')
-    expect(listSection.manuallyEdited).toBe(true)
-    const notesSection = page.sectionLayouts.find((section) => section.sectionId === 'sec_notes')!
-    expect(notesSection.layoutType).toBe('form')
-    expect(notesSection.manuallyEdited).toBe(true)
-
-    expect(page.sectionLayouts.map((section) => section.sectionId)).toEqual([
-      'sec_search',
-      'sec_list',
-      addedSection.createdSectionId,
-      'sec_notes',
-    ])
-    expect(page.sectionLayouts.map((section) => section.order)).toEqual([0, 1, 2, 3])
-    const savedViews = page.sectionLayouts.find(
-      (section) => section.sectionId === addedSection.createdSectionId,
-    )!
-    expect(savedViews.manuallyEdited).toBe(false)
-    expect(savedViews.layoutType).not.toBe('overview')
-  })
-
-  it('removes deleted pages and sections safely while preserving unrelated manual content and reporting conflicts', () => {
-    const original = baseSitemap()
-    const wireframe = initializeFromSitemap(original)
-    const snapshot = buildWireframeSourceSnapshot(original)
-    const withManual = commandUpdateWireframeSectionContent(wireframe, snapshot, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_search',
-      content: { description: 'My custom search copy.' },
-    }).nextState!
-    const pageDeleted = commandDeletePage(original, 'page_reports')
-    expect(pageDeleted.ok).toBe(true)
-    const sectionDeleted = commandDeleteSection(pageDeleted.nextState!, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_notes',
-    })
-    expect(sectionDeleted.ok).toBe(true)
-    const nextSnapshot = buildWireframeSourceSnapshot(sectionDeleted.nextState!)
-    const reconciled = reconcileWireframeWithSitemap(withManual, nextSnapshot, NOW)
-
-    expect(reconciled.pages.map((page) => page.pageId)).toEqual(['page_inbox'])
-    expect(reconciled.positions.page_reports).toBeUndefined()
     expect(
-      reconciled.pages[0]?.sectionLayouts.some((section) => section.sectionId === 'sec_notes'),
-    ).toBe(false)
-    expect(
-      reconciled.pages[0]?.sectionLayouts.find((section) => section.sectionId === 'sec_search')
-        ?.content.description,
-    ).toBe('My custom search copy.')
-    expect(reconciled.conflicts.map((conflict) => conflict.kind)).toEqual(
-      expect.arrayContaining(['missing-page', 'orphaned-section']),
+      reordered.nextState?.pages[0]?.sectionLayouts
+        .slice()
+        .sort((a, b) => a.order - b.order)
+        .map((section) => section.sectionId),
+    ).toEqual(['sec_search', addedId, 'sec_list'])
+
+    const reset = commandResetWireframeSectionToDefault(
+      reordered.nextState!,
+      buildWireframeSourceSnapshot(reordered.nextState!),
+      { pageId: 'page_tickets', sectionId: 'sec_list' },
     )
-  })
-
-  it('restores a section default explicitly and keeps device changes content-stable', () => {
-    const original = baseSitemap()
-    const snapshot = buildWireframeSourceSnapshot(original)
-    const wireframe = initializeFromSitemap(original)
-    const manual = commandUpdateWireframeSectionContent(wireframe, snapshot, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_list',
-      content: { description: 'Custom copy.' },
-    }).nextState!
-    const manualLayout = commandUpdateWireframeSectionLayout(manual, snapshot, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_list',
-      layoutType: 'form',
-    }).nextState!
-    const restored = commandResetWireframeSectionToDefault(manualLayout, snapshot, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_list',
-    })
-    expect(restored.ok).toBe(true)
-    const restoredSection = restored.nextState!.pages[0]!.sectionLayouts.find(
+    expect(reset.ok).toBe(true)
+    const resetSection = reset.nextState?.pages[0]?.sectionLayouts.find(
       (section) => section.sectionId === 'sec_list',
     )!
-    expect(restoredSection.layoutType).toBe('table-list')
-    expect(restoredSection.manuallyEdited).toBe(false)
-    expect(restoredSection.content.description).not.toBe('Custom copy.')
+    expect(resetSection.title).toBe('Open ticket table')
+    expect(resetSection.layoutType).toBe('table-list')
 
-    const revisionBeforeDevice = manualLayout.revision
-    const layoutRevisionBefore = manualLayout.layoutRevision
-    const deviceResult = commandSetWireframeDevice(manualLayout, {
-      pageId: 'page_inbox',
+    const deleted = commandDeleteWireframeSection(reset.nextState!, {
+      pageId: 'page_tickets',
+      sectionId: addedId,
+    })
+    expect(deleted.ok).toBe(true)
+    expect(deleted.nextState?.pages[0]?.sectionLayouts).toHaveLength(2)
+  })
+
+  it('edits section layout/content and device without changing unrelated content', () => {
+    const state = canonicalState()
+    const snapshot = buildWireframeSourceSnapshot(state)
+    const content = commandUpdateWireframeSectionContent(state, {
+      pageId: 'page_tickets',
+      sectionId: 'sec_list',
+      content: { description: 'Ticket trends and resolution metrics.' },
+    })
+    expect(content.ok).toBe(true)
+    const layout = commandUpdateWireframeSectionLayout(content.nextState!, {
+      pageId: 'page_tickets',
+      sectionId: 'sec_list',
+      layoutType: 'reporting',
+    })
+    expect(layout.ok).toBe(true)
+
+    const revisionBeforeDevice = layout.nextState!.revision
+    const layoutRevisionBefore = layout.nextState!.layoutRevision
+    const device = commandSetWireframeDevice(layout.nextState!, {
+      pageId: 'page_tickets',
       device: 'mobile',
     })
-    expect(deviceResult.ok).toBe(true)
-    const mobileState = deviceResult.nextState!
-    const mobilePage = mobileState.pages.find((page) => page.pageId === 'page_inbox')!
-    expect(mobilePage.device).toBe('mobile')
-    expect(mobilePage.sectionLayouts).toEqual(manualLayout.pages[0]!.sectionLayouts)
-    expect(mobileState.revision).toBe(revisionBeforeDevice)
-    expect(mobileState.layoutRevision).toBe(layoutRevisionBefore + 1)
-    const positions = computeWireframePositions(mobileState.pages)
-    expect(positions.page_inbox?.x).toBe(mobileState.positions.page_inbox?.x)
-    expect(positions.page_reports?.x).toBe(mobileState.positions.page_reports?.x)
-    expect(mobileState.pages[1]!.position!.x).toBeGreaterThan(
-      mobileState.pages[0]!.position!.x + 390,
-    )
+    expect(device.ok).toBe(true)
+    expect(device.nextState?.pages[0]?.device).toBe('mobile')
+    expect(device.nextState?.revision).toBe(revisionBeforeDevice)
+    expect(device.nextState?.layoutRevision).toBe(layoutRevisionBefore + 1)
+    expect(
+      device.nextState?.pages[0]?.sectionLayouts.find((section) => section.sectionId === 'sec_list')
+        ?.content.description,
+    ).toBe('Ticket trends and resolution metrics.')
+    expect(snapshot.pages.length).toBe(2)
+  })
+
+  it('removes child pages with descendants while keeping the root page and related Scope nodes', () => {
+    const state = canonicalState()
+    expect(commandDeleteWireframePage(state, 'page_tickets').ok).toBe(false)
+    const deleted = commandDeleteWireframePage(state, 'page_reports')
+    expect(deleted.ok).toBe(true)
+    expect(deleted.nextState?.pages.map((page) => page.pageId)).toEqual(['page_tickets'])
+    expect(deleted.nextState?.positions.page_reports).toBeUndefined()
+    expect(featureNodes().map((node) => node.id)).toContain('feat_reports')
   })
 })
 
-describe('R4 wireframe service persistence and revision conflicts', () => {
-  it('persists canonical wireframe edits, device preferences, and viewport updates across reloads', async () => {
-    const sitemap = sitemapState('proj_persist', [
-      sitemapPage('page_inbox', 'Ticket Inbox', {
-        sections: [{ id: 'sec_list', title: 'Ticket list' }],
-      }),
-    ])
-    const project = buildProject({
-      id: 'proj_persist',
-      ownerId: OWNER_ID,
-      sitemapState: sitemap,
-    })
+describe('Wireframe persistence and generation context', () => {
+  it('persists canonical wireframe edits and viewport across reloads via project service', async () => {
+    const project = buildProject()
     seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
     const service = createMockProjectService()
-    const snapshot = buildWireframeSourceSnapshot(sitemap)
-    const initial = initializeFromSitemap(sitemap)
-    const edited = commandUpdateWireframeSectionContent(initial, snapshot, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_list',
+    const initial = resolveProjectWireframe({
+      project,
+      canvasState: canvasState(),
+      nowIso: NOW,
+    }).state!
+    const edited = commandUpdateWireframeSectionContent(initial, {
+      pageId: initial.pages[0]!.pageId,
+      sectionId: initial.pages[0]!.sectionLayouts[0]!.sectionId,
       content: { description: 'Persisted custom copy.' },
     }).nextState!
     const withDevice = commandSetWireframeDevice(edited, {
-      pageId: 'page_inbox',
+      pageId: initial.pages[0]!.pageId,
       device: 'tablet',
     }).nextState!
     const revision = withDevice.revision
 
     const saved = await service.saveWireframe({
       ownerId: OWNER_ID,
-      projectId: 'proj_persist',
+      projectId: project.id,
       wireframeState: withDevice,
     })
+    expect(saved.wireframeState?.pages[0]?.device).toBe('tablet')
     expect(saved.wireframeState?.pages[0]?.sectionLayouts[0]?.content.description).toBe(
       'Persisted custom copy.',
     )
-    expect(saved.wireframeState?.pages[0]?.device).toBe('tablet')
 
     const viewport = { x: 12, y: -8, zoom: 0.75, canvasWidth: 1200, canvasHeight: 800 }
     const withViewport = await service.updateWireframeCanvas({
       ownerId: OWNER_ID,
-      projectId: 'proj_persist',
+      projectId: project.id,
       canvasState: { viewport },
     })
     expect(withViewport.wireframeState?.revision).toBe(revision)
     expect(withViewport.wireframeState?.canvasState.viewport).toEqual(viewport)
 
-    const reloaded = await service.getProject({ ownerId: OWNER_ID, projectId: 'proj_persist' })
-    expect(reloaded?.wireframeState?.revision).toBe(revision)
-    expect(reloaded?.wireframeState?.pages[0]?.device).toBe('tablet')
+    const reloaded = await service.getProject({ ownerId: OWNER_ID, projectId: project.id })
+    expect(reloaded?.wireframeState?.pages[0]?.name).toBe('Support')
     expect(reloaded?.wireframeState?.pages[0]?.sectionLayouts[0]?.content.description).toBe(
       'Persisted custom copy.',
     )
     expect(reloaded?.wireframeState?.canvasState.viewport).toEqual(viewport)
-    expect(reloaded?.sitemapState?.pages[0]?.id).toBe('page_inbox')
   })
 
-  it('rejects stale source revisions without overwriting newer manual edits, and keeps Scope features on page deletion', async () => {
-    const original = sitemapState('proj_conflict', [
-      sitemapPage('page_inbox', 'Ticket Inbox', {
-        sections: [{ id: 'sec_list', title: 'Ticket list' }],
-      }),
-      sitemapPage('page_reports', 'Reports', { parentPageId: 'page_inbox', order: 1 }),
-    ])
+  it('does not reject a canonical wireframe save when legacy Sitemap data changes', async () => {
     const project = buildProject({
-      id: 'proj_conflict',
-      ownerId: OWNER_ID,
-      sitemapState: original,
-      featureCanvasState: {
-        projectId: 'proj_conflict',
-        hierarchyRevision: 'hier_conflict',
-        discoveryRevision: 'disc',
-        stackRevision: 'stack',
-        nodes: [
-          {
-            id: 'root_conflict',
-            kind: 'project',
-            parentId: null,
-            title: 'Service Desk',
-            description: '',
-            priority: null,
-            order: 0,
-          },
-          {
-            id: 'mod_support',
-            kind: 'module',
-            parentId: 'root_conflict',
-            title: 'Support',
-            description: '',
-            priority: null,
-            order: 0,
-          },
-        ],
-        positions: {},
-        hasInitialLayout: true,
-        collapsedIds: [],
-        viewport: null,
-        partialGeneration: null,
-        scopeExclusions: [],
-        updatedAt: NOW,
-      },
+      sitemapState: { ...legacySitemap(), revision: 'map_new' },
+      wireframeState: legacyWireframe(),
     })
     seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
     const service = createMockProjectService()
-    const initialSnapshot = buildWireframeSourceSnapshot(original)
-    const initial = initializeFromSitemap(original)
-    const manualOld = commandUpdateWireframeSectionContent(initial, initialSnapshot, {
-      pageId: 'page_inbox',
-      sectionId: 'sec_list',
-      content: { description: 'Manual copy survives.' },
-    }).nextState!
-
-    // Sitemap advances to a newer revision while the wireframe still points at the old one.
-    const renamed = commandUpdatePageMeta(original, {
-      pageId: 'page_inbox',
-      name: 'Support Queue',
-    }).nextState!
-    await service.saveSitemap({
+    const migrated = resolveProjectWireframe({
+      project,
+      canvasState: canvasState(),
+      nowIso: NOW,
+    }).state!
+    const saved = await service.saveWireframe({
       ownerId: OWNER_ID,
-      projectId: 'proj_conflict',
-      sitemapState: renamed,
+      projectId: project.id,
+      wireframeState: migrated,
     })
+    expect(saved.wireframeState?.pages.map((page) => page.pageId)).toEqual([
+      'page_tickets',
+      'page_reports',
+    ])
+  })
 
-    await expect(
-      service.saveWireframe({
-        ownerId: OWNER_ID,
-        projectId: 'proj_conflict',
-        wireframeState: manualOld,
-      }),
-    ).rejects.toThrow(/out of sync/i)
-    const afterRejected = await service.getProject({
-      ownerId: OWNER_ID,
-      projectId: 'proj_conflict',
+  it('feeds saved wireframe screens and sections into Spec and Design generation', () => {
+    const project = buildProject({
+      sitemapState: legacySitemap(),
+      wireframeState: legacyWireframe(),
     })
-    expect(afterRejected?.wireframeState).toBeUndefined()
+    const state = resolveProjectWireframe({
+      project,
+      canvasState: canvasState(),
+      nowIso: NOW,
+    }).state!
+    const savedProject = { ...project, wireframeState: state }
+    expect(getSavedWireframeScreens(savedProject).map((screen) => screen.name)).toEqual([
+      'Reports',
+      'Ticket Inbox',
+    ])
 
-    const reconciled = reconcileWireframeWithSitemap(
-      manualOld,
-      buildWireframeSourceSnapshot(renamed),
-      NOW,
+    const built = buildAdaptivePrd({
+      project: savedProject,
+      canvasState: canvasState(),
+      operationId: 'op_spec_screens',
+      generatedAt: NOW,
+    })
+    const userFlow = built.handoff.sections.find((section) => section.id === 'sec_user_flow')!
+    expect(userFlow.content).toContain('Saved wireframe screens')
+    expect(userFlow.content).toContain('Ticket Inbox')
+    expect(userFlow.content).toContain('Search and filters')
+    expect(userFlow.content).toContain('Reports')
+
+    const direction = resolveDesignDirection(savedProject)
+    const screens = buildDesignScreensFromState({
+      projectId: savedProject.id,
+      featureCanvasState: canvasState(),
+      criteria: [],
+      platform: 'web',
+      direction,
+      nowIso: NOW,
+      savedScreens: getSavedWireframeScreens(savedProject),
+    })
+    expect(screens.map((screen) => screen.name)).toEqual(
+      expect.arrayContaining(['Ticket Inbox', 'Reports']),
     )
-    expect(reconciled.pages[0]?.sectionLayouts[0]?.content.description).toBe(
-      'Manual copy survives.',
-    )
-    await service.saveWireframe({
-      ownerId: OWNER_ID,
-      projectId: 'proj_conflict',
-      wireframeState: reconciled,
-    })
-    await expect(
-      service.saveWireframe({
-        ownerId: OWNER_ID,
-        projectId: 'proj_conflict',
-        wireframeState: manualOld,
-      }),
-    ).rejects.toThrow(/out of sync/i)
-    const persisted = await service.getProject({
-      ownerId: OWNER_ID,
-      projectId: 'proj_conflict',
-    })
-    const persistedWireframe = persisted?.wireframeState
-    if (!persistedWireframe) {
-      throw new Error('Expected the reconciled wireframe to be persisted.')
-    }
-    expect(persistedWireframe.sourceSitemapRevision).toBe(renamed.revision)
-    expect(persistedWireframe.pages[0]?.sectionLayouts[0]?.content.description).toBe(
-      'Manual copy survives.',
-    )
-
-    // Deleting a Sitemap page removes only the wireframe frame, never Scope features.
-    const deleted = commandDeletePage(renamed, 'page_reports').nextState!
-    const deletedSnapshot = buildWireframeSourceSnapshot(deleted)
-    const afterDelete = reconcileWireframeWithSitemap(persistedWireframe, deletedSnapshot, NOW)
-    expect(afterDelete.pages.map((page) => page.pageId)).toEqual(['page_inbox'])
-    expect(afterDelete.positions.page_reports).toBeUndefined()
-    expect(afterDelete.conflicts.some((conflict) => conflict.kind === 'missing-page')).toBe(true)
-    const savedDeletion = await service.saveSitemap({
-      ownerId: OWNER_ID,
-      projectId: 'proj_conflict',
-      sitemapState: deleted,
-    })
-    const finalProject = await service.saveWireframe({
-      ownerId: OWNER_ID,
-      projectId: 'proj_conflict',
-      wireframeState: afterDelete,
-    })
-    expect(finalProject.featureCanvasState?.nodes).toEqual(savedDeletion.featureCanvasState?.nodes)
-    expect(finalProject.wireframeState?.pages.map((page) => page.pageId)).toEqual(['page_inbox'])
+    const inbox = screens.find((screen) => screen.name === 'Ticket Inbox')!
+    expect(inbox.html).toContain('Search and filters')
+    expect(inbox.html).toContain('Ticket list')
   })
 })

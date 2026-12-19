@@ -1,20 +1,19 @@
-import type {
-  WireframePageSource,
-  WireframeSectionSource,
-  WireframeSourceSnapshot,
-} from '@/features/sitemap/domain/wireframe-source'
+import {
+  createWireframeId,
+  normalizeWireframeSlug,
+  type WireframePageSource,
+  type WireframeSectionSource,
+  type WireframeSourceSnapshot,
+} from './wireframe-source'
 import {
   classifyWireframePageLayout,
   computeWireframeFitViewport,
   computeWireframePositions,
-  createWireframePage,
   generateSectionLayout,
-  isWireframeApplicable,
 } from './wireframe-composer'
 import {
   WIREFRAME_GENERATOR_VERSION,
   type ProjectWireframeState,
-  type WireframeConflict,
   type WireframeDevice,
   type WireframeLayoutType,
   type WireframePage,
@@ -22,6 +21,7 @@ import {
   type WireframeSectionLayout,
   type WireframeViewportState,
 } from './wireframe-schema'
+import { computeWireframeRevision, sortWireframeSections } from './wireframe-revision'
 
 export interface WireframeCommandResult {
   ok: boolean
@@ -29,70 +29,8 @@ export interface WireframeCommandResult {
   nextState?: ProjectWireframeState
 }
 
-function sortSections(sectionLayouts: readonly WireframeSectionLayout[]): WireframeSectionLayout[] {
-  return [...sectionLayouts].sort(
-    (a, b) => a.order - b.order || a.sectionId.localeCompare(b.sectionId),
-  )
-}
-
-function pageManualFlag(sectionLayouts: readonly WireframeSectionLayout[]): boolean {
-  return sectionLayouts.some((section) => section.manuallyEdited)
-}
-
-function findSourcePage(
-  snapshot: WireframeSourceSnapshot,
-  pageId: string,
-): WireframePageSource | null {
-  return snapshot.pages.find((page) => page.pageId === pageId) ?? null
-}
-
-function findSourceSection(
-  page: WireframePageSource,
-  sectionId: string,
-): WireframeSectionSource | null {
-  return page.sections.find((section) => section.id === sectionId) ?? null
-}
-
-function defaultPositionsForPages(
-  pages: readonly WireframePage[],
-  existing: Readonly<Record<string, { x: number; y: number }>>,
-): Record<string, { x: number; y: number }> {
-  const defaults = computeWireframePositions(pages)
-  const next: Record<string, { x: number; y: number }> = {}
-  for (const page of pages) {
-    const position = existing[page.pageId] ?? page.position ?? defaults[page.pageId]
-    if (position) {
-      next[page.pageId] = { ...position }
-    }
-  }
-  return next
-}
-
 function recomputeRevision(state: Omit<ProjectWireframeState, 'revision'>): string {
-  const payload = JSON.stringify({
-    projectId: state.projectId,
-    sourceSitemapRevision: state.sourceSitemapRevision,
-    applicability: state.applicability,
-    notApplicableReason: state.notApplicableReason,
-    pages: state.pages.map((page) => ({
-      pageId: page.pageId,
-      sourceSitemapRevision: page.sourceSitemapRevision,
-      layout: page.layout,
-      manuallyEdited: page.manuallyEdited,
-      sectionLayouts: sortSections(page.sectionLayouts).map((section) => ({
-        sectionId: section.sectionId,
-        layoutType: section.layoutType,
-        content: section.content,
-        order: section.order,
-      })),
-    })),
-  })
-  let hash = 2166136261
-  for (let index = 0; index < payload.length; index += 1) {
-    hash ^= payload.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return `wire_${(hash >>> 0).toString(36)}`
+  return computeWireframeRevision(state)
 }
 
 function finalize(
@@ -106,219 +44,22 @@ function finalize(
   }
 }
 
-function reconcileSection(
-  current: WireframeSectionLayout | undefined,
-  generated: WireframeSectionLayout,
-  source: WireframeSectionSource,
-): WireframeSectionLayout {
-  if (!current) {
-    return generated
-  }
-  if (current.manuallyEdited) {
-    return {
-      ...current,
-      order: source.order,
-    }
-  }
-  return {
-    ...generated,
-    order: source.order,
-  }
+function pageManualFlag(sectionLayouts: readonly WireframeSectionLayout[]): boolean {
+  return sectionLayouts.some((section) => section.manuallyEdited)
 }
 
-function reconcilePage(
-  existing: WireframePage | undefined,
-  pageSource: WireframePageSource,
-  snapshot: WireframeSourceSnapshot,
-  nowIso: string,
-): {
-  page: WireframePage
-  conflicts: WireframeConflict[]
-} {
-  const pageLayout = classifyWireframePageLayout(snapshot, pageSource)
-  if (!existing) {
-    return {
-      page: createWireframePage(snapshot, pageSource, nowIso),
-      conflicts: [],
+function defaultPositionsForPages(
+  pages: readonly WireframePage[],
+  existing: Readonly<Record<string, { x: number; y: number }>>,
+): Record<string, { x: number; y: number }> {
+  const defaults = computeWireframePositions(pages)
+  const next: Record<string, { x: number; y: number }> = {}
+  for (const page of pages) {
+    const position = existing[page.pageId] ?? page.position ?? defaults[page.pageId]
+    if (position) {
+      next[page.pageId] = { x: position.x, y: position.y }
     }
   }
-
-  const existingById = new Map(
-    existing.sectionLayouts.map((section) => [section.sectionId, section]),
-  )
-  const sourceIds = new Set(pageSource.sections.map((section) => section.id))
-  const conflicts: WireframeConflict[] = []
-
-  for (const orphan of existing.sectionLayouts) {
-    if (!sourceIds.has(orphan.sectionId)) {
-      conflicts.push({
-        id: `orphan_section:${existing.pageId}:${orphan.sectionId}`,
-        pageId: existing.pageId,
-        kind: 'orphaned-section',
-        message: `Section “${orphan.sectionId}” no longer exists in the Sitemap for “${pageSource.name}”.`,
-        sourceSitemapRevision: snapshot.sourceSitemapRevision,
-      })
-    }
-  }
-
-  const sectionLayouts = [...pageSource.sections]
-    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-    .map((section, index) => {
-      const generated = generateSectionLayout(snapshot, pageSource, section, index)
-      return reconcileSection(existingById.get(section.id), generated, section)
-    })
-
-  if (sectionLayouts.length === 0 && existing.sectionLayouts.length > 0) {
-    conflicts.push({
-      id: `empty_sections:${pageSource.pageId}:${snapshot.sourceSitemapRevision}`,
-      pageId: pageSource.pageId,
-      kind: 'missing-section',
-      message: `“${pageSource.name}” has no Sitemap sections; the previous wireframe sections were kept out of the active frame.`,
-      sourceSitemapRevision: snapshot.sourceSitemapRevision,
-    })
-  }
-
-  const page: WireframePage = {
-    ...existing,
-    pageId: pageSource.pageId,
-    sourceSitemapRevision: snapshot.sourceSitemapRevision,
-    layout: existing.manuallyEdited ? existing.layout : pageLayout,
-    sectionLayouts,
-    manuallyEdited: pageManualFlag(sectionLayouts) || existing.manuallyEdited,
-    updatedAt: nowIso,
-  }
-
-  return { page, conflicts }
-}
-
-export function initializeWireframeState(
-  snapshot: WireframeSourceSnapshot,
-  nowIso = new Date().toISOString(),
-): ProjectWireframeState {
-  if (!isWireframeApplicable(snapshot)) {
-    return {
-      projectId: snapshot.projectId,
-      revision: 'wire_0',
-      layoutRevision: 1,
-      sourceSitemapRevision: snapshot.sourceSitemapRevision,
-      applicability: 'not-applicable',
-      notApplicableReason:
-        snapshot.notApplicableReason ||
-        'This project has no user-facing pages or screens, so no wireframes apply.',
-      pages: [],
-      positions: {},
-      canvasState: { viewport: null, selectedPageId: null },
-      conflicts: [],
-      generatorVersion: WIREFRAME_GENERATOR_VERSION,
-      updatedAt: nowIso,
-    }
-  }
-
-  const pages = snapshot.pages.map((page) => createWireframePage(snapshot, page, nowIso))
-  const positions = computeWireframePositions(pages)
-  const withPositions = pages.map((page) => ({
-    ...page,
-    position: positions[page.pageId],
-  }))
-  return finalize(
-    {
-      projectId: snapshot.projectId,
-      layoutRevision: 1,
-      sourceSitemapRevision: snapshot.sourceSitemapRevision,
-      applicability: 'applicable',
-      notApplicableReason: '',
-      pages: withPositions,
-      positions,
-      canvasState: { viewport: null, selectedPageId: null },
-      conflicts: [],
-      generatorVersion: WIREFRAME_GENERATOR_VERSION,
-    },
-    nowIso,
-  )
-}
-
-/**
- * Reconciles a saved wireframe against the current canonical Sitemap snapshot.
- * It never duplicates the Sitemap hierarchy: page/section existence and order
- * come from Sitemap, while manual layouts and placeholder copy remain owned by
- * Wireframe. Stable IDs are the join key; unsupported or orphaned state is
- * surfaced as a conflict instead of being silently regenerated.
- */
-export function reconcileWireframeWithSitemap(
-  existing: ProjectWireframeState | null | undefined,
-  snapshot: WireframeSourceSnapshot,
-  nowIso = new Date().toISOString(),
-): ProjectWireframeState {
-  if (!isWireframeApplicable(snapshot)) {
-    const base = initializeWireframeState(snapshot, nowIso)
-    return existing
-      ? {
-          ...base,
-          layoutRevision: existing.layoutRevision,
-          canvasState: { viewport: null, selectedPageId: null },
-        }
-      : base
-  }
-
-  if (!existing) {
-    return initializeWireframeState(snapshot, nowIso)
-  }
-
-  const existingById = new Map(existing.pages.map((page) => [page.pageId, page]))
-  const sourceIds = new Set(snapshot.pages.map((page) => page.pageId))
-  const conflicts: WireframeConflict[] = []
-
-  for (const page of existing.pages) {
-    if (!sourceIds.has(page.pageId)) {
-      conflicts.push({
-        id: `missing_page:${page.pageId}:${snapshot.sourceSitemapRevision}`,
-        pageId: page.pageId,
-        kind: 'missing-page',
-        message: `Page “${page.pageId}” no longer exists in the Sitemap.`,
-        sourceSitemapRevision: snapshot.sourceSitemapRevision,
-      })
-    }
-  }
-
-  const pages = snapshot.pages.map((pageSource) => {
-    const result = reconcilePage(existingById.get(pageSource.pageId), pageSource, snapshot, nowIso)
-    conflicts.push(...result.conflicts)
-    return result.page
-  })
-
-  const samePageOrder =
-    existing.pages.length === pages.length &&
-    existing.pages.every((page, index) => page.pageId === pages[index]?.pageId)
-  const positions = samePageOrder
-    ? defaultPositionsForPages(pages, existing.positions)
-    : computeWireframePositions(pages)
-  const pagesWithPositions = pages.map((page) => ({
-    ...page,
-    position: positions[page.pageId],
-  }))
-  const selectedPageId = existing.canvasState.selectedPageId
-  const selectedStillExists =
-    selectedPageId !== null &&
-    selectedPageId !== undefined &&
-    pagesWithPositions.some((page) => page.pageId === selectedPageId)
-
-  const next = finalize(
-    {
-      ...existing,
-      sourceSitemapRevision: snapshot.sourceSitemapRevision,
-      applicability: 'applicable',
-      notApplicableReason: '',
-      pages: pagesWithPositions,
-      positions,
-      canvasState: {
-        ...existing.canvasState,
-        selectedPageId: selectedStillExists ? selectedPageId : null,
-      },
-      conflicts,
-      generatorVersion: WIREFRAME_GENERATOR_VERSION,
-    },
-    nowIso,
-  )
   return next
 }
 
@@ -356,9 +97,207 @@ function updatePage(
   )
 }
 
+function findPage(state: ProjectWireframeState, pageId: string): WireframePage | null {
+  return state.pages.find((page) => page.pageId === pageId) ?? null
+}
+
+export function commandUpdateWireframePageMeta(
+  state: ProjectWireframeState,
+  payload: {
+    pageId: string
+    name?: string
+    slug?: string
+    title?: string
+    description?: string
+  },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const target = findPage(state, payload.pageId)
+  if (!target) {
+    return { ok: false, error: 'Selected page no longer exists.' }
+  }
+  const nextName = payload.name !== undefined ? payload.name.trim() : (target.name ?? '')
+  if (nextName.length === 0) {
+    return { ok: false, error: 'Page name is required.' }
+  }
+  let nextSlug = target.slug ?? normalizeWireframeSlug(nextName)
+  if (payload.slug !== undefined) {
+    nextSlug = normalizeWireframeSlug(payload.slug)
+    if (nextSlug === '/') {
+      return { ok: false, error: 'Slug is required.' }
+    }
+    const conflict = state.pages.find(
+      (page) => page.pageId !== target.pageId && page.slug === nextSlug,
+    )
+    if (conflict) {
+      return {
+        ok: false,
+        error: `Slug "${nextSlug}" is already used by ${conflict.name ?? conflict.pageId}.`,
+      }
+    }
+  }
+  const nextState = updatePage(
+    state,
+    payload.pageId,
+    (page) => ({
+      ...page,
+      name: nextName,
+      slug: nextSlug,
+      title: payload.title !== undefined ? payload.title.trim() : (page.title ?? nextName),
+      description:
+        payload.description !== undefined ? payload.description.trim() : (page.description ?? ''),
+    }),
+    nowIso,
+  )
+  return { ok: true, nextState }
+}
+
+export function commandRenameWireframeSection(
+  state: ProjectWireframeState,
+  payload: { pageId: string; sectionId: string; title: string },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const title = payload.title.trim()
+  if (title.length === 0) {
+    return { ok: false, error: 'Section title is required.' }
+  }
+  const page = findPage(state, payload.pageId)
+  if (!page || !page.sectionLayouts.some((section) => section.sectionId === payload.sectionId)) {
+    return { ok: false, error: 'Selected section no longer exists.' }
+  }
+  const nextState = updatePage(
+    state,
+    payload.pageId,
+    (current) => ({
+      ...current,
+      sectionLayouts: current.sectionLayouts.map((section) =>
+        section.sectionId === payload.sectionId ? { ...section, title } : section,
+      ),
+    }),
+    nowIso,
+  )
+  return { ok: true, nextState }
+}
+
+export function commandReorderWireframeSection(
+  state: ProjectWireframeState,
+  payload: { pageId: string; sectionId: string; direction: 'up' | 'down' },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const page = findPage(state, payload.pageId)
+  if (!page) {
+    return { ok: false, error: 'Selected page no longer exists.' }
+  }
+  const ordered = sortWireframeSections(page.sectionLayouts)
+  const index = ordered.findIndex((section) => section.sectionId === payload.sectionId)
+  const swapIndex = payload.direction === 'up' ? index - 1 : index + 1
+  if (index < 0 || swapIndex < 0 || swapIndex >= ordered.length) {
+    return { ok: false, error: 'The selected section is already at that edge.' }
+  }
+  const reordered = [...ordered]
+  const [moved] = reordered.splice(index, 1)
+  reordered.splice(swapIndex, 0, moved!)
+  const orderById = new Map(reordered.map((section, position) => [section.sectionId, position]))
+  const nextState = updatePage(
+    state,
+    payload.pageId,
+    (current) => ({
+      ...current,
+      sectionLayouts: current.sectionLayouts.map((section) => ({
+        ...section,
+        order: orderById.get(section.sectionId) ?? section.order,
+      })),
+    }),
+    nowIso,
+  )
+  return { ok: true, nextState }
+}
+
+export function commandAddWireframeSection(
+  state: ProjectWireframeState,
+  snapshot: WireframeSourceSnapshot | null,
+  payload: { pageId: string; title?: string },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult & { createdSectionId?: string } {
+  const page = findPage(state, payload.pageId)
+  if (!page) {
+    return { ok: false, error: 'Selected page no longer exists.' }
+  }
+  const title = (payload.title ?? 'New section').trim()
+  if (title.length === 0) {
+    return { ok: false, error: 'Section title is required.' }
+  }
+  const usedIds = state.pages.flatMap((candidate) => [
+    candidate.pageId,
+    ...candidate.sectionLayouts.map((section) => section.sectionId),
+  ])
+  const sectionId = createWireframeId('section', title, usedIds)
+  const order =
+    page.sectionLayouts.length === 0
+      ? 0
+      : Math.max(...page.sectionLayouts.map((section) => section.order)) + 1
+  const sourcePage = snapshot?.pages.find((candidate) => candidate.pageId === payload.pageId)
+  const sectionSource: WireframeSectionSource = {
+    id: sectionId,
+    title,
+    order,
+    linkedFeatureIds: [],
+  }
+  const newSection: WireframeSectionLayout = sourcePage
+    ? generateSectionLayout(snapshot!, sourcePage, sectionSource, order)
+    : {
+        sectionId,
+        title,
+        linkedFeatureIds: [],
+        layoutType: 'generic',
+        content: {
+          description: `Placeholder content for ${title}.`,
+          placeholder: { rows: 3 },
+        },
+        order,
+        manuallyEdited: false,
+      }
+  const nextState = updatePage(
+    state,
+    payload.pageId,
+    (current) => ({
+      ...current,
+      sectionLayouts: [...current.sectionLayouts, newSection],
+    }),
+    nowIso,
+  )
+  return { ok: true, nextState, createdSectionId: sectionId }
+}
+
+export function commandDeleteWireframeSection(
+  state: ProjectWireframeState,
+  payload: { pageId: string; sectionId: string },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const page = findPage(state, payload.pageId)
+  if (!page || !page.sectionLayouts.some((section) => section.sectionId === payload.sectionId)) {
+    return { ok: false, error: 'Selected section no longer exists.' }
+  }
+  const nextState = updatePage(
+    state,
+    payload.pageId,
+    (current) => {
+      const remaining = sortWireframeSections(
+        current.sectionLayouts.filter((section) => section.sectionId !== payload.sectionId),
+      ).map((section, position) => ({ ...section, order: position }))
+      return {
+        ...current,
+        sectionLayouts: remaining,
+        manuallyEdited: pageManualFlag(remaining) || current.manuallyEdited,
+      }
+    },
+    nowIso,
+  )
+  return { ok: true, nextState }
+}
+
 export function commandUpdateWireframeSectionLayout(
   state: ProjectWireframeState,
-  snapshot: WireframeSourceSnapshot,
   payload: {
     pageId: string
     sectionId: string
@@ -366,23 +305,16 @@ export function commandUpdateWireframeSectionLayout(
   },
   nowIso = new Date().toISOString(),
 ): WireframeCommandResult {
-  const sourcePage = findSourcePage(snapshot, payload.pageId)
-  if (!sourcePage || !findSourceSection(sourcePage, payload.sectionId)) {
-    return { ok: false, error: 'Selected section no longer exists in the Sitemap.' }
-  }
-  const targetPage = state.pages.find((page) => page.pageId === payload.pageId)
-  if (
-    !targetPage ||
-    !targetPage.sectionLayouts.some((section) => section.sectionId === payload.sectionId)
-  ) {
+  const page = findPage(state, payload.pageId)
+  if (!page || !page.sectionLayouts.some((section) => section.sectionId === payload.sectionId)) {
     return { ok: false, error: 'Selected wireframe section no longer exists.' }
   }
   const nextState = updatePage(
     state,
     payload.pageId,
-    (page) => ({
-      ...page,
-      sectionLayouts: page.sectionLayouts.map((section) =>
+    (current) => ({
+      ...current,
+      sectionLayouts: current.sectionLayouts.map((section) =>
         section.sectionId === payload.sectionId
           ? { ...section, layoutType: payload.layoutType, manuallyEdited: true }
           : section,
@@ -396,7 +328,6 @@ export function commandUpdateWireframeSectionLayout(
 
 export function commandUpdateWireframeSectionContent(
   state: ProjectWireframeState,
-  snapshot: WireframeSourceSnapshot,
   payload: {
     pageId: string
     sectionId: string
@@ -404,28 +335,21 @@ export function commandUpdateWireframeSectionContent(
   },
   nowIso = new Date().toISOString(),
 ): WireframeCommandResult {
-  const sourcePage = findSourcePage(snapshot, payload.pageId)
-  if (!sourcePage || !findSourceSection(sourcePage, payload.sectionId)) {
-    return { ok: false, error: 'Selected section no longer exists in the Sitemap.' }
-  }
   const trimmedDescription =
     payload.content.description !== undefined ? payload.content.description.trim() : undefined
   if (trimmedDescription !== undefined && trimmedDescription.length > 320) {
     return { ok: false, error: 'Section copy must be 320 characters or fewer.' }
   }
-  const targetPage = state.pages.find((page) => page.pageId === payload.pageId)
-  if (
-    !targetPage ||
-    !targetPage.sectionLayouts.some((section) => section.sectionId === payload.sectionId)
-  ) {
+  const page = findPage(state, payload.pageId)
+  if (!page || !page.sectionLayouts.some((section) => section.sectionId === payload.sectionId)) {
     return { ok: false, error: 'Selected wireframe section no longer exists.' }
   }
   const nextState = updatePage(
     state,
     payload.pageId,
-    (page) => ({
-      ...page,
-      sectionLayouts: page.sectionLayouts.map((section) => {
+    (current) => ({
+      ...current,
+      sectionLayouts: current.sectionLayouts.map((section) => {
         if (section.sectionId !== payload.sectionId) return section
         return {
           ...section,
@@ -453,27 +377,35 @@ export function commandResetWireframeSectionToDefault(
   payload: { pageId: string; sectionId: string },
   nowIso = new Date().toISOString(),
 ): WireframeCommandResult {
-  const sourcePage = findSourcePage(snapshot, payload.pageId)
-  const sourceSection = sourcePage ? findSourceSection(sourcePage, payload.sectionId) : null
+  const sourcePage = snapshot.pages.find((page) => page.pageId === payload.pageId)
+  const sourceSection = sourcePage?.sections.find((section) => section.id === payload.sectionId)
   if (!sourcePage || !sourceSection) {
-    return { ok: false, error: 'Selected section no longer exists in the Sitemap.' }
+    return { ok: false, error: 'Selected section no longer exists.' }
   }
-  const targetPage = state.pages.find((page) => page.pageId === payload.pageId)
-  if (!targetPage) {
+  if (!findPage(state, payload.pageId)) {
     return { ok: false, error: 'Selected wireframe page no longer exists.' }
   }
   const generated = generateSectionLayout(snapshot, sourcePage, sourceSection, sourceSection.order)
   const nextState = updatePage(
     state,
     payload.pageId,
-    (page) => {
-      const sectionLayouts = sortSections(
-        page.sectionLayouts.map((section) =>
-          section.sectionId === payload.sectionId ? generated : section,
+    (current) => {
+      const sectionLayouts = sortWireframeSections(
+        current.sectionLayouts.map((section) =>
+          section.sectionId === payload.sectionId
+            ? {
+                ...generated,
+                title: section.title ?? sourceSection.title,
+                linkedFeatureIds:
+                  section.linkedFeatureIds.length > 0
+                    ? section.linkedFeatureIds
+                    : [...sourceSection.linkedFeatureIds],
+              }
+            : section,
         ),
       )
       return {
-        ...page,
+        ...current,
         sectionLayouts,
         manuallyEdited: pageManualFlag(sectionLayouts),
       }
@@ -488,7 +420,7 @@ export function commandSetWireframeDevice(
   payload: { pageId: string; device: WireframeDevice },
   nowIso = new Date().toISOString(),
 ): WireframeCommandResult {
-  if (!state.pages.some((page) => page.pageId === payload.pageId)) {
+  if (!findPage(state, payload.pageId)) {
     return { ok: false, error: 'Selected wireframe page no longer exists.' }
   }
   const nextState = updatePage(
@@ -550,50 +482,126 @@ export function commandSetWireframeViewport(
   }
 }
 
-export function commandClearWireframeConflicts(
-  state: ProjectWireframeState,
-  nowIso = new Date().toISOString(),
-): ProjectWireframeState {
-  if (state.conflicts.length === 0) return state
-  return { ...state, conflicts: [], updatedAt: nowIso }
-}
-
-/**
- * True when the canonical Sitemap structure changed in a way the wireframe
- * artifact must reconcile against (content revision, page identity, or section
- * membership/order). Layout-only Sitemap changes never trigger this.
- */
-export function wireframeNeedsReconcile(
-  state: ProjectWireframeState | null | undefined,
-  snapshot: WireframeSourceSnapshot,
-): boolean {
-  if (!state) return true
-  if (!isWireframeApplicable(snapshot)) {
-    return (
-      state.applicability !== 'not-applicable' ||
-      state.sourceSitemapRevision !== snapshot.sourceSitemapRevision
-    )
-  }
-  if (state.applicability !== 'applicable') return true
-  if (state.sourceSitemapRevision !== snapshot.sourceSitemapRevision) return true
-  if (state.pages.length !== snapshot.pages.length) return true
-  for (const pageSource of snapshot.pages) {
-    const page = state.pages.find((candidate) => candidate.pageId === pageSource.pageId)
-    if (!page) return true
-    if (page.sourceSitemapRevision !== snapshot.sourceSitemapRevision) return true
-    const sourceSections = [...pageSource.sections].sort(
-      (a, b) => a.order - b.order || a.id.localeCompare(b.id),
-    )
-    if (page.sectionLayouts.length !== sourceSections.length) return true
-    for (let index = 0; index < sourceSections.length; index += 1) {
-      const sourceSection = sourceSections[index]
-      const section = page.sectionLayouts[index]
-      if (!sourceSection || !section) return true
-      if (section.sectionId !== sourceSection.id) return true
-      if (section.order !== index) return true
+function descendantsOf(pages: readonly WireframePage[], pageId: string): Set<string> {
+  const removed = new Set([pageId])
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const page of pages) {
+      if (page.parentPageId && removed.has(page.parentPageId) && !removed.has(page.pageId)) {
+        removed.add(page.pageId)
+        changed = true
+      }
     }
   }
-  return false
+  return removed
+}
+
+export function commandDeleteWireframePage(
+  state: ProjectWireframeState,
+  pageId: string,
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const target = findPage(state, pageId)
+  if (!target) {
+    return { ok: false, error: 'Selected page no longer exists.' }
+  }
+  if ((target.parentPageId ?? null) === null) {
+    return { ok: false, error: 'The root page cannot be deleted.' }
+  }
+  const removed = descendantsOf(state.pages, pageId)
+  const nextPages = state.pages
+    .filter((page) => !removed.has(page.pageId))
+    .map((page, index) => ({ ...page, order: index }))
+  const nextPositions = defaultPositionsForPages(nextPages, state.positions)
+  const pagesWithPositions = nextPages.map((page) => ({
+    ...page,
+    position: nextPositions[page.pageId],
+  }))
+  const selectedPageId = state.canvasState.selectedPageId
+  const nextState = finalize(
+    {
+      ...state,
+      pages: pagesWithPositions,
+      positions: nextPositions,
+      canvasState: {
+        ...state.canvasState,
+        selectedPageId: selectedPageId && !removed.has(selectedPageId) ? selectedPageId : null,
+      },
+    },
+    nowIso,
+  )
+  return { ok: true, nextState }
+}
+
+export function commandReparentWireframePage(
+  state: ProjectWireframeState,
+  payload: { pageId: string; targetParentPageId: string | null },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const target = findPage(state, payload.pageId)
+  if (!target) {
+    return { ok: false, error: 'Selected page no longer exists.' }
+  }
+  if (payload.targetParentPageId === payload.pageId) {
+    return { ok: false, error: 'A page cannot be nested under itself.' }
+  }
+  if (
+    payload.targetParentPageId &&
+    (!findPage(state, payload.targetParentPageId) ||
+      descendantsOf(state.pages, payload.pageId).has(payload.targetParentPageId))
+  ) {
+    return { ok: false, error: 'Invalid destination page.' }
+  }
+  if ((target.parentPageId ?? null) === null) {
+    return { ok: false, error: 'The root page cannot be moved.' }
+  }
+  const siblings = state.pages.filter(
+    (page) =>
+      (page.parentPageId ?? null) === payload.targetParentPageId && page.pageId !== target.pageId,
+  )
+  const nextPages = state.pages.map((page) =>
+    page.pageId === payload.pageId
+      ? {
+          ...page,
+          parentPageId: payload.targetParentPageId,
+          order: siblings.length,
+        }
+      : page,
+  )
+  const nextState = finalize({ ...state, pages: nextPages }, nowIso)
+  return { ok: true, nextState }
+}
+
+export function commandReorderWireframePage(
+  state: ProjectWireframeState,
+  payload: { pageId: string; direction: 'up' | 'down' },
+  nowIso = new Date().toISOString(),
+): WireframeCommandResult {
+  const target = findPage(state, payload.pageId)
+  if (!target) {
+    return { ok: false, error: 'Selected page no longer exists.' }
+  }
+  const parentId = target.parentPageId ?? null
+  const siblings = state.pages
+    .filter((page) => (page.parentPageId ?? null) === parentId)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.pageId.localeCompare(b.pageId))
+  const index = siblings.findIndex((page) => page.pageId === payload.pageId)
+  const swapIndex = payload.direction === 'up' ? index - 1 : index + 1
+  if (index < 0 || swapIndex < 0 || swapIndex >= siblings.length) {
+    return { ok: false, error: 'The selected page is already at that edge.' }
+  }
+  const reordered = [...siblings]
+  const [moved] = reordered.splice(index, 1)
+  reordered.splice(swapIndex, 0, moved!)
+  const orderById = new Map(
+    reordered.map((page, position) => [page.pageId, position + (parentId ? 1 : 0)]),
+  )
+  const nextPages = state.pages.map((page) =>
+    orderById.has(page.pageId) ? { ...page, order: orderById.get(page.pageId)! } : page,
+  )
+  const nextState = finalize({ ...state, pages: nextPages }, nowIso)
+  return { ok: true, nextState }
 }
 
 export function wireframeNeedsPersistence(
@@ -601,6 +609,7 @@ export function wireframeNeedsPersistence(
   next: ProjectWireframeState,
 ): boolean {
   if (!persisted) return true
+  if (persisted.generatorVersion !== next.generatorVersion) return true
   if (persisted.applicability !== next.applicability) return true
   if (persisted.sourceSitemapRevision !== next.sourceSitemapRevision) return true
   if (persisted.notApplicableReason !== next.notApplicableReason) return true
@@ -608,6 +617,7 @@ export function wireframeNeedsPersistence(
   if (persisted.pages.length !== next.pages.length) return true
   if (persisted.conflicts.length !== next.conflicts.length) return true
   if (JSON.stringify(persisted.positions) !== JSON.stringify(next.positions)) return true
+  if (JSON.stringify(persisted.pages) !== JSON.stringify(next.pages)) return true
   return false
 }
 
@@ -626,3 +636,6 @@ export function resolveWireframeFitViewport(
 ): WireframeViewportState {
   return computeWireframeFitViewport(state.pages, canvasWidth, canvasHeight)
 }
+
+export { classifyWireframePageLayout, computeWireframePositions, WIREFRAME_GENERATOR_VERSION }
+export type { WireframePageSource }

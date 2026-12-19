@@ -68,6 +68,15 @@ async function setInputValue(el: HTMLInputElement | HTMLTextAreaElement, value: 
   })
 }
 
+async function blurElement(el: HTMLElement) {
+  await act(async () => {
+    el.focus()
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+    el.blur()
+  })
+  await flushUi(1)
+}
+
 function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | null {
   const buttons = Array.from(container.querySelectorAll('button'))
   return (
@@ -265,7 +274,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     return { router }
   }
 
-  it('renders Features Map by default and switches between Features Map, Sitemap, and Wireframe', async () => {
+  it('renders Features Map by default and switches between Features Map and Wireframe', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -314,43 +323,18 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const viewToggles = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).map((btn) => btn.textContent?.trim())
-    expect(viewToggles).toEqual(['Features Map', 'Sitemap', 'Wireframe'])
+    expect(viewToggles).toEqual(['Features Map', 'Wireframe'])
     expect(viewToggles).not.toContain('Explorer')
 
-    // Switch to Sitemap: Relume-style page canvas renders on the same scope.
-    const sitemapToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
-    await clickElement(sitemapToggle ?? null)
-    await flushUi(8)
-    expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
-    expect(container.querySelector('.react-flow__node')).not.toBeNull()
-    expect(container.textContent).toContain('Authentication')
-    expect(container.textContent).toContain('Billing')
-    expect(container.textContent).not.toContain('Dashboard')
-    expect(container.textContent).toContain('Arrange')
-    expect(
-      container.querySelector(
-        '[data-testid="sitemap-canvas"] [data-testid="adaptive-grid-background"]',
-      ),
-    ).not.toBeNull()
-    expect(container.querySelector('.sitemap-flow .react-flow__minimap')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="Select tool"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="Pan tool"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="Fit canvas to view"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
-    expect(findButtonByText(container, 'Edit with AI')).toBeNull()
-    expect(
-      document.body.querySelector('textarea[aria-label="Describe the feature change"]'),
-    ).toBeNull()
-
-    // Wireframe is the third Scope mode and consumes the same canonical Sitemap.
+    // Wireframe is the second Scope mode and derives screens directly from
+    // the confirmed Features Map without a Sitemap step.
     const wireframeToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).find((btn) => btn.textContent?.trim() === 'Wireframe')
     await clickElement(wireframeToggle ?? null)
     await flushUi(10)
     expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="sitemap-canvas"]')).toBeNull()
     const frames = Array.from(
       container.querySelectorAll<HTMLElement>('[data-testid="wireframe-frame"]'),
     )
@@ -367,8 +351,8 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     )
     await clickElement(frameSelect)
     await flushUi(3)
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')).not.toBeNull()
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.readOnly).toBe(false)
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')).not.toBeNull()
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(false)
 
     // Switch back to Features Map.
     const mapToggle = Array.from(
@@ -377,7 +361,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(mapToggle ?? null)
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
-    expect(container.querySelector('[data-testid="sitemap-canvas"]')).toBeNull()
     expect(container.querySelector('[data-testid="wireframe-canvas"]')).toBeNull()
   })
 
@@ -639,11 +622,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
   })
 
-  it('renders reference mode without mutation controls in Features Map, Sitemap, and Wireframe', async () => {
+  it('renders reference mode without mutation controls in Features Map and Wireframe', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
-    const saveSitemapSpy = vi.spyOn(projectService, 'saveSitemap')
     const saveWireframeSpy = vi.spyOn(projectService, 'saveWireframe')
 
     await renderFeatureCanvasRoute({ projectService, referenceMode: true })
@@ -667,26 +649,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(findButtonByText(container, 'Exclude from scope')).toBeNull()
     expect(container.querySelector('button[aria-label^="Delete "]')).toBeNull()
 
-    // Sitemap is read-only too and cannot mutate or persist.
-    const sitemapToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
-    await clickElement(sitemapToggle ?? null)
-    await flushUi(8)
-    expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
-    expect(findButtonByText(container, 'Arrange')).toBeNull()
-    expect(container.querySelector('button[aria-label^="Page actions for"]')).toBeNull()
-
-    const sitemapPageNode = container
-      .querySelector<HTMLElement>('[title^="Billing ·"]')
-      ?.closest<HTMLElement>('.react-flow__node')
-    await clickElement(sitemapPageNode ?? null)
-    await flushUi(4)
-    const pageNameInput = container.querySelector<HTMLInputElement>('#sitemap-page-name')
-    expect(pageNameInput).not.toBeNull()
-    expect(pageNameInput?.readOnly).toBe(true)
-    expect(findButtonByText(container, 'Page Settings')).toBeNull()
-
     // Wireframe selection, pan, and zoom remain available in read-only mode;
     // editing and persistence controls stay disabled/hidden.
     const wireframeToggle = Array.from(
@@ -700,116 +662,76 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     )
     await clickElement(frameSelect)
     await flushUi(3)
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.readOnly).toBe(true)
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(true)
     expect(container.querySelector('button[aria-label="Desktop preview"]')).toBeNull()
     expect(findButtonByText(container, 'Page Settings')).toBeNull()
     expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
 
     await flushUi(65)
-    expect(saveSitemapSpy).not.toHaveBeenCalled()
     expect(saveWireframeSpy).not.toHaveBeenCalled()
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
     })
-    expect(persisted?.sitemapState).toBeUndefined()
     expect(persisted?.wireframeState).toBeUndefined()
   })
 
-  it('edits sitemap page metadata, adds pages, and keeps edits when switching views', async () => {
+  it('edits wireframe page metadata and sections and keeps edits when switching views', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
 
     await renderFeatureCanvasRoute({ projectService })
     await flushUi(4)
-    const sitemapToggle = Array.from(
+    const wireframeToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
-    await clickElement(sitemapToggle ?? null)
-    await flushUi(8)
-    expect(container.querySelector('[data-testid="sitemap-canvas"]')).not.toBeNull()
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggle ?? null)
+    await flushUi(10)
+    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
+    expect(
+      Array.from(container.querySelectorAll('button')).some(
+        (button) => button.textContent?.trim() === 'Sitemap',
+      ),
+    ).toBe(false)
 
-    const billingNode = container
-      .querySelector<HTMLElement>('[title^="Billing ·"]')
-      ?.closest<HTMLElement>('.react-flow__node')
-    expect(billingNode).toBeDefined()
-    await clickElement(billingNode ?? null)
+    const frames = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-testid="wireframe-frame"]'),
+    )
+    expect(frames.length).toBeGreaterThan(0)
+    const frameButton = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Select frame"]',
+    )
+    await clickElement(frameButton ?? null)
     await flushUi(4)
-    const pageNameInput = container.querySelector<HTMLInputElement>('#sitemap-page-name')
-    expect(pageNameInput?.value).toBe('Billing')
+    const pageNameInput = container.querySelector<HTMLInputElement>('#wireframe-page-name')
+    expect(pageNameInput).not.toBeNull()
+    expect(pageNameInput?.readOnly).toBe(false)
 
-    // Double-click inline rename: Enter commits, Escape cancels.
-    const pageLabel = Array.from(billingNode!.querySelectorAll('span')).find(
-      (span) => span.textContent === 'Billing',
-    )
-    expect(pageLabel).toBeDefined()
-    await act(async () => {
-      pageLabel!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-    })
-    await flushUi(2)
-    const inlineNameInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Page name for Billing"]',
-    )
-    expect(inlineNameInput).not.toBeNull()
-    await setInputValue(inlineNameInput!, 'Billing Hub')
-    await act(async () => {
-      inlineNameInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    })
-    await flushUi(3)
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe(
-      'Billing Hub',
-    )
-
-    const renamedLabel = Array.from(billingNode!.querySelectorAll('span')).find(
-      (span) => span.textContent === 'Billing Hub',
-    )
-    await act(async () => {
-      renamedLabel!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
-    })
-    await flushUi(2)
-    const cancelInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Page name for Billing Hub"]',
-    )
-    await setInputValue(cancelInput!, 'Should not persist')
-    await act(async () => {
-      cancelInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    })
-    await flushUi(2)
-    expect(container.querySelector('input[aria-label="Page name for Billing Hub"]')).toBeNull()
-    expect(container.querySelector<HTMLInputElement>('#sitemap-page-name')?.value).toBe(
-      'Billing Hub',
-    )
-
-    // Compact node menu adds a section and starts inline editing.
-    const pageActionsTrigger = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Page actions for Billing Hub"]',
-    )
-    expect(pageActionsTrigger).not.toBeNull()
-    await clickElement(pageActionsTrigger)
-    await flushUi(3)
-    const addSectionItem = Array.from(
-      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-    ).find((item) => item.textContent?.trim() === 'Add section')
-    expect(addSectionItem).toBeDefined()
-    await clickElement(addSectionItem ?? null)
+    const originalName = pageNameInput!.value
+    await setInputValue(pageNameInput!, 'Billing Overview')
+    await blurElement(pageNameInput!)
     await flushUi(4)
-    const sectionInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Section title for New section"]',
-    )
-    expect(sectionInput).not.toBeNull()
-    await setInputValue(sectionInput!, 'Summary')
-    await act(async () => {
-      sectionInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    })
-    await flushUi(3)
+    const slugInput = container.querySelector<HTMLInputElement>('#wireframe-page-slug')
+    expect(slugInput).not.toBeNull()
+    await setInputValue(slugInput!, '/billing-overview')
+    await flushUi(1)
+    await blurElement(slugInput!)
+    await flushUi(4)
 
-    const updatedPageNameInput = container.querySelector<HTMLInputElement>('#sitemap-page-name')
-    await setInputValue(updatedPageNameInput!, 'Billing Overview')
-    const slugInput = container.querySelector<HTMLInputElement>('#sitemap-page-slug')
-    await setInputValue(slugInput!, '/billing')
+    await clickElement(findButtonByText(container, 'Add section'))
+    await flushUi(4)
+    const sectionEditor = container.querySelector<HTMLElement>(
+      '[data-testid="wireframe-section-editor"]',
+    )
+    expect(sectionEditor).not.toBeNull()
+    const sectionTitleInput = container.querySelector<HTMLInputElement>('#wireframe-section-title')
+    expect(sectionTitleInput).not.toBeNull()
+    await setInputValue(sectionTitleInput!, 'Summary')
     await act(async () => {
-      slugInput!.blur()
+      sectionTitleInput!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
     })
     await flushUi(4)
 
@@ -818,35 +740,30 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
     })
-    const savedPages = persisted?.sitemapState?.pages ?? []
+    const savedPages = persisted?.wireframeState?.pages ?? []
     const renamed = savedPages.find((page) => page.name === 'Billing Overview')
     expect(renamed).toBeDefined()
-    expect(renamed?.slug).toBe('/billing')
-    expect(renamed?.sections.some((section) => section.title === 'Summary')).toBe(true)
-    expect(savedPages.some((page) => page.name === 'Should not persist')).toBe(false)
-    expect(
-      Array.from(container.querySelectorAll('button')).some(
-        (button) => button.textContent?.trim() === 'Add page',
-      ),
-    ).toBe(false)
+    expect(renamed?.slug).toBe('/billing-overview')
+    expect(renamed?.sectionLayouts.some((section) => section.title === 'Summary')).toBe(true)
+    expect(savedPages.some((page) => page.name === originalName)).toBe(false)
 
-    // Switching Features Map -> Sitemap preserves pages and selection without regenerating.
+    // Switching Features Map -> Wireframe preserves pages and selection without regenerating.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).find((btn) => btn.textContent?.trim() === 'Features Map')
     await clickElement(mapToggle ?? null)
     await flushUi(4)
-    const sitemapToggleAgain = Array.from(
+    const wireframeToggleAgain = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Sitemap')
-    await clickElement(sitemapToggleAgain ?? null)
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggleAgain ?? null)
     await flushUi(6)
     const persistedAfterSwitch = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
     })
-    expect(persistedAfterSwitch?.sitemapState?.pages.map((page) => page.id)).toEqual(
-      savedPages.map((page) => page.id),
+    expect(persistedAfterSwitch?.wireframeState?.pages.map((page) => page.pageId)).toEqual(
+      savedPages.map((page) => page.pageId),
     )
     expect(container.textContent).toContain('Billing Overview')
   })

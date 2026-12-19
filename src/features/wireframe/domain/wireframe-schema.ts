@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const WIREFRAME_GENERATOR_VERSION = 1
+export const WIREFRAME_GENERATOR_VERSION = 2
 
 export const WireframeDeviceSchema = z.enum(['desktop', 'tablet', 'mobile'])
 export type WireframeDevice = z.infer<typeof WireframeDeviceSchema>
@@ -33,7 +33,7 @@ export const WireframeSectionPlaceholderSchema = z.object({
 export type WireframeSectionPlaceholder = z.infer<typeof WireframeSectionPlaceholderSchema>
 
 export const WireframeSectionContentSchema = z.object({
-  /** Editable wireframe-only placeholder copy; the section title stays canonical Sitemap data. */
+  /** Editable wireframe-only placeholder copy. */
   description: z.string().trim().max(320).default(''),
   placeholder: WireframeSectionPlaceholderSchema.default({}),
 })
@@ -41,6 +41,10 @@ export type WireframeSectionContent = z.infer<typeof WireframeSectionContentSche
 
 export const WireframeSectionLayoutSchema = z.object({
   sectionId: z.string().min(1),
+  /** Canonical wireframe-owned section title. Optional for legacy records. */
+  title: z.string().min(1).optional(),
+  /** Stable references to confirmed Scope nodes. */
+  linkedFeatureIds: z.array(z.string().min(1)).default([]),
   layoutType: WireframeLayoutTypeSchema,
   content: WireframeSectionContentSchema,
   order: z.number().int().min(0),
@@ -65,7 +69,16 @@ export type WireframeViewportState = z.infer<typeof WireframeViewportStateSchema
 
 export const WireframePageSchema = z.object({
   pageId: z.string().min(1),
+  /** Legacy provenance retained for compatibility; wireframe now owns structure. */
   sourceSitemapRevision: z.string().min(1),
+  /** Canonical page identity and metadata owned by Wireframe. */
+  name: z.string().min(1).optional(),
+  slug: z.string().min(1).optional(),
+  title: z.string().optional(),
+  description: z.string().optional(),
+  parentPageId: z.string().nullable().optional(),
+  order: z.number().int().min(0).optional(),
+  linkedFeatureIds: z.array(z.string().min(1)).default([]),
   layout: WireframeLayoutTypeSchema,
   sectionLayouts: z.array(WireframeSectionLayoutSchema),
   manuallyEdited: z.boolean().default(false),
@@ -100,6 +113,7 @@ export const ProjectWireframeStateSchema = z.object({
   pages: z.array(WireframePageSchema),
   positions: z.record(z.string(), WireframeNodePositionSchema),
   canvasState: WireframeCanvasStateSchema.default({}),
+  /** Retained for schema compatibility; legacy reconciliation conflicts are cleared. */
   conflicts: z.array(WireframeConflictSchema).default([]),
   generatorVersion: z.number().int().min(1).default(WIREFRAME_GENERATOR_VERSION),
   updatedAt: z.string(),
