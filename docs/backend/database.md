@@ -1,0 +1,242 @@
+# Specenter — Database Development Workflow
+
+## Overview
+
+Specenter uses PostgreSQL as its relational store and Drizzle ORM for type-safe queries, schema definition, and migration management. This document describes the implemented database foundation established during P02.
+
+## Architecture
+
+```
+┌──────────────────────────────────────────────────┐
+│                  Application Code                │
+├──────────────────────────────────────────────────┤
+│  getDatabase() / createDatabaseBoundary(pool)    │
+│         (src/db/index.ts)                        │
+├──────────────────────────────────────────────────┤
+│  Drizzle ORM (drizzle-orm/node-postgres)         │
+├──────────────────────────────────────────────────┤
+│  pg Pool (src/db/pool.ts)                        │
+├──────────────────────────────────────────────────┤
+│  PostgreSQL                                       │
+└──────────────────────────────────────────────────┘
+```
+
+All database access is **server-only**. Client bundles cannot import `pg`, `drizzle-orm`, or any `src/db/` module. This is enforced by Vite's `importProtection` in `vite.config.ts`.
+
+## Required Environment Configuration
+
+### Local development
+
+The following variable must be set in `.env.local`:
+
+```
+DATABASE_URL=postgresql://user:password@host:port/database
+```
+
+The existing `.env.local` already contains a configured `DATABASE_URL`. Do not modify it unless you need a different database.
+
+### Environment loading
+
+Different tools load `.env.local` differently:
+
+| Execution context           | How `.env.local` is loaded                              |
+| --------------------------- | ------------------------------------------------------- |
+| TanStack Start dev server   | Vite's `loadEnv('development', ...)` loads it           |
+| `node scripts/db.mjs`       | Script loads `.env` + `.env.local` explicitly           |
+| `node --env-file .env.local`| Node 24 built-in flag                                   |
+| Drizzle Kit CLI             | Loads `.env` only (not `.env.local`) — use `scripts/db.mjs` |
+
+The `scripts/db.mjs` helper loads both `.env` and `.env.local`, with `.env.local` taking precedence. All database commands use this helper.
+
+### Production
+
+In production, set `DATABASE_URL` as a server environment variable directly. Never include it in application code or configuration files.
+
+## Database Access Pattern
+
+### Getting a database instance
+
+```typescript
+import { getDatabase } from '@/db'
+
+const db = getDatabase()
+const result = await db.execute(sql`SELECT 1`)
+```
+
+### Testing with a specific pool
+
+```typescript
+import { createDatabaseBoundary } from '@/db'
+import { Pool } from 'pg'
+
+const pool = new Pool({ connectionString: '...' })
+const db = createDatabaseBoundary(pool)
+```
+
+## Pool Lifecycle
+
+### Pool ownership
+
+The application-wide pool is a module-level singleton in `src/db/pool.ts`. It is lazily initialised on the first call to `getPool()` or `getDatabase()`.
+
+During TanStack Start's Vite dev server hot-module replacement, module-level state is lost on each re-evaluation. To prevent duplicate pool creation, the pool instance is also cached on `globalThis.__specenter_db_pool__`. This cache survives HMR cycles while the Vite dev server process lives.
+
+```typescript
+import { getPool } from '@/db/pool'
+
+// First call creates the pool, subsequent calls return the same instance
+const pool = getPool()
+```
+
+### Pool configuration
+
+| Setting                  | Value | Rationale                                                    |
+| ------------------------ | ----- | ------------------------------------------------------------ |
+| `max`                    | 10    | Sufficient for the single-server modular monolith (P02–P05)  |
+| `connectionTimeoutMillis`| 10s   | Long enough for transient network issues, short enough to fail fast |
+| `idleTimeoutMillis`      | 30s   | Frees connections during low activity without rapid churn     |
+
+### Pool error handling
+
+The pool's `error` event logs unexpected client errors using Pino. The pool automatically replaces failed clients on subsequent requests.
+
+### Pool shutdown
+
+Call `closeDatabase()` or `closePool()` during server shutdown:
+
+```typescript
+import { closeDatabase } from '@/db'
+
+await closeDatabase()
+```
+
+## Drizzle Initialization
+
+The Drizzle ORM instance is created in `src/db/index.ts` using `drizzle-orm/node-postgres`. It includes the schema registry from `src/db/schema/`.
+
+```typescript
+// src/db/index.ts
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
+import * as schema from '@/db/schema'
+import { getPool } from '@/db/pool'
+
+export type SpecenterDatabase = NodePgDatabase<typeof schema>
+
+export function createDatabaseBoundary(pool: Pool): SpecenterDatabase {
+  return drizzle({ client: pool, schema })
+}
+```
+
+## Schema Organization
+
+```
+src/db/
+  index.ts          — Drizzle instance, type, boundary
+  config.ts         — DATABASE_URL validation
+  pool.ts           — pg Pool singleton, lifecycle, error handling
+  schema/
+    index.ts        — Schema registry (empty during P02, populated by later phases)
+```
+
+Each implementation phase adds its entity schemas in the owning domain directory:
+
+| Phase | Schema Module               | Entity Tables                         |
+| ----- | --------------------------- | ------------------------------------- |
+| P03   | `src/db/schema/auth.ts`     | Better Auth-managed (via adapter)     |
+| P04   | `src/db/schema/projects.ts` | `projects`, `project_drafts`          |
+| P05   | `src/db/schema/...`         | Discovery and Tech Stack              |
+| P06   | `src/db/schema/...`         | AI execution tables                   |
+| P07   | `src/db/schema/...`         | Feature Canvas and Wireframe          |
+| P08   | `src/db/schema/...`         | PRD and AC                            |
+| P09   | `src/db/schema/...`         | Design artifacts                      |
+| P10   | `src/db/schema/...`         | Build/Task tables                     |
+| P12   | `src/db/schema/...`         | Billing and subscription              |
+| P13   | `src/db/schema/...`         | Admin support tables                  |
+
+## Available Database Commands
+
+| Command                  | Purpose                                   | Modifies DB | Requirements           |
+| ------------------------ | ----------------------------------------- | ----------- | ---------------------- |
+| `pnpm db:generate`       | Generate migration from schema changes    | No          | Schema changes exist   |
+| `pnpm db:migrate`        | Apply pending migrations to database      | Yes         | Generated migrations   |
+| `pnpm db:check`          | Verify schema and migration consistency   | No          | —                      |
+| `pnpm db:verify`         | Introspect database and compare to schema | No          | Live database          |
+| `pnpm db:studio`         | Launch Drizzle Studio web UI              | No          | Live database          |
+
+All commands load environment from `.env` and `.env.local` automatically via `scripts/db.mjs`.
+
+## Migration Workflow
+
+1. **Define or update schema** in the owning phase's schema module.
+2. **Generate migration:** `pnpm db:generate` — creates a new SQL file in `drizzle/`.
+3. **Review generated SQL** in the migration file.
+4. **Apply migration:** `pnpm db:migrate` — applies pending migrations to the database.
+5. **Verify:** `pnpm db:check` — confirms schema and migration consistency.
+6. **Commit** migration files alongside schema changes.
+
+### Important rules
+
+- Do not use `pnpm db:generate` to push schema push as a replacement for version-controlled migrations.
+- Do not run migrations on every application startup.
+- Do not create destructive reset commands.
+- Migration journals are maintained by Drizzle Kit's `__drizzle_migrations` table automatically. No custom migration tracking table is needed.
+
+## Database Verification
+
+Run `node scripts/verify-db.mjs` to verify:
+
+- PostgreSQL driver connectivity
+- Drizzle ORM query execution
+- Pool reuse behavior
+- Transaction commit and rollback
+- Pool cleanup
+
+Expected output: 9 tests, all passing.
+
+## Integration Testing
+
+Database integration tests are NOT run as part of the standard `pnpm test` suite (which runs in isolation without a live database).
+
+To run database verification:
+
+```bash
+node scripts/verify-db.mjs
+```
+
+This requires `DATABASE_URL` to be configured in `.env.local`.
+
+Unit tests for database configuration (`tests/unit/database-config.test.ts`) do NOT require a live database and are part of the standard suite.
+
+## Security Constraints
+
+- PostgreSQL credentials are server-only. Never expose them in client code.
+- `DATABASE_URL` is never imported by client modules (enforced by `importProtection`).
+- Database pool initialization cannot execute in the browser.
+- Error messages do not reveal the connection string.
+- No public database access endpoint exists.
+- No debug endpoint exposes database details.
+
+## Troubleshooting
+
+| Symptom                             | Likely cause                                      | Fix                                      |
+| ----------------------------------- | ------------------------------------------------- | ---------------------------------------- |
+| `Missing DATABASE_URL`              | `.env.local` not loaded or missing                | Check `.env.local` exists and is set     |
+| `ECONNREFUSED`                      | PostgreSQL not running                            | `pg_isready` or start PostgreSQL         |
+| `password authentication failed`    | Wrong credentials in `DATABASE_URL`               | Verify credentials against PostgreSQL    |
+| Pool creation on every request      | HMR reload, `globalThis` guard not working        | Check `getPool()` uses global cache      |
+| Drizzle Kit can't find schema      | Wrong schema path in `drizzle.config.ts`           | Verify `schema` path exists              |
+| Migration generates empty output   | No schema changes detected                        | Normal when schema is unchanged          |
+| Tests fail with DB connection error| Test running without DATABASE_URL                  | Only `database-config.test.ts` is unit   |
+
+## Source Files
+
+| File                           | Responsibility                                    |
+| ------------------------------ | ------------------------------------------------- |
+| `src/db/config.ts`             | DATABASE_URL validation and loading                |
+| `src/db/pool.ts`               | pg Pool singleton, lifecycle, error handling       |
+| `src/db/index.ts`              | Drizzle ORM instance, types, boundary              |
+| `src/db/schema/index.ts`       | Schema registry (entry point for Drizzle Kit)      |
+| `scripts/db.mjs`               | Database CLI helper (env loading)                  |
+| `scripts/verify-db.mjs`        | Database connectivity verification script          |
+| `tests/unit/database-config.test.ts` | Unit tests for database configuration        |
+| `drizzle.config.ts`            | Drizzle Kit configuration                          |

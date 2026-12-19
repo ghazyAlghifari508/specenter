@@ -84,6 +84,17 @@
 | Separate Wireframe/Sitemap route     | Wireframe integrated into Feature Canvas; no separate route needed | D18               |
 | Restoring Sitemap feature            | Explicitly removed from product scope                              | D19               |
 
+## P02 Implementation Decisions
+
+| ID   | Decision                                   | Status   | Rationale                                                                                |
+| ---- | ------------------------------------------ | -------- | ---------------------------------------------------------------------------------------- |
+| D26  | Module-level pool singleton with globalThis cache | IMPLEMENTED | Prevents pool duplication during Vite HMR while avoiding global mutable state without justification. See `src/db/pool.ts`. |
+| D27  | Lazy pool initialisation                   | IMPLEMENTED | Pool is created on first `getPool()`/`getDatabase()` call, not at module import time. This avoids requiring a live database during build or in tests that don't use PostgreSQL. |
+| D28  | Custom env loading script for CLI          | IMPLEMENTED | Drizzle Kit loads `.env` only (not `.env.local`). `scripts/db.mjs` loads both with correct precedence, so all database commands work with the configured local development environment. |
+| D29  | Empty schema registry for P02              | IMPLEMENTED | Drizzle Kit v0.31.x supports generating migrations from an empty schema. The schema entry point exists but contains no business tables. P03+ add tables in their owning phases. |
+| D30  | NodePgDatabase typed type                  | IMPLEMENTED | `SpecenterDatabase = NodePgDatabase<typeof schema>` — type automatically includes all registered schema tables as they're added. |
+| D31  | No custom migration tracking table         | IMPLEMENTED | Drizzle Kit manages its own `__drizzle_migrations` metadata table. No custom migration bookkeeping is needed. |
+| D32  | Pino logging for database operations       | IMPLEMENTED | Reuses existing server Pino logger for pool creation, config loading, and error events. No credentials in log messages. |
 ## Explicitly Excluded Product Scope
 
 - **Sitemap**: No database table, API, UI, generation, or persistence. Residual schema references exist for legacy migration only.
