@@ -4,8 +4,16 @@ import { getServerEnv } from '@/server/env'
 
 let serverSentryInitialized = false
 
+function dsn(): string | undefined {
+  const configured = getServerEnv().SENTRY_DSN
+  if (configured) return configured
+  // Fallback: Nitro may expose env vars via import.meta.env
+  const val = import.meta.env.SENTRY_DSN
+  return typeof val === 'string' && val.length > 0 ? val : undefined
+}
+
 export function isServerSentryConfigured(): boolean {
-  return Boolean(getServerEnv().SENTRY_DSN)
+  return Boolean(dsn())
 }
 
 /**
@@ -17,15 +25,18 @@ export function initServerSentryIfConfigured(): boolean {
     return true
   }
 
-  const { SENTRY_DSN } = getServerEnv()
+  const SENTRY_DSN = dsn()
   if (!SENTRY_DSN) {
     return false
   }
 
+  const isDev = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV
+
   Sentry.init({
     dsn: SENTRY_DSN,
     enabled: true,
-    tracesSampleRate: 0.1,
+    environment: process.env.SENTRY_ENVIRONMENT ?? (isDev ? 'development' : 'production'),
+    tracesSampleRate: isDev ? 1.0 : 0.1,
   })
 
   serverSentryInitialized = true
