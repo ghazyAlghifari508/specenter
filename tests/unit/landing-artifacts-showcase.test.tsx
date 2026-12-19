@@ -3,6 +3,7 @@ import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FOOTER_COLUMNS } from '@/components/layout/public/public-navigation'
+import { DesignIllustration } from '@/features/landing/artifacts/design-illustration'
 import {
   ArtifactPlaybackProvider,
   useArtifactSequence,
@@ -62,13 +63,13 @@ afterEach(() => {
 })
 
 describe('planning artifacts showcase', () => {
-  it('centers the approved copy and renders the four approved cards in order', () => {
+  it('centers the approved copy and renders the five approved cards in order', () => {
     const container = mount(<ArtifactsSection />)
     const heading = container.querySelector('#artifacts-section-heading')
     expect(heading?.textContent).toBe('From idea to implementation')
     expect(heading?.parentElement?.className).toContain('text-center')
     expect(container.textContent).toContain(
-      'Define requirements, plan implementation tasks, and hand everything off to your coding agent.',
+      'Define requirements and acceptance criteria, generate connected interface designs, plan implementation tasks, and hand everything off to your coding agent.',
     )
 
     const cards = [...container.querySelectorAll('article[id]')]
@@ -76,6 +77,7 @@ describe('planning artifacts showcase', () => {
       'Product requirements',
       'Acceptance criteria',
       'Task Canvas',
+      'Design',
       'Agent Handoff',
     ])
     expect(container.textContent).not.toContain('Feature Canvas')
@@ -84,7 +86,7 @@ describe('planning artifacts showcase', () => {
 
   it('drops the artifact numbering and the visible pause animations control', () => {
     const container = mount(<ArtifactsSection />)
-    for (const label of ['01', '02', '03', '04']) {
+    for (const label of ['01', '02', '03', '04', '05']) {
       expect(container.textContent).not.toMatch(new RegExp(`(^|\\s)${label}(\\s|$)`))
     }
     expect(container.textContent).not.toContain('Pause animations')
@@ -103,6 +105,7 @@ describe('planning artifacts showcase', () => {
     const prd = container.querySelector('#product-requirements')!
     const acceptance = container.querySelector('#acceptance-criteria')!
     const canvas = container.querySelector('#task-canvas')!
+    const design = container.querySelector('#design')!
     const handoff = container.querySelector('#agent-handoff')!
 
     expect(prd.className).toContain('lg:col-start-1')
@@ -110,10 +113,18 @@ describe('planning artifacts showcase', () => {
     expect(acceptance.className).toContain('lg:row-start-2')
     expect(canvas.className).toContain('lg:row-span-2')
     expect(canvas.className).toContain('lg:col-start-2')
+    expect(design.className).toContain('lg:col-span-2')
     expect(handoff.className).toContain('lg:col-span-2')
+    expect([...(grid?.children ?? [])].map((card) => card.id)).toEqual([
+      'product-requirements',
+      'acceptance-criteria',
+      'task-canvas',
+      'design',
+      'agent-handoff',
+    ])
 
     // Every card owns its heading and description instead of sharing them.
-    for (const card of [prd, acceptance, canvas, handoff]) {
+    for (const card of [prd, acceptance, canvas, design, handoff]) {
       expect(card.querySelector('h3')).not.toBeNull()
       expect(card.querySelector('p')).not.toBeNull()
     }
@@ -150,6 +161,49 @@ describe('planning artifacts showcase', () => {
     expect(acceptance?.textContent).not.toContain('New expense')
   })
 
+  it('shows three complete connected Expense Tracker screens under reduced motion', () => {
+    const container = mount(<ArtifactsSection />)
+    const design = container.querySelector('#design')!
+
+    expect(design.querySelector('h3')?.textContent).toBe('Design')
+    expect(design.querySelector('h3')?.nextElementSibling?.textContent).toBe(
+      'Turn product requirements into polished, connected interface designs.',
+    )
+
+    const screens = [...design.querySelectorAll('[data-design-screen]')]
+    expect(screens.map((screen) => screen.getAttribute('data-design-screen'))).toEqual([
+      'dashboard',
+      'transactions',
+      'insights',
+    ])
+    expect(design.querySelectorAll('[data-design-screen-position]')).toHaveLength(3)
+    expect(design.querySelectorAll('img')).toHaveLength(0)
+
+    const text = design.textContent ?? ''
+    expect(text).toContain('Good morning, Maya')
+    expect(text).toContain('Spending overview')
+    expect(text).toContain('Recent activity')
+    expect(text).toContain('Transactions')
+    expect(text).toContain('68 transactions in August')
+    expect(text).toContain('Northline Studio')
+    expect(text).toContain('City Transit Pass')
+    expect(text).toContain('Insights')
+    expect(text).toContain('Spending distribution')
+    expect(text).toContain('Category breakdown')
+    expect(text).toContain('Housing')
+    expect(text).toContain('38%')
+    expect(text).toContain('$2,685')
+
+    // The Design preview carries no interactive or fake editor affordances.
+    expect(design.querySelectorAll('button, a, input, select, textarea')).toHaveLength(0)
+
+    // No progress/loading bar, completion badge, skeleton, or generation copy.
+    expect(design.querySelectorAll('progress, meter')).toHaveLength(0)
+    expect(design.querySelector('[role="progressbar"]')).toBeNull()
+    expect(text).not.toMatch(/generating|loading|design generated|skeleton|scanning|paused/i)
+    expect(design.querySelector('[data-artifact-idle]')).toBeNull()
+  })
+
   it('renders every shared implementation task on the handoff board', () => {
     const container = mount(<ArtifactsSection />)
     const handoff = container.querySelector('#agent-handoff')
@@ -166,6 +220,90 @@ describe('planning artifacts showcase', () => {
       }
     }
     expect(handoff?.textContent).toContain('11/11 verified')
+  })
+})
+
+describe('design motion playback', () => {
+  function mountDesign(documentVisible = true) {
+    return mount(
+      <ArtifactPlaybackProvider value={{ reducedMotion: false, documentVisible }}>
+        <DesignIllustration />
+      </ArtifactPlaybackProvider>,
+    )
+  }
+
+  it('assembles the dashboard, widens to transactions and insights, and loops cleanly', () => {
+    vi.stubGlobal('matchMedia', matchMediaMock(false))
+    vi.useFakeTimers()
+    try {
+      const container = mountDesign()
+      const illustration = container.querySelector('[data-design-illustration]')!
+      const phase = () => illustration.getAttribute('data-design-phase')
+      const dashboardData = () => illustration.getAttribute('data-design-dashboard-data')
+      const transactions = () => illustration.getAttribute('data-design-transactions')
+      const insights = () => illustration.getAttribute('data-design-insights')
+
+      expect(phase()).toBe('initial')
+      expect(dashboardData()).toBe('hidden')
+      expect(transactions()).toBe('hidden')
+      expect(insights()).toBe('hidden')
+
+      // First cycle is staggered after the other previews; the camera settles.
+      advance(2450)
+      expect(phase()).toBe('initial')
+      advance(350)
+      expect(phase()).toBe('focus')
+
+      // Typography assembles, then the metrics, chart, and activity settle.
+      advance(1000)
+      expect(phase()).toBe('focus')
+      advance(2000)
+      expect(dashboardData()).toBe('visible')
+
+      // The camera pans out and the two additional screens enter in sequence.
+      advance(2000)
+      expect(phase()).toBe('wide')
+      expect(transactions()).toBe('hidden')
+      expect(insights()).toBe('hidden')
+      advance(400)
+      expect(transactions()).toBe('visible')
+      expect(insights()).toBe('hidden')
+      advance(400)
+      advance(1550)
+      expect(insights()).toBe('visible')
+      advance(400)
+
+      // The full composition holds, then resets to its first frame.
+      advance(4250)
+      expect(phase()).toBe('initial')
+      expect(dashboardData()).toBe('hidden')
+      expect(transactions()).toBe('hidden')
+      expect(insights()).toBe('hidden')
+
+      // The next cycle repeats the same schedule without the initial delay.
+      advance(650)
+      expect(phase()).toBe('initial')
+      advance(350)
+      expect(phase()).toBe('focus')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('freezes while the document or section is not active', () => {
+    vi.stubGlobal('matchMedia', matchMediaMock(false))
+    vi.useFakeTimers()
+    try {
+      const container = mountDesign(false)
+      const illustration = container.querySelector('[data-design-illustration]')!
+      expect(illustration.getAttribute('data-artifact-idle')).toBe('true')
+      expect(illustration.getAttribute('data-design-phase')).toBe('initial')
+      advance(20_000)
+      expect(illustration.getAttribute('data-design-phase')).toBe('initial')
+      expect(illustration.getAttribute('data-design-transactions')).toBe('hidden')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

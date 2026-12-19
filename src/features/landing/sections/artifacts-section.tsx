@@ -3,6 +3,7 @@ import { PublicContainer } from '@/components/layout/public/public-container'
 import { LANDING_ANCHOR_IDS } from '@/components/layout/public/public-navigation'
 import { AcceptanceIllustration } from '@/features/landing/artifacts/acceptance-illustration'
 import { AgentHandoffIllustration } from '@/features/landing/artifacts/agent-handoff-illustration'
+import { DesignIllustration } from '@/features/landing/artifacts/design-illustration'
 import { PrdIllustration } from '@/features/landing/artifacts/prd-illustration'
 import { TaskCanvasIllustration } from '@/features/landing/artifacts/task-canvas-illustration'
 import { ArtifactPlaybackProvider } from '@/features/landing/artifacts/sequence'
@@ -62,11 +63,12 @@ function ArtifactCard({
 }
 
 /**
- * Four artifacts from one illustrative Expense Tracker project: two streaming
- * planning documents, the derived task hierarchy, and the external coding agent
- * handoff with its implementation board. The desktop composition is an
- * asymmetric bento: stacked document cards beside a tall canvas, with the agent
- * handoff spanning the full width.
+ * Five artifacts from one illustrative Expense Tracker project: two streaming
+ * planning documents, the derived task hierarchy, the generated interface
+ * design system, and the external coding agent handoff with its implementation
+ * board. The desktop composition is an asymmetric bento: stacked document cards
+ * beside a tall canvas, with the Design and Agent Handoff cards spanning the
+ * full width below.
  */
 export function ArtifactsSection() {
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -87,9 +89,9 @@ export function ArtifactsSection() {
           >
             From idea to implementation
           </h2>
-          <p className="mx-auto mt-3 max-w-[520px] text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
-            Define requirements, plan implementation tasks, and hand everything off to your coding
-            agent.
+          <p className="mx-auto mt-3 max-w-[540px] text-[16px] leading-[1.6] text-foreground-secondary md:text-[17px]">
+            Define requirements and acceptance criteria, generate connected interface designs, plan
+            implementation tasks, and hand everything off to your coding agent.
           </p>
         </div>
 
@@ -122,6 +124,15 @@ export function ArtifactsSection() {
                 className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
               >
                 <TaskCanvasIllustration />
+              </ArtifactCard>
+
+              <ArtifactCard
+                id={LANDING_ANCHOR_IDS.design}
+                title="Design"
+                copy="Turn product requirements into polished, connected interface designs."
+                className="lg:col-span-2"
+              >
+                <DesignIllustration />
               </ArtifactCard>
 
               <ArtifactCard
