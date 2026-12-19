@@ -20,9 +20,7 @@ export function MultiSelectInspector({
   return (
     <div className="nodrag nopan nowheel flex h-full flex-col">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-        <h2 className="text-[14px] font-medium text-foreground">
-          {selectedNodes.length} nodes selected
-        </h2>
+        <h2 className="text-[14px] font-medium text-foreground">{selectedNodes.length} selected</h2>
         <button
           type="button"
           aria-label="Clear multi-selection"
@@ -35,7 +33,7 @@ export function MultiSelectInspector({
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div className="rounded-[9px] border border-border bg-surface-muted/50 p-3">
-          <p className="text-[12px] font-medium text-foreground">Selected items</p>
+          <p className="text-[12px] font-medium text-foreground">Selection</p>
           <p className="mt-1.5 text-[12px] leading-[18px] text-foreground-secondary">
             {selectedNodes.map((node) => node.title).join(', ')}
           </p>

@@ -6,8 +6,9 @@ import { cn } from '@/lib/cn'
 export interface ModuleNodeData extends Record<string, unknown> {
   nodeId: string
   title: string
-  featureCount: number
-  subfeatureCount: number
+  capabilityCount: number
+  /** Derived Task Canvas groups count task groups instead of capabilities. */
+  itemKind?: 'capability' | 'task-group'
   /** Task Canvas: branch also collapses derived technical groups. */
   isCollapsible?: boolean
   isCollapsed: boolean
@@ -20,12 +21,17 @@ export type ModuleFlowNode = Node<ModuleNodeData, 'module'>
 export const ModuleCanvasNode = memo(function ModuleCanvasNode({
   data,
 }: NodeProps<ModuleFlowNode>) {
-  const hasChildren = data.featureCount > 0 || data.isCollapsible === true
+  const hasChildren = data.capabilityCount > 0 || data.isCollapsible === true
+  const isTaskGroup = data.itemKind === 'task-group'
+  const countLabel = isTaskGroup
+    ? `${data.capabilityCount} ${data.capabilityCount === 1 ? 'task group' : 'task groups'}`
+    : `${data.capabilityCount} ${data.capabilityCount === 1 ? 'capability' : 'capabilities'}`
 
   return (
     <div
       data-testid={`canvas-node-${data.nodeId}`}
       data-node-kind="module"
+      aria-label={`${data.title}, Area, ${countLabel}`}
       className={cn(
         'group relative flex h-[60px] w-[200px] items-center justify-between gap-1.5 rounded-[10px] border border-canvas-node-border bg-canvas-node px-2.5 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
         data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
@@ -43,12 +49,12 @@ export const ModuleCanvasNode = memo(function ModuleCanvasNode({
           <Layers className="size-3.5" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium leading-[17px] text-foreground">
+          <p className="truncate text-[13px] leading-[17px] font-medium text-foreground">
             {data.title}
           </p>
           <p className="truncate text-[11px] leading-[15px] text-foreground-secondary">
-            {data.featureCount} {data.featureCount === 1 ? 'feature' : 'features'}
-            {data.isCollapsed && data.featureCount > 0 ? ' (collapsed)' : ''}
+            {countLabel}
+            {data.isCollapsed && data.capabilityCount > 0 ? ' (collapsed)' : ''}
           </p>
         </div>
       </div>
@@ -60,8 +66,8 @@ export const ModuleCanvasNode = memo(function ModuleCanvasNode({
             aria-label={data.isCollapsed ? `Expand ${data.title}` : `Collapse ${data.title}`}
             aria-expanded={!data.isCollapsed}
             className="nodrag nopan nowheel inline-flex size-6 items-center justify-center rounded-[6px] text-foreground-secondary transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
-            onClick={(e) => {
-              e.stopPropagation()
+            onClick={(event) => {
+              event.stopPropagation()
               data.onToggleCollapse(data.nodeId)
             }}
           >

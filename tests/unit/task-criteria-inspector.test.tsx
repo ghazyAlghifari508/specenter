@@ -413,14 +413,14 @@ describe('R39.2 TaskInspector Criteria tab', () => {
     useTaskWorkspaceStore.getState().resetTaskStore()
   })
 
-  it('defaults to Details without bare criterion IDs, keeping requirement and feature references', () => {
+  it('defaults to Details without bare criterion IDs, keeping requirement and capability references', () => {
     renderInspector([scenarioCriterion, ruleCriterion])
 
     expect(container.textContent).toContain('Build transaction form')
     expect(container.textContent).toContain('Build the transaction form UI.')
     expect(container.textContent).toContain('Requirement:')
     expect(container.textContent).toContain('sec_transactions')
-    expect(container.textContent).toContain('Feature:')
+    expect(container.textContent).toContain('Capability:')
     // No resolved criterion content and no bare criterion references in Details.
     expect(container.textContent).not.toContain('Valid transaction amount')
     expect(container.textContent).not.toContain('crit_amount')

@@ -137,7 +137,7 @@ export function validateHierarchy(
       issues.push({
         nodeId: node.id,
         code: 'missing-parent',
-        message: `${node.title || node.id} needs a valid ${expectedParentKind} parent.`,
+        message: `${node.title || node.id} needs a valid ${expectedParentKind === 'module' ? 'area' : expectedParentKind} parent.`,
       })
       continue
     }

@@ -46,7 +46,7 @@ import type {
   ProjectFeatureCanvasState,
   ScopeExclusion,
 } from './domain/hierarchy-schema'
-import { computeHierarchyRevision } from './domain/hierarchy-schema'
+import { computeHierarchyRevision, FEATURE_CANVAS_LAYOUT_VERSION } from './domain/hierarchy-schema'
 import {
   commandAddNode,
   commandDeleteBranches,
@@ -375,12 +375,15 @@ function FeatureCanvasPageContent({
   }, [applyAutoLayoutResult, beginAutoLayout, failAutoLayout])
 
   useEffect(() => {
-    if (
-      canvasState &&
-      !canvasState.hasInitialLayout &&
-      initialLayoutProjectRef.current !== canvasState.projectId
-    ) {
-      initialLayoutProjectRef.current = canvasState.projectId
+    if (!canvasState) {
+      return
+    }
+    const layoutVersion = canvasState.layoutVersion ?? 1
+    const needsLayout =
+      !canvasState.hasInitialLayout || layoutVersion < FEATURE_CANVAS_LAYOUT_VERSION
+    const layoutKey = `${canvasState.projectId}:${layoutVersion}`
+    if (needsLayout && initialLayoutProjectRef.current !== layoutKey) {
+      initialLayoutProjectRef.current = layoutKey
       void runAutoLayout()
     }
   }, [canvasState, runAutoLayout])
@@ -970,7 +973,7 @@ function FeatureCanvasPageContent({
       kind: 'invalid-parent',
       title: validation.valid
         ? 'Scope hierarchy is incomplete'
-        : 'Some features need a valid parent',
+        : 'Some capabilities need a valid parent',
       description: validation.valid
         ? 'Generate a complete hierarchy from the project requirements before creating a Spec.'
         : 'Regenerate the hierarchy from confirmed requirements before creating a Spec.',
@@ -1006,7 +1009,7 @@ function FeatureCanvasPageContent({
     activeBanner = {
       kind: 'partial-generation',
       title: 'Partial scope generation',
-      description: `${canvasState.partialGeneration.generatedCount} of ${canvasState.partialGeneration.expectedCount} modules were generated.`,
+      description: `${canvasState.partialGeneration.generatedCount} of ${canvasState.partialGeneration.expectedCount} areas were generated.`,
       actionLabel: 'Retry',
       onAction: handleUpdateFeaturesFromRequirements,
     }

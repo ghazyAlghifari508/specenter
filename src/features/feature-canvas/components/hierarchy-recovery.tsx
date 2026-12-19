@@ -12,10 +12,10 @@ export function EmptyHierarchyState({ projectName }: EmptyHierarchyStateProps) {
   return (
     <div className="flex h-full w-full items-center justify-center p-6">
       <EmptyState
-        title="No modules or features yet"
+        title="No areas or capabilities yet"
         description={
           <>
-            AI-generated modules and features for{' '}
+            AI-generated areas and capabilities for{' '}
             <span className="font-medium text-foreground">{projectName}</span> will appear here.
           </>
         }
@@ -56,9 +56,7 @@ export function FeatureLoadFailureState({
           <div className="mx-auto mb-3 inline-flex size-10 items-center justify-center rounded-[10px] bg-danger-soft text-danger-text">
             <AlertCircle className="size-5" aria-hidden="true" />
           </div>
-          <h1 className="text-[17px] font-medium text-foreground">
-            Couldn&apos;t load your features
-          </h1>
+          <h1 className="text-[17px] font-medium text-foreground">Couldn&apos;t load your scope</h1>
           <p className="mt-1.5 text-[13px] leading-[19px] text-foreground-secondary">{message}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
             <Button type="button" variant="primary" onClick={onRetry} className="gap-1.5">

@@ -290,7 +290,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       })
       return
     }
-    if (reference.type === 'Feature') {
+    if (reference.type === 'Capability') {
       void navigate({
         to: '/projects/$projectId/features',
         params: { projectId },

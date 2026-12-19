@@ -32,7 +32,7 @@ export const TasksContainerNode = memo(function TasksContainerNode({
     <div
       data-testid={`tasks-container-${data.ownerId}`}
       data-node-kind="tasks-container"
-      aria-label={`Tasks for ${data.ownerTitle}: ${data.doneCount} of ${data.totalCount} completed`}
+      aria-label={`Implementation tasks for ${data.ownerTitle}: ${data.doneCount} of ${data.totalCount} completed`}
       className={cn(
         'group relative flex h-full w-full flex-col rounded-[9px] border border-canvas-node-border bg-canvas-node px-2.5 py-2 transition-[box-shadow,background-color] duration-150 hover:border-accent/60',
         data.isSelected ? 'shadow-[0_0_0_1.5px_var(--accent)]' : '',
@@ -48,8 +48,8 @@ export const TasksContainerNode = memo(function TasksContainerNode({
       <div className="flex h-[14px] items-center justify-between gap-1.5">
         <span className="flex min-w-0 items-center gap-1.5">
           <ListChecks className="size-3.5 shrink-0 text-accent" aria-hidden="true" />
-          <span className="text-[10px] font-semibold tracking-[0.08em] text-foreground-secondary uppercase">
-            Tasks
+          <span className="truncate text-[10px] leading-[14px] font-semibold tracking-[0.04em] text-foreground-secondary uppercase">
+            Implementation tasks
           </span>
         </span>
         <span className="shrink-0 text-[10px] leading-[14px] font-medium text-foreground-secondary tabular-nums">

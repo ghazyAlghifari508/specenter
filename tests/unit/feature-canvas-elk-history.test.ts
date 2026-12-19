@@ -4,6 +4,7 @@ import {
   type FeatureHierarchyNode,
   NODE_DIMENSIONS_BY_KIND,
   computeHierarchyRevision,
+  measureCapabilityNodeDimensions,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { buildInitialCanvasStateFromHandoff } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import { runAutoLayoutInWorker } from '@/features/feature-canvas/layout/layout-worker'
@@ -84,22 +85,40 @@ describe('F13 ELK Layout & Undo/Redo Store', () => {
       nodes,
     })
 
-    // Every canonical node gets a position; synthesized subfeatures
-    // containers additionally carry their own layout entries.
-    for (const node of nodes) {
+    // Every graph node gets a position; embedded behaviors are not separate
+    // graph nodes and no subfeatures container positions exist.
+    const graphNodes = nodes.filter((node) => node.kind !== 'subfeature')
+    for (const node of graphNodes) {
       expect(result.positions[node.id]).toBeDefined()
     }
-    expect(result.positions['subfeatures:feat_0']).toBeDefined()
+    for (const node of nodes.filter((candidate) => candidate.kind === 'subfeature')) {
+      expect(result.positions[node.id]).toBeUndefined()
+    }
+    expect(result.positions['subfeatures:feat_0']).toBeUndefined()
 
-    // Verify no pair of nodes overlaps across the entire large graph
-    for (let i = 0; i < nodes.length; i += 1) {
-      const nA = nodes[i]!
+    // Verify no pair of graph nodes overlaps across the entire large graph,
+    // using each capability's measured height for its embedded behaviors.
+    const behaviorCountByFeature = new Map<string, number>()
+    for (const node of nodes) {
+      if (node.kind === 'subfeature' && node.parentId) {
+        behaviorCountByFeature.set(
+          node.parentId,
+          (behaviorCountByFeature.get(node.parentId) ?? 0) + 1,
+        )
+      }
+    }
+    const dimensionOf = (node: FeatureHierarchyNode) =>
+      node.kind === 'feature'
+        ? measureCapabilityNodeDimensions(behaviorCountByFeature.get(node.id) ?? 0)
+        : NODE_DIMENSIONS_BY_KIND[node.kind]
+    for (let i = 0; i < graphNodes.length; i += 1) {
+      const nA = graphNodes[i]!
       const pA = result.positions[nA.id]!
-      const dA = NODE_DIMENSIONS_BY_KIND[nA.kind]
-      for (let j = i + 1; j < nodes.length; j += 1) {
-        const nB = nodes[j]!
+      const dA = dimensionOf(nA)
+      for (let j = i + 1; j < graphNodes.length; j += 1) {
+        const nB = graphNodes[j]!
         const pB = result.positions[nB.id]!
-        const dB = NODE_DIMENSIONS_BY_KIND[nB.kind]
+        const dB = dimensionOf(nB)
         const overlap = boxesOverlap(
           { x: pA.x, y: pA.y, width: dA.width, height: dA.height },
           { x: pB.x, y: pB.y, width: dB.width, height: dB.height },
@@ -107,12 +126,6 @@ describe('F13 ELK Layout & Undo/Redo Store', () => {
         expect(overlap).toBe(false)
       }
     }
-
-    // Verify subfeature stays indented right of its parent feature
-    const parentFeatPos = result.positions.feat_0!
-    const subPos = result.positions.sub_feat_0_1!
-    expect(subPos.x).toBeGreaterThan(parentFeatPos.x)
-    expect(subPos.y).toBeGreaterThan(parentFeatPos.y)
   })
 
   it('tracks undo/redo transactions, ignores selection/collapse noise, and guards stale layout responses', () => {

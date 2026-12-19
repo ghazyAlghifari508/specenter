@@ -1,6 +1,7 @@
 import type { Edge } from '@xyflow/react'
 import type { ProjectRecord } from '@/schemas/project'
 import {
+  FEATURE_CANVAS_LAYOUT_VERSION,
   computeHierarchyRevision,
   type FeatureHierarchyNode,
   type FeaturePriority,
@@ -326,6 +327,7 @@ export function buildInitialCanvasStateFromHandoff(
     nodes,
     positions,
     hasInitialLayout: validation.valid ? false : true,
+    layoutVersion: FEATURE_CANVAS_LAYOUT_VERSION,
     collapsedIds: [],
     viewport: null,
     partialGeneration: null,

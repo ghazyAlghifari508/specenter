@@ -10,7 +10,11 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { FeatureHierarchyNode, FeaturePriority } from '../domain/hierarchy-schema'
+import {
+  getHierarchyKindLabel,
+  type FeatureHierarchyNode,
+  type FeaturePriority,
+} from '../domain/hierarchy-schema'
 import { getDescendantIds, validateMoveNode } from '../domain/hierarchy-validation'
 
 export type ScopeDialog =
@@ -189,18 +193,18 @@ export function ScopeDialogs(props: ScopeDialogsProps) {
     const parent = dialog.parentId ? byId.get(dialog.parentId) : undefined
     const parentText =
       dialog.nodeKind === 'feature'
-        ? `Module: ${parent?.title ?? ''}`
+        ? `Area: ${parent?.title ?? ''}`
         : dialog.nodeKind === 'subfeature'
-          ? `Feature: ${parent?.title ?? ''}`
+          ? `Capability: ${parent?.title ?? ''}`
           : null
     const parentField = parentText ? (
       <p className="text-xs text-foreground-secondary">{parentText}</p>
     ) : null
     return (
       <NodeFormDialog
-        title={`Add ${dialog.nodeKind}`}
+        title={`Add ${getHierarchyKindLabel(dialog.nodeKind).toLowerCase()}`}
         description="This adds a new item to the included product scope."
-        submitLabel={`Add ${dialog.nodeKind}`}
+        submitLabel={`Add ${getHierarchyKindLabel(dialog.nodeKind).toLowerCase()}`}
         initialTitle=""
         initialDescription=""
         initialPriority={null}
@@ -253,7 +257,7 @@ export function ScopeDialogs(props: ScopeDialogsProps) {
     const descendants = getDescendantIds(nodes, node.id).length
     return (
       <ConfirmDialog
-        title={`Delete ${node.kind}?`}
+        title={`Delete ${getHierarchyKindLabel(node.kind).toLowerCase()}?`}
         body={
           <>
             <p>
@@ -290,7 +294,7 @@ function EditNodeDialog({
 }) {
   const [parentId, setParentId] = useState<string>(node.parentId ?? '')
   const isFeatureLike = node.kind === 'feature' || node.kind === 'subfeature'
-  const parentLabel = node.kind === 'feature' ? 'Parent module' : 'Parent feature'
+  const parentLabel = node.kind === 'feature' ? 'Parent area' : 'Parent capability'
   const parentField = isFeatureLike ? (
     <Field label={parentLabel} htmlFor="scope-node-parent">
       <select
@@ -310,7 +314,7 @@ function EditNodeDialog({
 
   return (
     <NodeFormDialog
-      title={`Edit ${node.kind}`}
+      title={`Edit ${getHierarchyKindLabel(node.kind).toLowerCase()}`}
       description="Changes apply to the included scope and the generated Spec."
       submitLabel="Save changes"
       initialTitle={node.title}

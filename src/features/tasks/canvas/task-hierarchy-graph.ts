@@ -1,32 +1,19 @@
-import type {
-  FeatureHierarchyNode,
-  FeaturePriority,
-} from '@/features/feature-canvas/domain/hierarchy-schema'
-import {
-  getHiddenIdsByParent,
-  getSubfeatureGroups,
-} from '@/features/feature-canvas/domain/hierarchy-selectors'
+import { measureCapabilityNodeDimensions } from '@/features/feature-canvas/domain/hierarchy-schema'
+import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
+import { getHiddenIdsByParent } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import {
   type HierarchyLayoutNode,
   type NodeDimensionsMap,
-  SUBFEATURES_CONTAINER_KIND,
-  TASKS_CONTAINER_KIND,
-  measureSubfeaturesContainer,
-  measureTasksContainer,
-  subfeaturesContainerNodeId,
   MAX_CONTAINER_PREVIEW_TASKS,
+  TASKS_CONTAINER_KIND,
+  measureTasksContainer,
   tasksContainerNodeId,
 } from '@/features/feature-canvas/layout/elk-layout'
 import { getGroupLabel } from '@/features/tasks/domain/task-selectors'
 import type { ImplementationTask } from '@/schemas/task'
 
 export {
-  MAX_CONTAINER_PREVIEW_TASKS,
-  SUBFEATURES_CONTAINER_WIDTH,
-  TASKS_CONTAINER_WIDTH,
-  measureSubfeaturesContainer,
   measureTasksContainer,
-  subfeaturesContainerNodeId,
   tasksContainerNodeId,
 } from '@/features/feature-canvas/layout/elk-layout'
 
@@ -42,7 +29,7 @@ export interface TaskContainerPreviewTask {
   title: string
   status: ImplementationTask['status']
   done: boolean
-  /** Canonical direct owner (feature or subfeature) of this task. */
+  /** Canonical direct owner (capability or behavior) of this task. */
   directOwnerId: string
   directOwnerTitle: string
 }
@@ -52,47 +39,23 @@ export type TaskContainerBranchKind = 'feature' | 'foundation' | 'module-technic
 export interface TaskContainerInfo {
   /** Stable canvas node id, unique per branch owner. */
   id: string
-  /** Feature id for product branches; derived technical-group id otherwise. */
+  /** Capability id for product branches; derived technical-group id otherwise. */
   ownerId: string
   ownerKind: FeatureHierarchyNode['kind']
   ownerTitle: string
-  /** How this container attaches to the hierarchy (R38.36.5 §2, §5, §6). */
+  /** How this task group attaches to the hierarchy. */
   branchKind: TaskContainerBranchKind
-  /**
-   * R38.40 §10: product collections whose tasks all carry valid subfeatures of
-   * the owning feature continue through the Subfeatures Container; legacy or
-   * mixed collections keep the truthful direct feature connection.
-   */
-  scope: 'feature' | 'subfeature'
-  /** Canvas node the container attaches to (feature, Subfeatures Container, or derived group). */
+  /** Canonical parent of the owning capability (area, Foundation, or recovery root). */
   parentId: string | null
   /**
-   * Complete aggregated branch collection in canonical workspace order:
-   * feature-direct tasks plus every subfeature-owned task of that feature
-   * (or the derived technical-group collection). Each task appears in
-   * exactly one container. Canonical task objects are referenced, never
-   * mutated or copied.
+   * Complete aggregated collection in canonical workspace order:
+   * capability-direct tasks plus every behavior-owned task of that capability
+   * (or the derived technical-group collection). Each task appears in exactly
+   * one task group. Canonical task objects are referenced, never mutated.
    */
   tasks: ImplementationTask[]
   previewTasks: TaskContainerPreviewTask[]
   doneCount: number
-  totalCount: number
-}
-
-export interface SubfeaturePreviewItem {
-  id: string
-  title: string
-  priority: FeaturePriority | null
-}
-
-export interface SubfeatureContainerInfo {
-  /** Stable canvas node id, unique per feature. */
-  id: string
-  featureId: string
-  featureTitle: string
-  /** All confirmed subfeatures of the feature in canonical order. */
-  subfeatures: SubfeaturePreviewItem[]
-  previewSubfeatures: SubfeaturePreviewItem[]
   totalCount: number
 }
 
@@ -105,10 +68,10 @@ export type DerivedHierarchyNodeKind =
   | 'recovery-group'
 
 /**
- * Presentation-only hierarchy node derived from canonical task metadata
- * (R38.36.5 §3–6). Rendered with the existing module/feature/project node
- * components; never inserted into the canonical product hierarchy and
- * never counted in canonical module/feature counts.
+ * Presentation-only hierarchy node derived from canonical task metadata.
+ * Rendered with the existing area/capability/project node components; never
+ * inserted into the canonical product hierarchy and never counted in
+ * canonical area/capability counts.
  */
 export interface DerivedHierarchyNode {
   id: string
@@ -117,7 +80,7 @@ export interface DerivedHierarchyNode {
   title: string
   order: number
   derivedKind: DerivedHierarchyNodeKind
-  /** Owning canonical module for module-technical groups, else null. */
+  /** Owning canonical area for module-technical groups, else null. */
   moduleId: string | null
   /** Technical taxonomy key for derived groups, else null. */
   groupKey: string | null
@@ -126,9 +89,6 @@ export interface DerivedHierarchyNode {
 export interface TaskHierarchyGraph {
   containers: TaskContainerInfo[]
   containersByOwner: Map<string, TaskContainerInfo>
-  /** One grouped Subfeatures Container per feature that has subfeatures. */
-  subfeatureContainers: SubfeatureContainerInfo[]
-  subfeatureContainersByFeature: Map<string, SubfeatureContainerInfo>
   /** Derived (presentation-only) hierarchy nodes: Foundation, technical groups, recovery. */
   derivedNodes: DerivedHierarchyNode[]
   derivedNodeById: Map<string, DerivedHierarchyNode>
@@ -136,7 +96,7 @@ export interface TaskHierarchyGraph {
   recoveryNodeId: string | null
   /** Tasks whose references resolve to no valid hierarchy node, in input order. */
   unresolvedTasks: ImplementationTask[]
-  /** Hierarchy nodes (subfeatures grouped away) plus derived and container pseudo-nodes. */
+  /** Canonical graph nodes (behaviors embedded inside capabilities) plus derived nodes and task groups. */
   layoutNodes: HierarchyLayoutNode[]
   dimensions: NodeDimensionsMap
 }
@@ -148,10 +108,10 @@ export interface TaskDirectOwner {
 }
 
 /**
- * First valid canonical owner reference (subfeatures before features, in
- * declared order). Drill-down surfaces use this to keep showing whether a
- * task is feature-direct or belongs to a specific subfeature, even though
- * the canvas aggregates tasks per feature branch.
+ * First valid canonical owner reference (behaviors before capabilities, in
+ * declared order). Drill-down surfaces use this to show whether a task is
+ * capability-direct or belongs to a specific behavior, even though the
+ * Build Map aggregates tasks per capability branch.
  */
 export function resolveTaskDirectOwner(
   task: ImplementationTask,
@@ -173,14 +133,14 @@ export type TaskOwnership =
   | { kind: 'unresolved' }
 
 /**
- * Canonical ownership resolution (R38.36.5 §5–6). The first reference that
- * resolves to a valid product ancestor wins (subfeature → its valid parent
- * feature, or a feature/module reference directly). Tasks with no
- * references, or references only to the project root, are intentional
- * project-wide work with no product owner. Tasks whose references are all
- * missing or invalid are unresolved: they are preserved in the recovery
- * group and must not be reclassified as Foundation, because a broken
- * reference does not make a task technical infrastructure.
+ * Canonical ownership resolution. The first reference that resolves to a
+ * valid product ancestor wins (behavior → its valid parent capability, or a
+ * capability/area reference directly). Tasks with no references, or
+ * references only to the project root, are intentional project-wide work
+ * with no product owner. Tasks whose references are all missing or invalid
+ * are unresolved: they are preserved in the recovery group and must not be
+ * reclassified as Foundation, because a broken reference does not make a
+ * task technical infrastructure.
  */
 export function resolveTaskOwnership(
   task: ImplementationTask,
@@ -221,7 +181,7 @@ interface TechnicalGroupDef {
   pattern: RegExp
 }
 
-/** Display order for the technical taxonomy (R38.36.5 §4). */
+/** Display order for the technical taxonomy. */
 const TECHNICAL_GROUP_ORDER: Record<string, number> = {
   'project-setup': 0,
   'shared-ui-system': 1,
@@ -232,7 +192,7 @@ const TECHNICAL_GROUP_ORDER: Record<string, number> = {
 }
 
 /**
- * Title-pattern priority for classifying ownerless/module-wide tasks.
+ * Title-pattern priority for classifying ownerless/area-wide tasks.
  * Specific infrastructure signals are tested before generic project-setup
  * signals so e.g. "Set up shared design system" lands in Shared UI system,
  * not Project setup. Group metadata wins for verification tasks.
@@ -277,7 +237,7 @@ const TECHNICAL_GROUP_TITLES: Record<string, string> = Object.fromEntries(
 )
 
 /**
- * Derives the technical group for a task without a product-feature owner
+ * Derives the technical group for a task without a product-capability owner
  * from its structured metadata (groupId first for verification, then the
  * task title's infrastructure signals, then the groupId label). Only
  * groups that actually receive tasks are ever created.
@@ -313,7 +273,7 @@ interface TechnicalBucket {
   title: string
   groupKey: string
   branchKind: 'foundation' | 'module-technical'
-  /** Foundation node id or owning canonical module id. */
+  /** Foundation node id or owning canonical area id. */
   parentId: string
   moduleId: string | null
   firstSeen: number
@@ -321,16 +281,16 @@ interface TechnicalBucket {
 }
 
 /**
- * Derives the Task Canvas graph from the confirmed Feature Canvas
- * hierarchy and the canonical task artifact. Pure presentation data: task
- * objects, prerequisites, and hierarchy nodes are never mutated.
+ * Derives the Build Map graph from the confirmed Features Map hierarchy and
+ * the canonical task artifact. Pure presentation data: task objects,
+ * prerequisites, and hierarchy nodes are never mutated.
  *
- * Structure (R38.36.5 §2): Project → Foundation → technical group → Tasks
- * for ownerless project-wide work; Project → Module → technical group →
- * Tasks for module-wide work; the recovery branch preserves tasks with
- * unresolved references. Product tasks aggregate per feature (direct +
- * subfeature-owned) as before. No Tasks Container is ever parented to the
- * project root or directly to a module.
+ * Structure: Project → Area → Capability (behaviors embedded; task group
+ * directly attached) for product work; Project → Foundation → technical
+ * group → task group for ownerless project-wide work; Project → Area →
+ * technical group → task group for area-wide work; the recovery branch
+ * preserves tasks with unresolved references. Behaviors are never separate
+ * graph nodes and no synthetic intermediate subfeatures container exists.
  */
 export function buildTaskHierarchyGraph(
   hierarchyNodes: readonly FeatureHierarchyNode[],
@@ -418,8 +378,8 @@ export function buildTaskHierarchyGraph(
   const sortedModuleBuckets = sortBuckets(moduleBuckets.values())
 
   // Derived presentation nodes. Foundation sorts before the canonical
-  // modules; recovery sorts after everything; module-technical groups
-  // sort after the module's product features.
+  // areas; recovery sorts after everything; module-technical groups
+  // sort after the area's product capabilities.
   const derivedNodes: DerivedHierarchyNode[] = []
   const derivedNodeById = new Map<string, DerivedHierarchyNode>()
   const addDerived = (node: DerivedHierarchyNode) => {
@@ -501,18 +461,15 @@ export function buildTaskHierarchyGraph(
     })
   }
 
+  const behaviorCountByFeature = new Map<string, number>()
+  for (const node of hierarchyNodes) {
+    if (node.kind !== 'subfeature' || !node.parentId) continue
+    behaviorCountByFeature.set(node.parentId, (behaviorCountByFeature.get(node.parentId) ?? 0) + 1)
+  }
+
   const containers: TaskContainerInfo[] = []
   const containersByOwner = new Map<string, TaskContainerInfo>()
   const dimensions: NodeDimensionsMap = {}
-  const subfeatureIdsByFeature = new Map<string, Set<string>>()
-  for (const node of hierarchyNodes) {
-    if (node.kind !== 'subfeature' || !node.parentId) {
-      continue
-    }
-    const ids = subfeatureIdsByFeature.get(node.parentId) ?? new Set<string>()
-    ids.add(node.id)
-    subfeatureIdsByFeature.set(node.parentId, ids)
-  }
 
   const buildContainer = (
     ownerId: string,
@@ -524,23 +481,12 @@ export function buildTaskHierarchyGraph(
   ): TaskContainerInfo => {
     const ownedTasks = entries.map((entry) => entry.task)
     const fallbackDirect: TaskDirectOwner = { id: ownerId, kind: ownerKind, title: ownerTitle }
-    const featureSubfeatureIds =
-      branchKind === 'feature' ? subfeatureIdsByFeature.get(ownerId) : undefined
-    const allTasksSubfeatureOwned =
-      !!featureSubfeatureIds &&
-      featureSubfeatureIds.size > 0 &&
-      ownedTasks.length > 0 &&
-      ownedTasks.every((task) =>
-        (task.subfeatureIds ?? []).some((id) => featureSubfeatureIds.has(id)),
-      )
-    const scope: TaskContainerInfo['scope'] = allTasksSubfeatureOwned ? 'subfeature' : 'feature'
     const container: TaskContainerInfo = {
       id: tasksContainerNodeId(ownerId),
       ownerId,
       ownerKind,
       ownerTitle,
       branchKind,
-      scope,
       parentId,
       tasks: ownedTasks,
       previewTasks: entries.slice(0, MAX_CONTAINER_PREVIEW_TASKS).map((entry) => {
@@ -563,11 +509,12 @@ export function buildTaskHierarchyGraph(
     return container
   }
 
-  // Product-feature containers in canonical hierarchy order.
+  // Product-capability task groups in canonical hierarchy order.
   for (const node of hierarchyNodes) {
     if (node.kind !== 'feature') {
       continue
     }
+    dimensions[node.id] = measureCapabilityNodeDimensions(behaviorCountByFeature.get(node.id) ?? 0)
     const entries = tasksByFeature.get(node.id)
     if (entries && entries.length > 0) {
       containers.push(
@@ -612,27 +559,6 @@ export function buildTaskHierarchyGraph(
     )
   }
 
-  const subfeatureContainers: SubfeatureContainerInfo[] = []
-  const subfeatureContainersByFeature = new Map<string, SubfeatureContainerInfo>()
-  for (const group of getSubfeatureGroups(hierarchyNodes)) {
-    const items: SubfeaturePreviewItem[] = group.subfeatures.map((sub) => ({
-      id: sub.id,
-      title: sub.title,
-      priority: sub.priority,
-    }))
-    const container: SubfeatureContainerInfo = {
-      id: subfeaturesContainerNodeId(group.featureId),
-      featureId: group.featureId,
-      featureTitle: group.featureTitle,
-      subfeatures: items,
-      previewSubfeatures: items.slice(0, MAX_CONTAINER_PREVIEW_TASKS),
-      totalCount: items.length,
-    }
-    subfeatureContainers.push(container)
-    subfeatureContainersByFeature.set(group.featureId, container)
-    dimensions[container.id] = measureSubfeaturesContainer(container.totalCount)
-  }
-
   const layoutNodes: HierarchyLayoutNode[] = [
     ...hierarchyNodes
       .filter((node) => node.kind !== 'subfeature')
@@ -648,17 +574,10 @@ export function buildTaskHierarchyGraph(
       parentId: node.parentId,
       order: node.order,
     })),
-    ...subfeatureContainers.map((container) => ({
-      id: container.id,
-      kind: SUBFEATURES_CONTAINER_KIND,
-      parentId: container.featureId,
-      order: 0,
-    })),
     ...containers.map((container) => ({
       id: container.id,
       kind: TASKS_CONTAINER_KIND,
-      // Layout keeps the established hierarchy column; only the drawn edge is
-      // routed through the Subfeatures Container for subfeature-owned work.
+      // Task groups attach directly to their owning capability/derived group.
       parentId: container.ownerId,
       order: 0,
     })),
@@ -667,8 +586,6 @@ export function buildTaskHierarchyGraph(
   return {
     containers,
     containersByOwner,
-    subfeatureContainers,
-    subfeatureContainersByFeature,
     derivedNodes,
     derivedNodeById,
     foundationNodeId: sortedFoundationBuckets.length > 0 ? FOUNDATION_NODE_ID : null,
@@ -680,11 +597,10 @@ export function buildTaskHierarchyGraph(
 }
 
 /**
- * Collapse projection over a built graph (R38.36.5 §9): a container,
- * subfeatures container, or derived node is visible only when neither it
- * nor any ancestor (feature, module, Foundation, recovery branch) is
- * collapsed. Pure filtering — canonical data is never mutated, and
- * removing a collapsed id restores the actual children.
+ * Collapse projection over a built graph: a task group or derived node is
+ * visible only when neither it nor any ancestor (capability, area,
+ * Foundation, recovery branch) is collapsed. Pure filtering — canonical data
+ * is never mutated, and removing a collapsed id restores the actual children.
  */
 export function filterVisibleTaskHierarchyGraph(
   graph: TaskHierarchyGraph,
@@ -697,36 +613,36 @@ export function filterVisibleTaskHierarchyGraph(
   const visibleLayoutNodes = graph.layoutNodes.filter((node) => !hidden.has(node.id))
   const visibleIds = new Set(visibleLayoutNodes.map((node) => node.id))
   const containers = graph.containers.filter((container) => visibleIds.has(container.id))
-  const subfeatureContainers = graph.subfeatureContainers.filter((container) =>
-    visibleIds.has(container.id),
-  )
   const derivedNodes = graph.derivedNodes.filter((node) => visibleIds.has(node.id))
+  const collapsedSet = new Set(collapsedIds)
+  const dimensions: NodeDimensionsMap = { ...graph.dimensions }
+  for (const node of visibleLayoutNodes) {
+    if (node.kind === 'feature' && collapsedSet.has(node.id)) {
+      dimensions[node.id] = measureCapabilityNodeDimensions(0, true)
+    }
+  }
   return {
     ...graph,
     containers,
     containersByOwner: new Map(containers.map((container) => [container.ownerId, container])),
-    subfeatureContainers,
-    subfeatureContainersByFeature: new Map(
-      subfeatureContainers.map((container) => [container.featureId, container]),
-    ),
     derivedNodes,
     derivedNodeById: new Map(derivedNodes.map((node) => [node.id, node])),
     foundationNodeId: visibleIds.has(FOUNDATION_NODE_ID) ? graph.foundationNodeId : null,
     recoveryNodeId: visibleIds.has(RECOVERY_NODE_ID) ? graph.recoveryNodeId : null,
     layoutNodes: visibleLayoutNodes,
+    dimensions,
   }
 }
 
 /**
- * Phase projection over a graph built from phase-scoped tasks (R38.38 §6):
- * the builder already scoped every container — including preview/counts,
- * dimensions, and Foundation/technical buckets — to the matching tasks, so
- * this retains only the canonical branches that own surviving containers:
- * those features, their module ancestors, the project root, and the
- * genuine subfeature context of surviving features. Unrelated branches
- * are removed whole, leaving no empty modules, orphan containers, or
- * disconnected nodes. Pure presentation filtering — canonical tasks and
- * hierarchy data are never mutated.
+ * Phase projection over a graph built from phase-scoped tasks: the builder
+ * already scoped every task group — including previews/counts, dimensions,
+ * and Foundation/technical buckets — to the matching tasks, so this retains
+ * only the canonical branches that own surviving task groups: those
+ * capabilities, their area ancestors, the project root, and derived task
+ * branches. Unrelated branches are removed whole, leaving no empty areas,
+ * orphan task groups, or disconnected nodes. Pure presentation filtering —
+ * canonical tasks and hierarchy data are never mutated.
  */
 export function filterTaskHierarchyGraphToPopulatedBranches(
   graph: TaskHierarchyGraph,
@@ -751,14 +667,8 @@ export function filterTaskHierarchyGraphToPopulatedBranches(
       survivingModuleIds.add(node.parentId)
     }
   }
-  const subfeatureContainers = graph.subfeatureContainers.filter((container) =>
-    survivingFeatureIds.has(container.featureId),
-  )
   const layoutNodes = graph.layoutNodes.filter((node) => {
     if (derivedIds.has(node.id)) return true
-    if (node.kind === SUBFEATURES_CONTAINER_KIND) {
-      return node.parentId !== null && survivingFeatureIds.has(node.parentId)
-    }
     if (node.kind === TASKS_CONTAINER_KIND) return true
     if (node.kind === 'project') return true
     if (node.kind === 'module') return survivingModuleIds.has(node.id)
@@ -767,15 +677,11 @@ export function filterTaskHierarchyGraphToPopulatedBranches(
   })
   return {
     ...graph,
-    subfeatureContainers,
-    subfeatureContainersByFeature: new Map(
-      subfeatureContainers.map((container) => [container.featureId, container]),
-    ),
     layoutNodes,
   }
 }
 
-export type TaskHierarchyEdgeKind = 'hierarchy' | 'subfeatures' | 'tasks'
+export type TaskHierarchyEdgeKind = 'hierarchy' | 'tasks'
 
 export interface TaskHierarchyEdgeSpec {
   id: string
@@ -785,13 +691,10 @@ export interface TaskHierarchyEdgeSpec {
 }
 
 /**
- * Logical connections for the visible graph (R38.36.5 §10, R38.40 §10):
- * module/feature (canonical or derived) nodes connect from their parent; a
- * Subfeatures Container connects from its feature; a Tasks Container
- * connects from its attached parent — the Subfeatures Container when every
- * task carries a valid subfeature of the owning feature, the feature node for
- * legacy or mixed collections, or the derived technical group. Never from the
- * project root or a module. Both endpoints must be visible, so collapsing a
+ * Logical connections for the visible graph: area/capability (canonical or
+ * derived) nodes connect from their parent; each task group connects
+ * directly from the capability or derived group that owns it. Never from the
+ * project root or an area. Both endpoints must be visible, so collapsing a
  * branch removes its edges.
  */
 export function buildTaskHierarchyEdges(
@@ -799,7 +702,6 @@ export function buildTaskHierarchyEdges(
   visibleLayoutNodeIds: ReadonlySet<string>,
 ): TaskHierarchyEdgeSpec[] {
   const edges: TaskHierarchyEdgeSpec[] = []
-  const containerByNodeId = new Map(graph.containers.map((container) => [container.id, container]))
   for (const node of graph.layoutNodes) {
     if (
       !node.parentId ||
@@ -815,25 +717,10 @@ export function buildTaskHierarchyEdges(
         target: node.id,
         edgeKind: 'hierarchy',
       })
-    } else if (node.kind === SUBFEATURES_CONTAINER_KIND) {
+    } else if (node.kind === TASKS_CONTAINER_KIND) {
       edges.push({
         id: `e_${node.parentId}__${node.id}`,
         source: node.parentId,
-        target: node.id,
-        edgeKind: 'subfeatures',
-      })
-    } else if (node.kind === TASKS_CONTAINER_KIND) {
-      const container = containerByNodeId.get(node.id)
-      const source =
-        container?.branchKind === 'feature' && container.scope === 'subfeature'
-          ? subfeaturesContainerNodeId(container.ownerId)
-          : node.parentId
-      if (!source || !visibleLayoutNodeIds.has(source)) {
-        continue
-      }
-      edges.push({
-        id: `e_${source}__${node.id}`,
-        source,
         target: node.id,
         edgeKind: 'tasks',
       })

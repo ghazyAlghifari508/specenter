@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   NODE_DIMENSIONS_BY_KIND,
+  measureCapabilityNodeDimensions,
   type FeatureHierarchyNode,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import {
@@ -20,10 +21,8 @@ import {
   buildTaskHierarchyGraph,
   filterTaskHierarchyGraphToPopulatedBranches,
   filterVisibleTaskHierarchyGraph,
-  measureSubfeaturesContainer,
   measureTasksContainer,
   resolveTaskOwnership,
-  subfeaturesContainerNodeId,
   tasksContainerNodeId,
   type TaskHierarchyGraph,
 } from '@/features/tasks/canvas/task-hierarchy-graph'
@@ -345,19 +344,17 @@ describe('task hierarchy graph derivation', () => {
     expect(measureTasksContainer(12).width).toBe(measureTasksContainer(3).width)
   })
 
-  it('creates no task containers without tasks but keeps grouped subfeatures', () => {
+  it('creates no task containers without tasks and embeds behaviors in capability dimensions', () => {
     const { nodes, signInId, sessionsId } = hierarchyFixture()
     const graph = buildTaskHierarchyGraph(nodes, [])
     expect(graph.containers).toEqual([])
-    const grouped = graph.subfeatureContainersByFeature.get('feat_auth')!
-    expect(grouped.id).toBe(subfeaturesContainerNodeId('feat_auth'))
-    expect(grouped.totalCount).toBe(2)
-    expect(grouped.subfeatures.map((s) => s.id)).toEqual([signInId, sessionsId])
-    expect(graph.subfeatureContainersByFeature.has('feat_billing')).toBe(false)
     const layoutIds = graph.layoutNodes.map((node) => node.id)
     expect(layoutIds).toContain('feat_auth')
     expect(layoutIds).not.toContain(signInId)
-    expect(layoutIds).toContain(subfeaturesContainerNodeId('feat_auth'))
+    expect(layoutIds).not.toContain(sessionsId)
+    expect(graph.layoutNodes.some((node) => node.kind === 'subfeatures-container')).toBe(false)
+    expect(graph.dimensions.feat_auth).toEqual(measureCapabilityNodeDimensions(2))
+    expect(graph.dimensions.feat_billing).toEqual(measureCapabilityNodeDimensions(0))
   })
 
   it('does not mutate hierarchy nodes or task prerequisites', () => {
@@ -378,7 +375,7 @@ describe('task hierarchy graph derivation', () => {
     expect(tasks).toEqual(tasksBefore)
   })
 
-  it('groups confirmed subfeatures into one compact container per feature', () => {
+  it('sizes capability nodes compactly for large embedded behavior lists', () => {
     const nodes: FeatureHierarchyNode[] = [
       {
         id: 'p',
@@ -418,15 +415,13 @@ describe('task hierarchy graph derivation', () => {
       })),
     ]
     const graph = buildTaskHierarchyGraph(nodes, [])
-    const grouped = graph.subfeatureContainersByFeature.get('f')!
-    expect(graph.subfeatureContainers).toHaveLength(1)
-    expect(grouped.totalCount).toBe(5)
-    expect(grouped.previewSubfeatures.map((s) => s.id)).toEqual(['s0', 's1', 's2'])
-    expect(grouped.subfeatures.map((s) => s.id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
-    expect(measureSubfeaturesContainer(5).height).toBeGreaterThan(
-      measureSubfeaturesContainer(3).height,
+    expect(graph.layoutNodes.some((node) => node.kind === 'subfeatures-container')).toBe(false)
+    expect(graph.layoutNodes.some((node) => node.kind === 'subfeature')).toBe(false)
+    expect(graph.dimensions.f).toEqual(measureCapabilityNodeDimensions(5))
+    expect(measureCapabilityNodeDimensions(5).height).toBeGreaterThan(
+      measureCapabilityNodeDimensions(3).height,
     )
-    expect(measureSubfeaturesContainer(5).width).toBe(measureSubfeaturesContainer(3).width)
+    expect(measureCapabilityNodeDimensions(5).width).toBe(measureCapabilityNodeDimensions(3).width)
     expect(nodes).toHaveLength(8)
   })
 
@@ -468,7 +463,6 @@ describe('task hierarchy graph derivation', () => {
       }
     }
 
-    const subContainerId = subfeaturesContainerNodeId('feat_auth')
     const authTasksId = tasksContainerNodeId('feat_auth')
     const billingTasksId = tasksContainerNodeId('feat_billing')
     const moduleGroup = graph.derivedNodes.find((d) => d.derivedKind === 'module-group')!
@@ -476,44 +470,38 @@ describe('task hierarchy graph derivation', () => {
     const foundationGroup = graph.derivedNodes.find((d) => d.derivedKind === 'foundation-group')!
     const foundationTasksId = tasksContainerNodeId(foundationGroup.id)
 
-    // Exactly one grouped subfeatures container, flowing feature → subs → tasks.
-    expect(graph.layoutNodes.filter((n) => n.kind === 'subfeatures-container')).toHaveLength(1)
-    expect(rect(subContainerId).x).toBeGreaterThan(rect('feat_auth').x)
-    expect(rect(authTasksId).x).toBeGreaterThan(rect(subContainerId).x)
-    // Billing has no subfeatures: tasks attach directly right of the feature.
+    // No synthetic subfeatures container exists; behaviors are embedded in
+    // the capability node, so each task group attaches directly right of its
+    // owning capability/group in one shared tasks column.
+    expect(graph.layoutNodes.some((n) => n.kind === 'subfeatures-container')).toBe(false)
+    expect(rect(authTasksId).x).toBe(rect('feat_auth').x + rect('feat_auth').width + 80)
+    expect(rect(billingTasksId).x).toBe(rect(authTasksId).x)
     expect(rect(billingTasksId).x).toBeGreaterThan(rect('feat_billing').x)
-    expect(graph.subfeatureContainersByFeature.has('feat_billing')).toBe(false)
 
     // Every member of a branch is vertically centered in the same band.
-    expect(Math.abs(centerY('feat_auth') - centerY(subContainerId))).toBeLessThanOrEqual(1)
     expect(Math.abs(centerY('feat_auth') - centerY(authTasksId))).toBeLessThanOrEqual(1)
     expect(Math.abs(centerY('feat_billing') - centerY(billingTasksId))).toBeLessThanOrEqual(1)
 
-    // Sibling features share one column; branch bands are vertically disjoint rows.
+    // Sibling capabilities share one column; branch bands are vertically disjoint rows.
     expect(positions['feat_billing']!.x).toBe(positions['feat_auth']!.x)
     const authBandBottom = Math.max(
-      ...['feat_auth', subContainerId, authTasksId].map((id) => rect(id).y + rect(id).height),
+      ...['feat_auth', authTasksId].map((id) => rect(id).y + rect(id).height),
     )
     const billingBandTop = Math.min(...['feat_billing', billingTasksId].map((id) => rect(id).y))
     expect(authBandBottom).toBeLessThanOrEqual(billingBandTop)
 
-    // Foundation occupies the module column before product modules; its group
-    // occupies the feature column. Foundation has no subfeatures container,
-    // so its tasks sit in the compact column right of the feature-level
-    // group — NOT the far column reserved for auth's genuine subfeatures
-    // container (R38.37 §5).
+    // Foundation occupies the area column before product areas; its group
+    // occupies the capability column and shares the same tasks column.
     expect(rect(FOUNDATION_NODE_ID).x).toBe(rect(platformId).x)
     expect(rect(foundationGroup.id).x).toBe(rect('feat_auth').x)
-    expect(rect(foundationTasksId).x).toBe(rect('feat_billing').x + rect('feat_billing').width + 80)
-    expect(rect(foundationTasksId).x).toBeLessThan(rect(authTasksId).x)
+    expect(rect(foundationTasksId).x).toBe(rect(authTasksId).x)
     expect(rect(foundationTasksId).y).toBeLessThan(rect(platformId).y)
 
-    // Module-wide work sits in an intermediate group inside its module, in
-    // the same compact tasks column (no subfeatures) below the module's
-    // product feature rows.
+    // Area-wide work sits in an intermediate group inside its area, in the
+    // same tasks column below the area's product capability rows.
     expect(moduleGroup.parentId).toBe(platformId)
     expect(rect(moduleGroup.id).x).toBe(rect('feat_auth').x)
-    expect(rect(moduleTasksId).x).toBe(rect(foundationTasksId).x)
+    expect(rect(moduleTasksId).x).toBe(rect(authTasksId).x)
     expect(rect(moduleTasksId).y).toBeGreaterThan(rect('feat_billing').y)
 
     // A parent aligns with the ACTUAL centre of its middle direct child
@@ -544,7 +532,7 @@ describe('task hierarchy graph derivation', () => {
     ).toEqual(positions)
   })
 
-  it('uses the shared engine for the Feature Canvas canonical hierarchy, grouping subfeatures', () => {
+  it('uses the shared engine for the Features Map hierarchy with embedded behaviors', () => {
     const { nodes } = hierarchyFixture()
     const positions = computeHierarchyLayoutPositions(
       nodes.map((node) => ({
@@ -557,19 +545,17 @@ describe('task hierarchy graph derivation', () => {
     const signIn = nodes.find((node) => node.title === 'Sign in')!
     const billing = nodes.find((node) => node.title === 'Billing')!
 
-    // One synthesized subfeatures container right of its feature; none for
-    // features without subfeatures.
-    const containerId = subfeaturesContainerNodeId('feat_auth')
-    expect(positions[containerId]).toBeDefined()
-    expect(positions[containerId]!.x).toBeGreaterThan(positions['feat_auth']!.x)
-    expect(positions[subfeaturesContainerNodeId('feat_billing')]).toBeUndefined()
+    // Behaviors are embedded rows, never separate graph nodes or containers.
+    expect(positions[signIn.id]).toBeUndefined()
+    expect(positions['feat_auth']).toBeDefined()
+    expect(Object.keys(positions).some((id) => id.startsWith('subfeatures:'))).toBe(false)
 
-    // Canonical subfeatures keep positions inside the container column.
-    expect(positions[signIn.id]!.x).toBe(positions[containerId]!.x)
-
-    // Sibling features share the feature column as independent vertical rows.
+    // Sibling capabilities share the capability column; the measured height
+    // for embedded behaviors keeps the next branch row clear.
     expect(positions[billing.id]!.x).toBe(positions['feat_auth']!.x)
-    expect(positions[billing.id]!.y).toBeGreaterThan(positions[signIn.id]!.y)
+    expect(positions[billing.id]!.y).toBe(
+      positions['feat_auth']!.y + measureCapabilityNodeDimensions(2).height + 24,
+    )
   })
 })
 
@@ -585,11 +571,15 @@ describe('unified hierarchy projection (R38.36.5 §8)', () => {
     // Collapsed module: descendant groups disappear too.
     expect(getVisibleSubfeatureGroups(nodes, [platformId])).toEqual([])
 
-    // Task Canvas groups from the same valid canonical records.
+    // Build Map embeds the same canonical behaviors in capability nodes.
     const graph = buildTaskHierarchyGraph(nodes, [])
-    expect(graph.subfeatureContainers.map((c) => c.featureId)).toEqual(all.map((g) => g.featureId))
-    expect(graph.subfeatureContainersByFeature.has('feat_billing')).toBe(false)
-    expect(graph.subfeatureContainersByFeature.has('feat_analytics')).toBe(false)
+    expect(graph.layoutNodes.some((node) => node.kind === 'subfeatures-container')).toBe(false)
+    expect(graph.layoutNodes.some((node) => node.kind === 'subfeature')).toBe(false)
+    expect(graph.dimensions.feat_auth).toEqual(
+      measureCapabilityNodeDimensions(all[0]!.subfeatures.length),
+    )
+    expect(graph.dimensions.feat_billing).toEqual(measureCapabilityNodeDimensions(0))
+    expect(graph.dimensions.feat_analytics).toEqual(measureCapabilityNodeDimensions(0))
   })
 
   it('excludes subfeatures attached to invalid parents', () => {
@@ -610,9 +600,8 @@ describe('unified hierarchy projection (R38.36.5 §8)', () => {
     const graph = buildTaskHierarchyGraph(extended, [
       makeTask({ id: 'o1', featureIds: [], subfeatureIds: ['sub_orphan'] }),
     ])
-    expect(graph.subfeatureContainers.flatMap((c) => c.subfeatures.map((s) => s.id))).not.toContain(
-      'sub_orphan',
-    )
+    expect(graph.layoutNodes.some((node) => node.id === 'sub_orphan')).toBe(false)
+    expect(graph.layoutNodes.some((node) => node.kind === 'subfeatures-container')).toBe(false)
     // A task pointing only at the orphaned subfeature is unresolved, not Foundation.
     expect(graph.containersByOwner.get(RECOVERY_GROUP_ID)!.tasks.map((t) => t.id)).toEqual(['o1'])
     expect(graph.foundationNodeId).toBeNull()
@@ -763,8 +752,8 @@ describe('Foundation branch and technical grouping (R38.36.5 §2–4)', () => {
   })
 })
 
-describe('feature/subfeatures/tasks connections (R38.36.5 §10)', () => {
-  it('connects the aggregated Tasks Container from the feature, not via Subfeatures', () => {
+describe('capability/behavior/task connections', () => {
+  it('connects the implementation task group directly from its capability', () => {
     const { nodes, signInId } = hierarchyFixture()
     const tasks = [
       makeTask({ id: 'direct', featureIds: ['feat_auth'] }),
@@ -772,20 +761,13 @@ describe('feature/subfeatures/tasks connections (R38.36.5 §10)', () => {
     ]
     const graph = buildTaskHierarchyGraph(nodes, tasks)
     const { edges } = visibleEdges(graph)
-    const subContainerId = subfeaturesContainerNodeId('feat_auth')
     const tasksId = tasksContainerNodeId('feat_auth')
-    expect(edges).toContainEqual(
-      expect.objectContaining({
-        source: 'feat_auth',
-        target: subContainerId,
-        edgeKind: 'subfeatures',
-      }),
-    )
     expect(edges).toContainEqual(
       expect.objectContaining({ source: 'feat_auth', target: tasksId, edgeKind: 'tasks' }),
     )
-    expect(edges.some((e) => e.source === subContainerId && e.target === tasksId)).toBe(false)
-    // One aggregated container; tasks retain direct ownership internally.
+    expect(edges.some((e) => e.edgeKind === 'tasks' && e.source === 'feat_auth')).toBe(true)
+    expect(edges.some((e) => e.edgeKind === 'hierarchy' && e.source === 'feat_auth')).toBe(false)
+    // One aggregated task group; tasks retain direct ownership internally.
     expect(graph.containers.filter((c) => c.ownerId === 'feat_auth')).toHaveLength(1)
     expect(graph.containersByOwner.get('feat_auth')!.previewTasks).toEqual([
       expect.objectContaining({ id: 'direct', directOwnerId: 'feat_auth' }),
@@ -793,7 +775,7 @@ describe('feature/subfeatures/tasks connections (R38.36.5 §10)', () => {
     ])
   })
 
-  it('continues fully subfeature-owned product collections through the Subfeatures Container (R38.40)', () => {
+  it('attaches behavior-only task collections directly and hides them with the capability', () => {
     const { nodes, signInId, sessionsId } = hierarchyFixture()
     const tasks = [
       makeTask({ id: 's1', featureIds: ['feat_auth'], subfeatureIds: [signInId] }),
@@ -801,46 +783,22 @@ describe('feature/subfeatures/tasks connections (R38.36.5 §10)', () => {
     ]
     const graph = buildTaskHierarchyGraph(nodes, tasks)
     const { visible, edges } = visibleEdges(graph)
-    const subContainerId = subfeaturesContainerNodeId('feat_auth')
     const tasksId = tasksContainerNodeId('feat_auth')
     const container = graph.containersByOwner.get('feat_auth')!
 
-    expect(container.scope).toBe('subfeature')
     expect(container.tasks.map((task) => task.id)).toEqual(['s1', 's2'])
+    expect(container.previewTasks.map((task) => task.directOwnerId)).toEqual([signInId, sessionsId])
     expect(edges).toContainEqual(
-      expect.objectContaining({
-        source: subContainerId,
-        target: tasksId,
-        edgeKind: 'tasks',
-      }),
+      expect.objectContaining({ source: 'feat_auth', target: tasksId, edgeKind: 'tasks' }),
     )
-    expect(edges.some((edge) => edge.source === 'feat_auth' && edge.target === tasksId)).toBe(false)
-    // Layout keeps the established Tasks column; the edge carries the
-    // subfeature-owned relationship.
     expect(visible.layoutNodes.find((node) => node.id === tasksId)?.parentId).toBe('feat_auth')
 
-    // Collapsing the owning feature still hides the whole chain.
     const collapsed = visibleEdges(graph, ['feat_auth'])
     expect(collapsed.edges.some((edge) => edge.target === tasksId)).toBe(false)
-    expect(collapsed.visible.layoutNodes.some((node) => node.id === subContainerId)).toBe(false)
+    expect(collapsed.visible.containersByOwner.has('feat_auth')).toBe(false)
   })
 
-  it('keeps mixed legacy collections attached to the feature (R38.40)', () => {
-    const { nodes, signInId } = hierarchyFixture()
-    const graph = buildTaskHierarchyGraph(nodes, [
-      makeTask({ id: 'legacy', featureIds: ['feat_auth'] }),
-      makeTask({ id: 'new', featureIds: ['feat_auth'], subfeatureIds: [signInId] }),
-    ])
-    expect(graph.containersByOwner.get('feat_auth')!.scope).toBe('feature')
-    const { edges } = visibleEdges(graph)
-    expect(
-      edges.some(
-        (edge) => edge.source === 'feat_auth' && edge.target === tasksContainerNodeId('feat_auth'),
-      ),
-    ).toBe(true)
-  })
-
-  it('never emits root-to-tasks or module-to-tasks edges', () => {
+  it('never emits root-to-tasks or area-to-tasks edges', () => {
     const { nodes, rootId, platformId } = hierarchyFixture()
     const graph = buildTaskHierarchyGraph(nodes, [
       ...cartflowFoundationTasks(),
@@ -873,17 +831,16 @@ describe('collapse and expand behaviour (R38.36.5 §9)', () => {
     return { graph: buildTaskHierarchyGraph(nodes, tasks), nodes, platformId, rootId }
   }
 
-  it('collapsing a feature hides its subfeatures container, tasks container, and edges', () => {
+  it('collapsing a capability hides its behaviors, task group, and edges', () => {
     const { graph } = collapseFixture()
     const { visible, edges } = visibleEdges(graph, ['feat_auth'])
     const layoutIds = new Set(visible.layoutNodes.map((n) => n.id))
     expect(layoutIds.has('feat_auth')).toBe(true)
-    expect(layoutIds.has(subfeaturesContainerNodeId('feat_auth'))).toBe(false)
     expect(layoutIds.has(tasksContainerNodeId('feat_auth'))).toBe(false)
-    expect(visible.subfeatureContainersByFeature.has('feat_auth')).toBe(false)
     expect(visible.containersByOwner.has('feat_auth')).toBe(false)
-    expect(edges.some((e) => e.source === 'feat_auth' && e.edgeKind === 'subfeatures')).toBe(false)
     expect(edges.some((e) => e.target === tasksContainerNodeId('feat_auth'))).toBe(false)
+    // Collapsed capability shrinks to its header height without behavior rows.
+    expect(visible.dimensions.feat_auth).toEqual(measureCapabilityNodeDimensions(0, true))
     // Siblings remain.
     expect(visible.containersByOwner.has('feat_billing')).toBe(true)
   })
@@ -894,7 +851,6 @@ describe('collapse and expand behaviour (R38.36.5 §9)', () => {
     const layoutIds = new Set(visible.layoutNodes.map((n) => n.id))
     expect(layoutIds.has('feat_auth')).toBe(false)
     expect(layoutIds.has('feat_billing')).toBe(false)
-    expect(layoutIds.has(subfeaturesContainerNodeId('feat_auth'))).toBe(false)
     expect(layoutIds.has(tasksContainerNodeId('feat_auth'))).toBe(false)
     expect(layoutIds.has(tasksContainerNodeId('feat_billing'))).toBe(false)
     const moduleGroup = graph.derivedNodes.find((d) => d.derivedKind === 'module-group')!
@@ -930,9 +886,7 @@ describe('collapse and expand behaviour (R38.36.5 §9)', () => {
     expect(graph.containers.map((c) => c.id)).toEqual(before)
     const restored = filterVisibleTaskHierarchyGraph(graph, [])
     expect(restored.containers.map((c) => c.id)).toEqual(before)
-    expect(restored.subfeatureContainers.map((c) => c.id)).toEqual(
-      graph.subfeatureContainers.map((c) => c.id),
-    )
+    expect(restored.dimensions.feat_auth).toEqual(graph.dimensions.feat_auth)
     expect(restored.layoutNodes.map((n) => n.id)).toEqual(graph.layoutNodes.map((n) => n.id))
   })
 })
@@ -1060,20 +1014,14 @@ describe('parent alignment and compact task spacing (R38.37)', () => {
     expect(centerYOf(positions, dims, 'root')).toBe(centerYOf(positions, dims, 'mod'))
   })
 
-  it('places tasks compactly without reserving an empty subfeatures column, per branch', () => {
+  it('places task groups directly right of their capability in one shared column', () => {
     const dims: Dims = {
       root: { width: 220, height: 60 },
       mod: { width: 200, height: 60 },
-      featCanonical: { width: 176, height: 56 },
-      subA: { width: 158, height: 34 },
-      subB: { width: 158, height: 34 },
-      [subfeaturesContainerNodeId('featCanonical')]: { width: 224, height: 90 },
+      featCanonical: measureCapabilityNodeDimensions(2),
       'tasks:featCanonical': { width: 224, height: 90 },
-      featPlain: { width: 176, height: 56 },
+      featPlain: measureCapabilityNodeDimensions(0),
       'tasks:featPlain': { width: 224, height: 90 },
-      featExplicit: { width: 176, height: 56 },
-      explicitSubs: { width: 224, height: 90 },
-      'tasks:featExplicit': { width: 224, height: 90 },
     }
     const nodes = [
       n('root', 'project', null, 0),
@@ -1084,43 +1032,32 @@ describe('parent alignment and compact task spacing (R38.37)', () => {
       n('tasks:featCanonical', 'tasks-container', 'featCanonical', 0),
       n('featPlain', 'feature', 'mod', 1),
       n('tasks:featPlain', 'tasks-container', 'featPlain', 0),
-      n('featExplicit', 'feature', 'mod', 2),
-      n('explicitSubs', 'subfeatures-container', 'featExplicit', 0),
-      n('tasks:featExplicit', 'tasks-container', 'featExplicit', 0),
     ]
     const positions = computeHierarchyLayoutPositions(nodes, dims)
     const featureX = positions.featPlain!.x
-    const subfeaturesX = featureX + 176 + 80
+    const tasksX = featureX + 236 + 80
 
-    // No subfeatures: tasks occupy the NEXT column right of the feature.
-    expect(positions['tasks:featPlain']!.x).toBe(featureX + 176 + 80)
-    expect(positions['tasks:featPlain']!.x - (positions.featPlain!.x + 176)).toBe(80)
-    // Genuine subfeatures containers keep their column and push tasks past it.
-    expect(positions[subfeaturesContainerNodeId('featCanonical')]!.x).toBe(subfeaturesX)
-    expect(positions['tasks:featCanonical']!.x).toBe(subfeaturesX + 224 + 80)
-    expect(positions.explicitSubs!.x).toBe(subfeaturesX)
-    expect(positions['tasks:featExplicit']!.x).toBe(subfeaturesX + 224 + 80)
-    // Branch members share one centre line (horizontal feature connections).
+    // Task groups occupy the next column right of the capability column.
+    expect(positions['tasks:featPlain']!.x).toBe(tasksX)
+    expect(positions['tasks:featCanonical']!.x).toBe(tasksX)
+    expect(positions['tasks:featPlain']!.x - (positions.featPlain!.x + 236)).toBe(80)
+    // Embedded behaviors never receive graph positions or extra columns.
+    expect(positions.subA).toBeUndefined()
+    expect(positions.subB).toBeUndefined()
+    // Branch members share one centre line (horizontal connections).
     expect(centerYOf(positions, dims, 'featPlain')).toBe(
       centerYOf(positions, dims, 'tasks:featPlain'),
     )
     expect(centerYOf(positions, dims, 'featCanonical')).toBe(
       centerYOf(positions, dims, 'tasks:featCanonical'),
     )
-    // Canonical subfeature rows stay inside the container column.
-    expect(positions.subA!.x).toBe(subfeaturesX)
-    expect(positions.subB!.x).toBe(subfeaturesX)
     expectNoOverlaps(positions, dims, [
       'root',
       'mod',
       'featCanonical',
-      subfeaturesContainerNodeId('featCanonical'),
       'tasks:featCanonical',
       'featPlain',
       'tasks:featPlain',
-      'featExplicit',
-      'explicitSubs',
-      'tasks:featExplicit',
     ])
   })
 
@@ -1335,8 +1272,8 @@ describe('phase-scoped canvas projection (R38.38)', () => {
     expect(verificationGraph.containers).toHaveLength(1)
   })
 
-  it('keeps genuine subfeature context only for surviving features', () => {
-    const { nodes, signInId, sessionsId } = hierarchyFixture()
+  it('keeps embedded behavior context only for surviving capabilities', () => {
+    const { nodes, signInId } = hierarchyFixture()
     const tasks = [
       makeTask({
         id: 'signin_fe',
@@ -1347,16 +1284,17 @@ describe('phase-scoped canvas projection (R38.38)', () => {
       makeTask({ id: 'billing_be', featureIds: ['feat_billing'], phaseId: 'phase-backend' }),
     ]
     const frontend = scopedPhaseGraph(nodes, tasks, 'phase-frontend')
-    const authSubfeatures = frontend.subfeatureContainersByFeature.get('feat_auth')
-    expect(authSubfeatures).toBeDefined()
-    expect(authSubfeatures!.subfeatures.map((item) => item.id).sort()).toEqual(
-      [sessionsId, signInId].sort(),
-    )
-    expect(authSubfeatures!.totalCount).toBe(2)
-    expect(frontend.subfeatureContainersByFeature.has('feat_billing')).toBe(false)
+    expect(layoutIdSet(frontend).has('feat_auth')).toBe(true)
+    // Both confirmed behaviors remain embedded in the surviving capability
+    // even though only one has a task in the active phase.
+    const authGroup = getVisibleSubfeatureGroups(nodes, []).find(
+      (group) => group.featureId === 'feat_auth',
+    )!
+    expect(authGroup.subfeatures).toHaveLength(2)
+    expect(frontend.dimensions.feat_auth).toEqual(measureCapabilityNodeDimensions(2))
+    expect(layoutIdSet(frontend).has('feat_billing')).toBe(false)
 
     const backend = scopedPhaseGraph(nodes, tasks, 'phase-backend')
-    expect(backend.subfeatureContainersByFeature.has('feat_auth')).toBe(false)
     expect(layoutIdSet(backend).has('feat_auth')).toBe(false)
   })
 

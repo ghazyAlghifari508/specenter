@@ -313,8 +313,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     ).toBe(true)
     expect(container.querySelector('input[aria-label="Search scope"]')).toBeNull()
 
-    // Map is the default view: React Flow canvas renders, Explorer is removed.
+    // Map is the default view: React Flow canvas renders with Area, Capability,
+    // and Behavior terminology; Explorer is removed.
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    expect(container.textContent).toContain('2 areas · 2 capabilities')
+    expect(container.textContent).toContain('1 capability')
+    expect(container.textContent).toContain('Capability · 1 behavior')
     expect(container.querySelector('[data-testid="scope-explorer"]')).toBeNull()
     expect(container.querySelector('button[aria-label="Show hierarchy outline"]')).toBeNull()
     expect(findButtonByText(container, 'Undo')).toBeNull()
@@ -425,7 +429,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       techStackService,
     })
 
-    expect(container.textContent).toContain('Some features need a valid parent')
+    expect(container.textContent).toContain('Some capabilities need a valid parent')
 
     // Invalid hierarchy cannot pass to PRD generation. Recovery uses the feature generator.
     await clickElement(findButtonByText(container, 'Generate Spec'))
@@ -433,7 +437,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Fix the invalid hierarchy')
     expect(findButtonByText(container, 'Apply fixes')).toBeNull()
     expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
-    expect(container.textContent).toContain('Some features need a valid parent')
+    expect(container.textContent).toContain('Some capabilities need a valid parent')
 
     await clickElement(findButtonByText(container, 'Regenerate hierarchy'))
     expect(generateFeatures).toHaveBeenCalledOnce()
@@ -445,7 +449,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(regenerated.nodes.some((node) => node.id === 'feat_orphan')).toBe(false)
     expect(regenerated.nodes.some((node) => node.kind === 'module')).toBe(true)
     expect(validateHierarchy(regenerated.nodes).valid).toBe(true)
-    expect(container.textContent).not.toContain('Some features need a valid parent')
+    expect(container.textContent).not.toContain('Some capabilities need a valid parent')
     const savedProject = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
@@ -612,7 +616,28 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(invoiceNode).toBeDefined()
     await clickElement(invoiceNode ?? null)
     await flushUi(4)
-    expect(container.textContent).toContain('feature details')
+    expect(container.textContent).toContain('Capability details')
+    // Confirmed behaviors render directly inside their capability node, not a
+    // separate container, and each behavior is individually selectable.
+    expect(container.querySelector('[data-node-kind="subfeatures-container"]')).toBeNull()
+    const loginNode = Array.from(container.querySelectorAll<HTMLElement>('.react-flow__node')).find(
+      (node) => node.textContent?.includes('Workspace login'),
+    )
+    expect(loginNode?.textContent).toContain('Capability · 1 behavior')
+    expect(loginNode?.textContent).toContain('Passkey check')
+    const allNodesText = Array.from(container.querySelectorAll<HTMLElement>('.react-flow__node'))
+      .map((node) => node.textContent ?? '')
+      .join(' ')
+    expect(allNodesText.split('Passkey check')).toHaveLength(2)
+    const behaviorButton = Array.from(
+      loginNode?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    ).find((button) => button.getAttribute('aria-label')?.startsWith('Passkey check'))
+    expect(behaviorButton).not.toBeUndefined()
+    await clickElement(behaviorButton ?? null)
+    await flushUi(3)
+    expect(container.textContent).toContain('Behavior details')
+    expect(container.querySelector('h3')?.textContent).toContain('Passkey check')
+    expect(container.textContent).not.toContain('Subfeatures')
 
     expect(
       Array.from(container.querySelectorAll('button')).some(
@@ -632,8 +657,8 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await flushUi(4)
 
     expect(findButtonByText(container, 'Generate Spec')).toBeNull()
-    expect(findButtonByText(container, 'Add module')).toBeNull()
-    expect(findButtonByText(container, 'Add feature')).toBeNull()
+    expect(findButtonByText(container, 'Add area')).toBeNull()
+    expect(findButtonByText(container, 'Add capability')).toBeNull()
     expect(container.querySelector('select[aria-label^="Priority for"]')).toBeNull()
     expect(container.querySelector('button[aria-label^="More actions for"]')).toBeNull()
     expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
@@ -644,7 +669,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     ).find((node) => node.textContent?.includes('Invoice builder'))
     await clickElement(invoiceNode ?? null)
     await flushUi(3)
-    expect(container.textContent).toContain('feature details')
+    expect(container.textContent).toContain('Capability details')
     expect(findButtonByText(container, 'Edit')).toBeNull()
     expect(findButtonByText(container, 'Exclude from scope')).toBeNull()
     expect(container.querySelector('button[aria-label^="Delete "]')).toBeNull()
@@ -766,5 +791,88 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       savedPages.map((page) => page.pageId),
     )
     expect(container.textContent).toContain('Billing Overview')
+  })
+
+  it('shows a compact expandable behavior preview and reveals the full list on demand', async () => {
+    const base = seedFeatureCanvasProject()
+    const handoff = base.featureGenerationHandoff!
+    const manyBehaviorsProject: ProjectRecord = {
+      ...base,
+      featureGenerationHandoff: {
+        ...handoff,
+        seedNodes: [
+          { id: 'root_proj_f13_demo', kind: 'project', parentId: null, title: 'InvoiceFlow' },
+          {
+            id: 'mod_tx',
+            kind: 'module',
+            parentId: 'root_proj_f13_demo',
+            title: 'Transactions',
+          },
+          {
+            id: 'feat_add',
+            kind: 'feature',
+            parentId: 'mod_tx',
+            title: 'Add transaction',
+          },
+          { id: 'sub_amount', kind: 'subfeature', parentId: 'feat_add', title: 'Enter amount' },
+          {
+            id: 'sub_category',
+            kind: 'subfeature',
+            parentId: 'feat_add',
+            title: 'Select category',
+          },
+          {
+            id: 'sub_note',
+            kind: 'subfeature',
+            parentId: 'feat_add',
+            title: 'Add transaction note',
+          },
+          { id: 'sub_date', kind: 'subfeature', parentId: 'feat_add', title: 'Pick date' },
+          {
+            id: 'sub_currency',
+            kind: 'subfeature',
+            parentId: 'feat_add',
+            title: 'Choose currency',
+          },
+        ],
+      },
+    }
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [manyBehaviorsProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService })
+    await flushUi(14)
+
+    const capabilityNode = container.querySelector<HTMLElement>('[data-node-kind="feature"]')
+    expect(capabilityNode).not.toBeNull()
+    expect(capabilityNode?.textContent).toContain('Add transaction')
+    expect(capabilityNode?.textContent).toContain('Capability · 5 behaviors')
+    expect(capabilityNode?.textContent).toContain('Enter amount')
+    expect(capabilityNode?.textContent).toContain('Select category')
+    expect(capabilityNode?.textContent).toContain('Add transaction note')
+    expect(capabilityNode?.textContent).not.toContain('Pick date')
+    expect(capabilityNode?.textContent).not.toContain('Choose currency')
+
+    const viewAll = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="View all 5 behaviors of Add transaction"]',
+    )
+    expect(viewAll).not.toBeNull()
+    await clickElement(viewAll)
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    expect(dialog?.textContent).toContain('Behaviors of Add transaction')
+    expect(dialog?.textContent).toContain('Pick date')
+    expect(dialog?.textContent).toContain('Choose currency')
+
+    const lastBehavior = Array.from(
+      dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [],
+    ).find((button) => button.textContent?.includes('Choose currency'))
+    await clickElement(lastBehavior ?? null)
+    await flushUi(3)
+    expect(container.textContent).toContain('Behavior details')
+    expect(
+      Array.from(container.querySelectorAll('h3')).some((heading) =>
+        heading.textContent?.includes('Choose currency'),
+      ),
+    ).toBe(true)
   })
 })

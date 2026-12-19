@@ -1,5 +1,6 @@
 import {
   NODE_DIMENSIONS_BY_KIND,
+  measureCapabilityNodeDimensions,
   type FeatureHierarchyNode,
   type NodePosition,
 } from '../domain/hierarchy-schema'
@@ -20,25 +21,23 @@ export type HierarchyLayoutNode = {
 }
 
 export const TASKS_CONTAINER_KIND = 'tasks-container'
-export const SUBFEATURES_CONTAINER_KIND = 'subfeatures-container'
 
 /**
- * Shared hierarchy layout engine for Feature Canvas and Task Canvas.
+ * Shared hierarchy layout engine for Features Map and Build Map.
  *
  * Modeled on the Everythings Vibe whiteboard layout: fixed columns flow
- * left → right (project, module, feature, subfeatures container, tasks
- * container), sibling feature branches stack as independent vertical rows,
- * and every member of a branch is vertically centered inside its branch
- * band. Band heights are derived from the actual rendered dimensions of the
- * nodes in the branch, so the arrangement is deterministic for a given
- * hierarchy + collections and never overlaps.
+ * left → right (project, area, capability, implementation tasks group),
+ * behaviors are embedded inside their capability node (so they contribute
+ * to its measured height but are never separate graph columns), sibling
+ * capability branches stack as independent vertical rows, and every member
+ * of a branch is vertically centered inside its branch band. Band heights
+ * derive from actual rendered dimensions, so the arrangement is
+ * deterministic for a given hierarchy + collections and never overlaps.
  *
- * R38.37 corrections: a parent's centre aligns with the actual centre of
- * its middle direct child (halfway between the two middle children for
- * an even count) instead of its allocated band midpoint, and a branch
- * without a subfeatures container places its tasks container in the
- * next column right of the feature instead of reserving an empty
- * intermediate column.
+ * A parent's centre aligns with the actual centre of its middle direct
+ * child (halfway between the two middle children for an even count) instead
+ * of its allocated band midpoint. Task groups sit directly right of their
+ * owning capability/derived group with no intermediate subfeatures column.
  */
 
 const LEVEL_GAP_X = 80
@@ -46,12 +45,8 @@ const SIBLING_GAP_Y = 24
 const MODULE_GAP_Y = 48
 const ORIGIN_X = 40
 const ORIGIN_Y = 40
-/** Rows for canonical subfeatures placed inside their synthesized container. */
-const SUBFEATURE_ROW_STRIDE = 36
-const SUBFEATURE_ROWS_OFFSET_Y = 36
 
 export const TASKS_CONTAINER_WIDTH = 224
-export const SUBFEATURES_CONTAINER_WIDTH = 224
 export const MAX_CONTAINER_PREVIEW_TASKS = 3
 
 const CONTAINER_PADDING_Y = 16
@@ -74,34 +69,8 @@ export function measureTasksContainer(taskCount: number): NodeDimensions {
   return measureContainer(TASKS_CONTAINER_WIDTH, taskCount)
 }
 
-export function measureSubfeaturesContainer(subfeatureCount: number): NodeDimensions {
-  return measureContainer(SUBFEATURES_CONTAINER_WIDTH, subfeatureCount)
-}
-
 export function tasksContainerNodeId(ownerId: string): string {
   return `tasks:${ownerId}`
-}
-
-export function subfeaturesContainerNodeId(featureId: string): string {
-  return `subfeatures:${featureId}`
-}
-
-function getDimension(node: HierarchyLayoutNode, dimensions?: NodeDimensionsMap): NodeDimensions {
-  const measured = dimensions?.[node.id]
-  if (measured) {
-    return measured
-  }
-  const byKind = NODE_DIMENSIONS_BY_KIND[node.kind as keyof typeof NODE_DIMENSIONS_BY_KIND]
-  if (byKind) {
-    return byKind
-  }
-  if (node.kind === TASKS_CONTAINER_KIND) {
-    return measureTasksContainer(0)
-  }
-  if (node.kind === SUBFEATURES_CONTAINER_KIND) {
-    return measureSubfeaturesContainer(0)
-  }
-  return { width: 176, height: 56 }
 }
 
 function sortByOrder<T extends HierarchyLayoutNode>(nodes: readonly T[]): T[] {
@@ -152,19 +121,8 @@ function alignedParentY(
 
 interface FeatureBranchPlan {
   feature: HierarchyLayoutNode
-  /** Explicit subfeatures container pseudo-node, when the projection provides one. */
-  subContainer: HierarchyLayoutNode | null
-  /** Canonical subfeatures grouped into the container (feature-canvas projection). */
-  canonicalSubfeatures: HierarchyLayoutNode[]
   tasksContainer: HierarchyLayoutNode | null
   bandHeight: number
-  /**
-   * Branch-aware tasks column (R38.37 §5): right of the subfeatures
-   * container when this branch genuinely has one, otherwise the next
-   * available position right of the feature — never a reserved empty
-   * intermediate column.
-   */
-  tasksX: number
 }
 
 export function computeHierarchyLayoutPositions(
@@ -176,93 +134,65 @@ export function computeHierarchyLayoutPositions(
     return positions
   }
 
+  // Embedded behaviors contribute to their capability's measured height but
+  // are never positioned as independent graph nodes.
+  const behaviorCountByParent = new Map<string, number>()
+  for (const node of nodes) {
+    if (node.kind !== 'subfeature' || !node.parentId) continue
+    behaviorCountByParent.set(node.parentId, (behaviorCountByParent.get(node.parentId) ?? 0) + 1)
+  }
+  const dimOf = (node: HierarchyLayoutNode): NodeDimensions => {
+    const measured = dimensions?.[node.id]
+    if (measured) return measured
+    if (node.kind === 'feature') {
+      return measureCapabilityNodeDimensions(behaviorCountByParent.get(node.id) ?? 0)
+    }
+    const byKind = NODE_DIMENSIONS_BY_KIND[node.kind as keyof typeof NODE_DIMENSIONS_BY_KIND]
+    if (byKind) return byKind
+    if (node.kind === TASKS_CONTAINER_KIND) return measureTasksContainer(0)
+    return {
+      width: NODE_DIMENSIONS_BY_KIND.feature.width,
+      height: NODE_DIMENSIONS_BY_KIND.feature.height,
+    }
+  }
+
   const root = sortByOrder(nodes.filter((node) => node.kind === 'project'))[0]
   if (!root) {
     return computeRootlessFallbackPositions(nodes, dimensions)
   }
 
   const modules = childrenOfKind(nodes, root.id, 'module')
-  const dimOf = (node: HierarchyLayoutNode) => getDimension(node, dimensions)
-
-  // Column widths derive from the widest member of each level present in the
-  // projection; container columns use their measured widths.
-  const maxWidthOf = (levelNodes: readonly HierarchyLayoutNode[], fallback: number) =>
-    levelNodes.length > 0 ? Math.max(...levelNodes.map((node) => dimOf(node).width)) : fallback
-
-  const moduleWidth = maxWidthOf(modules, NODE_DIMENSIONS_BY_KIND.module.width)
-  const featureWidth = maxWidthOf(
-    nodes.filter((node) => node.kind === 'feature'),
-    NODE_DIMENSIONS_BY_KIND.feature.width,
-  )
+  const moduleWidth =
+    modules.length > 0
+      ? Math.max(...modules.map((node) => dimOf(node).width))
+      : NODE_DIMENSIONS_BY_KIND.module.width
+  const featureLevelNodes = nodes.filter((node) => node.kind === 'feature')
+  const featureWidth =
+    featureLevelNodes.length > 0
+      ? Math.max(...featureLevelNodes.map((node) => dimOf(node).width))
+      : NODE_DIMENSIONS_BY_KIND.feature.width
   const projectX = ORIGIN_X
   const moduleX = projectX + dimOf(root).width + LEVEL_GAP_X
   const featureX = moduleX + moduleWidth + LEVEL_GAP_X
-  const subfeaturesX = featureX + featureWidth + LEVEL_GAP_X
+  const tasksX = featureX + featureWidth + LEVEL_GAP_X
 
   const placed = new Set<string>([root.id])
+  for (const node of nodes) {
+    if (node.kind === 'subfeature') placed.add(node.id)
+  }
 
   const planFeatureBranch = (feature: HierarchyLayoutNode): FeatureBranchPlan => {
-    const explicitSubContainer =
-      childrenOfKind(nodes, feature.id, SUBFEATURES_CONTAINER_KIND)[0] ?? null
-    const canonicalSubfeatures = explicitSubContainer
-      ? []
-      : childrenOfKind(nodes, feature.id, 'subfeature')
     const tasksContainer = childrenOfKind(nodes, feature.id, TASKS_CONTAINER_KIND)[0] ?? null
-
-    const subContainerDim = explicitSubContainer
-      ? dimOf(explicitSubContainer)
-      : canonicalSubfeatures.length > 0
-        ? (dimensions?.[subfeaturesContainerNodeId(feature.id)] ??
-          measureSubfeaturesContainer(canonicalSubfeatures.length))
-        : null
     const bandHeight = Math.max(
       dimOf(feature).height,
-      subContainerDim?.height ?? 0,
       tasksContainer ? dimOf(tasksContainer).height : 0,
     )
-    // Branch-aware tasks column (R38.37 §5): only branches with a genuine
-    // subfeatures container reserve that column; every other branch
-    // (including derived Foundation/technical groups, which reuse the
-    // feature kind) places its tasks container immediately right of the
-    // feature-level node using the normal hierarchy gap.
-    const tasksX = subContainerDim
-      ? subfeaturesX + subContainerDim.width + LEVEL_GAP_X
-      : featureX + featureWidth + LEVEL_GAP_X
-    return {
-      feature,
-      subContainer: explicitSubContainer,
-      canonicalSubfeatures,
-      tasksContainer,
-      bandHeight,
-      tasksX,
-    }
+    return { feature, tasksContainer, bandHeight }
   }
 
   const placeFeatureBranch = (plan: FeatureBranchPlan, bandTop: number) => {
-    const { feature, subContainer, canonicalSubfeatures, tasksContainer, bandHeight, tasksX } = plan
+    const { feature, tasksContainer, bandHeight } = plan
     const childCenters: number[] = []
-
-    if (subContainer) {
-      const subDim = dimOf(subContainer)
-      const subY = centeredY(bandTop, bandHeight, subDim.height)
-      positions[subContainer.id] = { x: subfeaturesX, y: subY }
-      placed.add(subContainer.id)
-      childCenters.push(subY + subDim.height / 2)
-    } else if (canonicalSubfeatures.length > 0) {
-      const containerId = subfeaturesContainerNodeId(feature.id)
-      const containerDim =
-        dimensions?.[containerId] ?? measureSubfeaturesContainer(canonicalSubfeatures.length)
-      const containerY = centeredY(bandTop, bandHeight, containerDim.height)
-      positions[containerId] = { x: subfeaturesX, y: containerY }
-      childCenters.push(containerY + containerDim.height / 2)
-      canonicalSubfeatures.forEach((subfeature, index) => {
-        positions[subfeature.id] = {
-          x: subfeaturesX,
-          y: containerY + SUBFEATURE_ROWS_OFFSET_Y + index * SUBFEATURE_ROW_STRIDE,
-        }
-        placed.add(subfeature.id)
-      })
-    }
 
     if (tasksContainer) {
       const tasksDim = dimOf(tasksContainer)
@@ -272,8 +202,8 @@ export function computeHierarchyLayoutPositions(
       childCenters.push(tasksY + tasksDim.height / 2)
     }
 
-    // The feature aligns with the middle of its direct children (R38.37
-    // §3); a childless feature keeps its band-centred fallback.
+    // The capability aligns with the middle of its direct children (its
+    // tasks group); a childless capability keeps its band-centred fallback.
     const featureDim = dimOf(feature)
     positions[feature.id] = {
       x: featureX,
@@ -290,10 +220,8 @@ export function computeHierarchyLayoutPositions(
 
   // Derived technical branches (Foundation, module-wide groups) reuse the
   // ordinary module/feature kinds, so they flow through the same bands as
-  // product branches. There is no detached supporting row for tasks
-  // containers parented to the project or a module (R38.36.5 §12); any
-  // container whose owner is not a placed feature-level node is parked by
-  // the orphan pass below instead of being dropped.
+  // product branches. Any container whose owner is not a placed
+  // feature-level node is parked by the orphan pass below instead of dropped.
   for (const moduleNode of modules) {
     const features = childrenOfKind(nodes, moduleNode.id, 'feature')
     const featurePlans = features.map(planFeatureBranch)
@@ -353,7 +281,9 @@ export function computeHierarchyLayoutPositions(
   // Anything not reachable from the root (orphans, invalid parents) is parked
   // in a row below the arrangement instead of being dropped or overlapped.
   const orphans = sortByOrder(
-    nodes.filter((node) => !placed.has(node.id) && node.kind !== 'project'),
+    nodes.filter(
+      (node) => !placed.has(node.id) && node.kind !== 'project' && node.kind !== 'subfeature',
+    ),
   )
   let orphanX = ORIGIN_X
   const orphanY = ORIGIN_Y + totalHeight + SIBLING_GAP_Y * 2
@@ -372,8 +302,15 @@ function computeRootlessFallbackPositions(
   const positions: Record<string, NodePosition> = {}
   let y = ORIGIN_Y
   for (const node of sortByOrder(nodes)) {
+    if (node.kind === 'subfeature') continue
+    const dim =
+      dimensions?.[node.id] ??
+      (node.kind === 'feature'
+        ? measureCapabilityNodeDimensions(0)
+        : (NODE_DIMENSIONS_BY_KIND[node.kind as keyof typeof NODE_DIMENSIONS_BY_KIND] ??
+          NODE_DIMENSIONS_BY_KIND.feature))
     positions[node.id] = { x: ORIGIN_X, y }
-    y += getDimension(node, dimensions).height + SIBLING_GAP_Y
+    y += dim.height + SIBLING_GAP_Y
   }
   return positions
 }
@@ -392,13 +329,27 @@ export async function runElkHierarchyLayout(
   }
 
   // Rootless preview sets (no project node) keep the ELK layered fallback.
-  const children = nodes.map((node) => ({
+  const graphNodes = nodes.filter((node) => node.kind !== 'subfeature')
+  const behaviorCountByParent = new Map<string, number>()
+  for (const node of nodes) {
+    if (node.kind !== 'subfeature' || !node.parentId) continue
+    behaviorCountByParent.set(node.parentId, (behaviorCountByParent.get(node.parentId) ?? 0) + 1)
+  }
+  const dimensionOf = (node: FeatureHierarchyNode): NodeDimensions => {
+    const measured = dimensions?.[node.id]
+    if (measured) return measured
+    if (node.kind === 'feature') {
+      return measureCapabilityNodeDimensions(behaviorCountByParent.get(node.id) ?? 0)
+    }
+    return NODE_DIMENSIONS_BY_KIND[node.kind]
+  }
+  const children = graphNodes.map((node) => ({
     id: node.id,
-    width: NODE_DIMENSIONS_BY_KIND[node.kind].width,
-    height: NODE_DIMENSIONS_BY_KIND[node.kind].height,
+    ...dimensionOf(node),
   }))
-  const edges = nodes
-    .filter((node) => node.parentId && nodes.some((candidate) => candidate.id === node.parentId))
+  const graphNodeIds = new Set(graphNodes.map((node) => node.id))
+  const edges = graphNodes
+    .filter((node) => node.parentId && graphNodeIds.has(node.parentId))
     .map((node) => ({
       id: `e_${node.parentId}__${node.id}`,
       sources: [node.parentId as string],
@@ -419,7 +370,7 @@ export async function runElkHierarchyLayout(
   for (const child of graph.children ?? []) {
     positions[child.id] = { x: Math.round(child.x ?? 0), y: Math.round(child.y ?? 0) }
   }
-  for (const node of nodes) {
+  for (const node of graphNodes) {
     if (!positions[node.id]) {
       positions[node.id] = { x: ORIGIN_X, y: ORIGIN_Y }
     }

@@ -1,4 +1,5 @@
 import {
+  FEATURE_CANVAS_LAYOUT_VERSION,
   computeHierarchyRevision,
   type FeatureHierarchyNode,
   type FeatureNodeKind,
@@ -328,6 +329,7 @@ export function commandCommitPositions(
     ...state,
     positions: { ...state.positions, ...updatedPositions },
     hasInitialLayout: true,
+    layoutVersion: FEATURE_CANVAS_LAYOUT_VERSION,
     updatedAt: new Date().toISOString(),
   }
 }
@@ -463,7 +465,7 @@ export function commandExcludeBranch(
     return { ok: false, error: 'Selected item no longer exists.' }
   }
   if (target.kind !== 'feature' && target.kind !== 'subfeature') {
-    return { ok: false, error: 'Only a feature or subfeature can be excluded from scope.' }
+    return { ok: false, error: 'Only a capability or behavior can be excluded from scope.' }
   }
   const branchIds = collectSubtreeWithRoot(state.nodes, [nodeId])
   const branchSet = new Set(branchIds)
@@ -585,7 +587,7 @@ export function commandIncludeManualExclusion(
   if (!parent || (parent.kind !== 'module' && parent.kind !== 'feature')) {
     return {
       ok: false,
-      error: 'Choose a module or feature in the current scope as the destination.',
+      error: 'Choose an area or capability in the current scope as the destination.',
     }
   }
   const kind: FeatureNodeKind = parent.kind === 'module' ? 'feature' : 'subfeature'

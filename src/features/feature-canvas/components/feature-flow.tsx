@@ -19,14 +19,11 @@ import {
 import {
   computeHierarchyCounts,
   computeNodeBranchCounts,
+  getFeaturePriorityLabel,
   getVisibleHierarchyProjection,
   getVisibleSubfeatureGroups,
 } from '../domain/hierarchy-selectors'
-import {
-  MAX_CONTAINER_PREVIEW_TASKS,
-  measureSubfeaturesContainer,
-  subfeaturesContainerNodeId,
-} from '../layout/elk-layout'
+import { MAX_CAPABILITY_BEHAVIOR_PREVIEW } from '../domain/hierarchy-schema'
 import type { CanvasToolMode } from '../store/feature-canvas-store'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
 import { FloatingTools } from './floating-tools'
@@ -34,13 +31,11 @@ import { ReactFlowAdaptiveGridBackground } from './react-flow-adaptive-grid-back
 import { FeatureCanvasNode } from './nodes/feature-node'
 import { ModuleCanvasNode } from './nodes/module-node'
 import { ProjectCanvasNode } from './nodes/project-node'
-import { SubfeaturesContainerNode } from './nodes/subfeatures-container-node'
 
 const NODE_TYPES = {
   project: ProjectCanvasNode,
   module: ModuleCanvasNode,
   feature: FeatureCanvasNode,
-  'subfeatures-container': SubfeaturesContainerNode,
 } as const
 
 export interface FeatureFlowProps {
@@ -133,8 +128,7 @@ function FeatureFlowCanvasInner({
           data: {
             nodeId: node.id,
             title: node.title,
-            featureCount: branchCounts.featureCount,
-            subfeatureCount: branchCounts.subfeatureCount,
+            capabilityCount: branchCounts.featureCount,
             isCollapsed: collapsedSet.has(node.id),
             isSelected,
             onToggleCollapse,
@@ -143,6 +137,13 @@ function FeatureFlowCanvasInner({
         continue
       }
 
+      const isCollapsed = collapsedSet.has(node.id)
+      const group = subfeaturesByFeature.get(node.id) ?? []
+      const behaviors = isCollapsed
+        ? []
+        : group.map((sub) => ({ id: sub.id, title: sub.title, priority: sub.priority }))
+      const selectedBehaviorId =
+        selectedNodeIds.find((id) => group.some((sub) => sub.id === id)) ?? null
       result.push({
         id: node.id,
         type: 'feature',
@@ -152,42 +153,17 @@ function FeatureFlowCanvasInner({
           nodeId: node.id,
           title: node.title,
           priority: node.priority,
-          subfeatureCount: branchCounts.subfeatureCount,
-          isCollapsed: collapsedSet.has(node.id),
+          behaviorCount: branchCounts.subfeatureCount,
+          behaviors: behaviors.slice(0, MAX_CAPABILITY_BEHAVIOR_PREVIEW),
+          hasMoreBehaviors: behaviors.length > MAX_CAPABILITY_BEHAVIOR_PREVIEW,
+          isCollapsed,
           isSelected,
+          selectedBehaviorId,
           onToggleCollapse,
+          onSelectBehavior: (behaviorId: string) => onSelectNodes([behaviorId], true),
+          onViewAllBehaviors: (featureId: string) => setViewAllFeatureId(featureId),
         },
       })
-
-      const group = subfeaturesByFeature.get(node.id) ?? []
-      if (group.length > 0) {
-        const containerId = subfeaturesContainerNodeId(node.id)
-        const dimensions = measureSubfeaturesContainer(group.length)
-        const selectedSubfeatureId =
-          selectedNodeIds.find((id) => group.some((sub) => sub.id === id)) ?? null
-        result.push({
-          id: containerId,
-          type: 'subfeatures-container',
-          position: positions[containerId] ?? { x: pos.x + 256, y: pos.y },
-          width: dimensions.width,
-          height: dimensions.height,
-          selected: false,
-          data: {
-            containerId,
-            featureId: node.id,
-            featureTitle: node.title,
-            previewSubfeatures: group
-              .slice(0, MAX_CONTAINER_PREVIEW_TASKS)
-              .map((sub) => ({ id: sub.id, title: sub.title, priority: sub.priority })),
-            totalCount: group.length,
-            hasMore: group.length > MAX_CONTAINER_PREVIEW_TASKS,
-            isSelected: selectedSubfeatureId !== null,
-            selectedSubfeatureId,
-            onInspectSubfeature: (subfeatureId: string) => onSelectNodes([subfeatureId], true),
-            onViewAllSubfeatures: () => setViewAllFeatureId(node.id),
-          },
-        })
-      }
     }
     return result
   }, [
@@ -218,29 +194,12 @@ function FeatureFlowCanvasInner({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        type: 'default',
+        type: 'straight',
         selectable: false,
         focusable: false,
         style: {
           stroke: 'var(--canvas-edge)',
           strokeWidth: 1.5,
-        },
-      })
-    }
-    for (const group of getVisibleSubfeatureGroups(visibleProjection.visibleNodes, [])) {
-      const containerId = subfeaturesContainerNodeId(group.featureId)
-      result.push({
-        id: `e_${group.featureId}__${containerId}`,
-        source: group.featureId,
-        target: containerId,
-        type: 'default',
-        selectable: false,
-        focusable: false,
-        style: {
-          stroke: 'var(--canvas-edge)',
-          strokeWidth: 1.5,
-          strokeDasharray: '5 5',
-          opacity: 0.65,
         },
       })
     }
@@ -310,7 +269,9 @@ function FeatureFlowCanvasInner({
     }
   }, [onChangeToolMode, onEscapeShortcut])
 
-  // Restore the saved viewport or fit the hierarchy on first mount.
+  // Restore the saved viewport or fit the hierarchy on first mount. Large
+  // graphs focus the first area branch instead of zooming out to unreadable
+  // bounds; Fit to view remains an explicit control.
   useEffect(() => {
     if (!didInitialFitRef.current && flowNodes.length > 0) {
       didInitialFitRef.current = true
@@ -318,8 +279,27 @@ function FeatureFlowCanvasInner({
         if (viewport) {
           setZoom(viewport.zoom)
           void reactFlow.setViewport(viewport)
+        } else if (flowNodes.length > 12) {
+          const firstModule = visibleProjection.visibleNodes.find((node) => node.kind === 'module')
+          const focusIds = new Set<string>()
+          if (firstModule) {
+            focusIds.add(firstModule.id)
+            for (const node of visibleProjection.visibleNodes) {
+              if (node.parentId === firstModule.id) focusIds.add(node.id)
+            }
+            const root = visibleProjection.visibleNodes.find((node) => node.kind === 'project')
+            if (root) focusIds.add(root.id)
+          }
+          const focusNodes = flowNodes.filter((node) => focusIds.has(node.id))
+          void reactFlow.fitView({
+            nodes: focusNodes.length > 0 ? focusNodes : undefined,
+            padding: 0.2,
+            minZoom: 0.65,
+            maxZoom: 1,
+            duration: 150,
+          })
         } else {
-          void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 150 })
+          void reactFlow.fitView({ padding: 0.2, minZoom: 0.65, maxZoom: 1, duration: 150 })
         }
       }, 30)
       return () => window.clearTimeout(timer)
@@ -339,23 +319,9 @@ function FeatureFlowCanvasInner({
     return undefined
   }, [fitViewNonce, reactFlow])
 
-  const resolveCanonicalSelectionId = useCallback((node: Node): string => {
-    const data: unknown = node.data
-    if (
-      node.type === 'subfeatures-container' &&
-      data !== null &&
-      typeof data === 'object' &&
-      'featureId' in data &&
-      typeof data.featureId === 'string'
-    ) {
-      return data.featureId
-    }
-    return node.id
-  }, [])
-
   const handleNodeClick: NodeMouseHandler = useCallback(
     (event, node) => {
-      const canonicalId = resolveCanonicalSelectionId(node)
+      const canonicalId = node.id
       if (event.shiftKey || event.metaKey || event.ctrlKey) {
         const exists = selectedSet.has(canonicalId)
         const nextIds = exists
@@ -366,7 +332,7 @@ function FeatureFlowCanvasInner({
         onSelectNodes([canonicalId], true)
       }
     },
-    [onSelectNodes, resolveCanonicalSelectionId, selectedNodeIds, selectedSet],
+    [onSelectNodes, selectedNodeIds, selectedSet],
   )
 
   const handleZoomIn = useCallback(() => {
@@ -437,7 +403,7 @@ function FeatureFlowCanvasInner({
         onNodeClick={handleNodeClick}
         onPaneClick={() => onSelectNodes([], false)}
         onSelectionChange={({ nodes: rfSelected }) => {
-          const nextIds = [...new Set(rfSelected.map((n) => resolveCanonicalSelectionId(n)))]
+          const nextIds = [...new Set(rfSelected.map((n) => n.id))]
           if (
             nextIds.length !== selectedNodeIds.length ||
             nextIds.some((id, idx) => id !== selectedNodeIds[idx])
@@ -517,8 +483,8 @@ function FeatureFlowCanvasInner({
           <DialogContent className="max-w-[480px]">
             <DialogHeader>
               <DialogTitle>
-                Subfeatures of{' '}
-                {nodes.find((node) => node.id === viewAllFeatureId)?.title ?? 'feature'}
+                Behaviors of{' '}
+                {nodes.find((node) => node.id === viewAllFeatureId)?.title ?? 'capability'}
               </DialogTitle>
             </DialogHeader>
             <div className="max-h-[50vh] space-y-1 overflow-y-auto">
@@ -537,7 +503,7 @@ function FeatureFlowCanvasInner({
                   >
                     <span className="min-w-0 flex-1 truncate">{subfeature.title}</span>
                     <span className="shrink-0 text-[10px] text-foreground-muted">
-                      {subfeature.priority ?? 'Not set'}
+                      {getFeaturePriorityLabel(subfeature.priority)}
                     </span>
                   </button>
                 ))}

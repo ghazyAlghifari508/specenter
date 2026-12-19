@@ -20,7 +20,7 @@ import { TaskStatusIndicator } from './task-status-indicator'
 
 export interface RequirementReference {
   id: string
-  type: 'Requirement' | 'Acceptance criterion' | 'Feature'
+  type: 'Requirement' | 'Acceptance criterion' | 'Capability'
 }
 
 export interface TaskInspectorProps {
@@ -51,7 +51,7 @@ const EMPTY_RESOLUTION: TaskCriteriaResolution = {
 
 /**
  * Shared Task Detail surface for Phases, Map, and Board (R39.1/R39.2).
- * Renders only canonical task metadata that exists: actual feature/subfeature
+ * Renders only canonical task metadata that exists: actual capability/behavior
  * ownership, phase, priority, status, objective, implementation scope,
  * dependencies, verification, and source references. The Criteria tab is a
  * read-only projection of the task's linked Acceptance Criteria, resolved
@@ -99,10 +99,10 @@ export function TaskInspector({
   ).length
   const dependents = workspace.tasks.filter((item) => item.prerequisiteTaskIds.includes(task.id))
   // Acceptance criterion references live in the Criteria tab as resolved
-  // content; Details keeps Spec requirement and feature references.
+  // content; Details keeps Spec requirement and capability references.
   const references: RequirementReference[] = [
     ...task.sourceRequirementIds.map((id) => ({ id, type: 'Requirement' as const })),
-    ...task.featureIds.map((id) => ({ id, type: 'Feature' as const })),
+    ...task.featureIds.map((id) => ({ id, type: 'Capability' as const })),
   ]
   const owner = resolveTaskOwner(task, hierarchyNodes)
   const ownerPath = [owner.featureTitle ?? owner.ownerTitle, owner.subfeatureTitle]

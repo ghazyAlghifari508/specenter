@@ -8,6 +8,8 @@ export interface ProjectNodeData extends Record<string, unknown> {
   title: string
   moduleCount: number
   featureCount: number
+  /** Optional override for derived presentation roots. */
+  subtitle?: string
   isSelected: boolean
 }
 
@@ -16,6 +18,12 @@ export type ProjectFlowNode = Node<ProjectNodeData, 'project'>
 export const ProjectCanvasNode = memo(function ProjectCanvasNode({
   data,
 }: NodeProps<ProjectFlowNode>) {
+  const subtitle =
+    data.subtitle ??
+    `${data.moduleCount} ${data.moduleCount === 1 ? 'area' : 'areas'} · ${data.featureCount} ${
+      data.featureCount === 1 ? 'capability' : 'capabilities'
+    }`
+
   return (
     <div
       data-testid={`canvas-node-${data.nodeId}`}
@@ -30,11 +38,11 @@ export const ProjectCanvasNode = memo(function ProjectCanvasNode({
           <FolderKanban className="size-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium leading-[17px] text-foreground">
+          <p className="truncate text-[13px] leading-[17px] font-medium text-foreground">
             {data.title}
           </p>
           <p className="truncate text-[11px] leading-[15px] text-foreground-secondary">
-            {data.moduleCount} modules - {data.featureCount} features
+            {subtitle}
           </p>
         </div>
       </div>

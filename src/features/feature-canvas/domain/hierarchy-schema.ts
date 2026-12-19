@@ -53,6 +53,9 @@ export const ScopeExclusionSchema = z.object({
 })
 export type ScopeExclusion = z.infer<typeof ScopeExclusionSchema>
 
+/** Version of the shared hierarchy layout arrangement persisted with positions. */
+export const FEATURE_CANVAS_LAYOUT_VERSION = 2
+
 export const ProjectFeatureCanvasStateSchema = z.object({
   projectId: z.string().min(1),
   hierarchyRevision: z.string().min(1),
@@ -61,6 +64,8 @@ export const ProjectFeatureCanvasStateSchema = z.object({
   nodes: z.array(FeatureHierarchyNodeSchema),
   positions: z.record(z.string(), NodePositionSchema),
   hasInitialLayout: z.boolean().default(false),
+  /** Missing on legacy records; a lower value triggers one deterministic relayout. */
+  layoutVersion: z.number().int().min(1).optional(),
   collapsedIds: z.array(z.string()).default([]),
   viewport: ViewportStateSchema.nullable().optional(),
   partialGeneration: PartialGenerationInfoSchema.nullable().optional(),
@@ -109,10 +114,64 @@ export const InitialPrdHandoffSchema = z.object({
 })
 export type InitialPrdHandoff = z.infer<typeof InitialPrdHandoffSchema>
 
+export const CAPABILITY_NODE_WIDTH = 236
+export const CAPABILITY_HEADER_HEIGHT = 52
+export const MAX_CAPABILITY_BEHAVIOR_PREVIEW = 3
+const CAPABILITY_BEHAVIOR_LIST_GAP = 6
+const CAPABILITY_BEHAVIOR_ROW_HEIGHT = 20
+const CAPABILITY_VIEW_ALL_HEIGHT = 22
+
+/** Deterministic capability node size used by rendering and graph layout. */
+export function measureCapabilityNodeDimensions(
+  behaviorCount: number,
+  collapsed = false,
+): { width: number; height: number } {
+  if (collapsed || behaviorCount <= 0) {
+    return { width: CAPABILITY_NODE_WIDTH, height: CAPABILITY_HEADER_HEIGHT }
+  }
+  const visibleRows = Math.min(behaviorCount, MAX_CAPABILITY_BEHAVIOR_PREVIEW)
+  const viewAllHeight =
+    behaviorCount > MAX_CAPABILITY_BEHAVIOR_PREVIEW ? CAPABILITY_VIEW_ALL_HEIGHT : 0
+  return {
+    width: CAPABILITY_NODE_WIDTH,
+    height:
+      CAPABILITY_HEADER_HEIGHT +
+      CAPABILITY_BEHAVIOR_LIST_GAP +
+      visibleRows * CAPABILITY_BEHAVIOR_ROW_HEIGHT +
+      viewAllHeight,
+  }
+}
+
+export function getHierarchyKindLabel(kind: FeatureNodeKind): string {
+  switch (kind) {
+    case 'project':
+      return 'Project'
+    case 'module':
+      return 'Area'
+    case 'feature':
+      return 'Capability'
+    case 'subfeature':
+      return 'Behavior'
+  }
+}
+
+export function getHierarchyKindPluralLabel(kind: FeatureNodeKind): string {
+  switch (kind) {
+    case 'project':
+      return 'Projects'
+    case 'module':
+      return 'Areas'
+    case 'feature':
+      return 'Capabilities'
+    case 'subfeature':
+      return 'Behaviors'
+  }
+}
+
 export const NODE_DIMENSIONS_BY_KIND: Record<FeatureNodeKind, { width: number; height: number }> = {
   project: { width: 220, height: 60 },
   module: { width: 200, height: 60 },
-  feature: { width: 176, height: 56 },
+  feature: { width: CAPABILITY_NODE_WIDTH, height: CAPABILITY_HEADER_HEIGHT },
   subfeature: { width: 158, height: 34 },
 }
 

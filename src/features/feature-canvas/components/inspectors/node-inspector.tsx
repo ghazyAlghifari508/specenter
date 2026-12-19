@@ -10,7 +10,11 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import type { FeatureHierarchyNode, FeaturePriority } from '../../domain/hierarchy-schema'
+import {
+  getHierarchyKindLabel,
+  type FeatureHierarchyNode,
+  type FeaturePriority,
+} from '../../domain/hierarchy-schema'
 import { computeHierarchyCounts, getFeaturePriorityLabel } from '../../domain/hierarchy-selectors'
 
 export interface NodeInspectorProps {
@@ -52,13 +56,27 @@ export function NodeInspector({
     .filter((item) => item.parentId === node.parentId)
     .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
   const siblingIndex = siblings.findIndex((item) => item.id === node.id)
-  const childKindLabel =
+  const kindLabel = getHierarchyKindLabel(node.kind)
+  const childKind =
     node.kind === 'project' ? 'module' : node.kind === 'module' ? 'feature' : 'subfeature'
+  const childKindLabel = getHierarchyKindLabel(childKind)
+  const childNoun =
+    node.kind === 'project'
+      ? children.length === 1
+        ? 'area'
+        : 'areas'
+      : node.kind === 'module'
+        ? children.length === 1
+          ? 'capability'
+          : 'capabilities'
+        : children.length === 1
+          ? 'behavior'
+          : 'behaviors'
 
   return (
     <div className="nodrag nopan nowheel flex h-full flex-col">
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
-        <h2 className="text-[14px] font-medium text-foreground">{node.kind} details</h2>
+        <h2 className="text-[14px] font-medium text-foreground">{kindLabel} details</h2>
         <button
           type="button"
           aria-label="Close inspector"
@@ -72,7 +90,7 @@ export function NodeInspector({
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <section>
           <p className="text-[10px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
-            {node.kind}
+            {kindLabel}
           </p>
           <h3 className="mt-1 text-[15px] font-semibold text-foreground">{node.title}</h3>
           <p className="mt-2 whitespace-pre-wrap text-[12px] leading-[19px] text-foreground-secondary">
@@ -115,8 +133,9 @@ export function NodeInspector({
               Project hierarchy
             </div>
             <p className="mt-1 text-[12px] text-foreground-secondary">
-              {counts.moduleCount} modules · {counts.featureCount} features ·{' '}
-              {counts.subfeatureCount} subfeatures
+              {counts.moduleCount} {counts.moduleCount === 1 ? 'area' : 'areas'} ·{' '}
+              {counts.featureCount} {counts.featureCount === 1 ? 'capability' : 'capabilities'} ·{' '}
+              {counts.subfeatureCount} {counts.subfeatureCount === 1 ? 'behavior' : 'behaviors'}
             </p>
           </section>
         ) : null}
@@ -135,7 +154,9 @@ export function NodeInspector({
               <span className="min-w-0 flex-1 truncate text-[12px] text-foreground-secondary">
                 {parent.title}
               </span>
-              <span className="text-[10px] text-foreground-muted">{parent.kind}</span>
+              <span className="text-[10px] text-foreground-muted">
+                {getHierarchyKindLabel(parent.kind)}
+              </span>
             </button>
           </section>
         ) : null}
@@ -166,7 +187,7 @@ export function NodeInspector({
             onClick={() => onAddChild(node)}
           >
             <Plus className="size-3.5" aria-hidden="true" />
-            Add {childKindLabel}
+            Add {childKindLabel.toLowerCase()}
           </Button>
         ) : null}
 
@@ -206,14 +227,14 @@ export function NodeInspector({
             onClick={() => onDeleteNode(node)}
           >
             <Trash2 className="size-3.5" aria-hidden="true" />
-            Delete {node.kind}
+            Delete {kindLabel.toLowerCase()}
           </Button>
         ) : null}
 
         {children.length > 0 ? (
           <section>
             <h4 className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-foreground-muted">
-              {children.length} {children.length === 1 ? 'child' : 'children'}
+              {children.length} {childNoun}
             </h4>
             <ul className="space-y-1">
               {children.map((child) => (
@@ -224,7 +245,9 @@ export function NodeInspector({
                     className="flex w-full items-center justify-between gap-2 rounded-[7px] px-2 py-1.5 text-left text-[12px] text-foreground-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
                   >
                     <span className="min-w-0 truncate">{child.title}</span>
-                    <span className="shrink-0 text-[10px] text-foreground-muted">{child.kind}</span>
+                    <span className="shrink-0 text-[10px] text-foreground-muted">
+                      {getHierarchyKindLabel(child.kind)}
+                    </span>
                   </button>
                 </li>
               ))}

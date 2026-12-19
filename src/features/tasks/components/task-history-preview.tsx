@@ -124,7 +124,7 @@ export function TaskHistoryPreview({ version }: { version: TaskVersion }) {
                 values={[
                   ...selectedTask.sourceRequirementIds.map((id) => `Requirement: ${id}`),
                   ...selectedTask.sourceCriterionIds.map((id) => `Acceptance criterion: ${id}`),
-                  ...selectedTask.featureIds.map((id) => `Feature: ${id}`),
+                  ...selectedTask.featureIds.map((id) => `Capability: ${id}`),
                 ]}
                 empty="No linked source items"
               />
