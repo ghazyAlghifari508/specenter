@@ -1,0 +1,2846 @@
+{
+  "events": [
+    {
+      "kind": "pushState",
+      "t": 10340.399999976158,
+      "url": "/projects/proj_campus_equipment_1/ac"
+    },
+    {
+      "kind": "pushState",
+      "t": 14904.799999952316,
+      "url": "/projects/proj_campus_equipment_1/prd"
+    }
+  ],
+  "long": [
+    {
+      "t": 5910,
+      "d": 272,
+      "name": "self"
+    },
+    {
+      "t": 9430.199999988079,
+      "d": 185,
+      "name": "self"
+    },
+    {
+      "t": 9618.799999952316,
+      "d": 497,
+      "name": "self"
+    },
+    {
+      "t": 10128.299999952316,
+      "d": 83,
+      "name": "self"
+    },
+    {
+      "t": 10212.199999988079,
+      "d": 79,
+      "name": "self"
+    },
+    {
+      "t": 12809,
+      "d": 343,
+      "name": "self"
+    },
+    {
+      "t": 14902.899999976158,
+      "d": 227,
+      "name": "self"
+    }
+  ],
+  "raf": [
+    {
+      "t": 10307.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10322.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10349.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10356.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10373.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10390.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10405.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10423.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10440.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10456.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10473.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10490.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10507.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10523.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10540.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10557.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10573.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10589.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10605.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10622.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10638.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10657.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10672.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10689.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10706.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10722.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10739.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10755.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10772.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10789.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10805.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10822.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10838.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10855.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10872.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10890,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10906.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10923.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10940,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10956.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10969.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 10990.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11007.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11024.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11041.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11057.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11074.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11091.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11107.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11124.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11141.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11158.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11174.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11191.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11209.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11225,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11238.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11258.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11275.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11291.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11302.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11325.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11341.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11358.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11375.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11392.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11408.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11425.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11442.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11457.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11474.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11491.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11508.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11525.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11541.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11558.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11575,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11591.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11607.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11624.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11640.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11657.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11674.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11690.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11707.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11723.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11739.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11756.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11773.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11788.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11805.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11822.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11839.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11855.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11872.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11889.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11906.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11923.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11940.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11956.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11973.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 11990,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12006.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12023,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12036.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12056.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12073,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12089.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12106,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12122.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12139.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12156,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12172.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12189.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12206.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12219.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12239.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12256,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12272.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12288.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12305.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12321.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12338.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12355.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12372,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12388.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12405.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12421.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12438.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12455.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12471.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12488.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12505.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12521.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12538.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12555,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12571.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12587.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12604.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12621.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12637.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12654.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12671.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12688.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12704.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12721.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12738.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12754.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12771.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12788.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 12804.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 13156.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13177.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13205.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13206.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13232.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13240.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13261.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13269.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13285.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13302.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13319.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13336,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13352.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13369.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13394.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13410.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13427,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13442.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13459.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13476,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13492.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13508.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13524.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13541,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13557.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13573.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13589.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13605.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13621.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13638.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13656.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13672.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13688.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13705.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13722,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13738.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13755.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13771.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13788.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13805.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13823,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13839.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13856.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13872.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13888.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13905.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13922.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13939.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13956.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13972.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 13989.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14006.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14022.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14039.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14056.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14073.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14089.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14106.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14123.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14140.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14157.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14174.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14191.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14207.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14224.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14241,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14257.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14274.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14291.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14307.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14324.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14341,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14356.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14373.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14391.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14407.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14423.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14440.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14457.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14473.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14489.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14505.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14523,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14541.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14556,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14573,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14589.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14606.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14622.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14640.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14656.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14673.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14689,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14705.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14722.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14739.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14755.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14772.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14789.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14806.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14822.799999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14839.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14856.299999952316,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14872.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 14889.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Acceptance Criteria",
+      "len": 8403,
+      "first": "Campus Equipment Acceptance Criter",
+      "saving": null
+    },
+    {
+      "t": 15130.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15136,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15161.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15162.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15170.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15186.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15202.899999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15219.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15235.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15259.699999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15276.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15291.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15309.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15326.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15343.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15360.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15376.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15393.199999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15410.199999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15419,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15435.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15460.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15476.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15493,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15510,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15526.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15543.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15560,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15577,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15593.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15610.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15627,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15643.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15660.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15677,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15693.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15702.199999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15719.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15736.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15761.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15769.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15786.899999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15803,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15819.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15836.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15853.199999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15870,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15886.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15903.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15920.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15937.899999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15954.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15971.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 15988.199999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16004.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16021.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16038.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16054.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16070.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16087,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16105.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16120.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16136.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16153.199999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16170,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16187.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16204.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16220.699999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16236.699999988079,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16253.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16270.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16287.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16303.899999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16320.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16337.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16353.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16370.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16386.899999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16403.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16420.69999998808,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16436.799999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16453.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16470.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16487.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16504.19999998808,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16521.299999952316,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16537.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16554.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16571.099999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16587.19999998808,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16604.5,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16621.399999976158,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    },
+    {
+      "t": 16638.19999998808,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "len": 2247,
+      "first": "Campus Equipment Product Specifica",
+      "saving": null
+    }
+  ],
+  "clickAt": 14903.299999952316
+}

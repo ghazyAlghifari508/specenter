@@ -1,0 +1,3243 @@
+{
+  "records": [
+    {
+      "t": 5267.300000011921,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": ""
+    },
+    {
+      "t": 5283.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5300.599999964237,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5316.800000011921,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5330.300000011921,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5347.800000011921,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5364.800000011921,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5381.300000011921,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5414.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/prd | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5416.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5432.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5448,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5462.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5479.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5498.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5514.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5531.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5546.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5566,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5583.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5596.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5618.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5631.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5647.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5663,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5680.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5698.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5712.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5730.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5747.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5764.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5780.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5796.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5813.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5829.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5846.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5863.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5880.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5897.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5912.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5931.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5948.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5964.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5979.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 5996.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6014.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6032.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6049.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6066.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6088.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6104.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6121.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6138.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6153.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6171.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6188,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6204.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6220.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6237.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6252.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6270.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6289.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6309.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6326.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6342.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6360.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6378.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6393.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6396.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6428.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6444.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6448,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6464.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6482,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6498.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6517.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6534.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6550.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6569,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6585.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6601.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6619,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6635,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6649.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6664.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6693.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6710.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6727.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6741.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6757.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6773.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6788.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6805.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6825.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6845.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6864.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6886.5,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6907.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6928.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6931.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6951.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6972.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 6990.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7006.399999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7023,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7038.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7054.599999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7073.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7094.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7117.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7136.800000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7152.699999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7172.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7190.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7209.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7244.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7259.199999988079,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7273.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7287.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7300.899999976158,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7315.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7330,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7357.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7375.099999964237,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    },
+    {
+      "t": 7391.300000011921,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "active": "Spec",
+      "mainFirst": "Campus Equipment Product Specification 1. Overview Campus eq",
+      "mainLen": 2247,
+      "assistantTitle": null,
+      "assistantText": "AI assistant Spec assistant Ask about the Spec or describe a change. R",
+      "primary": [
+        "AC",
+        "Design",
+        "Build",
+        "AI assistant"
+      ],
+      "headerH": 51,
+      "asideW": 300,
+      "mainTop": 51,
+      "mainLeft": 350,
+      "mainExists": true,
+      "hud": "/ac | active=Spec | main=Campus Equipment Product S | aside=null/300"
+    }
+  ],
+  "shifts": [],
+  "events": [
+    {
+      "i": 0,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/prd",
+      "t": 5403.199999988079
+    },
+    {
+      "i": 1,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5464.599999964237
+    },
+    {
+      "i": 2,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5524.300000011921
+    },
+    {
+      "i": 3,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5585.899999976158
+    },
+    {
+      "i": 4,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5644.5
+    },
+    {
+      "i": 5,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5706.099999964237
+    },
+    {
+      "i": 6,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5766.399999976158
+    },
+    {
+      "i": 7,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5822.800000011921
+    },
+    {
+      "i": 8,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5883
+    },
+    {
+      "i": 9,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5938.599999964237
+    },
+    {
+      "i": 10,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 5998.899999976158
+    },
+    {
+      "i": 11,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6058.300000011921
+    },
+    {
+      "i": 12,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6121.099999964237
+    },
+    {
+      "i": 13,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6181.699999988079
+    },
+    {
+      "i": 14,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6240
+    },
+    {
+      "i": 15,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6306.399999976158
+    },
+    {
+      "i": 16,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6362.699999988079
+    },
+    {
+      "i": 17,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6421.699999988079
+    },
+    {
+      "i": 18,
+      "label": "Acceptance Criteria",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6484
+    },
+    {
+      "i": 19,
+      "label": "Spec",
+      "clicked": true,
+      "path": "/projects/proj_campus_equipment_1/ac",
+      "t": 6546
+    }
+  ],
+  "frameCount": 117,
+  "frameMeta": [
+    {
+      "n": "000",
+      "ts": 1797493511.398938
+    },
+    {
+      "n": "001",
+      "ts": 1797493511.497495
+    },
+    {
+      "n": "002",
+      "ts": 1797493511.514161
+    },
+    {
+      "n": "003",
+      "ts": 1797493511.597491
+    },
+    {
+      "n": "004",
+      "ts": 1797493511.614157
+    },
+    {
+      "n": "005",
+      "ts": 1797493511.630823
+    },
+    {
+      "n": "006",
+      "ts": 1797493511.647489
+    },
+    {
+      "n": "007",
+      "ts": 1797493511.664155
+    },
+    {
+      "n": "008",
+      "ts": 1797493511.680821
+    },
+    {
+      "n": "009",
+      "ts": 1797493511.697486
+    },
+    {
+      "n": "010",
+      "ts": 1797493511.714152
+    },
+    {
+      "n": "011",
+      "ts": 1797493511.730819
+    },
+    {
+      "n": "012",
+      "ts": 1797493511.747484
+    },
+    {
+      "n": "013",
+      "ts": 1797493511.764151
+    },
+    {
+      "n": "014",
+      "ts": 1797493511.780817
+    },
+    {
+      "n": "015",
+      "ts": 1797493511.797483
+    },
+    {
+      "n": "016",
+      "ts": 1797493511.814149
+    },
+    {
+      "n": "017",
+      "ts": 1797493511.84748
+    },
+    {
+      "n": "018",
+      "ts": 1797493511.864147
+    },
+    {
+      "n": "019",
+      "ts": 1797493511.880813
+    },
+    {
+      "n": "020",
+      "ts": 1797493511.897479
+    },
+    {
+      "n": "021",
+      "ts": 1797493511.914145
+    },
+    {
+      "n": "022",
+      "ts": 1797493511.93081
+    },
+    {
+      "n": "023",
+      "ts": 1797493511.947477
+    },
+    {
+      "n": "024",
+      "ts": 1797493511.964143
+    },
+    {
+      "n": "025",
+      "ts": 1797493511.980809
+    },
+    {
+      "n": "026",
+      "ts": 1797493511.997475
+    },
+    {
+      "n": "027",
+      "ts": 1797493512.014141
+    },
+    {
+      "n": "028",
+      "ts": 1797493512.030807
+    },
+    {
+      "n": "029",
+      "ts": 1797493512.047472
+    },
+    {
+      "n": "030",
+      "ts": 1797493512.064139
+    },
+    {
+      "n": "031",
+      "ts": 1797493512.080805
+    },
+    {
+      "n": "032",
+      "ts": 1797493512.097471
+    },
+    {
+      "n": "033",
+      "ts": 1797493512.114137
+    },
+    {
+      "n": "034",
+      "ts": 1797493512.130803
+    },
+    {
+      "n": "035",
+      "ts": 1797493512.147469
+    },
+    {
+      "n": "036",
+      "ts": 1797493512.164135
+    },
+    {
+      "n": "037",
+      "ts": 1797493512.180801
+    },
+    {
+      "n": "038",
+      "ts": 1797493512.197467
+    },
+    {
+      "n": "039",
+      "ts": 1797493512.214132
+    },
+    {
+      "n": "040",
+      "ts": 1797493512.230799
+    },
+    {
+      "n": "041",
+      "ts": 1797493512.247465
+    },
+    {
+      "n": "042",
+      "ts": 1797493512.26413
+    },
+    {
+      "n": "043",
+      "ts": 1797493512.280797
+    },
+    {
+      "n": "044",
+      "ts": 1797493512.314128
+    },
+    {
+      "n": "045",
+      "ts": 1797493512.330795
+    },
+    {
+      "n": "046",
+      "ts": 1797493512.347461
+    },
+    {
+      "n": "047",
+      "ts": 1797493512.380793
+    },
+    {
+      "n": "048",
+      "ts": 1797493512.414124
+    },
+    {
+      "n": "049",
+      "ts": 1797493512.430791
+    },
+    {
+      "n": "050",
+      "ts": 1797493512.447457
+    },
+    {
+      "n": "051",
+      "ts": 1797493512.464123
+    },
+    {
+      "n": "052",
+      "ts": 1797493512.480789
+    },
+    {
+      "n": "053",
+      "ts": 1797493512.497455
+    },
+    {
+      "n": "054",
+      "ts": 1797493512.514121
+    },
+    {
+      "n": "055",
+      "ts": 1797493512.530787
+    },
+    {
+      "n": "056",
+      "ts": 1797493512.547452
+    },
+    {
+      "n": "057",
+      "ts": 1797493512.564119
+    },
+    {
+      "n": "058",
+      "ts": 1797493512.580785
+    },
+    {
+      "n": "059",
+      "ts": 1797493512.597451
+    },
+    {
+      "n": "060",
+      "ts": 1797493512.614117
+    },
+    {
+      "n": "061",
+      "ts": 1797493512.630783
+    },
+    {
+      "n": "062",
+      "ts": 1797493512.647449
+    },
+    {
+      "n": "063",
+      "ts": 1797493512.664115
+    },
+    {
+      "n": "064",
+      "ts": 1797493512.680781
+    },
+    {
+      "n": "065",
+      "ts": 1797493512.697447
+    },
+    {
+      "n": "066",
+      "ts": 1797493512.714113
+    },
+    {
+      "n": "067",
+      "ts": 1797493512.730779
+    },
+    {
+      "n": "068",
+      "ts": 1797493512.747445
+    },
+    {
+      "n": "069",
+      "ts": 1797493512.764111
+    },
+    {
+      "n": "070",
+      "ts": 1797493512.780777
+    },
+    {
+      "n": "071",
+      "ts": 1797493512.797443
+    },
+    {
+      "n": "072",
+      "ts": 1797493512.814109
+    },
+    {
+      "n": "073",
+      "ts": 1797493512.830775
+    },
+    {
+      "n": "074",
+      "ts": 1797493512.847441
+    },
+    {
+      "n": "075",
+      "ts": 1797493512.864106
+    },
+    {
+      "n": "076",
+      "ts": 1797493512.880773
+    },
+    {
+      "n": "077",
+      "ts": 1797493512.897439
+    },
+    {
+      "n": "078",
+      "ts": 1797493512.914105
+    },
+    {
+      "n": "079",
+      "ts": 1797493512.930771
+    },
+    {
+      "n": "080",
+      "ts": 1797493512.947437
+    },
+    {
+      "n": "081",
+      "ts": 1797493512.964103
+    },
+    {
+      "n": "082",
+      "ts": 1797493512.980769
+    },
+    {
+      "n": "083",
+      "ts": 1797493512.997434
+    },
+    {
+      "n": "084",
+      "ts": 1797493513.014101
+    },
+    {
+      "n": "085",
+      "ts": 1797493513.030767
+    },
+    {
+      "n": "086",
+      "ts": 1797493513.064099
+    },
+    {
+      "n": "087",
+      "ts": 1797493513.080765
+    },
+    {
+      "n": "088",
+      "ts": 1797493513.097431
+    },
+    {
+      "n": "089",
+      "ts": 1797493513.114097
+    },
+    {
+      "n": "090",
+      "ts": 1797493513.130763
+    },
+    {
+      "n": "091",
+      "ts": 1797493513.147429
+    },
+    {
+      "n": "092",
+      "ts": 1797493513.164095
+    },
+    {
+      "n": "093",
+      "ts": 1797493513.180761
+    },
+    {
+      "n": "094",
+      "ts": 1797493513.197427
+    },
+    {
+      "n": "095",
+      "ts": 1797493513.230759
+    },
+    {
+      "n": "096",
+      "ts": 1797493513.247424
+    },
+    {
+      "n": "097",
+      "ts": 1797493513.264091
+    },
+    {
+      "n": "098",
+      "ts": 1797493513.280757
+    },
+    {
+      "n": "099",
+      "ts": 1797493513.297423
+    },
+    {
+      "n": "100",
+      "ts": 1797493513.330754
+    },
+    {
+      "n": "101",
+      "ts": 1797493513.347421
+    },
+    {
+      "n": "102",
+      "ts": 1797493513.364087
+    },
+    {
+      "n": "103",
+      "ts": 1797493513.380752
+    },
+    {
+      "n": "104",
+      "ts": 1797493513.397419
+    },
+    {
+      "n": "105",
+      "ts": 1797493513.414085
+    },
+    {
+      "n": "106",
+      "ts": 1797493513.447417
+    },
+    {
+      "n": "107",
+      "ts": 1797493513.464083
+    },
+    {
+      "n": "108",
+      "ts": 1797493513.480749
+    },
+    {
+      "n": "109",
+      "ts": 1797493513.497415
+    },
+    {
+      "n": "110",
+      "ts": 1797493513.514081
+    },
+    {
+      "n": "111",
+      "ts": 1797493513.530747
+    },
+    {
+      "n": "112",
+      "ts": 1797493513.547413
+    },
+    {
+      "n": "113",
+      "ts": 1797493513.564078
+    },
+    {
+      "n": "114",
+      "ts": 1797493513.580745
+    },
+    {
+      "n": "115",
+      "ts": 1797493513.597411
+    },
+    {
+      "n": "116",
+      "ts": 1797493513.614077
+    }
+  ]
+}
