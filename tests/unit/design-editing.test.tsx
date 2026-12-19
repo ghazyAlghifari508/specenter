@@ -758,7 +758,7 @@ describe('DesignCanvas direct editing UI', () => {
       container.querySelector('[data-testid="design-canvas"]')?.getAttribute('data-tool-mode'),
     ).toBe('edit')
 
-    const handButton = container.querySelector<HTMLButtonElement>('[aria-label="Pan tool"]')
+    const handButton = container.querySelector<HTMLButtonElement>('[aria-label="Hand tool"]')
     click(handButton)
     expect(editIframe().getAttribute('sandbox')).toBe('')
 

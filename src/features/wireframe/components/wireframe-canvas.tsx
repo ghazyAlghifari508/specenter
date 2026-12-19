@@ -21,6 +21,9 @@ import { computeWireframeFitViewport, getWireframePageBounds } from '../domain/w
 import {
   clampWireframeZoom,
   computeWireframeFocusView,
+  computeWireframeInitialFocusView,
+  isFiniteWireframeViewport,
+  isWireframeViewportCompatible,
   WIREFRAME_MAX_ZOOM,
   WIREFRAME_MIN_ZOOM,
   zoomWireframeViewAtPoint,
@@ -31,7 +34,7 @@ import type {
   WireframeViewportState,
 } from '../domain/wireframe-schema'
 import { WireframeFrame } from './wireframe-frame'
-import { WireframeToolbar } from './wireframe-toolbar'
+import { CanvasToolbar } from '@/features/feature-canvas/components/canvas-toolbar'
 
 interface PanGesture {
   startClient: { x: number; y: number }
@@ -42,15 +45,7 @@ interface PanGesture {
 function savedViewFromViewport(
   viewport: WireframeViewportState | null | undefined,
 ): CanvasView | null {
-  if (!viewport) return null
-  if (
-    !Number.isFinite(viewport.x) ||
-    !Number.isFinite(viewport.y) ||
-    !Number.isFinite(viewport.zoom) ||
-    viewport.zoom <= 0
-  ) {
-    return null
-  }
+  if (!isFiniteWireframeViewport(viewport)) return null
   return {
     zoom: clampWireframeZoom(viewport.zoom),
     pan: { x: viewport.x, y: viewport.y },
@@ -180,16 +175,37 @@ export function WireframeCanvas({
     }
   }, [emitViewport])
 
-  // Initial fit shows the whole page collection when no saved viewport exists.
+  // 1. A valid, compatible saved viewport wins and is never overwritten on
+  // mount. 2. Otherwise an explicitly requested frame focus wins. 3. Otherwise
+  // compute a comfortable initial focus on the primary/first screen. Fit All
+  // only runs through its explicit control or action nonce.
   useEffect(() => {
     if (initialViewAppliedRef.current || size.width <= 0 || size.height <= 0) return
     initialViewAppliedRef.current = true
-    if (viewRef.current) return
-    const fit = computeWireframeFitViewport(state.pages, size.width, size.height)
-    const next: CanvasView = { zoom: fit.zoom, pan: { x: fit.x, y: fit.y } }
+    const savedViewport = state.canvasState.viewport
+    if (isWireframeViewportCompatible(savedViewport, size)) {
+      if (!viewRef.current) {
+        const saved = savedViewFromViewport(savedViewport)
+        if (saved) {
+          applyView(saved)
+          return
+        }
+      } else {
+        return
+      }
+    }
+    const selected = selectedPageId
+      ? (state.pages.find((page) => page.pageId === selectedPageId) ?? null)
+      : null
+    const next: CanvasView = selected
+      ? computeWireframeFocusView(getWireframePageBounds(selected), size)
+      : computeWireframeInitialFocusView(
+          state.pages.map((page) => getWireframePageBounds(page)),
+          size,
+        )
     applyView(next)
     emitViewport(next, size)
-  }, [applyView, emitViewport, size, state.pages])
+  }, [applyView, emitViewport, selectedPageId, size, state.canvasState.viewport, state.pages])
 
   const computeFitView = useCallback((): CanvasView | null => {
     const currentSize = sizeRef.current
@@ -427,15 +443,16 @@ export function WireframeCanvas({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="pointer-events-auto">
-          <WireframeToolbar
+          <CanvasToolbar
+            ariaLabel="Wireframe canvas tools"
             toolMode={toolMode}
             onToolModeChange={onToolModeChange}
             zoom={currentZoom}
             minZoom={WIREFRAME_MIN_ZOOM}
             maxZoom={WIREFRAME_MAX_ZOOM}
             hasSelection={Boolean(selectedPageId)}
+            deviceControls={editable}
             selectedDevice={selectedDevice}
-            editable={editable}
             onDeviceChange={(device) => {
               if (selectedPageId) onDeviceChange(device)
             }}

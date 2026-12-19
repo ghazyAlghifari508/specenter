@@ -764,23 +764,14 @@ function AssistantMessage({
         <span>Specenter</span>
       </div>
       {isActiveGeneration ? (
-        <div className="space-y-2">
-          <p
-            role="status"
-            aria-live="polite"
-            data-generation-progress="true"
-            className="whitespace-pre-wrap break-words text-[14px] leading-[23px] text-foreground [overflow-wrap:anywhere]"
-          >
-            {message.content}
-          </p>
-          <span
-            aria-hidden="true"
-            data-generation-progress-indicator="true"
-            className="block h-[2px] w-full max-w-[220px] overflow-hidden rounded-full bg-border"
-          >
-            <span className="generation-progress-indicator block h-full w-[34%] rounded-full bg-accent" />
-          </span>
-        </div>
+        <p
+          role="status"
+          aria-live="polite"
+          data-generation-progress="true"
+          className="whitespace-pre-wrap break-words text-[14px] leading-[23px] text-foreground [overflow-wrap:anywhere]"
+        >
+          {message.content}
+        </p>
       ) : (
         <AssistantMarkdown content={message.content} />
       )}

@@ -86,6 +86,20 @@ export function clampZoom(zoom: number): number {
 }
 
 /**
+ * Validates a persisted camera view. Non-finite or non-positive values are
+ * rejected so the canvas safely falls back to its comfortable initial focus
+ * instead of applying a broken transform.
+ */
+export function parseStoredCanvasView(
+  viewport: { zoom: number; pan: { x: number; y: number } } | null | undefined,
+): CanvasView | null {
+  if (!viewport) return null
+  if (!Number.isFinite(viewport.zoom) || viewport.zoom <= 0) return null
+  if (!Number.isFinite(viewport.pan.x) || !Number.isFinite(viewport.pan.y)) return null
+  return { zoom: clampZoom(viewport.zoom), pan: { x: viewport.pan.x, y: viewport.pan.y } }
+}
+
+/**
  * Single-row arrangement (R38.36.2, Google Stitch-style infinite
  * canvas): every frame sits in ONE continuous horizontal row,
  * left-to-right in canonical order, all sharing the same top-edge Y.

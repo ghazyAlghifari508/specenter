@@ -235,22 +235,63 @@ describe('DesignCanvas', () => {
     expect(preview()?.getAttribute('sandbox')).toBe('allow-scripts')
   })
 
-  it('uses the shared Feature/Task Canvas tools and zoom placement (R38.35.1)', () => {
+  it('uses the unified floating canvas toolbar with tools, zoom, devices, and arrange', () => {
     renderCanvas()
     const selectTool = container.querySelector('[aria-label="Select tool"]')
-    const panTool = container.querySelector('[aria-label="Pan tool"]')
+    const handTool = container.querySelector('[aria-label="Hand tool"]')
     expect(selectTool).not.toBeNull()
-    expect(panTool).not.toBeNull()
-    // Tools sit top-left like Feature/Task Canvas; zoom sits bottom-centre.
-    expect(selectTool!.closest('.top-4')).not.toBeNull()
-    const zoomWrapper = [...container.querySelectorAll('*')].find(
-      (el) => el.classList.contains('-translate-x-1/2') && el.classList.contains('bottom-4'),
+    expect(handTool).not.toBeNull()
+    const toolbar = container.querySelector<HTMLElement>(
+      '[role="toolbar"][aria-label="Design canvas tools"]',
     )
-    expect(zoomWrapper).toBeDefined()
+    expect(toolbar).not.toBeNull()
+    expect(toolbar!.closest('.bottom-4')).not.toBeNull()
+    expect(toolbar!.contains(selectTool!)).toBe(true)
+    expect(toolbar!.contains(handTool!)).toBe(true)
+    expect(toolbar!.querySelector('[data-testid="design-edit-tool"]')).not.toBeNull()
+    expect(toolbar!.querySelector('[aria-label="Canvas zoom controls"]')).not.toBeNull()
+    expect(toolbar!.querySelector('[aria-label="Arrange frames"]')).not.toBeNull()
+    expect(toolbar!.querySelector('[aria-label="Desktop preview"]')).not.toBeNull()
+    expect(toolbar!.querySelector('[aria-label="Tablet preview"]')).not.toBeNull()
+    expect(toolbar!.querySelector('[aria-label="Mobile preview"]')).not.toBeNull()
+  })
+
+  it('switches the selected frame device from the shared canvas toolbar', () => {
+    const patches: DesignCanvasLayoutPatch[] = []
+    act(() => {
+      root.render(
+        <DesignCanvas artifact={artifact()} onPersistLayout={(patch) => patches.push(patch)} />,
+      )
+    })
+    pointerDownOn(container.querySelector('[data-frame-hit-area="screen_stored"]')!)
+    const tabletButton = container.querySelector<HTMLButtonElement>('[aria-label="Tablet preview"]')
+    expect(tabletButton?.disabled).toBe(false)
+    click(tabletButton!)
     expect(
-      zoomWrapper!.contains(container.querySelector('[aria-label="Canvas zoom controls"]')),
+      patches.some((patch) =>
+        patch.screens?.some((entry) => entry.id === 'screen_stored' && entry.device === 'tablet'),
+      ),
     ).toBe(true)
-    expect(container.querySelector('[aria-label="Arrange frames"]')).not.toBeNull()
+    const frame = container.querySelector<HTMLElement>('[data-frame-id="screen_stored"]')!
+    expect(frame.querySelector('iframe')?.style.width).toBe('768px')
+  })
+
+  it('falls back to the comfortable initial focus when a saved viewport is invalid', () => {
+    const invalid = {
+      ...artifact(),
+      canvasState: {
+        viewport: { zoom: Number.NaN, pan: { x: Number.POSITIVE_INFINITY, y: 0 } },
+        selectedScreenId: null,
+      },
+    }
+    renderCanvas(() => undefined, invalid)
+    const world = container.querySelector<HTMLElement>(
+      '[data-testid="design-canvas"] > div[style*="transform"]',
+    )
+    expect(world).not.toBeNull()
+    expect(world!.style.transform).toContain('scale(1)')
+    expect(world!.style.transform).not.toContain('NaN')
+    expect(world!.style.transform).not.toContain('Infinity')
   })
 
   it('keeps the toolbar screen-space constant and label attached at fit zoom (R38.36.3 §5)', () => {

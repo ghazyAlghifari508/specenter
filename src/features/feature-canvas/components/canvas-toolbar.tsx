@@ -1,11 +1,12 @@
-import { Hand, Monitor, MousePointer2, Smartphone, Tablet } from 'lucide-react'
+import { Hand, LayoutGrid, Monitor, MousePointer2, PenLine, Smartphone, Tablet } from 'lucide-react'
 import { cn } from '@/lib/cn'
-import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
-import type { CanvasToolMode } from '@/features/feature-canvas/store/feature-canvas-store'
-import type { WireframeDevice } from '../domain/wireframe-schema'
+import { CanvasZoomControls } from './canvas-zoom-controls'
+import type { CanvasToolMode } from '../store/feature-canvas-store'
+
+export type CanvasToolbarDevice = 'desktop' | 'tablet' | 'mobile'
 
 const DEVICE_OPTIONS: readonly {
-  device: WireframeDevice
+  device: CanvasToolbarDevice
   label: string
   Icon: typeof Monitor
 }[] = [
@@ -14,16 +15,20 @@ const DEVICE_OPTIONS: readonly {
   { device: 'mobile', label: 'Mobile preview', Icon: Smartphone },
 ]
 
-export interface WireframeToolbarProps {
+export interface CanvasToolbarProps {
+  ariaLabel: string
   toolMode: CanvasToolMode
   onToolModeChange: (mode: CanvasToolMode) => void
+  editActive?: boolean
+  onEditTool?: () => void
+  onArrangeFrames?: () => void
   zoom: number
   minZoom: number
   maxZoom: number
   hasSelection: boolean
-  selectedDevice: WireframeDevice | null
-  editable: boolean
-  onDeviceChange: (device: WireframeDevice) => void
+  deviceControls?: boolean
+  selectedDevice: CanvasToolbarDevice | null
+  onDeviceChange?: (device: CanvasToolbarDevice) => void
   onZoomIn: () => void
   onZoomOut: () => void
   onSelectZoomPreset: (zoom: number) => void
@@ -31,26 +36,40 @@ export interface WireframeToolbarProps {
   onZoomToSelection: () => void
 }
 
-export function WireframeToolbar({
+const TOOL_BUTTON_CLASS =
+  'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent'
+
+/**
+ * Shared floating canvas toolbar used by Wireframe and Design: tool modes
+ * (Select/Hand plus optional Edit/Arrange), zoom controls and device preview
+ * controls share one compact visual language and positioning.
+ */
+export function CanvasToolbar({
+  ariaLabel,
   toolMode,
   onToolModeChange,
+  editActive = false,
+  onEditTool,
+  onArrangeFrames,
   zoom,
   minZoom,
   maxZoom,
   hasSelection,
+  deviceControls = false,
   selectedDevice,
-  editable,
   onDeviceChange,
   onZoomIn,
   onZoomOut,
   onSelectZoomPreset,
   onFitToView,
   onZoomToSelection,
-}: WireframeToolbarProps) {
+}: CanvasToolbarProps) {
+  const selectActive = toolMode === 'select' && !editActive
+  const panActive = toolMode === 'pan' && !editActive
   return (
     <div
       role="toolbar"
-      aria-label="Wireframe canvas tools"
+      aria-label={ariaLabel}
       className="nodrag nopan nowheel flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-[10px] border border-border bg-canvas-surface p-1 shadow-[var(--shadow-composer)]"
     >
       <div role="group" aria-label="Canvas interaction tools" className="flex items-center gap-0.5">
@@ -58,11 +77,11 @@ export function WireframeToolbar({
           type="button"
           aria-label="Select tool"
           title="Select (V)"
-          aria-pressed={toolMode === 'select'}
+          aria-pressed={selectActive}
           onClick={() => onToolModeChange('select')}
           className={cn(
-            'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
-            toolMode === 'select'
+            TOOL_BUTTON_CLASS,
+            selectActive
               ? 'bg-accent-soft text-accent'
               : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
           )}
@@ -73,17 +92,49 @@ export function WireframeToolbar({
           type="button"
           aria-label="Hand tool"
           title="Hand (H)"
-          aria-pressed={toolMode === 'pan'}
+          aria-pressed={panActive}
           onClick={() => onToolModeChange('pan')}
           className={cn(
-            'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent',
-            toolMode === 'pan'
+            TOOL_BUTTON_CLASS,
+            panActive
               ? 'bg-accent-soft text-accent'
               : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
           )}
         >
           <Hand className="size-4" aria-hidden="true" />
         </button>
+        {onEditTool ? (
+          <button
+            type="button"
+            aria-label="Edit tool"
+            title="Edit elements (E)"
+            aria-pressed={editActive}
+            onClick={onEditTool}
+            data-testid="design-edit-tool"
+            className={cn(
+              TOOL_BUTTON_CLASS,
+              editActive
+                ? 'bg-accent-soft text-accent'
+                : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+            )}
+          >
+            <PenLine className="size-4" aria-hidden="true" />
+          </button>
+        ) : null}
+        {onArrangeFrames ? (
+          <button
+            type="button"
+            aria-label="Arrange frames"
+            title="Arrange frames"
+            onClick={onArrangeFrames}
+            className={cn(
+              TOOL_BUTTON_CLASS,
+              'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',
+            )}
+          >
+            <LayoutGrid className="size-4" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
 
       <div className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
@@ -101,7 +152,7 @@ export function WireframeToolbar({
         onZoomToSelection={onZoomToSelection}
       />
 
-      {editable ? (
+      {deviceControls && onDeviceChange ? (
         <>
           <div className="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
           <div role="group" aria-label="Device preview" className="flex items-center gap-0.5">
@@ -117,7 +168,8 @@ export function WireframeToolbar({
                   disabled={!hasSelection}
                   onClick={() => onDeviceChange(device)}
                   className={cn(
-                    'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40',
+                    TOOL_BUTTON_CLASS,
+                    'disabled:pointer-events-none disabled:opacity-40',
                     active
                       ? 'bg-accent-soft text-accent'
                       : 'text-foreground-secondary hover:bg-surface-hover hover:text-foreground',

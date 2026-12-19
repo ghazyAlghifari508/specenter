@@ -17,7 +17,9 @@ import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-c
 import { computeHierarchyRevision } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectSitemapState, SitemapPage } from '@/features/sitemap/domain/sitemap-schema'
+import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
 import { WIREFRAME_DEVICE_VIEWPORTS } from '@/features/wireframe/domain/wireframe-schema'
+import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
 import { ThemeProvider } from '@/lib/theme'
 import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
 import {
@@ -167,7 +169,9 @@ function featureNodes(): FeatureHierarchyNode[] {
   ]
 }
 
-function seedProject(options: { sitemapState?: ProjectSitemapState } = {}): ProjectRecord {
+function seedProject(
+  options: { sitemapState?: ProjectSitemapState; wireframeState?: ProjectWireframeState } = {},
+): ProjectRecord {
   const nodes = featureNodes()
   const sitemapState: ProjectSitemapState = options.sitemapState ?? {
     projectId: PROJECT_ID,
@@ -215,6 +219,7 @@ function seedProject(options: { sitemapState?: ProjectSitemapState } = {}): Proj
       updatedAt: NOW,
     },
     sitemapState,
+    ...(options.wireframeState ? { wireframeState: options.wireframeState } : {}),
   })
 }
 
@@ -516,6 +521,63 @@ describe('R4 Wireframe workspace UI', () => {
         ?.layoutType,
     ).toBe('table-list')
     expect(persisted?.designGenerationResult).toBeUndefined()
+  })
+
+  it('opens at a readable initial focus and only fits all frames on explicit request', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
+    const projectService = createMockProjectService()
+    await renderWireframeRoute({ projectService })
+    await enterWireframe()
+
+    const canvas = container.querySelector<HTMLElement>('[data-testid="wireframe-canvas"]')
+    const world = canvas?.querySelector<HTMLElement>(':scope > div[style*="transform"]')
+    const parseScale = (transform: string) =>
+      Number(/scale\(([^)]+)\)/.exec(transform)?.[1] ?? Number.NaN)
+    const initialTransform = world?.style.transform ?? ''
+    const initialScale = parseScale(initialTransform)
+    expect(Number.isFinite(initialScale)).toBe(true)
+    expect(initialScale).toBeGreaterThan(0.5)
+    expect(initialScale).toBeLessThanOrEqual(1.25)
+
+    await clickElement(container.querySelector('button[aria-label="Fit canvas to view"]'))
+    await flushUi(3)
+    const fitScale = parseScale(world?.style.transform ?? '')
+    expect(fitScale).toBeLessThan(initialScale)
+  })
+
+  it('restores a valid saved viewport without overwriting it on mount', async () => {
+    const base = seedProject()
+    const migrated = resolveProjectWireframe({ project: base }).state!
+    const savedViewport = {
+      x: 42,
+      y: -18,
+      zoom: 0.8,
+      canvasWidth: 1200,
+      canvasHeight: 800,
+    }
+    const wireframeState: ProjectWireframeState = {
+      ...migrated,
+      canvasState: { viewport: savedViewport, selectedPageId: null },
+    }
+    seedMockProjectLibrary({
+      ownerId: TEST_USER.id,
+      projects: [seedProject({ wireframeState })],
+    })
+    const projectService = createMockProjectService()
+    await renderWireframeRoute({ projectService })
+    await enterWireframe()
+
+    const canvas = container.querySelector<HTMLElement>('[data-testid="wireframe-canvas"]')
+    const world = canvas?.querySelector<HTMLElement>(':scope > div[style*="transform"]')
+    expect(world?.style.transform).toContain('translate(42px, -18px)')
+    expect(world?.style.transform).toContain('scale(0.8)')
+
+    await flushUi(40)
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: PROJECT_ID,
+    })
+    expect(persisted?.wireframeState?.canvasState.viewport).toEqual(savedViewport)
   })
 
   it('edits section layout, copy, name, and order through canonical artifacts and persists defaults', async () => {

@@ -173,7 +173,7 @@ describe('generation conversation presentation', () => {
     expect(assistant?.querySelector('[data-generation-progress="true"]')?.textContent).toContain(
       "I'll create the Spec for Plan Internal",
     )
-    expect(assistant?.querySelector('[data-generation-progress-indicator="true"]')).not.toBeNull()
+    expect(assistant?.querySelector('[data-generation-progress-indicator="true"]')).toBeNull()
     expect(assistant?.querySelector('[data-testid="generated-artifact-card"]')).toBeNull()
     expect(container.querySelector('.assistant-thinking')).toBeNull()
   })

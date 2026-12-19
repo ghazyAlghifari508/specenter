@@ -23,6 +23,17 @@ import {
 } from '@/features/wireframe/domain/wireframe-commands'
 import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
 import {
+  computeWireframeFitViewport,
+  computeWireframePositions,
+  getWireframePageBounds,
+} from '@/features/wireframe/domain/wireframe-composer'
+import {
+  computeWireframeInitialFocusView,
+  isWireframeViewportCompatible,
+  WIREFRAME_MIN_ZOOM,
+} from '@/features/wireframe/domain/wireframe-viewport'
+import type { WireframePage } from '@/features/wireframe/domain/wireframe-schema'
+import {
   buildWireframeSourceSnapshot,
   getSavedWireframeScreens,
 } from '@/features/wireframe/domain/wireframe-source'
@@ -659,5 +670,117 @@ describe('Wireframe persistence and generation context', () => {
     const inbox = screens.find((screen) => screen.name === 'Ticket Inbox')!
     expect(inbox.html).toContain('Search and filters')
     expect(inbox.html).toContain('Ticket list')
+  })
+})
+
+describe('Wireframe initial viewport framing', () => {
+  function desktopPages(count: number): WireframePage[] {
+    const pages: WireframePage[] = Array.from({ length: count }, (_, index) => ({
+      pageId: `page_${index}`,
+      sourceSitemapRevision: 'scope',
+      name: `Screen ${index + 1}`,
+      slug: `/screen-${index + 1}`,
+      title: `Screen ${index + 1}`,
+      description: '',
+      parentPageId: index === 0 ? null : 'page_0',
+      order: index,
+      linkedFeatureIds: [],
+      layout: 'table-list',
+      device: 'desktop',
+      sectionLayouts: [],
+      manuallyEdited: false,
+      updatedAt: NOW,
+    }))
+    const positions = computeWireframePositions(pages)
+    return pages.map((page) => ({ ...page, position: positions[page.pageId] }))
+  }
+
+  function mobilePages(count: number): WireframePage[] {
+    const mobile = desktopPages(count).map((page, index) => ({
+      ...page,
+      device: 'mobile' as const,
+      layout: 'form' as const,
+      sectionLayouts: [],
+      order: index,
+    }))
+    const positions = computeWireframePositions(mobile)
+    return mobile.map((page) => ({ ...page, position: positions[page.pageId] }))
+  }
+
+  function screenRect(
+    bound: { x: number; y: number; width: number; height: number },
+    view: { zoom: number; pan: { x: number; y: number } },
+  ) {
+    return {
+      left: view.pan.x + bound.x * view.zoom,
+      top: view.pan.y + bound.y * view.zoom,
+      right: view.pan.x + (bound.x + bound.width) * view.zoom,
+      bottom: view.pan.y + (bound.y + bound.height) * view.zoom,
+    }
+  }
+
+  it('focuses the first readable desktop screen instead of shrinking the whole row to Fit All', () => {
+    const pages = desktopPages(6).map((page, index) => ({
+      ...page,
+      position: { x: 96 + index * (1440 + 96), y: 96 },
+    }))
+    const bounds = pages.map((page) => getWireframePageBounds(page))
+    const available = { width: 1200, height: 800 }
+    const initial = computeWireframeInitialFocusView(bounds, available)
+    const fit = computeWireframeFitViewport(pages, available.width, available.height)
+    const firstRect = screenRect(bounds[0]!, initial)
+
+    expect(initial.zoom).toBeGreaterThan(WIREFRAME_MIN_ZOOM)
+    expect(initial.zoom).toBeGreaterThan(fit.zoom * 1.5)
+    expect(firstRect.left).toBeGreaterThanOrEqual(48)
+    expect(firstRect.top).toBeGreaterThanOrEqual(48)
+    expect(firstRect.right).toBeLessThanOrEqual(available.width - 48)
+    expect(firstRect.bottom).toBeLessThanOrEqual(available.height - 48)
+  })
+
+  it('shows two mobile screens when both fit at a readable zoom and adapts to viewport size', () => {
+    const pages = mobilePages(2)
+    const bounds = pages.map((page) => getWireframePageBounds(page))
+    const initial = computeWireframeInitialFocusView(bounds, { width: 1200, height: 800 })
+    const first = screenRect(bounds[0]!, initial)
+    const second = screenRect(bounds[1]!, initial)
+    expect(first.left).toBeGreaterThanOrEqual(48)
+    expect(second.right).toBeLessThanOrEqual(1200 - 48)
+    expect(initial.zoom).toBeGreaterThanOrEqual(0.5)
+
+    const smaller = computeWireframeInitialFocusView(bounds, { width: 800, height: 600 })
+    const larger = computeWireframeInitialFocusView(bounds, { width: 1600, height: 1000 })
+    expect(smaller.zoom).toBeLessThan(larger.zoom)
+    expect(larger.zoom).toBeLessThanOrEqual(1.25)
+  })
+
+  it('validates saved viewports and detects incompatible canvas dimensions', () => {
+    const viewport = { x: 12, y: -8, zoom: 0.75, canvasWidth: 1200, canvasHeight: 800 }
+    expect(isWireframeViewportCompatible(viewport, { width: 1100, height: 760 })).toBe(true)
+    expect(isWireframeViewportCompatible(viewport, { width: 400, height: 300 })).toBe(false)
+    expect(
+      isWireframeViewportCompatible(
+        { ...viewport, zoom: Number.NaN },
+        { width: 1200, height: 800 },
+      ),
+    ).toBe(false)
+    expect(
+      isWireframeViewportCompatible(
+        { x: 0, y: 0, zoom: -1, canvasWidth: 1200, canvasHeight: 800 },
+        { width: 1200, height: 800 },
+      ),
+    ).toBe(false)
+    expect(
+      isWireframeViewportCompatible(
+        { x: 0, y: 0, zoom: 0.5, canvasWidth: Number.POSITIVE_INFINITY, canvasHeight: 800 },
+        { width: 1200, height: 800 },
+      ),
+    ).toBe(false)
+    expect(
+      isWireframeViewportCompatible(
+        { x: 0, y: 0, zoom: 0.5, canvasWidth: 1200, canvasHeight: 800 },
+        { width: 1200, height: 800 },
+      ),
+    ).toBe(true)
   })
 })

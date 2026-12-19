@@ -10,8 +10,7 @@ import {
 import { ChevronDown, MessageSquare, Palette, PenLine, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { getButtonClassName } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
-import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
+import { CanvasToolbar } from '@/features/feature-canvas/components/canvas-toolbar'
 import { AdaptiveGridBackground } from '@/features/feature-canvas/components/adaptive-grid-background'
 import type {
   DesignCanvasState,
@@ -23,8 +22,9 @@ import type {
 import {
   clampZoom,
   computeFitView,
+  DESIGN_CANVAS_MAX_ZOOM,
+  DESIGN_CANVAS_MIN_ZOOM,
   computeFocusView,
-  DESIGN_CANVAS_PADDING_PX,
   deviceForViewport,
   computeInitialPositions,
   hasOverlappingFrames,
@@ -33,6 +33,7 @@ import {
   isLegacySeedLayout,
   isObsoleteWrappedLayout,
   headerScaleForZoom,
+  parseStoredCanvasView,
   resolveFrameBounds,
   resolveScreenViewport,
   screenDeltaToCanvas,
@@ -180,7 +181,9 @@ export function DesignCanvas({
 
   const storedViewport = artifact.canvasState?.viewport
   const [view, setView] = useState<CanvasView | null>(() =>
-    storedViewport ? { zoom: storedViewport.zoom, pan: { ...storedViewport.pan } } : null,
+    parseStoredCanvasView(
+      storedViewport ? { zoom: storedViewport.zoom, pan: storedViewport.pan } : null,
+    ),
   )
   const viewRef = useRef(view)
   viewRef.current = view
@@ -838,18 +841,7 @@ export function DesignCanvas({
   // (initialised above); Fit all remains available on request.
   useEffect(() => {
     if (view !== null || size.width === 0 || size.height === 0) return
-    const first = boundsRef.current[0]
-    setView(
-      first
-        ? {
-            zoom: 1,
-            pan: {
-              x: DESIGN_CANVAS_PADDING_PX - first.x,
-              y: DESIGN_CANVAS_PADDING_PX - first.y,
-            },
-          }
-        : { zoom: 1, pan: { x: 0, y: 0 } },
-    )
+    setView(computeArrangeView(boundsRef.current, size, null))
   }, [view, size])
 
   const initialFocusAppliedRef = useRef(false)
@@ -1413,9 +1405,7 @@ export function DesignCanvas({
                 toolbar={
                   <FrameToolbar
                     screenName={screen.name}
-                    device={screen.device ?? deviceForViewport(resolveScreenViewport(screen))}
                     onPreview={() => startPreview(bound.screenId)}
-                    onDeviceChange={(device) => handleDeviceChange(bound.screenId, device)}
                     onCode={() => setCodeId(bound.screenId)}
                     onFocus={() => focusBound(renderedBound)}
                   />
@@ -1537,28 +1527,35 @@ export function DesignCanvas({
         </div>
       ) : null}
 
-      {/* Canvas tools (R38.35.1 §12–§14): the shared Feature/Task Canvas
-          FloatingTools component itself, at the same top-left position —
-          plus the Design-only Arrange frames recovery action. */}
-      <div className="pointer-events-none absolute top-4 left-4 z-20">
+      {/* Unified floating canvas toolbar (Select/Hand/Edit, zoom, devices,
+          Arrange) at the same bottom-centre position as Wireframe. */}
+      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2">
         <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
-          <FloatingTools
+          <CanvasToolbar
+            ariaLabel="Design canvas tools"
             toolMode={tool === 'hand' || panMode ? 'pan' : 'select'}
-            onChangeToolMode={(mode) => handleToolChange(mode === 'pan' ? 'hand' : 'select')}
+            onToolModeChange={(mode) => handleToolChange(mode === 'pan' ? 'hand' : 'select')}
             editActive={tool === 'edit'}
             onEditTool={readOnly ? undefined : () => handleToolChange('edit')}
             onArrangeFrames={arrangeAllFrames}
-          />
-        </div>
-      </div>
-
-      {/* Zoom controls (§17, R38.35.1 §12–§14): the shared Feature/Task
-          Canvas controls at the same bottom-centre position. */}
-      <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
-        <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
-          <CanvasZoomControls
             zoom={currentZoom}
+            minZoom={DESIGN_CANVAS_MIN_ZOOM}
+            maxZoom={DESIGN_CANVAS_MAX_ZOOM}
             hasSelection={selectedId !== null}
+            deviceControls
+            selectedDevice={
+              selectedId
+                ? (() => {
+                    const screen = screenById.get(selectedId)
+                    if (!screen) return null
+                    return screen.device ?? deviceForViewport(resolveScreenViewport(screen))
+                  })()
+                : null
+            }
+            onDeviceChange={(device) => {
+              const id = selectedRef.current
+              if (id) handleDeviceChange(id, device)
+            }}
             onZoomIn={() => zoomAtCenter(currentZoom + 0.15)}
             onZoomOut={() => zoomAtCenter(currentZoom - 0.15)}
             onSelectZoomPreset={(preset) => zoomAtCenter(preset)}

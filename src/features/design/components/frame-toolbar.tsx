@@ -1,26 +1,8 @@
-import { Check, Code, Eye, Focus, Monitor, Smartphone, Tablet } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { DESIGN_DEVICE_LABELS } from '../domain/canvas-layout'
-import type { DesignDevice } from '@/schemas/design'
-
-export const DESIGN_DEVICES: readonly DesignDevice[] = ['desktop', 'tablet', 'mobile']
-
-const DEVICE_ICONS: Record<DesignDevice, typeof Monitor> = {
-  desktop: Monitor,
-  tablet: Tablet,
-  mobile: Smartphone,
-}
+import { Code, Eye, Focus } from 'lucide-react'
 
 export interface FrameToolbarProps {
   screenName: string
-  device: DesignDevice
   onPreview: () => void
-  onDeviceChange: (device: DesignDevice) => void
   onCode: () => void
   onFocus: () => void
 }
@@ -29,24 +11,12 @@ const toolbarButtonClass =
   'inline-flex h-7 items-center gap-1.5 rounded-[7px] px-2 text-[12px] font-medium text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent'
 
 /**
- * Contextual toolbar for the selected frame (p3 §18): Preview, Device,
- * Code, Focus — nothing else. Rendered inside the R38.36.3 screen-space
- * overlay (never inside the scaled canvas layer), so it keeps one
- * constant readable size at every zoom and stays attached to its frame
- * through pan/zoom/drag (§5); the overlay positions it above the frame
- * header and culls it entirely when the frame leaves the viewport. It
- * swallows its own pointer presses so canvas gestures never start from it.
+ * Contextual toolbar for the selected frame: Preview, Code, Focus — nothing
+ * else. Device switching lives in the shared canvas toolbar. Rendered inside
+ * the screen-space overlay so it keeps one constant readable size at every
+ * zoom and stays attached to its frame through pan/zoom/drag.
  */
-export function FrameToolbar({
-  screenName,
-  device,
-  onPreview,
-  onDeviceChange,
-  onCode,
-  onFocus,
-}: FrameToolbarProps) {
-  const DeviceIcon = DEVICE_ICONS[device]
-
+export function FrameToolbar({ screenName, onPreview, onCode, onFocus }: FrameToolbarProps) {
   return (
     <div
       data-testid="frame-toolbar"
@@ -65,34 +35,6 @@ export function FrameToolbar({
         <Eye className="size-3.5" aria-hidden="true" />
         <span className="hidden xl:inline">Preview</span>
       </button>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Device viewport for ${screenName}: ${DESIGN_DEVICE_LABELS[device]}`}
-          title="Device viewport"
-          className={toolbarButtonClass}
-        >
-          <DeviceIcon className="size-3.5" aria-hidden="true" />
-          <span className="hidden xl:inline">{DESIGN_DEVICE_LABELS[device]}</span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="start" sideOffset={6}>
-          {DESIGN_DEVICES.map((option) => {
-            const OptionIcon = DEVICE_ICONS[option]
-            const active = option === device
-            return (
-              <DropdownMenuItem
-                key={option}
-                aria-checked={active}
-                onClick={() => onDeviceChange(option)}
-              >
-                <OptionIcon className="size-3.5" aria-hidden="true" />
-                <span>{DESIGN_DEVICE_LABELS[option]}</span>
-                {active ? <Check className="ml-auto size-3.5" aria-hidden="true" /> : null}
-              </DropdownMenuItem>
-            )
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
 
       <button
         type="button"
