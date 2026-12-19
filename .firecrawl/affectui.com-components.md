@@ -112,7 +112,6 @@ Thinking0s
 
 [Slack – #team-offsiteslack.com](https://slack.com/) [X – @lisbonguidex.com](https://x.com/) [Notion – Offsite planwww.notion.so](https://www.notion.so/) [Wikipedia – Lisbonen.wikipedia.org/wiki/Lisbon](https://en.wikipedia.org/wiki/Lisbon) +3 more
 
-
 2 stylesPro
 
 [**Thinking State** \\
@@ -191,16 +190,11 @@ Replies
 
 - Draft only
 
-
-
 You send every reply
 
 - Send for me
 
-
-
 Asks before refunds
-
 
 2 styles
 

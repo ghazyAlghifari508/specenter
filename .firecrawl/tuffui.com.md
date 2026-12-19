@@ -28,242 +28,246 @@ Refund issued for order #8492. Receipt sent to \[EMAIL\_REDACTED\] using live ke
 \\
 Policy checks980012345678900123456789ms total\\
 \\
+
 - Secrets & credentials1 live key12ms\\
 - PII & personal data1 email19ms\\
 - Prompt injection26ms\\
 - Policy & groundedness41ms\\
-\\
-2 redactions ready\\
-\\
-BlockAllow originalAllow redacted\\
-\\
-Blocked\\
-\\
-**Guardrail CheckNew** 2 variants\\
-\\
-Live safety and policy gate for an agent payload — streams policy checks, highlights flagged spans inline, toggles Redacted vs Original, and lets you allow or block with undo.\\
-\\
-Tools & Approvals](https://tuffui.com/components/guardrail-check) [**Retrieval inspector**\\
-\\
-“prorated refund policy for annual plans”\\
-\\
-400123456789 of 6 kept\\
-\\
-1,30000123456789,001234567890012345678900123456789 / 1,500 tok·cutoff 0.72\\
-\\
-HybridVectorKeyword\\
-\\
-Similarity cutoffDrag to filter chunks\\
-\\
-0.000.501.00\\
-\\
+  \\
+  2 redactions ready\\
+  \\
+  BlockAllow originalAllow redacted\\
+  \\
+  Blocked\\
+  \\
+  **Guardrail CheckNew** 2 variants\\
+  \\
+  Live safety and policy gate for an agent payload — streams policy checks, highlights flagged spans inline, toggles Redacted vs Original, and lets you allow or block with undo.\\
+  \\
+  Tools & Approvals](https://tuffui.com/components/guardrail-check) [**Retrieval inspector**\\
+  \\
+  “prorated refund policy for annual plans”\\
+  \\
+  400123456789 of 6 kept\\
+  \\
+  1,30000123456789,001234567890012345678900123456789 / 1,500 tok·cutoff 0.72\\
+  \\
+  HybridVectorKeyword\\
+  \\
+  Similarity cutoffDrag to filter chunks\\
+  \\
+  0.000.501.00\\
+  \\
+
 1. 0.92refund-policy.md§3.2 Partial refunds340 tok\\
-\\
-\\
-\\
-\\
-\\
-Annual plans canceled within 14 days of renewal qualify for a prorated refund minus any metered overage charges billed in the current cycle.\\
-\\
-\\
-\\
-Vector0.94Keyword0.89340 tok\\
-\\
+   \\
+   \\
+   \\
+   \\
+   \\
+   Annual plans canceled within 14 days of renewal qualify for a prorated refund minus any metered overage charges billed in the current cycle.\\
+   \\
+   \\
+   \\
+   Vector0.94Keyword0.89340 tok\\
+   \\
 2. 0.82billing-runbook.pdfp. 11410 tok\\
-\\
+   \\
 3. 0.80pricing-faq.mdxDowngrades260 tok\\
-\\
+   \\
 4. 0.73support-macros.jsonrefund\_annual290 tok\\
-\\
+   \\
 5. 0.66enterprise-msa.pdf§8.4 Termination380 tok\\
-\\
+   \\
 6. 0.40changelog-2026.mdOct 2026190 tok\\
-\\
-\\
-Threshold applies on next turn\\
-\\
-Use 4 chunks\\
-\\
-**Retrieval InspectorNew** 2 variants\\
-\\
-RAG chunk inspector with a draggable similarity cutoff strip — switch Hybrid, Vector or Keyword scoring, expand matched passages, and pin or exclude chunks against a token budget.\\
-\\
-Observability](https://tuffui.com/components/retrieval-inspector) [**Model Pareto frontier** \\
-\\
-Cost per 1k agent runs vs. SWE-bench pass rate\\
-\\
-Gemini Pro\\
-\\
-Frontier (6)Dominated (2)\\
-\\
-Cost / 1k runs ≤ $5.20$00123456789.0012345678900123456789\\
-\\
-70.0%77.5%85.0%92.5%100.0%$0.00$2.02$4.03$6.05$8.06$5.20Flash LiteHaiku 4.5Gemini FlashSonnet 4.6Gemini ProOpus 4.6\\
-\\
-Gemini ProFlagshipFrontier\\
-\\
-94.1%·$4.90·790ms\\
-\\
-Drag the ceiling pill to filter by cost / 1k runs7 of 8 eligible\\
-\\
-**Pareto FrontierNew** 2 variants\\
-\\
-Cost vs. quality scatter with the Pareto-optimal envelope drawn in — drag the ceiling line to filter options and pick the best model under budget.\\
-\\
-Interactive Answers](https://tuffui.com/components/pareto-frontier) [**Model bump rankings** \\
-\\
-How frontier models trade rank across 5 capability suites\\
-\\
-RankScore\\
-\\
-#1#2#3#4#5CodingReasoningTool useMathLong ctxGemini Pro+2GPT-5-2DeepSeek R2-1Gemini Flash+294.289.695.187.491.8Sonnet 4.6-1\\
-\\
-Sonnet 4.6#2Gemini Pro#1GPT-5#4DeepSeek R2#5Gemini Flash#3\\
-\\
-Sonnet 4.6strongest in Tool use\\
-\\
-avg 91.6·↓ 1 rank\\
-\\
-**Bump RankingsNew** 2 variants\\
-\\
-Smooth Bezier rank ribbons across benchmarks or weeks — morph between Rank lanes and Score positions, hover or pin any model to inspect node scores and rank movement.\\
-\\
-Interactive Answers](https://tuffui.com/components/bump-rankings) [Review the checkout flow in these screenshots and file an issue for anything broken.\\
-\\
-NHalo 3\\
-\\
-`↑`  `↓`  `↵`\\
-\\
-7 modelsSpeedSpeed$ / 1M$/1MContextCtx\\
-\\
-Recommended for this task\\
-\\
-VelaMeridian · reads screenshots, ¼ the cost of Halo 3\\
-\\
-NNorthwind\\
-\\
-Halo 3\\
-\\
-Halo 3 Mini\\
-\\
-MMeridian\\
-\\
-Vela\\
-\\
-Vela Code\\
-\\
-QQuarry\\
-\\
-Flint 2\\
-\\
-Flint 2 Lite\\
-\\
-HHollow Labs\\
-\\
-Hollow 70B\\
-\\
-This chat · 182k in · 9.3k out\\
-\\
-$1.15$0.27$00123456789.0012345678900123456789−76%\\
-\\
-Vela · 140 tok/s · $1.25 / $5 per 1M · 256k ctx This chat would cost $0.27 instead of $1.15.\\
-\\
-**Model Picker** 1 variant\\
-\\
-Model choice from a composer pill as a real comparison — search, providers, speed, price and context bars, capability badges, a pick for the task, and what this chat would cost.\\
-\\
-Conversation](https://tuffui.com/components/model-picker) [**Billing call** \\
-\\
-Wren · Ember voice\\
-\\
-You02:35\\
-\\
+   \\
+   \\
+   Threshold applies on next turn\\
+   \\
+   Use 4 chunks\\
+   \\
+   **Retrieval InspectorNew** 2 variants\\
+   \\
+   RAG chunk inspector with a draggable similarity cutoff strip — switch Hybrid, Vector or Keyword scoring, expand matched passages, and pin or exclude chunks against a token budget.\\
+   \\
+   Observability](https://tuffui.com/components/retrieval-inspector) [**Model Pareto frontier** \\
+   \\
+   Cost per 1k agent runs vs. SWE-bench pass rate\\
+   \\
+   Gemini Pro\\
+   \\
+   Frontier (6)Dominated (2)\\
+   \\
+   Cost / 1k runs ≤ $5.20$00123456789.0012345678900123456789\\
+   \\
+   70.0%77.5%85.0%92.5%100.0%$0.00$2.02$4.03$6.05$8.06$5.20Flash LiteHaiku 4.5Gemini FlashSonnet 4.6Gemini ProOpus 4.6\\
+   \\
+   Gemini ProFlagshipFrontier\\
+   \\
+   94.1%·$4.90·790ms\\
+   \\
+   Drag the ceiling pill to filter by cost / 1k runs7 of 8 eligible\\
+   \\
+   **Pareto FrontierNew** 2 variants\\
+   \\
+   Cost vs. quality scatter with the Pareto-optimal envelope drawn in — drag the ceiling line to filter options and pick the best model under budget.\\
+   \\
+   Interactive Answers](https://tuffui.com/components/pareto-frontier) [**Model bump rankings** \\
+   \\
+   How frontier models trade rank across 5 capability suites\\
+   \\
+   RankScore\\
+   \\
+   #1#2#3#4#5CodingReasoningTool useMathLong ctxGemini Pro+2GPT-5-2DeepSeek R2-1Gemini Flash+294.289.695.187.491.8Sonnet 4.6-1\\
+   \\
+   Sonnet 4.6#2Gemini Pro#1GPT-5#4DeepSeek R2#5Gemini Flash#3\\
+   \\
+   Sonnet 4.6strongest in Tool use\\
+   \\
+   avg 91.6·↓ 1 rank\\
+   \\
+   **Bump RankingsNew** 2 variants\\
+   \\
+   Smooth Bezier rank ribbons across benchmarks or weeks — morph between Rank lanes and Score positions, hover or pin any model to inspect node scores and rank movement.\\
+   \\
+   Interactive Answers](https://tuffui.com/components/bump-rankings) [Review the checkout flow in these screenshots and file an issue for anything broken.\\
+   \\
+   NHalo 3\\
+   \\
+   `↑` `↓` `↵`\\
+   \\
+   7 modelsSpeedSpeed$ / 1M$/1MContextCtx\\
+   \\
+   Recommended for this task\\
+   \\
+   VelaMeridian · reads screenshots, ¼ the cost of Halo 3\\
+   \\
+   NNorthwind\\
+   \\
+   Halo 3\\
+   \\
+   Halo 3 Mini\\
+   \\
+   MMeridian\\
+   \\
+   Vela\\
+   \\
+   Vela Code\\
+   \\
+   QQuarry\\
+   \\
+   Flint 2\\
+   \\
+   Flint 2 Lite\\
+   \\
+   HHollow Labs\\
+   \\
+   Hollow 70B\\
+   \\
+   This chat · 182k in · 9.3k out\\
+   \\
+   $1.15$0.27$00123456789.0012345678900123456789−76%\\
+   \\
+   Vela · 140 tok/s · $1.25 / $5 per 1M · 256k ctx This chat would cost $0.27 instead of $1.15.\\
+   \\
+   **Model Picker** 1 variant\\
+   \\
+   Model choice from a composer pill as a real comparison — search, providers, speed, price and context bars, capability badges, a pick for the task, and what this chat would cost.\\
+   \\
+   Conversation](https://tuffui.com/components/model-picker) [**Billing call** \\
+   \\
+   Wren · Ember voice\\
+   \\
+   You02:35\\
+   \\
+
 - You\\
 - Wren\\
 - Thinking\\
-\\
+  \\
+
 1. You\\
-IwaschargedtwicefortheProplanthismonth.\\
-\\
+   IwaschargedtwicefortheProplanthismonth.\\
+   \\
 2. Wren\\
-Icanseetwochargesof$24onNovember3.Thesecondisapendingholdfromyourcardupdate,andInterrupted\\
-\\
+   Icanseetwochargesof$24onNovember3.Thesecondisapendingholdfromyourcardupdate,andInterrupted\\
+   \\
 3. You\\
-Canyoujustrefunditnow?\\
-\\
-\\
-Wren: I can see two charges of $24 on November 3. The second is a pending hold from your card update, and (interrupted)\\
-\\
-MuteHoldEmberEnd\\
-\\
-**Voice Session** 1 variant\\
-\\
-Voice mode of a chat — dot-column level bars that change with who's talking, a word-by-word transcript, barge-in marks, and mute, hold, voice and end controls.\\
-\\
-Conversation](https://tuffui.com/components/voice-session) [**Deep research** \\
-\\
-Is a cold-climate heat pump worth it for a 1970s house in Minnesota?\\
-\\
-Researching\\
-\\
-Queries500123456789\\
-\\
-Pages230012345678900123456789\\
-\\
-Cited700123456789\\
-\\
-1. cold climate heat pump COP at -15°F field dataNHETC2 of 5 used\\
-\\
-2. Minnesota heat pump rebate 2026MRNHG2 of 5 used\\
-\\
-3. air sealing 1970s house before heat pump installBMDE1 of 4 used\\
-\\
-4. dual fuel vs all-electric heat pump operating cost MidwestAFCEM1 of 5 used\\
-\\
-5. ducted vs ductless heat pump retrofit cost 20261 of 4 used\\
-\\
-\\
+   Canyoujustrefunditnow?\\
+   \\
+   \\
+   Wren: I can see two charges of $24 on November 3. The second is a pending hold from your card update, and (interrupted)\\
+   \\
+   MuteHoldEmberEnd\\
+   \\
+   **Voice Session** 1 variant\\
+   \\
+   Voice mode of a chat — dot-column level bars that change with who's talking, a word-by-word transcript, barge-in marks, and mute, hold, voice and end controls.\\
+   \\
+   Conversation](https://tuffui.com/components/voice-session) [**Deep research** \\
+   \\
+   Is a cold-climate heat pump worth it for a 1970s house in Minnesota?\\
+   \\
+   Researching\\
+   \\
+   Queries500123456789\\
+   \\
+   Pages230012345678900123456789\\
+   \\
+   Cited700123456789\\
+   \\
+4. cold climate heat pump COP at -15°F field dataNHETC2 of 5 used\\
+   \\
+5. Minnesota heat pump rebate 2026MRNHG2 of 5 used\\
+   \\
+6. air sealing 1970s house before heat pump installBMDE1 of 4 used\\
+   \\
+7. dual fuel vs all-electric heat pump operating cost MidwestAFCEM1 of 5 used\\
+   \\
+8. ducted vs ductless heat pump retrofit cost 20261 of 4 used\\
+   \\
+   \\
    - Hhomecostguide.comHeat pump installation cost in 2026SkippedNo regional breakdown\\
    - Rrmi.orgWhat a whole-home heat pump retrofit costs+3 facts\\
    - Mminisplitforum.orgQuotes thread: ductless in the Twin CitiesSkippedForum quotes, unverified\\
    - Eenergysage.newsDucted or ductless? A buyer's guideSkippedDuplicate of rmi.org figures\\
-\\
-**Research Trail** 1 variant\\
-\\
-Live trail of a deep-research run: each search query with the pages it opened as they're read, used or skipped, folding into one chip when done.\\
-\\
-Observability](https://tuffui.com/components/research-trail) [**Invoice extraction** \\
-\\
-8 invoices · 4 fields\\
-\\
-320012345678900123456789/32values\\
-\\
-Pulled 32 values from 8 documents. 1 under 70% confidence still needs a look — open one to check it against the source.\\
-\\
-| Document | Vendor | Amount | Due date | Terms |\\
-| --- | --- | --- | --- | --- |\\
-| northwind-inv-2291.pdfInvoice · 2 pp | Northwind Freight | $12,480.00 | Dec 12, 2026 | Net 30 |\\
-| halcyon-cloud-oct.pdfInvoice · 4 pp | Halcyon Cloud | $4,906.17 | Nov 30, 2026 | Net 15 |\\
-| Meridian-Legal-Q3.pdfInvoice · 6 pp | Meridian Legal LLP | $18,900.00 | Jan 9, 2027Review | Net 60 |\\
-| scan\_0042.pdfScanned · 1 p | Kessler & Sons | $642.80Checked | Nov 28, 2026 | Due on receipt |\\
-| orbital-data-1107.pdfInvoice · 1 p | Orbital Data | $7,350.00 | Dec 7, 2026 | Net 30 |\\
-| Pinecrest-Catering.pdfInvoice · 1 p | Pinecrest Catering | $2,118.40 | Dec 21, 2026 | 2/10 Net 30Edited |\\
-| INV\_88412\_Brightline.pdfInvoice · 1 p | Brightline Print | $1,275.50 | Dec 4, 2026 | Net 30 |\\
-| vantage-media-inv.pdfInvoice · 3 pp | Vantage Media | €9,600.00 | Dec 15, 2026 | Net 45 |\\
-\\
-100123456789cell needs review\\
-\\
-Review nextExport CSV\\
-\\
-**Extraction Grid** 1 variant\\
-\\
-An agent reading a stack of invoices into a sheet — values stream in with confidence bars, weak ones flagged for review, each cell opening its source passage, editable like a spreadsheet.\\
-\\
-Interactive Answers](https://tuffui.com/components/extraction-grid)
+     \\
+     **Research Trail** 1 variant\\
+     \\
+     Live trail of a deep-research run: each search query with the pages it opened as they're read, used or skipped, folding into one chip when done.\\
+     \\
+     Observability](https://tuffui.com/components/research-trail) [**Invoice extraction** \\
+     \\
+     8 invoices · 4 fields\\
+     \\
+     320012345678900123456789/32values\\
+     \\
+     Pulled 32 values from 8 documents. 1 under 70% confidence still needs a look — open one to check it against the source.\\
+     \\
+     | Document | Vendor | Amount | Due date | Terms |\\
+     | --- | --- | --- | --- | --- |\\
+     | northwind-inv-2291.pdfInvoice · 2 pp | Northwind Freight | $12,480.00 | Dec 12, 2026 | Net 30 |\\
+     | halcyon-cloud-oct.pdfInvoice · 4 pp | Halcyon Cloud | $4,906.17 | Nov 30, 2026 | Net 15 |\\
+     | Meridian-Legal-Q3.pdfInvoice · 6 pp | Meridian Legal LLP | $18,900.00 | Jan 9, 2027Review | Net 60 |\\
+     | scan\_0042.pdfScanned · 1 p | Kessler & Sons | $642.80Checked | Nov 28, 2026 | Due on receipt |\\
+     | orbital-data-1107.pdfInvoice · 1 p | Orbital Data | $7,350.00 | Dec 7, 2026 | Net 30 |\\
+     | Pinecrest-Catering.pdfInvoice · 1 p | Pinecrest Catering | $2,118.40 | Dec 21, 2026 | 2/10 Net 30Edited |\\
+     | INV\_88412\_Brightline.pdfInvoice · 1 p | Brightline Print | $1,275.50 | Dec 4, 2026 | Net 30 |\\
+     | vantage-media-inv.pdfInvoice · 3 pp | Vantage Media | €9,600.00 | Dec 15, 2026 | Net 45 |\\
+     \\
+     100123456789cell needs review\\
+     \\
+     Review nextExport CSV\\
+     \\
+     **Extraction Grid** 1 variant\\
+     \\
+     An agent reading a stack of invoices into a sheet — values stream in with confidence bars, weak ones flagged for review, each cell opening its source passage, editable like a spreadsheet.\\
+     \\
+     Interactive Answers](https://tuffui.com/components/extraction-grid)
 
 [v2.4Ask-first steps and cost budgets](https://tuffui.com/#)
 
-# Tickets in.  Green PRs out.
+# Tickets in. Green PRs out.
 
 Kiln is a coding agent that plans the change, edits your repo in a sandbox, runs your test suite and opens a PR only when CI passes. You review diffs, not drafts.
 
@@ -375,40 +379,27 @@ Here's how I'd move the webhooks to v2. Switch off or reorder anything before I 
 
 - Map every Stripe webhook handler in services/billing
 
-
-
 Auto~15s · 2.1k
 
 - Port the 7 handlers to v2 event payloads
-
-
 
 Auto~50s · 6.8k
 
 - Add an idempotency check on event.id
 
-
-
 Auto~25s · 3.4k
 
 - Backfill events missed in the last 30 days
-
-
 
 Ask first~40s · 4.2k
 
 - Run the billing suite against Stripe test mode
 
-
-
 Auto~20s · 1.6k
 
 - Open a draft PR for the billing team
 
-
-
 Ask first~10s · 900
-
 
 Add step
 
@@ -489,11 +480,7 @@ Fire off chores in the background — dependency bumps, license audits, generate
 
 Running
 
-
-
 Check every npm dependency against the allowed-license list
-
-
 
 Reading node\_modules/sharp/package.json
 
@@ -503,11 +490,7 @@ Reading node\_modules/sharp/package.json
 
 Running
 
-
-
 Generate social cards for 40 blog posts
-
-
 
 Rendered 24 of 40 · /blog/edge-caching
 
@@ -517,11 +500,7 @@ Rendered 24 of 40 · /blog/edge-caching
 
 Needs review
 
-
-
 Regenerate PDFs for March invoices with the new tax line
-
-
 
 3 invoices have no VAT ID — needs a decision
 
@@ -531,16 +510,11 @@ Regenerate PDFs for March invoices with the new tax line
 
 Queued
 
-
-
 Translate the getting-started guide and API reference
-
-
 
 Waits for a free worker
 
 0:0000123456789:0012345678900123456789 · 0%00123456789%
-
 
 02/How it works
 
@@ -550,19 +524,9 @@ The same loop a careful engineer runs, without the context switching. You stay i
 
 1. step 01 / 03
 
-
-
-
-
 ### Plan
 
-
-
 Point Kiln at an issue. It reads the code that matters, then proposes numbered steps with a token and time estimate for each. Reorder, cut or mark any step Ask first.
-
-
-
-
 
 ```
 $kiln run ENG-4182
@@ -573,19 +537,9 @@ $kiln run ENG-4182
 
 2. step 02 / 03
 
-
-
-
-
 ### Edit & test
 
-
-
 Edits land in an isolated microVM with your toolchain. Kiln runs the affected tests after every change and fixes what it broke before moving on.
-
-
-
-
 
 ```
 ~services/billing/lib/idempotency.ts
@@ -596,19 +550,9 @@ Edits land in an isolated microVM with your toolchain. Kiln runs the affected te
 
 3. step 03 / 03
 
-
-
-
-
 ### Pull request
 
-
-
 When the suite is green, Kiln pushes a branch and opens a PR with the plan, the diff summary and a cost receipt. Review comments go straight back to the agent.
-
-
-
-
 
 ```
 ↑git push origin kiln/webhooks-v2
@@ -616,7 +560,6 @@ When the suite is green, Kiln pushes a branch and opens a PR with the plan, the 
 ✓checks 14/14 passed
 $run cost $0.84 · 4m 12s
 ```
-
 
 1.8M00123456789.00123456789M
 
@@ -811,28 +754,30 @@ Behind the reply\\
 \\
 5/5\\
 \\
+
 1. Looked up order LH-204170.4s\\
 2. Returns policy: within 30 daysPolicy 4.2\\
 3. $160 is under your $200 limitAuto-approve\\
 4. Refunded to Visa ending 4417RF-88213\\
 5. Tagged damaged in transitWarehouse told\\
-\\
-Customer mood\\
-\\
-Relieved\\
-\\
-Cost of this chat\\
-\\
-$0.70\\
-\\
-Outcome\\
-\\
-Resolved in 1m 52s\\
-\\
-Resolved\\
-\\
-Trusted by support teams answering 40 million conversations a year\\
-\\
+   \\
+   Customer mood\\
+   \\
+   Relieved\\
+   \\
+   Cost of this chat\\
+   \\
+   $0.70\\
+   \\
+   Outcome\\
+   \\
+   Resolved in 1m 52s\\
+   \\
+   Resolved\\
+   \\
+   Trusted by support teams answering 40 million conversations a year\\
+   \\
+
 - LLarkspur Home\\
 - KKestrel Air\\
 - OOakmoor Bank\\
@@ -841,84 +786,87 @@ Trusted by support teams answering 40 million conversations a year\\
 - TTidewell\\
 - BBrightloom\\
 - QQuarry & Co\\
-\\
-74%0012345678900123456789%\\
-\\
-of conversations resolved without a person\\
-\\
-4s00123456789s\\
-\\
-median first response, chat and voice\\
-\\
-4.800123456789.00123456789\\
-\\
-average CSAT on conversations Hollis closes\\
-\\
-Median across 212 Hollis teams, Q3 2026.\\
-\\
-One agent, every conversation\\
-\\
-**Built to finish the job, not to deflect it.**\\
-\\
-Chat and voice\\
-\\
-**Picks up on the first ring. Every time.** \\
-\\
-The same Hollis that answers your chat takes your calls — with a natural voice, room to be interrupted, and your policies behind every sentence. No phone tree, no hold music.\\
-\\
+  \\
+  74%0012345678900123456789%\\
+  \\
+  of conversations resolved without a person\\
+  \\
+  4s00123456789s\\
+  \\
+  median first response, chat and voice\\
+  \\
+  4.800123456789.00123456789\\
+  \\
+  average CSAT on conversations Hollis closes\\
+  \\
+  Median across 212 Hollis teams, Q3 2026.\\
+  \\
+  One agent, every conversation\\
+  \\
+  **Built to finish the job, not to deflect it.**\\
+  \\
+  Chat and voice\\
+  \\
+  **Picks up on the first ring. Every time.** \\
+  \\
+  The same Hollis that answers your chat takes your calls — with a natural voice, room to be interrupted, and your policies behind every sentence. No phone tree, no hold music.\\
+  \\
 - Handles barge-ins and changes of mind\\
 - 34 languages, matched to the caller\\
 - Transcripts land in the same inbox as chat\\
-\\
-**Inbound call** \\
-\\
-Marcus Bell · support line\\
-\\
-Listening00:42\\
-\\
+  \\
+  **Inbound call** \\
+  \\
+  Marcus Bell · support line\\
+  \\
+  Listening00:42\\
+  \\
 - You\\
 - Hollis\\
 - Thinking\\
-\\
+  \\
+
 1. Hollis\\
-ThanksforcallingLarkspurHome,thisisHollis.HowcanIhelp?\\
-\\
+   ThanksforcallingLarkspurHome,thisisHollis.HowcanIhelp?\\
+   \\
 2. You\\
-Mysofa'scomingThursday,butIwon'tbehomeafterall.\\
-\\
+   Mysofa'scomingThursday,butIwon'tbehomeafterall.\\
+   \\
 3. Hollis\\
-Noproblem,Marcus.IcanmoveittoSaturdaybetweennineandnoon,orMondayafternoonInterrupted\\
-\\
+   Noproblem,Marcus.IcanmoveittoSaturdaybetweennineandnoon,orMondayafternoonInterrupted\\
+   \\
 4. You\\
-Saturdaymorning'sperfect.\\
-\\
+   Saturdaymorning'sperfect.\\
+   \\
 5. Hollis\\
-Done.Saturday,ninetonoon,andthecrewwillcallthirtyminutesout.I'vetextedyouthenewslot.\\
-\\
-\\
-Hollis: Done. Saturday, nine to noon, and the crew will call thirty minutes out. I've texted you the new slot.\\
-\\
-MuteHoldEnd\\
-\\
-Takes action\\
-\\
-**Refunds, rebookings, credits — inside your limits.** \\
-\\
-Give Hollis the actions your team already takes and decide how far it can go alone. Small fixes happen on the spot; anything bigger waits for a yes from a person.\\
-\\
+   Done.Saturday,ninetonoon,andthecrewwillcallthirtyminutesout.I'vetextedyouthenewslot.\\
+   \\
+   \\
+   Hollis: Done. Saturday, nine to noon, and the crew will call thirty minutes out. I've texted you the new slot.\\
+   \\
+   MuteHoldEnd\\
+   \\
+   Takes action\\
+   \\
+   **Refunds, rebookings, credits — inside your limits.** \\
+   \\
+   Give Hollis the actions your team already takes and decide how far it can go alone. Small fixes happen on the spot; anything bigger waits for a yes from a person.\\
+   \\
+
 - Auto-approve thresholds per action\\
 - Risky requests queue for a teammate\\
 - Every action logged with the reason\\
-\\
-**Permission requests**\\
-\\
-100123456789 waiting on you\\
-\\
-High risk· 100123456789\\
-\\
-Refund $412.00 to Priya Anandpayments.refund\\
-\\
-```\\
+  \\
+  **Permission requests**\\
+  \\
+  100123456789 waiting on you\\
+  \\
+  High risk· 100123456789\\
+  \\
+  Refund $412.00 to Priya Anandpayments.refund\\
+  \\
+
+````\\
 {\\
   "order": "LH-19882",\\
   "amount": 412,\\
@@ -4191,3 +4139,4 @@ v1, preview\\
 A side canvas for what the agent made — live preview and source tabs, version history and download.\\
 \\
 Interactive Answers](https://tuffui.com/components/artifact-panel)
+````

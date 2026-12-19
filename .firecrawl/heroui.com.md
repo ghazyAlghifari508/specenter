@@ -119,13 +119,11 @@ Each product stands on its own. Start with free components, add Pro to ship fast
 
 - ### ![](https://heroui.com/img/textures/blue-glass-3840.webp)![](https://heroui.com/img/textures/blue-glass-night-3840.webp)![](https://heroui.com/img/scenes/calendar-3840.webp)![](https://heroui.com/img/scenes/calendar-dark-3840.webp)![](https://heroui.com/img/scenes/color-picker-3840.webp)![](https://heroui.com/img/scenes/color-picker-dark-3840.webp)![](https://heroui.com/img/scenes/calendar-3840.webp)![](https://heroui.com/img/scenes/calendar-dark-3840.webp)HeroUI Open Source
 
-
 Free, accessible components for React and React Native. Set your theme once and it works on web and mobile.Free components for React and React Native.
 
 [Browse components](https://heroui.com/docs/react/components)
 
 - ### ![](https://heroui.com/img/textures/aurora-3840.webp)![](https://heroui.com/img/textures/aurora-dusk-3840.webp)Pro AI chatWhat’s the real benefit?You stop rebuilding the same UI decisions over and over. HeroUI gives you a solid baseline so you can spend time on product, not polishing pixels.![](https://heroui.com/img/scenes/chat-message-3840.webp)![](https://heroui.com/img/scenes/robot-chat-dark-3840.webp)Ask anythingVoiceMusic player![](https://heroui.com/img/scenes/album-3840.webp)DemonsSingle By John SmithPauseSave![](https://heroui.com/img/scenes/small-album-1-3840.webp)Eyes closed![](https://heroui.com/img/scenes/small-album-2-3840.webp)Hymn for the weekend![](https://heroui.com/img/scenes/small-album-3-3840.webp)Something Just Like This![](https://heroui.com/img/scenes/album-3840.webp)DemonsJohn Smith120+Web & Native componentsPre-built components crafted with care for React and React Native.5App templatesFull-page templates for dashboards, CRM, mail, chat, and finance.3Premium themesSwitch aesthetics in a click. Includes Glass, Brutalist, and Mouve.Your brandDesign systemsMap your colors, fonts, voice, and assets into a HeroUI theme.FigmaDesign to codeExclusive files and a plugin to keep your Figma designs in perfect sync with code.AI BuilderPrompt. Refine. Export.Describe it, iterate, then copy production-ready UI to your code.Pro AISkills & MCPsBuild faster with Pro Skills and MCPs that give your agents taste.VIPPrivate DiscordGet high-priority support and an exclusive badge in our community.Music player![](https://heroui.com/img/scenes/album-3840.webp)DemonsSingle By John SmithPauseSave![](https://heroui.com/img/scenes/small-album-1-3840.webp)Eyes closed![](https://heroui.com/img/scenes/small-album-2-3840.webp)Hymn for the weekend![](https://heroui.com/img/scenes/small-album-3-3840.webp)Something Just Like This![](https://heroui.com/img/scenes/album-3840.webp)DemonsJohn SmithHeroUI Pro
-
 
 Premium components, templates, and themes, with the AI tools and community to ship faster.Premium components, templates, themes, and more.
 
@@ -133,18 +131,15 @@ Premium components, templates, and themes, with the AI tools and community to sh
 
 - ### ![](https://heroui.com/img/textures/lavender-3840.webp)![](https://heroui.com/img/textures/agents-night-3840.webp)![](https://heroui.com/img/scenes/northstar-3840.webp)![](https://heroui.com/img/scenes/northstar-dark-3840.webp)Balance analysisChart our balance over the last 6 monthsActivityThe operating balance is up 44% since March, with the strongest gain after July.Operating balanceUp 44.4% since March across all six accounts.$480K$360K$240K$120K$0Jun '26Balance$398KMarAprMayJunJulAugAsk Banking Copilot…Approve for mePowered byNew chatHow can Banking Copilot help?Live answers with charts, metrics, and tables.Chart MRR growth over the last 12 monthsCompare MRR, gross burn, and runwayRank our top vendors over the last 7 daysAsk Banking Copilot…Approve for mePowered byNew chatHow can Banking Copilot help?Live answers with charts, metrics, and tables.Chart MRR growth over the last 12 monthsCompare MRR, gross burn, net burn, and runwayAsk Banking Copilot…Powered byHeroUI Agents
 
-
 An embeddable agent that understands your product, takes action, and replies with generative UI.An embeddable agent that takes action inside your product.
 
 [Request access](https://heroui.pro/agents#beta-access)
 
 - ### ![](https://heroui.com/img/textures/herospace-3840.webp)![](https://heroui.com/img/textures/herospace-night-3840.webp)![](https://heroui.com/img/scenes/herospace-up-next-3840.webp)![](https://heroui.com/img/scenes/herospace-up-next-dark-3840.webp)![](https://heroui.com/img/scenes/herospace-up-next-corner-3840.webp)![](https://heroui.com/img/scenes/herospace-up-next-corner-dark-3840.webp)HeroSpace
 
-
 Mail, calendar, support, tasks, and notes in one Mac app, with your agents working for you.Mail, calendar, and tasks in one Mac app.
 
 [Explore HeroSpace](https://herospace.ai/)
-
 
 HeroUI Open Source
 
@@ -361,34 +356,39 @@ Paste into Cursor, Claude Code, or Codex to set up HeroUI in your project.\
 \
 HeroUI Pro\
 \
+
 ## Move fasterwith HeroUI Pro.\
+
 \
 Components, templates, and AI tooling for React and React Native. Made for teams that care about the details.\
 \
+
 - [![](https://heroui.com/img/pro/command-828.webp)![](https://heroui.com/img/pro/command-dark-828.webp)\\
-\\
-**Command** Web and mobile](https://heroui.pro/docs/react/components/command)\
+  \\
+  **Command** Web and mobile](https://heroui.pro/docs/react/components/command)\
 - [![](https://heroui.com/img/pro/kanban-828.webp)![](https://heroui.com/img/pro/kanban-dark-828.webp)\\
-\\
-**Kanban** Web and mobile](https://heroui.pro/docs/react/components/kanban)\
+  \\
+  **Kanban** Web and mobile](https://heroui.pro/docs/react/components/kanban)\
 - [![](https://heroui.com/img/pro/stats-828.webp)![](https://heroui.com/img/pro/stats-dark-828.webp)\\
-\\
-**Stats** Web and mobile](https://heroui.pro/docs/react/components/kpi)\
+  \\
+  **Stats** Web and mobile](https://heroui.pro/docs/react/components/kpi)\
 - [![](https://heroui.com/img/pro/filters-828.webp)![](https://heroui.com/img/pro/filters-dark-828.webp)\\
-\\
-**Filters** Web and mobile](https://heroui.pro/docs/react/components/checkbox-button-group)\
+  \\
+  **Filters** Web and mobile](https://heroui.pro/docs/react/components/checkbox-button-group)\
 - [![](https://heroui.com/img/pro/agenda-828.webp)![](https://heroui.com/img/pro/agenda-dark-828.webp)\\
-\\
-**Agenda** Web and mobile](https://heroui.pro/docs/react/components/agenda)\
+  \\
+  **Agenda** Web and mobile](https://heroui.pro/docs/react/components/agenda)\
 - [![](https://heroui.com/img/pro/datagrid-828.webp)![](https://heroui.com/img/pro/datagrid-dark-828.webp)\\
-\\
-**DataGrid** Web and mobile](https://heroui.pro/docs/react/components/data-grid)\
-\
-![](https://heroui.com/img/textures/aurora-3840.webp)![](https://heroui.com/img/textures/aurora-dusk-3840.webp)\
-\
-Pro templates\
-\
+  \\
+  **DataGrid** Web and mobile](https://heroui.pro/docs/react/components/data-grid)\
+  \
+  ![](https://heroui.com/img/textures/aurora-3840.webp)![](https://heroui.com/img/textures/aurora-dusk-3840.webp)\
+  \
+  Pro templates\
+  \
+
 ## Start closer to finished.\
+
 \
 Full-page, responsive templates for dashboards, CRM, mail, chat, and finance. Strong structure from the first commit.\
 \
@@ -420,7 +420,9 @@ Profit\
 \
 $203,1334.1%\
 \
+
 ### Sales Performance\
+
 \
 Last 2 weeks\
 \
@@ -440,7 +442,9 @@ Total Sales\
 \
 0102030405060708091011120204060\
 \
+
 ### Traffic Source\
+
 \
 Organic\
 \
@@ -456,36 +460,44 @@ FilterSortColumns\
 \
 | Worker ID | Member | Role | Worker Type | Actions |\
 | --- | --- | --- | --- | --- |\
-| #4586936 | ![Alex Turner](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/indigo.jpg)<br>Alex Turneralex@acme.com | Product Manager | Employee |  |\
-| #4586937 | ![Emma Davis](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/rose.jpg)<br>Emma Davisemma@acme.com | Senior Designer | Employee |  |\
-| #4586933 | ![John Smith](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/sky.jpg)<br>John Smithjohn@acme.com | Chief Technology Officer | Employee |  |\
-| #4586932 | ![Kate Moore](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/blue-light.jpg)<br>Kate Moorekate@acme.com | Chief Executive Officer | Employee |  |\
-| #4586935 | ![Mike Wilson](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/green-dark.jpg)<br>Mike Wilsonmike@acme.com | VP of Engineering | Employee |  |\
-| #4586934 | ![Sara Johnson](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/emerald.jpg)<br>Sara Johnsonsara@acme.com | Chief Marketing Officer | Employee |  |\
+| #4586936 | ![Alex Turner](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/indigo.jpg)<br>Alex Turneralex@acme.com | Product Manager | Employee | |\
+| #4586937 | ![Emma Davis](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/rose.jpg)<br>Emma Davisemma@acme.com | Senior Designer | Employee | |\
+| #4586933 | ![John Smith](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/sky.jpg)<br>John Smithjohn@acme.com | Chief Technology Officer | Employee | |\
+| #4586932 | ![Kate Moore](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/blue-light.jpg)<br>Kate Moorekate@acme.com | Chief Executive Officer | Employee | |\
+| #4586935 | ![Mike Wilson](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/green-dark.jpg)<br>Mike Wilsonmike@acme.com | VP of Engineering | Employee | |\
+| #4586934 | ![Sara Johnson](https://heroui-assets.nyc3.cdn.digitaloceanspaces.com/avatars/emerald.jpg)<br>Sara Johnsonsara@acme.com | Chief Marketing Officer | Employee | |\
 \
 [Open the Dashboard template preview](https://template-dashboard.heroui.pro/)\
 \
 GlassMouveBrutalismDefault\
 \
+
 - ### Premium components\
+
 \
 \
 \
 Kanban, data grid, charts, command menu, and more.\
 \
+
 - ### Full templates\
+
 \
 \
 \
 Complete apps for web and mobile, ready to make your own.\
 \
+
 - ### Design systems\
+
 \
 \
 \
 Figma files and themes that stay in sync with code.\
 \
+
 - ### Web and mobile\
+
 \
 \
 \
@@ -496,7 +508,9 @@ The same design language across web, iOS, and Android.\
 \
 [HeroUI Agents (beta)](https://heroui.pro/agents)\
 \
+
 ## Turn every product intoan AI-native experience.\
+
 \
 An agent that understands your product, takes action, and generates the right interface. It works for your users, inside your app.\
 \
@@ -512,7 +526,9 @@ An agent that understands your product, takes action, and generates the right in
 \
 ![](https://heroui.com/img/agent/email-light-3840.webp)![](https://heroui.com/img/agent/email-dark-3840.webp)\
 \
+
 ## How can Banking Copilot help?\
+
 \
 Live answers with charts, metrics, and tables.\
 \
@@ -528,25 +544,33 @@ Banking example. Asked: Chart our balance over the last 6 months. The agent answ
 \
 BankingMapsShoppingFinanceTravelEmail\
 \
+
 - ### Connect your stack\
+
 \
 \
 \
 Give the agent product data and actions while the signed-in user's permissions stay in place.\
 \
+
 - ### Gate sensitive actions\
+
 \
 \
 \
 Require explicit approval before the agent changes records, filters, or workflows.\
 \
+
 - ### Customize to your needs\
+
 \
 \
 \
 Match your agent to your product with full control over its design system, layout, and visual style.\
 \
+
 - ### See how your agent performs\
+
 \
 \
 \
@@ -557,31 +581,41 @@ Track agent usage, users, conversations, performance, and activity from one plac
 \
 [HeroSpace (alpha)](https://herospace.ai/)\
 \
+
 ## Everything that matters,in one workspace.\
+
 \
 Mail, calendar, support, tasks, and notes in one Mac app, run by the agents you already pay for.\
 \
 ![](https://heroui.com/img/textures/herospace-3840.webp)![](https://heroui.com/img/textures/herospace-night-3840.webp)![HeroSpace's Up next view, with the next call, the mail that needs you, and suggested tasks](https://heroui.com/img/scenes/herospace-up-next-3840.webp)![HeroSpace's Up next view, with the next call, the mail that needs you, and suggested tasks](https://heroui.com/img/scenes/herospace-up-next-dark-3840.webp)\
 \
+
 - ### Join every call prepared\
+
 \
 \
 \
 An agent reads the invite, your notes, and past mail, then writes down what you owe the guests.\
 \
+
 - ### Replies already drafted\
+
 \
 \
 \
 Your agent drafts replies to the mail waiting on you, in your voice, and saves them in Gmail.\
 \
+
 - ### Everything you owe, in one list\
+
 \
 \
 \
 Promises from your mail, tickets, and calls become tasks that link back to where they came from.\
 \
+
 - ### You approve what goes out\
+
 \
 \
 \
@@ -592,7 +626,9 @@ Drafts, calendar changes, and task edits wait for your OK, and run on your own C
 \
 AI tooling\
 \
+
 ## Supercharge yourAI workflow.\
+
 \
 Build faster with our Skills and MCPs. Give your agents taste and build beautiful interfaces by default.\
 \
@@ -604,18 +640,23 @@ Build faster with our Skills and MCPs. Give your agents taste and build beautifu
 \
 Community\
 \
+
 ## Built in the open.Shaped by the community.\
+
 \
+
 - [38.3k+ **GitHub stars, combined** \\
-Across HeroUI, HeroUI Native, and Tailwind Variants.](https://github.com/heroui-inc)\
+  Across HeroUI, HeroUI Native, and Tailwind Variants.](https://github.com/heroui-inc)\
 - [YC **Backed by Y Combinator** \\
-A focused team building the UI ecosystem for your next product.](https://www.ycombinator.com/companies/heroui)\
+  A focused team building the UI ecosystem for your next product.](https://www.ycombinator.com/companies/heroui)\
 - [10k+ **Discord members** \\
-Get help, share what you ship, and shape what comes next.](https://discord.gg/9b6yyZKmH4)\
-\
-Illustrative growth curve. Hover or use the arrow keys for recorded monthly npm downloads.\
-\
+  Get help, share what you ship, and shape what comes next.](https://discord.gg/9b6yyZKmH4)\
+  \
+  Illustrative growth curve. Hover or use the arrow keys for recorded monthly npm downloads.\
+  \
+
 ### A growing developer community.\
+
 \
 Monthly npm downloads across our open source projects.\
 \
@@ -625,166 +666,177 @@ Monthly downloads, combined\
 \
 Testimonials\
 \
+
 ## In their words.\
+
 \
 From the people building with HeroUI.\
 \
+
 - [> @hero\_ui is hands down the best library I've worked with so far! Having a great UI/UX design has never been this easy. Honestly impressed about how fast it is to have a clean looking dashboard with it using the Theme Builder. **This is how a modern library should feel!** 5/5\\
-\\
-![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsis@HeroSynapsis](https://x.com/HeroSynapsis/status/2098739895472713977)\
+  \\
+  ![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsis@HeroSynapsis](https://x.com/HeroSynapsis/status/2098739895472713977)\
 - [> **There is no better library.** I love you guys\\
-\\
-![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2115543483880722814)\
+  \\
+  ![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2115543483880722814)\
 - [> Also love hero ui for native we use it for our savari apps\\
-\\
-![](https://heroui.com/img/testimonials/romi-96.webp)RomiSavari apps](https://x.com/OMGitsRomi/status/2115814379405115798)\
+  \\
+  ![](https://heroui.com/img/testimonials/romi-96.webp)RomiSavari apps](https://x.com/OMGitsRomi/status/2115814379405115798)\
 - [> NextUI helps us build good-looking and fast React interfaces without extra effort. **It keeps our code clean and simple.**\\
-\\
-AWAlexander WinterLLMs](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  AWAlexander WinterLLMs](https://www.producthunt.com/products/nextui/customers)\
 - [> Love it!! Thanks for all your hard work and congrats on the 2.0 launch. I'm a TailwindCSS addict, so this is going straight into my bookmarks and put to use!\\
-\\
-MTMoritz TomasiMailbites](https://www.producthunt.com/products/nextui/reviews)\
+  \\
+  MTMoritz TomasiMailbites](https://www.producthunt.com/products/nextui/reviews)\
 - [> Really Amazing UI library that helped boost the development by a lot.\\
-\\
-KRKais radwanUserium](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  KRKais radwanUserium](https://www.producthunt.com/products/nextui/customers)\
 - [> Yeah, what I really love about HeroUI is how clean and consistent everything feels, plus the interactions and feedback are super smooth. It just feels so nice to use.\\
-\\
-![](https://heroui.com/img/testimonials/be-less-96.webp)Be LessAn indie developer following AI.](https://x.com/belessai/status/2121881441177055564)\
-\
+  \\
+  ![](https://heroui.com/img/testimonials/be-less-96.webp)Be LessAn indie developer following AI.](https://x.com/belessai/status/2121881441177055564)\
+  \
 - [> @hero\_ui is hands down the best library I've worked with so far! Having a great UI/UX design has never been this easy. Honestly impressed about how fast it is to have a clean looking dashboard with it using the Theme Builder. **This is how a modern library should feel!** 5/5\\
-\\
-![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsis@HeroSynapsis](https://x.com/HeroSynapsis/status/2098739895472713977)\
+  \\
+  ![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsis@HeroSynapsis](https://x.com/HeroSynapsis/status/2098739895472713977)\
 - [> **There is no better library.** I love you guys\\
-\\
-![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2115543483880722814)\
+  \\
+  ![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2115543483880722814)\
 - [> Also love hero ui for native we use it for our savari apps\\
-\\
-![](https://heroui.com/img/testimonials/romi-96.webp)RomiSavari apps](https://x.com/OMGitsRomi/status/2115814379405115798)\
+  \\
+  ![](https://heroui.com/img/testimonials/romi-96.webp)RomiSavari apps](https://x.com/OMGitsRomi/status/2115814379405115798)\
 - [> NextUI helps us build good-looking and fast React interfaces without extra effort. **It keeps our code clean and simple.**\\
-\\
-AWAlexander WinterLLMs](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  AWAlexander WinterLLMs](https://www.producthunt.com/products/nextui/customers)\
 - [> Love it!! Thanks for all your hard work and congrats on the 2.0 launch. I'm a TailwindCSS addict, so this is going straight into my bookmarks and put to use!\\
-\\
-MTMoritz TomasiMailbites](https://www.producthunt.com/products/nextui/reviews)\
+  \\
+  MTMoritz TomasiMailbites](https://www.producthunt.com/products/nextui/reviews)\
 - [> Really Amazing UI library that helped boost the development by a lot.\\
-\\
-KRKais radwanUserium](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  KRKais radwanUserium](https://www.producthunt.com/products/nextui/customers)\
 - [> Yeah, what I really love about HeroUI is how clean and consistent everything feels, plus the interactions and feedback are super smooth. It just feels so nice to use.\\
-\\
-![](https://heroui.com/img/testimonials/be-less-96.webp)Be LessAn indie developer following AI.](https://x.com/belessai/status/2121881441177055564)\
-\
+  \\
+  ![](https://heroui.com/img/testimonials/be-less-96.webp)Be LessAn indie developer following AI.](https://x.com/belessai/status/2121881441177055564)\
+  \
 - [> Also ditched shadcn lately in favour of HeroUI, **less to maintain and things look good right away**. Simplicity lol\\
-\\
-![](https://heroui.com/img/testimonials/chris-jayden-96.webp)chris jaydenBuilding @langrelay](https://x.com/itschrisjayden/status/2108112076095025330)\
+  \\
+  ![](https://heroui.com/img/testimonials/chris-jayden-96.webp)chris jaydenBuilding @langrelay](https://x.com/itschrisjayden/status/2108112076095025330)\
 - [> First of all, congrats on Hero UI - **the design system, DX, and accessibility are just amazing**. I used Hero UI (formerly NextUI) in several React projects and really loved the experience.\\
-\\
-VValentinOsvaldoGitHub](https://github.com/heroui-inc/heroui/discussions/5424)\
+  \\
+  VValentinOsvaldoGitHub](https://github.com/heroui-inc/heroui/discussions/5424)\
 - [> NextUI was instrumental in providing a **modern, sleek, and accessible design framework** for our application. Its pre-built components and design tokens facilitated rapid development and ensured a polished look and feel. NextUI’s focus on performance and simplicity aligned perfectly with our goals of delivering a seamless and intuitive user experience.\\
-\\
-KMKazim MohammedSalesPort](https://www.producthunt.com/products/nextui/reviews)\
+  \\
+  KMKazim MohammedSalesPort](https://www.producthunt.com/products/nextui/reviews)\
 - [> Great to see my fix landed! Awesome package and **always quick to fix bugs**!\\
-\\
-![](https://heroui.com/img/testimonials/eliot-gevers-96.webp)Eliot Gevers@EliotGevers](https://x.com/EliotGevers/status/2112679643216293903)\
+  \\
+  ![](https://heroui.com/img/testimonials/eliot-gevers-96.webp)Eliot Gevers@EliotGevers](https://x.com/EliotGevers/status/2112679643216293903)\
 - > Is there a way to leave a review for this library? It's incredible how easy it is to **pull off a crazy looking UI with basically zero time**. Also the UX is impeccable (I know this depends on how we implement stuff ofc, but heroUI makes it so easy). Hands down the best library I've found so far\
-\
-![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsisDiscord\
+  > \
+  > ![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsisDiscord\
 - [> Our UI was powered by NextUI, We love it. keep up the good work guys.\\
-\\
-WWassimProduct Hunt](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  WWassimProduct Hunt](https://www.producthunt.com/products/nextui/customers)\
 - [> I love HeroUI - an amazing product with what must be a great team behind it.\\
-\\
-![](https://heroui.com/img/testimonials/m-b-kaufman-96.webp)M. B. KaufmanAgentic/Software Architect](https://x.com/m_b_kaufman/status/2122422442375119059)\
-\
+  \\
+  ![](https://heroui.com/img/testimonials/m-b-kaufman-96.webp)M. B. KaufmanAgentic/Software Architect](https://x.com/m_b_kaufman/status/2122422442375119059)\
+  \
 - [> Also ditched shadcn lately in favour of HeroUI, **less to maintain and things look good right away**. Simplicity lol\\
-\\
-![](https://heroui.com/img/testimonials/chris-jayden-96.webp)chris jaydenBuilding @langrelay](https://x.com/itschrisjayden/status/2108112076095025330)\
+  \\
+  ![](https://heroui.com/img/testimonials/chris-jayden-96.webp)chris jaydenBuilding @langrelay](https://x.com/itschrisjayden/status/2108112076095025330)\
 - [> First of all, congrats on Hero UI - **the design system, DX, and accessibility are just amazing**. I used Hero UI (formerly NextUI) in several React projects and really loved the experience.\\
-\\
-VValentinOsvaldoGitHub](https://github.com/heroui-inc/heroui/discussions/5424)\
+  \\
+  VValentinOsvaldoGitHub](https://github.com/heroui-inc/heroui/discussions/5424)\
 - [> NextUI was instrumental in providing a **modern, sleek, and accessible design framework** for our application. Its pre-built components and design tokens facilitated rapid development and ensured a polished look and feel. NextUI’s focus on performance and simplicity aligned perfectly with our goals of delivering a seamless and intuitive user experience.\\
-\\
-KMKazim MohammedSalesPort](https://www.producthunt.com/products/nextui/reviews)\
+  \\
+  KMKazim MohammedSalesPort](https://www.producthunt.com/products/nextui/reviews)\
 - [> Great to see my fix landed! Awesome package and **always quick to fix bugs**!\\
-\\
-![](https://heroui.com/img/testimonials/eliot-gevers-96.webp)Eliot Gevers@EliotGevers](https://x.com/EliotGevers/status/2112679643216293903)\
+  \\
+  ![](https://heroui.com/img/testimonials/eliot-gevers-96.webp)Eliot Gevers@EliotGevers](https://x.com/EliotGevers/status/2112679643216293903)\
 - > Is there a way to leave a review for this library? It's incredible how easy it is to **pull off a crazy looking UI with basically zero time**. Also the UX is impeccable (I know this depends on how we implement stuff ofc, but heroUI makes it so easy). Hands down the best library I've found so far\
-\
-![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsisDiscord\
+  > \
+  > ![](https://heroui.com/img/testimonials/herosynapsis-96.webp)HeroSynapsisDiscord\
 - [> Our UI was powered by NextUI, We love it. keep up the good work guys.\\
-\\
-WWassimProduct Hunt](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  WWassimProduct Hunt](https://www.producthunt.com/products/nextui/customers)\
 - [> I love HeroUI - an amazing product with what must be a great team behind it.\\
-\\
-![](https://heroui.com/img/testimonials/m-b-kaufman-96.webp)M. B. KaufmanAgentic/Software Architect](https://x.com/m_b_kaufman/status/2122422442375119059)\
-\
+  \\
+  ![](https://heroui.com/img/testimonials/m-b-kaufman-96.webp)M. B. KaufmanAgentic/Software Architect](https://x.com/m_b_kaufman/status/2122422442375119059)\
+  \
 - [> Beautiful animated and customizable components! **Probably my favorite component UI library for React/NextJS.** I use it with App Router, many components work in React server components, but obviously more complex components will only work in client components.\\
-\\
-NYNoah YoungsProduct Hunt](https://www.producthunt.com/products/nextui/reviews)\
+  \\
+  NYNoah YoungsProduct Hunt](https://www.producthunt.com/products/nextui/reviews)\
 - [> NextUI components are **beautiful and super easy to integrate**. It saves much of the design hassle!\\
-\\
-HJHyun Jie JungWeavel](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  HJHyun Jie JungWeavel](https://www.producthunt.com/products/nextui/customers)\
 - [> **There is nothing I can't build with this stack.** @tan\_stack + @hero\_ui + @convex + @expo. Literally my starting point to build anything I want.\\
-\\
-![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2116192606799687896)\
+  \\
+  ![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2116192606799687896)\
 - [> I was a bit hesitant at first, but **totally worth the price**. The cost of this is very low imo.\\
-\\
-JJ4v4Scr1ptGitHub](https://github.com/heroui-inc/heroui/discussions/315)\
+  \\
+  JJ4v4Scr1ptGitHub](https://github.com/heroui-inc/heroui/discussions/315)\
 - [> heroui is one of the best libraries to use\\
-\\
-![](https://heroui.com/img/testimonials/jacob-96.webp)JacobFounder @TryAffRev](https://x.com/jacobaffrev/status/2115922115283055019)\
+  \\
+  ![](https://heroui.com/img/testimonials/jacob-96.webp)JacobFounder @TryAffRev](https://x.com/jacobaffrev/status/2115922115283055019)\
 - [> Yep, saves a lot of time for me and looks great! :)\\
-\\
-![](https://heroui.com/img/testimonials/dmytro-96.webp)Dmytro 🇺🇦Principal engineer](https://x.com/dmythro/status/2119212936912916512)\
+  \\
+  ![](https://heroui.com/img/testimonials/dmytro-96.webp)Dmytro 🇺🇦Principal engineer](https://x.com/dmythro/status/2119212936912916512)\
 - [> u guys keep shipping, preordering pro was money well spent :D Thanks\\
-\\
-![](https://heroui.com/img/testimonials/andrei-man-96.webp)Andrei ManMRR - Error 500](https://x.com/andreiman87/status/2124611748850454857)\
-\
+  \\
+  ![](https://heroui.com/img/testimonials/andrei-man-96.webp)Andrei ManMRR - Error 500](https://x.com/andreiman87/status/2124611748850454857)\
+  \
 - [> Beautiful animated and customizable components! **Probably my favorite component UI library for React/NextJS.** I use it with App Router, many components work in React server components, but obviously more complex components will only work in client components.\\
-\\
-NYNoah YoungsProduct Hunt](https://www.producthunt.com/products/nextui/reviews)\
+  \\
+  NYNoah YoungsProduct Hunt](https://www.producthunt.com/products/nextui/reviews)\
 - [> NextUI components are **beautiful and super easy to integrate**. It saves much of the design hassle!\\
-\\
-HJHyun Jie JungWeavel](https://www.producthunt.com/products/nextui/customers)\
+  \\
+  HJHyun Jie JungWeavel](https://www.producthunt.com/products/nextui/customers)\
 - [> **There is nothing I can't build with this stack.** @tan\_stack + @hero\_ui + @convex + @expo. Literally my starting point to build anything I want.\\
-\\
-![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2116192606799687896)\
+  \\
+  ![](https://heroui.com/img/testimonials/jeff-scott-96.webp)Jeff ScottSoftware Engineer](https://x.com/JeffScottDev/status/2116192606799687896)\
 - [> I was a bit hesitant at first, but **totally worth the price**. The cost of this is very low imo.\\
-\\
-JJ4v4Scr1ptGitHub](https://github.com/heroui-inc/heroui/discussions/315)\
+  \\
+  JJ4v4Scr1ptGitHub](https://github.com/heroui-inc/heroui/discussions/315)\
 - [> heroui is one of the best libraries to use\\
-\\
-![](https://heroui.com/img/testimonials/jacob-96.webp)JacobFounder @TryAffRev](https://x.com/jacobaffrev/status/2115922115283055019)\
+  \\
+  ![](https://heroui.com/img/testimonials/jacob-96.webp)JacobFounder @TryAffRev](https://x.com/jacobaffrev/status/2115922115283055019)\
 - [> Yep, saves a lot of time for me and looks great! :)\\
-\\
-![](https://heroui.com/img/testimonials/dmytro-96.webp)Dmytro 🇺🇦Principal engineer](https://x.com/dmythro/status/2119212936912916512)\
+  \\
+  ![](https://heroui.com/img/testimonials/dmytro-96.webp)Dmytro 🇺🇦Principal engineer](https://x.com/dmythro/status/2119212936912916512)\
 - [> u guys keep shipping, preordering pro was money well spent :D Thanks\\
-\\
-![](https://heroui.com/img/testimonials/andrei-man-96.webp)Andrei ManMRR - Error 500](https://x.com/andreiman87/status/2124611748850454857)\
-\
-Blog\
-\
+  \\
+  ![](https://heroui.com/img/testimonials/andrei-man-96.webp)Andrei ManMRR - Error 500](https://x.com/andreiman87/status/2124611748850454857)\
+  \
+  Blog\
+  \
+
 ## From the blog.Guides and updates.\
+
 \
 [All posts](https://heroui.com/blog)\
 \
+
 - [![](https://heroui.com/img/blog/heroui-native-styling-3840.webp)How Styling and Theming Work in HeroUI NativeJul 31, 2026](https://heroui.com/blog/styling-and-theming-in-heroui-native)\
 - [![](https://heroui.com/img/blog/heroui-og-3840.webp)![](https://heroui.com/img/blog/heroui-og-dark-3840.webp)Why Choose HeroUI for Your Design SystemMay 17, 2026](https://heroui.com/blog/why-choose-heroui-for-your-design-system)\
 - [![](https://heroui.com/img/blog/heroui-overview-light-3840.webp)![](https://heroui.com/img/blog/heroui-overview-dark-3840.webp)12 Best React UI Component Libraries in 2026May 16, 2026](https://heroui.com/blog/best-react-ui-component-libraries)\
-\
+  \
+
 ## Ready for youand your agents.\
+
 \
 [Browse components](https://heroui.com/docs/react/components) [Get HeroUI Pro](https://heroui.pro/pricing) [Request Agents access](https://heroui.pro/agents#beta-access) [Request HeroSpace access](https://herospace.ai/request-access)\
 \
+
 - [GDPRGDPR: In progress](https://trust.heroui.pro/)\
 - [AICPASOC 2Type IISOC 2 Type II: In progress](https://trust.heroui.pro/)\
-\
-Black Friday week\
-\
-40% off\
-\
-Ends in06d 10h 02m 26s\
-\
+  \
+  Black Friday week\
+  \
+  40% off\
+  \
+  Ends in06d 10h 02m 26s\
+  \
+
 ### Build faster with HeroUI Pro\
+
 \
 Components, templates, and AI tooling for React and React Native. Use the code at checkout.\
 \

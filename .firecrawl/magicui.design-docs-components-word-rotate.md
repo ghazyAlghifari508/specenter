@@ -1,6 +1,6 @@
 [✨Introducing Magic UI Pro - 50+ blocks and templates to build beautiful landing pages in minutes](https://pro.magicui.design/)
 
-* * *
+---
 
 Getting Started
 
@@ -246,12 +246,12 @@ CLIManual
 
 ## Props
 
-| Prop | Type | Default | Description |
-| --- | --- | --- | --- |
-| `className` | `string` | `-` | The class name to be applied to the component |
-| `duration` | `number` | `2500` | Duration of the animation |
-| `words` | `string[]` | `""` | An array of words to rotate through |
-| `motionProps` | `HTMLMotionProps` | `{}` | An object containing motion animation props |
+| Prop          | Type              | Default | Description                                   |
+| ------------- | ----------------- | ------- | --------------------------------------------- |
+| `className`   | `string`          | `-`     | The class name to be applied to the component |
+| `duration`    | `number`          | `2500`  | Duration of the animation                     |
+| `words`       | `string[]`        | `""`    | An array of words to rotate through           |
+| `motionProps` | `HTMLMotionProps` | `{}`    | An object containing motion animation props   |
 
 [Hyper Text](https://magicui.design/docs/components/hyper-text) [Scroll Based Velocity](https://magicui.design/docs/components/scroll-based-velocity)
 

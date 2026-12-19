@@ -355,7 +355,6 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     await clickButton(document.body, 'Apply')
     await flushUi()
 
-
     expect(container.textContent).toContain('Compatibility issue')
     expect(container.textContent).toContain(
       'Vue.js and Next.js belong to different frontend ecosystems.',
@@ -391,7 +390,6 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     await flushUi(2)
     await clickButton(document.body, 'Apply')
     await flushUi()
-
 
     expect(container.textContent).toContain('Custom')
     expect(container.textContent).toContain('TimescaleDB')

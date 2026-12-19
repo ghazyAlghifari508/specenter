@@ -186,7 +186,7 @@ Copy
 
 View Code
 
-## [Installation\#](https://ui.shadcn.com/docs/components/base/accordion\#installation)
+## [Installation\#](https://ui.shadcn.com/docs/components/base/accordion#installation)
 
 CommandManual
 
@@ -194,7 +194,7 @@ CommandManual
 
 ```
 
-## [Usage\#](https://ui.shadcn.com/docs/components/base/accordion\#usage)
+## [Usage\#](https://ui.shadcn.com/docs/components/base/accordion#usage)
 
 ```
 
@@ -204,7 +204,7 @@ CommandManual
 
 ```
 
-## [Composition\#](https://ui.shadcn.com/docs/components/base/accordion\#composition)
+## [Composition\#](https://ui.shadcn.com/docs/components/base/accordion#composition)
 
 Use the following composition to build an `Accordion`:
 
@@ -212,7 +212,7 @@ Use the following composition to build an `Accordion`:
 
 ```
 
-## [Basic\#](https://ui.shadcn.com/docs/components/base/accordion\#basic)
+## [Basic\#](https://ui.shadcn.com/docs/components/base/accordion#basic)
 
 A basic accordion that shows one item at a time. The first item is open by default.
 
@@ -232,7 +232,7 @@ Copy
 
 View Code
 
-## [Multiple\#](https://ui.shadcn.com/docs/components/base/accordion\#multiple)
+## [Multiple\#](https://ui.shadcn.com/docs/components/base/accordion#multiple)
 
 Use the `multiple` prop to allow multiple items to be open at the same time.
 
@@ -252,7 +252,7 @@ Copy
 
 View Code
 
-## [Disabled\#](https://ui.shadcn.com/docs/components/base/accordion\#disabled)
+## [Disabled\#](https://ui.shadcn.com/docs/components/base/accordion#disabled)
 
 Use the `disabled` prop on `AccordionItem` to disable individual items.
 
@@ -270,7 +270,7 @@ Copy
 
 View Code
 
-## [Borders\#](https://ui.shadcn.com/docs/components/base/accordion\#borders)
+## [Borders\#](https://ui.shadcn.com/docs/components/base/accordion#borders)
 
 Add `border` to the `Accordion` and `border-b last:border-b-0` to the `AccordionItem` to add borders to the items.
 
@@ -290,7 +290,7 @@ Copy
 
 View Code
 
-## [Card\#](https://ui.shadcn.com/docs/components/base/accordion\#card)
+## [Card\#](https://ui.shadcn.com/docs/components/base/accordion#card)
 
 Wrap the `Accordion` in a `Card` component.
 
@@ -314,7 +314,7 @@ Copy
 
 View Code
 
-## [RTL\#](https://ui.shadcn.com/docs/components/base/accordion\#rtl)
+## [RTL\#](https://ui.shadcn.com/docs/components/base/accordion#rtl)
 
 To enable RTL support in shadcn/ui, see the [RTL configuration guide](https://ui.shadcn.com/docs/rtl).
 
@@ -336,7 +336,7 @@ Copy
 
 View Code
 
-## [API Reference\#](https://ui.shadcn.com/docs/components/base/accordion\#api-reference)
+## [API Reference\#](https://ui.shadcn.com/docs/components/base/accordion#api-reference)
 
 See the [Base UI](https://base-ui.com/react/components/accordion#api-reference) documentation for more information.
 

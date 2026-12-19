@@ -113,24 +113,19 @@ Native apps should start instantly and stay out of the way. These are the number
 
 - ### 0.1 to 0.25 ms a frame
 
-
 A full screen builds, lays out and paints in a fraction of a millisecond. An idle app uses no CPU.
 
 - ### About 250 KB
-
 
 That is a complete app, window and fonts included. CUI draws its own components, so there is no browser, no runtime and no dependency to ship.
 
 - ### Win32, Cocoa and X11
 
-
 Or SDL2 and GLFW, drawn with OpenGL or the software renderer. The core only emits triangles, so your own renderer works too.
 
 - ### Keyboard and reduced motion
 
-
 Controls take Tab, Enter, Space and the arrow keys, and each component page lists its keys. Every animation has a reduced motion path, and text meets 4.5:1 contrast.
-
 
 05
 

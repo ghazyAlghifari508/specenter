@@ -208,7 +208,7 @@ DesignProduct
 
 Jan 254
 
-![Amara Kalu](<Base64-Image-Removed>)![Chidi Duru](<Base64-Image-Removed>)![Jade Silva](<Base64-Image-Removed>)+1
+![Amara Kalu](Base64-Image-Removed)![Chidi Duru](Base64-Image-Removed)![Jade Silva](Base64-Image-Removed)+1
 
 Retention rate by 23%Move to…
 
@@ -218,13 +218,13 @@ Marketing
 
 Jan 252
 
-![Emily Johnson](<Base64-Image-Removed>)![Michael Evans](<Base64-Image-Removed>)
+![Emily Johnson](Base64-Image-Removed)![Michael Evans](Base64-Image-Removed)
 
 KYC flow reviewMove to…
 
 Jan 28
 
-![Sarah Williams](<Base64-Image-Removed>)
+![Sarah Williams](Base64-Image-Removed)
 
 Pricing page refreshMove to…
 
@@ -234,13 +234,13 @@ MarketingDesign
 
 Feb 36
 
-![Balázs Novák](<Base64-Image-Removed>)![Attila Kende](<Base64-Image-Removed>)![Jakab Szabó](<Base64-Image-Removed>)
+![Balázs Novák](Base64-Image-Removed)![Attila Kende](Base64-Image-Removed)![Jakab Szabó](Base64-Image-Removed)
 
 Billing failure alertsMove to…
 
 Feb 4
 
-![Boldizsár Orosz](<Base64-Image-Removed>)
+![Boldizsár Orosz](Base64-Image-Removed)
 
 Schedule user interviewsMove to…
 
@@ -250,7 +250,7 @@ Research
 
 Feb 61
 
-![Norbert Bogdán](<Base64-Image-Removed>)![Árpád Simon](<Base64-Image-Removed>)
+![Norbert Bogdán](Base64-Image-Removed)![Árpád Simon](Base64-Image-Removed)
 
 Add task
 
@@ -264,13 +264,13 @@ Design
 
 Jan 267
 
-![Ivette Rámai](<Base64-Image-Removed>)![Géza Csatár](<Base64-Image-Removed>)
+![Ivette Rámai](Base64-Image-Removed)![Géza Csatár](Base64-Image-Removed)
 
 Search performanceMove to…
 
 Jan 30
 
-![Viktor Veres](<Base64-Image-Removed>)
+![Viktor Veres](Base64-Image-Removed)
 
 Mobile navigationMove to…
 
@@ -280,7 +280,7 @@ ProductDesign
 
 Feb 15
 
-![Vince Király](<Base64-Image-Removed>)![Szilveszter Hajdú](<Base64-Image-Removed>)![Kálmán Szigmund](<Base64-Image-Removed>)
+![Vince Király](Base64-Image-Removed)![Szilveszter Hajdú](Base64-Image-Removed)![Kálmán Szigmund](Base64-Image-Removed)
 
 SAML single sign-onMove to…
 
@@ -290,13 +290,13 @@ EngineeringSecurity
 
 Feb 53
 
-![Endre Apród](<Base64-Image-Removed>)![András Antal](<Base64-Image-Removed>)
+![Endre Apród](Base64-Image-Removed)![András Antal](Base64-Image-Removed)
 
 Weekly email digestMove to…
 
 Feb 7
 
-![Jade Silva](<Base64-Image-Removed>)
+![Jade Silva](Base64-Image-Removed)
 
 Add task
 
@@ -310,13 +310,13 @@ Growth
 
 Feb 23
 
-![Chidi Duru](<Base64-Image-Removed>)![Emily Johnson](<Base64-Image-Removed>)
+![Chidi Duru](Base64-Image-Removed)![Emily Johnson](Base64-Image-Removed)
 
 CSV export for reportsMove to…
 
 Feb 22
 
-![Michael Evans](<Base64-Image-Removed>)
+![Michael Evans](Base64-Image-Removed)
 
 Empty states passMove to…
 
@@ -326,7 +326,7 @@ Design
 
 Feb 39
 
-![Sarah Williams](<Base64-Image-Removed>)![Amara Kalu](<Base64-Image-Removed>)![Balázs Novák](<Base64-Image-Removed>)
+![Sarah Williams](Base64-Image-Removed)![Amara Kalu](Base64-Image-Removed)![Balázs Novák](Base64-Image-Removed)
 
 Audit log retentionMove to…
 
@@ -336,13 +336,13 @@ Security
 
 Feb 4
 
-![Attila Kende](<Base64-Image-Removed>)![Ravi Menon](<Base64-Image-Removed>)
+![Attila Kende](Base64-Image-Removed)![Ravi Menon](Base64-Image-Removed)
 
 Publish January changelogMove to…
 
 Feb 5
 
-![Jakab Szabó](<Base64-Image-Removed>)
+![Jakab Szabó](Base64-Image-Removed)
 
 Add task
 
@@ -356,13 +356,13 @@ Design
 
 Jan 18
 
-![Boldizsár Orosz](<Base64-Image-Removed>)
+![Boldizsár Orosz](Base64-Image-Removed)
 
 Stripe webhooksMove to…
 
 Jan 194
 
-![Norbert Bogdán](<Base64-Image-Removed>)![Árpád Simon](<Base64-Image-Removed>)
+![Norbert Bogdán](Base64-Image-Removed)![Árpád Simon](Base64-Image-Removed)
 
 Landing page heroMove to…
 
@@ -372,7 +372,7 @@ MarketingGrowth
 
 Jan 2011
 
-![Ivette Rámai](<Base64-Image-Removed>)![Géza Csatár](<Base64-Image-Removed>)![Viktor Veres](<Base64-Image-Removed>)+1
+![Ivette Rámai](Base64-Image-Removed)![Géza Csatár](Base64-Image-Removed)![Viktor Veres](Base64-Image-Removed)+1
 
 Team invite flowMove to…
 
@@ -382,13 +382,13 @@ Product
 
 Jan 222
 
-![Szilveszter Hajdú](<Base64-Image-Removed>)
+![Szilveszter Hajdú](Base64-Image-Removed)
 
 Accessibility auditMove to…
 
 Jan 23
 
-![Kálmán Szigmund](<Base64-Image-Removed>)![Endre Apród](<Base64-Image-Removed>)
+![Kálmán Szigmund](Base64-Image-Removed)![Endre Apród](Base64-Image-Removed)
 
 Add task
 
@@ -588,7 +588,7 @@ DesignProduct
 
 Jan 254
 
-![Amara Kalu](<Base64-Image-Removed>)![Chidi Duru](<Base64-Image-Removed>)![Jade Silva](<Base64-Image-Removed>)+1
+![Amara Kalu](Base64-Image-Removed)![Chidi Duru](Base64-Image-Removed)![Jade Silva](Base64-Image-Removed)+1
 
 Retention rate by 23%Move to…
 
@@ -598,13 +598,13 @@ Marketing
 
 Jan 252
 
-![Emily Johnson](<Base64-Image-Removed>)![Michael Evans](<Base64-Image-Removed>)
+![Emily Johnson](Base64-Image-Removed)![Michael Evans](Base64-Image-Removed)
 
 KYC flow reviewMove to…
 
 Jan 28
 
-![Sarah Williams](<Base64-Image-Removed>)
+![Sarah Williams](Base64-Image-Removed)
 
 Pricing page refreshMove to…
 
@@ -614,13 +614,13 @@ MarketingDesign
 
 Feb 36
 
-![Balázs Novák](<Base64-Image-Removed>)![Attila Kende](<Base64-Image-Removed>)![Jakab Szabó](<Base64-Image-Removed>)
+![Balázs Novák](Base64-Image-Removed)![Attila Kende](Base64-Image-Removed)![Jakab Szabó](Base64-Image-Removed)
 
 Billing failure alertsMove to…
 
 Feb 4
 
-![Boldizsár Orosz](<Base64-Image-Removed>)
+![Boldizsár Orosz](Base64-Image-Removed)
 
 Schedule user interviewsMove to…
 
@@ -630,7 +630,7 @@ Research
 
 Feb 61
 
-![Norbert Bogdán](<Base64-Image-Removed>)![Árpád Simon](<Base64-Image-Removed>)
+![Norbert Bogdán](Base64-Image-Removed)![Árpád Simon](Base64-Image-Removed)
 
 Add task
 
@@ -644,13 +644,13 @@ Design
 
 Jan 267
 
-![Ivette Rámai](<Base64-Image-Removed>)![Géza Csatár](<Base64-Image-Removed>)
+![Ivette Rámai](Base64-Image-Removed)![Géza Csatár](Base64-Image-Removed)
 
 Search performanceMove to…
 
 Jan 30
 
-![Viktor Veres](<Base64-Image-Removed>)
+![Viktor Veres](Base64-Image-Removed)
 
 Mobile navigationMove to…
 
@@ -660,7 +660,7 @@ ProductDesign
 
 Feb 15
 
-![Vince Király](<Base64-Image-Removed>)![Szilveszter Hajdú](<Base64-Image-Removed>)![Kálmán Szigmund](<Base64-Image-Removed>)
+![Vince Király](Base64-Image-Removed)![Szilveszter Hajdú](Base64-Image-Removed)![Kálmán Szigmund](Base64-Image-Removed)
 
 SAML single sign-onMove to…
 
@@ -670,13 +670,13 @@ EngineeringSecurity
 
 Feb 53
 
-![Endre Apród](<Base64-Image-Removed>)![András Antal](<Base64-Image-Removed>)
+![Endre Apród](Base64-Image-Removed)![András Antal](Base64-Image-Removed)
 
 Weekly email digestMove to…
 
 Feb 7
 
-![Jade Silva](<Base64-Image-Removed>)
+![Jade Silva](Base64-Image-Removed)
 
 Add task
 
@@ -690,13 +690,13 @@ Growth
 
 Feb 23
 
-![Chidi Duru](<Base64-Image-Removed>)![Emily Johnson](<Base64-Image-Removed>)
+![Chidi Duru](Base64-Image-Removed)![Emily Johnson](Base64-Image-Removed)
 
 CSV export for reportsMove to…
 
 Feb 22
 
-![Michael Evans](<Base64-Image-Removed>)
+![Michael Evans](Base64-Image-Removed)
 
 Empty states passMove to…
 
@@ -706,7 +706,7 @@ Design
 
 Feb 39
 
-![Sarah Williams](<Base64-Image-Removed>)![Amara Kalu](<Base64-Image-Removed>)![Balázs Novák](<Base64-Image-Removed>)
+![Sarah Williams](Base64-Image-Removed)![Amara Kalu](Base64-Image-Removed)![Balázs Novák](Base64-Image-Removed)
 
 Audit log retentionMove to…
 
@@ -716,13 +716,13 @@ Security
 
 Feb 4
 
-![Attila Kende](<Base64-Image-Removed>)![Ravi Menon](<Base64-Image-Removed>)
+![Attila Kende](Base64-Image-Removed)![Ravi Menon](Base64-Image-Removed)
 
 Publish January changelogMove to…
 
 Feb 5
 
-![Jakab Szabó](<Base64-Image-Removed>)
+![Jakab Szabó](Base64-Image-Removed)
 
 Add task
 
@@ -736,13 +736,13 @@ Design
 
 Jan 18
 
-![Boldizsár Orosz](<Base64-Image-Removed>)
+![Boldizsár Orosz](Base64-Image-Removed)
 
 Stripe webhooksMove to…
 
 Jan 194
 
-![Norbert Bogdán](<Base64-Image-Removed>)![Árpád Simon](<Base64-Image-Removed>)
+![Norbert Bogdán](Base64-Image-Removed)![Árpád Simon](Base64-Image-Removed)
 
 Landing page heroMove to…
 
@@ -752,7 +752,7 @@ MarketingGrowth
 
 Jan 2011
 
-![Ivette Rámai](<Base64-Image-Removed>)![Géza Csatár](<Base64-Image-Removed>)![Viktor Veres](<Base64-Image-Removed>)+1
+![Ivette Rámai](Base64-Image-Removed)![Géza Csatár](Base64-Image-Removed)![Viktor Veres](Base64-Image-Removed)+1
 
 Team invite flowMove to…
 
@@ -762,13 +762,13 @@ Product
 
 Jan 222
 
-![Szilveszter Hajdú](<Base64-Image-Removed>)
+![Szilveszter Hajdú](Base64-Image-Removed)
 
 Accessibility auditMove to…
 
 Jan 23
 
-![Kálmán Szigmund](<Base64-Image-Removed>)![Endre Apród](<Base64-Image-Removed>)
+![Kálmán Szigmund](Base64-Image-Removed)![Endre Apród](Base64-Image-Removed)
 
 Add task
 

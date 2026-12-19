@@ -74,30 +74,30 @@ Scroll reveals, 3D type and glitch effects for headlines that need to land.
 
 22 properties
 
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `tag` | string | `"p"` | HTML tag to render: "h1", "h2", "h3", "h4", "h5", "h6", "p" or "span". |
-| `text` | string | `""` | The text content to animate. |
-| `className` | string | `""` | Additional class names to style the component. |
-| `effect` | "rise" \| "fade" \| "blur" \| "flip" \| "pop" \| "skew" \| "wave" | `"rise"` | Reveal style. Rise slides pieces up, fade dissolves them in, blur pulls them into focus, flip swings them up in 3D, pop scales them in with a soft overshoot, skew slides them in leaning and wave lets a crest travel across. Ignored when from or to is set. |
-| `trigger` | "view" \| "load" \| "hover" \| "click" | `"view"` | When the reveal plays. View waits until the text scrolls into view, load plays right away, hover and click play it in view and replay it on every hover or click. |
-| `loop` | boolean | `false` | Animates the pieces out and back in again, over and over. |
-| `loopDelay` | number | `1.5` | Pause in seconds between the end of a reveal and the next loop. |
-| `hoverEffect` | "none" \| "lift" \| "wave" | `"none"` | Interaction after the reveal. Lift raises the pieces near the cursor with a soft falloff, wave sends a ripple through the text from where the cursor enters. |
-| `color` | string | `undefined` | Text color. Follows the surrounding text color when not set. |
-| `accentColor` | string | `undefined` | Color each piece passes through while it reveals before settling on the text color. |
-| `delay` | number | `50` | Delay between animations for each letter (in ms). |
-| `duration` | number | `1.25` | Duration of each letter animation (in seconds). |
-| `ease` | string \| function | `undefined` | GSAP easing for the reveal. Each effect brings its own ease when not set. |
-| `splitType` | string | `"chars"` | Split type: "chars", "words", "lines", or "words, chars". |
-| `staggerFrom` | "start" \| "center" \| "end" \| "edges" \| "random" | `"start"` | Where the stagger starts, so pieces can ripple out from the middle, the ends or in random order. |
-| `mask` | boolean | `false` | Clips each piece to its own box so it slides out from behind an edge instead of floating in. |
-| `from` | object | `undefined` | Custom starting GSAP properties for each piece, replacing the effect. Defaults to { opacity: 0, y: 40 }. |
-| `to` | object | `undefined` | Custom target GSAP properties for each piece, replacing the effect. Defaults to { opacity: 1, y: 0 }. |
-| `threshold` | number | `0.1` | Intersection threshold to trigger the animation (0-1). |
-| `rootMargin` | string | `"-100px"` | Root margin for the ScrollTrigger. |
-| `textAlign` | string | `"center"` | Text alignment: 'left', 'center', 'right', etc. |
-| `onLetterAnimationComplete` | function | `undefined` | Callback function when the first reveal completes. |
+| Property                    | Type                                                              | Default     | Description                                                                                                                                                                                                                                                    |
+| --------------------------- | ----------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tag`                       | string                                                            | `"p"`       | HTML tag to render: "h1", "h2", "h3", "h4", "h5", "h6", "p" or "span".                                                                                                                                                                                         |
+| `text`                      | string                                                            | `""`        | The text content to animate.                                                                                                                                                                                                                                   |
+| `className`                 | string                                                            | `""`        | Additional class names to style the component.                                                                                                                                                                                                                 |
+| `effect`                    | "rise" \| "fade" \| "blur" \| "flip" \| "pop" \| "skew" \| "wave" | `"rise"`    | Reveal style. Rise slides pieces up, fade dissolves them in, blur pulls them into focus, flip swings them up in 3D, pop scales them in with a soft overshoot, skew slides them in leaning and wave lets a crest travel across. Ignored when from or to is set. |
+| `trigger`                   | "view" \| "load" \| "hover" \| "click"                            | `"view"`    | When the reveal plays. View waits until the text scrolls into view, load plays right away, hover and click play it in view and replay it on every hover or click.                                                                                              |
+| `loop`                      | boolean                                                           | `false`     | Animates the pieces out and back in again, over and over.                                                                                                                                                                                                      |
+| `loopDelay`                 | number                                                            | `1.5`       | Pause in seconds between the end of a reveal and the next loop.                                                                                                                                                                                                |
+| `hoverEffect`               | "none" \| "lift" \| "wave"                                        | `"none"`    | Interaction after the reveal. Lift raises the pieces near the cursor with a soft falloff, wave sends a ripple through the text from where the cursor enters.                                                                                                   |
+| `color`                     | string                                                            | `undefined` | Text color. Follows the surrounding text color when not set.                                                                                                                                                                                                   |
+| `accentColor`               | string                                                            | `undefined` | Color each piece passes through while it reveals before settling on the text color.                                                                                                                                                                            |
+| `delay`                     | number                                                            | `50`        | Delay between animations for each letter (in ms).                                                                                                                                                                                                              |
+| `duration`                  | number                                                            | `1.25`      | Duration of each letter animation (in seconds).                                                                                                                                                                                                                |
+| `ease`                      | string \| function                                                | `undefined` | GSAP easing for the reveal. Each effect brings its own ease when not set.                                                                                                                                                                                      |
+| `splitType`                 | string                                                            | `"chars"`   | Split type: "chars", "words", "lines", or "words, chars".                                                                                                                                                                                                      |
+| `staggerFrom`               | "start" \| "center" \| "end" \| "edges" \| "random"               | `"start"`   | Where the stagger starts, so pieces can ripple out from the middle, the ends or in random order.                                                                                                                                                               |
+| `mask`                      | boolean                                                           | `false`     | Clips each piece to its own box so it slides out from behind an edge instead of floating in.                                                                                                                                                                   |
+| `from`                      | object                                                            | `undefined` | Custom starting GSAP properties for each piece, replacing the effect. Defaults to { opacity: 0, y: 40 }.                                                                                                                                                       |
+| `to`                        | object                                                            | `undefined` | Custom target GSAP properties for each piece, replacing the effect. Defaults to { opacity: 1, y: 0 }.                                                                                                                                                          |
+| `threshold`                 | number                                                            | `0.1`       | Intersection threshold to trigger the animation (0-1).                                                                                                                                                                                                         |
+| `rootMargin`                | string                                                            | `"-100px"`  | Root margin for the ScrollTrigger.                                                                                                                                                                                                                             |
+| `textAlign`                 | string                                                            | `"center"`  | Text alignment: 'left', 'center', 'right', etc.                                                                                                                                                                                                                |
+| `onLetterAnimationComplete` | function                                                          | `undefined` | Callback function when the first reveal completes.                                                                                                                                                                                                             |
 
 Component properties
 
@@ -245,11 +245,10 @@ Default`undefined`
 
 [View all](https://reactbits.dev/c/text-animations)
 
-[Circular Text](https://reactbits.dev/text-animations/circular-text "Circular Text") [Glitch Text](https://reactbits.dev/text-animations/glitch-text "Glitch Text") [Shuffle](https://reactbits.dev/text-animations/shuffle "Shuffle")
+[Circular Text](https://reactbits.dev/text-animations/circular-text 'Circular Text') [Glitch Text](https://reactbits.dev/text-animations/glitch-text 'Glitch Text') [Shuffle](https://reactbits.dev/text-animations/shuffle 'Shuffle')
 
 Created withby [David Haz](https://x.com/davidhaz)
 
 1. ✅ Animation Finished!
-
 
 Advent Calendar 2026

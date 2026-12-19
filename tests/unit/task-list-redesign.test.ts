@@ -16,9 +16,7 @@ import {
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import { ImplementationTaskSchema, type ImplementationTask } from '@/schemas/task'
 
-function makeTask(
-  overrides: Partial<ImplementationTask> & { id: string },
-): ImplementationTask {
+function makeTask(overrides: Partial<ImplementationTask> & { id: string }): ImplementationTask {
   return ImplementationTaskSchema.parse({
     displayId: `T-${overrides.id}`,
     title: `Task ${overrides.id}`,
@@ -210,11 +208,7 @@ describe('feature-grouped task list derivation (R38.19)', () => {
     store.setPhaseId('phase-features')
     store.toggleTaskSelected('task_a')
     store.setTasksSelected(['task_b', 'task_c'], true)
-    expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual([
-      'task_a',
-      'task_b',
-      'task_c',
-    ])
+    expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual(['task_a', 'task_b', 'task_c'])
     store.toggleTaskSelected('task_a')
     store.setTasksSelected(['task_b'], false)
     expect(useTaskWorkspaceStore.getState().selectedTaskIds).toEqual(['task_c'])

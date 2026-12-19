@@ -36,21 +36,21 @@ Current boundary (verify it before making claims):
 
 ## 3. Repository Map
 
-| Path | Responsibility |
-| --- | --- |
-| `src/routes/` | TanStack Start file-based routes. Keep routes as declarations, guards, and composition. Route tree is generated in `src/routeTree.gen.ts`; never edit it manually. |
-| `src/features/<domain>/` | Feature-owned UI, domain logic, hooks, content, editors, and canvases. Domain logic belongs in `domain/`, not inside visual components. |
-| `src/schemas/` | Canonical Zod contracts shared across features: projects, PRD, AC, design, tasks, auth/onboarding, account. |
-| `src/services/` | Typed service interfaces, request/response contracts, result unions, and typed errors. |
-| `src/services/mock/` | The current client-side implementations, fixtures, localStorage stores, and generation services. |
-| `src/stores/` | Global Zustand state. Currently the mock session/onboarding store. Do not add a second global store for feature-local state. |
-| `src/lib/` | Shared framework-agnostic helpers: theme, env parsing, clipboard, download, formatting, monitoring. |
-| `src/components/ui/` | Shared design-system primitives. Reuse them before creating new controls. |
-| `src/components/shared/`, `layout/`, `brand/` | App-wide shells, brand surfaces, and shared visual utilities. |
-| `src/server/`, `src/db/`, `worker/` | Deferred server boundaries. Server-only; never import from client code. |
-| `tests/unit/` | Vitest domain and React UI tests. UI files opt in with `// @vitest-environment jsdom`. |
-| `tests/e2e/` | Playwright browser flows and localStorage fixtures. |
-| `docs/` | Architecture, design-system, and historical phase handoff documents. Current behavior is defined by code and tests; phase handoffs are not a live specification. |
+| Path                                          | Responsibility                                                                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/routes/`                                 | TanStack Start file-based routes. Keep routes as declarations, guards, and composition. Route tree is generated in `src/routeTree.gen.ts`; never edit it manually. |
+| `src/features/<domain>/`                      | Feature-owned UI, domain logic, hooks, content, editors, and canvases. Domain logic belongs in `domain/`, not inside visual components.                            |
+| `src/schemas/`                                | Canonical Zod contracts shared across features: projects, PRD, AC, design, tasks, auth/onboarding, account.                                                        |
+| `src/services/`                               | Typed service interfaces, request/response contracts, result unions, and typed errors.                                                                             |
+| `src/services/mock/`                          | The current client-side implementations, fixtures, localStorage stores, and generation services.                                                                   |
+| `src/stores/`                                 | Global Zustand state. Currently the mock session/onboarding store. Do not add a second global store for feature-local state.                                       |
+| `src/lib/`                                    | Shared framework-agnostic helpers: theme, env parsing, clipboard, download, formatting, monitoring.                                                                |
+| `src/components/ui/`                          | Shared design-system primitives. Reuse them before creating new controls.                                                                                          |
+| `src/components/shared/`, `layout/`, `brand/` | App-wide shells, brand surfaces, and shared visual utilities.                                                                                                      |
+| `src/server/`, `src/db/`, `worker/`           | Deferred server boundaries. Server-only; never import from client code.                                                                                            |
+| `tests/unit/`                                 | Vitest domain and React UI tests. UI files opt in with `// @vitest-environment jsdom`.                                                                             |
+| `tests/e2e/`                                  | Playwright browser flows and localStorage fixtures.                                                                                                                |
+| `docs/`                                       | Architecture, design-system, and historical phase handoff documents. Current behavior is defined by code and tests; phase handoffs are not a live specification.   |
 
 ## 4. Architecture and Data Flow
 
@@ -270,18 +270,18 @@ When evidence is incomplete, separate confirmed facts from hypotheses.
 
 Inspect `package.json` before relying on a command. The current scripts are:
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev` | Start the Vite/TanStack Start dev server on port 3000. |
-| `pnpm typecheck` | `tsc --noEmit`. |
-| `pnpm lint` | Oxlint. |
-| `pnpm format:check` | Oxfmt check. |
-| `pnpm format` | Oxfmt write. |
-| `pnpm test` | Run Vitest unit tests once. |
-| `pnpm test:watch` | Vitest watch mode. |
-| `pnpm test:e2e` | Playwright; starts the dev server unless one is already running. |
-| `pnpm build` | Build the client, SSR, and Nitro server output. |
-| `pnpm check` | `typecheck` + `lint` + `format:check` + `test`. It does not build or run E2E. |
+| Command             | Purpose                                                                       |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `pnpm dev`          | Start the Vite/TanStack Start dev server on port 3000.                        |
+| `pnpm typecheck`    | `tsc --noEmit`.                                                               |
+| `pnpm lint`         | Oxlint.                                                                       |
+| `pnpm format:check` | Oxfmt check.                                                                  |
+| `pnpm format`       | Oxfmt write.                                                                  |
+| `pnpm test`         | Run Vitest unit tests once.                                                   |
+| `pnpm test:watch`   | Vitest watch mode.                                                            |
+| `pnpm test:e2e`     | Playwright; starts the dev server unless one is already running.              |
+| `pnpm build`        | Build the client, SSR, and Nitro server output.                               |
+| `pnpm check`        | `typecheck` + `lint` + `format:check` + `test`. It does not build or run E2E. |
 
 Verification discipline:
 

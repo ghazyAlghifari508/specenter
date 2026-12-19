@@ -78,29 +78,29 @@ Cursor trails and pointer effects that give a site its own feel.
 
 21 properties
 
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `sparkColor` | string \| string\[\] | `'#fff'` | Color of the sparks. Pass a list to mix colors through each burst. |
-| `shape` | 'line' \| 'streak' \| 'dot' \| 'star' | `'line'` | Look of each spark: a short dash, a comet with a fading tail, a round dot, or a twinkling star. |
-| `sparkCount` | number | `8` | Number of sparks in each burst. |
-| `sparkSize` | number | `14` | Length of each spark, in px. |
-| `sparkWidth` | number | `2` | Thickness of each spark, in px. |
-| `sparkRadius` | number | `30` | How far the sparks travel from the click, in px. |
-| `duration` | number | `500` | Length of a burst, in ms. |
-| `easing` | 'ease-out' \| 'ease-in-out' \| 'ease-in' \| 'linear' \| 'spring' | `'ease-out'` | How the sparks slow down as they fly out. Spring overshoots a little and settles back. |
-| `randomness` | number | `0.2` | Varies the angle, length and speed of each spark, from 0 to 1. 0 gives a perfect star. |
-| `gravity` | number | `0` | Pulls the sparks down as they fly, from 0 to 2. |
-| `spread` | number | `360` | Angle the sparks fan across, in degrees. 360 is a full circle. |
-| `direction` | number | `0` | Where a partial spread points, in degrees. 0 is up and 90 is right. |
-| `glow` | number | `0` | Soft light around each spark, from 0 to 1. |
-| `ring` | boolean | `false` | Adds a thin ring that expands from the click. |
-| `layer` | 'front' \| 'back' | `'front'` | Draws the sparks over your content, or behind it so they burst out around buttons and cards. |
-| `extraScale` | number | `1` | Multiplies how far the sparks travel. |
-| `disabled` | boolean | `false` | Stops new bursts. |
-| `ref` | { spark: (x?: number, y?: number) => void } | `-` | Call spark() to fire a burst from code. x and y are in px from the top left; it centers without them. |
-| `className` | string | `''` | Extra class names for the wrapper. |
-| `style` | CSSProperties | `-` | Inline styles for the wrapper. |
-| `children` | ReactNode | `-` | Content to wrap. Clicks anywhere inside it send sparks, which can spill past its edges. |
+| Property      | Type                                                             | Default      | Description                                                                                           |
+| ------------- | ---------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| `sparkColor`  | string \| string\[\]                                             | `'#fff'`     | Color of the sparks. Pass a list to mix colors through each burst.                                    |
+| `shape`       | 'line' \| 'streak' \| 'dot' \| 'star'                            | `'line'`     | Look of each spark: a short dash, a comet with a fading tail, a round dot, or a twinkling star.       |
+| `sparkCount`  | number                                                           | `8`          | Number of sparks in each burst.                                                                       |
+| `sparkSize`   | number                                                           | `14`         | Length of each spark, in px.                                                                          |
+| `sparkWidth`  | number                                                           | `2`          | Thickness of each spark, in px.                                                                       |
+| `sparkRadius` | number                                                           | `30`         | How far the sparks travel from the click, in px.                                                      |
+| `duration`    | number                                                           | `500`        | Length of a burst, in ms.                                                                             |
+| `easing`      | 'ease-out' \| 'ease-in-out' \| 'ease-in' \| 'linear' \| 'spring' | `'ease-out'` | How the sparks slow down as they fly out. Spring overshoots a little and settles back.                |
+| `randomness`  | number                                                           | `0.2`        | Varies the angle, length and speed of each spark, from 0 to 1. 0 gives a perfect star.                |
+| `gravity`     | number                                                           | `0`          | Pulls the sparks down as they fly, from 0 to 2.                                                       |
+| `spread`      | number                                                           | `360`        | Angle the sparks fan across, in degrees. 360 is a full circle.                                        |
+| `direction`   | number                                                           | `0`          | Where a partial spread points, in degrees. 0 is up and 90 is right.                                   |
+| `glow`        | number                                                           | `0`          | Soft light around each spark, from 0 to 1.                                                            |
+| `ring`        | boolean                                                          | `false`      | Adds a thin ring that expands from the click.                                                         |
+| `layer`       | 'front' \| 'back'                                                | `'front'`    | Draws the sparks over your content, or behind it so they burst out around buttons and cards.          |
+| `extraScale`  | number                                                           | `1`          | Multiplies how far the sparks travel.                                                                 |
+| `disabled`    | boolean                                                          | `false`      | Stops new bursts.                                                                                     |
+| `ref`         | { spark: (x?: number, y?: number) => void }                      | `-`          | Call spark() to fire a burst from code. x and y are in px from the top left; it centers without them. |
+| `className`   | string                                                           | `''`         | Extra class names for the wrapper.                                                                    |
+| `style`       | CSSProperties                                                    | `-`          | Inline styles for the wrapper.                                                                        |
+| `children`    | ReactNode                                                        | `-`          | Content to wrap. Clicks anywhere inside it send sparks, which can spill past its edges.               |
 
 Component properties
 
@@ -236,7 +236,7 @@ Default`-`
 
 [View all](https://reactbits.dev/c/animations)
 
-[Splash Cursor](https://reactbits.dev/animations/splash-cursor "Splash Cursor") [Swarm Cursor](https://reactbits.dev/animations/swarm-cursor "Swarm Cursor") [Blob Cursor](https://reactbits.dev/animations/blob-cursor "Blob Cursor")
+[Splash Cursor](https://reactbits.dev/animations/splash-cursor 'Splash Cursor') [Swarm Cursor](https://reactbits.dev/animations/swarm-cursor 'Swarm Cursor') [Blob Cursor](https://reactbits.dev/animations/blob-cursor 'Blob Cursor')
 
 Created withby [David Haz](https://x.com/davidhaz)
 

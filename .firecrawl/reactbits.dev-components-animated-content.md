@@ -126,37 +126,37 @@ Cursor trails and pointer effects that give a site its own feel.
 
 29 properties
 
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `children` | ReactNode | `-` | The content to animate. |
-| `container` | string \| HTMLElement | `window` | Scroll container that drives the animation, as a selector or an element. Defaults to the page. |
-| `distance` | number | `100` | How far the content travels into place, in px. |
-| `direction` | 'vertical' \| 'horizontal' | `'vertical'` | Axis the content travels along. |
-| `reverse` | boolean | `false` | Comes in from the opposite side: from above, or from the left. |
-| `duration` | number | `0.8` | Length of the animation, in seconds. |
-| `ease` | string | `'power3.out'` | Any GSAP ease, such as 'expo.out', 'back.out(1.6)' or 'elastic.out(1, 0.5)'. |
-| `initialOpacity` | number | `0` | Opacity the content starts from. |
-| `animateOpacity` | boolean | `true` | Fades the content in. Turn off to keep it fully opaque while it moves. |
-| `scale` | number | `1` | Scale the content starts from. |
-| `blur` | number | `0` | Blur the content starts from, in px. It comes into focus as it lands. |
-| `rotate` | number | `0` | Rotation the content starts from, in degrees. |
-| `tilt` | number | `0` | Tips the content back in 3D, in degrees, so it flips up into place. |
-| `wipe` | 'none' \| 'up' \| 'down' \| 'left' \| 'right' \| 'center' | `'none'` | Reveals the content behind a soft moving edge instead of all at once. |
-| `threshold` | number | `0.1` | How far into the viewport the top of the content must be before it animates, from 0 to 1. |
-| `delay` | number | `0` | Wait before the animation starts, in seconds. |
-| `stagger` | number | `0` | Animates each direct child in turn, this many seconds apart. Great for lists and grids. |
-| `staggerFrom` | 'start' \| 'end' \| 'center' \| 'edges' \| 'random' | `'start'` | Which child goes first when staggering. |
-| `trigger` | 'scroll' \| 'mount' | `'scroll'` | Animate when the content scrolls into view, or right away. |
-| `once` | boolean | `true` | Plays once. Turn off to replay every time the content scrolls in, and reverse when it scrolls back out. |
-| `scrub` | boolean \| number | `false` | Ties the animation to the scroll position. A number smooths it, in seconds. |
-| `disappearAfter` | number | `0` | Hides the content again this many seconds after it appears. 0 keeps it shown. |
-| `disappearDuration` | number | `0.5` | Length of the hide animation, in seconds. |
-| `disappearEase` | string | `'power3.in'` | GSAP ease of the hide animation. |
-| `onStart` | () =\> void | `-` | Called when the animation starts. |
-| `onComplete` | () =\> void | `-` | Called when the animation finishes. |
-| `onDisappearanceComplete` | () =\> void | `-` | Called when the hide animation finishes. |
-| `className` | string | `''` | Extra class names for the wrapper. |
-| `style` | CSSProperties | `-` | Inline styles for the wrapper. |
+| Property                  | Type                                                      | Default        | Description                                                                                             |
+| ------------------------- | --------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------- |
+| `children`                | ReactNode                                                 | `-`            | The content to animate.                                                                                 |
+| `container`               | string \| HTMLElement                                     | `window`       | Scroll container that drives the animation, as a selector or an element. Defaults to the page.          |
+| `distance`                | number                                                    | `100`          | How far the content travels into place, in px.                                                          |
+| `direction`               | 'vertical' \| 'horizontal'                                | `'vertical'`   | Axis the content travels along.                                                                         |
+| `reverse`                 | boolean                                                   | `false`        | Comes in from the opposite side: from above, or from the left.                                          |
+| `duration`                | number                                                    | `0.8`          | Length of the animation, in seconds.                                                                    |
+| `ease`                    | string                                                    | `'power3.out'` | Any GSAP ease, such as 'expo.out', 'back.out(1.6)' or 'elastic.out(1, 0.5)'.                            |
+| `initialOpacity`          | number                                                    | `0`            | Opacity the content starts from.                                                                        |
+| `animateOpacity`          | boolean                                                   | `true`         | Fades the content in. Turn off to keep it fully opaque while it moves.                                  |
+| `scale`                   | number                                                    | `1`            | Scale the content starts from.                                                                          |
+| `blur`                    | number                                                    | `0`            | Blur the content starts from, in px. It comes into focus as it lands.                                   |
+| `rotate`                  | number                                                    | `0`            | Rotation the content starts from, in degrees.                                                           |
+| `tilt`                    | number                                                    | `0`            | Tips the content back in 3D, in degrees, so it flips up into place.                                     |
+| `wipe`                    | 'none' \| 'up' \| 'down' \| 'left' \| 'right' \| 'center' | `'none'`       | Reveals the content behind a soft moving edge instead of all at once.                                   |
+| `threshold`               | number                                                    | `0.1`          | How far into the viewport the top of the content must be before it animates, from 0 to 1.               |
+| `delay`                   | number                                                    | `0`            | Wait before the animation starts, in seconds.                                                           |
+| `stagger`                 | number                                                    | `0`            | Animates each direct child in turn, this many seconds apart. Great for lists and grids.                 |
+| `staggerFrom`             | 'start' \| 'end' \| 'center' \| 'edges' \| 'random'       | `'start'`      | Which child goes first when staggering.                                                                 |
+| `trigger`                 | 'scroll' \| 'mount'                                       | `'scroll'`     | Animate when the content scrolls into view, or right away.                                              |
+| `once`                    | boolean                                                   | `true`         | Plays once. Turn off to replay every time the content scrolls in, and reverse when it scrolls back out. |
+| `scrub`                   | boolean \| number                                         | `false`        | Ties the animation to the scroll position. A number smooths it, in seconds.                             |
+| `disappearAfter`          | number                                                    | `0`            | Hides the content again this many seconds after it appears. 0 keeps it shown.                           |
+| `disappearDuration`       | number                                                    | `0.5`          | Length of the hide animation, in seconds.                                                               |
+| `disappearEase`           | string                                                    | `'power3.in'`  | GSAP ease of the hide animation.                                                                        |
+| `onStart`                 | () =\> void                                               | `-`            | Called when the animation starts.                                                                       |
+| `onComplete`              | () =\> void                                               | `-`            | Called when the animation finishes.                                                                     |
+| `onDisappearanceComplete` | () =\> void                                               | `-`            | Called when the hide animation finishes.                                                                |
+| `className`               | string                                                    | `''`           | Extra class names for the wrapper.                                                                      |
+| `style`                   | CSSProperties                                             | `-`            | Inline styles for the wrapper.                                                                          |
 
 Component properties
 
@@ -346,7 +346,7 @@ Default`-`
 
 [View all](https://reactbits.dev/c/animations)
 
-[Fade Content](https://reactbits.dev/animations/fade-content "Fade Content") [Gradual Blur](https://reactbits.dev/animations/gradual-blur "Gradual Blur") [Laser Flow](https://reactbits.dev/animations/laser-flow "Laser Flow")
+[Fade Content](https://reactbits.dev/animations/fade-content 'Fade Content') [Gradual Blur](https://reactbits.dev/animations/gradual-blur 'Gradual Blur') [Laser Flow](https://reactbits.dev/animations/laser-flow 'Laser Flow')
 
 Created withby [David Haz](https://x.com/davidhaz)
 

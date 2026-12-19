@@ -25,9 +25,7 @@ interface OwnerContext {
   root: FeatureHierarchyNode | undefined
 }
 
-function buildOwnerContext(
-  hierarchyNodes: readonly FeatureHierarchyNode[],
-): OwnerContext {
+function buildOwnerContext(hierarchyNodes: readonly FeatureHierarchyNode[]): OwnerContext {
   return {
     nodeById: new Map(hierarchyNodes.map((node) => [node.id, node])),
     nodeIndex: new Map(hierarchyNodes.map((node, index) => [node.id, index])),

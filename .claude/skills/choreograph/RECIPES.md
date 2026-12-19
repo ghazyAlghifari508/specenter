@@ -8,10 +8,10 @@ For one-shot entrances (a hero, a personal site intro). Each element carries its
 
 ```tsx
 <div className="stagger">
-  <h1 style={{ "--delay": "0ms" }}>Title</h1>
-  <p style={{ "--delay": "0ms" }}>First paragraph, same beat as the title</p>
-  <p style={{ "--delay": "120ms" }}>Supporting paragraph</p>
-  <div style={{ "--delay": "200ms" }}>CTAs</div>
+  <h1 style={{ '--delay': '0ms' }}>Title</h1>
+  <p style={{ '--delay': '0ms' }}>First paragraph, same beat as the title</p>
+  <p style={{ '--delay': '120ms' }}>Supporting paragraph</p>
+  <div style={{ '--delay': '200ms' }}>CTAs</div>
 </div>
 ```
 
@@ -34,7 +34,9 @@ For one-shot entrances (a hero, a personal site intro). Each element carries its
     animation-delay: 0ms;
   }
   @keyframes fade {
-    from { opacity: 0; }
+    from {
+      opacity: 0;
+    }
   }
 }
 ```
@@ -46,34 +48,34 @@ For one-shot entrances (a hero, a personal site intro). Each element carries its
 ## Overlap: Motion variants with a non-uniform stagger
 
 ```tsx
-import { motion, stagger } from "motion/react";
+import { motion, stagger } from 'motion/react'
 
 const list = {
   hidden: {},
   show: {
     transition: {
       // Delays shrink as the group goes on, so it reads as a wave, not a metronome
-      delayChildren: stagger(0.06, { ease: "easeOut" }),
+      delayChildren: stagger(0.06, { ease: 'easeOut' }),
     },
   },
-};
+}
 
 const lead = {
   hidden: { opacity: 0, y: 12 },
   show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.23, 1, 0.32, 1] } },
-};
+}
 
 const support = {
   hidden: { opacity: 0, y: 6 },
   show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] } },
-};
+}
 
 const decoration = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { duration: 0.3 } },
-};
+}
 
-<motion.section variants={list} initial="hidden" animate="show">
+;<motion.section variants={list} initial="hidden" animate="show">
   <motion.span variants={decoration}>New</motion.span>
   <motion.h1 variants={lead}>Title</motion.h1>
   <motion.p variants={support}>Subtitle</motion.p>
@@ -81,14 +83,14 @@ const decoration = {
 </motion.section>
 ```
 
-- Each role gets its own variant (distance, duration). The stagger only sets *when* each one starts.
+- Each role gets its own variant (distance, duration). The stagger only sets _when_ each one starts.
 - `stagger(0.05, { from: "center" })` radiates out from the middle. Use a number index to radiate from the item the user interacted with.
 - Older Motion versions use `staggerChildren: 0.06` instead of `delayChildren: stagger(...)`.
 - For long lists, give items beyond the first 5 the same delay as the 5th, so the group never takes longer than ~300ms.
 
 ## Together: remove the exiting element from the flow
 
-Siblings close the gap *while* the removed item fades, not after.
+Siblings close the gap _while_ the removed item fades, not after.
 
 ```tsx
 <ul>
@@ -114,28 +116,28 @@ Without a library: before running the exit, read the element's offset, set `posi
 The container's height and the content swap are one object: same duration, same easing family.
 
 ```tsx
-import useMeasure from "react-use-measure";
+import useMeasure from 'react-use-measure'
 
-const [ref, bounds] = useMeasure();
-const prevHeight = useRef<number>();
+const [ref, bounds] = useMeasure()
+const prevHeight = useRef<number>()
 
 // The fade duration scales with how far the container moves
 const fadeDuration = useMemo(() => {
-  const MIN = 0.15;
-  const MAX = 0.27;
+  const MIN = 0.15
+  const MAX = 0.27
   if (!prevHeight.current) {
-    prevHeight.current = bounds.height;
-    return MIN;
+    prevHeight.current = bounds.height
+    return MIN
   }
-  const delta = Math.abs(bounds.height - prevHeight.current);
-  prevHeight.current = bounds.height;
-  return Math.min(Math.max(delta / 500, MIN), MAX);
-}, [bounds.height]);
+  const delta = Math.abs(bounds.height - prevHeight.current)
+  prevHeight.current = bounds.height
+  return Math.min(Math.max(delta / 500, MIN), MAX)
+}, [bounds.height])
 
-<motion.div
+;<motion.div
   animate={{ height: bounds.height }}
   transition={{ duration: 0.27, ease: [0.25, 1, 0.5, 1] }}
-  style={{ overflow: "hidden" }}
+  style={{ overflow: 'hidden' }}
 >
   <div ref={ref}>
     <AnimatePresence initial={false} mode="popLayout">
@@ -144,7 +146,7 @@ const fadeDuration = useMemo(() => {
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.96 }}
-        transition={{ duration: fadeDuration, ease: "easeOut" }}
+        transition={{ duration: fadeDuration, ease: 'easeOut' }}
       >
         {content}
       </motion.div>
@@ -160,16 +162,16 @@ const fadeDuration = useMemo(() => {
 ## Direction-aware steps
 
 ```tsx
-const [[step, direction], setStep] = useState([0, 0]);
-const go = (d: 1 | -1) => setStep(([s]) => [s + d, d]);
+const [[step, direction], setStep] = useState([0, 0])
+const go = (d: 1 | -1) => setStep(([s]) => [s + d, d])
 
 const variants = {
   initial: (d: number) => ({ x: `${110 * d}%`, opacity: 0 }),
-  active: { x: "0%", opacity: 1 },
+  active: { x: '0%', opacity: 1 },
   exit: (d: number) => ({ x: `${-110 * d}%`, opacity: 0 }),
-};
+}
 
-<MotionConfig transition={{ type: "spring", duration: 0.5, bounce: 0 }}>
+;<MotionConfig transition={{ type: 'spring', duration: 0.5, bounce: 0 }}>
   <AnimatePresence mode="popLayout" initial={false} custom={direction}>
     <motion.div
       key={step}
@@ -203,7 +205,9 @@ For small containers or similar views, swap the 110% slide for a crossfade with 
 }
 
 @keyframes draw {
-  to { stroke-dashoffset: 0; }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 ```
 
@@ -211,7 +215,7 @@ With `pathLength="100"` on both paths, `stroke-dasharray: 100; stroke-dashoffset
 
 ## Sequence: morph between two rich states with a crossfade
 
-`mode="wait"` is the safe default when a container changes width *and* height between dense views. To keep a crossfade anyway:
+`mode="wait"` is the safe default when a container changes width _and_ height between dense views. To keep a crossfade anyway:
 
 1. Render the active view twice. Copy A animates only the **enter**. Copy B is `position: absolute`, sits at `opacity: 0`, and only becomes visible while **exiting**: its exit is a keyframe that starts at `opacity: 1` and fades out.
 2. Give the exiting copy its own transform depending on where the container is going. Scale it up if the next state is larger and down if it's smaller, with `scaleX` pulling it toward the center when the container narrows so it doesn't bleed out of the edges.
@@ -232,20 +236,20 @@ You can't customize the path a `layoutId` animation takes, but you can move the 
 </motion.div>
 ```
 
-The images morph into the bin *and* drop with it. Show the bin's front face with a delay timed to when the images have almost landed, so they never visibly pass through it.
+The images morph into the bin _and_ drop with it. Show the bin's front face with a delay timed to when the images have almost landed, so they never visibly pass through it.
 
 ## Imperative orchestration (`useAnimate`)
 
 Use this only when several elements coordinate across several events and you need to await completion.
 
 ```tsx
-const [scope, animate] = useAnimate();
-const running = useRef<ReturnType<typeof animate>[]>([]);
+const [scope, animate] = useAnimate()
+const running = useRef<ReturnType<typeof animate>[]>([])
 
 function play(steps: ReturnType<typeof animate>[]) {
-  running.current.forEach((a) => a.stop()); // never stack sequences
-  running.current = steps;
-  return Promise.all(steps);
+  running.current.forEach((a) => a.stop()) // never stack sequences
+  running.current = steps
+  return Promise.all(steps)
 }
 
 const onEnter = async () => {
@@ -258,28 +262,32 @@ const onEnter = async () => {
         { duration: 0.5, times: [0.7, 0.9], delay: i === 1 ? 0 : 0.04 },
       ),
     ),
-  ]);
-};
+  ])
+}
 
 const onClick = () => {
   // A repeat action skips the buildup: the same proportions, earlier in the timeline
-  play([animate("[data-animate='bg']", { scale: [1, 0.96, 1.02, 1] }, { duration: 0.4 })]);
-};
+  play([animate("[data-animate='bg']", { scale: [1, 0.96, 1.02, 1] }, { duration: 0.4 })])
+}
 
 const onLeave = async () => {
-  await play([/* reset every element */]);
-  startIdle(); // only once the reset has finished
-};
+  await play([/* reset every element */])
+  startIdle() // only once the reset has finished
+}
 
 function startIdle() {
   // Tracked in `running`, so the next onEnter stops the loop
   running.current = [
-    animate("[data-animate='icon']", { y: [0, -3, 0] }, {
-      delay: 2.5,
-      repeat: Infinity,
-      repeatDelay: 6,
-    }),
-  ];
+    animate(
+      "[data-animate='icon']",
+      { y: [0, -3, 0] },
+      {
+        delay: 2.5,
+        repeat: Infinity,
+        repeatDelay: 6,
+      },
+    ),
+  ]
 }
 ```
 

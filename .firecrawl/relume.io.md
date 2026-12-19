@@ -200,7 +200,7 @@ Traverse
 
 Atelier
 
-BrandLogos, colors and fonts![](<Base64-Image-Removed>)
+BrandLogos, colors and fonts![](Base64-Image-Removed)
 
 Color Schemes
 
@@ -224,7 +224,7 @@ Wireframe
 
 Design
 
-![Collaborator 1](<Base64-Image-Removed>)![Collaborator 2](<Base64-Image-Removed>)![Collaborator 3](<Base64-Image-Removed>)
+![Collaborator 1](Base64-Image-Removed)![Collaborator 2](Base64-Image-Removed)![Collaborator 3](Base64-Image-Removed)
 
 Share
 
@@ -234,7 +234,7 @@ Publish
 
 AgentsInsertSiteLibraryStyling
 
-![Your account](<Base64-Image-Removed>)
+![Your account](Base64-Image-Removed)
 
 ![](https://cdn.prod.website-files.com/6177739448baa66404ce1d9c/6a7d2184e7d594b27b604fa8_Product%20Asset.webp)
 
@@ -248,7 +248,7 @@ Style Guide
 
 Design
 
-![Collaborator 1](<Base64-Image-Removed>)![Collaborator 2](<Base64-Image-Removed>)![Collaborator 3](<Base64-Image-Removed>)
+![Collaborator 1](Base64-Image-Removed)![Collaborator 2](Base64-Image-Removed)![Collaborator 3](Base64-Image-Removed)
 
 Share
 
@@ -258,13 +258,13 @@ PracticesStudioScheduleJournal
 
 Book your class
 
-![Practice rooted in alignment](<Base64-Image-Removed>)
+![Practice rooted in alignment](Base64-Image-Removed)
 
 Aura is a hot yoga house in Bondi. We teach the roots of the practice, alignment, breath, observation, hands-on care in rooms warmed to meet your body halfway. Stay long enough, and we'll teach you to teach.
 
 Book your classView residences
 
-![](<Base64-Image-Removed>)
+![](Base64-Image-Removed)
 
 ![](data:image/svg+xml;charset=utf-8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2280%22 height=%2280%22 viewBox=%220 0 80 80%22 fill=%22none%22><g transform=%22translate(19.690243 9.596565)%22><g id=%22Figma%22>%0A<path id=%22Vector%22 d=%22M20.3569 0.022499L27.7664 0.0163275C29.0236 0.0156244 31.4637 -0.0630479 32.6115 0.190546C34.5108 0.615858 36.2533 1.56414 37.6416 2.9282C39.563 4.86195 40.6347 7.48172 40.6194 10.2077C40.6108 15.4916 36.129 20.1972 30.8272 20.2938C30.1087 20.2845 29.4757 20.3073 28.7609 20.3396C27.0354 20.2798 25.3087 20.254 23.5822 20.2623C22.5959 20.2595 21.2694 20.2226 20.3126 20.3103L20.3054 20.2784C16.612 20.1951 12.8158 20.3027 9.09912 20.2516C6.8806 20.0186 4.53709 18.8359 2.96326 17.2612C1.08029 15.358 0.0173975 12.7932 0.00231934 10.1159C0.0178662 7.43039 1.08576 4.85797 2.97669 2.95086C4.30568 1.63117 5.96833 0.697577 7.78693 0.249764C9.21794 -0.0923451 11.7601 0.0161709 13.2999 0.0169521L20.3569 0.022499Z%22 fill=%22%23FE7238%22/>%0A<path id=%22Vector_2%22 d=%22M9.09912 20.2516C6.8806 20.0186 4.53709 18.8359 2.96326 17.2612C1.08029 15.358 0.0173975 12.7932 0.00231934 10.1159C0.0178662 7.43039 1.08576 4.85797 2.97669 2.95086C4.30568 1.63117 5.96833 0.697577 7.78693 0.249764C9.21794 -0.0923451 11.7601 0.0161709 13.2999 0.0169521L20.3569 0.022499C20.2315 1.3975 20.3177 3.95476 20.3187 5.45078L20.3226 15.862C20.3228 16.8298 20.3916 19.4093 20.3054 20.2784C16.612 20.1951 12.8158 20.3027 9.09912 20.2516Z%22 fill=%22%23FE3737%22/>%0A<path id=%22Vector_3%22 d=%22M9.09913 20.2517C12.8158 20.3028 16.612 20.1952 20.3054 20.2784L20.3126 20.3104L20.3105 25.0929C20.3115 26.1606 20.284 27.5499 20.4288 28.5886C20.3105 29.6911 20.2392 31.1928 20.4195 32.2929C20.297 33.3259 20.3162 34.6395 20.3131 35.6961L20.3155 40.5499L13.8431 40.5469C12.394 40.5478 10.7393 40.5189 9.30694 40.5958C7.55304 40.3045 6.25694 39.9479 4.72054 38.9783C2.43546 37.5317 0.825849 35.2292 0.252099 32.5863C-0.319385 29.9781 0.161239 27.2498 1.5896 24.9939C3.47429 22.0372 5.83249 20.9745 9.09913 20.2517Z%22 fill=%22%23854FFE%22/>%0A<path id=%22Vector_4%22 d=%22M9.30692 40.5957C10.7393 40.5188 12.3939 40.5477 13.8431 40.5468L20.3155 40.5498L20.3203 46.9448C20.3211 50.9228 20.637 54.0033 17.9015 57.2615C16.2283 59.2898 13.8054 60.5542 11.1847 60.7669C5.33543 61.252 0.530277 57.277 0.0334804 51.4258C-0.426207 46.0118 3.90833 40.974 9.30692 40.5957Z%22 fill=%22%2322CC71%22/>%0A<path id=%22Subtract%22 d=%22M30.8271 20.2936C33.3166 20.3084 35.874 21.5414 37.6074 23.3014C39.491 25.2219 40.5467 27.8048 40.5468 30.4948C40.4979 33.191 39.3962 35.761 37.4775 37.6559C35.5607 39.5604 32.9503 40.6018 30.249 40.5397C25.5503 40.4758 21.1301 37.011 20.4199 32.2926C20.2396 31.1926 20.3103 29.691 20.4287 28.5885C20.535 27.538 21.153 26.0084 21.7216 25.1237C23.5018 22.3543 25.6729 21.0881 28.7607 20.3395C29.4754 20.3072 30.1087 20.2843 30.8271 20.2936Z%22 fill=%22%2300B6FE%22/>%0A</g></g></svg>)
 
@@ -310,7 +310,7 @@ Coded with Tailwind CSS and shadcn/ui components
 
 TheEngineThe Engine
 
-## Component system behind  2 million websites.
+## Component system behind 2 million websites.
 
 No hallucinated layouts. Relume assembles your site with human-built components on a shared system, so when something improves, every site improves. No rebuild. No effort from you.
 
@@ -358,7 +358,7 @@ Most sites are finished the day they launch. Yours keeps improving. Every compon
 
 The AI does not write raw code. It selects from components our designers built and maintain, then assembles them into your site. Responsive, accessible, SEO/AEO ready by construction, not by luck.
 
-![](https://cdn.prod.website-files.com/6177739448baa66404ce1d9c/6a83a9811e41d2c1d0410215_Image%20(Replace).webp)
+![](<https://cdn.prod.website-files.com/6177739448baa66404ce1d9c/6a83a9811e41d2c1d0410215_Image%20(Replace).webp>)
 
 [![Jordan Hughes](https://cdn.prod.website-files.com/6177739448baa66404ce1d9c/6a83a9bcdfda9c9b17fb162c_Image.png)\\
 @jordanphughes](https://www.linkedin.com/in/jordanphughes/)
@@ -375,7 +375,7 @@ Jordan Hughes
 
 DemoProjectsDemo Projects
 
-## If you prefer clicking.  Jump into a demo project.
+## If you prefer clicking. Jump into a demo project.
 
 The fastest way to get a feel for the output is to click around inside. Jump into one of our pre-made projects and explore.
 
@@ -443,55 +443,55 @@ icon-copy
 
 ### What is Relume?
 
-+
+-
 
 Relume is an AI website builder for small businesses. Tell it about your business, or paste in your current website, and it builds a professional site in minutes that you can publish the same day. Hosting, your own domain and SSL are included.
 
 ### How much does a Relume website cost?
 
-+
+-
 
 You can build your website for free, with no credit card needed. When you're ready to go live on your own domain, Launch hosting starts at $12 per site per month, billed yearly. You can cancel anytime.
 
 ### Do I need design or coding skills?
 
-+
+-
 
 No. Relume writes your copy and builds your pages from sections designed by professional web designers, so your site looks good from the start. You edit text and images in a visual editor, with no code.
 
 ### I already have a website. Can Relume improve it?
 
-+
+-
 
 Yes. Paste in your current website address and Relume uses your existing content as the starting point for a modern, faster site. You can then connect the domain you already own.
 
 ### Is hosting included, and can I use my own domain?
 
-+
+-
 
 Yes. Every Relume site is hosted on a global network with SSL, DDoS protection and 99.99% uptime, plus built-in forms so customers can contact you or request a quote. Free sites use a relumesite.ai address. Launch hosting connects your own domain, renews your SSL for you and includes unlimited form submissions.
 
 ### Can I update my website myself?
 
-+
+-
 
 Yes, anytime. You can also invite your staff or web designer as editors at no extra cost per person. Relume's AI agents suggest improvements to your copy, design and SEO, and you approve every change.
 
 ### Will my website show up on Google and in AI answers like ChatGPT?
 
-+
+-
 
 Relume sites are built to be found. They're fast and mobile-friendly, and they include a sitemap, structured data, indexing controls and redirects. No website builder can guarantee rankings, but Relume gives search engines and AI tools everything they need to understand your business.
 
 ### How is Relume different from Wix, Squarespace or Lovable?
 
-+
+-
 
 With most website builders, you choose a template and fill it in yourself. Relume builds the whole site for your business, from page structure to copy, using sections made by professional designers. Lovable is built mainly for apps. Relume is built for business websites, with hosting, domains, forms and analytics included.
 
 ### What is an AI website builder?
 
-+
+-
 
 An AI website builder creates a complete website for you from a short description of your business, including the page layout, copy and images. Relume goes further by hosting your site, connecting your domain and suggesting improvements after you publish, so your website keeps getting better.
 

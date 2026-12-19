@@ -10,8 +10,6 @@
 - Background Tasks · Spiral
 - NewBrowser / Computer Use
 
-
-
 ZoomSnapRecordArrowTapScrollType
 
 - Retrying
@@ -54,21 +52,21 @@ export function Thinking() {
 
 All optional
 
-| Prop | Type | Default | Description |
-| --- | --- | --- | --- |
-| state | OrbState | "idle" | What the agent is doing. |
-| variant | OrbVariant | "default" | Which look of that state. |
-| size | number | 20 | Width and height in px. |
-| speed | number | 1 | Speed multiplier. |
-| shape | OrbShape | — | Another form, from @yogesharc/thinking-orbs/shapes. |
-| render | OrbRender | — | Another way to draw it, from @yogesharc/thinking-orbs/renders. |
-| density | number | 1 | Dot count multiplier. |
-| dotSize | number | 1 | Dot size multiplier. |
-| tilt | number | 20 | Viewing angle from above, in degrees. |
-| direction | OrbDirection | — | Where using clicks, or which way its scroll goes. Anywhere without one. |
-| paused | boolean | false | Freezes the animation. |
-| label | string | — | Name for screen readers. |
-| className | string | — | Tint it with text-\* classes. |
+| Prop      | Type         | Default   | Description                                                             |
+| --------- | ------------ | --------- | ----------------------------------------------------------------------- |
+| state     | OrbState     | "idle"    | What the agent is doing.                                                |
+| variant   | OrbVariant   | "default" | Which look of that state.                                               |
+| size      | number       | 20        | Width and height in px.                                                 |
+| speed     | number       | 1         | Speed multiplier.                                                       |
+| shape     | OrbShape     | —         | Another form, from @yogesharc/thinking-orbs/shapes.                     |
+| render    | OrbRender    | —         | Another way to draw it, from @yogesharc/thinking-orbs/renders.          |
+| density   | number       | 1         | Dot count multiplier.                                                   |
+| dotSize   | number       | 1         | Dot size multiplier.                                                    |
+| tilt      | number       | 20        | Viewing angle from above, in degrees.                                   |
+| direction | OrbDirection | —         | Where using clicks, or which way its scroll goes. Anywhere without one. |
+| paused    | boolean      | false     | Freezes the animation.                                                  |
+| label     | string       | —         | Name for screen readers.                                                |
+| className | string       | —         | Tint it with text-\* classes.                                           |
 
 ### Shapes and renders
 

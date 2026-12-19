@@ -70,34 +70,34 @@ Scroll reveals, 3D type and glitch effects for headlines that need to land.
 
 26 properties
 
-| Property | Type | Default | Description |
-| --- | --- | --- | --- |
-| `text` | string \| string\[\] | `-` | A sentence, or a list of sentences typed one after another. |
-| `as` | ElementType | `div` | The element to render, such as h1 or span. |
-| `prefix` | string | `''` | Static text shown before the typed part, such as "We build " in front of rotating words. |
-| `prefixColor` | string | `'currentColor'` | Color of the prefix. Follows the surrounding text color by default. |
-| `typingSpeed` | number | `50` | Delay between typed characters, in ms. |
-| `initialDelay` | number | `0` | Wait before a sentence starts typing, in ms. |
-| `pauseDuration` | number | `2000` | How long a finished sentence stays before it is cleared, in ms. |
-| `deletingSpeed` | number | `30` | Delay between deleted characters, in ms. In select mode, how fast the highlight grows. |
-| `deleteMode` | 'backspace' \| 'select' | `'backspace'` | How a sentence is cleared: erased one character at a time, or highlighted like selected text and then removed at once. |
-| `typeEffect` | 'none' \| 'fade' \| 'blur' \| 'rise' | `'none'` | How each character appears as it is typed: instantly, fading in, sharpening from a blur, or rising into place. |
-| `mistakes` | number | `0` | From 0 to 1. How often a wrong key is hit. The typo is noticed after a beat, erased, and corrected, like a person typing. |
-| `variableSpeed` | {min: number, max: number} | `undefined` | Types each character after a random delay between min and max ms, for a human feel. |
-| `loop` | boolean | `true` | Starts over after the last sentence. When off, the last sentence stays. |
-| `showCursor` | boolean | `true` | Shows a blinking cursor at the typing position. |
-| `cursorStyle` | 'character' \| 'bar' \| 'block' \| 'underscore' | `'character'` | Shape of the cursor. Bar, block and underscore are drawn to fit the font. Character uses cursorCharacter. |
-| `cursorCharacter` | string \| React.ReactNode | `|` | Character or React node used as the cursor when cursorStyle is character. |
-| `cursorColor` | string | `'currentColor'` | Color of the cursor. Follows the surrounding text color by default. |
-| `cursorBlinkDuration` | number | `0.5` | Half the length of one blink, in seconds. The cursor fades softly and stays solid while typing. |
-| `cursorGlide` | boolean | `true` | Glides the cursor smoothly to each new position instead of jumping. |
-| `hideCursorWhileTyping` | boolean | `false` | Fades the cursor out while characters are being typed or cleared. |
-| `cursorClassName` | string | `''` | Extra class names for the cursor. |
-| `className` | string | `''` | Extra class names for the root element. |
-| `textColors` | string\[\] | `[]` | Colors for the sentences, used in turn. |
-| `onSentenceComplete` | (sentence: string, index: number) => void | `undefined` | Called with the sentence and its index each time a sentence is cleared. |
-| `startOnVisible` | boolean | `false` | Waits until the text scrolls into view before typing. |
-| `reverseMode` | boolean | `false` | Reveals each sentence from its last character back to its first. |
+| Property                | Type                                            | Default          | Description                                                                                                               |
+| ----------------------- | ----------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `text`                  | string \| string\[\]                            | `-`              | A sentence, or a list of sentences typed one after another.                                                               |
+| `as`                    | ElementType                                     | `div`            | The element to render, such as h1 or span.                                                                                |
+| `prefix`                | string                                          | `''`             | Static text shown before the typed part, such as "We build " in front of rotating words.                                  |
+| `prefixColor`           | string                                          | `'currentColor'` | Color of the prefix. Follows the surrounding text color by default.                                                       |
+| `typingSpeed`           | number                                          | `50`             | Delay between typed characters, in ms.                                                                                    |
+| `initialDelay`          | number                                          | `0`              | Wait before a sentence starts typing, in ms.                                                                              |
+| `pauseDuration`         | number                                          | `2000`           | How long a finished sentence stays before it is cleared, in ms.                                                           |
+| `deletingSpeed`         | number                                          | `30`             | Delay between deleted characters, in ms. In select mode, how fast the highlight grows.                                    |
+| `deleteMode`            | 'backspace' \| 'select'                         | `'backspace'`    | How a sentence is cleared: erased one character at a time, or highlighted like selected text and then removed at once.    |
+| `typeEffect`            | 'none' \| 'fade' \| 'blur' \| 'rise'            | `'none'`         | How each character appears as it is typed: instantly, fading in, sharpening from a blur, or rising into place.            |
+| `mistakes`              | number                                          | `0`              | From 0 to 1. How often a wrong key is hit. The typo is noticed after a beat, erased, and corrected, like a person typing. |
+| `variableSpeed`         | {min: number, max: number}                      | `undefined`      | Types each character after a random delay between min and max ms, for a human feel.                                       |
+| `loop`                  | boolean                                         | `true`           | Starts over after the last sentence. When off, the last sentence stays.                                                   |
+| `showCursor`            | boolean                                         | `true`           | Shows a blinking cursor at the typing position.                                                                           |
+| `cursorStyle`           | 'character' \| 'bar' \| 'block' \| 'underscore' | `'character'`    | Shape of the cursor. Bar, block and underscore are drawn to fit the font. Character uses cursorCharacter.                 |
+| `cursorCharacter`       | string \| React.ReactNode                       | `                | `                                                                                                                         | Character or React node used as the cursor when cursorStyle is character. |
+| `cursorColor`           | string                                          | `'currentColor'` | Color of the cursor. Follows the surrounding text color by default.                                                       |
+| `cursorBlinkDuration`   | number                                          | `0.5`            | Half the length of one blink, in seconds. The cursor fades softly and stays solid while typing.                           |
+| `cursorGlide`           | boolean                                         | `true`           | Glides the cursor smoothly to each new position instead of jumping.                                                       |
+| `hideCursorWhileTyping` | boolean                                         | `false`          | Fades the cursor out while characters are being typed or cleared.                                                         |
+| `cursorClassName`       | string                                          | `''`             | Extra class names for the cursor.                                                                                         |
+| `className`             | string                                          | `''`             | Extra class names for the root element.                                                                                   |
+| `textColors`            | string\[\]                                      | `[]`             | Colors for the sentences, used in turn.                                                                                   |
+| `onSentenceComplete`    | (sentence: string, index: number) => void       | `undefined`      | Called with the sentence and its index each time a sentence is cleared.                                                   |
+| `startOnVisible`        | boolean                                         | `false`          | Waits until the text scrolls into view before typing.                                                                     |
+| `reverseMode`           | boolean                                         | `false`          | Reveals each sentence from its last character back to its first.                                                          |
 
 Component properties
 
@@ -269,7 +269,7 @@ Default`false`
 
 [View all](https://reactbits.dev/c/text-animations)
 
-[Depth Text](https://reactbits.dev/text-animations/depth-text "Depth Text") [Scrambled Text](https://reactbits.dev/text-animations/scrambled-text "Scrambled Text") [Tech Text](https://reactbits.dev/text-animations/tech-text "Tech Text")
+[Depth Text](https://reactbits.dev/text-animations/depth-text 'Depth Text') [Scrambled Text](https://reactbits.dev/text-animations/scrambled-text 'Scrambled Text') [Tech Text](https://reactbits.dev/text-animations/tech-text 'Tech Text')
 
 Created withby [David Haz](https://x.com/davidhaz)
 

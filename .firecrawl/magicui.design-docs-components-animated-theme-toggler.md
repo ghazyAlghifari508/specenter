@@ -1,6 +1,6 @@
 [✨Introducing Magic UI Pro - 50+ blocks and templates to build beautiful landing pages in minutes](https://pro.magicui.design/)
 
-* * *
+---
 
 Getting Started
 
@@ -362,14 +362,14 @@ components/ui/animated-theme-toggler-next-themes-demo.tsxCopy
 
 ## Props
 
-| Prop | Type | Default | Description |
-| --- | --- | --- | --- |
-| `className` | `string` | — | Additional classes for the button |
-| `duration` | `number` | `400` | Duration of the theme transition animation in milliseconds |
-| `variant` | `TransitionVariant` | `"circle"` | Shape used for the view-transition clip-path reveal |
-| `fromCenter` | `boolean` | `false` | If true, the clip expands from the viewport center instead of the button |
-| `theme` | `"light" | "dark"` | — | Controlled theme value. When set, the parent owns persistence (e.g. `next-themes`). |
-| `onThemeChange` | `(theme: "light" | "dark") => void` | — | Called on toggle. Pair with `theme` for controlled usage. |
+| Prop            | Type                | Default          | Description                                                              |
+| --------------- | ------------------- | ---------------- | ------------------------------------------------------------------------ |
+| `className`     | `string`            | —                | Additional classes for the button                                        |
+| `duration`      | `number`            | `400`            | Duration of the theme transition animation in milliseconds               |
+| `variant`       | `TransitionVariant` | `"circle"`       | Shape used for the view-transition clip-path reveal                      |
+| `fromCenter`    | `boolean`           | `false`          | If true, the clip expands from the viewport center instead of the button |
+| `theme`         | `"light"            | "dark"`          | —                                                                        | Controlled theme value. When set, the parent owns persistence (e.g. `next-themes`). |
+| `onThemeChange` | `(theme: "light"    | "dark") => void` | —                                                                        | Called on toggle. Pair with `theme` for controlled usage.                           |
 
 Export `TransitionVariant` from the same module when you need typed props or menus.
 

@@ -141,7 +141,15 @@ export const HELP_ARTICLES: readonly HelpArticleSummary[] = [
     topicId: 'specifications-tasks',
     title: 'Understand your Spec',
     description: 'Learn how your Spec is organized and review requirements before implementation.',
-    keywords: ['spec', 'prd', 'product specification', 'product requirements document', 'requirements', 'scope', 'structure'],
+    keywords: [
+      'spec',
+      'prd',
+      'product specification',
+      'product requirements document',
+      'requirements',
+      'scope',
+      'structure',
+    ],
     contentStatus: 'provisional',
   },
   {

@@ -117,11 +117,9 @@ async function open(page, pathname, readyText) {
     timeout: 25000,
   })
   if (readyText) {
-    await page.waitForFunction(
-      (text) => document.body.innerText.includes(text),
-      readyText,
-      { timeout: 25000 },
-    )
+    await page.waitForFunction((text) => document.body.innerText.includes(text), readyText, {
+      timeout: 25000,
+    })
   }
   await page.waitForTimeout(700)
 }

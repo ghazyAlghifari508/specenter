@@ -14,7 +14,7 @@ A collapsible content panel for organizing information in a compact space
 
 [Figma](https://www.figma.com/community/file/1546526812159103429) [Storybook](https://storybook-v3.heroui.com/?path=/docs/components-navigation-accordion--docs) [React Aria](https://react-aria.adobe.com/Disclosure) [Source](https://github.com/heroui-inc/heroui/tree/v3/packages/react/src/components/accordion/accordion.tsx) [Styles source](https://github.com/heroui-inc/heroui/tree/v3/packages/styles/components/accordion.css)
 
-## [Usage](https://heroui.com/en/docs/react/components/accordion\#usage) Copy Anchor Link
+## [Usage](https://heroui.com/en/docs/react/components/accordion#usage) Copy Anchor Link
 
 ### How do I place an order?
 
@@ -50,7 +50,7 @@ import {
 
 View code
 
-## [Anatomy](https://heroui.com/en/docs/react/components/accordion\#anatomy) Copy Anchor Link
+## [Anatomy](https://heroui.com/en/docs/react/components/accordion#anatomy) Copy Anchor Link
 
 ```
 import { Accordion } from '@heroui/react';
@@ -71,9 +71,9 @@ export default () => (
 )
 ```
 
-## [Examples](https://heroui.com/en/docs/react/components/accordion\#examples) Copy Anchor Link
+## [Examples](https://heroui.com/en/docs/react/components/accordion#examples) Copy Anchor Link
 
-### [Surface](https://heroui.com/en/docs/react/components/accordion\#surface) Copy Anchor Link
+### [Surface](https://heroui.com/en/docs/react/components/accordion#surface) Copy Anchor Link
 
 ### How do I place an order?
 
@@ -109,7 +109,7 @@ import {
 
 View code
 
-### [Without Separator](https://heroui.com/en/docs/react/components/accordion\#without-separator) Copy Anchor Link
+### [Without Separator](https://heroui.com/en/docs/react/components/accordion#without-separator) Copy Anchor Link
 
 ### How do I place an order?
 
@@ -123,7 +123,7 @@ Yes, you can modify or cancel your order before it's shipped. Once your order is
 
 We accept all major credit cards, including Visa, Mastercard, and American Express.
 
-```
+````
 import {ChevronDown, CreditCard, Receipt, ShoppingBag} from "@gravity-ui/icons";
 import {Accordion} from "@heroui/react";
 
@@ -513,3 +513,4 @@ Components, templates, and AI tooling for React and React Native. Use the code a
 CodeBLACKFRIDAY40Copy\
 \
 Close [Get the deal](https://heroui.pro/pricing?utm_source=heroui.com&utm_medium=pro_banner&utm_campaign=black_friday_week)
+````
