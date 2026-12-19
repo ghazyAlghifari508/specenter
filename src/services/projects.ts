@@ -10,7 +10,7 @@ import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/
 import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantState } from '@/schemas/project-assistant'
 import type { ProjectDesignArtifact } from '@/schemas/design'
-import type { ProjectSitemapState } from '@/features/sitemap/domain/sitemap-schema'
+
 import type {
   ProjectWireframeState,
   WireframeCanvasState,
@@ -102,13 +102,6 @@ export interface SaveFeatureCanvasRequest {
   projectId: string
   featureCanvasState: ProjectFeatureCanvasState
   planningStage?: PlanningStage
-  delayMs?: number
-}
-
-export interface SaveSitemapRequest {
-  ownerId: string
-  projectId: string
-  sitemapState: ProjectSitemapState
   delayMs?: number
 }
 
@@ -215,7 +208,6 @@ export interface ProjectService {
     request: CompleteTechStackRequest,
   ) => Promise<ProjectRecord>
   saveFeatureCanvas: (request: SaveFeatureCanvasRequest) => Promise<ProjectRecord>
-  saveSitemap: (request: SaveSitemapRequest) => Promise<ProjectRecord>
   saveWireframe: (request: SaveWireframeRequest) => Promise<ProjectRecord>
   updateWireframeCanvas: (request: UpdateWireframeCanvasRequest) => Promise<ProjectRecord>
   completeFeaturesAndGeneratePrd: (

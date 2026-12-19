@@ -1,0 +1,477 @@
+# Specenter — Logical Data Model
+
+## Overview
+
+This document defines the logical persistence model for Specenter's production backend. It covers entity definitions, data dictionary, ER diagrams, ownership, constraints, indexing rationale, versioning strategy, deletion behavior, and sensitivity classification.
+
+## Entity Inventory
+
+### Better Auth-Managed Tables (P03)
+
+Better Auth with Drizzle adapter manages the following tables. These are referenced but not designed here; their exact schema is defined by Better Auth and the Drizzle adapter.
+
+| Entity         | Purpose                      | Reference from Application |
+| -------------- | ---------------------------- | -------------------------- |
+| `user`         | Authentication identity      | `account.userId`           |
+| `session`      | Active sessions              | Server-side only           |
+| `account`      | OAuth provider links         | Server-side only           |
+| `verification` | Email verification (if used) | Server-side only           |
+
+### Application-Owned Tables (Required Foundation)
+
+| #   | Entity                          | Domain             | Phase                         | Evidence                                          |
+| --- | ------------------------------- | ------------------ | ----------------------------- | ------------------------------------------------- |
+| 1   | `accounts`                      | Auth & Account     | P03                           | Account profile service, onboarding schema        |
+| 2   | `onboarding_preferences`        | Auth & Account     | P03                           | Onboarding preferences schema                     |
+| 3   | `projects`                      | Project Management | P04                           | ProjectRecord schema, ProjectService              |
+| 4   | `project_drafts`                | Project Management | P04                           | Discovery/tech-stack draft state in ProjectRecord |
+| 5   | `discovery_drafts`              | Discovery          | P05                           | DiscoveryDraftSchema                              |
+| 6   | `discovery_confirmed_contexts`  | Discovery          | P05                           | ConfirmedDiscoveryContextSchema                   |
+| 7   | `tech_stack_drafts`             | Tech Stack         | P05                           | ProjectTechStackDraftSchema                       |
+| 8   | `feature_generation_handoffs`   | Tech Stack         | P05                           | FeatureGenerationHandoffSchema                    |
+| 9   | `feature_canvas_graphs`         | Feature Canvas     | P07                           | ProjectFeatureCanvasStateSchema                   |
+| 10  | `wireframe_states`              | Feature Canvas     | P07                           | ProjectWireframeStateSchema                       |
+| 11  | `prd_documents`                 | PRD                | P08                           | PrdDocumentSchema                                 |
+| 12  | `prd_versions`                  | PRD                | P08                           | PrdVersionSchema                                  |
+| 13  | `prd_workspace_states`          | PRD                | P08                           | ProjectPrdWorkspaceStateSchema                    |
+| 14  | `acceptance_criteria_documents` | AC                 | P08                           | AcGeneratedDocumentSchema                         |
+| 15  | `ac_versions`                   | AC                 | P08                           | AcVersionSchema                                   |
+| 16  | `ac_workspace_states`           | AC                 | P08                           | AcWorkspaceStateSchema                            |
+| 17  | `design_artifacts`              | Design             | P09                           | ProjectDesignArtifactSchema                       |
+| 18  | `design_proposals`              | Design             | P09                           | DesignProposalSchema                              |
+| 19  | `design_history`                | Design             | P09                           | DesignHistoryEntrySchema                          |
+| 20  | `task_plans`                    | Build              | P10                           | TaskGenerationResultSchema                        |
+| 21  | `tasks`                         | Build              | P10                           | ImplementationTaskSchema                          |
+| 22  | `task_versions`                 | Build              | P10                           | TaskVersionSchema                                 |
+| 23  | `task_workspace_states`         | Build              | P10                           | TaskWorkspaceStateSchema                          |
+| 24  | `assistant_conversations`       | Assistant          | P08–P10                       | ProjectAssistantConversationSchema                |
+| 25  | `assistant_proposals`           | Assistant          | P08–P10                       | Proposal schemas (PRD/AC/Design/Tasks)            |
+| 26  | `execution_operations`          | AI Execution       | P06                           | AI operation tracking requirements                |
+| 27  | `subscriptions`                 | Billing            | P12                           | BillingSubscriptionSchema                         |
+| 28  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full) | UsageBalanceSchema                                |
+| 29  | `usage_records`                 | Billing            | P06 (foundation)              | Usage accounting requirements                     |
+| 30  | `transactions`                  | Billing            | P12                           | BillingTransactionSchema                          |
+| 31  | `payment_methods`               | Billing            | P12                           | PaymentMethodSchema                               |
+| 32  | `invoices`                      | Billing            | P12                           | DemoInvoiceSchema                                 |
+| 33  | `plan_definitions`              | Billing            | P12                           | PLAN_CATALOG                                      |
+| 34  | `extra_usage_packages`          | Billing            | P12                           | EXTRA_USAGE_PACKAGES                              |
+
+### JSONB Artifact Responsibilities
+
+Rather than fully normalizing every nested object, cohesive artifacts that are read/written as units are stored as JSONB:
+
+| Owning Entity | JSONB Column                            | Schema                                   | Rationale                                   |
+| ------------- | --------------------------------------- | ---------------------------------------- | ------------------------------------------- |
+| `projects`    | `discovery_draft`                       | DiscoveryDraftSchema                     | Editable draft, read/written as unit        |
+| `projects`    | `confirmed_discovery`                   | ConfirmedDiscoveryContextSchema          | Committed context, read-only after creation |
+| `projects`    | `tech_stack_draft`                      | ProjectTechStackDraftSchema              | Editable draft with selections              |
+| `projects`    | `feature_generation_handoff`            | FeatureGenerationHandoffSchema           | Generation context                          |
+| `projects`    | `wireframe_state`                       | ProjectWireframeStateSchema              | Complex structured artifact                 |
+| `projects`    | `acceptance_criteria_generation_result` | AcceptanceCriteriaGenerationResultSchema | Generated result                            |
+| `projects`    | `task_generation_result`                | TaskGenerationResultSchema               | Generated result                            |
+| `projects`    | `design_direction`                      | ProjectDesignDirectionSchema             | Optional preference                         |
+| `projects`    | `downstream_artifact_status`            | DownstreamArtifactStatusSchema           | Derived status flags                        |
+| `projects`    | `main_preview`                          | ProjectMainPreviewSchema                 | Derived preview                             |
+| `projects`    | `acceptance_preview`                    | ProjectAcceptanceCriterionPreviewSchema  | Derived preview                             |
+| `projects`    | `task_graph_preview`                    | ProjectTaskGraphPreviewSchema            | Derived preview                             |
+| `projects`    | `project_assistant_state`               | ProjectAssistantStateSchema              | Assistant conversation state                |
+
+### Conditional Entities
+
+| Entity               | Condition                           | Phase |
+| -------------------- | ----------------------------------- | ----- |
+| `cli_agent_sessions` | If CLI integration is confirmed     | P10   |
+| `exported_artifacts` | If export format persistence needed | P10   |
+| `audit_logs`         | Admin audit trail                   | P13   |
+
+### Excluded Entities (Removed Capabilities)
+
+| Entity          | Reason                                        |
+| --------------- | --------------------------------------------- |
+| `sitemaps`      | Sitemap explicitly removed from product scope |
+| `sitemap_pages` | Sitemap explicitly removed from product scope |
+
+## ER Diagrams
+
+### Core Domain Relationships
+
+```mermaid
+erDiagram
+    accounts ||--o{ projects : owns
+    accounts ||--o{ subscriptions : has
+    accounts ||--o{ execution_operations : initiates
+    accounts ||--|| onboarding_preferences : has
+
+    projects ||--o| discovery_drafts : contains
+    projects ||--o| discovery_confirmed_contexts : contains
+    projects ||--o| tech_stack_drafts : contains
+    projects ||--o| feature_generation_handoffs : contains
+    projects ||--o| feature_canvas_graphs : contains
+    projects ||--o| wireframe_states : contains
+    projects ||--o| prd_documents : contains
+    projects ||--o| prd_workspace_states : contains
+    projects ||--o| acceptance_criteria_documents : contains
+    projects ||--o| ac_workspace_states : contains
+    projects ||--o| design_artifacts : contains
+    projects ||--o| task_plans : contains
+    projects ||--o| task_workspace_states : contains
+    projects ||--o| assistant_conversations : contains
+
+    prd_documents ||--o{ prd_versions : has
+    acceptance_criteria_documents ||--o{ ac_versions : has
+    design_artifacts ||--o{ design_history : has
+    design_artifacts ||--o{ design_proposals : has
+    task_plans ||--o{ tasks : contains
+    task_plans ||--o{ task_versions : has
+
+    subscriptions ||--o{ usage_balances : tracks
+    subscriptions ||--o{ transactions : generates
+    subscriptions ||--o{ invoices : has
+    execution_operations ||--o{ usage_records : produces
+```
+
+### Billing Domain
+
+```mermaid
+erDiagram
+    accounts ||--o{ subscriptions : has
+    subscriptions ||--|| usage_balances : tracks
+    subscriptions ||--o{ transactions : generates
+    subscriptions ||--o{ payment_methods : stores
+    subscriptions ||--o{ invoices : has
+    subscriptions }o--|| plan_definitions : references
+    transactions ||--o| invoices : results_in
+```
+
+### Execution Domain
+
+```mermaid
+erDiagram
+    accounts ||--o{ execution_operations : initiates
+    projects ||--o{ execution_operations : scoped_to
+    execution_operations ||--o{ usage_records : produces
+    execution_operations }o--|| execution_operations : retries
+```
+
+## Data Dictionary
+
+### Entity: `accounts`
+
+| Field             | Type          | Nullable | Default           | Description                                              |
+| ----------------- | ------------- | -------- | ----------------- | -------------------------------------------------------- |
+| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                              |
+| user_id           | `text`        | NOT NULL | —                 | FK to Better Auth `user.id`                              |
+| full_name         | `text`        | NOT NULL | ''                | Display name                                             |
+| avatar_url        | `text`        | NULLABLE | NULL              | Avatar URL (external or null)                            |
+| onboarding_status | `text`        | NOT NULL | 'not-started'     | Onboarding: not-started, in-progress, completed, skipped |
+| is_admin          | `boolean`     | NOT NULL | false             | Server-authoritative admin flag                          |
+| created_at        | `timestamptz` | NOT NULL | now()             | Creation timestamp                                       |
+| updated_at        | `timestamptz` | NOT NULL | now()             | Last update timestamp                                    |
+| deleted_at        | `timestamptz` | NULLABLE | NULL              | Soft delete timestamp                                    |
+
+**Unique constraints:** `user_id` UNIQUE
+**Indexes:** `ix_accounts_user_id` on `user_id`, `ix_accounts_deleted_at` on `deleted_at` (for active-only queries)
+**Ownership:** Self (via user_id)
+**Deletion:** Soft delete (set `deleted_at`), cascade to owned projects/subscriptions
+**Sensitivity:** Internal (non-PII)
+
+### Entity: `onboarding_preferences`
+
+| Field       | Type          | Nullable | Default           | Description                                           |
+| ----------- | ------------- | -------- | ----------------- | ----------------------------------------------------- |
+| id          | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                           |
+| account_id  | `uuid`        | NOT NULL | —                 | FK to accounts.id                                     |
+| preferences | `jsonb`       | NOT NULL | '{}'              | OnboardingPreferences (role, experience, tools, etc.) |
+| created_at  | `timestamptz` | NOT NULL | now()             |                                                       |
+| updated_at  | `timestamptz` | NOT NULL | now()             |                                                       |
+
+**Unique constraints:** `account_id` UNIQUE
+**Foreign key:** `account_id` → `accounts(id)` ON DELETE CASCADE
+**Ownership:** Account
+**Deletion:** Cascade with account
+**Sensitivity:** Internal
+
+### Entity: `projects`
+
+| Field                                 | Type          | Nullable | Default           | Description                      |
+| ------------------------------------- | ------------- | -------- | ----------------- | -------------------------------- |
+| id                                    | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                      |
+| owner_id                              | `uuid`        | NOT NULL | —                 | FK to accounts.id                |
+| name                                  | `text`        | NOT NULL | —                 | Project name                     |
+| description                           | `text`        | NOT NULL | ''                | Project description              |
+| lifecycle                             | `text`        | NOT NULL | 'active'          | active or archived               |
+| planning_stage                        | `text`        | NOT NULL | 'idea'            | Current planning stage           |
+| is_draft                              | `boolean`     | NOT NULL | false             | Whether project is still a draft |
+| discovery_draft                       | `jsonb`       | NULLABLE | NULL              | Editable discovery answers       |
+| confirmed_discovery                   | `jsonb`       | NULLABLE | NULL              | Committed discovery context      |
+| tech_stack_draft                      | `jsonb`       | NULLABLE | NULL              | Tech stack selections            |
+| feature_generation_handoff            | `jsonb`       | NULLABLE | NULL              | Feature generation context       |
+| feature_canvas_state                  | `jsonb`       | NULLABLE | NULL              | Feature graph state              |
+| wireframe_state                       | `jsonb`       | NULLABLE | NULL              | Wireframe pages/sections         |
+| acceptance_criteria_generation_result | `jsonb`       | NULLABLE | NULL              | Generated AC result              |
+| task_generation_result                | `jsonb`       | NULLABLE | NULL              | Generated task result            |
+| design_direction                      | `jsonb`       | NULLABLE | NULL              | Optional design direction        |
+| downstream_artifact_status            | `jsonb`       | NULLABLE | NULL              | Derived downstream status        |
+| main_preview                          | `jsonb`       | NOT NULL | —                 | Derived dashboard preview        |
+| acceptance_preview                    | `jsonb`       | NULLABLE | NULL              | Derived AC preview               |
+| task_graph_preview                    | `jsonb`       | NULLABLE | NULL              | Derived task graph preview       |
+| project_assistant_state               | `jsonb`       | NULLABLE | NULL              | Assistant conversation state     |
+| created_at                            | `timestamptz` | NOT NULL | now()             |                                  |
+| updated_at                            | `timestamptz` | NOT NULL | now()             |                                  |
+| archived_at                           | `timestamptz` | NULLABLE | NULL              |                                  |
+
+**Foreign key:** `owner_id` → `accounts(id)` ON DELETE CASCADE
+**Indexes:** `ix_projects_owner_id` on `owner_id`, `ix_projects_lifecycle` on `lifecycle`, `ix_projects_owner_active` on `(owner_id, lifecycle)` WHERE lifecycle = 'active'
+**Ownership:** Account (owner_id)
+**Deletion:** Soft delete via lifecycle. Hard delete cascade to all artifacts.
+**Sensitivity:** User content — not in telemetry
+**Phase:** P04
+
+### Entity: `prd_documents`
+
+| Field                     | Type          | Nullable | Default           | Description                             |
+| ------------------------- | ------------- | -------- | ----------------- | --------------------------------------- |
+| id                        | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                             |
+| project_id                | `uuid`        | NOT NULL | —                 | FK to projects.id                       |
+| document                  | `jsonb`       | NOT NULL | —                 | PrdDocument (TipTap JSON)               |
+| document_revision         | `text`        | NOT NULL | —                 | Current document revision               |
+| meaningful_revision       | `text`        | NOT NULL | —                 | Last meaningful (non-autosave) revision |
+| source_discovery_revision | `text`        | NOT NULL | —                 | Source discovery revision at generation |
+| source_stack_revision     | `text`        | NOT NULL | —                 | Source stack revision at generation     |
+| source_feature_revision   | `text`        | NOT NULL | —                 | Source feature revision at generation   |
+| created_at                | `timestamptz` | NOT NULL | now()             |                                         |
+| updated_at                | `timestamptz` | NOT NULL | now()             |                                         |
+
+**Foreign key:** `project_id` → `projects(id)` ON DELETE CASCADE
+**Indexes:** `ix_prd_documents_project_id` UNIQUE on `project_id`
+**Revision strategy:** Optimistic concurrency via `document_revision`. Each update checks that the supplied revision matches the stored one.
+**Sensitivity:** User content — not in telemetry
+**Phase:** P08
+
+### Entity: `prd_versions`
+
+| Field             | Type          | Nullable | Default           | Description                              |
+| ----------------- | ------------- | -------- | ----------------- | ---------------------------------------- |
+| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                              |
+| prd_document_id   | `uuid`        | NOT NULL | —                 | FK to prd_documents.id                   |
+| revision          | `text`        | NOT NULL | —                 | Version revision identifier              |
+| document_snapshot | `jsonb`       | NOT NULL | —                 | Full PrdDocument snapshot                |
+| source            | `text`        | NOT NULL | —                 | generated, manual, ai-assisted, restored |
+| created_at        | `timestamptz` | NOT NULL | now()             |                                          |
+
+**Foreign key:** `prd_document_id` → `prd_documents(id)` ON DELETE CASCADE
+**Indexes:** `ix_prd_versions_doc_revision` UNIQUE on `(prd_document_id, revision)`
+**Retention:** Per UD05 discussion — last 50 versions per document (configurable per plan)
+**Sensitivity:** User content
+**Phase:** P08
+
+### Entity: `design_artifacts`
+
+| Field             | Type          | Nullable | Default           | Description                                                     |
+| ----------------- | ------------- | -------- | ----------------- | --------------------------------------------------------------- |
+| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                                     |
+| project_id        | `uuid`        | NOT NULL | —                 | FK to projects.id                                               |
+| version_id        | `text`        | NOT NULL | —                 | Current version identifier                                      |
+| title             | `text`        | NOT NULL | —                 | Artifact title                                                  |
+| screens           | `jsonb`       | NOT NULL | '[]'              | DesignScreen array (id, name, html, featureRefs, criterionRefs) |
+| source_references | `jsonb`       | NOT NULL | —                 | Source PRD/AC revision references                               |
+| canvas_state      | `jsonb`       | NULLABLE | NULL              | Viewport/selection state (presentation only)                    |
+| created_at        | `timestamptz` | NOT NULL | now()             |                                                                 |
+| updated_at        | `timestamptz` | NOT NULL | now()             |                                                                 |
+
+**Foreign key:** `project_id` → `projects(id)` ON DELETE CASCADE
+**Indexes:** `ix_design_artifacts_project_id` UNIQUE on `project_id`
+**Revision strategy:** `versionId` advances on content change; layout changes do not advance version
+**Security:** HTML stored here is generated/untrusted — never rendered in application DOM
+**Sensitivity:** User content
+**Phase:** P09
+
+### Entity: `execution_operations`
+
+| Field               | Type          | Nullable | Default           | Description                                                     |
+| ------------------- | ------------- | -------- | ----------------- | --------------------------------------------------------------- |
+| id                  | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                                     |
+| project_id          | `uuid`        | NOT NULL | —                 | FK to projects.id                                               |
+| account_id          | `uuid`        | NOT NULL | —                 | FK to accounts.id (the requesting user)                         |
+| operation_type      | `text`        | NOT NULL | —                 | Operation identifier (prd-generation, discovery-analysis, etc.) |
+| status              | `text`        | NOT NULL | 'pending'         | pending, running, completed, failed, cancelled                  |
+| provider            | `text`        | NULLABLE | NULL              | AI provider identifier                                          |
+| model               | `text`        | NULLABLE | NULL              | Model identifier                                                |
+| input_tokens        | `integer`     | NULLABLE | NULL              | Provider-reported input tokens                                  |
+| output_tokens       | `integer`     | NULLABLE | NULL              | Provider-reported output tokens                                 |
+| parent_operation_id | `uuid`        | NULLABLE | NULL              | FK to self (retry chain)                                        |
+| idempotency_key     | `text`        | NOT NULL | —                 | Idempotency guarantee                                           |
+| error_code          | `text`        | NULLABLE | NULL              | Failure classification                                          |
+| error_message       | `text`        | NULLABLE | NULL              | User-safe error message                                         |
+| started_at          | `timestamptz` | NULLABLE | NULL              |                                                                 |
+| completed_at        | `timestamptz` | NULLABLE | NULL              |                                                                 |
+| cancelled_at        | `timestamptz` | NULLABLE | NULL              |                                                                 |
+| created_at          | `timestamptz` | NOT NULL | now()             |                                                                 |
+
+**Foreign keys:** `project_id` → `projects(id)` ON DELETE CASCADE, `account_id` → `accounts(id)`, `parent_operation_id` → `execution_operations(id)`
+**Unique constraints:** `idempotency_key` UNIQUE
+**Indexes:** `ix_execution_operations_project_id` on `project_id`, `ix_execution_operations_account_id` on `account_id`, `ix_execution_operations_status` on `status`
+**Ownership:** Account (via account_id)
+**Sensitivity:** Operation metadata only (not project content)
+**Phase:** P06
+
+### Entity: `subscriptions`
+
+| Field                | Type          | Nullable | Default           | Description                    |
+| -------------------- | ------------- | -------- | ----------------- | ------------------------------ |
+| id                   | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                    |
+| account_id           | `uuid`        | NOT NULL | —                 | FK to accounts.id              |
+| plan_id              | `text`        | NOT NULL | 'free'            | Plan identifier                |
+| status               | `text`        | NOT NULL | —                 | Subscription lifecycle status  |
+| current_period_start | `timestamptz` | NOT NULL | —                 |                                |
+| current_period_end   | `timestamptz` | NOT NULL | —                 |                                |
+| cancelled_at         | `timestamptz` | NULLABLE | NULL              |                                |
+| revision             | `integer`     | NOT NULL | 1                 | Optimistic concurrency counter |
+| created_at           | `timestamptz` | NOT NULL | now()             |                                |
+| updated_at           | `timestamptz` | NOT NULL | now()             |                                |
+
+**Foreign key:** `account_id` → `accounts(id)` ON DELETE CASCADE
+**Unique constraints:** `account_id` UNIQUE
+**Revision strategy:** Optimistic via `revision` counter
+**Sensitivity:** Billing data — limited exposure
+**Phase:** P12
+
+### Entity: `usage_balances`
+
+| Field            | Type          | Nullable | Default           | Description               |
+| ---------------- | ------------- | -------- | ----------------- | ------------------------- |
+| id               | `uuid`        | NOT NULL | gen_random_uuid() | Primary key               |
+| subscription_id  | `uuid`        | NOT NULL | —                 | FK to subscriptions.id    |
+| monthly_granted  | `integer`     | NOT NULL | 0                 |                           |
+| monthly_used     | `integer`     | NOT NULL | 0                 |                           |
+| extra_purchased  | `integer`     | NOT NULL | 0                 |                           |
+| extra_used       | `integer`     | NOT NULL | 0                 |                           |
+| monthly_reset_at | `timestamptz` | NULLABLE | NULL              |                           |
+| period_id        | `text`        | NOT NULL | —                 | YYYY-MM period identifier |
+| revision         | `integer`     | NOT NULL | 1                 |                           |
+| created_at       | `timestamptz` | NOT NULL | now()             |                           |
+| updated_at       | `timestamptz` | NOT NULL | now()             |                           |
+
+**Foreign key:** `subscription_id` → `subscriptions(id)` ON DELETE CASCADE
+**Unique constraints:** `subscription_id` UNIQUE
+**Sensitivity:** Internal
+**Phase:** P06 (foundation) / P12 (full)
+
+### Entity: `transactions`
+
+| Field              | Type          | Nullable | Default           | Description                      |
+| ------------------ | ------------- | -------- | ----------------- | -------------------------------- |
+| id                 | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                      |
+| subscription_id    | `uuid`        | NOT NULL | —                 | FK to subscriptions.id           |
+| status             | `text`        | NOT NULL | —                 | Transaction status               |
+| kind               | `text`        | NOT NULL | —                 | Transaction kind                 |
+| amount_minor       | `integer`     | NOT NULL | —                 | Amount in smallest currency unit |
+| currency           | `text`        | NOT NULL | 'USD'             |                                  |
+| provider_reference | `text`        | NULLABLE | NULL              | Midtrans transaction ID          |
+| idempotency_key    | `text`        | NULLABLE | NULL              |                                  |
+| created_at         | `timestamptz` | NOT NULL | now()             |                                  |
+| updated_at         | `timestamptz` | NOT NULL | now()             |                                  |
+
+**Foreign key:** `subscription_id` → `subscriptions(id)` ON DELETE CASCADE
+**Indexes:** `ix_transactions_subscription_id` on `subscription_id`, `ix_transactions_provider_ref` on `provider_reference`
+**Sensitivity:** Financial — limited exposure
+**Phase:** P12
+
+## State Classification and Persistence Strategy
+
+### Durable Relational Data
+
+- Account identity, project metadata, subscription state, transaction records, execution operation metadata.
+- Read/write patterns: frequent reads, infrequent writes for most entities; project reads on every page load.
+- Concurrency: optimistic with revision counters.
+
+### Durable Structured JSONB
+
+- Cohesive artifacts read and written as units: discovery drafts, tech stack drafts, wireframe state, PRD/AC/Design content, task plans.
+- Rationale: these are self-contained documents with no cross-entity query requirements.
+- Schema evolution: add fields to Zod schema, existing JSONB remains compatible.
+- Update granularity: full document replacement for most; Design separates content from layout.
+
+### Derived Application State
+
+- Preview fields (mainPreview, acceptancePreview, taskGraphPreview): computed from canonical artifacts, stored for performance.
+- Downstream artifact status: derived from committed artifact availability.
+
+### Ephemeral Server Execution State
+
+- Active generation operations: tracked in `execution_operations`, cleaned after completion.
+- Worker job state: managed by pg-boss.
+
+### Browser-Local Presentation State
+
+- Theme preference, export preference, pending idea, mock CLI connection state.
+- No server persistence required.
+
+### Test Fixtures
+
+- Project fixtures, billing fixtures, admin test data.
+- Remain in codebase for test isolation.
+
+## Versioning Strategy
+
+| Artifact        | Strategy                                                           | Staleness Detection                        |
+| --------------- | ------------------------------------------------------------------ | ------------------------------------------ |
+| PRD             | `documentRevision` (opaque string) per document update             | Source revisions checked on generation     |
+| AC              | Workspace `revision` (opaque string)                               | Source PRD revision checked                |
+| Design          | `versionId` advances on content change; layout changes independent | `sourceReferences` checked on generation   |
+| Tasks           | `planRevision` + `progressRevision`                                | Source artifact revisions checked          |
+| Account profile | `revision` (integer) + `expectedUpdatedAt`                         | Both checked on mutation                   |
+| Subscription    | `revision` (integer)                                               | Expected revision on mutation              |
+| Project         | `updatedAt` timestamp                                              | `expectedUpdatedAt` on task workspace save |
+
+## Deletion Behavior
+
+| Entity                      | Type                      | Cascade                      | Notes                                               |
+| --------------------------- | ------------------------- | ---------------------------- | --------------------------------------------------- |
+| Account                     | Soft delete (deleted_at)  | Cascade to all owned data    | 30-day retention per UD04 discussion                |
+| Project                     | Soft delete via lifecycle | Cascade to all artifacts     | Archive before delete                               |
+| PRD/AC/Design/Task versions | Hard delete               | Cascade from parent document | Retain last N versions                              |
+| Execution operations        | Hard delete               | Orphan when project deleted  | Cleanup completed operations after retention period |
+| Subscriptions               | Hard delete               | Cascade from account         | Keep transaction records for audit                  |
+| Transactions                | Hard delete               | Keep for audit               | Never delete financial records                      |
+
+## Index Rationale
+
+| Index                            | Entity               | Purpose                | Justification                                       |
+| -------------------------------- | -------------------- | ---------------------- | --------------------------------------------------- |
+| `ix_accounts_user_id`            | accounts             | Auth lookup            | Every authenticated request resolves user → account |
+| `ix_projects_owner_id`           | projects             | Dashboard listing      | Filter projects by owner                            |
+| `ix_projects_owner_active`       | projects             | Active project queries | Most common query pattern (dashboard)               |
+| `ix_prd_documents_project_id`    | prd_documents        | Unique per project     | One document per project                            |
+| `ix_design_artifacts_project_id` | design_artifacts     | Unique per project     | One artifact per project                            |
+| `ix_execution_operations_status` | execution_operations | Status-based queries   | Worker poll for pending/running operations          |
+| `ix_transactions_provider_ref`   | transactions         | Payment reconciliation | Midtrans webhook lookup                             |
+
+## Conditional Entity Details
+
+### Entity: `cli_agent_sessions` (conditional, P10)
+
+| Field      | Type        | Nullable | Description                     |
+| ---------- | ----------- | -------- | ------------------------------- |
+| id         | uuid        | NOT NULL | Primary key                     |
+| project_id | uuid        | NOT NULL | FK to projects.id               |
+| status     | text        | NOT NULL | disconnected, connected, failed |
+| agent_type | text        | NULLABLE | Agent identifier                |
+| created_at | timestamptz | NOT NULL |                                 |
+| updated_at | timestamptz | NOT NULL |                                 |
+
+Only created if CLI/agent integration is confirmed as an active product capability.
+
+### Entity: `audit_logs` (conditional, P13)
+
+| Field            | Type        | Nullable | Description             |
+| ---------------- | ----------- | -------- | ----------------------- |
+| id               | uuid        | NOT NULL | Primary key             |
+| admin_account_id | uuid        | NOT NULL | FK to accounts.id       |
+| action           | text        | NOT NULL | Action identifier       |
+| target_type      | text        | NULLABLE | Entity type             |
+| target_id        | uuid        | NULLABLE | Entity ID               |
+| details          | jsonb       | NULLABLE | Action-specific details |
+| created_at       | timestamptz | NOT NULL |                         |
+
+Only created if admin audit logging is confirmed as a requirement.

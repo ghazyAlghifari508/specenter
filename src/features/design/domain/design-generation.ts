@@ -322,7 +322,7 @@ export function buildDesignScreens({
   const coveredFeatureIds = new Set<string>()
 
   // Saved Wireframe screens own the confirmed screen/section structure when
-  // present, so Design consumes that structure without requiring a Sitemap.
+  // present, so Design consumes that structure directly.
   for (const savedScreen of savedScreens) {
     if (!savedScreen.name.trim()) continue
     const linkedIds = new Set<string>([

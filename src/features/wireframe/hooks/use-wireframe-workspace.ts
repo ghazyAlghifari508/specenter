@@ -253,8 +253,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   scheduleCanvasSaveRef.current = scheduleCanvasSave
 
   // Hydrate or deterministically migrate the canonical wireframe structure once
-  // per project. Wireframe owns screens and sections; no Sitemap dependency
-  // remains after this normalization.
+  // per project. Wireframe owns screens and sections after this normalization.
   useEffect(() => {
     if (!projectId) return
     if (initializedProjectRef.current === projectId) return
@@ -265,8 +264,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     if (
       !canvasStateRef.current &&
       !currentProject.featureCanvasState &&
-      !currentProject.wireframeState &&
-      !currentProject.sitemapState
+      !currentProject.wireframeState
     ) {
       return
     }

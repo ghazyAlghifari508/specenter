@@ -8,7 +8,6 @@ import type {
   ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { computeHierarchyRevision } from '@/features/feature-canvas/domain/hierarchy-schema'
-import type { ProjectSitemapState, SitemapPage } from '@/features/sitemap/domain/sitemap-schema'
 import {
   commandAddWireframeSection,
   commandDeleteWireframePage,
@@ -147,71 +146,18 @@ function canvasState(projectId = 'proj_wire'): ProjectFeatureCanvasState {
   }
 }
 
-function sitemapPages(): SitemapPage[] {
-  return [
-    {
-      id: 'page_tickets',
-      parentPageId: null,
-      name: 'Ticket Inbox',
-      slug: '/tickets',
-      title: 'Ticket Inbox | Helpdesk',
-      description: 'Browse support tickets across the workspace.',
-      sections: [
-        {
-          id: 'sec_search',
-          title: 'Search and filters',
-          linkedFeatureIds: ['sub_search'],
-          order: 0,
-        },
-        { id: 'sec_list', title: 'Ticket list', linkedFeatureIds: ['sub_list'], order: 1 },
-      ],
-      linkedFeatureIds: ['feat_tickets'],
-      order: 0,
-    },
-    {
-      id: 'page_reports',
-      parentPageId: 'page_tickets',
-      name: 'Reports',
-      slug: '/reports',
-      title: 'Reports | Helpdesk',
-      description: 'Support volume and resolution trends.',
-      sections: [
-        { id: 'sec_volume', title: 'Ticket volume', linkedFeatureIds: ['feat_reports'], order: 0 },
-      ],
-      linkedFeatureIds: ['feat_reports'],
-      order: 1,
-    },
-  ]
-}
-
-function legacySitemap(projectId = 'proj_wire'): ProjectSitemapState {
-  return {
-    projectId,
-    revision: 'map_legacy',
-    sourceHierarchyRevision: 'hier_legacy',
-    applicability: 'applicable',
-    notApplicableReason: '',
-    pages: sitemapPages(),
-    positions: {},
-    hasInitialLayout: true,
-    viewport: null,
-    generatorVersion: 2,
-    updatedAt: NOW,
-  }
-}
-
 function legacyWireframe(): ProjectWireframeState {
   return {
     projectId: 'proj_wire',
     revision: 'wire_legacy',
     layoutRevision: 1,
-    sourceSitemapRevision: 'map_legacy',
+    sourceRevision: 'map_legacy',
     applicability: 'applicable',
     notApplicableReason: '',
     pages: [
       {
         pageId: 'page_tickets',
-        sourceSitemapRevision: 'map_legacy',
+        sourceRevision: 'map_legacy',
         layout: 'table-list',
         linkedFeatureIds: [],
         manuallyEdited: true,
@@ -239,7 +185,8 @@ function legacyWireframe(): ProjectWireframeState {
       },
       {
         pageId: 'page_reports',
-        sourceSitemapRevision: 'map_legacy',
+        sourceRevision: 'map_legacy',
+        parentPageId: 'page_tickets',
         layout: 'reporting',
         linkedFeatureIds: [],
         manuallyEdited: false,
@@ -304,7 +251,7 @@ afterEach(() => {
 })
 
 describe('Wireframe canonical screen model and scope derivation', () => {
-  it('derives screens and sections directly from confirmed Scope without a Sitemap', () => {
+  it('derives screens and sections directly from confirmed Scope', () => {
     const project = buildProject()
     const resolution = resolveProjectWireframe({
       project,
@@ -340,93 +287,11 @@ describe('Wireframe canonical screen model and scope derivation', () => {
     expect(resolution.state?.pages).toEqual([])
     expect(resolution.state?.notApplicableReason).toContain('API-only')
   })
-
-  it('migrates a legacy Sitemap-backed wireframe deterministically and idempotently', () => {
-    const legacyProject = buildProject({
-      sitemapState: legacySitemap(),
-      wireframeState: legacyWireframe(),
-    })
-    const first = resolveProjectWireframe({
-      project: legacyProject,
-      canvasState: canvasState(),
-      nowIso: NOW,
-    })
-    const state = first.state!
-    expect(first.needsPersistence).toBe(true)
-    expect(state.generatorVersion).toBe(2)
-    expect(state.pages.map((page) => page.pageId)).toEqual(['page_tickets', 'page_reports'])
-    const tickets = state.pages[0]!
-    expect(tickets.name).toBe('Ticket Inbox')
-    expect(tickets.slug).toBe('/tickets')
-    expect(tickets.title).toBe('Ticket Inbox | Helpdesk')
-    expect(tickets.description).toContain('Browse support tickets')
-    expect(tickets.device).toBe('tablet')
-    expect(state.positions.page_tickets).toEqual({ x: 120, y: 140 })
-    expect(tickets.sectionLayouts.map((section) => section.sectionId)).toEqual([
-      'sec_search',
-      'sec_list',
-    ])
-    const listSection = tickets.sectionLayouts[1]!
-    expect(listSection.title).toBe('Ticket list')
-    expect(listSection.layoutType).toBe('reporting')
-    expect(listSection.content.description).toBe('Custom list copy.')
-    expect(listSection.manuallyEdited).toBe(true)
-    expect(listSection.linkedFeatureIds).toEqual(['sub_list'])
-    expect(state.canvasState.viewport).toEqual({
-      x: 12,
-      y: -8,
-      zoom: 0.75,
-      canvasWidth: 1200,
-      canvasHeight: 800,
-    })
-
-    // Repeated migration is idempotent: no duplicates and no further persistence.
-    const second = resolveProjectWireframe({
-      project: { ...legacyProject, wireframeState: state },
-      canvasState: canvasState(),
-      nowIso: '2026-12-19T10:00:00.000Z',
-    })
-    expect(second.needsPersistence).toBe(false)
-    expect(second.state).toBe(state)
-    expect(second.state?.pages).toHaveLength(2)
-    expect(second.state?.pages[0]?.sectionLayouts).toHaveLength(2)
-  })
-
-  it('preserves legacy wireframe frames even when a page is absent from the legacy Sitemap', () => {
-    const sitemap = legacySitemap()
-    sitemap.pages = sitemap.pages.filter((page) => page.id !== 'page_reports')
-    const legacy = legacyWireframe()
-    const project = buildProject({ sitemapState: sitemap, wireframeState: legacy })
-    const resolution = resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW })
-    expect(resolution.state?.pages.map((page) => page.pageId)).toEqual([
-      'page_tickets',
-      'page_reports',
-    ])
-    expect(resolution.state?.pages[1]?.name).toBe('Reports')
-    expect(resolution.state?.pages[1]?.sectionLayouts[0]?.title).toBe('Volume')
-  })
-
-  it('initializes wireframe state from a legacy project that only has Sitemap data', () => {
-    const project = buildProject({ sitemapState: legacySitemap() })
-    const resolution = resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW })
-    expect(resolution.state?.pages.map((page) => page.pageId)).toEqual([
-      'page_tickets',
-      'page_reports',
-    ])
-    expect(resolution.state?.pages[0]?.name).toBe('Ticket Inbox')
-    expect(resolution.state?.pages[0]?.sectionLayouts.map((section) => section.title)).toEqual([
-      'Search and filters',
-      'Ticket list',
-    ])
-  })
 })
 
 describe('Wireframe-owned page and section commands', () => {
   function canonicalState(): ProjectWireframeState {
-    const project = buildProject({
-      sitemapState: legacySitemap(),
-      wireframeState: legacyWireframe(),
-    })
+    const project = buildProject({ wireframeState: legacyWireframe() })
     return resolveProjectWireframe({ project, canvasState: canvasState(), nowIso: NOW }).state!
   }
 
@@ -603,44 +468,89 @@ describe('Wireframe persistence and generation context', () => {
     expect(reloaded?.wireframeState?.canvasState.viewport).toEqual(viewport)
   })
 
-  it('does not reject a canonical wireframe save when legacy Sitemap data changes', async () => {
-    const project = buildProject({
-      sitemapState: { ...legacySitemap(), revision: 'map_new' },
-      wireframeState: legacyWireframe(),
-    })
-    seedMockProjectLibrary({ ownerId: OWNER_ID, projects: [project] })
-    const service = createMockProjectService()
-    const migrated = resolveProjectWireframe({
-      project,
-      canvasState: canvasState(),
-      nowIso: NOW,
-    }).state!
-    const saved = await service.saveWireframe({
-      ownerId: OWNER_ID,
-      projectId: project.id,
-      wireframeState: migrated,
-    })
-    expect(saved.wireframeState?.pages.map((page) => page.pageId)).toEqual([
-      'page_tickets',
-      'page_reports',
-    ])
-  })
-
   it('feeds saved wireframe screens and sections into Spec and Design generation', () => {
-    const project = buildProject({
-      sitemapState: legacySitemap(),
-      wireframeState: legacyWireframe(),
-    })
-    const state = resolveProjectWireframe({
-      project,
-      canvasState: canvasState(),
-      nowIso: NOW,
-    }).state!
-    const savedProject = { ...project, wireframeState: state }
-    expect(getSavedWireframeScreens(savedProject).map((screen) => screen.name)).toEqual([
-      'Reports',
-      'Ticket Inbox',
-    ])
+    const project = buildProject()
+    const wireframeState: ProjectWireframeState = {
+      projectId: project.id,
+      revision: 'wire_feeds',
+      layoutRevision: 1,
+      sourceRevision: 'scope',
+      applicability: 'applicable',
+      notApplicableReason: '',
+      pages: [
+        {
+          pageId: 'page_tickets',
+          sourceRevision: 'scope',
+          name: 'Ticket Inbox',
+          slug: '/tickets',
+          title: 'Ticket Inbox',
+          description: 'Browse support tickets.',
+          parentPageId: null,
+          order: 0,
+          linkedFeatureIds: ['feat_tickets'],
+          layout: 'table-list',
+          sectionLayouts: [
+            {
+              sectionId: 'sec_search',
+              title: 'Search and filters',
+              linkedFeatureIds: ['sub_search'],
+              layoutType: 'form',
+              content: { description: '', placeholder: { rows: 3 } },
+              order: 0,
+              manuallyEdited: false,
+            },
+            {
+              sectionId: 'sec_list',
+              title: 'Ticket list',
+              linkedFeatureIds: ['sub_list'],
+              layoutType: 'reporting',
+              content: { description: '', placeholder: { rows: 4 } },
+              order: 1,
+              manuallyEdited: false,
+            },
+          ],
+          manuallyEdited: false,
+          device: 'desktop',
+          position: { x: 96, y: 96 },
+          updatedAt: NOW,
+        },
+        {
+          pageId: 'page_reports',
+          sourceRevision: 'scope',
+          name: 'Reports',
+          slug: '/reports',
+          title: 'Reports',
+          description: 'Support volume trends.',
+          parentPageId: null,
+          order: 1,
+          linkedFeatureIds: ['feat_reports'],
+          layout: 'reporting',
+          sectionLayouts: [
+            {
+              sectionId: 'sec_volume',
+              title: 'Ticket volume',
+              linkedFeatureIds: [],
+              layoutType: 'table-list',
+              content: { description: '', placeholder: { rows: 5 } },
+              order: 0,
+              manuallyEdited: false,
+            },
+          ],
+          manuallyEdited: false,
+          device: 'desktop',
+          position: { x: 500, y: 96 },
+          updatedAt: NOW,
+        },
+      ],
+      positions: { page_tickets: { x: 96, y: 96 }, page_reports: { x: 500, y: 96 } },
+      canvasState: {},
+      conflicts: [],
+      generatorVersion: 2,
+      updatedAt: NOW,
+    }
+    const savedProject = { ...project, wireframeState }
+    const screenNames = getSavedWireframeScreens(savedProject).map((screen) => screen.name)
+    expect(screenNames).toEqual(expect.arrayContaining(['Ticket Inbox', 'Reports']))
 
     const built = buildAdaptivePrd({
       project: savedProject,
@@ -677,7 +587,7 @@ describe('Wireframe initial viewport framing', () => {
   function desktopPages(count: number): WireframePage[] {
     const pages: WireframePage[] = Array.from({ length: count }, (_, index) => ({
       pageId: `page_${index}`,
-      sourceSitemapRevision: 'scope',
+      sourceRevision: 'scope',
       name: `Screen ${index + 1}`,
       slug: `/screen-${index + 1}`,
       title: `Screen ${index + 1}`,

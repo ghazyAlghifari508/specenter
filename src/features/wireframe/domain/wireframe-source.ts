@@ -65,7 +65,7 @@ export interface WireframePageSource {
 export interface WireframeSourceSnapshot {
   version: typeof WIREFRAME_SOURCE_CONTRACT_VERSION
   projectId: string
-  sourceSitemapRevision: string
+  sourceRevision: string
   sourceHierarchyRevision: string
   applicability: 'applicable' | 'not-applicable'
   notApplicableReason: string
@@ -143,7 +143,7 @@ export function buildWireframeSourceSnapshot(
   return {
     version: WIREFRAME_SOURCE_CONTRACT_VERSION,
     projectId: state.projectId,
-    sourceSitemapRevision: state.sourceSitemapRevision,
+    sourceRevision: state.sourceRevision,
     sourceHierarchyRevision: context.sourceHierarchyRevision ?? '',
     applicability: state.applicability,
     notApplicableReason: state.notApplicableReason,
@@ -218,7 +218,7 @@ export function buildWireframeSnapshotFromPages(
   return {
     version: WIREFRAME_SOURCE_CONTRACT_VERSION,
     projectId: input.projectId,
-    sourceSitemapRevision: input.sourceRevision,
+    sourceRevision: input.sourceRevision,
     sourceHierarchyRevision: input.sourceHierarchyRevision ?? context.sourceHierarchyRevision ?? '',
     applicability: input.applicability,
     notApplicableReason: input.notApplicableReason,
@@ -292,7 +292,7 @@ export interface SavedWireframeScreen {
 }
 
 export function getSavedWireframeScreens(
-  project: Pick<ProjectRecord, 'wireframeState' | 'sitemapState'>,
+  project: Pick<ProjectRecord, 'wireframeState'>,
 ): SavedWireframeScreen[] {
   const wireframe = project.wireframeState
   if (wireframe && wireframe.pages.length > 0) {
@@ -312,25 +312,6 @@ export function getSavedWireframeScreens(
           })),
       }))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }
-  const legacy = project.sitemapState
-  if (legacy && legacy.pages.length > 0) {
-    return [...legacy.pages]
-      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-      .map((page) => ({
-        pageId: page.id,
-        name: page.name,
-        description: page.description,
-        linkedFeatureIds: [...page.linkedFeatureIds],
-        sections: [...page.sections]
-          .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
-          .map((section) => ({
-            id: section.id,
-            title: section.title,
-            description: '',
-            linkedFeatureIds: [...section.linkedFeatureIds],
-          })),
-      }))
   }
   return []
 }

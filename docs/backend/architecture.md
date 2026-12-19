@@ -1,66 +1,317 @@
-# P00 — Architecture Baseline
+# Specenter — Backend Architecture
 
-## Verified Architecture
+## Verified Product Scope (P01)
 
-### Pattern
+### CONFIRMED ACTIVE Capabilities
+
+| Capability                                                             | Entry Point                                                     | Evidence Classification |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------- |
+| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                           | CONFIRMED ACTIVE        |
+| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`               | CONFIRMED ACTIVE (mock) |
+| Onboarding                                                             | `src/routes/onboarding.tsx`                                     | CONFIRMED ACTIVE (mock) |
+| Account settings                                                       | `src/routes/_user/settings/`                                    | CONFIRMED ACTIVE (mock) |
+| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/`    | CONFIRMED ACTIVE        |
+| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`            | CONFIRMED ACTIVE        |
+| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`           | CONFIRMED ACTIVE        |
+| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`             | CONFIRMED ACTIVE        |
+| Wireframe (embedded in Features workspace)                             | `src/features/wireframe/` (consumed by feature-canvas-page.tsx) | CONFIRMED ACTIVE        |
+| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`                  | CONFIRMED ACTIVE        |
+| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                   | CONFIRMED ACTIVE        |
+| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`               | CONFIRMED ACTIVE        |
+| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE        |
+| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE        |
+| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE        |
+| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (mock) |
+| Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock) |
+| Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE        |
+| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock) |
+
+### CONDITIONAL Capabilities
+
+| Capability              | Status      | Notes                                                                                                                            |
+| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| CLI / agent integration | CONDITIONAL | Mock service exists, Task schema includes CLI state, but `/$projectId/implement` redirects to tasks. Requires user confirmation. |
+| AI implementation agent | CONDITIONAL | Referenced in pricing as `aiAgentIncluded` for pro/max plans, but no runtime implementation exists.                              |
+
+### EXCLUDED Capabilities
+
+| Capability | Status             | Evidence                                                                                                                                                                                |
+| ---------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sitemap    | EXPLICITLY REMOVED | Schema only (`src/features/sitemap/domain/sitemap-schema.ts`); no routes, no UI. Referenced only in project schema and wireframe migration for legacy support. No runtime reachability. |
+
+### LEGACY / RESIDUAL References
+
+| Reference                         | Path                                                   | Status                                                                      |
+| --------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `ProjectSitemapStateSchema`       | `src/schemas/project.ts`                               | Imported but field only exists for backward compat with wireframe migration |
+| `SaveSitemapRequest`              | `src/services/projects.ts`                             | Interface only; no runtime consumer                                         |
+| `ProjectSitemapState`             | `src/features/sitemap/domain/sitemap-schema.ts`        | Schema only, no UI                                                          |
+| Wireframe migration reads sitemap | `src/features/wireframe/domain/wireframe-migration.ts` | `metadataFromLegacySitemap()` — handles legacy migration path               |
+
+### UNVERIFIED
+
+| Capability            | Reason                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------ |
+| Credit top-up         | Mock billing catalog includes `ExtraUsagePackage` but no confirmed commercial policy |
+| Pay-as-you-go credits | UD01 unresolved                                                                      |
+
+## Pattern
+
 **Integrated Full-Stack Modular Monolith + Dedicated Durable Worker** — single repository, single deployment unit.
 
 ### Processes
+
 1. **Web Process** (TanStack Start + React + Nitro on Node.js 24): SSR, route serving, server functions, SSE streaming
-2. **Dedicated Worker** (worker/ on Node.js 24 + pg-boss): Durable background job execution (deferred until P11)
+2. **Dedicated Worker** (`worker/` on Node.js 24 + pg-boss): Durable background job execution (deferred until P06/P11)
 
 ### Data Layer
+
 - **Relational Store:** PostgreSQL via Drizzle ORM + node-postgres
 - **Queue:** pg-boss (deferred)
 - **Current:** Browser localStorage under versioned keys (prototype only)
 
-### Existing Implementation (Frontend Prototype)
-- All domain operations go through typed service interfaces in `src/services/`
-- Mock implementations in `src/services/mock/` backed by localStorage
-- Zustand for cross-route session state
-- TanStack Query for server-style state with SSR query integration
-- No HTTP API, database, AI, auth, or payment integration
-
-## Server/Client Isolation
-
-Import protection enforced at build time:
-- Browser bundles cannot import: `pg`, `drizzle-orm`, `drizzle-kit`, `pg-boss`, `better-auth`, `pino`, `midtrans-client`, `ai`, `@ai-sdk/openai-compatible`
-- Browser bundles cannot import: `src/server/**`, `src/db/**`, `worker/**`
-- SSR gets fresh QueryClient per request via `setupRouterSsrQueryIntegration`
-
-## Key Architectural Constraints
-
-1. **Service interfaces are the contract.** Mock implementations must be swappable without changing consumers.
-2. **Domain logic lives in features/domain.** Service implementations call domain functions; they don't duplicate logic.
-3. **Canonical state has one owner.** Zustand only for cross-route session state; everything else via TanStack Query or local state.
-4. **Artifact versioning and stale-write protection.** PRD, AC, Design, Tasks all carry revision IDs and reject stale mutations.
-5. **Generated HTML is untrusted.** Design documents render in sandboxed iframes. No script injection.
-6. **Ownership enforced in services.** Route guards are not authorization; every service validates `accountId`/`ownerId`.
-
-## Deferred Server Boundaries
-
-| Boundary | File | Status |
-|---|---|---|
-| Auth | `src/server/auth/index.ts` | Deferred (P03) |
-| AI | `src/server/ai/index.ts` | Deferred (P06) |
-| DB | `src/db/index.ts` | Deferred (P02) |
-| Worker | `worker/README.md` | Deferred (P11) |
-| Payment | `src/server/payment/midtrans.ts` | Deferred (P12) |
-| Logger | `src/server/logger.ts` | Dormant (P14) |
-| Sentry | `src/server/monitoring/sentry.ts` | Dormant without DSN |
-
-## Technology Stack Classification
-
-See `repository-audit.md` for the full technology stack table.
-
-## Planned Production Topology
+## Logical Domain Boundaries
 
 ```
-Internet → Caddy (TLS) → TanStack Start Web Process (port 3000) → PostgreSQL
-                                                                  ← Dedicated Worker (pg-boss)
+┌─────────────────────────────────────────────────────────────┐
+│                    Modular Monolith                         │
+│                                                             │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────────┐ │
+│  │  Auth &   │  │ Project  │  │Discovery │  │  Tech      │ │
+│  │  Account  │  │ Mgmt     │  │& Analysis │  │  Stack     │ │
+│  └──────────┘  └──────────┘  └──────────┘  └────────────┘ │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────────┐ │
+│  │ Feature  │  │ PRD & AC │  │  Design  │  │  Build     │ │
+│  │ Canvas   │  │          │  │          │  │  (Tasks)   │ │
+│  └──────────┘  └──────────┘  └──────────┘  └────────────┘ │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────────┐ │
+│  │Assistant │  │ AI Exec  │  │ Billing  │  │  Admin     │ │
+│  │Workspace │  │ Engine   │  │ & Usage  │  │            │ │
+│  └──────────┘  └──────────┘  └──────────┘  └────────────┘ │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-- Logging: Pino + Sentry
-- Deployment: Self-hosted Linux VPS
-- Backups: Off-site (R2/B2)
-- Monitoring: Uptime Kuma
+### Domain Responsibilities
+
+| Domain                  | Responsibility                                                  | Owned Data                                 | Implementation Phase |
+| ----------------------- | --------------------------------------------------------------- | ------------------------------------------ | -------------------- |
+| **Auth & Account**      | Authentication, session management, account profile, onboarding | Users, sessions, accounts, OAuth links     | P03                  |
+| **Project Management**  | Project CRUD, lifecycle, ownership, planning stages             | Projects                                   | P04                  |
+| **Discovery**           | Adaptive Q&A, idea analysis, confirmed context                  | Discovery drafts, confirmed context        | P05                  |
+| **Tech Stack**          | Stack recommendation, selection, compatibility                  | Tech stack drafts, selections              | P05                  |
+| **Feature Canvas**      | Feature/subfeature hierarchy, graph layout, wireframe           | Feature graph, wireframe state             | P07                  |
+| **PRD & AC**            | Document editing, version history, generation                   | PRD documents, AC documents, versions      | P08                  |
+| **Design**              | Screen-based design, HTML artifact, editing                     | Design artifacts, screens, proposals       | P09                  |
+| **Build**               | Task decomposition, dependencies, kanban, canvas                | Task plans, tasks, phases                  | P10                  |
+| **Workspace Assistant** | Composer, proposals, conversation history                       | Conversations, proposals                   | P08–P10              |
+| **AI Execution**        | Operation registration, provider dispatch, output validation    | Execution records, operation metadata      | P06                  |
+| **Billing & Usage**     | Subscriptions, usage accounting, plan enforcement               | Subscriptions, usage records, transactions | P12                  |
+| **Admin**               | User management, operational oversight                          | (Derived from authoritative data)          | P13                  |
+
+## Authentication and Authorization
+
+### Architecture
+
+- Better Auth owns authentication identity, OAuth accounts, and sessions (P03).
+- Application account profiles link to Better Auth user identity via `userId`.
+- Every protected operation derives identity from trusted server-side session, not from browser-supplied `ownerId`.
+- Authorization is enforced at the service layer, not only in route guards.
+
+### Authorization Boundaries
+
+| Operation            | Authorization Check                              | Enforcement Layer |
+| -------------------- | ------------------------------------------------ | ----------------- |
+| Project listing      | Authenticated, own projects only                 | Service           |
+| Project read         | Authenticated, owner match                       | Service           |
+| Project mutation     | Authenticated, owner match                       | Service           |
+| Artifact read        | Authenticated, project owner                     | Service           |
+| Artifact mutation    | Authenticated, project owner                     | Service           |
+| Version history      | Authenticated, project owner                     | Service           |
+| Restore              | Authenticated, project owner                     | Service           |
+| Assistant operations | Authenticated, project owner                     | Service           |
+| Generation requests  | Authenticated, project owner, entitlement check  | Service           |
+| Account data         | Authenticated, own account                       | Service           |
+| Billing data         | Authenticated, own account                       | Service           |
+| Admin operations     | Authenticated, admin role (server-authoritative) | Service           |
+
+### Error Behavior
+
+- Unauthenticated: 401
+- Unauthorized: 403 (no information about existence)
+- Not found: 404 (indistinguishable from unauthorized for resources)
+- Archived/deleted: 404 or 410
+
+## Service Orchestration
+
+### Request Flow
+
+```
+UI → Typed client-facing contract (shared types)
+   → Server transport boundary (server function / route)
+   → Authentication (Better Auth session)
+   → Authorization (ownership + entitlement)
+   → Domain operation (feature/domain logic)
+   → Persistence (Drizzle ORM → PostgreSQL)
+   → Validated response (Zod schema)
+```
+
+### Transport
+
+- TanStack Start server functions for direct UI-to-server operations.
+- Server routes for webhook endpoints (Midtrans).
+- Streaming responses for AI generation.
+- Internal server-only functions for worker-orchestrated operations.
+
+## Transaction Architecture
+
+### Operations Requiring Database Transactions
+
+| Operation                    | Preconditions                          | Write Set                  | Concurrency           |
+| ---------------------------- | -------------------------------------- | -------------------------- | --------------------- |
+| Project creation             | Authenticated, within plan limit       | Project record             | Optimistic            |
+| Draft confirmation           | Valid draft state                      | Project stage + artifact   | Optimistic            |
+| Planning stage transition    | Valid transition, prereqs met          | Project stage              | Optimistic            |
+| Artifact publication         | Valid artifact, source revision match  | Artifact + version         | Optimistic (revision) |
+| Version creation             | Source revision match                  | Artifact version           | Optimistic            |
+| Version restoration          | Valid restore target                   | Artifact + new version     | Optimistic            |
+| Assistant-generated mutation | Valid proposal, base revision match    | Artifact + proposal        | Optimistic            |
+| Usage reservation            | Active entitlement, sufficient balance | Usage record               | Optimistic            |
+| Usage reconciliation         | Valid execution record                 | Usage + execution          | Idempotent            |
+| Subscription change          | Valid transition                       | Subscription               | Optimistic            |
+| Payment webhook              | Idempotency key, valid signature       | Transaction + subscription | Idempotent            |
+
+### Long-Running External Calls
+
+- AI inference, payment provider calls, and remote asset operations MUST NOT hold database transactions open.
+- Pattern: Register operation → Execute externally → Validate output → Atomic publication.
+
+## Concurrency Architecture
+
+### Stale-Write Protection
+
+Consistent optimistic concurrency using artifact revision identifiers:
+
+- PRD: `documentRevision`, `meaningfulRevision`, source discovery/stack/feature revisions
+- AC: workspace `revision`, source PRD revisions
+- Design: `versionId`, `sourceReferences`
+- Tasks: `planRevision`, `progressRevision`, source artifact revisions
+- Project-level: `updatedAt`, `expectedUpdatedAt`
+
+### Content vs. Presentation Updates
+
+Design distinguishes:
+
+- `updateDesignContent`: Changes screen HTML, advances `versionId`, requires `baseVersionId`
+- `updateDesignLayout`: Changes position/device/viewport only, no content revision
+
+Layout-only changes do not affect content revisions or downstream generation validity.
+
+### Conflict Response
+
+- Stale mutation → reject with `outdated` or conflict error.
+- Delayed generation result → source revision check prevents overwriting newer user edits.
+- Multiple tabs → revision check ensures last-write-wins with staleness detection.
+
+## AI Execution Architecture
+
+### Operation Classification
+
+| Category              | Operations                                         | Streaming | Durability              |
+| --------------------- | -------------------------------------------------- | --------- | ----------------------- |
+| Interactive streaming | PRD/AC/Design/Task generation, assistant revisions | Yes       | Must survive navigation |
+| Short structured      | Discovery analysis, tech-stack recommendation      | No        | May be synchronous      |
+| Local deterministic   | Proposal review, artifact export                   | No        | N/A                     |
+
+### Execution Lifecycle
+
+```
+Request → Auth + Authorization → Entitlement → Registration
+  → AI Execution (provider) → Output Validation
+  → Source Revision Verification → Atomic Publication → Usage Reconciliation
+```
+
+### Worker Requirements
+
+Essential worker foundations required before P07:
+
+- Durable execution that survives browser navigation/disconnection.
+- Execution registration and status tracking.
+- Cancellation support.
+- Retry and idempotency for generation operations.
+
+P11 handles remaining recovery, reliability, and operational requirements.
+
+## Usage and Entitlement Architecture
+
+### Usage Measurements (Foundation)
+
+| Measurement                    | Purpose                   | Storage          |
+| ------------------------------ | ------------------------- | ---------------- |
+| Operation type                 | Accounting classification | Execution record |
+| Execution count                | Volume tracking           | Execution record |
+| Provider tokens (input/output) | Cost analysis             | Execution record |
+| Model identity                 | Tier tracking             | Execution record |
+| Account + project identity     | Ownership                 | Execution record |
+| Execution status               | Validity                  | Execution record |
+| Timestamps                     | Period tracking           | Execution record |
+
+### Plan Structure (Current)
+
+| Plan    | Project Limit | AI Agent | Extra Usage | Monthly Allowance |
+| ------- | ------------- | -------- | ----------- | ----------------- |
+| Free    | 1             | No       | No          | 100               |
+| Starter | 3             | No       | No          | 100               |
+| Pro     | Unlimited     | Yes      | Yes         | 100               |
+| Max     | Unlimited     | Yes      | Yes         | 250               |
+
+### Entitlement Enforcement (Foundational, P06)
+
+- Project creation limits by plan.
+- AI operation availability by plan/entitlement.
+- Usage allowance enforcement.
+- Administrative restrictions.
+
+### Note on P00 Discrepancy
+
+P00 documented "Free has 3 projects". Current source code confirms **Free = 1 project**, **Starter = 3 projects**. The current implementation is correct; P00 documentation was inaccurate. This is corrected in this architecture.
+
+## Security Architecture
+
+### Server/Client Boundaries
+
+- Import protection enforced at build time (vite.config.ts `importProtection`).
+- Browser bundles cannot import: `pg`, `drizzle-orm`, `drizzle-kit`, `pg-boss`, `better-auth`, `pino`, `midtrans-client`, `ai`, `@ai-sdk/openai-compatible`, `src/server/**`, `src/db/**`, `worker/**`.
+- SSR gets fresh QueryClient per request.
+
+### Trust Boundaries
+
+- Server-only credentials (DB, AI, payment) never reach client bundles.
+- Generated HTML is untrusted: Design documents render in `sandbox=""` iframes.
+- Editing uses `allow-scripts` only, never `allow-same-origin`.
+- Every iframe `postMessage` validated with Zod schemas: source window, session, project, artifact, version, screen must match.
+- External/model-generated JSON validated with schema parsing.
+
+### Data Sensitivity
+
+| Category              | Sensitivity | Handling                       |
+| --------------------- | ----------- | ------------------------------ |
+| Credentials / secrets | Critical    | Server-only, never in logs     |
+| Session tokens        | Critical    | Server-only, HTTP-only cookies |
+| Project content       | Sensitive   | Not in telemetry               |
+| Provider API keys     | Critical    | Server-only                    |
+| Payment information   | Critical    | Never stored; Midtrans handles |
+| Usage/analytics       | Internal    | May appear in admin            |
+
+## Confirmed Infrastructure Requirements
+
+| Component        | Status                      | Phase                                 |
+| ---------------- | --------------------------- | ------------------------------------- |
+| PostgreSQL       | Dormant                     | P02                                   |
+| Drizzle ORM      | Dormant                     | P02                                   |
+| Better Auth      | Dormant                     | P03                                   |
+| 9Router / AI SDK | Dormant                     | P06                                   |
+| pg-boss          | Dormant                     | P06 (worker foundations) / P11 (full) |
+| Midtrans         | Dormant                     | P12                                   |
+| Pino             | Dormant                     | P14                                   |
+| Sentry           | Partially active (dev only) | P14                                   |
+| Caddy            | Planned                     | P14                                   |

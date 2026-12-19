@@ -16,7 +16,6 @@ import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { computeHierarchyRevision } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { FeatureHierarchyNode } from '@/features/feature-canvas/domain/hierarchy-schema'
-import type { ProjectSitemapState, SitemapPage } from '@/features/sitemap/domain/sitemap-schema'
 import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
 import { WIREFRAME_DEVICE_VIEWPORTS } from '@/features/wireframe/domain/wireframe-schema'
 import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
@@ -90,53 +89,6 @@ function scopeToggles(container: HTMLElement): HTMLButtonElement[] {
   return Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'))
 }
 
-function sitemapPages(): SitemapPage[] {
-  return [
-    {
-      id: 'page_tickets',
-      parentPageId: null,
-      name: 'Ticket Inbox',
-      slug: '/tickets',
-      title: 'Ticket Inbox | Helpdesk',
-      description: 'Browse support tickets across the workspace.',
-      sections: [
-        {
-          id: 'sec_search',
-          title: 'Search and filters',
-          linkedFeatureIds: ['feat_inbox'],
-          order: 0,
-        },
-        {
-          id: 'sec_list',
-          title: 'Ticket list',
-          linkedFeatureIds: ['feat_inbox'],
-          order: 1,
-        },
-      ],
-      linkedFeatureIds: ['feat_inbox'],
-      order: 0,
-    },
-    {
-      id: 'page_reports',
-      parentPageId: 'page_tickets',
-      name: 'Reports',
-      slug: '/reports',
-      title: 'Reports | Helpdesk',
-      description: 'Support volume and resolution trends.',
-      sections: [
-        {
-          id: 'sec_volume',
-          title: 'Ticket volume',
-          linkedFeatureIds: ['feat_reports'],
-          order: 0,
-        },
-      ],
-      linkedFeatureIds: ['feat_reports'],
-      order: 1,
-    },
-  ]
-}
-
 function featureNodes(): FeatureHierarchyNode[] {
   return [
     {
@@ -169,23 +121,92 @@ function featureNodes(): FeatureHierarchyNode[] {
   ]
 }
 
-function seedProject(
-  options: { sitemapState?: ProjectSitemapState; wireframeState?: ProjectWireframeState } = {},
-): ProjectRecord {
-  const nodes = featureNodes()
-  const sitemapState: ProjectSitemapState = options.sitemapState ?? {
+function canonicalWireframe(): ProjectWireframeState {
+  return {
     projectId: PROJECT_ID,
-    revision: 'map_legacy',
-    sourceHierarchyRevision: computeHierarchyRevision(nodes),
+    revision: 'wire_canonical',
+    layoutRevision: 1,
+    sourceRevision: 'scope',
     applicability: 'applicable',
     notApplicableReason: '',
-    pages: sitemapPages(),
-    positions: {},
-    hasInitialLayout: true,
-    viewport: null,
+    pages: [
+      {
+        pageId: 'page_tickets',
+        sourceRevision: 'scope',
+        name: 'Ticket Inbox',
+        slug: '/tickets',
+        title: 'Ticket Inbox | Helpdesk',
+        description: 'Browse support tickets across the workspace.',
+        parentPageId: null,
+        order: 0,
+        linkedFeatureIds: ['feat_inbox'],
+        layout: 'table-list',
+        sectionLayouts: [
+          {
+            sectionId: 'sec_search',
+            title: 'Search and filters',
+            linkedFeatureIds: ['feat_inbox'],
+            layoutType: 'form',
+            content: { description: 'Search tickets.', placeholder: { rows: 3 } },
+            order: 0,
+            manuallyEdited: false,
+          },
+          {
+            sectionId: 'sec_list',
+            title: 'Ticket list',
+            linkedFeatureIds: ['feat_inbox'],
+            layoutType: 'table-list',
+            content: { description: 'Ticket list.', placeholder: { rows: 4 } },
+            order: 1,
+            manuallyEdited: false,
+          },
+        ],
+        manuallyEdited: false,
+        device: 'desktop',
+        position: { x: 96, y: 96 },
+        updatedAt: NOW,
+      },
+      {
+        pageId: 'page_reports',
+        sourceRevision: 'scope',
+        name: 'Reports',
+        slug: '/reports',
+        title: 'Reports | Helpdesk',
+        description: 'Support volume trends.',
+        parentPageId: 'page_tickets',
+        order: 1,
+        linkedFeatureIds: ['feat_reports'],
+        layout: 'reporting',
+        sectionLayouts: [
+          {
+            sectionId: 'sec_volume',
+            title: 'Ticket volume',
+            linkedFeatureIds: ['feat_reports'],
+            layoutType: 'table-list',
+            content: { description: 'Volume trends.', placeholder: { rows: 5 } },
+            order: 0,
+            manuallyEdited: false,
+          },
+        ],
+        manuallyEdited: false,
+        device: 'desktop',
+        position: { x: 500, y: 96 },
+        updatedAt: NOW,
+      },
+    ],
+    positions: {
+      page_tickets: { x: 96, y: 96 },
+      page_reports: { x: 2000, y: 1200 },
+    },
+    canvasState: {},
+    conflicts: [],
     generatorVersion: 2,
     updatedAt: NOW,
   }
+}
+
+function seedProject(options: { wireframeState?: ProjectWireframeState } = {}): ProjectRecord {
+  const nodes = featureNodes()
   return ProjectRecordSchema.parse({
     id: PROJECT_ID,
     ownerId: TEST_USER.id,
@@ -205,6 +226,15 @@ function seedProject(
     },
     acceptancePreview: null,
     taskGraphPreview: null,
+    confirmedDiscovery: {
+      projectId: PROJECT_ID,
+      projectName: 'Helpdesk',
+      ideaText: 'Support ticket workspace.',
+      categoryKey: 'generic',
+      analysisSummary: 'Confirmed requirements.',
+      items: [],
+      confirmedAt: NOW,
+    },
     featureCanvasState: {
       projectId: PROJECT_ID,
       hierarchyRevision: computeHierarchyRevision(nodes),
@@ -218,8 +248,7 @@ function seedProject(
       scopeExclusions: [],
       updatedAt: NOW,
     },
-    sitemapState,
-    ...(options.wireframeState ? { wireframeState: options.wireframeState } : {}),
+    wireframeState: options.wireframeState ?? canonicalWireframe(),
   })
 }
 
@@ -391,7 +420,7 @@ describe('R4 Wireframe workspace UI', () => {
         ?.textContent,
     ).toContain('Ticket list')
 
-    // Selecting the frame surface opens the right inspector bound to Sitemap metadata.
+    // Selecting the frame surface opens the right inspector bound to page metadata.
     await clickElement(surface ?? null)
     await flushUi(3)
     expect(surface?.className).toContain('border-accent')
@@ -625,7 +654,7 @@ describe('R4 Wireframe workspace UI', () => {
     expect(listSection?.textContent).toContain('Ticket trends and resolution metrics.')
     expect(listSection?.getAttribute('data-layout-type')).toBe('reporting')
 
-    // Section rename goes through canonical Sitemap and keeps manual wireframe content.
+    // Section rename keeps manual wireframe content.
     const titleInput = container.querySelector<HTMLInputElement>('#wireframe-section-title')
     await setInputValue(titleInput!, 'Ticket metrics')
     await act(async () => {
@@ -636,7 +665,7 @@ describe('R4 Wireframe workspace UI', () => {
     expect(listSection?.textContent).toContain('Ticket trends and resolution metrics.')
     expect(listSection?.getAttribute('data-layout-type')).toBe('reporting')
 
-    // Reorder goes through canonical Sitemap and keeps stable section ids.
+    // Reorder keeps stable section ids.
     const moveUp = findButtonByText(editor ?? container, 'Move up')
     expect(moveUp?.disabled).toBe(false)
     await clickElement(moveUp)
@@ -730,7 +759,7 @@ describe('R4 Wireframe workspace UI', () => {
     expect(persisted?.featureCanvasState?.nodes.map((node) => node.id)).toContain('feat_reports')
   })
 
-  it('adds and deletes sections directly in Wireframe without a Sitemap workflow', async () => {
+  it('adds and deletes sections directly in Wireframe', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
     const projectService = createMockProjectService()
     await renderWireframeRoute({ projectService })
@@ -758,33 +787,5 @@ describe('R4 Wireframe workspace UI', () => {
         ticketsSurface?.querySelectorAll<HTMLElement>('[data-wireframe-section-id]') ?? [],
       ),
     ).toHaveLength(2)
-  })
-
-  it('shows an honest not-applicable state for API-only projects without fabricating frames', async () => {
-    const notApplicable: ProjectSitemapState = {
-      projectId: PROJECT_ID,
-      revision: 'sitemap_na',
-      sourceHierarchyRevision: computeHierarchyRevision(featureNodes()),
-      applicability: 'not-applicable',
-      notApplicableReason: 'This backend-only service has no user-facing pages.',
-      pages: [],
-      positions: {},
-      hasInitialLayout: true,
-      viewport: null,
-      generatorVersion: 2,
-      updatedAt: NOW,
-    }
-    seedMockProjectLibrary({
-      ownerId: TEST_USER.id,
-      projects: [seedProject({ sitemapState: notApplicable })],
-    })
-    const projectService = createMockProjectService()
-    await renderWireframeRoute({ projectService })
-    await enterWireframe()
-
-    expect(container.textContent).toContain('Wireframe is not applicable')
-    expect(container.textContent).toContain('This backend-only service has no user-facing pages.')
-    expect(container.querySelectorAll('[data-testid="wireframe-frame"]')).toHaveLength(0)
-    expect(container.querySelector('[data-testid="wireframe-canvas"]')).toBeNull()
   })
 })

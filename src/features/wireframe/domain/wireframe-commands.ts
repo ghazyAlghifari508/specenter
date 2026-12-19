@@ -611,7 +611,7 @@ export function wireframeNeedsPersistence(
   if (!persisted) return true
   if (persisted.generatorVersion !== next.generatorVersion) return true
   if (persisted.applicability !== next.applicability) return true
-  if (persisted.sourceSitemapRevision !== next.sourceSitemapRevision) return true
+  if (persisted.sourceRevision !== next.sourceRevision) return true
   if (persisted.notApplicableReason !== next.notApplicableReason) return true
   if (persisted.revision !== next.revision) return true
   if (persisted.pages.length !== next.pages.length) return true

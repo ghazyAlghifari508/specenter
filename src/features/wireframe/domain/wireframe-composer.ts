@@ -342,7 +342,7 @@ export function createWireframePage(
   const sections = [...page.sections].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
   return {
     pageId: page.pageId,
-    sourceSitemapRevision: snapshot.sourceSitemapRevision,
+    sourceRevision: snapshot.sourceRevision,
     name: page.name,
     slug: page.slug,
     title: page.title,

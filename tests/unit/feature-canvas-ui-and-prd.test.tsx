@@ -331,7 +331,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(viewToggles).not.toContain('Explorer')
 
     // Wireframe is the second Scope mode and derives screens directly from
-    // the confirmed Features Map without a Sitemap step.
+    // the confirmed Features Map.
     const wireframeToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).find((btn) => btn.textContent?.trim() === 'Wireframe')

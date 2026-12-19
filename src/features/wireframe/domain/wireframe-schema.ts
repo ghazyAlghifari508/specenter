@@ -69,8 +69,8 @@ export type WireframeViewportState = z.infer<typeof WireframeViewportStateSchema
 
 export const WireframePageSchema = z.object({
   pageId: z.string().min(1),
-  /** Legacy provenance retained for compatibility; wireframe now owns structure. */
-  sourceSitemapRevision: z.string().min(1),
+  /** Source (scope/feature-canvas) revision this page was derived from. */
+  sourceRevision: z.string().min(1),
   /** Canonical page identity and metadata owned by Wireframe. */
   name: z.string().min(1).optional(),
   slug: z.string().min(1).optional(),
@@ -99,7 +99,7 @@ export const WireframeConflictSchema = z.object({
   pageId: z.string().min(1).nullable(),
   kind: z.enum(['missing-page', 'missing-section', 'orphaned-section']),
   message: z.string().min(1),
-  sourceSitemapRevision: z.string().min(1),
+  sourceRevision: z.string().min(1),
 })
 export type WireframeConflict = z.infer<typeof WireframeConflictSchema>
 
@@ -107,7 +107,7 @@ export const ProjectWireframeStateSchema = z.object({
   projectId: z.string().min(1),
   revision: z.string().min(1),
   layoutRevision: z.number().int().min(1),
-  sourceSitemapRevision: z.string().min(1),
+  sourceRevision: z.string().min(1),
   applicability: z.enum(['applicable', 'not-applicable']),
   notApplicableReason: z.string().default(''),
   pages: z.array(WireframePageSchema),

@@ -37,12 +37,12 @@ export function computeWireframeRevision(
 ): string {
   const payload = JSON.stringify({
     projectId: state.projectId,
-    sourceSitemapRevision: state.sourceSitemapRevision,
+    sourceRevision: state.sourceRevision,
     applicability: state.applicability,
     notApplicableReason: state.notApplicableReason,
     pages: sortWireframePages(state.pages).map((page) => ({
       pageId: page.pageId,
-      sourceSitemapRevision: page.sourceSitemapRevision,
+      sourceRevision: page.sourceRevision,
       name: page.name ?? null,
       slug: page.slug ?? null,
       title: page.title ?? null,

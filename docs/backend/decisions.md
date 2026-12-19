@@ -1,42 +1,94 @@
-# P00 — Architectural Decisions
+# Specenter — Architectural Decisions
 
 ## Accepted Decisions
 
-| ID | Decision | Rationale | Affected Phases |
-|---|---|---|---|
-| D01 | Integrated Full-Stack Modular Monolith | Single repo, single deployment; avoids microservice complexity for this scale | All |
-| D02 | Dedicated Worker for durable generation | Long-running AI generation must not block web process; pg-boss for job lifecycle | P07–P11 |
-| D03 | Drizzle ORM over raw SQL | Type-safe queries, schema migrations, existing configuration | P02 |
-| D04 | Better Auth for authentication | Supports Google/GitHub OAuth, Drizzle adapter, TanStack Start cookies | P03 |
-| D05 | 9Router as AI gateway | OpenAI-compatible, supports structured outputs and streaming | P06 |
-| D06 | Midtrans for payments | Supports Indonesian payment methods (QRIS, VA, GoPay, etc.) | P12 |
-| D07 | Pino for logging | Structured JSON logging, performance, existing server boundary | P14 |
-| D08 | Sentry for error monitoring | Dormant without DSN; tracesSampleRate 0.1 in production, 1.0 in dev | P14 |
-| D09 | localStorage for prototype | No DB setup needed during frontend development; versioned keys | F01–F26 |
-| D10 | Service interface pattern | Mock/real swap without consumer changes | All migration phases |
-| D11 | Domain logic in features/domain | Services orchestrate; domain owns rules and validation | All |
-| D12 | Sandboxed iframe for Design rendering | Generated HTML is untrusted; prevents XSS | P09 |
+| ID  | Decision                                                                                  | Status   | Rationale                                                                        | Affected Phases      |
+| --- | ----------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- | -------------------- |
+| D01 | Integrated Full-Stack Modular Monolith                                                    | ACCEPTED | Single repo, single deployment; avoids microservice complexity for this scale    | All                  |
+| D02 | Dedicated Worker for durable generation                                                   | ACCEPTED | Long-running AI generation must not block web process; pg-boss for job lifecycle | P06–P11              |
+| D03 | Drizzle ORM over raw SQL                                                                  | ACCEPTED | Type-safe queries, schema migrations, existing configuration                     | P02                  |
+| D04 | Better Auth for authentication                                                            | ACCEPTED | Supports Google/GitHub OAuth, Drizzle adapter, TanStack Start cookies            | P03                  |
+| D05 | 9Router as AI gateway                                                                     | ACCEPTED | OpenAI-compatible, supports structured outputs and streaming                     | P06                  |
+| D06 | Midtrans for payments                                                                     | ACCEPTED | Supports Indonesian payment methods (QRIS, VA, GoPay, etc.)                      | P12                  |
+| D07 | Pino for logging                                                                          | ACCEPTED | Structured JSON logging, performance, existing server boundary                   | P14                  |
+| D08 | Sentry for error monitoring                                                               | ACCEPTED | Dormant without DSN; tracesSampleRate 0.1 in production, 1.0 in dev              | P14                  |
+| D09 | localStorage for prototype                                                                | ACCEPTED | No DB setup needed during frontend development; versioned keys                   | F01–F26              |
+| D10 | Service interface pattern                                                                 | ACCEPTED | Mock/real swap without consumer changes                                          | All migration phases |
+| D11 | Domain logic in features/domain                                                           | ACCEPTED | Services orchestrate; domain owns rules and validation                           | All                  |
+| D12 | Sandboxed iframe for Design rendering                                                     | ACCEPTED | Generated HTML is untrusted; prevents XSS                                        | P09                  |
+| D13 | Account as application identity                                                           | ACCEPTED | Application profile linked to Better Auth user, not duplicating auth identity    | P03                  |
+| D14 | Server-authoritative admin flag                                                           | ACCEPTED | Admin flag on account record, seeded via config/env, not browser-supplied        | P03                  |
+| D15 | Optimistic concurrency via revisions                                                      | ACCEPTED | All artifact mutations check revision match before write                         | P04–P10              |
+| D16 | Content vs layout separation (Design)                                                     | ACCEPTED | `updateDesignContent` advances version; `updateDesignLayout` does not            | P09                  |
+| D17 | JSONB for cohesive artifacts                                                              | ACCEPTED | Discovery drafts, tech-stack drafts, wireframe, assistant state stored as JSONB  | P05–P10              |
+| D18 | Wireframe is active feature, not legacy                                                   | ACCEPTED | Wireframe is consumed by feature-canvas-page; NOT excluded                       | P07                  |
+| D19 | Sitemap explicitly excluded                                                               | ACCEPTED | Sitemap is not part of intended product scope. No tables, endpoints, or UI.      | All                  |
+| D20 | Free = 1 project, Starter = 3 projects                                                    | ACCEPTED | Corrected from P00 inaccuracy. Current source code is authoritative.             | P04, P12             |
+| D21 | Build = Task (internal id only)                                                           | ACCEPTED | User-facing name is Build; internal identifiers may remain `task`                | P10                  |
+| D22 | Admin audit trails deferred                                                               | ACCEPTED | Not a confirmed requirement; add if needed in P13                                | P13                  |
+| D23 | AI operation classification: interactive streaming, short structured, local deterministic | ACCEPTED | Classification drives streaming, durability, and worker requirements             | P06                  |
+| D24 | Worker foundations move to P06                                                            | ACCEPTED | Essential durable execution required before P07 generation operations            | P06                  |
+| D25 | Usage measurements separate from commercial policy                                        | ACCEPTED | Factual execution data stored; billing policy applied at read time               | P06, P12             |
 
 ## Proposed Decisions (Requiring User Approval)
 
-| ID | Question | Options | Technical Implications | Recommended | Deadline Phase | Blocks P01? |
-|---|---|---|---|---|---|---|
-| UD01 | Subscription vs credit top-up for usage | (a) Monthly subscription with usage allowance; (b) Pay-as-you-go credits | (a) Simpler, matches current mock; (b) More flexible, complex accounting | Monthly subscription with usage allowance | P12 | No |
-| UD02 | Usage accounting unit | (a) Per-operation tokens; (b) Character-based; (c) Request count | Mock currently uses "operations" — keep simple | Request count with weight per operation type | P06 | No |
-| UD03 | Plan entitlements (free vs pro vs max) | Current mock: free (3 projects, basic), pro (unlimited, full), max (enterprise) | Keep existing plan structure from mock | Keep current | P12 | No |
-| UD04 | Project deletion and retention | (a) Soft delete with retention period; (b) Hard delete; (c) Archive only | Mock supports archive and hard delete | Soft delete with 30-day retention | P04 | No |
-| UD05 | Artifact versioning depth | (a) Unlimited; (b) Last N versions; (c) Per-plan limits | Mock stores all versions | Last 50 versions per artifact | P08 | No |
-| UD06 | Existing prototype data migration | (a) In-place migration script; (b) Fresh start for fullstack; (c) Manual export/import | LocalStorage data can be migrated via script | In-place migration when first deploying | P14 | No |
-| UD07 | AI model selection | (a) 9Router default; (b) Configurable per-operation; (c) Plan-based model tier | 9Router supports multiple models; simpler = single default | Single 9Router default, model tier per plan | P06 | No |
-| UD08 | Admin role provisioning | (a) Env-var allow-list; (b) Admin flag on account; (c) Separate admin table | Current mock uses `VITE_MOCK_ADMIN_ACCOUNT_IDS` | Admin flag on account, seeded via config | P03 | No |
-| UD09 | Subscription renewal | (a) Automatic; (b) Manual; (c) Both configurable | Midtrans supports both | Automatic with manual option | P12 | No |
+| ID   | Question                                | Options                                                                                            | Technical Implications                                                               | Recommendation                                 | Deadline Phase | Blocks P01? | Blocks P02? |
+| ---- | --------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------- | -------------- | ----------- | ----------- |
+| UD01 | Subscription vs credit top-up for usage | (a) Monthly subscription with usage allowance; (b) Pay-as-you-go credits                           | (a) Simpler, matches current mock; (b) More flexible, complex accounting             | Monthly subscription with usage allowance      | P12            | No          | No          |
+| UD02 | Usage accounting unit                   | (a) Per-operation tokens; (b) Character-based; (c) Request count                                   | Mock currently uses "operations" — keep simple                                       | Request count with weight per operation type   | P06            | No          | No          |
+| UD03 | Plan entitlements (free vs pro vs max)  | Current mock: free (1 project), starter (3), pro (unlimited, full AI), max (unlimited, enterprise) | Keep existing plan structure from mock. **Note: corrected from P00** (free=1, not 3) | Keep current                                   | P12            | No          | No          |
+| UD04 | Project deletion and retention          | (a) Soft delete with retention period; (b) Hard delete; (c) Archive only                           | Mock supports archive and hard delete                                                | Soft delete with 30-day retention              | P04            | No          | No          |
+| UD05 | Artifact versioning depth               | (a) Unlimited; (b) Last N versions; (c) Per-plan limits                                            | Mock stores all versions                                                             | Last 50 versions per artifact                  | P08            | No          | No          |
+| UD06 | Existing prototype data migration       | (a) In-place migration script; (b) Fresh start for fullstack; (c) Manual export/import             | localStorage data can be migrated via script                                         | In-place migration when first deploying        | P14            | No          | No          |
+| UD07 | AI model selection                      | (a) 9Router default; (b) Configurable per-operation; (c) Plan-based model tier                     | 9Router supports multiple models; simpler = single default                           | Single 9Router default, model tier per plan    | P06            | No          | No          |
+| UD08 | Admin role provisioning                 | (a) Env-var allow-list; (b) Admin flag on account; (c) Separate admin table                        | Current mock uses `VITE_MOCK_ADMIN_ACCOUNT_IDS`                                      | Admin flag on account, seeded via config (D14) | P03            | No          | No          |
+| UD09 | Subscription renewal                    | (a) Automatic; (b) Manual; (c) Both configurable                                                   | Midtrans supports both                                                               | Automatic with manual option                   | P12            | No          | No          |
+
+## Unresolved Decisions (Status Unchanged)
+
+| ID   | Question                      | Status     | Notes                                      |
+| ---- | ----------------------------- | ---------- | ------------------------------------------ |
+| UD01 | Subscription vs credit top-up | UNRESOLVED | Not blocking architecture                  |
+| UD02 | Usage accounting unit         | UNRESOLVED | Not blocking architecture                  |
+| UD03 | Plan entitlements             | UNRESOLVED | Current mock structure documented          |
+| UD04 | Project deletion retention    | UNRESOLVED | Soft delete modeled, retention period open |
+| UD05 | Artifact versioning depth     | UNRESOLVED | 50-version cap modeled as default          |
+| UD06 | Prototype data migration      | UNRESOLVED | Not needed until production deployment     |
+| UD07 | AI model selection            | UNRESOLVED | Not blocking architecture                  |
+| UD08 | Admin role provisioning       | UNRESOLVED | D14 captures preferred approach            |
+| UD09 | Subscription renewal          | UNRESOLVED | Not blocking architecture                  |
+
+## Resolved Decisions (During P01)
+
+| ID  | Decision                     | Status   | Resolution                                                      |
+| --- | ---------------------------- | -------- | --------------------------------------------------------------- |
+| —   | Sitemap exclusion            | RESOLVED | Explicitly removed from product scope per user instruction      |
+| —   | Free plan project limit (1)  | RESOLVED | Corrected from P00 error; current source code is authoritative  |
+| —   | Wireframe status             | RESOLVED | Confirmed active — consumed by Feature Canvas page              |
+| —   | Worker foundations timing    | RESOLVED | Move essential foundations to P06; P11 for remaining            |
+| —   | Admin audit trails           | RESOLVED | Deferred; not a confirmed requirement                           |
+| —   | Build (not Task) naming      | RESOLVED | User-facing name is Build; internal identifiers may remain task |
+| —   | Plan entitlement discrepancy | RESOLVED | P00 documented 3 projects for free; actual is 1. Corrected.     |
 
 ## Rejected Alternatives
 
-| Alternative | Reason | Relevant Decision |
-|---|---|---|
-| Microservices architecture | Overkill for current scale; adds operational complexity | D01 |
-| Redis/Sidekiq for job queue | Additional infrastructure; pg-boss shares PostgreSQL | D02 |
-| Prisma over Drizzle | Drizzle has better TypeScript support and smaller bundle | D03 |
-| Next.js over TanStack Start | TanStack Start already in use; migration would be expensive | — |
-| Auth.js over Better Auth | Better Auth has better TanStack Start integration | D04
+| Alternative                          | Reason                                                             | Relevant Decision |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------------- |
+| Microservices architecture           | Overkill for current scale; adds operational complexity            | D01               |
+| Redis/Sidekiq for job queue          | Additional infrastructure; pg-boss shares PostgreSQL               | D02               |
+| Prisma over Drizzle                  | Drizzle has better TypeScript support and smaller bundle           | D03               |
+| Next.js over TanStack Start          | TanStack Start already in use; migration would be expensive        | —                 |
+| Auth.js over Better Auth             | Better Auth has better TanStack Start integration                  | D04               |
+| Event sourcing for artifact versions | No demonstrated requirement; simpler version history sufficient    | —                 |
+| Collaborative editing infrastructure | No demonstrated requirement                                        | —                 |
+| Separate Wireframe/Sitemap route     | Wireframe integrated into Feature Canvas; no separate route needed | D18               |
+| Restoring Sitemap feature            | Explicitly removed from product scope                              | D19               |
+
+## Explicitly Excluded Product Scope
+
+- **Sitemap**: No database table, API, UI, generation, or persistence. Residual schema references exist for legacy migration only.
+- **Credit top-up**: Not approved commercial policy.
+- **Pay-as-you-go credits**: Not approved (UD01).
+- **Wireframe as separate surface**: Integrated into Feature Canvas; not a separate workspace.
+- **CLI integration**: Not confirmed active (schema exists, mock exists, implement route redirects to tasks).
+- **Separate List view for tasks**: Replaced by Phases view.
