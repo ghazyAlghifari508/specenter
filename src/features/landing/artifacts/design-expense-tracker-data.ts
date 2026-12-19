@@ -47,6 +47,7 @@ export interface TransactionCategory {
   readonly id: string
   readonly label: string
   readonly icon: LucideIcon
+  /** Monochromatic hex — distinct enough to read on both light and dark surfaces. */
   readonly color: string
   readonly share: number
   readonly amount: string
@@ -56,7 +57,7 @@ export const CATEGORY_HOUSING: TransactionCategory = {
   id: 'housing',
   label: 'Housing',
   icon: Home,
-  color: '#254b3d',
+  color: '#4a4a4a',
   share: 38,
   amount: '$1,020.30',
 }
@@ -65,7 +66,7 @@ export const CATEGORY_GROCERIES: TransactionCategory = {
   id: 'groceries',
   label: 'Groceries',
   icon: ShoppingBasket,
-  color: '#6e8b70',
+  color: '#6b6b6b',
   share: 19,
   amount: '$510.15',
 }
@@ -74,7 +75,7 @@ export const CATEGORY_DINING: TransactionCategory = {
   id: 'dining',
   label: 'Dining',
   icon: Utensils,
-  color: '#b48858',
+  color: '#808080',
   share: 14,
   amount: '$375.90',
 }
@@ -83,7 +84,7 @@ export const CATEGORY_TRANSPORT: TransactionCategory = {
   id: 'transport',
   label: 'Transport',
   icon: Bus,
-  color: '#849c92',
+  color: '#959595',
   share: 11,
   amount: '$295.35',
 }
@@ -92,7 +93,7 @@ export const CATEGORY_SUBSCRIPTIONS: TransactionCategory = {
   id: 'subscriptions',
   label: 'Subscriptions',
   icon: Music2,
-  color: '#c0a98f',
+  color: '#a8a8a8',
   share: 9,
   amount: '$241.65',
 }
@@ -101,7 +102,7 @@ export const CATEGORY_OTHER: TransactionCategory = {
   id: 'other',
   label: 'Other',
   icon: MoreHorizontal,
-  color: '#a7a08f',
+  color: '#b5b5b5',
   share: 9,
   amount: '$241.65',
 }
@@ -110,7 +111,7 @@ export const CATEGORY_INCOME: TransactionCategory = {
   id: 'income',
   label: 'Income',
   icon: Briefcase,
-  color: '#40644f',
+  color: '#3a7a5e',
   share: 0,
   amount: '$0.00',
 }

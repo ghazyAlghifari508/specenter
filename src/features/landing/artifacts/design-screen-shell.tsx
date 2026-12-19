@@ -1,4 +1,4 @@
-import { Leaf, type LucideIcon } from 'lucide-react'
+import { type LucideIcon } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { CSSProperties, ReactNode } from 'react'
 import { DESIGN_NAV_ITEMS } from './design-expense-tracker-data'
@@ -7,31 +7,48 @@ import { EASE_OUT } from './primitives'
 export const DESIGN_SCREEN_WIDTH = 340
 export const DESIGN_SCREEN_HEIGHT = 420
 
+/** Monochromatic palette using theme CSS variables — matches Task Canvas illustration style. */
 export const DESIGN_PALETTE = {
-  canvas: '#151a17',
-  paper: '#f7f2e8',
-  paperRaised: '#fcf9f2',
-  paperMuted: '#efe9dc',
-  ink: '#1c2a23',
-  inkSoft: '#46564d',
-  muted: '#7d877f',
-  line: '#e3ddcf',
-  lineStrong: '#d4cdbd',
-  forest: '#234a3b',
-  forestDeep: '#18372b',
-  sage: '#74917a',
-  sageSoft: '#dce6da',
-  sageWash: '#e9efe6',
-  sand: '#b78d5d',
-  sandSoft: '#f1e7d6',
-  clay: '#ad684d',
-  income: '#2f7254',
-  white: '#ffffff',
-  screenBorder: '#3c4a42',
+  canvas: 'var(--canvas-background)',
+  grid: 'var(--canvas-grid)',
+  surface: 'var(--surface)',
+  surfaceMuted: 'var(--surface-subtle)',
+  surfaceElevated: 'var(--surface-elevated)',
+  foreground: 'var(--foreground)',
+  foregroundSecondary: 'var(--foreground-secondary)',
+  foregroundMuted: 'var(--foreground-muted)',
+  border: 'var(--border)',
+  borderSubtle: 'var(--border-subtle)',
+  borderStrong: 'var(--border-strong)',
+  accent: 'var(--accent)',
+  accentSubtle: 'var(--accent-subtle)',
+  income: 'var(--success)',
+  ink: 'var(--foreground)',
+  inkSoft: 'var(--foreground-secondary)',
+  muted: 'var(--foreground-muted)',
+  screenBorder: 'var(--border-strong)',
+  screenSurface: 'var(--surface)',
+  line: 'var(--border-subtle)',
+  lineStrong: 'var(--border)',
+  /** Chart fill: muted accent */
+  chartFill: 'var(--accent)',
+  chartFillMuted: 'var(--accent-subtle)',
+  /** Sidebar background — same muted surface as canvas node backgrounds */
+  sidebarSurface: 'var(--canvas-surface)',
+  /** Navigation icon hover/selected */
+  navSelected: 'var(--accent)',
+  navIcon: 'var(--foreground-muted)',
+  /** Category glyph colors */
+  categoryHousing: 'var(--accent)',
+  categoryGroceries: 'var(--foreground-secondary)',
+  categoryDining: 'var(--foreground-muted)',
+  categoryTransport: 'var(--border-strong)',
+  categorySubscriptions: 'var(--foreground-muted)',
+  categoryOther: 'var(--border)',
+  categoryIncome: 'var(--success)',
 } as const
 
-export const DESIGN_DISPLAY_FONT =
-  '"Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif'
+export const DESIGN_DISPLAY_FONT = '"Inter", "SF Pro Text", "Segoe UI", system-ui, sans-serif'
 
 interface ScreenRevealProps {
   readonly visible: boolean
@@ -77,16 +94,21 @@ export function ScreenSidebar({ active }: { readonly active: string }) {
     <aside
       className="flex h-full w-[56px] shrink-0 flex-col items-center justify-between border-r py-3"
       style={{
-        background: DESIGN_PALETTE.paperMuted,
-        borderColor: DESIGN_PALETTE.line,
+        background: DESIGN_PALETTE.sidebarSurface,
+        borderColor: DESIGN_PALETTE.borderSubtle,
       }}
     >
       <div className="flex flex-col items-center gap-3">
         <span
-          className="flex size-[28px] items-center justify-center rounded-[9px]"
-          style={{ background: DESIGN_PALETTE.forest, color: DESIGN_PALETTE.paper }}
+          className="flex size-[28px] items-center justify-center rounded-[8px] border text-[11px] font-bold tracking-tight"
+          style={{
+            background: DESIGN_PALETTE.surfaceElevated,
+            borderColor: DESIGN_PALETTE.border,
+            color: DESIGN_PALETTE.foreground,
+            borderWidth: 1,
+          }}
         >
-          <Leaf size={15} strokeWidth={1.9} aria-hidden="true" />
+          E
         </span>
 
         <nav className="flex flex-col items-center gap-1.5" aria-label={`${active} navigation`}>
@@ -97,10 +119,10 @@ export function ScreenSidebar({ active }: { readonly active: string }) {
               <span
                 key={item.label}
                 title={item.label}
-                className="flex size-[28px] items-center justify-center rounded-[8px]"
+                className="flex size-[28px] items-center justify-center rounded-[7px] transition-colors duration-200"
                 style={{
-                  background: selected ? DESIGN_PALETTE.forest : 'transparent',
-                  color: selected ? DESIGN_PALETTE.paper : DESIGN_PALETTE.muted,
+                  background: selected ? DESIGN_PALETTE.accentSubtle : 'transparent',
+                  color: selected ? DESIGN_PALETTE.accent : DESIGN_PALETTE.navIcon,
                 }}
               >
                 <Icon size={14} strokeWidth={1.8} aria-hidden="true" />
@@ -109,17 +131,6 @@ export function ScreenSidebar({ active }: { readonly active: string }) {
           })}
         </nav>
       </div>
-
-      <span
-        className="flex size-[27px] items-center justify-center rounded-full text-[9px] font-semibold"
-        style={{
-          background: DESIGN_PALETTE.sandSoft,
-          color: DESIGN_PALETTE.forestDeep,
-          border: `1px solid ${DESIGN_PALETTE.lineStrong}`,
-        }}
-      >
-        ML
-      </span>
     </aside>
   )
 }
@@ -137,14 +148,14 @@ export function DesignScreenFrame({
   return (
     <section
       data-design-screen={screen}
-      className="relative flex shrink-0 overflow-hidden rounded-[16px]"
+      className="relative flex shrink-0 overflow-hidden rounded-[10px]"
       style={{
         width: DESIGN_SCREEN_WIDTH,
         height: DESIGN_SCREEN_HEIGHT,
-        background: DESIGN_PALETTE.paper,
-        color: DESIGN_PALETTE.ink,
+        background: DESIGN_PALETTE.surface,
+        color: DESIGN_PALETTE.foreground,
         border: `1px solid ${DESIGN_PALETTE.screenBorder}`,
-        boxShadow: '0 20px 44px rgba(0, 0, 0, 0.36), 0 1px 0 rgba(255, 255, 255, 0.35) inset',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)',
       }}
     >
       <ScreenSidebar active={activeNav} />
@@ -164,19 +175,13 @@ export function ScreenTopBar({
     <div className="flex items-center justify-between">
       <span className="flex items-baseline gap-1">
         <span
-          className="text-[12.5px] leading-none font-semibold tracking-[-0.02em]"
-          style={{ color: DESIGN_PALETTE.forest, fontFamily: DESIGN_DISPLAY_FONT }}
-        >
-          Sage
-        </span>
-        <span
-          className="text-[7.5px] leading-none font-medium tracking-[0.12em] uppercase"
-          style={{ color: DESIGN_PALETTE.muted }}
+          className="text-[11px] leading-none font-semibold tracking-[-0.01em]"
+          style={{ color: DESIGN_PALETTE.foreground }}
         >
           {chapter}
         </span>
       </span>
-      <span className="text-[8px] leading-none" style={{ color: DESIGN_PALETTE.muted }}>
+      <span className="text-[7.5px] leading-none" style={{ color: DESIGN_PALETTE.foregroundMuted }}>
         {right}
       </span>
     </div>
@@ -194,12 +199,14 @@ export function CategoryGlyph({
 }) {
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-[7px]"
+      className="flex shrink-0 items-center justify-center rounded-[6px] border"
       style={{
         width: size,
         height: size,
-        background: `${color}1c`,
+        background: `${color}14`,
         color,
+        borderColor: `${color}28`,
+        borderWidth: 1,
       }}
     >
       <Icon size={size * 0.5} strokeWidth={1.9} aria-hidden="true" />
@@ -210,8 +217,8 @@ export function CategoryGlyph({
 export function ScreenSectionLabel({ children }: { readonly children: ReactNode }) {
   return (
     <span
-      className="text-[7.5px] leading-none font-semibold tracking-[0.11em] uppercase"
-      style={{ color: DESIGN_PALETTE.muted }}
+      className="text-[7px] leading-none font-medium tracking-[0.08em] uppercase"
+      style={{ color: DESIGN_PALETTE.foregroundMuted }}
     >
       {children}
     </span>

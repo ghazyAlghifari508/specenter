@@ -52,19 +52,19 @@ export function ExpenseTrackerInsightsScreen({
     <DesignScreenFrame screen="insights" activeNav="Insights">
       <div className="flex h-full flex-col px-[14px] py-[12px]">
         <ScreenReveal visible={navVisible} rise={3} duration={0.38}>
-          <ScreenTopBar chapter="Personal" right="August 2026" />
+          <ScreenTopBar chapter="Expense Tracker" right="August 2026" />
         </ScreenReveal>
 
         <ScreenReveal visible={contentVisible} delay={0.06} rise={5} className="mt-[14px]">
           <h4
             className="text-[23px] leading-[1.05] font-medium tracking-[-0.025em]"
-            style={{ color: DESIGN_PALETTE.ink, fontFamily: DESIGN_DISPLAY_FONT }}
+            style={{ color: DESIGN_PALETTE.foreground, fontFamily: DESIGN_DISPLAY_FONT }}
           >
             Insights
           </h4>
           <p
             className="mt-[4px] text-[8.5px] leading-[1.35]"
-            style={{ color: DESIGN_PALETTE.muted }}
+            style={{ color: DESIGN_PALETTE.foregroundSecondary }}
           >
             Where your money went this August.
           </p>
@@ -72,16 +72,16 @@ export function ExpenseTrackerInsightsScreen({
 
         <ScreenReveal visible={contentVisible} delay={0.14} rise={5} className="mt-[11px]">
           <div
-            className="rounded-[12px] border px-[11px] py-[10px]"
+            className="rounded-[10px] border px-[11px] py-[10px]"
             style={{
               borderColor: DESIGN_PALETTE.line,
-              background: DESIGN_PALETTE.paperRaised,
+              background: DESIGN_PALETTE.surfaceElevated,
             }}
           >
             <div className="flex items-baseline justify-between">
               <p
                 className="text-[9.5px] leading-none font-semibold tracking-[-0.01em]"
-                style={{ color: DESIGN_PALETTE.ink }}
+                style={{ color: DESIGN_PALETTE.foreground }}
               >
                 Spending distribution
               </p>
@@ -130,13 +130,13 @@ export function ExpenseTrackerInsightsScreen({
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span
                     className="text-[12.5px] leading-none font-semibold tracking-[-0.02em] tabular-nums"
-                    style={{ color: DESIGN_PALETTE.ink }}
+                    style={{ color: DESIGN_PALETTE.foreground }}
                   >
                     $2,685
                   </span>
                   <span
                     className="mt-[3px] text-[6.4px] leading-none font-medium tracking-[0.07em] uppercase"
-                    style={{ color: DESIGN_PALETTE.muted }}
+                    style={{ color: DESIGN_PALETTE.foregroundMuted }}
                   >
                     total spent
                   </span>
@@ -146,24 +146,27 @@ export function ExpenseTrackerInsightsScreen({
               <div className="min-w-0 flex-1">
                 <p
                   className="text-[6.8px] leading-none font-semibold tracking-[0.1em] uppercase"
-                  style={{ color: DESIGN_PALETTE.sage }}
+                  style={{ color: DESIGN_PALETTE.foregroundMuted }}
                 >
                   Top category
                 </p>
                 <p
                   className="mt-[5px] text-[16px] leading-none font-medium tracking-[-0.02em]"
-                  style={{ color: DESIGN_PALETTE.ink, fontFamily: DESIGN_DISPLAY_FONT }}
+                  style={{ color: DESIGN_PALETTE.foreground, fontFamily: DESIGN_DISPLAY_FONT }}
                 >
                   {CATEGORY_HOUSING.label}
                 </p>
                 <p
                   className="mt-[5px] text-[8px] leading-[1.35] tabular-nums"
-                  style={{ color: DESIGN_PALETTE.muted }}
+                  style={{ color: DESIGN_PALETTE.foregroundSecondary }}
                 >
                   {CATEGORY_HOUSING.amount} · {CATEGORY_HOUSING.share}% of spending
                 </p>
                 <div className="my-[8px] h-px w-full" style={{ background: DESIGN_PALETTE.line }} />
-                <p className="text-[7.6px] leading-[1.4]" style={{ color: DESIGN_PALETTE.inkSoft }}>
+                <p
+                  className="text-[7.6px] leading-[1.4]"
+                  style={{ color: DESIGN_PALETTE.foregroundSecondary }}
+                >
                   Essentials account for <span className="font-semibold">68%</span> of monthly
                   spending.
                 </p>
@@ -176,7 +179,7 @@ export function ExpenseTrackerInsightsScreen({
           <div className="flex items-baseline justify-between">
             <p
               className="text-[9.5px] leading-none font-semibold tracking-[-0.01em]"
-              style={{ color: DESIGN_PALETTE.ink }}
+              style={{ color: DESIGN_PALETTE.foreground }}
             >
               Category breakdown
             </p>
@@ -206,19 +209,19 @@ export function ExpenseTrackerInsightsScreen({
                 />
                 <span
                   className="min-w-0 flex-1 truncate text-[8.5px] leading-none font-medium"
-                  style={{ color: DESIGN_PALETTE.ink }}
+                  style={{ color: DESIGN_PALETTE.foreground }}
                 >
                   {category.label}
                 </span>
                 <span
                   className="w-[25px] shrink-0 text-right text-[8px] leading-none font-semibold tabular-nums"
-                  style={{ color: DESIGN_PALETTE.forest }}
+                  style={{ color: DESIGN_PALETTE.foreground }}
                 >
                   {category.share}%
                 </span>
                 <span
                   className="w-[48px] shrink-0 text-right text-[7.6px] leading-none tabular-nums"
-                  style={{ color: DESIGN_PALETTE.muted }}
+                  style={{ color: DESIGN_PALETTE.foregroundSecondary }}
                 >
                   {category.amount}
                 </span>
@@ -232,12 +235,15 @@ export function ExpenseTrackerInsightsScreen({
             className="flex items-center justify-between gap-2 border-t pt-[9px]"
             style={{ borderColor: DESIGN_PALETTE.line }}
           >
-            <p className="text-[8px] leading-[1.35]" style={{ color: DESIGN_PALETTE.inkSoft }}>
+            <p
+              className="text-[8px] leading-[1.35]"
+              style={{ color: DESIGN_PALETTE.foregroundSecondary }}
+            >
               Dining is down 8% from July.
             </p>
             <span
               className="shrink-0 text-[7px] leading-none font-medium tracking-[0.08em] uppercase"
-              style={{ color: DESIGN_PALETTE.sage }}
+              style={{ color: DESIGN_PALETTE.foregroundMuted }}
             >
               Monthly note
             </span>

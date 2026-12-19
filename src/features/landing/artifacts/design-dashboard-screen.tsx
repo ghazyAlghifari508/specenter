@@ -43,25 +43,25 @@ export function ExpenseTrackerDashboardScreen({
     <DesignScreenFrame screen="dashboard" activeNav="Overview">
       <div className="flex h-full flex-col px-[14px] py-[12px]">
         <ScreenReveal visible={navVisible} rise={3} duration={0.38}>
-          <ScreenTopBar chapter="Personal" right="August 2026" />
+          <ScreenTopBar chapter="Expense Tracker" right="August 2026" />
         </ScreenReveal>
 
         <ScreenReveal visible={introVisible} delay={0.06} rise={6} className="mt-[14px]">
           <p
             className="text-[7.5px] leading-none font-semibold tracking-[0.13em] uppercase"
-            style={{ color: DESIGN_PALETTE.sage }}
+            style={{ color: DESIGN_PALETTE.foregroundMuted }}
           >
             Monthly overview
           </p>
           <h4
             className="mt-[5px] text-[23px] leading-[1.05] font-medium tracking-[-0.025em]"
-            style={{ color: DESIGN_PALETTE.ink, fontFamily: DESIGN_DISPLAY_FONT }}
+            style={{ color: DESIGN_PALETTE.foreground, fontFamily: DESIGN_DISPLAY_FONT }}
           >
             Good morning, Maya
           </h4>
           <p
             className="mt-[4px] text-[8.5px] leading-[1.35]"
-            style={{ color: DESIGN_PALETTE.muted }}
+            style={{ color: DESIGN_PALETTE.foregroundSecondary }}
           >
             Your finances at a glance this August.
           </p>
@@ -69,10 +69,10 @@ export function ExpenseTrackerDashboardScreen({
 
         <ScreenReveal visible={dataVisible} delay={0.04} rise={5} className="mt-[11px]">
           <div
-            className="grid grid-cols-3 overflow-hidden rounded-[11px] border"
+            className="grid grid-cols-3 overflow-hidden rounded-[10px] border"
             style={{
               borderColor: DESIGN_PALETTE.line,
-              background: DESIGN_PALETTE.paperRaised,
+              background: DESIGN_PALETTE.surfaceElevated,
             }}
           >
             {METRICS.map((metric, index) => (
@@ -85,13 +85,13 @@ export function ExpenseTrackerDashboardScreen({
               >
                 <p
                   className="truncate text-[6.8px] leading-none font-medium tracking-[0.04em] uppercase"
-                  style={{ color: DESIGN_PALETTE.muted }}
+                  style={{ color: DESIGN_PALETTE.foregroundMuted }}
                 >
                   {metric.label}
                 </p>
                 <p
                   className="mt-[6px] text-[12.5px] leading-none font-semibold tracking-[-0.02em] tabular-nums"
-                  style={{ color: DESIGN_PALETTE.ink }}
+                  style={{ color: DESIGN_PALETTE.foreground }}
                 >
                   {metric.value}
                 </p>
@@ -99,7 +99,7 @@ export function ExpenseTrackerDashboardScreen({
                   className="mt-[5px] flex items-center gap-[2px] text-[7px] leading-none font-medium tabular-nums"
                   style={{
                     color: metric.delta.startsWith('-')
-                      ? DESIGN_PALETTE.clay
+                      ? DESIGN_PALETTE.foregroundSecondary
                       : DESIGN_PALETTE.income,
                   }}
                 >
@@ -115,22 +115,22 @@ export function ExpenseTrackerDashboardScreen({
 
         <ScreenReveal visible={dataVisible} delay={0.06} rise={6} className="mt-[10px]">
           <div
-            className="rounded-[12px] border px-[11px] py-[10px]"
+            className="rounded-[10px] border px-[11px] py-[10px]"
             style={{
               borderColor: DESIGN_PALETTE.line,
-              background: DESIGN_PALETTE.paperRaised,
+              background: DESIGN_PALETTE.surfaceElevated,
             }}
           >
             <div className="flex items-baseline justify-between gap-2">
               <p
                 className="text-[9.5px] leading-none font-semibold tracking-[-0.01em]"
-                style={{ color: DESIGN_PALETTE.ink }}
+                style={{ color: DESIGN_PALETTE.foreground }}
               >
                 Spending overview
               </p>
               <p
                 className="text-[7.5px] leading-none tabular-nums"
-                style={{ color: DESIGN_PALETTE.muted }}
+                style={{ color: DESIGN_PALETTE.foregroundMuted }}
               >
                 {CURRENT_MONTH ? `${CURRENT_MONTH.label} · $2,685` : '$2,685'}
               </p>
@@ -167,7 +167,9 @@ export function ExpenseTrackerDashboardScreen({
                         className="relative block w-[11px] rounded-t-[3px]"
                         style={{
                           height: `${height}%`,
-                          background: isCurrent ? DESIGN_PALETTE.forest : DESIGN_PALETTE.sageSoft,
+                          background: isCurrent
+                            ? DESIGN_PALETTE.chartFill
+                            : DESIGN_PALETTE.chartFillMuted,
                           transformOrigin: 'bottom',
                         }}
                         initial={false}
@@ -182,7 +184,9 @@ export function ExpenseTrackerDashboardScreen({
                     <span
                       className="text-[6.5px] leading-none font-medium"
                       style={{
-                        color: isCurrent ? DESIGN_PALETTE.forest : DESIGN_PALETTE.muted,
+                        color: isCurrent
+                          ? DESIGN_PALETTE.foreground
+                          : DESIGN_PALETTE.foregroundMuted,
                       }}
                     >
                       {month.label}
@@ -198,7 +202,7 @@ export function ExpenseTrackerDashboardScreen({
           <div className="flex items-baseline justify-between">
             <p
               className="text-[9.5px] leading-none font-semibold tracking-[-0.01em]"
-              style={{ color: DESIGN_PALETTE.ink }}
+              style={{ color: DESIGN_PALETTE.foreground }}
             >
               Recent activity
             </p>
@@ -225,13 +229,13 @@ export function ExpenseTrackerDashboardScreen({
                 <div className="min-w-0 flex-1">
                   <p
                     className="truncate text-[8.6px] leading-[11px] font-semibold"
-                    style={{ color: DESIGN_PALETTE.ink }}
+                    style={{ color: DESIGN_PALETTE.foreground }}
                   >
                     {item.merchant}
                   </p>
                   <p
                     className="mt-[1px] truncate text-[7.2px] leading-[10px]"
-                    style={{ color: DESIGN_PALETTE.muted }}
+                    style={{ color: DESIGN_PALETTE.foregroundSecondary }}
                   >
                     {item.meta}
                   </p>
@@ -239,7 +243,7 @@ export function ExpenseTrackerDashboardScreen({
                 <span
                   className="shrink-0 text-[8.4px] leading-none font-semibold tabular-nums"
                   style={{
-                    color: item.positive ? DESIGN_PALETTE.income : DESIGN_PALETTE.inkSoft,
+                    color: item.positive ? DESIGN_PALETTE.income : DESIGN_PALETTE.foreground,
                   }}
                 >
                   {item.amount}
