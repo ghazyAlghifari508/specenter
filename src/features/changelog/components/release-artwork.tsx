@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import { DesignReleasePreview } from '@/features/changelog/components/design-release-preview'
 import type { ReleaseArtworkKind } from '@/features/changelog/release-content'
 
 /**
@@ -6,6 +7,10 @@ import type { ReleaseArtworkKind } from '@/features/changelog/release-content'
  * Strictly static visual previews; interactive controls inside CL-PH-03 are non-interactive representations.
  */
 export function ChangelogReleaseArtwork({ kind }: { kind: ReleaseArtworkKind }) {
+  if (kind === 'design') {
+    return <DesignReleasePreview />
+  }
+
   if (kind === 'feature-canvas') {
     return (
       <figure

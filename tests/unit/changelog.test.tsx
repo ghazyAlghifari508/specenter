@@ -222,7 +222,7 @@ describe('F07 Changelog page and timeline', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders /changelog inside PublicLayout with shell landmarks and all 4 sample entries by default', async () => {
+  it('renders /changelog inside PublicLayout with shell landmarks and all 5 sample entries by default', async () => {
     const app = await mountChangelog()
     cleanups.push(app.unmount)
 
@@ -240,7 +240,7 @@ describe('F07 Changelog page and timeline', () => {
     expect(pageHeader?.className).not.toMatch(/\bborder-[tb]\b/)
     expect(olderUpdates?.className).not.toMatch(/\bborder-[tb]\b/)
     expect(app.container.textContent).toContain('Product updates and improvements.')
-    expect(app.container.querySelectorAll('article')).toHaveLength(4)
+    expect(app.container.querySelectorAll('article')).toHaveLength(5)
 
     expect(findButtonByText(app.container, 'All').getAttribute('aria-pressed')).toBe('true')
     expect(findButtonByText(app.container, 'Features').getAttribute('aria-pressed')).toBe('false')
@@ -249,11 +249,61 @@ describe('F07 Changelog page and timeline', () => {
     )
     expect(findButtonByText(app.container, 'Bug fixes').getAttribute('aria-pressed')).toBe('false')
 
-    const fourthEntry = app.container.querySelector(
+    const workspaceFixesEntry = app.container.querySelector(
       '[data-testid="release-entry-release-workspace-fixes"]',
     )
-    expect(fourthEntry?.textContent).toContain('October 2026')
-    expect(fourthEntry?.textContent).not.toContain('Version 0.x.x')
+    expect(workspaceFixesEntry?.textContent).toContain('October 2026')
+    expect(workspaceFixesEntry?.textContent).not.toContain('Version 0.x.x')
+  })
+
+  it('places Introducing Design first with confirmed capabilities and a static preview', async () => {
+    const app = await mountChangelog()
+    cleanups.push(app.unmount)
+
+    const entries = Array.from(app.container.querySelectorAll('[data-testid^="release-entry-"]'))
+    expect(entries.map((entry) => entry.getAttribute('data-testid'))).toEqual([
+      'release-entry-release-design',
+      'release-entry-release-feature-canvas',
+      'release-entry-release-task-canvas',
+      'release-entry-release-ai-diff-review',
+      'release-entry-release-workspace-fixes',
+    ])
+
+    const designEntry = entries[0]!
+    expect(designEntry.querySelector('h2')?.textContent).toBe('Introducing Design')
+    expect(designEntry.textContent).toContain('December 2026')
+    expect(designEntry.textContent).toContain(
+      'Turn your product requirements into editable interface designs, all within Specenter.',
+    )
+    expect(designEntry.textContent).toContain('Feature')
+    expect(designEntry.textContent).not.toContain('Version 0.x.x')
+
+    const highlights = Array.from(designEntry.querySelectorAll('li')).map(
+      (item) => item.textContent,
+    )
+    expect(highlights).toHaveLength(4)
+    expect(highlights.join(' ')).toContain('Generate interface designs')
+    expect(highlights.join(' ')).toContain('View, organize, and refine multiple screens')
+    expect(highlights.join(' ')).toContain('Edit text in supported elements')
+    expect(highlights.join(' ')).toContain('same project workflow')
+
+    const preview = designEntry.querySelector(
+      'figure[aria-label="Preview: Expense Tracker interface designs for Dashboard, Transactions, and Insights"]',
+    )
+    expect(preview).not.toBeNull()
+    const screens = [...(preview?.querySelectorAll('[data-design-screen]') ?? [])]
+    expect(screens.map((screen) => screen.getAttribute('data-design-screen'))).toEqual([
+      'dashboard',
+      'transactions',
+      'insights',
+    ])
+    expect(preview?.textContent).toContain('Good morning, Maya')
+    expect(preview?.textContent).toContain('Spending distribution')
+    expect(preview?.textContent).toContain('38%')
+    expect(preview?.querySelector('[data-design-illustration]')).toBeNull()
+    expect(preview?.querySelectorAll('button, a, input, select, textarea')).toHaveLength(0)
+    expect(preview?.querySelectorAll('progress, meter, [role="progressbar"]')).toHaveLength(0)
+    expect(preview?.textContent).not.toMatch(/generating|loading|design generated|progress/i)
   })
 
   it('filters releases accurately by category and resets cleanly back to All', async () => {
@@ -264,7 +314,8 @@ describe('F07 Changelog page and timeline', () => {
       findButtonByText(app.container, 'Features').click()
     })
     expect(findButtonByText(app.container, 'Features').getAttribute('aria-pressed')).toBe('true')
-    expect(app.container.querySelectorAll('article')).toHaveLength(2)
+    expect(app.container.querySelectorAll('article')).toHaveLength(3)
+    expect(app.container.textContent).toContain('Introducing Design')
     expect(app.container.textContent).toContain('A dedicated canvas for your project features')
     expect(app.container.textContent).toContain('Implementation tasks with dependencies')
 
@@ -283,7 +334,7 @@ describe('F07 Changelog page and timeline', () => {
     act(() => {
       findButtonByText(app.container, 'All').click()
     })
-    expect(app.container.querySelectorAll('article')).toHaveLength(4)
+    expect(app.container.querySelectorAll('article')).toHaveLength(5)
   })
 
   it('renders releases as a clean vertical timeline without cards or stacking', async () => {
@@ -291,7 +342,7 @@ describe('F07 Changelog page and timeline', () => {
     cleanups.push(app.unmount)
 
     const entries = Array.from(app.container.querySelectorAll('[data-testid^="release-entry-"]'))
-    expect(entries).toHaveLength(4)
+    expect(entries).toHaveLength(5)
     for (const entry of entries) {
       expect(entry.className).not.toMatch(/\bchangelog-stack-card\b/)
       expect(entry.className).not.toMatch(/\bborder\b/)
@@ -307,7 +358,7 @@ describe('F07 Changelog page and timeline', () => {
     const accents = Array.from(app.container.querySelectorAll('span[aria-hidden="true"]')).filter(
       (el) => el.className.includes('bg-accent'),
     )
-    expect(accents).toHaveLength(4)
+    expect(accents).toHaveLength(5)
 
     const lastEntry = entries[entries.length - 1]
     const olderUpdatesParent = findButtonByText(app.container, 'Load older updates').parentElement
@@ -392,7 +443,7 @@ describe('F07 Changelog page and timeline', () => {
       await Promise.resolve()
     })
 
-    expect(app.container.querySelectorAll('article')).toHaveLength(5)
+    expect(app.container.querySelectorAll('article')).toHaveLength(6)
     expect(app.container.textContent).toContain('Markdown export formatting cleanup')
 
     await act(async () => {
@@ -438,7 +489,7 @@ describe('F07 Changelog page and timeline', () => {
     act(() => {
       findButtonByText(app.container, 'Features').click()
     })
-    expect(app.container.querySelectorAll('article')).toHaveLength(2)
+    expect(app.container.querySelectorAll('article')).toHaveLength(3)
 
     act(() => {
       const toggle = app.container.querySelector(
@@ -450,6 +501,6 @@ describe('F07 Changelog page and timeline', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(findButtonByText(app.container, 'Features').getAttribute('aria-pressed')).toBe('true')
-    expect(app.container.querySelectorAll('article')).toHaveLength(2)
+    expect(app.container.querySelectorAll('article')).toHaveLength(3)
   })
 })

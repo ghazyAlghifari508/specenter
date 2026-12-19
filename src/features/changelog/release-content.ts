@@ -1,6 +1,6 @@
 export type ReleaseCategory = 'feature' | 'improvement' | 'bug-fix'
 export type ReleaseFilter = 'all' | ReleaseCategory
-export type ReleaseArtworkKind = 'feature-canvas' | 'task-canvas' | 'document-diff'
+export type ReleaseArtworkKind = 'feature-canvas' | 'task-canvas' | 'document-diff' | 'design'
 
 export interface ReleaseEntry {
   id: string
@@ -28,9 +28,29 @@ export const CHANGELOG_FILTERS: readonly ChangelogFilterOption[] = [
 
 /**
  * Sample prototype release fixtures from FigCraft `06 · Changelog` (`17468`).
- * Dates ("November 2026", "October 2026") and versions ("Version 0.x.x") are illustrative placeholders only.
+ * The historical dates ("November 2026", "October 2026") and versions
+ * ("Version 0.x.x") are illustrative placeholders only.
+ *
+ * The Design release uses the month-year convention with its date grounded in
+ * the repository's Design implementation history (commits landed December
+ * 2026; no formal tagged release metadata exists yet).
  */
 export const CHANGELOG_RELEASES: readonly ReleaseEntry[] = [
+  {
+    id: 'release-design',
+    category: 'feature',
+    displayDate: 'December 2026',
+    title: 'Introducing Design',
+    description:
+      'Turn your product requirements into editable interface designs, all within Specenter.',
+    artwork: 'design',
+    highlights: [
+      'Generate interface designs from your product requirements and acceptance criteria.',
+      'View, organize, and refine multiple screens on the Design canvas, with device sizes, preview, and HTML inspection.',
+      'Edit text in supported elements or remove elements directly on the canvas, with undo and redo.',
+      'Keep Design in the same project workflow as your specification, acceptance criteria, and implementation tasks.',
+    ],
+  },
   {
     id: 'release-feature-canvas',
     category: 'feature',
