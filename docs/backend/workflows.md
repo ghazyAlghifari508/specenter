@@ -38,8 +38,9 @@ idea → discovery → tech-stack → features → workspace
 - **Archive**: `active → archived` with `archivedAt`; requires `expectedRevision`. Repeated archive returns `invalid-transition`. Archived projects remain readable/listed for archive views but reject ordinary mutations (rename, workspace saves, planning transitions).
 - **Restore**: `archived → active` with `archivedAt = null`; requires `expectedRevision`. Does not reset planning progress/identity or regenerate artifacts. Restoring an active project returns `invalid-transition`.
 - **Delete (provisional, UD04 unresolved)**: records `deletedAt` (reversible soft delete), increments revision, excludes the project from ordinary lists/reads, rejects all ordinary mutations, and prevents recreation with the same id. No physical purge, retention worker, or trash/recovery UI exists.
-- **Planning transitions during deferred workspace persistence**: deferred workspace operations update canonical name/description/planningStage/isDraft/updatedAt/revision through narrow typed authenticated transitions (`discovery-draft`, `discovery-completed`, `tech-stack-draft`, `tech-stack-completed`, `feature-canvas-saved`, `planning-step-saved`, `spec-handoff-committed`, `prd-workspace-saved`, `workspace-saved`). These validate lifecycle and workspace-lock predicates; server-side artifact evidence validation arrives with P05–P10.
-- Deferred workspace artifacts remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until their owning phases migrate them. Cross-device synchronization of these artifacts is not yet available.
+- **P05 Discovery & Tech Stack persistence**: `saveDiscoveryDraft`, `completeDiscovery`, `saveTechStackDraft`, and `completeTechStackAndGenerateFeatures` are authenticated PostgreSQL operations with atomic stage transitions (`src/server/project-lifecycle.ts`, `src/server/projects/planning-store.ts`). Discovery draft saves preserve all question types/answer metadata and never regress planning stage; completion constructs and persists the canonical confirmed context and advances `discovery → tech-stack` (or preserves valid `features` state when requirements are equivalent). Tech Stack saves validate canonical confirmed Discovery/stack references/compatibility revision; completion persists the validated Feature Generation handoff and advances `tech-stack → features` atomically. Both carry `expectedRevision` + artifact `expectedWriteRevision` and serialize on the parent project row.
+- **Planning transitions during deferred workspace persistence**: remaining narrow typed transitions are `feature-canvas-saved`, `planning-step-saved`, `spec-handoff-committed`, `prd-workspace-saved`, `workspace-saved`. The four obsolete P05 transition-only types are removed. `feature-canvas-saved`, `planning-step-saved`, and `spec-handoff-committed` require active `features` stage and a complete consistent P05 source chain (confirmed Discovery + Tech Stack draft + handoff); `prd-workspace-saved` requires the project already at `workspace` (so no transition can bypass P05 to enter later stages). Deferred artifact content remains browser-local and is not fully server-validated.
+- Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, assistant state) remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until P07–P10 migrate them. Retired P05 fields are ignored by active reads/writes and canonical PostgreSQL values always win. Cross-device synchronization is available for Discovery/Tech Stack only.
 
 ## Artifact Dependencies
 
@@ -111,15 +112,34 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 
 Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no approved server-authoritative subscription source exists; browser mock subscription state is never trusted. New accounts receive an empty canonical library (no fixtures).
 
-### Draft Confirmation
+### Discovery Completion (P05 implemented)
 
 ```
-1. Authenticate + authorize (owner)
-2. Read current project revision
-3. Validate draft completeness
-4. UPDATE project: clear draft, set confirmed, advance planning stage
-5. UPDATE project preview
-6. RETURN updated project
+1. Authenticate session → application account accounts.id
+2. Validate CompleteDiscoveryInputSchema (projectId, draft, expectedRevision, expectedWriteRevision)
+3. BEGIN transaction; SELECT authorized non-deleted project row FOR UPDATE
+4. Check lifecycle (archived), workspace lock, expected metadata + discovery write revisions
+5. Validate draft content (question/answer refs, required answers, resolved conflicts)
+6. Construct canonical ConfirmedDiscoveryContext server-side from draft + project + contextual defaults
+7. Recompute content revision; preserve compatible handoff/features for equivalent requirements, or clear outdated handoff / return to tech-stack when requirements changed
+8. UPDATE projects: discovery_draft, confirmed_discovery, discovery_write_revision+1,
+   planning_stage (tech-stack/features), is_draft=true, updated_at, fields from above
+9. COMMIT; RETURN validated CanonicalProjectRecord
+```
+
+### Tech Stack Completion (P05 implemented)
+
+```
+1. Authenticate session → application account accounts.id
+2. Validate CompleteTechStackInputSchema (projectId, stack draft, handoff, expected revisions)
+3. BEGIN transaction; SELECT authorized non-deleted project row FOR UPDATE
+4. Check lifecycle, workspace lock, idempotent operationId retry or expected revisions
+5. Require persisted confirmed Discovery; validate stack refs/custom tech/categories/required selections
+6. Recompute stackRevision; reject stale/mismatched compatibility; reject conflicts (never convert statuses)
+7. Validate handoff identity/source copies/revisions/seed-node hierarchy + decomposition; build canonical handoff
+8. UPDATE projects: tech_stack_draft, feature_generation_handoff, tech_stack_write_revision+1,
+   planning_stage='features', is_draft=true, updated_at, revision when metadata changed
+9. COMMIT; RETURN validated CanonicalProjectRecord
 ```
 
 ### Artifact Publication (e.g., PRD generation result → committed)
@@ -186,6 +206,7 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 
 ### Autosave Behavior
 
+- Discovery/Tech Stack drafts are saved from the planning UIs with server write-revision preconditions. Client saves are serialized/drained so each save uses the write revision returned by the previous accepted save; completion waits for pending saves and submits the latest snapshot atomically. Stale saves are rejected, never silently retried with a fresh revision.
 - PRD workspace state is saved periodically during editing.
 - Only `meaningfulRevision` advances on explicit commit/save; autosave updates `documentRevision`.
 - AC workspace state saves on edit with `revision` check.
@@ -227,11 +248,12 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 
 ## Failure Recovery
 
-| Failure                     | Behavior                                 | Recovery                          |
-| --------------------------- | ---------------------------------------- | --------------------------------- |
-| Provider error (retryable)  | Mark operation as failed, record error   | Manual retry or automatic (P11)   |
-| Provider error (fatal)      | Mark operation as failed                 | User notification                 |
-| Output validation failure   | Mark operation as failed, discard output | User notification + re-generation |
-| Source revision mismatch    | Reject save, return `outdated`           | User reloads                      |
-| Database connection failure | Return 503                               | Automatic reconnect (pg pool)     |
-| Idempotency violation       | Return existing result                   | Safe to retry                     |
+| Failure                     | Behavior                                           | Recovery                             |
+| --------------------------- | -------------------------------------------------- | ------------------------------------ |
+| Provider error (retryable)  | Mark operation as failed, record error             | Manual retry or automatic (P11)      |
+| Provider error (fatal)      | Mark operation as failed                           | User notification                    |
+| Output validation failure   | Mark operation as failed, discard output           | User notification + re-generation    |
+| Source revision mismatch    | Reject save, return `stale` / `invalid`            | User reloads / refreshes             |
+| Stale artifact write        | Reject save, return `stale`; local input preserved | User reloads / retries same snapshot |
+| Database connection failure | Return 503                                         | Automatic reconnect (pg pool)        |
+| Idempotency violation       | Return existing result                             | Safe to retry                        |

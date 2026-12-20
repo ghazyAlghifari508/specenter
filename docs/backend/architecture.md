@@ -68,7 +68,7 @@
 
 - **Relational Store:** PostgreSQL via Drizzle ORM + node-postgres
 - **Queue:** pg-boss (deferred)
-- **Current:** PostgreSQL is authoritative for auth/accounts (P03) and project identity/ownership/metadata/lifecycle plus the initial Discovery draft (P04). Deferred workspace artifacts remain browser-local under the transitional key `specenter.project-artifacts.v1` until P05–P10 migrate them. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched.
+- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), and Discovery/Tech Stack artifacts — Discovery draft, confirmed Discovery context, Tech Stack draft, and Feature Generation handoff (P05). Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, assistant state) remain browser-local under the transitional key `specenter.project-artifacts.v1` until P07–P10 migrate them; retired P05 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
 
 ## Logical Domain Boundaries
 
@@ -155,6 +155,17 @@ Rules:
 - Deletion is provisionally reversible soft delete (`deleted_at`); UD04 retention remains unresolved (no purge job or trash UI).
 - Details: `docs/backend/projects.md`, `docs/backend/phases/P04.md`.
 
+### Implemented P05 Surface
+
+- Canonical planning artifacts are stored on the owner-scoped `projects` row (`src/db/schema/projects.ts`, migration `drizzle/0003_light_cerise.sql`): `discovery_draft`, `confirmed_discovery`, `tech_stack_draft`, `feature_generation_handoff`, `discovery_write_revision`, `tech_stack_write_revision`.
+- Authenticated server operations in `src/server/project-lifecycle.ts` + transaction/conditional-update logic in `src/server/projects/planning-store.ts`: `saveDiscoveryDraft`, `completeDiscovery`, `saveTechStackDraft`, `completeTechStackAndGenerateFeatures`.
+- Client transport: `saveDiscoveryDraftFn`, `completeDiscoveryFn`, `saveTechStackDraftFn`, `completeTechStackAndGenerateFeaturesFn` in `src/services/project-functions.ts`; dynamic server-only imports preserve client/server boundary.
+- Runtime adapter: `serverProjectService` (`src/services/project-client.ts`) routes all four operations to real server functions with required `expectedRevision` + `expectedWriteRevision`; the four obsolete transitional transition types are removed.
+- Server-authoritative validation: strict Zod transport inputs (`src/schemas/project.ts`), Discovery/Stack domain validators (`src/features/discovery/domain/discovery-validation.ts`, `src/features/tech-stack/domain/stack-validation.ts`), runtime-validated JSONB reads (`src/server/projects/records.ts`), and canonical confirmed-context/handoff construction.
+- Later transitional operations validate persisted P05 prerequisites where they advance or depend on later planning stages (`hasCompletePlanningSourceChain` in `src/server/projects/planning-source.ts`).
+- Overlay: P05 fields retired from active LocalStorage authority; legacy v1 envelopes decode safely preserving deferred artifacts and raw legacy data (`src/services/project-artifacts.ts`).
+- Details: `docs/backend/planning-persistence.md`, `docs/backend/phases/P05.md`.
+
 ### Authorization Boundaries
 
 | Operation            | Authorization Check                              | Enforcement Layer |
@@ -204,19 +215,23 @@ UI → Typed client-facing contract (shared types)
 
 ### Operations Requiring Database Transactions
 
-| Operation                    | Preconditions                          | Write Set                  | Concurrency           |
-| ---------------------------- | -------------------------------------- | -------------------------- | --------------------- |
-| Project creation             | Authenticated, within plan limit       | Project record             | Optimistic            |
-| Draft confirmation           | Valid draft state                      | Project stage + artifact   | Optimistic            |
-| Planning stage transition    | Valid transition, prereqs met          | Project stage              | Optimistic            |
-| Artifact publication         | Valid artifact, source revision match  | Artifact + version         | Optimistic (revision) |
-| Version creation             | Source revision match                  | Artifact version           | Optimistic            |
-| Version restoration          | Valid restore target                   | Artifact + new version     | Optimistic            |
-| Assistant-generated mutation | Valid proposal, base revision match    | Artifact + proposal        | Optimistic            |
-| Usage reservation            | Active entitlement, sufficient balance | Usage record               | Optimistic            |
-| Usage reconciliation         | Valid execution record                 | Usage + execution          | Idempotent            |
-| Subscription change          | Valid transition                       | Subscription               | Optimistic            |
-| Payment webhook              | Idempotency key, valid signature       | Transaction + subscription | Idempotent            |
+| Operation                    | Preconditions                                                                                            | Write Set                                                          | Concurrency           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------- |
+| Project creation             | Authenticated, within plan limit                                                                         | Project record                                                     | Optimistic            |
+| Draft confirmation           | Valid draft state                                                                                        | Project stage + artifact                                           | Optimistic            |
+| Discovery draft save         | Authenticated owner, active, not workspace-locked, matching `expectedRevision` + `expectedWriteRevision` | Discovery draft + metadata + write revision                        | Optimistic + row lock |
+| Discovery completion         | Valid draft/confirmed rules, owner, revisions                                                            | Discovery draft + confirmed context + handoff invalidation + stage | Optimistic + row lock |
+| Tech Stack draft save        | Confirmed Discovery source revision, valid stack refs/compatibility revision, owner, revisions           | Tech Stack draft + handoff invalidation + write revision           | Optimistic + row lock |
+| Tech Stack completion        | Required selections, deterministic compatibility, validated handoff, owner, revisions                    | Stack draft + handoff + stage                                      | Optimistic + row lock |
+| Planning stage transition    | Valid transition, prereqs met (P05 chain where later-stage)                                              | Project stage                                                      | Optimistic            |
+| Artifact publication         | Valid artifact, source revision match                                                                    | Artifact + version                                                 | Optimistic (revision) |
+| Version creation             | Source revision match                                                                                    | Artifact version                                                   | Optimistic            |
+| Version restoration          | Valid restore target                                                                                     | Artifact + new version                                             | Optimistic            |
+| Assistant-generated mutation | Valid proposal, base revision match                                                                      | Artifact + proposal                                                | Optimistic            |
+| Usage reservation            | Active entitlement, sufficient balance                                                                   | Usage record                                                       | Optimistic            |
+| Usage reconciliation         | Valid execution record                                                                                   | Usage + execution                                                  | Idempotent            |
+| Subscription change          | Valid transition                                                                                         | Subscription                                                       | Optimistic            |
+| Payment webhook              | Idempotency key, valid signature                                                                         | Transaction + subscription                                         | Idempotent            |
 
 ### Long-Running External Calls
 
@@ -229,6 +244,8 @@ UI → Typed client-facing contract (shared types)
 
 Consistent optimistic concurrency using artifact revision identifiers:
 
+- Discovery: `computeDiscoveryRevision` content digest for source context; `projects.discovery_write_revision` + `expectedRevision` for writes (P05)
+- Tech Stack: `computeStackRevision` content digest for source/handoff context; `projects.tech_stack_write_revision` + `expectedRevision` for writes (P05)
 - PRD: `documentRevision`, `meaningfulRevision`, source discovery/stack/feature revisions
 - AC: workspace `revision`, source PRD revisions
 - Design: `versionId`, `sourceReferences`

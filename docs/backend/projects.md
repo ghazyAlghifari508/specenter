@@ -1,39 +1,49 @@
-# Specenter — Project Persistence (P04)
+# Specenter — Project Persistence (P04, extended by P05)
 
-Implemented in P04. PostgreSQL is the authoritative store for project identity,
-ownership, metadata, lifecycle, and the initial Discovery draft. Deferred
-workspace artifacts remain in an explicitly transitional browser-local overlay
-until their owning phases migrate them.
+Implemented in P04 and extended in P05. PostgreSQL is the authoritative store
+for project identity, ownership, metadata, lifecycle, the Discovery draft,
+confirmed Discovery context, Tech Stack draft, and Feature Generation handoff.
+Deferred P07–P10 workspace artifacts remain in an explicitly transitional
+browser-local overlay until their owning phases migrate them. P05 artifact
+details live in `docs/backend/planning-persistence.md`.
 
 ## Schema
 
 Source: `src/db/schema/projects.ts` (registered in `src/db/schema/index.ts`).
-Migration: `drizzle/0002_happy_kylun.sql` (bookkeeping in Drizzle
+Migrations: `drizzle/0002_happy_kylun.sql` (P04) and
+`drizzle/0003_light_cerise.sql` (P05) (bookkeeping in Drizzle
 `__drizzle_migrations`).
 
 Table: `projects`
 
-| Column            | Type          | Nullable | Default    | Notes                                                              |
-| ----------------- | ------------- | -------- | ---------- | ------------------------------------------------------------------ |
-| `id`              | `text`        | NOT NULL | —          | Primary key; canonical route-safe project id                       |
-| `owner_id`        | `uuid`        | NOT NULL | —          | FK → `accounts.id` (`ON DELETE restrict`)                          |
-| `name`            | `text`        | NOT NULL | —          | Trimmed non-blank project name                                     |
-| `description`     | `text`        | NOT NULL | `''`       | Project description / idea text                                    |
-| `lifecycle`       | `text`        | NOT NULL | `'active'` | `active` \| `archived`                                             |
-| `planning_stage`  | `text`        | NOT NULL | `'idea'`   | `idea` \| `discovery` \| `tech-stack` \| `features` \| `workspace` |
-| `is_draft`        | `boolean`     | NOT NULL | `false`    | Draft presentation flag                                            |
-| `discovery_draft` | `jsonb`       | NULL     | NULL       | Validated `DiscoveryDraftSchema` (initial + last canonical)        |
-| `revision`        | `integer`     | NOT NULL | `0`        | Optimistic-concurrency revision for canonical metadata             |
-| `created_at`      | `timestamptz` | NOT NULL | `now()`    | Server-managed                                                     |
-| `updated_at`      | `timestamptz` | NOT NULL | `now()`    | Server-managed; bumped by canonical metadata writes                |
-| `archived_at`     | `timestamptz` | NULL     | NULL       | Present iff `lifecycle = 'archived'`                               |
-| `deleted_at`      | `timestamptz` | NULL     | NULL       | Provisional reversible deletion marker (UD04 pending)              |
+| Column                       | Type          | Nullable | Default    | Notes                                                              |
+| ---------------------------- | ------------- | -------- | ---------- | ------------------------------------------------------------------ |
+| `id`                         | `text`        | NOT NULL | —          | Primary key; canonical route-safe project id                       |
+| `owner_id`                   | `uuid`        | NOT NULL | —          | FK → `accounts.id` (`ON DELETE restrict`)                          |
+| `name`                       | `text`        | NOT NULL | —          | Trimmed non-blank project name                                     |
+| `description`                | `text`        | NOT NULL | `''`       | Project description / idea text                                    |
+| `lifecycle`                  | `text`        | NOT NULL | `'active'` | `active` \| `archived`                                             |
+| `planning_stage`             | `text`        | NOT NULL | `'idea'`   | `idea` \| `discovery` \| `tech-stack` \| `features` \| `workspace` |
+| `is_draft`                   | `boolean`     | NOT NULL | `false`    | Draft presentation flag                                            |
+| `discovery_draft`            | `jsonb`       | NULL     | NULL       | Validated `DiscoveryDraftSchema` (canonical draft, P04/P05)        |
+| `confirmed_discovery`        | `jsonb`       | NULL     | NULL       | Validated `ConfirmedDiscoveryContextSchema` (P05)                  |
+| `tech_stack_draft`           | `jsonb`       | NULL     | NULL       | Validated `ProjectTechStackDraftSchema` (P05)                      |
+| `feature_generation_handoff` | `jsonb`       | NULL     | NULL       | Validated `FeatureGenerationHandoffSchema` (P05)                   |
+| `revision`                   | `integer`     | NOT NULL | `0`        | Optimistic-concurrency revision for canonical metadata             |
+| `discovery_write_revision`   | `integer`     | NOT NULL | `0`        | Monotonic write revision for Discovery artifact (P05)              |
+| `tech_stack_write_revision`  | `integer`     | NOT NULL | `0`        | Monotonic write revision for Tech Stack artifact + handoff (P05)   |
+| `created_at`                 | `timestamptz` | NOT NULL | `now()`    | Server-managed                                                     |
+| `updated_at`                 | `timestamptz` | NOT NULL | `now()`    | Server-managed; bumped by canonical metadata writes                |
+| `archived_at`                | `timestamptz` | NULL     | NULL       | Present iff `lifecycle = 'archived'`                               |
+| `deleted_at`                 | `timestamptz` | NULL     | NULL       | Provisional reversible deletion marker (UD04 pending)              |
 
 Constraints:
 
 - `projects_lifecycle_valid` — `lifecycle IN ('active', 'archived')`
 - `projects_planning_stage_valid` — allowed planning stages
 - `projects_revision_valid` — `revision >= 0`
+- `projects_discovery_write_revision_valid` — `discovery_write_revision >= 0`
+- `projects_tech_stack_write_revision_valid` — `tech_stack_write_revision >= 0`
 - `projects_name_not_blank` — `char_length(btrim(name)) > 0`
 - `projects_archive_metadata_valid` — active has `archived_at IS NULL`; archived has `archived_at IS NOT NULL`
 - `projects_owner_id_accounts_id_fk` — `owner_id → accounts.id` (`ON DELETE restrict`)
@@ -127,16 +137,21 @@ reinterpreted.
   `invalid`, `not-found`, `archived`, `planning-locked`, `invalid-transition`,
   `stale`, `conflict`, `unavailable`). Raw PostgreSQL errors stay server-side;
   the client receives safe messages only.
-- Server responses use `CanonicalProjectRecordSchema` (no deferred workspace
-  artifacts). Client transport payloads contain no owner id, lifecycle,
-  timestamps, revision assignments, billing fields, or artifact completion flags.
+- Server responses use `CanonicalProjectRecordSchema` (project metadata + P05
+  Discovery/Tech Stack artifacts + `discoveryWriteRevision` /
+  `techStackWriteRevision`; no deferred P07–P10 workspace artifacts). Client
+  transport payloads contain no owner id, lifecycle, planning-stage assignment,
+  timestamps, server-managed revision assignments, billing fields, or artifact
+  completion flags. P05 inputs require `expectedRevision` and
+  `expectedWriteRevision`.
 
 ## Service adapter and query cache
 
 - `src/services/project-client.ts` exports `serverProjectService`, the runtime
   implementation of `ProjectService` selected by default in project hooks and
-  workspace components. It delegates P04 operations to the server functions and
-  deferred workspace operations to the transitional path below.
+  workspace components. It delegates P04 project operations and all four P05
+  Discovery/Tech Stack operations to real server functions and only the
+  deferred P07–P10 workspace operations to the transitional path below.
 - Query keys stay `projectQueryKeys.library(ownerId)` and
   `projectQueryKeys.detail(ownerId, projectId)` in
   `src/features/projects/hooks/use-projects.ts`; `ownerId` is the session
@@ -145,16 +160,24 @@ reinterpreted.
 - `getProject` returns `null` for invalid/missing/foreign/deleted ids and throws
   for session/unavailable failures; `listProjects` surfaces unavailable as an
   error state (never an empty successful list or fixture fallback).
+- Cache updates ignore out-of-order older responses using server `updatedAt` and
+  revisions, so a delayed draft save response cannot downgrade a newer
+  completion response in the query cache.
 
 ## Transitional workspace compatibility
 
-Deferred artifacts remain browser-local under the clearly named key
+Deferred P07–P10 artifacts remain browser-local under the clearly named key
 `specenter.project-artifacts.v1` (`src/services/project-artifacts.ts`), keyed
-by the server-derived canonical owner id and project id. The overlay Zod schema
-contains only artifact/derived-preview fields; it cannot carry or override
-canonical metadata. It attaches only after an authorized canonical project is
-loaded from the server, never creates project identities, and cannot resurrect a
-deleted project or turn an archived project active.
+by the server-derived canonical owner id and project id. The active overlay
+Zod schema excludes canonical metadata and the retired P05 artifact fields
+(`discoveryDraft`, `confirmedDiscovery`, `techStackDraft`,
+`featureGenerationHandoff`); canonical P05 fields always win. Legacy v1
+envelopes are decoded per-field so valid deferred artifacts survive retired
+fields or malformed siblings, and writes preserve raw legacy keys on disk
+instead of deleting un-migrated user work. The overlay attaches only after an
+authorized canonical project is loaded from the server, never creates project
+identities, and cannot resurrect a deleted project or turn an archived project
+active.
 
 Shared pure mutations live in
 `src/features/projects/domain/workspace-mutations.ts` and are used by both the
@@ -172,21 +195,27 @@ Each deferred workspace operation:
    overlay and returns the canonical record merged with overlay artifacts.
 
 Narrow transition types (`ProjectWorkspaceTransitionSchema`):
-`discovery-draft`, `discovery-completed`, `tech-stack-draft`,
-`tech-stack-completed`, `feature-canvas-saved`, `planning-step-saved`,
-`spec-handoff-committed`, `prd-workspace-saved`, `workspace-saved` (optional
-`expectedUpdatedAt` for task-workspace staleness). Each validates lifecycle and
-planning-lock predicates atomically; there is no generic patch operation.
+`feature-canvas-saved`, `planning-step-saved`, `spec-handoff-committed`,
+`prd-workspace-saved`, `workspace-saved` (optional `expectedUpdatedAt` for
+task-workspace staleness). The four obsolete P05 transition-only types were
+removed. `feature-canvas-saved`, `planning-step-saved`, and
+`spec-handoff-committed` require active `features` stage + a complete
+consistent P05 source chain; `prd-workspace-saved` requires the project already
+at `workspace`. There is no generic patch operation.
 
 Limitations (honest transitional semantics):
 
-- Discovery draft edits, confirmed Discovery, Tech Stack, Feature Canvas,
-  Wireframe, PRD, AC, Design, Build, and Assistant state are browser-local and
-  do not synchronize across devices/accounts. P05–P10 replace them with real
-  persistence.
-- Planning transitions validate the typed state change and lifecycle invariants
-  server-side, not the browser-local artifact evidence that triggered them.
-  Those are temporary prototype semantics owned by P05–P10.
+- Feature Canvas, Wireframe, PRD, AC, Design, Build, and Assistant state remain
+  browser-local and do not synchronize across devices/accounts. P07–P10
+  replace them with real persistence. Discovery and Tech Stack now synchronize
+  through PostgreSQL (P05).
+- Remaining planning transitions validate the typed state change, lifecycle, and
+  P05 source-chain prerequisites server-side, not the browser-local P07–P10
+  artifact evidence that triggered them. Those are temporary prototype semantics
+  owned by P07–P10.
+- Existing P04 advanced rows without P05 artifacts are preserved and displayed
+  honestly (missing confirmed context/handoff is not fabricated; legacy
+  workspace rows keep their deferred overlay and workspace saves).
 - Sanitized workspace artifact fields cannot override canonical ownership,
   lifecycle, name, planning stage, revision, timestamps, or deletion state.
 - Existing legacy prototype libraries (`specenter.mock-projects.v1` /
@@ -206,6 +235,7 @@ pnpm exec vitest run tests/unit/project-validation.test.ts
 pnpm exec vitest run tests/unit/project-service-adapter.test.tsx
 pnpm exec vitest run tests/unit/project-persistence-integration.test.ts
 pnpm exec vitest run tests/unit/project-workspace-compatibility-integration.test.tsx
+pnpm exec vitest run tests/unit/planning-artifacts-integration.test.ts
 node scripts/verify-db.mjs
 pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build
 pnpm db:check

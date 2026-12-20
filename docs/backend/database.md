@@ -142,35 +142,36 @@ src/db/
   config.ts         — DATABASE_URL validation
   pool.ts           — pg Pool singleton, lifecycle, error handling
   schema/
-    index.ts        — Schema registry (P03 auth/account + P04 projects)
+    index.ts        — Schema registry (P03 auth/account + P04/P05 projects)
     auth.ts         — Better Auth tables (user, session, account, verification)
     account.ts      — Application account + onboarding preferences
-    projects.ts     — Canonical project entity (P04)
+    projects.ts     — Canonical project entity (P04) + P05 Discovery/Tech Stack artifact columns
 ```
 
-## Application Migrations (P03–P04)
+## Application Migrations (P03–P05)
 
 - `drizzle/0000_flimsy_salo.sql` (P03): creates `user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences` with FKs/indexes.
 - `drizzle/0001_slippery_landau.sql` (P03 fix): adds the `user.provider_username` column declared in the Better Auth user schema.
 - `drizzle/0002_happy_kylun.sql` (P04): creates `projects` (13 columns), check constraints for lifecycle/planning stage/revision/non-blank name/archive coherence, `owner_id → accounts.id` FK (`ON DELETE restrict`), and `ix_projects_owner_deleted_at`.
+- `drizzle/0003_light_cerise.sql` (P05): adds `projects.confirmed_discovery`, `tech_stack_draft`, `feature_generation_handoff` (nullable JSONB), `discovery_write_revision` and `tech_stack_write_revision` (integer NOT NULL default 0), and non-negative check constraints. Existing project rows and their `discovery_draft` values are preserved untouched.
 - Journal/snapshots live in `drizzle/meta/`; bookkeeping is Drizzle's `__drizzle_migrations` table.
-- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03 account/onboarding rows are preserved.
+- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03/P04 account/onboarding/project rows are preserved; P05 adds no new tables (artifacts are project-owned columns).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
 
-| Phase | Schema Module               | Entity Tables                                                                    |
-| ----- | --------------------------- | -------------------------------------------------------------------------------- |
-| P03   | `src/db/schema/auth.ts`     | Better Auth-managed (via adapter)                                                |
-| P03   | `src/db/schema/account.ts`  | `accounts`, `onboarding_preferences`                                             |
-| P04   | `src/db/schema/projects.ts` | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table) |
-| P05   | `src/db/schema/...`         | Discovery and Tech Stack                                                         |
-| P06   | `src/db/schema/...`         | AI execution tables                                                              |
-| P07   | `src/db/schema/...`         | Feature Canvas and Wireframe                                                     |
-| P08   | `src/db/schema/...`         | PRD and AC                                                                       |
-| P09   | `src/db/schema/...`         | Design artifacts                                                                 |
-| P10   | `src/db/schema/...`         | Build/Task tables                                                                |
-| P12   | `src/db/schema/...`         | Billing and subscription                                                         |
-| P13   | `src/db/schema/...`         | Admin support tables                                                             |
+| Phase | Schema Module               | Entity Tables                                                                         |
+| ----- | --------------------------- | ------------------------------------------------------------------------------------- |
+| P03   | `src/db/schema/auth.ts`     | Better Auth-managed (via adapter)                                                     |
+| P03   | `src/db/schema/account.ts`  | `accounts`, `onboarding_preferences`                                                  |
+| P04   | `src/db/schema/projects.ts` | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)      |
+| P05   | `src/db/schema/projects.ts` | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables) |
+| P06   | `src/db/schema/...`         | AI execution tables                                                                   |
+| P07   | `src/db/schema/...`         | Feature Canvas and Wireframe                                                          |
+| P08   | `src/db/schema/...`         | PRD and AC                                                                            |
+| P09   | `src/db/schema/...`         | Design artifacts                                                                      |
+| P10   | `src/db/schema/...`         | Build/Task tables                                                                     |
+| P12   | `src/db/schema/...`         | Billing and subscription                                                              |
+| P13   | `src/db/schema/...`         | Admin support tables                                                                  |
 
 ## Available Database Commands
 
@@ -215,7 +216,7 @@ Expected output: 10 checks (`Results: 10 passed, 0 failed`), including the appli
 
 ## Integration Testing
 
-Database integration tests skip automatically when no local database credentials are present. Project persistence integration tests (P04) live in `tests/unit/project-persistence-integration.test.ts` and `tests/unit/project-workspace-compatibility-integration.test.tsx`; they create and clean only isolated test-owned Better Auth users/accounts/projects.
+Database integration tests skip automatically when no local database credentials are present. Project persistence integration tests (P04) live in `tests/unit/project-persistence-integration.test.ts`; P05 planning persistence/authorization/concurrency/atomicity tests live in `tests/unit/planning-artifacts-integration.test.ts`; the service → server → PostgreSQL → deferred overlay compatibility flow lives in `tests/unit/project-workspace-compatibility-integration.test.tsx`. All create and clean only isolated test-owned Better Auth users/accounts/projects.
 
 To run database verification:
 
@@ -250,19 +251,21 @@ Unit tests for database configuration (`tests/unit/database-config.test.ts`) do 
 
 ## Source Files
 
-| File                                                              | Responsibility                                                                     |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `src/db/config.ts`                                                | DATABASE_URL validation and loading                                                |
-| `src/db/pool.ts`                                                  | pg Pool singleton, lifecycle, error handling                                       |
-| `src/db/index.ts`                                                 | Drizzle ORM instance, types, boundary                                              |
-| `src/db/schema/index.ts`                                          | Schema registry (entry point for Drizzle Kit)                                      |
-| `scripts/db.mjs`                                                  | Database CLI helper (env loading)                                                  |
-| `scripts/lib/load-env.mjs`                                        | Shared env loader (explicit > .env.local > .env)                                   |
-| `scripts/verify-db.mjs`                                           | Database connectivity verification script                                          |
-| `tests/unit/database-config.test.ts`                              | Unit tests for database configuration                                              |
-| `tests/unit/database-env-precedence.test.ts`                      | Env precedence unit tests                                                          |
-| `tests/unit/database-pool-lifecycle.test.ts`                      | Pool shutdown idempotency tests                                                    |
-| `tests/unit/database-integration.test.ts`                         | Application boundary integration against PostgreSQL                                |
-| `tests/unit/project-persistence-integration.test.ts`              | P04 project ownership/lifecycle/concurrency integration (PostgreSQL + Better Auth) |
-| `tests/unit/project-workspace-compatibility-integration.test.tsx` | P04 service → server → PostgreSQL workspace compatibility flow                     |
-| `drizzle.config.ts`                                               | Drizzle Kit configuration                                                          |
+| File                                                              | Responsibility                                                                                         |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `src/db/config.ts`                                                | DATABASE_URL validation and loading                                                                    |
+| `src/db/pool.ts`                                                  | pg Pool singleton, lifecycle, error handling                                                           |
+| `src/db/index.ts`                                                 | Drizzle ORM instance, types, boundary                                                                  |
+| `src/db/schema/index.ts`                                          | Schema registry (entry point for Drizzle Kit)                                                          |
+| `scripts/db.mjs`                                                  | Database CLI helper (env loading)                                                                      |
+| `scripts/lib/load-env.mjs`                                        | Shared env loader (explicit > .env.local > .env)                                                       |
+| `scripts/verify-db.mjs`                                           | Database connectivity verification script                                                              |
+| `tests/unit/database-config.test.ts`                              | Unit tests for database configuration                                                                  |
+| `tests/unit/database-env-precedence.test.ts`                      | Env precedence unit tests                                                                              |
+| `tests/unit/database-pool-lifecycle.test.ts`                      | Pool shutdown idempotency tests                                                                        |
+| `tests/unit/database-integration.test.ts`                         | Application boundary integration against PostgreSQL                                                    |
+| `tests/unit/project-persistence-integration.test.ts`              | P04 project ownership/lifecycle/concurrency integration (PostgreSQL + Better Auth)                     |
+| `tests/unit/planning-artifacts-integration.test.ts`               | P05 Discovery/Tech Stack persistence, authorization, concurrency, atomicity (PostgreSQL + Better Auth) |
+| `tests/unit/project-workspace-compatibility-integration.test.tsx` | P05 service → server → PostgreSQL → deferred overlay compatibility flow                                |
+| `tests/unit/project-service-adapter.test.tsx`                     | P05 server adapter, write-revision preconditions, overlay compatibility, cache guard                   |
+| `drizzle.config.ts`                                               | Drizzle Kit configuration                                                                              |
