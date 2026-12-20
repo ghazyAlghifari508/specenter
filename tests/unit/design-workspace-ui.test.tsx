@@ -23,7 +23,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { ProjectRecord } from '@/schemas/project'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 
@@ -119,7 +119,7 @@ let root: Root
 
 beforeEach(() => {
   clearMockProjectLibrary()
-  useMockSessionStore.getState().signInMock(USER, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests(USER, { onboardingStatus: 'completed' })
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     get() {

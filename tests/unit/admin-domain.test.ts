@@ -26,11 +26,6 @@ import {
   selectRevenueSeries,
   selectTotalUsers,
 } from '@/features/admin/overview/overview-selectors'
-import {
-  CONFIGURED_MOCK_ADMIN_ACCOUNT_IDS,
-  DEFAULT_MOCK_ADMIN_ACCOUNT_IDS,
-  resolveMockAdminAccess,
-} from '@/features/admin/access/admin-access-policy'
 import { adminQueryKeys } from '@/features/admin/hooks/use-admin-overview'
 import {
   buildAdminPageWindow,
@@ -79,52 +74,6 @@ function confirmedTotal(
     )
     .reduce((total, transaction) => total + transaction.amount.amountMinor, 0)
 }
-
-describe('F21 administrative access policy', () => {
-  it('distinguishes every access state without deriving privilege from profile fields', () => {
-    expect(resolveMockAdminAccess({ sessionStatus: 'initializing', user: null })).toEqual({
-      state: 'loading',
-    })
-    expect(resolveMockAdminAccess({ sessionStatus: 'unauthenticated', user: null })).toEqual({
-      state: 'unauthenticated',
-    })
-    expect(
-      resolveMockAdminAccess({
-        sessionStatus: 'authenticated',
-        user: { id: 'ordinary-user' },
-        configuredAccountIds: ['configured-admin'],
-      }),
-    ).toEqual({ state: 'denied' })
-    expect(
-      resolveMockAdminAccess({
-        sessionStatus: 'authenticated',
-        user: { id: 'ordinary-user' },
-        configuredAccountIds: ['ordinary-user'],
-      }),
-    ).toEqual({ state: 'allowed', accountId: 'ordinary-user', simulated: true })
-  })
-
-  it('defaults to the explicit prototype fixture and is not driven by editable account data', () => {
-    expect(DEFAULT_MOCK_ADMIN_ACCOUNT_IDS).toEqual(['mock-user-google-01'])
-    expect(CONFIGURED_MOCK_ADMIN_ACCOUNT_IDS.length).toBeGreaterThan(0)
-
-    const configured = resolveMockAdminAccess({
-      sessionStatus: 'authenticated',
-      user: { id: 'mock-user-google-01' },
-      configuredAccountIds: ['mock-user-google-01'],
-    })
-    // The resolver only reads the stable account id; a display name, email,
-    // plan, or profile update cannot change the decision.
-    expect(configured.state).toBe('allowed')
-    expect(
-      resolveMockAdminAccess({
-        sessionStatus: 'authenticated',
-        user: { id: 'mock-user-github-01' },
-        configuredAccountIds: ['mock-user-google-01'],
-      }).state,
-    ).toBe('denied')
-  })
-})
 
 describe('F21 synthetic administrative dataset', () => {
   it('derives all-time users from the documented synthetic collection', () => {

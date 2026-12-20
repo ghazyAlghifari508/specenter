@@ -37,7 +37,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -117,7 +117,7 @@ describe('F15 AC workspace UI', () => {
 
   beforeEach(() => {
     clearMockProjectLibrary()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
 
     if (typeof window.matchMedia !== 'function') {
       Object.defineProperty(window, 'matchMedia', {

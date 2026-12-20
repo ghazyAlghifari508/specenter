@@ -10,7 +10,7 @@ import {
 import type { PlanningStage } from '@/schemas/project'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
@@ -43,7 +43,7 @@ export function ProjectWorkspaceHandoffPage({
   stageParam,
   projectService = mockProjectService,
 }: ProjectWorkspaceHandoffPageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data ?? null

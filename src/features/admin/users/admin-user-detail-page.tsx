@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/loading'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_INTERVAL_LABELS,
   ADMIN_PLAN_LABELS,
@@ -79,7 +79,7 @@ export function AdminUserDetailPage({
   userId,
   adminService = mockAdminService,
 }: AdminUserDetailPageProps) {
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const query = useAdminUserDetailQuery(adminAccountId, userId, adminService)
   const [restrictionDialog, setRestrictionDialog] = useState<RestrictionAction | null>(null)
   const [revokeOpen, setRevokeOpen] = useState(false)

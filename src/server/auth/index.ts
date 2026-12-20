@@ -1,13 +1,135 @@
 import '@tanstack/react-start/server-only'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { tanstackStartCookies } from 'better-auth/tanstack-start'
+import { getDatabase } from '@/db'
+import * as schema from '@/db/schema'
+import { getServerEnv, requireServerEnvKeys } from '@/server/env'
+import { createServerLogger } from '@/server/logger'
+
+const log = createServerLogger({ name: 'auth' })
 
 /**
- * Authentication boundary reserved for the backend implementation phase.
- * Verified integration entry points:
- * - Core: `better-auth`
- * - Drizzle adapter: `better-auth/adapters/drizzle`
- * - TanStack Start cookie plugin (must be last in plugins array):
- *   `import { tanstackStartCookies } from 'better-auth/tanstack-start'`
+ * Builds the Better Auth instance.
  *
- * Do not implement auth tables, OAuth providers, or session handlers during F01.
+ * Lazy by design: module evaluation must not require database connectivity so
+ * unrelated frontend modules keep compiling and building without a database.
+ *
+ * Security decisions (see docs/backend/authentication.md):
+ * - `account.accountLinking.enabled = false` disables implicit account
+ *   linking. Signing in with a second provider on an existing email returns
+ *   Better Auth's `account not linked` error instead of silently attaching the
+ *   provider to that user, which would be an account-takeover path.
+ * - `trustedOrigins` is an explicit origin list; no wildcard is configured.
  */
-export const AUTH_BOUNDARY_STATUS = 'deferred' as const
+function createAuthInstance() {
+  const env = requireServerEnvKeys([
+    'BETTER_AUTH_SECRET',
+    'BETTER_AUTH_URL',
+    'GOOGLE_CLIENT_ID',
+    'GOOGLE_CLIENT_SECRET',
+    'GITHUB_CLIENT_ID',
+    'GITHUB_CLIENT_SECRET',
+  ])
+
+  const db = getDatabase()
+  const appUrl = getServerEnv().APP_URL
+  const trustedOrigins = Array.from(new Set([env.BETTER_AUTH_URL, appUrl ?? env.BETTER_AUTH_URL]))
+
+  return betterAuth({
+    database: drizzleAdapter(db, {
+      provider: 'pg',
+      schema: {
+        user: schema.user,
+        session: schema.session,
+        account: schema.account,
+        verification: schema.verification,
+      },
+    }),
+    plugins: [tanstackStartCookies()],
+    trustedOrigins,
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.BETTER_AUTH_URL,
+    user: {
+      additionalFields: {
+        /**
+         * Provider login handle captured from the verified provider profile.
+         * Authentication-owned identity data; not writable by the application
+         * profile update path.
+         */
+        providerUsername: {
+          type: 'string',
+          required: false,
+          input: false,
+        },
+      },
+    },
+    account: {
+      accountLinking: {
+        enabled: false,
+      },
+    },
+    socialProviders: {
+      google: {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+      },
+      github: {
+        clientId: env.GITHUB_CLIENT_ID,
+        clientSecret: env.GITHUB_CLIENT_SECRET,
+        mapProfileToUser: (profile) => ({
+          providerUsername: profile.login.length > 0 ? profile.login : null,
+        }),
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+      freshAge: 60 * 5,
+    },
+  })
+}
+
+type AuthInstance = ReturnType<typeof createAuthInstance>
+
+let _auth: AuthInstance | null = null
+
+export function getAuth(): AuthInstance {
+  if (_auth) return _auth
+
+  _auth = createAuthInstance()
+  log.info('Better Auth initialized')
+
+  return _auth
+}
+
+/**
+ * Better Auth request handler. Mounted at `/api/auth/*` by the catch-all route.
+ */
+export function getAuthHandler() {
+  return getAuth().handler
+}
+
+/**
+ * Validated Better Auth session for a request.
+ *
+ * Returns null for missing, expired, or invalid sessions. This is the only
+ * authority for authentication identity; no browser-supplied id is trusted.
+ */
+export async function getSessionFromRequest(request: Request) {
+  try {
+    const session = await getAuth().api.getSession({ headers: request.headers })
+    return session ?? null
+  } catch (error) {
+    log.error({ err: error }, 'Failed to retrieve session')
+    return null
+  }
+}
+
+/**
+ * Authenticated Better Auth user identity for a request, or null.
+ */
+export async function getAuthenticatedUser(request: Request) {
+  const session = await getSessionFromRequest(request)
+  return session?.user ?? null
+}

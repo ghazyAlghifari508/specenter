@@ -50,7 +50,7 @@ import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discov
 import { mockDiscoveryService } from '@/services/mock/discovery'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   MissingDraftRecoveryCard,
   NetworkInterruptionBanner,
@@ -1285,7 +1285,7 @@ export function DiscoveryPage({
   onSaveAndExitNavigate,
   onCompletedDiscovery,
 }: DiscoveryPageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
 

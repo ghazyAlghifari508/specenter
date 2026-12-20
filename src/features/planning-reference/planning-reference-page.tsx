@@ -8,7 +8,7 @@ import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { GenerationStateScreen } from '@/components/brand'
 import {
   planningStageRoute,
@@ -37,7 +37,7 @@ export function PlanningReferencePage({
   from,
   projectService = mockProjectService,
 }: PlanningReferencePageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const navigate = useNavigate()
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
@@ -103,7 +103,7 @@ export function PlanningStageGuard({
   from?: WorkspaceReturnTarget
   projectService?: ProjectService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const navigate = useNavigate()
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)

@@ -7,8 +7,8 @@ import {
   type OnboardingStep,
 } from '@/schemas/auth-onboarding'
 import { resolvePendingIdeaDestination } from '@/lib/pending-idea'
-import { mockOnboardingService, type OnboardingService } from '@/services/mock/onboarding'
-import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
+import { serverOnboardingService, type OnboardingService } from '@/services/onboarding'
+import { useSessionStore } from '@/stores/session'
 import { GenerationStateScreen } from '@/components/brand'
 import { OnboardingLayout } from './components/onboarding-layout'
 import { OnboardingProgress } from './components/onboarding-progress'
@@ -31,21 +31,18 @@ function toggleListValue<T extends string>(items: readonly T[], value: T): T[] {
 export function OnboardingPage({
   stepParam,
   redirectParam,
-  onboardingService = mockOnboardingService,
-  outcomeOverride,
+  onboardingService = serverOnboardingService,
 }: OnboardingPageProps) {
-  useMockSessionHydration()
   const navigate = useNavigate()
 
-  const status = useMockSessionStore((state) => state.status)
-  const user = useMockSessionStore((state) => state.user)
-  const onboardingStatus = useMockSessionStore((state) => state.onboardingStatus)
-  const storeStep = useMockSessionStore((state) => state.currentStep)
-  const draftPreferences = useMockSessionStore((state) => state.draftPreferences)
-  const setStep = useMockSessionStore((state) => state.setStep)
-  const updateDraft = useMockSessionStore((state) => state.updateDraft)
-  const completeOnboarding = useMockSessionStore((state) => state.completeOnboarding)
-  const skipOnboarding = useMockSessionStore((state) => state.skipOnboarding)
+  const status = useSessionStore((state) => state.status)
+  const user = useSessionStore((state) => state.user)
+  const onboardingStatus = useSessionStore((state) => state.onboardingStatus)
+  const storeStep = useSessionStore((state) => state.currentStep)
+  const draftPreferences = useSessionStore((state) => state.draftPreferences)
+  const setStep = useSessionStore((state) => state.setStep)
+  const updateDraft = useSessionStore((state) => state.updateDraft)
+  const applyCommittedOnboarding = useSessionStore((state) => state.applyCommittedOnboarding)
 
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -124,11 +121,22 @@ export function OnboardingPage({
     })
   }
 
-  function handleSkipOnboarding() {
+  async function handleSkipOnboarding() {
     if (isSaving) {
       return
     }
-    skipOnboarding()
+    setIsSaving(true)
+    setSaveError(null)
+    const result = await onboardingService.savePreferences({ skipped: true })
+    if (!mountedRef.current) {
+      return
+    }
+    setIsSaving(false)
+    if (!result.ok) {
+      setSaveError(result.message)
+      return
+    }
+    applyCommittedOnboarding(result.onboardingStatus, result.committedPreferences)
     void navigate({
       to: destination as never,
       replace: true,
@@ -140,7 +148,7 @@ export function OnboardingPage({
       goToStep((currentStep + 1) as OnboardingStep)
       return
     }
-    handleSkipOnboarding()
+    void handleSkipOnboarding()
   }
 
   function handleToggleCodingTool(tool: CodingTool) {
@@ -162,15 +170,14 @@ export function OnboardingPage({
       return
     }
 
-    const latestPreferences = useMockSessionStore.getState().draftPreferences
+    const latestPreferences = useSessionStore.getState().draftPreferences
 
     setIsSaving(true)
     setSaveError(null)
 
     const result = await onboardingService.savePreferences({
-      userId: user.id,
+      skipped: false,
       preferences: latestPreferences,
-      outcomeOverride,
     })
 
     if (!mountedRef.current) {
@@ -184,7 +191,7 @@ export function OnboardingPage({
       return
     }
 
-    completeOnboarding(result.savedPreferences)
+    applyCommittedOnboarding(result.onboardingStatus, result.committedPreferences)
     void navigate({
       to: destination as never,
       replace: true,
@@ -192,7 +199,7 @@ export function OnboardingPage({
   }
 
   return (
-    <OnboardingLayout isBusy={isSaving} onSkipOnboarding={handleSkipOnboarding}>
+    <OnboardingLayout isBusy={isSaving} onSkipOnboarding={() => void handleSkipOnboarding()}>
       <div className="flex flex-col gap-7">
         <OnboardingProgress currentStep={currentStep} />
 

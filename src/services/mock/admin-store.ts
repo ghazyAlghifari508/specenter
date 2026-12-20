@@ -11,7 +11,7 @@ import {
   AdminUserRecordSchema,
   type AdminRestriction,
 } from '@/features/admin/domain/admin-schema'
-import { getSafeLocalStorage } from './session-storage'
+import { getSafeLocalStorage } from '@/lib/browser-storage'
 
 /** Platform-scoped prototype state, independent of the mock session identity. */
 export const ADMIN_STATE_STORAGE_KEY = 'specenter.mock-admin.v1'

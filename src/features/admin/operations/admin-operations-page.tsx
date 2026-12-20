@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_OPERATION_PERIOD_LABELS,
   ADMIN_OPERATION_STATUS_LABELS,
@@ -101,7 +101,7 @@ export function AdminOperationsPage({
   adminService = mockAdminService,
   initialFilter,
 }: AdminOperationsPageProps) {
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const [filter, setFilter] = useState<AdminOperationFilter>({
     ...createDefaultAdminOperationFilter(),
     ...initialFilter,

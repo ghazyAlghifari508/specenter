@@ -61,7 +61,7 @@ import { mockProjectService } from '@/services/mock/projects'
 import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-assistant'
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { useToast } from '@/components/ui/toast'
 import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
 import {
@@ -1066,7 +1066,7 @@ function PrdWorkspacePageContent({
   targetSectionId,
   projectService = mockProjectService,
 }: PrdWorkspacePageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const generation = useGenerationWorkflow(projectId)

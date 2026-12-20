@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { formatAdminDate } from '../overview/admin-format'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSignOut } from '@/stores/session'
 
 /**
  * Restricted User UX (admin:48055). Shown by the user-application gate when the
@@ -15,7 +15,7 @@ export function AccountRestrictedScreen({
   endsAt: string | null
 }) {
   const navigate = useNavigate()
-  const signOut = useMockSessionStore((state) => state.signOut)
+  const signOut = useSignOut()
   const banned = kind === 'banned'
 
   return (
@@ -42,8 +42,7 @@ export function AccountRestrictedScreen({
             variant="secondary"
             size="sm"
             onClick={() => {
-              signOut()
-              void navigate({ to: '/login', replace: true })
+              void signOut().then(() => navigate({ to: '/login', replace: true }))
             }}
           >
             Log out

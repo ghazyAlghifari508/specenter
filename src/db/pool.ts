@@ -23,6 +23,7 @@ const DEFAULT_POOL_CONFIG: PoolConfig = {
 }
 
 let _pool: Pool | null = null
+let _closing: Promise<void> | null = null
 
 /**
  * Returns the application-wide PostgreSQL connection pool.
@@ -84,21 +85,41 @@ export function getPool(): Pool {
  *
  * After calling this function, the global cache is also cleared so
  * a subsequent `getPool()` call initialises a fresh pool.
+ *
+ * Repeated calls are safe — the pool is closed at most once.
+ * Concurrent shutdown calls are serialized through the async end().
  */
 export async function closePool(): Promise<void> {
   const GLOBAL_KEY = '__specenter_db_pool__'
 
-  if (_pool) {
-    log.info('Closing database pool')
-    await _pool.end()
-    _pool = null
-  }
+  // A shutdown already in progress owns the close — concurrent callers
+  // await the same promise instead of calling end() twice.
+  if (_closing) return _closing
 
-  const globalPool = (globalThis as Record<string, unknown>)[GLOBAL_KEY]
-  if (globalPool instanceof Pool && globalPool !== _pool) {
-    await (globalPool as Pool).end()
-  }
+  const cached = (globalThis as Record<string, unknown>)[GLOBAL_KEY]
+  const poolToClose = _pool ?? (cached instanceof Pool ? cached : null)
 
+  // Clear cached references BEFORE awaiting end() so no caller can obtain
+  // a pool that is being (or has been) closed, and so a later getPool()
+  // starts a fresh instance instead of reusing the dying one.
+  _pool = null
   delete (globalThis as Record<string, unknown>)[GLOBAL_KEY]
-  log.info('Database pool closed')
+
+  if (!poolToClose) {
+    return
+  }
+
+  log.info('Closing database pool')
+  const closing = poolToClose
+    .end()
+    .then(() => {
+      log.info('Database pool closed')
+    })
+    .finally(() => {
+      // Allow a later shutdown after this cycle (e.g. pool re-created).
+      _closing = null
+    })
+
+  _closing = closing
+  return closing
 }

@@ -26,7 +26,11 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: { signOut: vi.fn(() => Promise.resolve()) },
+}))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -234,8 +238,8 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
     window.localStorage.clear()
     window.sessionStorage.clear()
     clearMockProjectLibrary()
-    useMockSessionStore.getState().resetForTests()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().resetForTests()
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
     vi.stubGlobal('matchMedia', createMatchMediaMock())
   })
 
@@ -665,7 +669,7 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
     })
     await flushUi()
 
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
     expect(app.router.state.location.pathname).toBe('/login')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
   })

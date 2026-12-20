@@ -12,8 +12,8 @@ import { useAccountProfileQuery } from '@/features/account-settings/hooks/use-ac
 import { useProfileForm } from '@/features/account-settings/hooks/use-profile-form'
 import type { AccountProfile } from '@/schemas/account'
 import { AccountUnavailableError, type AccountService } from '@/services/account'
-import { mockAccountService } from '@/services/mock/account'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { serverAccountService } from '@/services/account-client'
+import { useSessionStore } from '@/stores/session'
 
 function AccountPageHeader() {
   return (
@@ -43,11 +43,7 @@ function AccountSettingsLoaded({
       <Separator className="bg-border-subtle" />
       <SignInMethods profile={profile} />
       <Separator className="bg-border-subtle" />
-      <DeleteAccountSection
-        profile={profile}
-        accountService={accountService}
-        disabled={form.isSaving || form.isPhotoPreparing}
-      />
+      <DeleteAccountSection disabled={form.isSaving || form.isPhotoPreparing} />
 
       <UnsavedChangesDialog
         open={form.isNavigationBlocked}
@@ -70,9 +66,9 @@ function AccountSettingsScreen({
 
   useEffect(() => {
     if (query.error instanceof AccountUnavailableError && query.error.reason !== 'unavailable') {
-      // Missing or invalid persisted authentication follows the F09 recovery
-      // contract instead of being misreported as an unavailable account.
-      useMockSessionStore.getState().hydrateFromStorage(true)
+      // The server no longer recognizes this session: drop local identity and
+      // let the protected layout redirect to sign-in.
+      useSessionStore.getState().clearSession()
     }
   }, [query.error])
 
@@ -102,11 +98,11 @@ function AccountSettingsScreen({
  * a replacement account when the route is opened directly.
  */
 export function AccountSettingsPage({
-  accountService = mockAccountService,
+  accountService = serverAccountService,
 }: {
   accountService?: AccountService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
 
   if (!user) {
     return null

@@ -22,8 +22,24 @@ import {
   sanitizeInternalRedirect,
   type AuthOutcome,
 } from '@/schemas/auth-onboarding'
-import { type AuthService, createMockAuthService } from '@/services/mock/auth'
-import { MOCK_SESSION_STORAGE_KEY, useMockSessionStore } from '@/stores/mock-session'
+import { LEGACY_MOCK_SESSION_STORAGE_KEY } from '@/lib/legacy-storage'
+import type { AuthService, SignInWithProviderResult } from '@/services/auth'
+import { useSessionBootstrap, useSessionStore } from '@/stores/session'
+
+vi.mock('@/services/auth-functions', () => ({
+  fetchSessionSnapshot: () => Promise.resolve(null),
+  fetchAccountProfile: () => Promise.resolve({ ok: false, reason: 'session' }),
+  saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+}))
+
+const TEST_USER = {
+  id: 'mock-user-google-01',
+  displayName: 'Jordan Lee',
+  email: 'jordan.lee@example.com',
+  provider: 'google' as const,
+}
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -55,13 +71,17 @@ function createAuthTestRouter({
   authService?: AuthService
   outcomeOverride?: AuthOutcome
 } = {}) {
-  const rootRoute = createRootRoute({
-    component: () => (
+  function TestRoot() {
+    // Mirrors the application root: session bootstrap happens once, here.
+    useSessionBootstrap()
+    return (
       <ThemeProvider defaultPreference="light">
         <Outlet />
       </ThemeProvider>
-    ),
-  })
+    )
+  }
+
+  const rootRoute = createRootRoute({ component: TestRoot })
 
   const loginRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -198,9 +218,7 @@ async function mountAuthApp(options?: {
     )
   })
 
-  await act(async () => {
-    await Promise.resolve()
-  })
+  await flushMicrotasks(8)
 
   return {
     container,
@@ -220,6 +238,10 @@ async function flushMicrotasks(rounds = 4) {
       await Promise.resolve()
     })
   }
+  // Let query observers settle on a macrotask boundary.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 }
 
 describe('F09 Authentication & Mock Session', () => {
@@ -228,7 +250,7 @@ describe('F09 Authentication & Mock Session', () => {
   beforeEach(() => {
     window.localStorage.clear()
     window.sessionStorage.clear()
-    useMockSessionStore.getState().resetForTests()
+    useSessionStore.getState().resetForTests()
     vi.stubGlobal('matchMedia', createMatchMediaMock())
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
@@ -269,21 +291,18 @@ describe('F09 Authentication & Mock Session', () => {
     expect(registerApp.container.querySelector('a[href="/login"]')?.textContent).toContain('Log in')
   })
 
-  it('blocks duplicate provider requests while loading and transitions to onboarding on success', async () => {
-    let resolveAuth!: (result: {
-      ok: true
-      user: { id: string; displayName: string; email: string; provider: 'google' }
-    }) => void
+  it('blocks duplicate provider requests while loading and never fabricates a session on success', async () => {
+    let resolveAuth!: (result: SignInWithProviderResult) => void
     const authSpy = vi.fn().mockImplementation(
       () =>
-        new Promise((resolve) => {
+        new Promise<SignInWithProviderResult>((resolve) => {
           resolveAuth = resolve
         }),
     )
 
     const app = await mountAuthApp({
       initialEntry: '/login',
-      authService: { authenticateWithProvider: authSpy },
+      authService: { signInWithProvider: authSpy },
     })
     mountedApps.push(app)
 
@@ -312,30 +331,26 @@ describe('F09 Authentication & Mock Session', () => {
     expect(authSpy).toHaveBeenCalledTimes(1)
 
     await act(async () => {
-      resolveAuth({
-        ok: true,
-        user: {
-          id: 'mock-user-google-01',
-          displayName: 'Jordan Lee',
-          email: 'jordan.lee@example.com',
-          provider: 'google',
-        },
-      })
+      resolveAuth({ ok: true })
     })
     await flushMicrotasks()
 
-    expect(useMockSessionStore.getState().status).toBe('authenticated')
+    // The browser was handed to the provider; no client-side session exists
+    // until the server validates the callback.
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(app.router.state.location.pathname).toBe('/login')
+
+    // A server-validated snapshot is what routes the account onward.
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'not-started' })
+    await flushMicrotasks()
     expect(app.router.state.location.pathname).toBe('/onboarding')
   })
 
   it('ignores stale pending auth resolution if user switches from Login to Register mid-flight', async () => {
-    let resolveStaleAuth!: (result: {
-      ok: true
-      user: { id: string; displayName: string; email: string; provider: 'github' }
-    }) => void
+    let resolveStaleAuth!: (result: SignInWithProviderResult) => void
 
     const authService: AuthService = {
-      authenticateWithProvider: () =>
+      signInWithProvider: () =>
         new Promise((resolve) => {
           resolveStaleAuth = resolve
         }),
@@ -365,32 +380,30 @@ describe('F09 Authentication & Mock Session', () => {
     expect(app.router.state.location.pathname).toBe('/register')
 
     await act(async () => {
-      resolveStaleAuth({
-        ok: true,
-        user: {
-          id: 'mock-user-github-01',
-          displayName: 'Alex Rivera',
-          email: 'alex.rivera@example.com',
-          provider: 'github',
-        },
-      })
+      resolveStaleAuth({ ok: true })
     })
     await flushMicrotasks()
 
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
     expect(app.router.state.location.pathname).toBe('/register')
   })
 
   it('displays distinct auth and network error messages without creating a session, and allows recovery', async () => {
     let nextOutcome: AuthOutcome = 'authentication-error'
-    const baseService = createMockAuthService()
     const dynamicService: AuthService = {
-      authenticateWithProvider: (req) =>
-        baseService.authenticateWithProvider({
-          ...req,
-          delayMs: 0,
-          outcomeOverride: nextOutcome,
-        }),
+      signInWithProvider: () =>
+        Promise.resolve(
+          nextOutcome === 'success'
+            ? { ok: true }
+            : {
+                ok: false,
+                outcome: nextOutcome,
+                message:
+                  nextOutcome === 'network-error'
+                    ? "Couldn't connect. Check your connection and try again."
+                    : "Couldn't sign in. Please try again.",
+              },
+        ),
     }
 
     const app = await mountAuthApp({
@@ -411,8 +424,7 @@ describe('F09 Authentication & Mock Session', () => {
     expect(app.container.querySelector('[role="alert"]')?.textContent).toContain(
       "Couldn't sign in. Please try again.",
     )
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBeNull()
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
 
     nextOutcome = 'network-error'
     await act(async () => {
@@ -430,18 +442,17 @@ describe('F09 Authentication & Mock Session', () => {
     })
     await flushMicrotasks()
 
-    expect(useMockSessionStore.getState().status).toBe('authenticated')
-    expect(app.router.state.location.pathname).toBe('/onboarding')
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(app.container.querySelector('[role="alert"]')).toBeNull()
   })
 
   it('renders dedicated Account Conflict screen with Contact support link and Back to sign in recovery', async () => {
-    const baseService = createMockAuthService()
     const conflictService: AuthService = {
-      authenticateWithProvider: (req) =>
-        baseService.authenticateWithProvider({
-          ...req,
-          delayMs: 0,
-          outcomeOverride: 'account-conflict',
+      signInWithProvider: () =>
+        Promise.resolve({
+          ok: false,
+          outcome: 'account-conflict',
+          message: 'An account already exists',
         }),
     }
 
@@ -464,7 +475,7 @@ describe('F09 Authentication & Mock Session', () => {
     expect(app.container.textContent).toContain(
       'Try signing in with the provider you originally used, or contact support.',
     )
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
 
     const contactLink = app.container.querySelector('a[href*="/contact"]') as HTMLAnchorElement
     expect(contactLink).not.toBeNull()
@@ -495,43 +506,32 @@ describe('F09 Authentication & Mock Session', () => {
     expect(sanitizeInternalRedirect('/onboarding')).toBeNull()
   })
 
-  it('handles corrupt persisted session safely, scopes signOut away from theme storage, and routes returning users past onboarding', async () => {
-    window.localStorage.setItem(MOCK_SESSION_STORAGE_KEY, '{corrupt-json')
-    useMockSessionStore.getState().hydrateFromStorage()
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBeNull()
-
+  it('purges obsolete mock session storage and scopes signOut away from theme storage', async () => {
+    window.localStorage.setItem(LEGACY_MOCK_SESSION_STORAGE_KEY, '{corrupt-json')
     window.localStorage.setItem(THEME_STORAGE_KEY, 'dark')
-    useMockSessionStore.getState().signInMock(
-      {
-        id: 'mock-user-google-01',
-        displayName: 'Jordan Lee',
-        email: 'jordan.lee@example.com',
-        provider: 'google',
-      },
-      { onboardingStatus: 'completed' },
-    )
 
     const returningApp = await mountAuthApp({ initialEntry: '/login' })
     mountedApps.push(returningApp)
     await flushMicrotasks()
 
+    // Legacy prototype auth data is never read as identity, and is removed.
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(window.localStorage.getItem(LEGACY_MOCK_SESSION_STORAGE_KEY)).toBeNull()
+
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
+    await flushMicrotasks()
     expect(returningApp.router.state.location.pathname).toBe('/app')
 
-    useMockSessionStore.getState().signOut()
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBeNull()
+    await useSessionStore.getState().clearSession()
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
-
-    // Calling signOut when storage is already empty never throws
-    expect(() => useMockSessionStore.getState().signOut()).not.toThrow()
   })
 
   it('does not redirect prematurely while session status is initializing', async () => {
     const app = await mountAuthApp({ initialEntry: '/onboarding' })
     mountedApps.push(app)
 
-    expect(useMockSessionStore.getState().status).not.toBe('initializing')
+    expect(useSessionStore.getState().status).not.toBe('initializing')
     // Before hydration resolves cleanly in tests where storage is empty, unauthenticated users go to /login
     expect(app.router.state.location.pathname).toBe('/login')
   })

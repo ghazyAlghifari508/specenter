@@ -13,7 +13,7 @@ import {
 } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { BillingTopbar } from './billing-topbar'
 
 function purposeActionLabel(intent: CheckoutIntent): string {
@@ -89,7 +89,7 @@ function CheckoutContent({
   quote: CheckoutQuote
   billingService: BillingService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const navigate = useNavigate()
   const createPayment = useCreateCheckoutPaymentMutation(user?.id ?? 'anonymous', billingService)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -200,7 +200,7 @@ export function CheckoutPage({
 }: {
   billingService?: BillingService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const navigate = useNavigate()
   const query = useBillingQuery(user?.id, billingService)
   const intent = user ? readCheckoutIntent(user.id) : null

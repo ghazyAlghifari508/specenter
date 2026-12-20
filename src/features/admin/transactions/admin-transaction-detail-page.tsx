@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
 import { useToast } from '@/components/ui/toast'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { FulfillmentStatus } from '@/features/billing/domain/billing-schema'
 import { formatAdminMoney } from '@/features/admin/overview/admin-format'
 import { adminTransactionStatusLabel } from '@/features/admin/overview/overview-selectors'
@@ -42,7 +42,7 @@ export function AdminTransactionDetailPage({
   adminService = mockAdminService,
 }: AdminTransactionDetailPageProps) {
   const toast = useToast()
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const query = useAdminTransactionDetailQuery(adminAccountId, transactionId, adminService)
   const verify = useVerifyPaymentStatusMutation(adminAccountId ?? '', adminService)
   const retry = useRetryActivationMutation(adminAccountId ?? '', adminService)

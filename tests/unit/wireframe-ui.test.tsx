@@ -27,7 +27,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -259,7 +259,7 @@ describe('R4 Wireframe workspace UI', () => {
   beforeEach(() => {
     clearMockProjectLibrary()
     useFeatureCanvasStore.getState().resetCanvasStore()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
 
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
       configurable: true,

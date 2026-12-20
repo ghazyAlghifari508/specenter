@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { adminQueryKeys } from '@/features/admin/hooks/use-admin-overview'
 import { cn } from '@/lib/cn'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore, useSignOut } from '@/stores/session'
 
 interface AdminAccountDropdownProps {
   compact?: boolean
@@ -30,8 +30,8 @@ interface AdminAccountDropdownProps {
 export function AdminAccountDropdown({ compact = false, onNavigate }: AdminAccountDropdownProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const user = useMockSessionStore((state) => state.user)
-  const signOut = useMockSessionStore((state) => state.signOut)
+  const user = useSessionStore((state) => state.user)
+  const signOut = useSignOut()
 
   if (!user) {
     return null
@@ -40,8 +40,7 @@ export function AdminAccountDropdown({ compact = false, onNavigate }: AdminAccou
   function handleLogout() {
     onNavigate?.()
     queryClient.removeQueries({ queryKey: adminQueryKeys.all })
-    signOut()
-    void navigate({ to: '/login', replace: true })
+    void signOut().then(() => navigate({ to: '/login', replace: true }))
   }
 
   return (

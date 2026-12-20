@@ -23,7 +23,7 @@ import { ThemeProvider } from '@/lib/theme'
 import type { AdminService } from '@/services/admin'
 import { createInMemoryAdminStorage } from '@/services/mock/admin-store'
 import { createMockAdminService } from '@/services/mock/admin'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -169,11 +169,11 @@ async function click(element: Element | null) {
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   act(() => {
-    useMockSessionStore.getState().signInMock({ ...ADMIN_USER }, { onboardingStatus: 'completed' })
+    useSessionStore.getState().signInForTests({ ...ADMIN_USER }, { onboardingStatus: 'completed' })
   })
 })
 

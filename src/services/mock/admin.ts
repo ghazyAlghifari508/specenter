@@ -92,7 +92,7 @@ import {
   type AdminStateStorage,
   type PersistedAdminState,
 } from './admin-store'
-import { getSafeLocalStorage } from './session-storage'
+import { getSafeLocalStorage } from '@/lib/browser-storage'
 
 export interface MockAdminServiceOptions {
   delayMs?: number

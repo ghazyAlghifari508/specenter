@@ -25,7 +25,7 @@ import {
 } from '@/features/generation/generation-workflow'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   CanvasShell,
   type CanvasShellRecoveryBanner,
@@ -230,7 +230,7 @@ function FeatureCanvasPageContent({
   projectService = mockProjectService,
   techStackService = mockTechStackService,
 }: FeatureCanvasPageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const navigate = useNavigate()
   const generation = useGenerationWorkflow(projectId)

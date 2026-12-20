@@ -47,7 +47,7 @@ import { mockDesignAssistantService } from '@/services/mock/design-assistant'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
 import { mockProjectService } from '@/services/mock/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { resolveDesignArtifactScreens } from '@/features/design/domain/artifact-content'
 import { describeDesignElementTarget } from '@/features/design/domain/content-editing'
@@ -127,7 +127,7 @@ export function ProjectAssistantProvider({
   children,
 }: ProjectAssistantProviderProps) {
   const queryClient = useQueryClient()
-  const user = useMockSessionStore((store) => store.user)
+  const user = useSessionStore((store) => store.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const saveMutation = useSaveProjectAssistantStateMutation(ownerId, projectService)

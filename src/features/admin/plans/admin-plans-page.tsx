@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_CATALOG_AVAILABILITY_LABELS,
   type AdminCatalogAvailability,
@@ -57,7 +57,7 @@ export function AdminPlansPage({
 }: {
   adminService?: AdminCatalogService
 }) {
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const plansQuery = useAdminPlansQuery(adminAccountId, adminService)
   const packagesQuery = useAdminPackagesQuery(adminAccountId, adminService)
   const [tab, setTab] = useState<TabValue>('plans')

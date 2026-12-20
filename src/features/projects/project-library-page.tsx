@@ -7,7 +7,7 @@ import { useToast } from '@/components/ui/toast'
 import type { ProjectLifecycle, ProjectRecord } from '@/schemas/project'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { DeleteProjectDialog } from './components/delete-project-dialog'
 import { ProjectCard } from './components/project-card'
 import {
@@ -44,7 +44,7 @@ export function ProjectLibraryPage({
 }: ProjectLibraryPageProps) {
   const navigate = useNavigate()
   const toast = useToast()
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const { searchQuery, setSearchQuery, clearSearch, sortBy, setSortBy } = useDashboardState()
 
   const ownerId = user?.id ?? ''

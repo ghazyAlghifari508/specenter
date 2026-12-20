@@ -13,7 +13,7 @@ import type {
 } from '@/services/acceptance-criteria-generation'
 import type { DesignGenerationService } from '@/services/design-generation'
 import type { TaskGenerationService } from '@/services/task-generation'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   cancelGeneration,
   checkTaskGenerationPreconditions,
@@ -63,7 +63,7 @@ export function GenerationWorkflowBoundary({
   children: React.ReactNode
 }) {
   const queryClient = useQueryClient()
-  const user = useMockSessionStore((store) => store.user)
+  const user = useSessionStore((store) => store.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectService = overrides?.projectService ?? mockProjectService
   const prdGenerationService = overrides?.prdGenerationService ?? mockPrdGenerationService

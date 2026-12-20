@@ -36,7 +36,7 @@ import type { DesignElementTarget } from './domain/content-editing'
 import type { DesignScreen, ProjectDesignArtifact } from '@/schemas/design'
 import type { SelectedProjectAssistantContext } from '@/schemas/project-assistant'
 import { GenerationStateScreen } from '@/components/brand'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { ProjectService } from '@/services/projects'
 import { mockProjectService } from '@/services/mock/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
@@ -93,7 +93,7 @@ function DesignWorkspacePageContent({
   initialScreenId,
 }: DesignWorkspacePageProps) {
   const navigate = useNavigate()
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data

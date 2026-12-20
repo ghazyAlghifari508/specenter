@@ -6,7 +6,7 @@ import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   resolveWorkspaceReturnTarget,
   workspaceArtifactRoute,
@@ -28,7 +28,7 @@ export function FeatureReferencePage({
   from,
   projectService = mockProjectService,
 }: FeatureReferencePageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const navigate = useNavigate()
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)

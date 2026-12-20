@@ -2,7 +2,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { UsageLimitDialog } from './usage-limit-dialog'
 import { PricingModal } from './pricing-modal'
 
@@ -17,7 +17,7 @@ export function UsageLimitAction({
   label?: string
   className?: string
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const query = useBillingQuery(user?.id)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })

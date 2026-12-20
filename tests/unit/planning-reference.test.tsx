@@ -29,7 +29,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -160,7 +160,7 @@ beforeEach(() => {
   container = document.createElement('div')
   document.body.appendChild(container)
   clearMockProjectLibrary()
-  useMockSessionStore.getState().signInMock(OWNER, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests(OWNER, { onboardingStatus: 'completed' })
   seedMockProjectLibrary({
     ownerId: OWNER.id,
     projects: [completedProject(), unfinishedProject()],

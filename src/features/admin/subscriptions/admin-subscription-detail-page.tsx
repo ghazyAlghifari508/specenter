@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_INTERVAL_LABELS,
   ADMIN_PLAN_LABELS,
@@ -41,7 +41,7 @@ export function AdminSubscriptionDetailPage({
   subscriptionId,
   adminService = mockAdminService,
 }: AdminSubscriptionDetailPageProps) {
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const query = useAdminSubscriptionDetailQuery(adminAccountId, subscriptionId, adminService)
   const [dialog, setDialog] = useState<ActionDialog>(null)
 

@@ -30,7 +30,7 @@ import {
 import { createMockTechStackService } from '@/services/mock/tech-stack'
 import type { ProjectService } from '@/services/projects'
 import type { TechStackService } from '@/services/tech-stack'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -102,8 +102,8 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
     window.localStorage.clear()
     clearMockProjectLibrary()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [] })
-    useMockSessionStore.getState().resetForTests(true)
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().resetForTests()
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
   })
 
   afterEach(async () => {

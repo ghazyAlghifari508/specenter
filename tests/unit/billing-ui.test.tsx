@@ -30,7 +30,7 @@ import { PLAN_SELECTION_STORAGE_KEY } from '@/features/pricing/lib/plan-selectio
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
 import { createMockBillingService } from '@/services/mock/billing'
 import { readBillingRecord, writeBillingRecord } from '@/services/mock/billing-store'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -227,11 +227,11 @@ function dialog(): HTMLElement {
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   document.documentElement.classList.remove('dark')
-  useMockSessionStore.getState().signInMock({ ...USER }, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests({ ...USER }, { onboardingStatus: 'completed' })
 })
 
 afterEach(async () => {

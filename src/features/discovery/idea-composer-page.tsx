@@ -14,7 +14,7 @@ import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discov
 import { mockDiscoveryService } from '@/services/mock/discovery'
 import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { AnalysisState, type AnalysisViewState } from './components/analysis-state'
 import { ExitConfirmationDialog } from './components/exit-confirmation-dialog'
 import { ProjectIdeaIllustration } from './components/project-idea-illustration'
@@ -38,7 +38,7 @@ export function IdeaComposerPage({
   onInitializedProject,
 }: IdeaComposerPageProps) {
   const navigate = useNavigate()
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
 
   const [initialPending] = useState(() => readPendingIdeaDraft())

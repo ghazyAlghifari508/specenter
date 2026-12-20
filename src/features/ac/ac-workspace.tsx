@@ -84,7 +84,7 @@ import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { AcDocumentBlocks } from './components/ac-rich-content'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 export interface AcWorkspacePageProps {
   projectId: string
@@ -1726,7 +1726,7 @@ function AcWorkspacePageContent({
   targetCriterionId,
   projectService = mockProjectService,
 }: AcWorkspacePageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data ?? null

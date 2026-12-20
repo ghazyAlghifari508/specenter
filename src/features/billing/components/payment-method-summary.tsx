@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import type { PaymentMethod } from '@/features/billing/domain/billing-schema'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { PaymentMethodUpdateDialog } from './payment-method-update-dialog'
 
 const BRAND_LABEL: Record<PaymentMethod['brand'], string> = {
@@ -20,7 +20,7 @@ export function PaymentMethodSummary({
   method: PaymentMethod
   billingService?: BillingService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const [dialogOpen, setDialogOpen] = useState(false)
   const badge = method.brand === 'mastercard' ? 'MC' : method.brand.toUpperCase()
 

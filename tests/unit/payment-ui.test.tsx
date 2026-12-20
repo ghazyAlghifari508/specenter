@@ -33,7 +33,7 @@ import type { AccountBillingRecord } from '@/features/billing/domain/billing-sch
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
 import { createMockBillingService } from '@/services/mock/billing'
 import { readBillingRecord, writeBillingRecord } from '@/services/mock/billing-store'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -218,11 +218,11 @@ function extraUsageIntent(billing: AccountBillingRecord): CheckoutIntent {
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   document.documentElement.classList.remove(THEME_STORAGE_KEY)
-  useMockSessionStore.getState().signInMock({ ...USER }, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests({ ...USER }, { onboardingStatus: 'completed' })
 })
 
 afterEach(async () => {
@@ -434,7 +434,7 @@ describe('F20 simulated checkout lifecycle', () => {
     })
     const invoiceId = confirmed.invoices[0]!.id
 
-    useMockSessionStore.getState().signInMock(
+    useSessionStore.getState().signInForTests(
       {
         id: 'mock-user-github-01',
         displayName: 'Alex Rivera',

@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_AUDIT_RESULT_LABELS,
   createDefaultAdminAuditFilter,
@@ -87,7 +87,7 @@ export interface AdminAuditLogsPageProps {
 }
 
 export function AdminAuditLogsPage({ adminService = mockAdminService }: AdminAuditLogsPageProps) {
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const [filter, setFilter] = useState<AdminAuditFilter>(createDefaultAdminAuditFilter())
   const [cursor, setCursor] = useState<string | null>(null)
   const [pageSize, setPageSize] = useState(normalizeAdminPageSize(25))

@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/loading'
 import { useToast } from '@/components/ui/toast'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_INCIDENT_STATUS_LABELS,
   ADMIN_SYSTEM_SERVICE_STATUS_LABELS,
@@ -63,7 +63,7 @@ export function AdminSystemHealthPage({
   initialIssue = null,
 }: AdminSystemHealthPageProps) {
   const toast = useToast()
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const [incidentCursor, setIncidentCursor] = useState<string | null>(null)
   const [incidentPageSize, setIncidentPageSize] = useState(normalizeAdminPageSize(25))
   const [showIssueFilter, setShowIssueFilter] = useState(initialIssue === 'cli-sync')

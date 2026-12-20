@@ -13,7 +13,7 @@ import {
 } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { BillingTopbar } from './billing-topbar'
 
 function StatusCard({
@@ -327,7 +327,7 @@ export function PaymentPage({
   paymentId: string
   billingService?: BillingService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">

@@ -20,7 +20,7 @@ import {
 } from '@/features/projects/domain/artifact-availability'
 import type { ProjectRecord } from '@/schemas/project'
 import { clearMockProjectLibrary, seedMockProjectLibrary } from '@/services/mock/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { buildProject } from './prd-generation.fixtures'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -296,8 +296,8 @@ describe('artifact route guards', () => {
   beforeEach(() => {
     window.localStorage.clear()
     clearMockProjectLibrary()
-    useMockSessionStore.getState().resetForTests()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().resetForTests()
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)

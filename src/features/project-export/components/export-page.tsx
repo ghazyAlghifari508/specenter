@@ -19,7 +19,7 @@ import {
   useProjectQuery,
   useSaveTaskWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import type { ProjectService } from '@/services/projects'
 import type { ProjectRecord } from '@/schemas/project'
@@ -53,7 +53,7 @@ type PreparedExport = PreparedProjectArchive
 export function ExportPage({ projectId, projectService }: ExportPageProps) {
   const navigate = useNavigate()
   const toast = useToast()
-  const ownerId = useMockSessionStore((state) => state.user?.id ?? 'user_demo')
+  const ownerId = useSessionStore((state) => state.user?.id ?? 'user_demo')
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data ?? null
   const saveMutation = useSaveTaskWorkspaceMutation(ownerId)

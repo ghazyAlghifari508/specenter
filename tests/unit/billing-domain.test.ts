@@ -41,14 +41,13 @@ import {
   MOCK_ACCOUNT_SUBSCRIPTIONS_STORAGE_KEY,
 } from '@/features/account-settings/domain/subscription'
 import { BillingHistoryError, BillingMutationError } from '@/services/billing'
-import { createMockAccountService } from '@/services/mock/account'
 import { createMockBillingService } from '@/services/mock/billing'
 import {
   readBillingRecord,
   writeBillingRecord,
   BILLING_STORAGE_KEY,
 } from '@/services/mock/billing-store'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 const USER = {
   id: 'mock-user-google-01',
@@ -73,7 +72,7 @@ const OTHER_USER = {
 const FIXED_NOW = new Date(BILLING_DEMO_NOW)
 
 function signIn(user = USER) {
-  useMockSessionStore.getState().signInMock({ ...user }, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests({ ...user }, { onboardingStatus: 'completed' })
 }
 
 function service(options: Parameters<typeof createMockBillingService>[0] = {}) {
@@ -88,7 +87,7 @@ function seed(scenario: Parameters<typeof createBillingFixture>[1], accountId = 
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   signIn()
@@ -634,12 +633,9 @@ describe('F19 persistence, schema, and account deletion safety', () => {
     ).toBe(true)
   })
 
-  it('does not recreate a deleted account or billing record from reads or stale mutations', async () => {
+  it('refuses billing reads and mutations without an authenticated account', async () => {
     const before = seed('pro-active')
-    signIn()
-    const accountService = createMockAccountService()
-    await accountService.deleteAccount({ accountId: USER.id, confirmation: 'DELETE' })
-    expect(readBillingRecord(USER.id)).toBeNull()
+    useSessionStore.getState().resetForTests()
 
     const billingService = service()
     await expect(billingService.getBilling({ accountId: USER.id })).rejects.toBeTruthy()
@@ -649,19 +645,16 @@ describe('F19 persistence, schema, and account deletion safety', () => {
         expectedRevision: before.subscription.revision,
       }),
     ).rejects.toBeTruthy()
-    expect(readBillingRecord(USER.id)).toBeNull()
+    expect(readBillingRecord(USER.id)?.subscription.planId).toBe('pro')
   })
 
-  it('deletes only the intended account billing record', async () => {
+  it('scopes billing to the signed-in account and never touches another account record', async () => {
     seed('pro-active')
     expect(writeBillingRecord(createFreeBillingRecord(OTHER_USER.id))).toBe(true)
-    await createMockAccountService().deleteAccount({
-      accountId: USER.id,
-      confirmation: 'DELETE',
-    })
 
-    expect(readBillingRecord(USER.id)).toBeNull()
-    expect(readBillingRecord(OTHER_USER.id)?.accountId).toBe(OTHER_USER.id)
+    const billingService = service()
+    await expect(billingService.getBilling({ accountId: OTHER_USER.id })).rejects.toBeTruthy()
+    expect(readBillingRecord(USER.id)?.accountId).toBe(USER.id)
     expect(readBillingRecord(OTHER_USER.id)?.subscription.planId).toBe('free')
   })
 

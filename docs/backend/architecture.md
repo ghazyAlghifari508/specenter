@@ -4,27 +4,27 @@
 
 ### CONFIRMED ACTIVE Capabilities
 
-| Capability                                                             | Entry Point                                                     | Evidence Classification |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------- |
-| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                           | CONFIRMED ACTIVE        |
-| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`               | CONFIRMED ACTIVE (mock) |
-| Onboarding                                                             | `src/routes/onboarding.tsx`                                     | CONFIRMED ACTIVE (mock) |
-| Account settings                                                       | `src/routes/_user/settings/`                                    | CONFIRMED ACTIVE (mock) |
-| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/`    | CONFIRMED ACTIVE        |
-| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`            | CONFIRMED ACTIVE        |
-| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`           | CONFIRMED ACTIVE        |
-| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`             | CONFIRMED ACTIVE        |
-| Wireframe (embedded in Features workspace)                             | `src/features/wireframe/` (consumed by feature-canvas-page.tsx) | CONFIRMED ACTIVE        |
-| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`                  | CONFIRMED ACTIVE        |
-| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                   | CONFIRMED ACTIVE        |
-| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`               | CONFIRMED ACTIVE        |
-| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE        |
-| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE        |
-| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE        |
-| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (mock) |
-| Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock) |
-| Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE        |
-| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock) |
+| Capability                                                             | Entry Point                                                     | Evidence Classification               |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------- |
+| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                           | CONFIRMED ACTIVE                      |
+| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`               | CONFIRMED ACTIVE (P03: Better Auth)   |
+| Onboarding                                                             | `src/routes/onboarding.tsx`                                     | CONFIRMED ACTIVE (P03: server-backed) |
+| Account settings                                                       | `src/routes/_user/settings/`                                    | CONFIRMED ACTIVE (mock)               |
+| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/`    | CONFIRMED ACTIVE                      |
+| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`            | CONFIRMED ACTIVE                      |
+| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`           | CONFIRMED ACTIVE                      |
+| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`             | CONFIRMED ACTIVE                      |
+| Wireframe (embedded in Features workspace)                             | `src/features/wireframe/` (consumed by feature-canvas-page.tsx) | CONFIRMED ACTIVE                      |
+| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`                  | CONFIRMED ACTIVE                      |
+| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                   | CONFIRMED ACTIVE                      |
+| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`               | CONFIRMED ACTIVE                      |
+| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE                      |
+| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE                      |
+| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE                      |
+| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (mock)               |
+| Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock)               |
+| Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE                      |
+| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock)               |
 
 ### CONDITIONAL Capabilities
 
@@ -112,10 +112,37 @@
 
 ### Architecture
 
-- Better Auth owns authentication identity, OAuth accounts, and sessions (P03).
-- Application account profiles link to Better Auth user identity via `userId`.
+- Better Auth owns authentication identity, OAuth accounts, and sessions (implemented in P03).
+- Application account profiles link to Better Auth user identity via `userId` (`accounts.user_id → user.id`). `accounts.id` is the stable application identity that future domain phases use for ownership (e.g. `projects.owner_id` in P04).
 - Every protected operation derives identity from trusted server-side session, not from browser-supplied `ownerId`.
 - Authorization is enforced at the service layer, not only in route guards.
+
+### How Future Phases Obtain Account Identity
+
+A later domain phase (e.g. P04 projects) receives identity the same way P03 account operations do:
+
+```text
+route / component → createServerFn (src/services/*-functions.ts)
+  → server-only implementation (src/server/...)
+  → getSessionFromRequest(request)  // validated Better Auth session
+  → application account (accounts, by user_id)
+  → domain operation scoped by account id
+```
+
+Rules:
+
+- The server derives the application account from the session cookie. Never accept `ownerId`/`accountId` from the browser as authority.
+- Client transport modules for server functions live outside `src/server/` (import protection denies `src/server/**` to client bundles); they hold no server logic.
+- Administrative access, when needed, is checked from `accounts.is_admin` on the server.
+
+### Implemented P03 Surface
+
+- Better Auth handler: `src/server/auth/index.ts`, mounted at `/api/auth/*` by `src/routes/api/auth.$.ts`.
+- Client: `src/lib/auth-client.ts`; OAuth initiation in `src/services/auth-client-adapter.ts`.
+- Providers: Google and GitHub.
+- Application account lifecycle: `src/server/account-lifecycle.ts`; transport: `src/services/auth-functions.ts`.
+- Tables: `user`, `session`, `account`, `verification` (Better Auth) and `accounts`, `onboarding_preferences` (application).
+- Details: `docs/backend/authentication.md`.
 
 ### Authorization Boundaries
 
@@ -308,7 +335,7 @@ P00 documented "Free has 3 projects". Current source code confirms **Free = 1 pr
 | ---------------- | --------------------------- | ------------------------------------- |
 | PostgreSQL       | Dormant                     | P02                                   |
 | Drizzle ORM      | Dormant                     | P02                                   |
-| Better Auth      | Dormant                     | P03                                   |
+| Better Auth      | Active (OAuth + sessions)   | P03                                   |
 | 9Router / AI SDK | Dormant                     | P06                                   |
 | pg-boss          | Dormant                     | P06 (worker foundations) / P11 (full) |
 | Midtrans         | Dormant                     | P12                                   |

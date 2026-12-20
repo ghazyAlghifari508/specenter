@@ -16,7 +16,7 @@ import { formatBillingDate } from '@/features/billing/domain/subscription-policy
 import { useBillingHistoryQuery, useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { cn } from '@/lib/cn'
 import { BillingHistoryError } from './billing-recovery'
 import { BillingTopbar } from './billing-topbar'
@@ -109,7 +109,7 @@ export function BillingHistoryPage({
   page: number
   billingService?: BillingService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const navigate = useNavigate()
   const history = useBillingHistoryQuery(user?.id, billingService)
   const billing = useBillingQuery(user?.id, billingService)

@@ -48,6 +48,7 @@ import { Route as AdminTransactionsIndexRouteImport } from './routes/admin/trans
 import { Route as AdminTransactionsTransactionIdRouteImport } from './routes/admin/transactions.$transactionId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users.$userId'
+import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
 import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_dashboard/app/archived'
 import { Route as UserProjectsProjectIdIndexRouteImport } from './routes/_user/projects/$projectId/index'
@@ -265,6 +266,11 @@ const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
   path: '/$userId',
   getParentRoute: () => AdminUsersRoute,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UserDashboardAppIndexRoute = UserDashboardAppIndexRouteImport.update({
   id: '/app/',
   path: '/app/',
@@ -421,6 +427,7 @@ export interface FileRoutesByFullPath {
   '/admin/subscriptions/$subscriptionId': typeof AdminSubscriptionsSubscriptionIdRoute
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/help/': typeof PublicHelpIndexRoute
   '/settings/': typeof UserSettingsIndexRoute
   '/admin/ai-operations/': typeof AdminAiOperationsIndexRoute
@@ -473,6 +480,7 @@ export interface FileRoutesByTo {
   '/admin/subscriptions/$subscriptionId': typeof AdminSubscriptionsSubscriptionIdRoute
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/help': typeof PublicHelpIndexRoute
   '/settings': typeof UserSettingsIndexRoute
   '/admin/ai-operations': typeof AdminAiOperationsIndexRoute
@@ -536,6 +544,7 @@ export interface FileRoutesById {
   '/admin/subscriptions/$subscriptionId': typeof AdminSubscriptionsSubscriptionIdRoute
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/_public/help/': typeof PublicHelpIndexRoute
   '/_user/settings/': typeof UserSettingsIndexRoute
   '/admin/ai-operations/': typeof AdminAiOperationsIndexRoute
@@ -597,6 +606,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions/$subscriptionId'
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
+    | '/api/auth/$'
     | '/help/'
     | '/settings/'
     | '/admin/ai-operations/'
@@ -649,6 +659,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions/$subscriptionId'
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
+    | '/api/auth/$'
     | '/help'
     | '/settings'
     | '/admin/ai-operations'
@@ -711,6 +722,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions/$subscriptionId'
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
+    | '/api/auth/$'
     | '/_public/help/'
     | '/_user/settings/'
     | '/admin/ai-operations/'
@@ -747,6 +759,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   RegisterRoute: typeof RegisterRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1023,6 +1036,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/$userId'
       preLoaderRoute: typeof AdminUsersUserIdRouteImport
       parentRoute: typeof AdminUsersRoute
+    }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_user/_dashboard/app/': {
       id: '/_user/_dashboard/app/'
@@ -1387,6 +1407,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   RegisterRoute: RegisterRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

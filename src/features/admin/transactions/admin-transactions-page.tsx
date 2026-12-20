@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { TransactionStatus } from '@/features/billing/domain/billing-schema'
 import {
   ADMIN_TRANSACTION_SORT_LABELS,
@@ -118,7 +118,7 @@ export function AdminTransactionsPage({
   initialPage = 1,
   initialPageSize = ADMIN_DEFAULT_PAGE_SIZE,
 }: AdminTransactionsPageProps) {
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const [filter, setFilter] = useState<AdminTransactionFilter>({
     ...createDefaultAdminTransactionFilter(),
     ...initialFilter,

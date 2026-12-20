@@ -2,8 +2,8 @@
 /**
  * Database CLI helper.
  *
- * Loads environment from .env.local (which takes precedence) and .env,
- * then executes the given drizzle-kit command with the loaded env.
+ * Loads environment with the documented precedence (explicit process env >
+ * .env.local > .env), then executes the given drizzle-kit command.
  *
  * Usage:
  *   node scripts/db.mjs <drizzle-command> [args...]
@@ -16,37 +16,14 @@
  */
 
 import { execSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { loadProjectEnv } from './lib/load-env.mjs'
 
 const rootDir = resolve(import.meta.dirname, '..')
 
-// ── Load .env.local ────────────────────────────────────
-function loadEnvFile(filePath) {
-  if (!existsSync(filePath)) return
-  const content = readFileSync(filePath, 'utf-8')
-  for (const line of content.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue
-    const eqIndex = trimmed.indexOf('=')
-    const key = trimmed.slice(0, eqIndex).trim()
-    let value = trimmed.slice(eqIndex + 1).trim()
-    // Strip optional surrounding quotes
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1)
-    }
-    if (!process.env[key]) {
-      process.env[key] = value
-    }
-  }
-}
-
-// Load .env first (lower priority), then .env.local (higher priority)
-loadEnvFile(resolve(rootDir, '.env'))
-loadEnvFile(resolve(rootDir, '.env.local'))
+// Explicit process env > .env.local > .env
+loadProjectEnv(rootDir)
 
 // ── Run drizzle-kit ────────────────────────────────────
 const args = process.argv.slice(2)

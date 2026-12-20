@@ -24,7 +24,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { TaskAssistantRequest, TaskAssistantResponse } from '@/services/task-assistant'
 import type { ProjectRecord } from '@/schemas/project'
 
@@ -476,7 +476,7 @@ describe('project assistant explicit composer target (R38.27)', () => {
 
   beforeEach(() => {
     clearMockProjectLibrary()
-    useMockSessionStore.getState().signInMock(USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().signInForTests(USER, { onboardingStatus: 'completed' })
     assistantValue = null
     const [fixture] = createSourceProjectFixtures(USER.id)
     project = {

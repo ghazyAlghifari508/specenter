@@ -4,6 +4,8 @@
 
 This document defines the logical persistence model for Specenter's production backend. It covers entity definitions, data dictionary, ER diagrams, ownership, constraints, indexing rationale, versioning strategy, deletion behavior, and sensitivity classification.
 
+> **Implementation status:** Only the P03 authentication and account entities are implemented today (migration `drizzle/0000_flimsy_salo.sql`). Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03" for the actual schema.
+
 ## Entity Inventory
 
 ### Better Auth-Managed Tables (P03)
@@ -155,27 +157,28 @@ erDiagram
 
 ## Data Dictionary
 
-### Entity: `accounts`
+### Entity: `accounts` (IMPLEMENTED in P03)
 
-| Field             | Type          | Nullable | Default           | Description                                              |
-| ----------------- | ------------- | -------- | ----------------- | -------------------------------------------------------- |
-| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                              |
-| user_id           | `text`        | NOT NULL | —                 | FK to Better Auth `user.id`                              |
-| full_name         | `text`        | NOT NULL | ''                | Display name                                             |
-| avatar_url        | `text`        | NULLABLE | NULL              | Avatar URL (external or null)                            |
-| onboarding_status | `text`        | NOT NULL | 'not-started'     | Onboarding: not-started, in-progress, completed, skipped |
-| is_admin          | `boolean`     | NOT NULL | false             | Server-authoritative admin flag                          |
-| created_at        | `timestamptz` | NOT NULL | now()             | Creation timestamp                                       |
-| updated_at        | `timestamptz` | NOT NULL | now()             | Last update timestamp                                    |
-| deleted_at        | `timestamptz` | NULLABLE | NULL              | Soft delete timestamp                                    |
+| Field             | Type          | Nullable | Default           | Description                                                  |
+| ----------------- | ------------- | -------- | ----------------- | ------------------------------------------------------------ |
+| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key; stable application identity                     |
+| user_id           | `text`        | NOT NULL | —                 | FK to Better Auth `user.id`, ON DELETE CASCADE               |
+| full_name         | `text`        | NOT NULL | ''                | Display name                                                 |
+| avatar            | `jsonb`       | NULLABLE | NULL              | Confirmed avatar contract (bounded local data-URL reference) |
+| onboarding_status | `text`        | NOT NULL | 'not-started'     | Onboarding: not-started, in-progress, completed, skipped     |
+| is_admin          | `boolean`     | NOT NULL | false             | Server-authoritative admin flag (D14)                        |
+| revision          | `integer`     | NOT NULL | 0                 | Optimistic concurrency for profile writes                    |
+| created_at        | `timestamptz` | NOT NULL | now()             | Creation timestamp                                           |
+| updated_at        | `timestamptz` | NOT NULL | now()             | Last update timestamp                                        |
+| deleted_at        | `timestamptz` | NULLABLE | NULL              | Soft delete timestamp                                        |
 
-**Unique constraints:** `user_id` UNIQUE
-**Indexes:** `ix_accounts_user_id` on `user_id`, `ix_accounts_deleted_at` on `deleted_at` (for active-only queries)
+**Unique constraints:** `user_id` UNIQUE (`ix_accounts_user_id`)
+**Indexes:** `ix_accounts_deleted_at` on `deleted_at`
 **Ownership:** Self (via user_id)
-**Deletion:** Soft delete (set `deleted_at`), cascade to owned projects/subscriptions
-**Sensitivity:** Internal (non-PII)
+**Deletion:** Soft delete column exists; the destructive account flow is currently unavailable pending project/billing ownership
+**Sensitivity:** Internal (non-PII). The `avatar` column stores a bounded data URL, not an external URL.
 
-### Entity: `onboarding_preferences`
+### Entity: `onboarding_preferences` (IMPLEMENTED in P03)
 
 | Field       | Type          | Nullable | Default           | Description                                           |
 | ----------- | ------------- | -------- | ----------------- | ----------------------------------------------------- |
@@ -185,11 +188,26 @@ erDiagram
 | created_at  | `timestamptz` | NOT NULL | now()             |                                                       |
 | updated_at  | `timestamptz` | NOT NULL | now()             |                                                       |
 
-**Unique constraints:** `account_id` UNIQUE
+**Unique constraints:** `account_id` UNIQUE (`ix_onboarding_preferences_account_id`)
 **Foreign key:** `account_id` → `accounts(id)` ON DELETE CASCADE
 **Ownership:** Account
 **Deletion:** Cascade with account
 **Sensitivity:** Internal
+
+### Implemented in P03
+
+Migration: `drizzle/0000_flimsy_salo.sql` (applied).
+
+| Table                    | Owner       | Notes                                                     |
+| ------------------------ | ----------- | --------------------------------------------------------- |
+| `user`                   | Better Auth | Identity; `provider_username` additional field            |
+| `session`                | Better Auth | Active sessions                                           |
+| `account`                | Better Auth | OAuth provider links (singular; distinct from `accounts`) |
+| `verification`           | Better Auth | Verification records                                      |
+| `accounts`               | Specenter   | Application profile, admin flag, revision                 |
+| `onboarding_preferences` | Specenter   | Committed onboarding preferences                          |
+
+Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, registered in `src/db/schema/index.ts`.
 
 ### Entity: `projects`
 

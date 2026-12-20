@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/loading'
 import { useToast } from '@/components/ui/toast'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import {
   ADMIN_OPERATION_STATUS_LABELS,
   ADMIN_USAGE_ACCOUNTING_LABELS,
@@ -38,7 +38,7 @@ export function AdminOperationDetailPage({
   adminService = mockAdminService,
 }: AdminOperationDetailPageProps) {
   const toast = useToast()
-  const adminAccountId = useMockSessionStore((state) => state.user?.id ?? null)
+  const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const query = useAdminOperationDetailQuery(adminAccountId, operationId, adminService)
   const retry = useRetryOperationMutation(adminAccountId ?? '', adminService)
   const review = useReviewOperationUsageMutation(adminAccountId ?? '', adminService)

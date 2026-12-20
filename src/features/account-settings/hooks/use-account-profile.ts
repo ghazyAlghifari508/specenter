@@ -1,24 +1,29 @@
 import { useQuery } from '@tanstack/react-query'
-import type { AccountProfile } from '@/schemas/account'
-import { mockAccountService } from '@/services/mock/account'
-import type { AccountService } from '@/services/account'
+import { AccountUnavailableError, type AccountService } from '@/services/account'
+import { serverAccountService } from '@/services/account-client'
 
 export const accountProfileQueryKey = (accountId: string) => ['account-profile', accountId] as const
 
+/**
+ * Reads the authenticated account profile from the server.
+ *
+ * Identity is the validated session on the server; `accountId` only scopes the
+ * cache key. A caller cannot request another account's profile by changing it.
+ */
 export function useAccountProfileQuery(
   accountId: string | null | undefined,
-  accountService: AccountService = mockAccountService,
+  accountService: AccountService = serverAccountService,
 ) {
-  return useQuery<AccountProfile, Error>({
+  return useQuery({
     queryKey: accountProfileQueryKey(accountId ?? 'anonymous'),
     enabled: Boolean(accountId),
-    queryFn: () => {
+    queryFn: async () => {
       if (!accountId) {
-        return Promise.reject(new Error('missing-account-id'))
+        throw new AccountUnavailableError('missing-session')
       }
       return accountService.getProfile({ accountId })
     },
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: 0,
     gcTime: 5 * 60_000,
     retry: false,
     refetchOnWindowFocus: false,

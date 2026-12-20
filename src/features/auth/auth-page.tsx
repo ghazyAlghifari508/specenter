@@ -1,18 +1,16 @@
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { AlertCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
+  resolvePostAuthDestination,
   sanitizeInternalRedirect,
   type AuthOutcome,
   type AuthProvider,
 } from '@/schemas/auth-onboarding'
 import { resolvePendingIdeaDestination } from '@/lib/pending-idea'
-import { mockAuthService, type AuthService } from '@/services/mock/auth'
-import {
-  resolvePostAuthDestination,
-  useMockSessionHydration,
-  useMockSessionStore,
-} from '@/stores/mock-session'
+import { betterAuthService, readCallbackErrorOutcome } from '@/services/auth-client-adapter'
+import type { AuthService } from '@/services/auth'
+import { useSessionStore } from '@/stores/session'
 import { AccountConflict } from './components/account-conflict'
 import { AuthLayout } from './components/auth-layout'
 import { ProviderButton } from './components/provider-button'
@@ -21,6 +19,7 @@ interface AuthPageProps {
   mode: 'login' | 'register'
   redirectParam?: string
   authService?: AuthService
+  /** Optional forced outcome, used only by isolated UI tests. */
   outcomeOverride?: AuthOutcome
 }
 
@@ -33,7 +32,6 @@ interface AuthFormCardProps {
 
 function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: AuthFormCardProps) {
   const navigate = useNavigate()
-  const signInMock = useMockSessionStore((state) => state.signInMock)
 
   const [pendingProvider, setPendingProvider] = useState<AuthProvider | null>(null)
   const [errorState, setErrorState] = useState<{
@@ -63,14 +61,21 @@ function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: Auth
       return
     }
 
+    if (outcomeOverride && outcomeOverride !== 'success') {
+      setErrorState({
+        outcome: outcomeOverride,
+        message: AUTH_OUTCOME_MESSAGES[outcomeOverride],
+      })
+      return
+    }
+
     const requestId = ++requestIdRef.current
     setPendingProvider(provider)
     setErrorState(null)
 
-    const result = await authService.authenticateWithProvider({
+    const result = await authService.signInWithProvider({
       provider,
-      mode,
-      outcomeOverride,
+      redirectTo: resolvePendingIdeaDestination(safeRedirect),
     })
 
     if (!mountedRef.current || requestId !== requestIdRef.current) {
@@ -80,26 +85,11 @@ function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: Auth
     setPendingProvider(null)
 
     if (!result.ok) {
-      setErrorState({
-        outcome: result.outcome,
-        message: result.message,
-      })
+      setErrorState({ outcome: result.outcome, message: result.message })
       return
     }
-
-    signInMock(result.user)
-    const { onboardingStatus } = useMockSessionStore.getState()
-    const intended = resolvePendingIdeaDestination(safeRedirect)
-    const destination = resolvePostAuthDestination(onboardingStatus, intended)
-    if (destination === '/onboarding' || destination.startsWith('/onboarding?')) {
-      void navigate({
-        to: '/onboarding',
-        search: intended ? { redirect: intended } : {},
-        replace: true,
-      })
-      return
-    }
-    void navigate({ to: destination as never, replace: true })
+    // Success hands the browser to the provider; the post-callback effect below
+    // routes the account once a real session exists.
   }
 
   if (errorState?.outcome === 'account-conflict') {
@@ -179,17 +169,31 @@ function AuthFormCard({ mode, safeRedirect, authService, outcomeOverride }: Auth
   )
 }
 
+const AUTH_OUTCOME_MESSAGES: Record<Exclude<AuthOutcome, 'success'>, string> = {
+  'authentication-error': "Couldn't sign in. Please try again.",
+  'network-error': "Couldn't connect. Check your connection and try again.",
+  'account-conflict': 'An account already exists',
+}
+
 export function AuthPage({
   mode,
   redirectParam,
-  authService = mockAuthService,
+  authService = betterAuthService,
   outcomeOverride,
 }: AuthPageProps) {
-  useMockSessionHydration()
   const navigate = useNavigate()
-  const status = useMockSessionStore((state) => state.status)
-  const onboardingStatus = useMockSessionStore((state) => state.onboardingStatus)
+  const status = useSessionStore((state) => state.status)
+  const onboardingStatus = useSessionStore((state) => state.onboardingStatus)
   const safeRedirect = sanitizeInternalRedirect(redirectParam)
+  const callbackError = useRouterState({
+    select: (state) => {
+      const search: unknown = state.location.search
+      if (search && typeof search === 'object' && 'error' in search) {
+        return readCallbackErrorOutcome(search.error)
+      }
+      return null
+    },
+  })
 
   useEffect(() => {
     if (status !== 'authenticated') {
@@ -215,7 +219,7 @@ export function AuthPage({
         mode={mode}
         safeRedirect={safeRedirect}
         authService={authService}
-        outcomeOverride={outcomeOverride}
+        outcomeOverride={outcomeOverride ?? callbackError ?? undefined}
       />
     </AuthLayout>
   )

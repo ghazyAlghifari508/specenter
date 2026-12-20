@@ -2,33 +2,37 @@
 
 ## Accepted Decisions
 
-| ID  | Decision                                                                                  | Status   | Rationale                                                                        | Affected Phases      |
-| --- | ----------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- | -------------------- |
-| D01 | Integrated Full-Stack Modular Monolith                                                    | ACCEPTED | Single repo, single deployment; avoids microservice complexity for this scale    | All                  |
-| D02 | Dedicated Worker for durable generation                                                   | ACCEPTED | Long-running AI generation must not block web process; pg-boss for job lifecycle | P06–P11              |
-| D03 | Drizzle ORM over raw SQL                                                                  | ACCEPTED | Type-safe queries, schema migrations, existing configuration                     | P02                  |
-| D04 | Better Auth for authentication                                                            | ACCEPTED | Supports Google/GitHub OAuth, Drizzle adapter, TanStack Start cookies            | P03                  |
-| D05 | 9Router as AI gateway                                                                     | ACCEPTED | OpenAI-compatible, supports structured outputs and streaming                     | P06                  |
-| D06 | Midtrans for payments                                                                     | ACCEPTED | Supports Indonesian payment methods (QRIS, VA, GoPay, etc.)                      | P12                  |
-| D07 | Pino for logging                                                                          | ACCEPTED | Structured JSON logging, performance, existing server boundary                   | P14                  |
-| D08 | Sentry for error monitoring                                                               | ACCEPTED | Dormant without DSN; tracesSampleRate 0.1 in production, 1.0 in dev              | P14                  |
-| D09 | localStorage for prototype                                                                | ACCEPTED | No DB setup needed during frontend development; versioned keys                   | F01–F26              |
-| D10 | Service interface pattern                                                                 | ACCEPTED | Mock/real swap without consumer changes                                          | All migration phases |
-| D11 | Domain logic in features/domain                                                           | ACCEPTED | Services orchestrate; domain owns rules and validation                           | All                  |
-| D12 | Sandboxed iframe for Design rendering                                                     | ACCEPTED | Generated HTML is untrusted; prevents XSS                                        | P09                  |
-| D13 | Account as application identity                                                           | ACCEPTED | Application profile linked to Better Auth user, not duplicating auth identity    | P03                  |
-| D14 | Server-authoritative admin flag                                                           | ACCEPTED | Admin flag on account record, seeded via config/env, not browser-supplied        | P03                  |
-| D15 | Optimistic concurrency via revisions                                                      | ACCEPTED | All artifact mutations check revision match before write                         | P04–P10              |
-| D16 | Content vs layout separation (Design)                                                     | ACCEPTED | `updateDesignContent` advances version; `updateDesignLayout` does not            | P09                  |
-| D17 | JSONB for cohesive artifacts                                                              | ACCEPTED | Discovery drafts, tech-stack drafts, wireframe, assistant state stored as JSONB  | P05–P10              |
-| D18 | Wireframe is active feature, not legacy                                                   | ACCEPTED | Wireframe is consumed by feature-canvas-page; NOT excluded                       | P07                  |
-| D19 | Sitemap explicitly excluded                                                               | ACCEPTED | Sitemap is not part of intended product scope. No tables, endpoints, or UI.      | All                  |
-| D20 | Free = 1 project, Starter = 3 projects                                                    | ACCEPTED | Corrected from P00 inaccuracy. Current source code is authoritative.             | P04, P12             |
-| D21 | Build = Task (internal id only)                                                           | ACCEPTED | User-facing name is Build; internal identifiers may remain `task`                | P10                  |
-| D22 | Admin audit trails deferred                                                               | ACCEPTED | Not a confirmed requirement; add if needed in P13                                | P13                  |
-| D23 | AI operation classification: interactive streaming, short structured, local deterministic | ACCEPTED | Classification drives streaming, durability, and worker requirements             | P06                  |
-| D24 | Worker foundations move to P06                                                            | ACCEPTED | Essential durable execution required before P07 generation operations            | P06                  |
-| D25 | Usage measurements separate from commercial policy                                        | ACCEPTED | Factual execution data stored; billing policy applied at read time               | P06, P12             |
+| ID  | Decision                                                                                  | Status                     | Rationale                                                                                                                   | Affected Phases      |
+| --- | ----------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| D01 | Integrated Full-Stack Modular Monolith                                                    | ACCEPTED                   | Single repo, single deployment; avoids microservice complexity for this scale                                               | All                  |
+| D02 | Dedicated Worker for durable generation                                                   | ACCEPTED                   | Long-running AI generation must not block web process; pg-boss for job lifecycle                                            | P06–P11              |
+| D03 | Drizzle ORM over raw SQL                                                                  | ACCEPTED                   | Type-safe queries, schema migrations, existing configuration                                                                | P02                  |
+| D04 | Better Auth for authentication                                                            | ACCEPTED                   | Supports Google/GitHub OAuth, Drizzle adapter, TanStack Start cookies                                                       | P03                  |
+| D05 | 9Router as AI gateway                                                                     | ACCEPTED                   | OpenAI-compatible, supports structured outputs and streaming                                                                | P06                  |
+| D06 | Midtrans for payments                                                                     | ACCEPTED                   | Supports Indonesian payment methods (QRIS, VA, GoPay, etc.)                                                                 | P12                  |
+| D07 | Pino for logging                                                                          | ACCEPTED                   | Structured JSON logging, performance, existing server boundary                                                              | P14                  |
+| D08 | Sentry for error monitoring                                                               | ACCEPTED                   | Dormant without DSN; tracesSampleRate 0.1 in production, 1.0 in dev                                                         | P14                  |
+| D09 | localStorage for prototype                                                                | ACCEPTED                   | No DB setup needed during frontend development; versioned keys                                                              | F01–F26              |
+| D10 | Service interface pattern                                                                 | ACCEPTED                   | Mock/real swap without consumer changes                                                                                     | All migration phases |
+| D11 | Domain logic in features/domain                                                           | ACCEPTED                   | Services orchestrate; domain owns rules and validation                                                                      | All                  |
+| D12 | Sandboxed iframe for Design rendering                                                     | ACCEPTED                   | Generated HTML is untrusted; prevents XSS                                                                                   | P09                  |
+| D13 | Account as application identity                                                           | ACCEPTED                   | Application profile linked to Better Auth user, not duplicating auth identity                                               | P03                  |
+| D14 | Server-authoritative admin flag                                                           | ACCEPTED (implemented P03) | Admin flag on account record (`accounts.is_admin`), decided server-side, never browser-supplied. Provisioning is still UD08 | P03                  |
+| D15 | Optimistic concurrency via revisions                                                      | ACCEPTED                   | All artifact mutations check revision match before write                                                                    | P04–P10              |
+| D16 | Content vs layout separation (Design)                                                     | ACCEPTED                   | `updateDesignContent` advances version; `updateDesignLayout` does not                                                       | P09                  |
+| D17 | JSONB for cohesive artifacts                                                              | ACCEPTED                   | Discovery drafts, tech-stack drafts, wireframe, assistant state stored as JSONB                                             | P05–P10              |
+| D18 | Wireframe is active feature, not legacy                                                   | ACCEPTED                   | Wireframe is consumed by feature-canvas-page; NOT excluded                                                                  | P07                  |
+| D19 | Sitemap explicitly excluded                                                               | ACCEPTED                   | Sitemap is not part of intended product scope. No tables, endpoints, or UI.                                                 | All                  |
+| D20 | Free = 1 project, Starter = 3 projects                                                    | ACCEPTED                   | Corrected from P00 inaccuracy. Current source code is authoritative.                                                        | P04, P12             |
+| D21 | Build = Task (internal id only)                                                           | ACCEPTED                   | User-facing name is Build; internal identifiers may remain `task`                                                           | P10                  |
+| D22 | Admin audit trails deferred                                                               | ACCEPTED                   | Not a confirmed requirement; add if needed in P13                                                                           | P13                  |
+| D23 | AI operation classification: interactive streaming, short structured, local deterministic | ACCEPTED                   | Classification drives streaming, durability, and worker requirements                                                        | P06                  |
+| D24 | Worker foundations move to P06                                                            | ACCEPTED                   | Essential durable execution required before P07 generation operations                                                       | P06                  |
+| D25 | Usage measurements separate from commercial policy                                        | ACCEPTED                   | Factual execution data stored; billing policy applied at read time                                                          | P06, P12             |
+| D26 | Better Auth session cookie is the only authentication authority                           | ACCEPTED                   | Client store is a projection of the server snapshot; no browser value can authenticate                                      | P03                  |
+| D27 | Account linking disabled                                                                  | ACCEPTED                   | Signing in with a second provider on an existing email errors instead of attaching silently                                 | P03                  |
+| D28 | Application identity is `accounts.id`, not the Better Auth user id                        | ACCEPTED                   | Auth identity stays Better Auth-owned; domain ownership references the application account                                  | P03 + later          |
+| D29 | Account deletion unavailable until owning domains exist                                   | ACCEPTED                   | Cascading project/billing deletions aren't defined yet; UI states unavailability rather than faking it                      | P03 + later          |
 
 ## Proposed Decisions (Requiring User Approval)
 
@@ -46,17 +50,17 @@
 
 ## Unresolved Decisions (Status Unchanged)
 
-| ID   | Question                      | Status     | Notes                                      |
-| ---- | ----------------------------- | ---------- | ------------------------------------------ |
-| UD01 | Subscription vs credit top-up | UNRESOLVED | Not blocking architecture                  |
-| UD02 | Usage accounting unit         | UNRESOLVED | Not blocking architecture                  |
-| UD03 | Plan entitlements             | UNRESOLVED | Current mock structure documented          |
-| UD04 | Project deletion retention    | UNRESOLVED | Soft delete modeled, retention period open |
-| UD05 | Artifact versioning depth     | UNRESOLVED | 50-version cap modeled as default          |
-| UD06 | Prototype data migration      | UNRESOLVED | Not needed until production deployment     |
-| UD07 | AI model selection            | UNRESOLVED | Not blocking architecture                  |
-| UD08 | Admin role provisioning       | UNRESOLVED | D14 captures preferred approach            |
-| UD09 | Subscription renewal          | UNRESOLVED | Not blocking architecture                  |
+| ID   | Question                      | Status     | Notes                                                                               |
+| ---- | ----------------------------- | ---------- | ----------------------------------------------------------------------------------- |
+| UD01 | Subscription vs credit top-up | UNRESOLVED | Not blocking architecture                                                           |
+| UD02 | Usage accounting unit         | UNRESOLVED | Not blocking architecture                                                           |
+| UD03 | Plan entitlements             | UNRESOLVED | Current mock structure documented                                                   |
+| UD04 | Project deletion retention    | UNRESOLVED | Soft delete modeled, retention period open                                          |
+| UD05 | Artifact versioning depth     | UNRESOLVED | 50-version cap modeled as default                                                   |
+| UD06 | Prototype data migration      | UNRESOLVED | Not needed until production deployment                                              |
+| UD07 | AI model selection            | UNRESOLVED | Not blocking architecture                                                           |
+| UD08 | Admin role provisioning       | UNRESOLVED | Secure boundary implemented (D14); no approved way to grant admin rights exists yet |
+| UD09 | Subscription renewal          | UNRESOLVED | Not blocking architecture                                                           |
 
 ## Resolved Decisions (During P01)
 
@@ -86,15 +90,16 @@
 
 ## P02 Implementation Decisions
 
-| ID   | Decision                                   | Status   | Rationale                                                                                |
-| ---- | ------------------------------------------ | -------- | ---------------------------------------------------------------------------------------- |
-| D26  | Module-level pool singleton with globalThis cache | IMPLEMENTED | Prevents pool duplication during Vite HMR while avoiding global mutable state without justification. See `src/db/pool.ts`. |
-| D27  | Lazy pool initialisation                   | IMPLEMENTED | Pool is created on first `getPool()`/`getDatabase()` call, not at module import time. This avoids requiring a live database during build or in tests that don't use PostgreSQL. |
-| D28  | Custom env loading script for CLI          | IMPLEMENTED | Drizzle Kit loads `.env` only (not `.env.local`). `scripts/db.mjs` loads both with correct precedence, so all database commands work with the configured local development environment. |
-| D29  | Empty schema registry for P02              | IMPLEMENTED | Drizzle Kit v0.31.x supports generating migrations from an empty schema. The schema entry point exists but contains no business tables. P03+ add tables in their owning phases. |
-| D30  | NodePgDatabase typed type                  | IMPLEMENTED | `SpecenterDatabase = NodePgDatabase<typeof schema>` — type automatically includes all registered schema tables as they're added. |
-| D31  | No custom migration tracking table         | IMPLEMENTED | Drizzle Kit manages its own `__drizzle_migrations` metadata table. No custom migration bookkeeping is needed. |
-| D32  | Pino logging for database operations       | IMPLEMENTED | Reuses existing server Pino logger for pool creation, config loading, and error events. No credentials in log messages. |
+| ID  | Decision                                          | Status      | Rationale                                                                                                                                                                               |
+| --- | ------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D26 | Module-level pool singleton with globalThis cache | IMPLEMENTED | Prevents pool duplication during Vite HMR while avoiding global mutable state without justification. See `src/db/pool.ts`.                                                              |
+| D27 | Lazy pool initialisation                          | IMPLEMENTED | Pool is created on first `getPool()`/`getDatabase()` call, not at module import time. This avoids requiring a live database during build or in tests that don't use PostgreSQL.         |
+| D28 | Custom env loading script for CLI                 | IMPLEMENTED | Drizzle Kit loads `.env` only (not `.env.local`). `scripts/db.mjs` loads both with correct precedence, so all database commands work with the configured local development environment. |
+| D29 | Empty schema registry for P02                     | IMPLEMENTED | Drizzle Kit v0.31.x supports generating migrations from an empty schema. The schema entry point exists but contains no business tables. P03+ add tables in their owning phases.         |
+| D30 | NodePgDatabase typed type                         | IMPLEMENTED | `SpecenterDatabase = NodePgDatabase<typeof schema>` — type automatically includes all registered schema tables as they're added.                                                        |
+| D31 | No custom migration tracking table                | IMPLEMENTED | Drizzle Kit manages its own `__drizzle_migrations` metadata table. No custom migration bookkeeping is needed.                                                                           |
+| D32 | Pino logging for database operations              | IMPLEMENTED | Reuses existing server Pino logger for pool creation, config loading, and error events. No credentials in log messages.                                                                 |
+
 ## Explicitly Excluded Product Scope
 
 - **Sitemap**: No database table, API, UI, generation, or persistence. Residual schema references exist for legacy migration only.

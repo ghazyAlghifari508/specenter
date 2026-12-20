@@ -30,7 +30,7 @@ import { mockProjectService } from '@/services/mock/projects'
 import { mockTechStackService } from '@/services/mock/tech-stack'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { evaluateStackCompatibility } from './compatibility-rules'
 import { AddCategoryDialog } from './components/add-category-dialog'
 import { CompatibilityPanel } from './components/compatibility-panel'
@@ -1120,7 +1120,7 @@ export function TechStackPage({
   onExitNavigate,
   onCompletedGeneration,
 }: TechStackPageProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const referenceNavigation =

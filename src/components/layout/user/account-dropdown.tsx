@@ -20,7 +20,7 @@ import {
   DropdownMenuSubmenuTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore, useSignOut } from '@/stores/session'
 
 interface AccountDropdownProps {
   onNavigate?: () => void
@@ -29,8 +29,8 @@ interface AccountDropdownProps {
 
 export function AccountDropdown({ onNavigate, compact = false }: AccountDropdownProps) {
   const navigate = useNavigate()
-  const user = useMockSessionStore((state) => state.user)
-  const signOut = useMockSessionStore((state) => state.signOut)
+  const user = useSessionStore((state) => state.user)
+  const signOut = useSignOut()
   const billingQuery = useBillingQuery(user?.id)
 
   if (!user) {
@@ -44,8 +44,7 @@ export function AccountDropdown({ onNavigate, compact = false }: AccountDropdown
 
   function handleLogout() {
     onNavigate?.()
-    signOut()
-    void navigate({ to: '/login', replace: true })
+    void signOut().then(() => navigate({ to: '/login', replace: true }))
   }
 
   return (

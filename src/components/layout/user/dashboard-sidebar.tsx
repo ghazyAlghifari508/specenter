@@ -4,7 +4,7 @@ import { Separator } from '@/components/ui/separator'
 import { useProjectsQuery } from '@/features/projects/hooks/use-projects'
 import { cn } from '@/lib/cn'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { AccountDropdown } from './account-dropdown'
 import { useDashboardState } from './dashboard-context'
 
@@ -14,7 +14,7 @@ interface DashboardSidebarBodyProps {
 }
 
 export function DashboardSidebarBody({ onNavigate, projectService }: DashboardSidebarBodyProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const { searchQuery, setSearchQuery, clearSearch } = useDashboardState()
   const projectsQuery = useProjectsQuery(user?.id, projectService)

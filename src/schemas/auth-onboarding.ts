@@ -94,36 +94,91 @@ export const DEFAULT_ONBOARDING_PREFERENCES: OnboardingPreferences = {
   planningGoals: [],
 }
 
-export const MockSessionUserSchema = z.object({
+function uniqueItems<T extends string>(items: readonly T[]): T[] {
+  return Array.from(new Set(items))
+}
+
+/**
+ * Canonical normalization of onboarding preferences: dedupes multi-select
+ * values and keeps `none-yet` mutually exclusive with specific coding tools.
+ */
+export function normalizeOnboardingPreferences(
+  preferences: OnboardingPreferences,
+): OnboardingPreferences {
+  const dedupedTools = uniqueItems(preferences.codingTools)
+  let normalizedTools: CodingTool[] = dedupedTools
+  if (dedupedTools.includes('none-yet') && dedupedTools.length > 1) {
+    normalizedTools =
+      preferences.codingTools[preferences.codingTools.length - 1] === 'none-yet'
+        ? ['none-yet']
+        : dedupedTools.filter((item) => item !== 'none-yet')
+  }
+
+  return {
+    role: preferences.role ?? null,
+    experienceLevel: preferences.experienceLevel ?? null,
+    codingTools: normalizedTools,
+    planningHabit: preferences.planningHabit ?? null,
+    softwareTypes: uniqueItems(preferences.softwareTypes),
+    planningGoals: uniqueItems(preferences.planningGoals),
+  }
+}
+
+/**
+ * Destination after a completed sign-in flow. Completed/skipped accounts go to
+ * the intended (sanitized) destination or the workspace; everyone else goes to
+ * onboarding with the destination preserved.
+ */
+export function resolvePostAuthDestination(
+  onboardingStatus: OnboardingStatus,
+  intendedRedirect?: string | null,
+): string {
+  const safeRedirect = sanitizeInternalRedirect(intendedRedirect)
+  if (onboardingStatus === 'completed' || onboardingStatus === 'skipped') {
+    return safeRedirect ?? '/app'
+  }
+  if (safeRedirect) {
+    return `/onboarding?redirect=${encodeURIComponent(safeRedirect)}`
+  }
+  return '/onboarding'
+}
+
+/**
+ * Server-validated session identity.
+ *
+ * `id` is the application account id (the ownership key used by projects and
+ * other domains). It is resolved on the server from the authenticated Better
+ * Auth user; the browser never supplies it. `isAdmin` is likewise derived from
+ * server-owned account state and is never editable from the client.
+ */
+export const SessionUserSchema = z.object({
   id: z.string().min(1),
   displayName: z.string().min(1),
   email: z.string().email(),
   provider: AuthProviderSchema,
-  /**
-   * F18 canonical profile extensions. Optional so sessions persisted by
-   * earlier features keep hydrating; missing values are derived on read.
-   */
-  avatar: AvatarReferenceSchema.nullable().optional(),
-  providerAccountId: z.string().min(1).optional(),
-  providerUsername: z.string().min(1).nullable().optional(),
-  profileUpdatedAt: z.string().optional(),
-  profileRevision: z.number().int().min(0).optional(),
+  avatar: AvatarReferenceSchema.nullable(),
+  providerAccountId: z.string().min(1),
+  providerUsername: z.string().min(1).nullable(),
+  profileUpdatedAt: z.string(),
+  profileRevision: z.number().int().min(0),
+  isAdmin: z.boolean(),
 })
-export type MockSessionUser = z.infer<typeof MockSessionUserSchema>
+export type SessionUser = z.infer<typeof SessionUserSchema>
 
 export const OnboardingStatusSchema = z.enum(['not-started', 'in-progress', 'completed', 'skipped'])
 export type OnboardingStatus = z.infer<typeof OnboardingStatusSchema>
 
-export const PersistedMockSessionSchema = z.object({
-  version: z.literal(1),
-  user: MockSessionUserSchema.nullable(),
+/**
+ * Client-safe snapshot of the authoritative server session. Hydrated from the
+ * server on every document load; it carries no tokens or authentication
+ * internals and grants nothing on its own.
+ */
+export const SessionSnapshotSchema = z.object({
+  user: SessionUserSchema,
   onboardingStatus: OnboardingStatusSchema,
-  currentStep: OnboardingStepSchema,
-  draftPreferences: OnboardingPreferencesSchema,
   committedPreferences: OnboardingPreferencesSchema.nullable(),
-  updatedAt: z.string(),
 })
-export type PersistedMockSession = z.infer<typeof PersistedMockSessionSchema>
+export type SessionSnapshot = z.infer<typeof SessionSnapshotSchema>
 
 const DISALLOWED_REDIRECT_PREFIXES = ['/login', '/register', '/onboarding']
 

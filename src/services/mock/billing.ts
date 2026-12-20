@@ -44,7 +44,7 @@ import {
   type UpdatePaymentMethodRequest,
 } from '@/services/billing'
 import { mockPaymentProvider, type MockPaymentOutcome } from './mock-payment-provider'
-import { loadPersistedSession } from './session-storage'
+import { useSessionStore } from '@/stores/session'
 import { readBillingRecord, writeBillingRecord } from './billing-store'
 
 export interface MockBillingServiceOptions {
@@ -104,8 +104,8 @@ export function createMockBillingService(options: MockBillingServiceOptions = {}
     if (options.requireSession === false) {
       return true
     }
-    const loaded = loadPersistedSession()
-    return loaded.status === 'ok' && loaded.session.user?.id === accountId
+    const session = useSessionStore.getState()
+    return session.status === 'authenticated' && session.user?.id === accountId
   }
 
   function loadReconciled(accountId: string): AccountBillingRecord {
@@ -417,8 +417,8 @@ export function createMockBillingService(options: MockBillingServiceOptions = {}
       }
 
       if (result.status === 'confirmed' && quote) {
-        const loaded = loadPersistedSession()
-        if (loaded.status !== 'ok' || !loaded.session.user) {
+        const session = useSessionStore.getState()
+        if (session.status !== 'authenticated' || !session.user) {
           throw new BillingPaymentError('ineligible')
         }
         updated = createInvoiceForConfirmedPayment({
@@ -430,8 +430,8 @@ export function createMockBillingService(options: MockBillingServiceOptions = {}
           },
           quote,
           billedTo: {
-            name: loaded.session.user.displayName,
-            email: loaded.session.user.email,
+            name: session.user.displayName,
+            email: session.user.email,
           },
           now,
         })

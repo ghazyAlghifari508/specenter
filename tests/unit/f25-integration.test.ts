@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { resolveMockAdminAccess } from '@/features/admin/access/admin-access-policy'
 import {
   AdminAiOperationsSearchSchema,
   AdminSubscriptionsSearchSchema,
@@ -74,17 +73,17 @@ import {
   MOCK_PROJECTS_STORAGE_KEY,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
-import { readPersistedSession } from '@/services/mock/session-storage'
 import {
   THEME_STORAGE_KEY,
   readStoredThemePreference,
   writeStoredThemePreference,
 } from '@/lib/theme'
 import {
-  MOCK_SESSION_STORAGE_KEY,
-  resolvePostAuthDestination,
-  useMockSessionStore,
-} from '@/stores/mock-session'
+  clearLegacyMockSessionStorage,
+  LEGACY_MOCK_SESSION_STORAGE_KEY,
+} from '@/lib/legacy-storage'
+import { resolvePostAuthDestination } from '@/schemas/auth-onboarding'
+import { useSessionStore } from '@/stores/session'
 
 const USER = {
   id: 'mock-user-google-01',
@@ -111,7 +110,7 @@ const ISO_NOW = '2026-11-30T12:00:00.000Z'
 const dataset = createAdminDataset()
 
 function signIn(user: typeof USER | typeof OTHER = USER) {
-  useMockSessionStore.getState().signInMock({ ...user }, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests({ ...user }, { onboardingStatus: 'completed' })
 }
 
 function billingService(): BillingService {
@@ -242,7 +241,7 @@ beforeEach(() => {
   window.sessionStorage.clear()
   clearBillingStoreForTests()
   clearMockProjectLibrary()
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   signIn(USER)
 })
 
@@ -293,38 +292,55 @@ describe('F25 group A — entry and identity', () => {
     expect(billing.subscription.status).toBe('free')
   })
 
-  it('restores the signed-in account on reload and clears the session on logout', () => {
-    expect(readPersistedSession()?.user?.id).toBe(USER.id)
+  it('accepts identity only from a server-resolved snapshot and drops it on sign-out', () => {
+    useSessionStore.getState().resetForTests()
+    // Nothing in browser storage can authenticate the store; it waits for the
+    // server snapshot and stays anonymous until then.
+    expect(useSessionStore.getState().status).toBe('initializing')
+    expect(useSessionStore.getState().user).toBeNull()
 
-    useMockSessionStore.getState().resetForTests(false)
-    expect(useMockSessionStore.getState().status).toBe('initializing')
-    useMockSessionStore.getState().hydrateFromStorage()
-    expect(useMockSessionStore.getState().status).toBe('authenticated')
-    expect(useMockSessionStore.getState().user?.id).toBe(USER.id)
+    useSessionStore.getState().applySnapshot({
+      user: {
+        ...USER,
+        profileUpdatedAt: '2024-01-01T00:00:00.000Z',
+        profileRevision: 0,
+        isAdmin: false,
+      },
+      onboardingStatus: 'completed',
+      committedPreferences: null,
+    })
+    expect(useSessionStore.getState().status).toBe('authenticated')
+    expect(useSessionStore.getState().user?.id).toBe(USER.id)
 
-    useMockSessionStore.getState().signOut()
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBeNull()
+    useSessionStore.getState().clearSession()
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().user).toBeNull()
   })
 
-  it('grants administrative access only to the configured mock identity', () => {
-    expect(
-      resolveMockAdminAccess({ sessionStatus: 'authenticated', user: { id: USER.id } }),
-    ).toEqual({ state: 'allowed', accountId: USER.id, simulated: true })
-    expect(
-      resolveMockAdminAccess({ sessionStatus: 'authenticated', user: { id: OTHER.id } }),
-    ).toEqual({ state: 'denied' })
-    expect(resolveMockAdminAccess({ sessionStatus: 'unauthenticated', user: null })).toEqual({
-      state: 'unauthenticated',
-    })
+  it('keeps administrative privilege out of client session state', () => {
+    // The access decision belongs to the server (exercised through the real
+    // boundary in admin-ui tests). The client store can only mirror the
+    // server-resolved flag, and an admin-sounding display name grants nothing.
+    signIn(USER)
+    expect(useSessionStore.getState().user?.isAdmin).toBe(false)
 
-    const ordinaryWithAdminLookingProfile = { ...OTHER, displayName: 'Platform Admin' }
-    expect(
-      resolveMockAdminAccess({
-        sessionStatus: 'authenticated',
-        user: ordinaryWithAdminLookingProfile,
-      }),
-    ).toEqual({ state: 'denied' })
+    useSessionStore.getState().signInForTests({ ...OTHER, displayName: 'Platform Admin' })
+    expect(useSessionStore.getState().user?.isAdmin).toBe(false)
+
+    useSessionStore.getState().applySnapshot({
+      user: {
+        ...USER,
+        profileUpdatedAt: '2024-01-01T00:00:00.000Z',
+        profileRevision: 0,
+        isAdmin: true,
+      },
+      onboardingStatus: 'completed',
+      committedPreferences: null,
+    })
+    expect(useSessionStore.getState().user?.isAdmin).toBe(true)
+
+    useSessionStore.getState().clearSession()
+    expect(useSessionStore.getState().user).toBeNull()
   })
 
   it('resolves active and expired synthetic restrictions for the user application gate', () => {
@@ -918,14 +934,16 @@ describe('F25 group G — persistence and recovery', () => {
     ])
   })
 
-  it('recovers from a malformed persisted session instead of exposing stale identity', () => {
-    window.localStorage.setItem(MOCK_SESSION_STORAGE_KEY, '{not-json')
-    useMockSessionStore.getState().resetForTests(false)
-    useMockSessionStore.getState().hydrateFromStorage()
+  it('never treats an obsolete mock session blob as identity', () => {
+    window.localStorage.setItem(LEGACY_MOCK_SESSION_STORAGE_KEY, '{not-json')
+    useSessionStore.getState().resetForTests()
+    useSessionStore.getState().applySnapshot(null)
 
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
-    expect(useMockSessionStore.getState().user).toBeNull()
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBeNull()
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().user).toBeNull()
+
+    clearLegacyMockSessionStorage()
+    expect(window.localStorage.getItem(LEGACY_MOCK_SESSION_STORAGE_KEY)).toBeNull()
   })
 
   it('changes appearance without touching session or project state', async () => {
@@ -937,13 +955,13 @@ describe('F25 group G — persistence and recovery', () => {
       description: 'A budgeting app for freelancers',
       discoveryDraft,
     })
-    const sessionBefore = window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)
+    const sessionBefore = JSON.stringify(useSessionStore.getState().user)
     const projectsBefore = window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)
 
     writeStoredThemePreference('dark')
     expect(readStoredThemePreference()).toBe('dark')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBe(sessionBefore)
+    expect(JSON.stringify(useSessionStore.getState().user)).toBe(sessionBefore)
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(projectsBefore)
     expect((await projects.listProjects({ ownerId: USER.id })).map((item) => item.id)).toEqual([
       created.id,

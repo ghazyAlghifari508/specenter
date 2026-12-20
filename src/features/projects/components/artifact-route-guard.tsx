@@ -1,7 +1,7 @@
 import { Navigate } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
 import {
   artifactDestinationRoute,
@@ -30,7 +30,7 @@ export interface ArtifactRouteGuardProps {
  * initialization errors keep their existing page states.
  */
 export function ArtifactRouteGuard({ projectId, artifact, children }: ArtifactRouteGuardProps) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
   const project = projectQuery.data ?? null

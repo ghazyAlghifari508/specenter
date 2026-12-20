@@ -16,17 +16,32 @@ import { AccountDropdown } from '@/components/layout/user/account-dropdown'
 import { SettingsLayout } from '@/components/layout/settings/settings-layout'
 import { ToastProvider } from '@/components/ui/toast'
 import { AccountSettingsPage } from '@/features/account-settings/components/account-settings-page'
-import {
-  createActiveSubscriptionFixture,
-  writeMockAccountSubscription,
-} from '@/features/account-settings/domain/subscription'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/lib/theme'
-import type { AccountProfile } from '@/schemas/account'
-import { AccountUnavailableError, type AccountService } from '@/services/account'
-import { createMockAccountService } from '@/services/mock/account'
+import { validateFullName, type AccountProfile } from '@/schemas/account'
+import {
+  AccountUnavailableError,
+  AccountUpdateError,
+  type AccountService,
+} from '@/services/account'
 import { MOCK_PROJECTS_STORAGE_KEY, seedMockProjectLibrary } from '@/services/mock/projects'
-import { loadPersistedSession } from '@/services/mock/session-storage'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
+
+const serverFunctions = vi.hoisted(() => ({
+  fetchAccountProfile: vi.fn(),
+  saveAccountProfileFn: vi.fn(),
+}))
+
+vi.mock('@/services/auth-functions', () => ({
+  fetchSessionSnapshot: () => Promise.resolve(null),
+  fetchAccountProfile: serverFunctions.fetchAccountProfile,
+  saveAccountProfileFn: serverFunctions.saveAccountProfileFn,
+  commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+}))
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: { signOut: vi.fn(() => Promise.resolve()) },
+}))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -45,6 +60,19 @@ const ONE_PIXEL_PNG =
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
+const FIRST_PROFILE: AccountProfile = {
+  id: GOOGLE_USER.id,
+  fullName: 'Jordan Lee',
+  email: GOOGLE_USER.email,
+  avatar: null,
+  signInProvider: 'google',
+  providerAccountId: GOOGLE_USER.providerAccountId,
+  providerUsername: null,
+  providerDisplayIdentifier: GOOGLE_USER.email,
+  updatedAt: '2024-01-01T00:00:00.000Z',
+  revision: 0,
+}
+
 const SECOND_USER = {
   id: 'mock-user-github-01',
   displayName: 'Alex Rivera',
@@ -53,6 +81,63 @@ const SECOND_USER = {
   avatar: null,
   providerAccountId: 'github-mock-user-github-01',
   providerUsername: 'alex.rivera',
+}
+
+const SECOND_PROFILE: AccountProfile = {
+  id: SECOND_USER.id,
+  fullName: SECOND_USER.displayName,
+  email: SECOND_USER.email,
+  avatar: null,
+  signInProvider: 'github',
+  providerAccountId: SECOND_USER.providerAccountId,
+  providerUsername: SECOND_USER.providerUsername,
+  providerDisplayIdentifier: SECOND_USER.providerUsername,
+  updatedAt: '2024-01-01T00:00:00.000Z',
+  revision: 0,
+}
+
+/**
+ * In-memory AccountService double.
+ *
+ * The real one talks to the server; this keeps the same contract: it validates
+ * the name, rejects stale revisions, returns the canonical record, and never
+ * reports a successful deletion.
+ */
+function createTestAccountService(
+  options: {
+    initialProfile?: AccountProfile
+    updateOutcome?: 'success' | 'failure'
+    getProfile?: AccountService['getProfile']
+  } = {},
+): AccountService {
+  let profile = { ...(options.initialProfile ?? FIRST_PROFILE) }
+
+  return {
+    getProfile: options.getProfile ?? (async () => ({ ...profile })),
+    async updateProfile(request) {
+      if (options.updateOutcome === 'failure') {
+        throw new AccountUpdateError('storage')
+      }
+      const validation = validateFullName(request.fullName)
+      if (!validation.ok) {
+        throw new AccountUpdateError('invalid-name')
+      }
+      if (request.expectedRevision !== profile.revision) {
+        throw new AccountUpdateError('stale-account')
+      }
+      profile = {
+        ...profile,
+        fullName: validation.value,
+        avatar: request.avatar,
+        revision: profile.revision + 1,
+        updatedAt: new Date(Date.now() + profile.revision + 1).toISOString(),
+      }
+      return { ...profile }
+    },
+    async deleteAccount() {
+      throw new Error('Delete account is not available')
+    },
+  }
 }
 
 interface MountedAccount {
@@ -66,7 +151,7 @@ let mounted: MountedAccount | null = null
 
 function createAccountTestRouter({
   initialEntry = '/settings/account',
-  accountService = createMockAccountService(),
+  accountService = createTestAccountService(),
 }: {
   initialEntry?: string
   accountService?: AccountService
@@ -254,21 +339,14 @@ function installCanvasAndBitmapMocks() {
   )
 }
 
-function dialog(): HTMLElement {
-  const element = document.body.querySelector('[role="dialog"]')
-  if (!(element instanceof HTMLElement)) {
-    throw new Error('Dialog missing')
-  }
-  return element
-}
-
 beforeEach(() => {
   vi.restoreAllMocks()
-  useMockSessionStore.getState().resetForTests(true)
+  vi.clearAllMocks()
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   document.documentElement.classList.remove('dark')
-  useMockSessionStore.getState().signInMock({ ...GOOGLE_USER }, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests({ ...GOOGLE_USER }, { onboardingStatus: 'completed' })
 })
 
 afterEach(async () => {
@@ -286,8 +364,6 @@ describe('F18 account settings page', () => {
     expect(document.body.textContent).toContain('Manage your profile and sign-in information.')
     expect(document.body.textContent).toContain('jordan.lee@example.com')
     expect(document.body.textContent).toContain('Google')
-    expect(document.body.textContent).toContain('Delete account')
-    expect(document.body.textContent).not.toContain('Connected')
 
     expect(document.body.querySelector('input[autocomplete="email"]')).toBeNull()
     expect(nameInput().value).toBe('Jordan Lee')
@@ -300,11 +376,12 @@ describe('F18 account settings page', () => {
   })
 
   it('renders the GitHub provider variant from the same canonical account model', async () => {
-    useMockSessionStore.getState().resetForTests(true)
-    window.localStorage.clear()
-    useMockSessionStore.getState().signInMock({ ...SECOND_USER }, { onboardingStatus: 'completed' })
+    useSessionStore.getState().resetForTests()
+    useSessionStore.getState().signInForTests({ ...SECOND_USER }, { onboardingStatus: 'completed' })
 
-    await mountAccount()
+    await mountAccount({
+      accountService: createTestAccountService({ initialProfile: SECOND_PROFILE }),
+    })
 
     const signInSection = document.body.querySelector(
       'section[aria-labelledby="sign-in-methods-heading"]',
@@ -342,7 +419,8 @@ describe('F18 account settings page', () => {
 
   it('stages a local photo through preview, apply, save, and removal', async () => {
     installCanvasAndBitmapMocks()
-    await mountAccount()
+    const accountService = createTestAccountService()
+    await mountAccount({ accountService })
 
     const imageFile = new File([new Uint8Array(PNG_SIGNATURE)], 'avatar.png', {
       type: 'image/png',
@@ -351,7 +429,7 @@ describe('F18 account settings page', () => {
     await chooseFile(imageFile)
     expect(document.body.textContent).toContain('avatar.png')
     expect(document.body.textContent).toContain('Ready to apply')
-    expect(useMockSessionStore.getState().user?.avatar ?? null).toBeNull()
+    expect(useSessionStore.getState().user?.avatar ?? null).toBeNull()
     expect(findButton('Save changes')?.disabled).toBe(true)
 
     await click(findButton('Cancel'))
@@ -361,20 +439,17 @@ describe('F18 account settings page', () => {
     await chooseFile(imageFile)
     await click(findButton('Apply photo'))
     expect(findButton('Save changes')?.disabled).toBe(false)
-    expect(useMockSessionStore.getState().user?.avatar ?? null).toBeNull()
+    expect(useSessionStore.getState().user?.avatar ?? null).toBeNull()
 
     await click(findButton('Save changes'))
-    expect(useMockSessionStore.getState().user?.avatar?.dataUrl).toBe(ONE_PIXEL_PNG)
-    const persisted = loadPersistedSession()
-    expect(persisted.status === 'ok' ? persisted.session.user?.avatar?.dataUrl : null).toBe(
-      ONE_PIXEL_PNG,
-    )
+    // The committed avatar is mirrored from the service's canonical record.
+    expect(useSessionStore.getState().user?.avatar?.dataUrl).toBe(ONE_PIXEL_PNG)
     expect(findButton('Remove')).not.toBeNull()
 
     await click(findButton('Remove'))
     expect(findButton('Save changes')?.disabled).toBe(false)
     await click(findButton('Save changes'))
-    expect(useMockSessionStore.getState().user?.avatar ?? null).toBeNull()
+    expect(useSessionStore.getState().user?.avatar ?? null).toBeNull()
     expect(document.body.textContent).toContain('JL')
   })
 
@@ -414,10 +489,9 @@ describe('F18 account settings page', () => {
     await flushUi()
     await click(findButton('Save changes'))
 
-    expect(useMockSessionStore.getState().user?.displayName).toBe('Zoë 李')
-    expect(useMockSessionStore.getState().user?.email).toBe(GOOGLE_USER.email)
-    expect(useMockSessionStore.getState().user?.provider).toBe('google')
-    expect(loadPersistedSession().status).toBe('ok')
+    expect(useSessionStore.getState().user?.displayName).toBe('Zoë 李')
+    expect(useSessionStore.getState().user?.email).toBe(GOOGLE_USER.email)
+    expect(useSessionStore.getState().user?.provider).toBe('google')
     expect(document.body.textContent).toContain('Profile updated')
     expect(findButton('Save changes')?.disabled).toBe(true)
 
@@ -431,8 +505,10 @@ describe('F18 account settings page', () => {
     expect(document.body.textContent).not.toContain('Jordan Lee')
   })
 
-  it('preserves the draft and does not report success when persistence fails', async () => {
-    await mountAccount({ accountService: createMockAccountService({ updateOutcome: 'failure' }) })
+  it('preserves the draft and does not report success when the update fails', async () => {
+    await mountAccount({
+      accountService: createTestAccountService({ updateOutcome: 'failure' }),
+    })
 
     await act(async () => {
       setInputValue(nameInput(), 'Jordan Draft')
@@ -442,7 +518,7 @@ describe('F18 account settings page', () => {
 
     expect(document.body.textContent).toContain("Couldn't update your profile.")
     expect(nameInput().value).toBe('Jordan Draft')
-    expect(useMockSessionStore.getState().user?.displayName).toBe('Jordan Lee')
+    expect(useSessionStore.getState().user?.displayName).toBe('Jordan Lee')
     expect(findButton('Save changes')?.disabled).toBe(false)
   })
 
@@ -465,7 +541,7 @@ describe('F18 account settings page', () => {
       'Unsupported file type. Choose a JPG, PNG, or WebP image.',
     )
     expect(document.body.textContent).toContain('Previous photo kept')
-    expect(useMockSessionStore.getState().user?.avatar ?? null).toBeNull()
+    expect(useSessionStore.getState().user?.avatar ?? null).toBeNull()
     expect(findButton('Save changes')?.disabled).toBe(true)
   })
 
@@ -491,7 +567,7 @@ describe('F18 account settings page', () => {
     await click(findButton('Discard changes'))
 
     expect(mounted?.router.state.location.pathname).toBe('/app')
-    expect(useMockSessionStore.getState().user?.displayName).toBe('Jordan Lee')
+    expect(useSessionStore.getState().user?.displayName).toBe('Jordan Lee')
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(projectRaw)
   })
 
@@ -513,17 +589,16 @@ describe('F18 account settings page', () => {
 
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(nameInput().value).toBe('Jordan Theme Draft')
-    expect(useMockSessionStore.getState().user?.displayName).toBe('Jordan Lee')
+    expect(useSessionStore.getState().user?.displayName).toBe('Jordan Lee')
   })
 })
 
 describe('F18 account recovery states', () => {
   it('preserves the Settings shell while account data is loading', async () => {
     const pendingService: AccountService = {
-      getProfile: () =>
-        new Promise<AccountProfile>(() => {
-          // Intentionally never resolves for this state test.
-        }),
+      // Intentionally never resolves for this state test. The executor form is
+      // required because the project's ES2022 lib has no Promise.withResolvers.
+      getProfile: () => new Promise<AccountProfile>(() => {}),
       updateProfile: async () => {
         throw new Error('unused')
       },
@@ -540,19 +615,16 @@ describe('F18 account recovery states', () => {
   })
 
   it('shows the unavailable state and invokes a real retrieval on Try again', async () => {
-    const service = createMockAccountService()
-    const originalGetProfile = service.getProfile
     let readCount = 0
-    const flakyService: AccountService = {
-      ...service,
-      getProfile: async (request) => {
+    const flakyService = createTestAccountService({
+      getProfile: async () => {
         readCount += 1
         if (readCount === 1) {
           throw new AccountUnavailableError('unavailable')
         }
-        return originalGetProfile(request)
+        return { ...FIRST_PROFILE }
       },
-    }
+    })
 
     await mountAccount({ accountService: flakyService })
 
@@ -564,118 +636,35 @@ describe('F18 account recovery states', () => {
     expect(readCount).toBeGreaterThanOrEqual(2)
     expect(nameInput().value).toBe('Jordan Lee')
   })
+
+  it('drops local identity when the server no longer recognizes the session', async () => {
+    const expiredService = createTestAccountService({
+      getProfile: async () => {
+        throw new AccountUnavailableError('missing-session')
+      },
+    })
+
+    await mountAccount({ accountService: expiredService })
+
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().user).toBeNull()
+    expect(document.body.querySelector('input[autocomplete="name"]')).toBeNull()
+  })
 })
 
-describe('F18 account deletion experience', () => {
-  it('opens a fresh confirmation, validates DELETE, and cancels without deleting', async () => {
+describe('F18 account deletion boundary', () => {
+  it('presents deletion as explicitly unavailable instead of a fake destructive flow', async () => {
     await mountAccount()
 
-    await click(findButton('Delete account'))
-    expect(document.body.textContent).toContain('Delete your account?')
-    expect(dialog().textContent).toContain('local Specenter prototype account')
-    expect(dialog().textContent).toContain('sign-in account is not affected')
-    const confirmation = dialog().querySelector('#delete-account-confirmation')
-    expect(confirmation).toBeInstanceOf(HTMLInputElement)
-    expect((confirmation as HTMLInputElement).value).toBe('')
-    expect(findButton('Delete account', dialog())?.disabled).toBe(true)
+    expect(document.body.textContent).toContain('Delete account')
+    expect(document.body.textContent).toContain("Account deletion isn't available yet.")
 
-    await act(async () => {
-      setInputValue(confirmation as HTMLInputElement, 'DELET')
-    })
-    await flushUi()
-    expect(findButton('Delete account', dialog())?.disabled).toBe(true)
-    expect(dialog().textContent).toContain('Type DELETE to confirm.')
-
-    await act(async () => {
-      setInputValue(confirmation as HTMLInputElement, 'DELETE')
-    })
-    await flushUi()
-    expect(findButton('Delete account', dialog())?.disabled).toBe(false)
-
-    await click(findButton('Cancel', dialog()))
-    expect(loadPersistedSession().status).toBe('ok')
-    expect(useMockSessionStore.getState().user?.id).toBe(GOOGLE_USER.id)
-
-    await click(findButton('Delete account'))
-    const reopened = dialog().querySelector('#delete-account-confirmation')
-    expect((reopened as HTMLInputElement).value).toBe('')
-    expect(findButton('Delete account', dialog())?.disabled).toBe(true)
-  })
-
-  it('shows the active-subscription notice only from typed metadata and does not bypass confirmation', async () => {
-    writeMockAccountSubscription(createActiveSubscriptionFixture(GOOGLE_USER.id, 'pro'))
-    await mountAccount()
-
-    await click(findButton('Delete account'))
-
-    expect(document.body.textContent).toContain('You currently have an active subscription.')
-    expect(document.body.textContent).toContain('Review your subscription status in Plan & billing')
-    expect(dialog().querySelector('#delete-account-confirmation')).toBeNull()
-
-    await click(findButton('Continue', dialog()))
-    const confirmation = dialog().querySelector('#delete-account-confirmation')
-    expect(confirmation).toBeInstanceOf(HTMLInputElement)
-    expect(findButton('Delete account', dialog())?.disabled).toBe(true)
-  })
-
-  it('navigates the subscription notice to the shared Plan & billing destination', async () => {
-    writeMockAccountSubscription(createActiveSubscriptionFixture(GOOGLE_USER.id, 'max'))
-    await mountAccount()
-
-    await click(findButton('Delete account'))
-    const manageButton = Array.from(dialog().querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Manage in Plan & billing'),
-    )
-    await click(manageButton ?? null)
-
-    expect(mounted?.router.state.location.pathname).toBe('/settings/billing')
-    expect(document.body.textContent).toContain('Billing content')
-    expect(document.body.textContent).toContain('Settings')
-    const billingNav = document.body.querySelector('a[href="/settings/billing"]')
-    expect(billingNav?.getAttribute('aria-current')).toBe('page')
-  })
-
-  it('deletes only the intended mock account and navigates to the auth destination', async () => {
-    seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    seedMockProjectLibrary({ ownerId: SECOND_USER.id })
-    await mountAccount()
-
-    await click(findButton('Delete account'))
-    const confirmation = dialog().querySelector('#delete-account-confirmation')
-    await act(async () => {
-      setInputValue(confirmation as HTMLInputElement, 'DELETE')
-    })
-    await flushUi()
-    await click(findButton('Delete account', dialog()))
-
-    expect(mounted?.router.state.location.pathname).toBe('/login')
-    expect(useMockSessionStore.getState().user).toBeNull()
-    expect(loadPersistedSession().status).toBe('missing')
-
-    const envelope = JSON.parse(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY) ?? '{}') as {
-      owners: Record<string, unknown>
-    }
-    expect(envelope.owners[GOOGLE_USER.id]).toBeUndefined()
-    expect(envelope.owners[SECOND_USER.id]).toBeDefined()
-    expect(document.body.textContent).toContain('Prototype account deleted')
-  })
-
-  it('shows the unchanged-data failure message and preserves the session', async () => {
-    await mountAccount({ accountService: createMockAccountService({ deletionOutcome: 'failure' }) })
-
-    await click(findButton('Delete account'))
-    const confirmation = dialog().querySelector('#delete-account-confirmation')
-    await act(async () => {
-      setInputValue(confirmation as HTMLInputElement, 'DELETE')
-    })
-    await flushUi()
-    await click(findButton('Delete account', dialog()))
-
-    expect(document.body.textContent).toContain(
-      "Couldn't delete your account. Your account and projects are unchanged.",
-    )
-    expect(loadPersistedSession().status).toBe('ok')
-    expect(useMockSessionStore.getState().user?.id).toBe(GOOGLE_USER.id)
-    expect(mounted?.router.state.location.pathname).toBe('/settings/account')
+    const deleteButton = findButton('Delete account')
+    expect(deleteButton).not.toBeNull()
+    expect(deleteButton?.disabled).toBe(true)
+    // No confirmation dialog can be opened for an operation that isn't offered.
+    await click(deleteButton)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+    expect(useSessionStore.getState().user?.id).toBe(GOOGLE_USER.id)
   })
 })

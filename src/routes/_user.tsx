@@ -11,20 +11,19 @@ import { AccountRestrictionGate } from '@/features/admin/restriction/account-res
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { GenerationStateScreen } from '@/components/brand'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
-import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 export const Route = createFileRoute('/_user')({
   component: UserProtectedLayoutRoute,
 })
 
 function UserProtectedLayoutRoute() {
-  useMockSessionHydration()
   const navigate = useNavigate()
   const locationHref = useRouterState({ select: (state) => state.location.href })
 
-  const status = useMockSessionStore((state) => state.status)
-  const user = useMockSessionStore((state) => state.user)
-  const onboardingStatus = useMockSessionStore((state) => state.onboardingStatus)
+  const status = useSessionStore((state) => state.status)
+  const user = useSessionStore((state) => state.user)
+  const onboardingStatus = useSessionStore((state) => state.onboardingStatus)
   const safeRedirect = sanitizeInternalRedirect(locationHref) ?? '/app'
 
   const signedIn = status === 'authenticated'

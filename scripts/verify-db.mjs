@@ -11,35 +11,15 @@
  * Environment: loads .env.local automatically.
  */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
+import { loadProjectEnv } from './lib/load-env.mjs'
 
-// ── Load .env.local ────────────────────────────────────
+// ── Environment loading ────────────────────────────────
 const rootDir = resolve(import.meta.dirname, '..')
 
-function loadEnvFile(filePath) {
-  if (!existsSync(filePath)) return
-  const content = readFileSync(filePath, 'utf-8')
-  for (const line of content.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#') || !trimmed.includes('=')) continue
-    const eqIndex = trimmed.indexOf('=')
-    const key = trimmed.slice(0, eqIndex).trim()
-    let value = trimmed.slice(eqIndex + 1).trim()
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1)
-    }
-    if (!process.env[key]) {
-      process.env[key] = value
-    }
-  }
-}
-
-loadEnvFile(resolve(rootDir, '.env'))
-loadEnvFile(resolve(rootDir, '.env.local'))
+// Explicit process env > .env.local > .env (shared loader)
+loadProjectEnv(rootDir)
 
 const DB_URL = process.env.DATABASE_URL
 if (!DB_URL) {
@@ -169,6 +149,30 @@ async function main() {
   await testAsync('Second pool closes cleanly', async () => {
     await pool2.end()
   })
+
+  // 6. Application database boundary integration (real Vitest run).
+  // Exercises getPool(), getDatabase() and closeDatabase() against the
+  // configured PostgreSQL instance — not an independent verification pool.
+  console.log('\n── Application Database Boundary (Vitest integration) ──\n')
+
+  const vitestEntry = resolve(rootDir, 'node_modules', 'vitest', 'vitest.mjs')
+  const integrationResult = spawnSync(
+    process.execPath,
+    [vitestEntry, 'run', 'tests/unit/database-integration.test.ts', '--reporter=dot'],
+    {
+      cwd: rootDir,
+      env: process.env,
+      stdio: 'inherit',
+    },
+  )
+
+  if (integrationResult.status === 0) {
+    console.log('  Application database boundary integration ... PASS')
+    passed++
+  } else {
+    console.log('  Application database boundary integration ... FAIL')
+    failed++
+  }
 
   // ── Summary ──
   console.log(`\n${'─'.repeat(50)}`)

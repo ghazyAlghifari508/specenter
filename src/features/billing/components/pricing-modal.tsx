@@ -26,7 +26,7 @@ import { getPlanAction, type PlanAction } from '@/features/billing/domain/subscr
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { BillingLoadError } from './billing-recovery'
 import { PlanChangeDialog } from './plan-change-dialog'
 
@@ -96,7 +96,7 @@ function PricingModalContent({
   description?: string
 }) {
   const navigate = useNavigate()
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const query = useBillingQuery(user?.id, billingService)
   const billing = query.data
   const [periodOverride, setPeriodOverride] = useState<BillingPeriod | null>(null)

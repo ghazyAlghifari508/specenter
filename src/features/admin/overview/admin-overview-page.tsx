@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { mockAdminService } from '@/services/mock/admin'
 import type { AdminOverviewPeriod } from '../domain/admin-schema'
 import { useAdminOverviewQuery, type AdminOverviewReader } from '../hooks/use-admin-overview'
@@ -17,7 +17,7 @@ export function AdminOverviewPage({
 }: {
   adminService?: AdminOverviewReader
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const [period, setPeriod] = useState<AdminOverviewPeriod>('this-month')
   const query = useAdminOverviewQuery(user?.id ?? null, period, adminService)
 

@@ -1,13 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 /**
  * F21 Access Denied (admin:47597 / dark:49317). Compact centered composition;
  * no admin sidebar, metric cards, or transaction table is mounted.
  */
 export function AccessDenied({ returnTo }: { returnTo?: '/app' | '/' }) {
-  const status = useMockSessionStore((state) => state.status)
+  const status = useSessionStore((state) => state.status)
   const destination = returnTo ?? (status === 'authenticated' ? '/app' : '/')
 
   return (

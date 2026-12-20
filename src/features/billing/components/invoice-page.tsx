@@ -12,7 +12,7 @@ import { downloadDemoInvoiceHtml } from '@/features/billing/export/demo-invoice-
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { BillingTopbar } from './billing-topbar'
 
 export function InvoicePage({
@@ -22,7 +22,7 @@ export function InvoicePage({
   invoiceId: string
   billingService?: BillingService
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const query = useBillingQuery(user?.id, billingService)
   const invoice = query.data ? findInvoice(query.data, invoiceId) : null
   const payment =

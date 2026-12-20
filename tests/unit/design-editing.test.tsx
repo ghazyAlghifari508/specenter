@@ -34,7 +34,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { DesignScreen, DesignProposal, ProjectDesignArtifact } from '@/schemas/design'
 import type { DesignEditElementInfo } from '@/features/design/domain/editing-bridge'
 import type { DesignElementTarget } from '@/features/design/domain/content-editing'
@@ -583,7 +583,7 @@ describe('design revision model and Design assistant service', () => {
       designGenerationResult: makeArtifact(),
     }
     seedMockProjectLibrary({ ownerId, projects: [project] })
-    useMockSessionStore.getState().signInMock(
+    useSessionStore.getState().signInForTests(
       {
         id: ownerId,
         displayName: 'Editor',

@@ -18,16 +18,9 @@ export interface UpdateAccountProfileRequest {
   delayMs?: number
 }
 
-export interface DeleteMockAccountRequest {
+export interface DeleteAccountRequest {
   accountId: string
   confirmation: string
-  delayMs?: number
-}
-
-export interface DeleteMockAccountResult {
-  accountId: string
-  removedProjectCount: number
-  deletedAt: string
 }
 
 export type AccountUnavailableReason = 'missing-session' | 'invalid-session' | 'unavailable'
@@ -58,7 +51,11 @@ export class AccountUpdateError extends Error {
   }
 }
 
-export type AccountDeletionFailureReason = 'invalid-confirmation' | 'stale-account' | 'storage'
+export type AccountDeletionFailureReason =
+  | 'invalid-confirmation'
+  | 'stale-account'
+  | 'storage'
+  | 'unavailable'
 
 export class AccountDeletionError extends Error {
   readonly reason: AccountDeletionFailureReason
@@ -79,5 +76,9 @@ export class AccountDeletionError extends Error {
 export interface AccountService {
   getProfile: (request: GetAccountProfileRequest) => Promise<AccountProfile>
   updateProfile: (request: UpdateAccountProfileRequest) => Promise<AccountProfile>
-  deleteAccount: (request: DeleteMockAccountRequest) => Promise<DeleteMockAccountResult>
+  /**
+   * Destructive account removal. Rejects with `AccountDeletionError` and never
+   * removes local data unless the server completed the full cascade.
+   */
+  deleteAccount: (request: DeleteAccountRequest) => Promise<void>
 }

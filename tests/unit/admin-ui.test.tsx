@@ -35,7 +35,24 @@ import { AdminShell } from '@/features/admin/shell/admin-shell'
 import { ThemeProvider } from '@/lib/theme'
 import { AdminReadError } from '@/services/admin'
 import { createMockAdminService } from '@/services/mock/admin'
-import { MOCK_SESSION_STORAGE_KEY, useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
+
+const adminAccess = vi.hoisted(() => ({
+  value: 'unauthenticated' as 'unauthenticated' | 'denied' | 'allowed',
+}))
+
+vi.mock('@/services/auth-functions', () => ({
+  // Mirrors the server-authoritative access decision for the seeded identity.
+  fetchAdminAccessFn: () => Promise.resolve(adminAccess.value),
+  fetchSessionSnapshot: () => Promise.resolve(null),
+  fetchAccountProfile: () => Promise.resolve({ ok: false, reason: 'session' }),
+  saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+}))
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: { signOut: vi.fn(() => Promise.resolve()) },
+}))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -209,14 +226,18 @@ async function click(element: Element | null) {
 }
 
 function signIn(user: typeof ADMIN_USER | typeof ORDINARY_USER) {
+  adminAccess.value = user === ADMIN_USER ? 'allowed' : 'denied'
   act(() => {
-    useMockSessionStore.getState().signInMock({ ...user }, { onboardingStatus: 'completed' })
+    useSessionStore
+      .getState()
+      .signInForTests({ ...user }, { onboardingStatus: 'completed', isAdmin: user === ADMIN_USER })
   })
 }
 
 beforeEach(() => {
   vi.restoreAllMocks()
-  useMockSessionStore.getState().resetForTests(true)
+  adminAccess.value = 'unauthenticated'
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   document.documentElement.classList.remove('dark')
@@ -306,6 +327,8 @@ describe('F21 admin shell and access boundary', () => {
   })
 
   it('sends an unauthenticated administrative visit through F09 login recovery', async () => {
+    // Bootstrap resolves the server snapshot; here the resolved state is no session.
+    useSessionStore.setState({ status: 'unauthenticated' })
     const { router } = await mount({ initialEntry: '/admin/users' })
 
     expect(router.state.location.pathname).toBe('/login')
@@ -316,7 +339,7 @@ describe('F21 admin shell and access boundary', () => {
   it('does not mount administrative content while access is still resolving', async () => {
     signIn(ADMIN_USER)
     act(() => {
-      useMockSessionStore.setState({ status: 'initializing' })
+      useSessionStore.setState({ status: 'initializing' })
     })
     await mount()
 
@@ -339,17 +362,20 @@ describe('F21 admin shell and access boundary', () => {
     expect(document.body.textContent).not.toContain('Total users')
   })
 
-  it('ends the mock session on logout and returns to login', async () => {
+  it('ends the session on logout and returns to login', async () => {
     signIn(ADMIN_USER)
     const { router } = await mount()
 
-    await act(async () => {
-      useMockSessionStore.getState().signOut()
-    })
-    await flushUi()
+    const trigger = document.querySelector('[aria-label="Admin account menu for Jordan Lee"]')
+    await click(trigger)
+    const logoutItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('Log out'),
+    )
+    await click(logoutItem ?? null)
 
     expect(router.state.location.pathname).toBe('/login')
-    expect(window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)).toBeNull()
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().user).toBeNull()
   })
 
   it('keeps the parent section active on nested detail routes', async () => {

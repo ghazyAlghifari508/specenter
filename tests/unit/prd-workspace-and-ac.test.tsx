@@ -26,7 +26,7 @@ import {
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import type { AcGenerationOutcome } from '@/services/acceptance-criteria-generation'
 import type { ProjectService } from '@/services/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -77,7 +77,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
 
   beforeEach(() => {
     clearMockProjectLibrary()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
 
     if (typeof window.matchMedia !== 'function') {
       Object.defineProperty(window, 'matchMedia', {

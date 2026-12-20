@@ -15,9 +15,13 @@ import {
 } from '@/features/account-settings/domain/profile-form'
 import { accountProfileQueryKey } from '@/features/account-settings/hooks/use-account-profile'
 import { validateFullName, type AccountProfile, type AvatarReference } from '@/schemas/account'
-import type { AccountService } from '@/services/account'
-import { mockAccountService } from '@/services/mock/account'
-import { useMockSessionStore } from '@/stores/mock-session'
+import {
+  AccountUnavailableError,
+  AccountUpdateError,
+  type AccountService,
+} from '@/services/account'
+import { serverAccountService } from '@/services/account-client'
+import { useSessionStore } from '@/stores/session'
 
 export type PhotoFailure = 'unsupported' | 'prepare'
 
@@ -64,11 +68,12 @@ function toPhotoFailure(reason: PhotoPreparationFailure): PhotoFailure {
  */
 export function useProfileForm(
   profile: AccountProfile,
-  accountService: AccountService = mockAccountService,
+  accountService: AccountService = serverAccountService,
 ): ProfileFormController {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const updateAccountProfile = useMockSessionStore((state) => state.updateAccountProfile)
+  const syncAccountProfile = useSessionStore((state) => state.syncAccountProfile)
+  const clearSession = useSessionStore((state) => state.clearSession)
 
   const [committed, setCommitted] = useState<AccountProfile>(profile)
   const [draft, setDraft] = useState<ProfileDraft>(() => createProfileDraft(profile))
@@ -92,7 +97,7 @@ export function useProfileForm(
   const dirtyRef = useRef(isDirty)
 
   const shouldBlockFn = useCallback(() => {
-    return dirtyRef.current && useMockSessionStore.getState().status === 'authenticated'
+    return dirtyRef.current && useSessionStore.getState().status === 'authenticated'
   }, [])
   const enableBeforeUnload = useCallback(() => dirtyRef.current, [])
 
@@ -175,34 +180,34 @@ export function useProfileForm(
     setSaveError(null)
     setStatusMessage('Saving profile changes.')
     try {
-      const result = await updateAccountProfile({
+      const updated = await accountService.updateProfile({
+        accountId: committed.id,
         fullName: resolved.fullName,
         avatar: resolved.avatar,
-        accountService,
+        expectedUpdatedAt: committed.updatedAt,
+        expectedRevision: committed.revision,
       })
 
-      if (result.ok) {
-        setCommitted(result.profile)
-        setDraft(createProfileDraft(result.profile))
-        setPreview(null)
-        setPhotoFailure(null)
-        setNameTouched(false)
-        setAttemptedSave(false)
-        setStatusMessage('Profile updated.')
-        queryClient.setQueryData(accountProfileQueryKey(result.profile.id), result.profile)
-        toast.add({ title: 'Profile updated', timeout: 5000 })
-        if (blockerRef.current?.status === 'blocked') {
-          blockerRef.current.proceed()
-        }
+      syncAccountProfile(updated)
+      setCommitted(updated)
+      setDraft(createProfileDraft(updated))
+      setPreview(null)
+      setPhotoFailure(null)
+      setNameTouched(false)
+      setAttemptedSave(false)
+      setStatusMessage('Profile updated.')
+      queryClient.setQueryData(accountProfileQueryKey(updated.id), updated)
+      toast.add({ title: 'Profile updated', timeout: 5000 })
+      if (blockerRef.current?.status === 'blocked') {
+        blockerRef.current.proceed()
+      }
+    } catch (error) {
+      if (error instanceof AccountUnavailableError && error.reason === 'missing-session') {
+        clearSession()
         return
       }
-
-      if (result.reason === 'busy') {
-        return
-      }
-
       const message =
-        result.reason === 'stale-account'
+        error instanceof AccountUpdateError && error.reason === 'stale-account'
           ? 'Your profile changed elsewhere. Reload the page before saving again.'
           : "Couldn't update your profile."
       setSaveError(message)
@@ -213,14 +218,16 @@ export function useProfileForm(
     }
   }, [
     accountService,
+    clearSession,
+    committed,
     draft,
     isDirty,
     isPhotoPreparing,
     isSaving,
     preview,
     queryClient,
+    syncAccountProfile,
     toast,
-    updateAccountProfile,
   ])
 
   const discardAndContinue = useCallback(() => {

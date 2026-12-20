@@ -8,8 +8,8 @@ import {
   type AccountProfile,
   type AvatarReference,
 } from '@/schemas/account'
-import type { MockSessionUser } from '@/schemas/auth-onboarding'
-import { getAccountInitials, toAccountProfile } from '@/lib/account-identity'
+import type { SessionUser } from '@/schemas/auth-onboarding'
+import { getAccountInitials, toAccountIdentity } from '@/lib/account-identity'
 import {
   createProfileDraft,
   isProfileDraftDirty,
@@ -27,23 +27,24 @@ import {
   readAccountSubscription,
   writeMockAccountSubscription,
 } from '@/features/account-settings/domain/subscription'
-import {
-  isDeletionConfirmationValid,
-  resolveDeletionFailure,
-} from '@/features/account-settings/domain/account-deletion'
-import {
-  AccountDeletionError,
-  AccountUnavailableError,
-  AccountUpdateError,
-} from '@/services/account'
-import { createMockAccountService } from '@/services/mock/account'
-import {
-  deleteMockProjectLibraryForOwner,
-  MOCK_PROJECTS_STORAGE_KEY,
-  seedMockProjectLibrary,
-} from '@/services/mock/projects'
-import { loadPersistedSession, MOCK_SESSION_STORAGE_KEY } from '@/services/mock/session-storage'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { AccountUnavailableError, AccountUpdateError } from '@/services/account'
+import { serverAccountService } from '@/services/account-client'
+import { serverOnboardingService } from '@/services/onboarding'
+import { useSessionStore } from '@/stores/session'
+
+const serverFunctions = vi.hoisted(() => ({
+  fetchAccountProfile: vi.fn(),
+  saveAccountProfileFn: vi.fn(),
+  commitOnboardingFn: vi.fn(),
+}))
+
+vi.mock('@/services/auth-functions', () => ({
+  fetchSessionSnapshot: () => Promise.resolve(null),
+  fetchAccountProfile: serverFunctions.fetchAccountProfile,
+  saveAccountProfileFn: serverFunctions.saveAccountProfileFn,
+  commitOnboardingFn: serverFunctions.commitOnboardingFn,
+  fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+}))
 
 const GOOGLE_USER = {
   id: 'mock-user-google-01',
@@ -77,23 +78,35 @@ const AVATAR: AvatarReference = {
   byteSize: 68,
 }
 
+const GOOGLE_PROFILE: AccountProfile = {
+  id: GOOGLE_USER.id,
+  fullName: GOOGLE_USER.displayName,
+  email: GOOGLE_USER.email,
+  avatar: null,
+  signInProvider: 'google',
+  providerAccountId: GOOGLE_USER.providerAccountId,
+  providerUsername: null,
+  providerDisplayIdentifier: GOOGLE_USER.email,
+  updatedAt: '2024-01-01T00:00:00.000Z',
+  revision: 0,
+}
+
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const JPEG_SIGNATURE = [0xff, 0xd8, 0xff, 0xe0]
 const WEBP_SIGNATURE = [0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50]
 
-function signIn(user: MockSessionUser = GOOGLE_USER) {
-  useMockSessionStore.getState().signInMock({ ...user }, { onboardingStatus: 'completed' })
-}
+type SignInUser = Pick<SessionUser, 'id' | 'displayName' | 'email' | 'provider'> &
+  Partial<SessionUser>
 
-function storedUser() {
-  const loaded = loadPersistedSession()
-  return loaded.status === 'ok' ? loaded.session.user : null
+function signIn(user: SignInUser = GOOGLE_USER) {
+  useSessionStore.getState().signInForTests({ ...user }, { onboardingStatus: 'completed' })
 }
 
 beforeEach(() => {
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
+  vi.clearAllMocks()
   vi.restoreAllMocks()
 })
 
@@ -113,33 +126,23 @@ describe('F18 canonical account profile and validation', () => {
     expect(getAccountInitials('Alex')).toBe('A')
     expect(getAccountInitials('李 明')).toBe('李明')
     expect(getAccountInitials('  Zoë  ')).toBe('Z')
+    // No usable name character: callers fall back to the neutral avatar icon.
     expect(getAccountInitials('   ')).toBeNull()
   })
 
-  it('maps Google, GitHub, and legacy sessions to distinct provider identities', () => {
-    const google = toAccountProfile(GOOGLE_USER)
-    expect(google.email).toBe('jordan.lee@example.com')
-    expect(google.providerDisplayIdentifier).toBe('jordan.lee@example.com')
-    expect(google.providerUsername).toBeNull()
-
-    const github = toAccountProfile(GITHUB_USER)
-    expect(github.providerDisplayIdentifier).toBe('alex.rivera')
-    expect(github.providerUsername).toBe('alex.rivera')
-    expect(github.email).not.toContain('users.noreply')
-
-    const legacy = toAccountProfile({
-      id: 'legacy-github',
-      displayName: 'Legacy User',
-      email: 'legacy.user@example.com',
-      provider: 'github',
+  it('maps the signed-in session to the shared account identity reference', () => {
+    expect(toAccountIdentity(null)).toBeNull()
+    signIn()
+    expect(toAccountIdentity(useSessionStore.getState().user)).toEqual({
+      id: GOOGLE_USER.id,
+      displayName: GOOGLE_USER.displayName,
+      email: GOOGLE_USER.email,
+      avatar: null,
     })
-    expect(legacy.providerUsername).toBe('legacy.user')
-    expect(legacy.providerAccountId).toBe('github:legacy-github')
-    expect(legacy.providerDisplayIdentifier).toBe('legacy.user')
   })
 
   it('detects dirty state for names and staged avatars, and resets cleanly', () => {
-    const profile: AccountProfile = toAccountProfile(GOOGLE_USER)
+    const profile = GOOGLE_PROFILE
     const initial = createProfileDraft(profile)
     expect(isProfileDraftDirty(initial, profile)).toBe(false)
     expect(isProfileDraftDirty({ ...initial, fullName: ' Jordan Lee  ' }, profile)).toBe(false)
@@ -235,358 +238,195 @@ describe('F18 canonical account profile and validation', () => {
     const canceled = { ...fixture, status: 'canceled' as const }
     expect(hasActivePaidSubscription(canceled)).toBe(false)
   })
+})
 
-  it('requires an exact case-sensitive DELETE confirmation', () => {
-    expect(isDeletionConfirmationValid('DELETE')).toBe(true)
-    expect(isDeletionConfirmationValid('delete')).toBe(false)
-    expect(isDeletionConfirmationValid('DELET')).toBe(false)
-    expect(isDeletionConfirmationValid('')).toBe(false)
-    expect(resolveDeletionFailure('unchanged').message).toBe(
-      "Couldn't delete your account. Your account and projects are unchanged.",
-    )
-    expect(resolveDeletionFailure('partial').message).toContain('may have changed')
+describe('F18 session identity ownership', () => {
+  it('only starts from a server-resolved snapshot and clears every account-scoped field', () => {
+    const store = useSessionStore.getState()
+
+    expect(store.applySnapshot(null))
+    void 0
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().user).toBeNull()
+
+    useSessionStore.getState().applySnapshot({
+      user: {
+        ...GOOGLE_USER,
+        profileUpdatedAt: '2024-01-01T00:00:00.000Z',
+        profileRevision: 0,
+        isAdmin: false,
+      },
+      onboardingStatus: 'completed',
+      committedPreferences: null,
+    })
+    expect(useSessionStore.getState().status).toBe('authenticated')
+    expect(useSessionStore.getState().user?.id).toBe(GOOGLE_USER.id)
+
+    useSessionStore.getState().clearSession()
+    const cleared = useSessionStore.getState()
+    expect(cleared.status).toBe('unauthenticated')
+    expect(cleared.user).toBeNull()
+    expect(cleared.committedPreferences).toBeNull()
+  })
+
+  it('mirrors a committed profile only into the matching signed-in identity', () => {
+    signIn()
+    useSessionStore.getState().syncAccountProfile({
+      ...GOOGLE_PROFILE,
+      fullName: 'Zoë 李',
+      avatar: AVATAR,
+      revision: 1,
+      updatedAt: '2024-02-01T00:00:00.000Z',
+    })
+    expect(useSessionStore.getState().user).toMatchObject({
+      displayName: 'Zoë 李',
+      avatar: AVATAR,
+      profileRevision: 1,
+    })
+
+    // A profile for another account never overwrites the signed-in identity.
+    useSessionStore.getState().syncAccountProfile({
+      ...GOOGLE_PROFILE,
+      id: GITHUB_USER.id,
+      fullName: 'Someone Else',
+    })
+    expect(useSessionStore.getState().user?.id).toBe(GOOGLE_USER.id)
+    expect(useSessionStore.getState().user?.displayName).toBe('Zoë 李')
   })
 })
 
-describe('F18 account service, persistence, and profile updates', () => {
-  it('resolves the current mock account and refuses to fabricate one', async () => {
-    const service = createMockAccountService()
-    await expect(service.getProfile({ accountId: GOOGLE_USER.id })).rejects.toBeInstanceOf(
-      AccountUnavailableError,
+describe('F18 server-backed account service', () => {
+  it('reads the authenticated profile and maps an unavailable session to a typed error', async () => {
+    signIn()
+    serverFunctions.fetchAccountProfile.mockResolvedValueOnce({ ok: true, profile: GOOGLE_PROFILE })
+    await expect(serverAccountService.getProfile({ accountId: GOOGLE_USER.id })).resolves.toEqual(
+      GOOGLE_PROFILE,
     )
 
-    signIn()
-    const profile = await service.getProfile({ accountId: GOOGLE_USER.id })
-    expect(profile.fullName).toBe('Jordan Lee')
-    expect(profile.signInProvider).toBe('google')
+    serverFunctions.fetchAccountProfile.mockResolvedValueOnce({ ok: false, reason: 'session' })
+    await expect(
+      serverAccountService.getProfile({ accountId: GOOGLE_USER.id }),
+    ).rejects.toMatchObject({ name: 'AccountUnavailableError', reason: 'missing-session' })
 
-    window.localStorage.setItem(MOCK_SESSION_STORAGE_KEY, '{not-json')
-    await expect(service.getProfile({ accountId: GOOGLE_USER.id })).rejects.toMatchObject({
-      reason: 'invalid-session',
-    })
+    serverFunctions.fetchAccountProfile.mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
+    await expect(
+      serverAccountService.getProfile({ accountId: GOOGLE_USER.id }),
+    ).rejects.toMatchObject({ reason: 'unavailable' })
   })
 
-  it('commits a Unicode name without changing identity, provider, or project ownership', async () => {
+  it('sends only the writable profile fields and never the account id or provider email', async () => {
     signIn()
-    const service = createMockAccountService()
-    const library = seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    const libraryRaw = window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)
-    const before = await service.getProfile({ accountId: GOOGLE_USER.id })
+    const updated = { ...GOOGLE_PROFILE, fullName: 'Zoë 李', revision: 1 }
+    serverFunctions.saveAccountProfileFn.mockResolvedValueOnce({ ok: true, profile: updated })
 
-    const updated = await service.updateProfile({
+    const request = {
       accountId: GOOGLE_USER.id,
-      fullName: '  Zoë 李  ',
-      avatar: null,
-      expectedUpdatedAt: before.updatedAt,
-      expectedRevision: before.revision,
+      fullName: ' Zoë 李 ',
+      avatar: AVATAR,
+      expectedUpdatedAt: GOOGLE_PROFILE.updatedAt,
+      expectedRevision: GOOGLE_PROFILE.revision,
+      // A hostile extra field must not be forwarded to the server boundary.
+      email: 'attacker@example.com',
+    }
+    await serverAccountService.updateProfile(request)
+
+    expect(serverFunctions.saveAccountProfileFn).toHaveBeenCalledTimes(1)
+    const call = serverFunctions.saveAccountProfileFn.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>
+    }
+    expect(call.data).toEqual({
+      fullName: ' Zoë 李 ',
+      avatar: AVATAR,
+      expectedRevision: 0,
     })
-
-    expect(updated.fullName).toBe('Zoë 李')
-    expect(updated.id).toBe(GOOGLE_USER.id)
-    expect(updated.email).toBe(GOOGLE_USER.email)
-    expect(updated.signInProvider).toBe('google')
-    expect(updated.providerAccountId).toBe(GOOGLE_USER.providerAccountId)
-    expect(updated.revision).toBe(1)
-    expect(library.projects.length).toBeGreaterThan(0)
-    expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(libraryRaw)
-
-    const persisted = storedUser()
-    expect(persisted?.displayName).toBe('Zoë 李')
-    expect(persisted?.email).toBe(GOOGLE_USER.email)
-    expect(persisted?.provider).toBe('google')
   })
 
-  it('rejects invalid names, invalid avatars, stale revisions, and storage failures', async () => {
+  it('maps rejected writes to typed update errors without reporting success', async () => {
     signIn()
-    const service = createMockAccountService()
-    const before = await service.getProfile({ accountId: GOOGLE_USER.id })
-
-    await expect(
-      service.updateProfile({
-        accountId: GOOGLE_USER.id,
-        fullName: '   ',
-        avatar: null,
-        expectedUpdatedAt: before.updatedAt,
-        expectedRevision: before.revision,
-      }),
-    ).rejects.toBeInstanceOf(AccountUpdateError)
-
-    await expect(
-      service.updateProfile({
-        accountId: GOOGLE_USER.id,
-        fullName: 'Jordan Lee',
-        avatar: { ...AVATAR, dataUrl: 'blob:not-persisted' },
-        expectedUpdatedAt: before.updatedAt,
-        expectedRevision: before.revision,
-      }),
-    ).rejects.toMatchObject({ reason: 'invalid-avatar' })
-
-    await expect(
-      service.updateProfile({
-        accountId: GOOGLE_USER.id,
-        fullName: 'Jordan Lee',
-        avatar: null,
-        expectedUpdatedAt: before.updatedAt,
-        expectedRevision: before.revision + 5,
-      }),
-    ).rejects.toMatchObject({ reason: 'stale-account' })
-
-    const failing = createMockAccountService({ updateOutcome: 'failure' })
-    await expect(
-      failing.updateProfile({
-        accountId: GOOGLE_USER.id,
-        fullName: 'Nope',
-        avatar: null,
-        expectedUpdatedAt: before.updatedAt,
-        expectedRevision: before.revision,
-      }),
-    ).rejects.toMatchObject({ reason: 'storage' })
-    expect(storedUser()?.displayName).toBe('Jordan Lee')
-  })
-
-  it('keeps the GitHub username and provider email when the display name changes', async () => {
-    signIn(GITHUB_USER)
-    const service = createMockAccountService()
-    const before = await service.getProfile({ accountId: GITHUB_USER.id })
-    const updated = await service.updateProfile({
-      accountId: GITHUB_USER.id,
-      fullName: 'Alex Rivera Updated',
-      avatar: null,
-      expectedUpdatedAt: before.updatedAt,
-      expectedRevision: before.revision,
-    })
-
-    expect(updated.fullName).toBe('Alex Rivera Updated')
-    expect(updated.providerUsername).toBe('alex.rivera')
-    expect(updated.providerDisplayIdentifier).toBe('alex.rivera')
-    expect(updated.email).toBe(GITHUB_USER.email)
-    expect(storedUser()?.providerUsername).toBe('alex.rivera')
-  })
-
-  it('ignores provider-managed email fields in a profile update payload', async () => {
-    signIn()
-    const service = createMockAccountService()
-    const before = await service.getProfile({ accountId: GOOGLE_USER.id })
     const request = {
       accountId: GOOGLE_USER.id,
       fullName: 'Jordan Lee',
       avatar: null,
-      expectedUpdatedAt: before.updatedAt,
-      expectedRevision: before.revision,
-      email: 'attacker@example.com',
+      expectedUpdatedAt: GOOGLE_PROFILE.updatedAt,
+      expectedRevision: GOOGLE_PROFILE.revision,
     }
 
-    const updated = await service.updateProfile(request)
-    expect(updated.email).toBe(GOOGLE_USER.email)
-    expect(storedUser()?.email).toBe(GOOGLE_USER.email)
+    serverFunctions.saveAccountProfileFn.mockResolvedValueOnce({
+      ok: false,
+      reason: 'stale-account',
+    })
+    await expect(serverAccountService.updateProfile(request)).rejects.toBeInstanceOf(
+      AccountUpdateError,
+    )
+
+    serverFunctions.saveAccountProfileFn.mockResolvedValueOnce({
+      ok: false,
+      reason: 'invalid-name',
+    })
+    await expect(serverAccountService.updateProfile(request)).rejects.toMatchObject({
+      reason: 'invalid-name',
+    })
+
+    serverFunctions.saveAccountProfileFn.mockResolvedValueOnce({ ok: false, reason: 'session' })
+    await expect(serverAccountService.updateProfile(request)).rejects.toMatchObject({
+      name: 'AccountUnavailableError',
+      reason: 'missing-session',
+    })
   })
 
-  it('persists and restores a bounded local avatar and an intentional removal', () => {
+  it('never reports account deletion as complete while its cascade is unimplemented', async () => {
     signIn()
-    const service = createMockAccountService()
-
-    return service
-      .updateProfile({
+    await expect(
+      serverAccountService.deleteAccount({
         accountId: GOOGLE_USER.id,
-        fullName: 'Jordan Lee',
-        avatar: AVATAR,
-        expectedUpdatedAt: null,
-        expectedRevision: 0,
-      })
-      .then((withAvatar) => {
-        expect(withAvatar.avatar?.dataUrl.startsWith('data:image/')).toBe(true)
-        expect(withAvatar.avatar?.dataUrl.startsWith('blob:')).toBe(false)
-
-        useMockSessionStore.getState().resetForTests(false)
-        useMockSessionStore.getState().hydrateFromStorage(true)
-        expect(useMockSessionStore.getState().user?.avatar?.dataUrl).toBe(ONE_PIXEL_PNG)
-
-        return service.updateProfile({
-          accountId: GOOGLE_USER.id,
-          fullName: 'Jordan Lee',
-          avatar: null,
-          expectedUpdatedAt: withAvatar.updatedAt,
-          expectedRevision: withAvatar.revision,
-        })
-      })
-      .then((removed) => {
-        expect(removed.avatar).toBeNull()
-        useMockSessionStore.getState().resetForTests(false)
-        useMockSessionStore.getState().hydrateFromStorage(true)
-        expect(useMockSessionStore.getState().user?.avatar ?? null).toBeNull()
-        expect(getAccountInitials(useMockSessionStore.getState().user?.displayName ?? '')).toBe(
-          'JL',
-        )
-      })
+        confirmation: 'DELETE',
+      }),
+    ).rejects.toMatchObject({ name: 'AccountDeletionError', reason: 'unavailable' })
+    // The signed-in session is untouched by a rejected destructive operation.
+    expect(useSessionStore.getState().user?.id).toBe(GOOGLE_USER.id)
   })
 
-  it('prevents duplicate saves and obsolete saves from another account', async () => {
-    signIn()
-    const store = useMockSessionStore.getState()
-
-    const first = store.updateAccountProfile({
-      fullName: 'Jordan Saving',
-      avatar: null,
-      delayMs: 20,
-    })
-    const duplicate = await store.updateAccountProfile({
-      fullName: 'Jordan Duplicate',
-      avatar: null,
-      delayMs: 0,
-    })
-    expect(duplicate).toEqual({ ok: false, reason: 'busy' })
-    await expect(first).resolves.toMatchObject({ ok: true })
-    expect(useMockSessionStore.getState().user?.displayName).toBe('Jordan Saving')
-
-    const obsolete = useMockSessionStore.getState().updateAccountProfile({
-      fullName: 'Jordan Obsolete',
-      avatar: null,
-      delayMs: 20,
-    })
-    useMockSessionStore.getState().signInMock({ ...GITHUB_USER }, { onboardingStatus: 'completed' })
-    await expect(obsolete).resolves.toEqual({ ok: false, reason: 'stale-account' })
-    expect(useMockSessionStore.getState().user?.id).toBe(GITHUB_USER.id)
-    expect(storedUser()?.displayName).toBe('Alex Rivera')
-  })
-
-  it('cannot resurrect an account deleted while a profile save was pending', async () => {
-    signIn()
-    const pending = useMockSessionStore.getState().updateAccountProfile({
-      fullName: 'Ghost Profile',
-      avatar: null,
-      delayMs: 20,
-    })
-    const service = createMockAccountService()
-    await service.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'DELETE' })
-    useMockSessionStore.getState().signOut()
-
-    await expect(pending).resolves.toEqual({ ok: false, reason: 'stale-account' })
-    expect(loadPersistedSession().status).toBe('missing')
-    expect(useMockSessionStore.getState().user).toBeNull()
-  })
-
-  it('preserves the previous committed profile when browser persistence fails', async () => {
-    signIn()
-    const before = useMockSessionStore.getState().user
-    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('Quota exceeded', 'QuotaExceededError')
-    })
-
-    const result = await useMockSessionStore.getState().updateAccountProfile({
-      fullName: 'Jordan Lost',
-      avatar: null,
-    })
-    setItem.mockRestore()
-
-    expect(result).toEqual({ ok: false, reason: 'storage' })
-    expect(useMockSessionStore.getState().user).toEqual(before)
-    expect(storedUser()?.displayName).toBe('Jordan Lee')
+  it('does not fabricate an account when the server has no valid session', async () => {
+    serverFunctions.fetchAccountProfile.mockResolvedValueOnce({ ok: false, reason: 'session' })
+    await expect(
+      serverAccountService.getProfile({ accountId: GOOGLE_USER.id }),
+    ).rejects.toBeInstanceOf(AccountUnavailableError)
+    expect(useSessionStore.getState().user).toBeNull()
   })
 })
 
-describe('F18 scoped simulated account deletion', () => {
-  it('deletes only the intended account, session, and owner-scoped projects', async () => {
-    signIn()
-    seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    seedMockProjectLibrary({ ownerId: GITHUB_USER.id })
-    window.localStorage.setItem('specenter.theme', 'dark')
-    const clearSpy = vi.spyOn(Storage.prototype, 'clear')
-
-    const service = createMockAccountService()
-    const result = await service.deleteAccount({
-      accountId: GOOGLE_USER.id,
-      confirmation: 'DELETE',
+describe('F18 server-backed onboarding persistence', () => {
+  it('reports completion only after the server commits', async () => {
+    serverFunctions.commitOnboardingFn.mockResolvedValueOnce({
+      ok: true,
+      onboardingStatus: 'completed',
+      committedPreferences: null,
     })
 
-    expect(result.removedProjectCount).toBeGreaterThan(0)
-    expect(loadPersistedSession().status).toBe('missing')
-    const envelope = JSON.parse(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY) ?? '{}') as {
-      owners: Record<string, unknown>
+    await expect(serverOnboardingService.savePreferences({ skipped: true })).resolves.toEqual({
+      ok: true,
+      onboardingStatus: 'completed',
+      committedPreferences: null,
+    })
+    expect(serverFunctions.commitOnboardingFn).toHaveBeenCalledWith({
+      data: { skipped: true },
+    })
+  })
+
+  it('surfaces session and server failures without claiming completion', async () => {
+    serverFunctions.commitOnboardingFn.mockResolvedValueOnce({ ok: false, reason: 'session' })
+    const sessionResult = await serverOnboardingService.savePreferences({ skipped: true })
+    expect(sessionResult.ok).toBe(false)
+    if (!sessionResult.ok) {
+      expect(sessionResult.message).toContain('session expired')
     }
-    expect(envelope.owners[GOOGLE_USER.id]).toBeUndefined()
-    expect(envelope.owners[GITHUB_USER.id]).toBeDefined()
-    expect(window.localStorage.getItem('specenter.theme')).toBe('dark')
-    expect(clearSpy).not.toHaveBeenCalled()
-  })
 
-  it('requires exact confirmation and keeps data unchanged on failure', async () => {
-    signIn()
-    seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    const service = createMockAccountService()
-    const beforeProjects = window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)
+    serverFunctions.commitOnboardingFn.mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
+    const failure = await serverOnboardingService.savePreferences({ skipped: true })
+    expect(failure.ok).toBe(false)
 
-    await expect(
-      service.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'delete' }),
-    ).rejects.toMatchObject({ reason: 'invalid-confirmation' })
-    expect(loadPersistedSession().status).toBe('ok')
-    expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(beforeProjects)
-
-    const failing = createMockAccountService({ deletionOutcome: 'failure' })
-    await expect(
-      failing.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'DELETE' }),
-    ).rejects.toBeInstanceOf(AccountDeletionError)
-    expect(loadPersistedSession().status).toBe('ok')
-    expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(beforeProjects)
-  })
-
-  it('does not broad-clear unreadable project storage', async () => {
-    signIn()
-    window.localStorage.setItem(MOCK_PROJECTS_STORAGE_KEY, '{broken')
-    const service = createMockAccountService()
-
-    await expect(
-      service.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'DELETE' }),
-    ).rejects.toMatchObject({ reason: 'storage' })
-    expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe('{broken')
-    expect(loadPersistedSession().status).toBe('ok')
-  })
-
-  it('rolls back owner projects when session removal fails', async () => {
-    signIn()
-    seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    const beforeProjects = window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)
-    const removeItem = vi
-      .spyOn(Storage.prototype, 'removeItem')
-      .mockImplementation((key: string) => {
-        if (key === MOCK_SESSION_STORAGE_KEY) {
-          throw new Error('restricted')
-        }
-      })
-
-    const service = createMockAccountService()
-    await expect(
-      service.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'DELETE' }),
-    ).rejects.toMatchObject({ reason: 'storage', partial: false })
-    removeItem.mockRestore()
-
-    expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(beforeProjects)
-    expect(loadPersistedSession().status).toBe('ok')
-  })
-
-  it('prevents duplicate deletion operations deterministically', async () => {
-    signIn()
-    seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    const service = createMockAccountService()
-
-    const results = await Promise.allSettled([
-      service.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'DELETE' }),
-      service.deleteAccount({ accountId: GOOGLE_USER.id, confirmation: 'DELETE' }),
-    ])
-
-    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
-    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
-    expect(loadPersistedSession().status).toBe('missing')
-  })
-
-  it('removes exactly one owner library through the project helper', () => {
-    seedMockProjectLibrary({ ownerId: GOOGLE_USER.id })
-    seedMockProjectLibrary({ ownerId: GITHUB_USER.id })
-    const deletion = deleteMockProjectLibraryForOwner(GOOGLE_USER.id)
-    expect(deletion.removed).toBe(true)
-    expect(deletion.projectIds.length).toBeGreaterThan(0)
-    const envelope = JSON.parse(deletion.nextRaw ?? '{}') as {
-      owners: Record<string, unknown>
-    }
-    expect(envelope.owners[GITHUB_USER.id]).toBeDefined()
+    serverFunctions.commitOnboardingFn.mockRejectedValueOnce(new Error('network'))
+    const thrown = await serverOnboardingService.savePreferences({ skipped: true })
+    expect(thrown.ok).toBe(false)
   })
 })

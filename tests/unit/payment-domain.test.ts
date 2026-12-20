@@ -28,7 +28,7 @@ import {
 import { BillingPaymentError } from '@/services/billing'
 import { createMockBillingService } from '@/services/mock/billing'
 import { readBillingRecord, writeBillingRecord } from '@/services/mock/billing-store'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 const USER = {
   id: 'mock-user-google-01',
@@ -51,7 +51,7 @@ const OTHER = {
 const FIXED_NOW = new Date(BILLING_DEMO_NOW)
 
 function signIn(user = USER) {
-  useMockSessionStore.getState().signInMock({ ...user }, { onboardingStatus: 'completed' })
+  useSessionStore.getState().signInForTests({ ...user }, { onboardingStatus: 'completed' })
 }
 function service(options: Parameters<typeof createMockBillingService>[0] = {}) {
   return createMockBillingService({ clock: () => FIXED_NOW, ...options })
@@ -95,7 +95,7 @@ function extraIntent() {
 }
 
 beforeEach(() => {
-  useMockSessionStore.getState().resetForTests(true)
+  useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
   signIn()
@@ -668,10 +668,10 @@ describe('F20 invoices, history, and payment method', () => {
     expect(invoice.billedToName).toBe('Jordan Lee')
     expect(invoice.amount).toEqual({ amountMinor: 500, currency: 'USD' })
 
-    await useMockSessionStore.getState().updateAccountProfile({
-      fullName: 'Jordan Renamed',
-      avatar: null,
-    })
+    // A later identity change must not rewrite an already-issued invoice.
+    useSessionStore
+      .getState()
+      .signInForTests({ ...USER, displayName: 'Jordan Renamed' }, { onboardingStatus: 'completed' })
     const afterRename = readBillingRecord(USER.id)!
     const stable = findInvoice(afterRename, invoice.id)
     expect(stable?.billedToName).toBe('Jordan Lee')

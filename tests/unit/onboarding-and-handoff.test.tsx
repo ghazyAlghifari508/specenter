@@ -30,9 +30,23 @@ import { ProjectLibraryPage } from '@/features/projects/project-library-page'
 import { IdeaComposerPage } from '@/features/discovery/idea-composer-page'
 import { ThemeProvider } from '@/lib/theme'
 import { parseOnboardingStepParam, type OnboardingStep } from '@/schemas/auth-onboarding'
-import { createMockAuthService } from '@/services/mock/auth'
-import { createMockOnboardingService, type OnboardingService } from '@/services/mock/onboarding'
-import { MOCK_SESSION_STORAGE_KEY, useMockSessionStore } from '@/stores/mock-session'
+import type { AuthService } from '@/services/auth'
+import type { OnboardingService, SaveOnboardingResult } from '@/services/onboarding'
+import { useSessionBootstrap, useSessionStore } from '@/stores/session'
+
+const serverSession = vi.hoisted(() => ({
+  snapshot: null as import('@/schemas/auth-onboarding').SessionSnapshot | null,
+}))
+
+vi.mock('@/services/auth-functions', () => ({
+  // Mirrors a server-validated session: the snapshot reflects the account the
+  // server would resolve from the request cookie, seeded by `seedSession`.
+  fetchSessionSnapshot: () => Promise.resolve(serverSession.snapshot),
+  fetchAccountProfile: () => Promise.resolve({ ok: false, reason: 'session' }),
+  saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+}))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -55,6 +69,15 @@ interface MountedApp {
   unmount: () => Promise<void>
 }
 
+const testOnboardingService: OnboardingService = {
+  savePreferences: (request) =>
+    Promise.resolve<SaveOnboardingResult>({
+      ok: true,
+      onboardingStatus: request.skipped ? 'skipped' : 'completed',
+      committedPreferences: request.preferences ?? null,
+    }),
+}
+
 function createFlowRouter({
   initialEntry = '/onboarding',
   onboardingService,
@@ -62,15 +85,20 @@ function createFlowRouter({
   initialEntry?: string
   onboardingService?: OnboardingService
 } = {}) {
-  const instantAuthService = createMockAuthService()
+  const instantAuthService: AuthService = {
+    signInWithProvider: () => Promise.resolve({ ok: true }),
+  }
 
-  const rootRoute = createRootRoute({
-    component: () => (
+  function TestRoot() {
+    useSessionBootstrap()
+    return (
       <ThemeProvider defaultPreference="light">
         <Outlet />
       </ThemeProvider>
-    ),
-  })
+    )
+  }
+
+  const rootRoute = createRootRoute({ component: TestRoot })
 
   const homeRoute = createRoute({
     getParentRoute: () => rootRoute,
@@ -87,16 +115,7 @@ function createFlowRouter({
         : {},
     component: () => {
       const { redirect } = loginRoute.useSearch()
-      return (
-        <AuthPage
-          mode="login"
-          redirectParam={redirect}
-          authService={{
-            authenticateWithProvider: (req) =>
-              instantAuthService.authenticateWithProvider({ ...req, delayMs: 0 }),
-          }}
-        />
-      )
+      return <AuthPage mode="login" redirectParam={redirect} authService={instantAuthService} />
     },
   })
 
@@ -109,16 +128,7 @@ function createFlowRouter({
         : {},
     component: () => {
       const { redirect } = registerRoute.useSearch()
-      return (
-        <AuthPage
-          mode="register"
-          redirectParam={redirect}
-          authService={{
-            authenticateWithProvider: (req) =>
-              instantAuthService.authenticateWithProvider({ ...req, delayMs: 0 }),
-          }}
-        />
-      )
+      return <AuthPage mode="register" redirectParam={redirect} authService={instantAuthService} />
     },
   })
 
@@ -144,7 +154,7 @@ function createFlowRouter({
         <OnboardingPage
           stepParam={step}
           redirectParam={redirect}
-          onboardingService={onboardingService}
+          onboardingService={onboardingService ?? testOnboardingService}
         />
       )
     },
@@ -204,8 +214,9 @@ async function mountFlowApp(options?: {
     )
   })
 
+  // Let the session bootstrap resolve before the test interacts.
   await act(async () => {
-    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
   return {
@@ -226,6 +237,9 @@ async function flushMicrotasks(rounds = 4) {
       await Promise.resolve()
     })
   }
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
 }
 
 function findButtonByText(container: HTMLElement, text: string, exact = false): HTMLButtonElement {
@@ -239,13 +253,29 @@ function findButtonByText(container: HTMLElement, text: string, exact = false): 
   return found
 }
 
+function seedSession(
+  user: Parameters<ReturnType<typeof useSessionStore.getState>['signInForTests']>[0],
+  options?: Parameters<ReturnType<typeof useSessionStore.getState>['signInForTests']>[1],
+): void {
+  useSessionStore.getState().signInForTests(user, options)
+  const state = useSessionStore.getState()
+  if (state.user) {
+    serverSession.snapshot = {
+      user: state.user,
+      onboardingStatus: state.onboardingStatus,
+      committedPreferences: state.committedPreferences,
+    }
+  }
+}
+
 describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
   const mountedApps: MountedApp[] = []
 
   beforeEach(() => {
     window.localStorage.clear()
     window.sessionStorage.clear()
-    useMockSessionStore.getState().resetForTests()
+    useSessionStore.getState().resetForTests()
+    serverSession.snapshot = null
     vi.stubGlobal('matchMedia', createMatchMediaMock())
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
@@ -262,20 +292,14 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
   })
 
   it('walks through all 3 onboarding steps, preserves answers across Back/Skip, and enforces None yet exclusivity', async () => {
-    useMockSessionStore.getState().signInMock({
+    seedSession({
       id: 'mock-user-google-01',
       displayName: 'Jordan Lee',
       email: 'jordan.lee@example.com',
       provider: 'google',
     })
 
-    const app = await mountFlowApp({
-      initialEntry: '/onboarding',
-      onboardingService: {
-        savePreferences: (req) =>
-          createMockOnboardingService().savePreferences({ ...req, delayMs: 0 }),
-      },
-    })
+    const app = await mountFlowApp({ initialEntry: '/onboarding' })
     mountedApps.push(app)
 
     expect(app.container.textContent).toContain('Tell us about yourself')
@@ -304,7 +328,7 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
       findButtonByText(app.container, 'Write prompts or notes').click()
     })
 
-    expect(useMockSessionStore.getState().draftPreferences.codingTools).toEqual([
+    expect(useSessionStore.getState().draftPreferences.codingTools).toEqual([
       'claude-code',
       'cursor',
     ])
@@ -313,7 +337,7 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     await act(async () => {
       findButtonByText(app.container, 'None yet').click()
     })
-    expect(useMockSessionStore.getState().draftPreferences.codingTools).toEqual(['none-yet'])
+    expect(useSessionStore.getState().draftPreferences.codingTools).toEqual(['none-yet'])
     expect(findButtonByText(app.container, 'Claude Code').getAttribute('aria-checked')).toBe(
       'false',
     )
@@ -322,9 +346,7 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     await act(async () => {
       findButtonByText(app.container, 'Google Antigravity').click()
     })
-    expect(useMockSessionStore.getState().draftPreferences.codingTools).toEqual([
-      'google-antigravity',
-    ])
+    expect(useSessionStore.getState().draftPreferences.codingTools).toEqual(['google-antigravity'])
     expect(findButtonByText(app.container, 'None yet').getAttribute('aria-checked')).toBe('false')
 
     // Back to Step 1 preserves Step 1 & Step 2 answers
@@ -361,23 +383,23 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     })
     await flushMicrotasks()
 
-    expect(useMockSessionStore.getState().onboardingStatus).toBe('completed')
-    expect(useMockSessionStore.getState().committedPreferences?.role).toBe('vibe-coder')
-    expect(useMockSessionStore.getState().committedPreferences?.softwareTypes).toEqual([
+    expect(useSessionStore.getState().onboardingStatus).toBe('completed')
+    expect(useSessionStore.getState().committedPreferences?.role).toBe('vibe-coder')
+    expect(useSessionStore.getState().committedPreferences?.softwareTypes).toEqual([
       'saas-products',
     ])
     expect(app.router.state.location.pathname).toBe('/app')
   })
 
   it('shows Saving... lock on submit, preserves answers on save failure, and recovers on retry', async () => {
-    useMockSessionStore.getState().signInMock({
+    seedSession({
       id: 'mock-user-google-01',
       displayName: 'Jordan Lee',
       email: 'jordan.lee@example.com',
       provider: 'google',
     })
 
-    let resolveFirstSave!: (result: { ok: false; message: string }) => void
+    let resolveFirstSave!: (result: SaveOnboardingResult) => void
     const saveSpy = vi
       .fn()
       .mockImplementationOnce(
@@ -387,10 +409,10 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
           }),
       )
       .mockImplementationOnce((req) =>
-        createMockOnboardingService().savePreferences({
-          ...req,
-          delayMs: 0,
-          outcomeOverride: 'success',
+        Promise.resolve<SaveOnboardingResult>({
+          ok: true,
+          onboardingStatus: req.skipped ? 'skipped' : 'completed',
+          committedPreferences: req.preferences ?? null,
         }),
       )
 
@@ -430,10 +452,8 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     expect(app.container.querySelector('[role="alert"]')?.textContent).toContain(
       "Couldn't save your preferences. Please try again.",
     )
-    expect(useMockSessionStore.getState().onboardingStatus).not.toBe('completed')
-    expect(useMockSessionStore.getState().draftPreferences.softwareTypes).toEqual([
-      'web-applications',
-    ])
+    expect(useSessionStore.getState().onboardingStatus).not.toBe('completed')
+    expect(useSessionStore.getState().draftPreferences.softwareTypes).toEqual(['web-applications'])
     expect(findButtonByText(app.container, 'Web applications').getAttribute('aria-checked')).toBe(
       'true',
     )
@@ -443,12 +463,12 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     })
     await flushMicrotasks()
 
-    expect(useMockSessionStore.getState().onboardingStatus).toBe('completed')
+    expect(useSessionStore.getState().onboardingStatus).toBe('completed')
     expect(app.router.state.location.pathname).toBe('/app')
   })
 
   it('supports Skip onboarding without erasing partial answers and bypasses /onboarding afterwards', async () => {
-    useMockSessionStore.getState().signInMock({
+    seedSession({
       id: 'mock-user-github-01',
       displayName: 'Alex Rivera',
       email: 'alex.rivera@example.com',
@@ -466,14 +486,22 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     })
     await flushMicrotasks()
 
-    expect(useMockSessionStore.getState().onboardingStatus).toBe('skipped')
-    expect(useMockSessionStore.getState().draftPreferences.role).toBe('software-developer')
+    expect(useSessionStore.getState().onboardingStatus).toBe('skipped')
+    expect(useSessionStore.getState().draftPreferences.role).toBe('software-developer')
     expect(app.router.state.location.pathname).toBe('/app')
 
-    // Re-mounting at /onboarding with persisted skipped status routes back to /app
-    const stored = window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY)
-    expect(stored).not.toBeNull()
-    useMockSessionStore.getState().resetForTests(false)
+    // Re-mounting at /onboarding with a server-reported skipped status routes
+    // back to /app. The browser holds no completion authority.
+    useSessionStore.getState().resetForTests()
+    seedSession(
+      {
+        id: 'mock-user-github-01',
+        displayName: 'Alex Rivera',
+        email: 'alex.rivera@example.com',
+        provider: 'github',
+      },
+      { onboardingStatus: 'skipped' },
+    )
     const reloaded = await mountFlowApp({ initialEntry: '/onboarding' })
     mountedApps.push(reloaded)
     await flushMicrotasks()
@@ -484,17 +512,26 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     savePendingIdeaDraft('Build an automated onboarding and spec planner for indie devs.')
     saveSelectedPlanDraft('pro', 'yearly', 'pricing-cards')
 
-    const app = await mountFlowApp({
-      initialEntry: '/register',
-      onboardingService: {
-        savePreferences: (req) =>
-          createMockOnboardingService().savePreferences({ ...req, delayMs: 0 }),
-      },
-    })
+    const app = await mountFlowApp({ initialEntry: '/register' })
     mountedApps.push(app)
 
     await act(async () => {
       findButtonByText(app.container, 'Continue with GitHub').click()
+    })
+    await flushMicrotasks()
+
+    // The provider callback validated the account server-side; the client only
+    // learns the result through a session snapshot.
+    await act(async () => {
+      seedSession(
+        {
+          id: 'mock-user-github-01',
+          displayName: 'Alex Rivera',
+          email: 'alex.rivera@example.com',
+          provider: 'github',
+        },
+        { onboardingStatus: 'not-started' },
+      )
     })
     await flushMicrotasks()
 
@@ -538,9 +575,9 @@ describe('F09 3-Step Onboarding & Cross-Page Handoffs', () => {
     expect(readSelectedPlanDraft()).toBeNull()
 
     // Sign out preserves pending F04 draft without throwing
-    useMockSessionStore.getState().signOut()
+    useSessionStore.getState().clearSession()
     await flushMicrotasks()
-    expect(useMockSessionStore.getState().status).toBe('unauthenticated')
+    expect(useSessionStore.getState().status).toBe('unauthenticated')
     expect(window.sessionStorage.getItem(PENDING_IDEA_STORAGE_KEY)).not.toBeNull()
   })
 })

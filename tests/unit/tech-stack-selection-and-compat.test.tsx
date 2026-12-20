@@ -25,7 +25,7 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import { createMockTechStackService } from '@/services/mock/tech-stack'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -99,8 +99,8 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     window.localStorage.clear()
     clearMockProjectLibrary()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [] })
-    useMockSessionStore.getState().resetForTests(true)
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().resetForTests()
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
   })
 
   afterEach(async () => {

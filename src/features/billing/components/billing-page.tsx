@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Separator } from '@/components/ui/separator'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import type { BillingService } from '@/services/billing'
 import { mockBillingService } from '@/services/mock/billing'
 import { useBillingQuery } from '../hooks/use-billing'
@@ -119,7 +119,7 @@ export function BillingPage({
   returnTo?: string
   openPricing?: boolean
 }) {
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
 
   if (!user) {
     return null

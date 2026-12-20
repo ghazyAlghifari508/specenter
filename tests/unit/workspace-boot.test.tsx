@@ -16,9 +16,23 @@ import { ProjectWorkspaceHandoffPage } from '@/features/discovery/project-resume
 import { GenerationStateScreen } from '@/components/brand'
 import { ThemeProvider } from '@/lib/theme'
 import { Route as UserLayoutRoute } from '@/routes/_user'
+import type { SessionSnapshot } from '@/schemas/auth-onboarding'
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { clearMockProjectLibrary, seedMockProjectLibrary } from '@/services/mock/projects'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionBootstrap, useSessionStore } from '@/stores/session'
+
+const serverSession = vi.hoisted(() => ({
+  snapshot: null as import('@/schemas/auth-onboarding').SessionSnapshot | null,
+}))
+
+vi.mock('@/services/auth-functions', () => ({
+  // Mirrors a server-validated session resolved from the request cookie.
+  fetchSessionSnapshot: () => Promise.resolve(serverSession.snapshot),
+  fetchAccountProfile: () => Promise.resolve({ ok: false, reason: 'session' }),
+  saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
+  fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+}))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -27,6 +41,20 @@ const TEST_USER = {
   displayName: 'Jordan Lee',
   email: 'jordan.lee@example.com',
   provider: 'google' as const,
+}
+
+const TEST_USER_SNAPSHOT: SessionSnapshot = {
+  user: {
+    ...TEST_USER,
+    avatar: null,
+    providerAccountId: `google:${TEST_USER.id}`,
+    providerUsername: null,
+    profileUpdatedAt: '2024-01-01T00:00:00.000Z',
+    profileRevision: 0,
+    isAdmin: false,
+  },
+  onboardingStatus: 'completed',
+  committedPreferences: null,
 }
 
 function createMatchMediaMock() {
@@ -59,11 +87,9 @@ describe('workspace boot continuity', () => {
     window.localStorage.clear()
     window.sessionStorage.clear()
     clearMockProjectLibrary()
-    useMockSessionStore.getState().resetForTests()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
-    // Return to the pre-hydration state while keeping the persisted session, so
-    // the boot sequence starts exactly as a page refresh does.
-    useMockSessionStore.getState().resetForTests(false)
+    // The server owns the session; a page refresh resolves it through bootstrap.
+    serverSession.snapshot = TEST_USER_SNAPSHOT
+    useSessionStore.getState().resetForTests()
     vi.stubGlobal('matchMedia', createMatchMediaMock())
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -79,15 +105,19 @@ describe('workspace boot continuity', () => {
   })
 
   function mount(initialEntry: string) {
-    const rootRoute = createRootRoute({
-      component: () => (
+    function TestRoot() {
+      // Mirrors the application root: session bootstrap happens once, here.
+      useSessionBootstrap()
+      return (
         <ThemeProvider defaultPreference="light">
           <ToastProvider>
             <Outlet />
           </ToastProvider>
         </ThemeProvider>
-      ),
-    })
+      )
+    }
+
+    const rootRoute = createRootRoute({ component: TestRoot })
 
     const userRoute = createRoute({
       getParentRoute: () => rootRoute,

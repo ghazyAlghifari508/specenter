@@ -1,41 +1,69 @@
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useState, type ReactNode } from 'react'
 import { sanitizeInternalRedirect } from '@/schemas/auth-onboarding'
-import { useMockSessionHydration, useMockSessionStore } from '@/stores/mock-session'
+import { fetchAdminAccessFn } from '@/services/auth-functions'
+import { useSessionStore } from '@/stores/session'
 import { GenerationStateScreen } from '@/components/brand'
 import { AccessDenied } from './access-denied'
-import { resolveMockAdminAccess } from './admin-access-policy'
+
+export const adminAccessQueryKey = ['admin-access'] as const
 
 /**
- * Administrative route boundary. The access decision resolves before any
- * administrative page child mounts, so Overview content is never briefly shown
- * to a denied account or rendered behind an overlay. This is a UX boundary;
- * production authorization must be enforced by the backend.
+ * Administrative route boundary.
+ *
+ * Access is decided by the server from the authenticated account's persisted
+ * role, never from a configurable client list or mutable client state. The
+ * boundary resolves before any administrative page child mounts, so Overview
+ * content is never briefly shown to a denied account.
+ *
+ * This is a UX boundary only. Every administrative read or write must also be
+ * authorized on the server; changing this component cannot grant access.
  */
 export function AdminAccessBoundary({ children }: { children: ReactNode }) {
-  useMockSessionHydration()
   const navigate = useNavigate()
-  const status = useMockSessionStore((state) => state.status)
-  const user = useMockSessionStore((state) => state.user)
+  const status = useSessionStore((state) => state.status)
+  const authenticated = status === 'authenticated'
   const locationHref = useRouterState({ select: (state) => state.location.href })
-  const access = resolveMockAdminAccess({ sessionStatus: status, user })
+
+  const accessQuery = useQuery({
+    queryKey: adminAccessQueryKey,
+    queryFn: () => fetchAdminAccessFn(),
+    enabled: authenticated,
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+
   // Capture the intended administrative destination once. After the boundary
   // navigates to /login, recomputing from the new location would replace the
   // redirect with the fallback.
   const [safeRedirect] = useState(() => sanitizeInternalRedirect(locationHref) ?? '/admin')
 
+  const access = !authenticated
+    ? status === 'initializing'
+      ? 'loading'
+      : 'unauthenticated'
+    : accessQuery.isPending
+      ? 'loading'
+      : accessQuery.data === 'allowed'
+        ? 'allowed'
+        : accessQuery.data === 'denied'
+          ? 'denied'
+          : 'unauthenticated'
+
   useEffect(() => {
-    if (access.state !== 'unauthenticated') {
+    if (access !== 'unauthenticated') {
       return
     }
     void navigate({ to: '/login', search: { redirect: safeRedirect }, replace: true })
-  }, [access.state, navigate, safeRedirect])
+  }, [access, navigate, safeRedirect])
 
-  if (access.state === 'loading' || access.state === 'unauthenticated') {
+  if (access === 'loading' || access === 'unauthenticated') {
     return <GenerationStateScreen label="Checking your access" />
   }
 
-  if (access.state === 'denied') {
+  if (access === 'denied') {
     return <AccessDenied />
   }
 

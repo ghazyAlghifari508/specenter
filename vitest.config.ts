@@ -15,6 +15,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    setupFiles: ['./tests/setup/load-env.ts'],
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     // The Tiptap PRD/AC and router-mounted dashboard/admin suites exceed the
     // default 5s per-test budget when many files run simultaneously. Six workers

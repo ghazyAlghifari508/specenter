@@ -29,7 +29,7 @@ import {
   resolveArtifactAvailability,
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 import { normalizeTaskViewId, type TaskVersion, type TaskViewId } from '@/schemas/task'
 import {
   computeTaskPlanDiff,
@@ -66,7 +66,7 @@ export function TaskWorkspacePage(props: TaskWorkspacePageProps) {
 function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageProps) {
   const navigate = useNavigate()
   const toast = useToast()
-  const user = useMockSessionStore((state) => state.user)
+  const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
   const refetchProject = projectQuery.refetch

@@ -29,7 +29,7 @@ import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-
 import type { ProjectService } from '@/services/projects'
 import { createMockTechStackService } from '@/services/mock/tech-stack'
 import type { TechStackService } from '@/services/tech-stack'
-import { useMockSessionStore } from '@/stores/mock-session'
+import { useSessionStore } from '@/stores/session'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -145,7 +145,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
   beforeEach(() => {
     clearMockProjectLibrary()
     useFeatureCanvasStore.getState().resetCanvasStore()
-    useMockSessionStore.getState().signInMock(TEST_USER, { onboardingStatus: 'completed' })
+    useSessionStore.getState().signInForTests(TEST_USER, { onboardingStatus: 'completed' })
 
     if (typeof window.matchMedia !== 'function') {
       Object.defineProperty(window, 'matchMedia', {

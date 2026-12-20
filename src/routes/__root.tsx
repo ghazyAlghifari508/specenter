@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { getPreHydrationThemeScript, ThemeProvider } from '@/lib/theme'
-import { useMockSessionHydration } from '@/stores/mock-session'
+import { useSessionBootstrap } from '@/stores/session'
 import { ToastProvider } from '@/components/ui/toast'
 import { PublicNotFound } from '@/features/errors/public-not-found'
 import appCss from '../styles/app.css?url'
@@ -64,7 +64,7 @@ function RootNotFoundComponent() {
 }
 
 function RootComponent() {
-  useMockSessionHydration()
+  useSessionBootstrap()
 
   return (
     <RootDocument>
