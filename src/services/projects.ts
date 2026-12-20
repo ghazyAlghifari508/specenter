@@ -5,7 +5,7 @@ import type {
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { AcceptanceCriteriaGenerationResult, ProjectPrdWorkspaceState } from '@/schemas/prd'
-import type { PlanningStage, ProjectRecord } from '@/schemas/project'
+import type { CanonicalProjectRecord, PlanningStage, ProjectRecord } from '@/schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/tech-stack'
 import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantState } from '@/schemas/project-assistant'
@@ -15,6 +15,29 @@ import type {
   ProjectWireframeState,
   WireframeCanvasState,
 } from '@/features/wireframe/domain/wireframe-schema'
+
+export type ProjectFailureReason =
+  | 'session'
+  | 'invalid'
+  | 'not-found'
+  | 'archived'
+  | 'planning-locked'
+  | 'invalid-transition'
+  | 'stale'
+  | 'conflict'
+  | 'unavailable'
+
+export type ProjectOperationFailure = { ok: false; reason: ProjectFailureReason }
+export type ListProjectsResult =
+  | { ok: true; projects: CanonicalProjectRecord[] }
+  | ProjectOperationFailure
+export type GetProjectResult =
+  | { ok: true; project: CanonicalProjectRecord }
+  | ProjectOperationFailure
+export type ProjectRecordResult =
+  | { ok: true; project: CanonicalProjectRecord }
+  | ProjectOperationFailure
+export type DeleteProjectResult = { ok: true; deletedId: string } | ProjectOperationFailure
 
 export type ProjectAssistantWorkspaceUpdate =
   | { target: 'prd'; state: ProjectPrdWorkspaceState }
@@ -45,12 +68,16 @@ export interface RenameProjectRequest {
   ownerId: string
   projectId: string
   name: string
+  /** Canonical project metadata revision precondition (server-backed operations). */
+  expectedRevision?: number
   delayMs?: number
 }
 
 export interface ProjectLifecycleRequest {
   ownerId: string
   projectId: string
+  /** Canonical project metadata revision precondition (server-backed operations). */
+  expectedRevision?: number
   delayMs?: number
 }
 

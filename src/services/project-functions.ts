@@ -1,0 +1,75 @@
+// Server-only implementations are imported dynamically inside handlers, matching
+// `auth-functions.ts`. A static import would pull `src/server/**` into the client
+// bundle, which `vite.config.ts` importProtection rejects.
+import { createServerFn } from '@tanstack/react-start'
+import type {
+  DeleteProjectResult,
+  GetProjectResult,
+  ListProjectsResult,
+  ProjectRecordResult,
+} from '@/services/projects'
+
+/**
+ * Client-callable project management operations.
+ *
+ * Client transport only: each handler dynamically imports the server-only
+ * implementation so it is stripped from the client bundle. No owner,
+ * lifecycle, timestamp, or revision value is accepted as authority; every
+ * operation derives the application account from the validated session cookie.
+ */
+
+export const listProjectsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<ListProjectsResult> => {
+    const { listProjects } = await import('@/server/project-lifecycle')
+    return listProjects()
+  },
+)
+
+export const getProjectFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<GetProjectResult> => {
+    const { getProject } = await import('@/server/project-lifecycle')
+    return getProject(data)
+  })
+
+export const createDraftProjectFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { createDraftProject } = await import('@/server/project-lifecycle')
+    return createDraftProject(data)
+  })
+
+export const renameProjectFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { renameProject } = await import('@/server/project-lifecycle')
+    return renameProject(data)
+  })
+
+export const archiveProjectFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { archiveProject } = await import('@/server/project-lifecycle')
+    return archiveProject(data)
+  })
+
+export const restoreProjectFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { restoreProject } = await import('@/server/project-lifecycle')
+    return restoreProject(data)
+  })
+
+export const deleteProjectFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<DeleteProjectResult> => {
+    const { deleteProject } = await import('@/server/project-lifecycle')
+    return deleteProject(data)
+  })
+
+export const transitionProjectWorkspaceFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { transitionProjectWorkspace } = await import('@/server/project-lifecycle')
+    return transitionProjectWorkspace(data)
+  })

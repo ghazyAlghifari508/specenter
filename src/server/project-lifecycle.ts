@@ -1,0 +1,276 @@
+import '@tanstack/react-start/server-only'
+import {
+  CreateDraftProjectInputSchema,
+  GetProjectInputSchema,
+  ProjectLifecycleInputSchema,
+  RenameProjectInputSchema,
+  TransitionProjectWorkspaceInputSchema,
+  createProjectIdentifier,
+  validateProjectName,
+  type CanonicalProjectRecord,
+} from '@/schemas/project'
+import {
+  AuthenticatedAccountError,
+  requireAuthenticatedAccount,
+} from '@/server/auth/request-account'
+import { createServerLogger } from '@/server/logger'
+import { toProjectRecord } from '@/server/projects/records'
+import {
+  applyWorkspaceTransitionRow,
+  archiveProjectRow,
+  createProjectRow,
+  deleteProjectRow,
+  findProjectRow,
+  listProjectRows,
+  renameProjectRow,
+  restoreProjectRow,
+  type ProjectMutationResult,
+} from '@/server/projects/store'
+import type {
+  DeleteProjectResult,
+  GetProjectResult,
+  ListProjectsResult,
+  ProjectOperationFailure,
+  ProjectRecordResult,
+} from '@/services/projects'
+
+const log = createServerLogger({ name: 'project-lifecycle' })
+
+function failureFromError(error: unknown): ProjectOperationFailure {
+  if (error instanceof AuthenticatedAccountError) {
+    return { ok: false, reason: 'session' }
+  }
+  log.error({ err: error }, 'Project operation failed')
+  return { ok: false, reason: 'unavailable' }
+}
+
+function failureFromMutation(
+  result: Extract<ProjectMutationResult, { status: 'failed' }>,
+): ProjectOperationFailure {
+  switch (result.reason) {
+    case 'not-found':
+      return { ok: false, reason: 'not-found' }
+    case 'archived':
+      return { ok: false, reason: 'archived' }
+    case 'stale':
+      return { ok: false, reason: 'stale' }
+    case 'planning-locked':
+      return { ok: false, reason: 'planning-locked' }
+    case 'invalid-transition':
+      return { ok: false, reason: 'invalid-transition' }
+  }
+}
+
+/** Lists active and archived canonical projects owned by the authenticated account. */
+export async function listProjects(request?: Request): Promise<ListProjectsResult> {
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const rows = await listProjectRows(account.accountId)
+    const projects: CanonicalProjectRecord[] = rows.map((row) => toProjectRecord(row))
+    return { ok: true, projects }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/** Retrieves one owned, non-deleted project. Missing and foreign ids are indistinguishable. */
+export async function getProject(input: unknown, request?: Request): Promise<GetProjectResult> {
+  const parsed = GetProjectInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const row = await findProjectRow(account.accountId, parsed.data.projectId)
+    if (!row) {
+      return { ok: false, reason: 'not-found' }
+    }
+    return { ok: true, project: toProjectRecord(row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/**
+ * Creates a canonical draft project with its initial Discovery draft atomically.
+ * The owner is derived exclusively from the authenticated session.
+ */
+export async function createDraftProject(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = CreateDraftProjectInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+  const nameCheck = validateProjectName(parsed.data.name)
+  if (!nameCheck.valid) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const payload = {
+      ownerId: account.accountId,
+      name: nameCheck.trimmed,
+      description: parsed.data.description,
+      discoveryDraft: parsed.data.discoveryDraft,
+    }
+
+    if (parsed.data.projectId) {
+      const result = await createProjectRow({ ...payload, projectId: parsed.data.projectId })
+      if (result.status === 'conflict') {
+        return { ok: false, reason: 'conflict' }
+      }
+      return { ok: true, project: toProjectRecord(result.row) }
+    }
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const result = await createProjectRow({
+        ...payload,
+        projectId: createProjectIdentifier(),
+      })
+      if (result.status !== 'conflict') {
+        return { ok: true, project: toProjectRecord(result.row) }
+      }
+    }
+    return { ok: false, reason: 'conflict' }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+export async function renameProject(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = RenameProjectInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+  const nameCheck = validateProjectName(parsed.data.name)
+  if (!nameCheck.valid) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await renameProjectRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      name: nameCheck.trimmed,
+      expectedRevision: parsed.data.expectedRevision,
+    })
+    if (result.status === 'failed') {
+      return failureFromMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+export async function archiveProject(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = ProjectLifecycleInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await archiveProjectRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      expectedRevision: parsed.data.expectedRevision,
+    })
+    if (result.status === 'failed') {
+      return failureFromMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+export async function restoreProject(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = ProjectLifecycleInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await restoreProjectRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      expectedRevision: parsed.data.expectedRevision,
+    })
+    if (result.status === 'failed') {
+      return failureFromMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+export async function deleteProject(
+  input: unknown,
+  request?: Request,
+): Promise<DeleteProjectResult> {
+  const parsed = ProjectLifecycleInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await deleteProjectRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      expectedRevision: parsed.data.expectedRevision,
+    })
+    if (result.status === 'failed') {
+      return failureFromMutation(result)
+    }
+    return { ok: true, deletedId: parsed.data.projectId }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/**
+ * Applies a narrowly typed transitional workspace metadata transition.
+ * Owner identity and lifecycle/planning invariants are enforced server-side.
+ */
+export async function transitionProjectWorkspace(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = TransitionProjectWorkspaceInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await applyWorkspaceTransitionRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      transition: parsed.data.transition,
+    })
+    if (result.status === 'failed') {
+      return failureFromMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
