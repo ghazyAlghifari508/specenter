@@ -2,20 +2,20 @@
 
 ## Verified Repository Baseline
 
-| Field | Value |
-|---|---|
-| Repository | `https://github.com/ghazyAlghifari508/specenter` |
-| Local HEAD (main) | `bc149fe` |
-| Remote main SHA | `bc149fe` (pushed) |
-| Active branch (P00 completion) | `fullstack` |
+| Field                          | Value                                            |
+| ------------------------------ | ------------------------------------------------ |
+| Repository                     | `https://github.com/ghazyAlghifari508/specenter` |
+| Local HEAD (main)              | `bc149fe`                                        |
+| Remote main SHA                | `bc149fe` (pushed)                               |
+| Active branch (P00 completion) | `fullstack`                                      |
 
 ## Branch Structure
 
-| Branch | Local SHA | Remote SHA | Status |
-|---|---|---|---|
-| `main` | `bc149fe` | `bc149fe` | Published, 1 ahead of original |
-| `prototype` | `bc149fe` | `bc149fe` | Published from baseline |
-| `fullstack` | `bc149fe` | `bc149fe` | Published from baseline, active |
+| Branch      | Local SHA | Remote SHA | Status                          |
+| ----------- | --------- | ---------- | ------------------------------- |
+| `main`      | `bc149fe` | `bc149fe`  | Published, 1 ahead of original  |
+| `prototype` | `bc149fe` | `bc149fe`  | Published from baseline         |
+| `fullstack` | `bc149fe` | `bc149fe`  | Published from baseline, active |
 
 All three permanent branches exist locally and on `origin`. No branches were overwritten.
 
@@ -42,35 +42,36 @@ All three permanent branches exist locally and on `origin`. No branches were ove
 
 ## Actual Technology Stack
 
-| Technology | Status | Evidence |
-|---|---|---|
-| TanStack Start | Active and integrated | Route tree, SSR setup, `app.config.ts` |
-| React 19 | Active and integrated | `react`, `react-dom` |
-| TypeScript 7 | Active and integrated | `tsconfig.json`, `tsc --noEmit` |
-| Node.js 24 | Active and integrated | `engines` in `package.json` |
-| pnpm 11 | Active and integrated | `packageManager`, lockfile |
-| TanStack Query | Active and integrated | Query client in router, SSR query integration |
-| Zustand | Active and integrated | `src/stores/mock-session.ts` |
-| Zod 4 | Active and integrated | Schema validation across all contracts |
-| PostgreSQL | Installed but dormant | `pg`, `drizzle-orm` in deps, `src/db/` boundary |
-| Drizzle ORM | Installed but dormant | `drizzle-orm`, `drizzle-kit` in deps, config present |
-| Better Auth | Installed but dormant | `better-auth` in deps, `src/server/auth/` boundary |
-| Vercel AI SDK | Installed but dormant | `ai`, `@ai-sdk/openai-compatible` in deps, `src/server/ai/` boundary |
-| 9Router | Configured but dormant | `NINE_ROUTER_*` env vars in `.env.example` |
-| pg-boss | Installed but dormant | `pg-boss` in deps, `worker/` boundary |
-| Midtrans | Installed but dormant | `midtrans-client` in deps, `src/server/payment/` boundary |
-| Pino | Installed but dormant | `pino` in deps, `src/server/logger.ts` |
-| Sentry | Installed, partially active | `@sentry/tanstackstart-react`, dormant without DSN |
-| Caddy | Planned but not installed | Mentioned in architecture docs |
-| OGL | Active and integrated | 3D landing page illustrations |
-| XYFlow | Active and integrated | Feature and Task canvases |
-| TipTap | Active and integrated | PRD document editor |
-| Dagre / ELK | Active and integrated | Graph layout engines |
-| Tailwind CSS 4 | Active and integrated | `@tailwindcss/vite`, tokens |
+| Technology     | Status                      | Evidence                                                             |
+| -------------- | --------------------------- | -------------------------------------------------------------------- |
+| TanStack Start | Active and integrated       | Route tree, SSR setup, `app.config.ts`                               |
+| React 19       | Active and integrated       | `react`, `react-dom`                                                 |
+| TypeScript 7   | Active and integrated       | `tsconfig.json`, `tsc --noEmit`                                      |
+| Node.js 24     | Active and integrated       | `engines` in `package.json`                                          |
+| pnpm 11        | Active and integrated       | `packageManager`, lockfile                                           |
+| TanStack Query | Active and integrated       | Query client in router, SSR query integration                        |
+| Zustand        | Active and integrated       | `src/stores/mock-session.ts`                                         |
+| Zod 4          | Active and integrated       | Schema validation across all contracts                               |
+| PostgreSQL     | Installed but dormant       | `pg`, `drizzle-orm` in deps, `src/db/` boundary                      |
+| Drizzle ORM    | Installed but dormant       | `drizzle-orm`, `drizzle-kit` in deps, config present                 |
+| Better Auth    | Installed but dormant       | `better-auth` in deps, `src/server/auth/` boundary                   |
+| Vercel AI SDK  | Installed but dormant       | `ai`, `@ai-sdk/openai-compatible` in deps, `src/server/ai/` boundary |
+| 9Router        | Configured but dormant      | `NINE_ROUTER_*` env vars in `.env.example`                           |
+| pg-boss        | Installed but dormant       | `pg-boss` in deps, `worker/` boundary                                |
+| Midtrans       | Installed but dormant       | `midtrans-client` in deps, `src/server/payment/` boundary            |
+| Pino           | Installed but dormant       | `pino` in deps, `src/server/logger.ts`                               |
+| Sentry         | Installed, partially active | `@sentry/tanstackstart-react`, dormant without DSN                   |
+| Caddy          | Planned but not installed   | Mentioned in architecture docs                                       |
+| OGL            | Active and integrated       | 3D landing page illustrations                                        |
+| XYFlow         | Active and integrated       | Feature and Task canvases                                            |
+| TipTap         | Active and integrated       | PRD document editor                                                  |
+| Dagre / ELK    | Active and integrated       | Graph layout engines                                                 |
+| Tailwind CSS 4 | Active and integrated       | `@tailwindcss/vite`, tokens                                          |
 
 ## Application Surface Inventory
 
 ### Public Application (11 routes)
+
 - Landing (`/`) — Rich animated landing with illustrations, comparison, sections
 - Pricing (`/pricing`) — Pricing matrix
 - Changelog (`/changelog`)
@@ -80,6 +81,7 @@ All three permanent branches exist locally and on `origin`. No branches were ove
 - Error pages
 
 ### Authentication & Account
+
 - Login (`/login`) — Mock Google/GitHub provider buttons
 - Register (`/register`)
 - Onboarding (`/onboarding`) — 3-step flow
@@ -88,43 +90,52 @@ All three permanent branches exist locally and on `origin`. No branches were ove
 - Mock auth service returning fixture users
 
 ### Project Management
+
 - Dashboard (`/app`) — Project list, archived projects (`/app/archived`)
 - Project creation (`/projects/new`) — Idea composer with adaptive discovery
 - Project routes under `/$projectId/`
 
 ### Discovery & Tech Stack
+
 - Discovery (`/$projectId/discovery`) — Adaptive Q&A flow
 - Tech Stack (`/$projectId/tech-stack`) — Category-based recommendation + selection
 - Discovery workspace (`/$projectId/workspace/discovery`)
 - Tech stack workspace (`/$projectId/workspace/tech-stack`)
 
 ### Feature Canvas
+
 - Features (`/$projectId/features`) — Node-based graph canvas
 - Features workspace (`/$projectId/workspace/features`)
 
 ### PRD & Acceptance Criteria
+
 - PRD (`/$projectId/prd`) — Rich document editor with version history, compare, restore
 - AC (`/$projectId/ac`) — Acceptance criteria document with adaptive content
 
 ### Design & Wireframe
+
 - Design (`/$projectId/design`) — Screen-based design canvas, inline editing, assistant
 - Sitemap and Wireframe domains present
 
 ### Build Workspace
+
 - Tasks (`/$projectId/tasks`) — Task canvas with Map, Board, and Phases views
 - Implementation (`/$projectId/implement`) — Handoff tracking
 - Export (`/$projectId/export`)
 
 ### Workspace Assistant
+
 - Composer integration across PRD, AC, Design, and Tasks workspaces
 - Conversation state, generation metadata, proposals
 
 ### Billing & Plans
+
 - Billing settings (`/settings/billing`) — Plan management, history, checkout
 - Pricing modal, usage dialogs, payment methods
 - Subscription lifecycle: free, pro, max plans
 
 ### Administration
+
 - Admin routes under `/admin/`
   - Overview dashboard
   - User management
@@ -138,13 +149,13 @@ All three permanent branches exist locally and on `origin`. No branches were ove
 
 ## Baseline Verification Results
 
-| Command | Result | Details |
-|---|---|---|
-| Typecheck | PASS | `tsc --noEmit` exits 0 |
-| Lint | PASS (warnings) | Oxlint passes, React Compiler warnings only (pre-existing) |
-| Format check | PASS | After `pnpm format` ran |
-| Tests | 107 pass, 1 fail | Pre-existing failure: `billing-ui.test.tsx` — usage dialog text mismatch (fixture/assertion drift, not regression from this audit) |
-| Build | NOT RUN | Skipped per P00 scope (build is not a baseline quality check required by P00 criteria) |
+| Command      | Result           | Details                                                                                                                            |
+| ------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck    | PASS             | `tsc --noEmit` exits 0                                                                                                             |
+| Lint         | PASS (warnings)  | Oxlint passes, React Compiler warnings only (pre-existing)                                                                         |
+| Format check | PASS             | After `pnpm format` ran                                                                                                            |
+| Tests        | 107 pass, 1 fail | Pre-existing failure: `billing-ui.test.tsx` — usage dialog text mismatch (fixture/assertion drift, not regression from this audit) |
+| Build        | NOT RUN          | Skipped per P00 scope (build is not a baseline quality check required by P00 criteria)                                             |
 
 The 1 pre-existing test failure in `billing-ui.test.tsx` ("opens the shared usage dialog from an insufficient-usage boundary") is a fixture/assertion mismatch: the test expects a `'paid'` recovery path description but the `pro-active` seed produces an `'expired'` recovery dialog. This is unrelated to any P00 change.
 
