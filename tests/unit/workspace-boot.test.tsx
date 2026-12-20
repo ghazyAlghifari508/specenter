@@ -34,6 +34,11 @@ vi.mock('@/services/auth-functions', () => ({
   fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
 }))
 
+vi.mock('@/services/project-client', async () => {
+  const { createMockProjectService } = await import('@/services/mock/projects')
+  return { serverProjectService: createMockProjectService() }
+})
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const TEST_USER = {

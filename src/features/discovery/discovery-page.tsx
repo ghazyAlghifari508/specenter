@@ -48,7 +48,7 @@ import {
 import type { ProjectRecord } from '@/schemas/project'
 import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
 import { mockDiscoveryService } from '@/services/mock/discovery'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import {
@@ -1277,7 +1277,7 @@ function DiscoveryWorkspaceSession({
 
 export function DiscoveryPage({
   projectId,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
   discoveryService = mockDiscoveryService,
   resumedFromLibrary = false,
   mode = 'planning',

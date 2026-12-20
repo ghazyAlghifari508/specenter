@@ -46,7 +46,7 @@ import { mockAcAssistantService } from '@/services/mock/ac-assistant'
 import { mockDesignAssistantService } from '@/services/mock/design-assistant'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { mockTaskAssistantService } from '@/services/mock/task-assistant'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import { useSessionStore } from '@/stores/session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { resolveDesignArtifactScreens } from '@/features/design/domain/artifact-content'
@@ -122,7 +122,7 @@ export interface ProjectAssistantProviderProps {
 
 export function ProjectAssistantProvider({
   projectId,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
   services: serviceOverrides,
   children,
 }: ProjectAssistantProviderProps) {

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ProjectService } from '@/services/projects'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import { mockPrdGenerationService } from '@/services/mock/prd-generation'
 import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
 import { mockDesignGenerationService } from '@/services/mock/design-generation'
@@ -65,7 +65,7 @@ export function GenerationWorkflowBoundary({
   const queryClient = useQueryClient()
   const user = useSessionStore((store) => store.user)
   const ownerId = user?.id ?? 'user_demo'
-  const projectService = overrides?.projectService ?? mockProjectService
+  const projectService = overrides?.projectService ?? serverProjectService
   const prdGenerationService = overrides?.prdGenerationService ?? mockPrdGenerationService
   const acGenerationService =
     overrides?.acGenerationService ?? mockAcceptanceCriteriaGenerationService

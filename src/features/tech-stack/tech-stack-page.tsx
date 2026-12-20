@@ -26,7 +26,7 @@ import {
   type StackCategoryDefinition,
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import { mockTechStackService } from '@/services/mock/tech-stack'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
@@ -1112,7 +1112,7 @@ function TechStackWorkspaceSession({
 
 export function TechStackPage({
   projectId,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
   techStackService = mockTechStackService,
   planTier = 'free',
   mode = 'planning',

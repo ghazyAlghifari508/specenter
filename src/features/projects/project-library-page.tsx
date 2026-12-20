@@ -5,8 +5,8 @@ import { useDashboardState } from '@/components/layout/user/dashboard-context'
 import { getButtonClassName } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import type { ProjectLifecycle, ProjectRecord } from '@/schemas/project'
-import { mockProjectService } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
+import { serverProjectService } from '@/services/project-client'
 import { useSessionStore } from '@/stores/session'
 import { DeleteProjectDialog } from './components/delete-project-dialog'
 import { ProjectCard } from './components/project-card'
@@ -40,7 +40,7 @@ interface ProjectLibraryPageProps {
 
 export function ProjectLibraryPage({
   mode,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: ProjectLibraryPageProps) {
   const navigate = useNavigate()
   const toast = useToast()
@@ -96,7 +96,11 @@ export function ProjectLibraryPage({
 
   async function handleConfirmRename(projectId: string, nextName: string): Promise<boolean> {
     try {
-      await renameMutation.mutateAsync({ projectId, name: nextName })
+      await renameMutation.mutateAsync({
+        projectId,
+        name: nextName,
+        expectedRevision: renameTarget?.revision,
+      })
       setRenameTarget(null)
       toast.add({
         title: 'Project renamed.',
@@ -117,7 +121,10 @@ export function ProjectLibraryPage({
       if (!latestRecord || latestRecord.lifecycle !== 'archived') {
         return
       }
-      await restoreMutation.mutateAsync({ projectId: archivedId })
+      await restoreMutation.mutateAsync({
+        projectId: archivedId,
+        expectedRevision: latestRecord.revision,
+      })
       toast.add({
         title: 'Project restored.',
         timeout: 5000,
@@ -136,7 +143,10 @@ export function ProjectLibraryPage({
       return
     }
     try {
-      const archived = await archiveMutation.mutateAsync({ projectId: project.id })
+      const archived = await archiveMutation.mutateAsync({
+        projectId: project.id,
+        expectedRevision: project.revision,
+      })
       toast.add({
         title: 'Project archived.',
         timeout: 7000,
@@ -162,7 +172,10 @@ export function ProjectLibraryPage({
       return
     }
     try {
-      await restoreMutation.mutateAsync({ projectId: project.id })
+      await restoreMutation.mutateAsync({
+        projectId: project.id,
+        expectedRevision: project.revision,
+      })
       toast.add({
         title: 'Project restored.',
         timeout: 5000,
@@ -178,7 +191,10 @@ export function ProjectLibraryPage({
 
   async function handleConfirmDelete(projectId: string): Promise<boolean> {
     try {
-      await deleteMutation.mutateAsync({ projectId })
+      await deleteMutation.mutateAsync({
+        projectId,
+        expectedRevision: deleteTarget?.revision,
+      })
       setDeleteTarget(null)
       toast.add({
         title: 'Project deleted.',

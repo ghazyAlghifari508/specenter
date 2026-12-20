@@ -4,7 +4,7 @@ import { ReferencePageNavbar } from '@/components/layout/main-workspace/referenc
 import { Button } from '@/components/ui/button'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import {
@@ -26,7 +26,7 @@ export interface FeatureReferencePageProps {
 export function FeatureReferencePage({
   projectId,
   from,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: FeatureReferencePageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'

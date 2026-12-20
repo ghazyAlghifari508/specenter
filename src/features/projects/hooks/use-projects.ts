@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ProjectRecord } from '@/schemas/project'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type {
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
@@ -32,7 +32,7 @@ export const projectQueryKeys = {
 
 export function useProjectsQuery(
   ownerId: string | null | undefined,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   return useQuery<ProjectRecord[], Error>({
     queryKey: projectQueryKeys.library(ownerId ?? 'anonymous'),
@@ -49,7 +49,7 @@ export function useProjectsQuery(
 export function useProjectQuery(
   ownerId: string | null | undefined,
   projectId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   return useQuery<ProjectRecord | null, Error>({
     queryKey: projectQueryKeys.detail(ownerId ?? 'anonymous', projectId),
@@ -65,13 +65,20 @@ export function useProjectQuery(
 
 export function useRenameProjectMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ projectId, name }: { projectId: string; name: string }) =>
-      projectService.renameProject({ ownerId, projectId, name }),
+    mutationFn: ({
+      projectId,
+      name,
+      expectedRevision,
+    }: {
+      projectId: string
+      name: string
+      expectedRevision?: number
+    }) => projectService.renameProject({ ownerId, projectId, name, expectedRevision }),
     onSuccess: (updatedProject) => {
       queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
         prev
@@ -86,13 +93,18 @@ export function useRenameProjectMutation(
 
 export function useArchiveProjectMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ projectId }: { projectId: string }) =>
-      projectService.archiveProject({ ownerId, projectId }),
+    mutationFn: ({
+      projectId,
+      expectedRevision,
+    }: {
+      projectId: string
+      expectedRevision?: number
+    }) => projectService.archiveProject({ ownerId, projectId, expectedRevision }),
     onSuccess: (updatedProject) => {
       queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
         prev
@@ -107,13 +119,18 @@ export function useArchiveProjectMutation(
 
 export function useRestoreProjectMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ projectId }: { projectId: string }) =>
-      projectService.restoreProject({ ownerId, projectId }),
+    mutationFn: ({
+      projectId,
+      expectedRevision,
+    }: {
+      projectId: string
+      expectedRevision?: number
+    }) => projectService.restoreProject({ ownerId, projectId, expectedRevision }),
     onSuccess: (updatedProject) => {
       queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
         prev
@@ -128,13 +145,18 @@ export function useRestoreProjectMutation(
 
 export function useDeleteProjectMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ projectId }: { projectId: string }) =>
-      projectService.deleteProject({ ownerId, projectId }),
+    mutationFn: ({
+      projectId,
+      expectedRevision,
+    }: {
+      projectId: string
+      expectedRevision?: number
+    }) => projectService.deleteProject({ ownerId, projectId, expectedRevision }),
     onSuccess: ({ deletedId }) => {
       queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
         prev ? prev.filter((item) => item.id !== deletedId) : [],
@@ -166,7 +188,7 @@ function upsertProjectInCache(
 
 export function useCreateDraftProjectMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -175,13 +197,14 @@ export function useCreateDraftProjectMutation(
       projectService.createDraftProject({ ...payload, ownerId }),
     onSuccess: (created) => {
       upsertProjectInCache(queryClient, ownerId, created)
+      void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
     },
   })
 }
 
 export function useSaveDiscoveryDraftMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -196,7 +219,7 @@ export function useSaveDiscoveryDraftMutation(
 
 export function useCompleteDiscoveryMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -211,7 +234,7 @@ export function useCompleteDiscoveryMutation(
 
 export function useSaveTechStackDraftMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -226,7 +249,7 @@ export function useSaveTechStackDraftMutation(
 
 export function useCompleteTechStackMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -241,7 +264,7 @@ export function useCompleteTechStackMutation(
 
 export function useSaveFeatureCanvasMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -256,7 +279,7 @@ export function useSaveFeatureCanvasMutation(
 
 export function useSaveWireframeMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -271,7 +294,7 @@ export function useSaveWireframeMutation(
 
 export function useUpdateWireframeCanvasMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -286,7 +309,7 @@ export function useUpdateWireframeCanvasMutation(
 
 export function useCompleteFeaturesGeneratePrdMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -301,7 +324,7 @@ export function useCompleteFeaturesGeneratePrdMutation(
 
 export function useSavePrdWorkspaceMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -316,7 +339,7 @@ export function useSavePrdWorkspaceMutation(
 
 export function useCompletePrdAndGenerateAcMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -331,7 +354,7 @@ export function useCompletePrdAndGenerateAcMutation(
 
 export function useSaveAcWorkspaceMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -346,7 +369,7 @@ export function useSaveAcWorkspaceMutation(
 
 export function useSaveTaskGenerationResultMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -361,7 +384,7 @@ export function useSaveTaskGenerationResultMutation(
 
 export function useSaveDesignGenerationResultMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -376,7 +399,7 @@ export function useSaveDesignGenerationResultMutation(
 
 export function useUpdateDesignLayoutMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -391,7 +414,7 @@ export function useUpdateDesignLayoutMutation(
 
 export function useUpdateDesignContentMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -406,7 +429,7 @@ export function useUpdateDesignContentMutation(
 
 export function useSaveTaskWorkspaceMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 
@@ -421,7 +444,7 @@ export function useSaveTaskWorkspaceMutation(
 
 export function useSaveProjectAssistantStateMutation(
   ownerId: string,
-  projectService: ProjectService = mockProjectService,
+  projectService: ProjectService = serverProjectService,
 ) {
   const queryClient = useQueryClient()
 

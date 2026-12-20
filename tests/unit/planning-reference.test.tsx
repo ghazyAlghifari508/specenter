@@ -31,6 +31,11 @@ import {
 import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { useSessionStore } from '@/stores/session'
 
+vi.mock('@/services/project-client', async () => {
+  const { createMockProjectService } = await import('@/services/mock/projects')
+  return { serverProjectService: createMockProjectService() }
+})
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const OWNER = {

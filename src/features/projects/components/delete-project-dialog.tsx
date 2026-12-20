@@ -42,10 +42,7 @@ function DeleteProjectDialogBody({
       <AlertDialogHeader>
         <AlertDialogTitle>Delete project?</AlertDialogTitle>
         <AlertDialogDescription>
-          {project.name} and its planning documents will be permanently deleted.
-          <br />
-          <br />
-          This action cannot be undone.
+          {project.name} and its planning documents will be removed from your library.
         </AlertDialogDescription>
       </AlertDialogHeader>
 

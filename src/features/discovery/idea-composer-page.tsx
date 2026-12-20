@@ -9,10 +9,10 @@ import { clearPendingIdeaDraft, readPendingIdeaDraft } from '@/lib/pending-idea'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-projects'
 import type { DiscoveryDraft } from '@/schemas/discovery'
-import type { ProjectRecord } from '@/schemas/project'
+import { createProjectIdentifier, type ProjectRecord } from '@/schemas/project'
 import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
 import { mockDiscoveryService } from '@/services/mock/discovery'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import { AnalysisState, type AnalysisViewState } from './components/analysis-state'
@@ -31,7 +31,7 @@ export interface IdeaComposerPageProps {
 type ComposerPhase = 'composer' | AnalysisViewState
 
 export function IdeaComposerPage({
-  projectService = mockProjectService,
+  projectService = serverProjectService,
   discoveryService = mockDiscoveryService,
   planTier = 'free',
   onExitNavigate,
@@ -52,6 +52,12 @@ export function IdeaComposerPage({
   const createDraftMutation = useCreateDraftProjectMutation(ownerId, projectService)
 
   const abortControllerRef = useRef<AbortController | null>(null)
+  /**
+   * Stable client-generated draft id reused across retries of the same idea so
+   * a lost response never creates duplicate canonical projects. Reset when the
+   * idea text changes.
+   */
+  const pendingProjectIdRef = useRef<string | null>(null)
   const requestTokenRef = useRef(0)
   const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const analysisPendingRef = useRef(false)
@@ -130,8 +136,12 @@ export function IdeaComposerPage({
         updatedAt: nowIso,
       }
 
+      const draftProjectId =
+        activeProjectId ?? pendingProjectIdRef.current ?? createProjectIdentifier()
+      pendingProjectIdRef.current = draftProjectId
+
       const created = await createDraftMutation.mutateAsync({
-        projectId: activeProjectId ?? undefined,
+        projectId: draftProjectId,
         name: analysis.inferredName,
         description: trimmed,
         discoveryDraft,
@@ -141,6 +151,7 @@ export function IdeaComposerPage({
         return
       }
 
+      pendingProjectIdRef.current = null
       setActiveProjectId(created.id)
       clearPendingIdeaDraft()
       setHasCarriedOverIdea(false)
@@ -183,6 +194,7 @@ export function IdeaComposerPage({
     if (!suggestion) {
       return
     }
+    pendingProjectIdRef.current = null
     setIdeaText(suggestion.prompt)
     textareaRef.current?.focus()
   }
@@ -220,7 +232,10 @@ export function IdeaComposerPage({
           <div className="mt-6 w-full">
             <IdeaComposer
               value={ideaText}
-              onValueChange={setIdeaText}
+              onValueChange={(value) => {
+                pendingProjectIdRef.current = null
+                setIdeaText(value)
+              }}
               onSubmit={() => {
                 void handleSubmitIdea()
               }}

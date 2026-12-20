@@ -6,7 +6,7 @@ import { DiscoveryPage } from '@/features/discovery/discovery-page'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { useProjectQuery } from '@/features/projects/hooks/use-projects'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import { GenerationStateScreen } from '@/components/brand'
@@ -35,7 +35,7 @@ export function PlanningReferencePage({
   projectId,
   kind,
   from,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: PlanningReferencePageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -96,7 +96,7 @@ export function PlanningStageGuard({
   projectId,
   stage,
   from,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: {
   projectId: string
   stage: WorkspaceReferenceStage

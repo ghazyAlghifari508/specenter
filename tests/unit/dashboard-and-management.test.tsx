@@ -529,7 +529,7 @@ describe('F10 User Application Shell, Project Library & CRUD Interactions', () =
 
     expect(document.body.textContent).toContain('Delete project?')
     expect(document.body.textContent).toContain(
-      'Learnspace and its planning documents will be permanently deleted.',
+      'Learnspace and its planning documents will be removed from your library.',
     )
 
     await act(async () => {

@@ -38,7 +38,7 @@ import type { SelectedProjectAssistantContext } from '@/schemas/project-assistan
 import { GenerationStateScreen } from '@/components/brand'
 import { useSessionStore } from '@/stores/session'
 import type { ProjectService } from '@/services/projects'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { TaskGenerationService } from '@/services/task-generation'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import {
@@ -89,7 +89,7 @@ export function DesignWorkspacePage(props: DesignWorkspacePageProps) {
 
 function DesignWorkspacePageContent({
   projectId,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
   initialScreenId,
 }: DesignWorkspacePageProps) {
   const navigate = useNavigate()

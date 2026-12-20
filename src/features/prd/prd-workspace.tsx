@@ -57,7 +57,7 @@ import type {
   AcceptanceCriteriaGenerationService,
 } from '@/services/acceptance-criteria-generation'
 import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-assistant'
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
 import type { ProjectService } from '@/services/projects'
@@ -1064,7 +1064,7 @@ export function PrdWorkspacePage(props: PrdWorkspacePageProps) {
 function PrdWorkspacePageContent({
   projectId,
   targetSectionId,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: PrdWorkspacePageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'

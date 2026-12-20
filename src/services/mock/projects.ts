@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
 import {
   PersistedProjectLibrarySchema,
   ProjectRecordSchema,
@@ -7,18 +6,28 @@ import {
   type PersistedProjectLibrary,
   type ProjectRecord,
 } from '@/schemas/project'
-import {
-  computeContentRevision,
-  extractPlainText,
-  extractTocHeadings,
-} from '@/features/prd/domain/document-identity'
+import { computeContentRevision } from '@/features/prd/domain/document-identity'
 import { buildFintrackSourcePrdContent } from '@/features/prd/domain/document-seed'
 import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
 import {
-  hasCommittedPrd,
-  PlanningWorkflowLockedError,
-} from '@/features/projects/domain/project-lifecycle'
-import type { AcWorkspaceState } from '@/schemas/ac'
+  applyCompleteDiscovery,
+  applyCompleteFeaturesAndGeneratePrd,
+  applyCompletePrdAndGenerateAc,
+  applyCompleteTechStackAndGenerateFeatures,
+  applySaveAcWorkspace,
+  applySaveDesignGenerationResult,
+  applySaveDiscoveryDraft,
+  applySaveFeatureCanvas,
+  applySavePrdWorkspace,
+  applySaveProjectAssistantState,
+  applySaveTaskGenerationResult,
+  applySaveTaskWorkspace,
+  applySaveTechStackDraft,
+  applySaveWireframe,
+  applyUpdateDesignContent,
+  applyUpdateDesignLayout,
+  applyUpdateWireframeCanvas,
+} from '@/features/projects/domain/workspace-mutations'
 import type {
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
@@ -44,8 +53,6 @@ import type {
   SaveTaskWorkspaceRequest,
   SaveProjectAssistantStateRequest,
 } from '@/services/projects'
-import { applyDesignContentPatch } from '@/features/design/domain/content-revision'
-import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { createSourceProjectFixtures } from './project-fixtures'
 
 export const MOCK_PROJECTS_STORAGE_KEY = 'specenter.mock-projects.v2'
@@ -413,6 +420,27 @@ export function restoreMockProjectLibraryRaw(raw: string | null): void {
   storage.setItem(MOCK_PROJECTS_STORAGE_KEY, raw)
 }
 
+function updateStoredProject(
+  ownerId: string,
+  projectId: string,
+  missingMessage: string,
+  apply: (existing: ProjectRecord, nowIso: string) => ProjectRecord,
+): ProjectRecord {
+  const library = readLibraryStore(ownerId)
+  const targetIndex = library.projects.findIndex((item) => item.id === projectId)
+  if (targetIndex === -1) {
+    throw new Error(missingMessage)
+  }
+
+  const existing = library.projects[targetIndex]!
+  const nowIso = new Date().toISOString()
+  const updated = apply(existing, nowIso)
+  const nextProjects = [...library.projects]
+  nextProjects[targetIndex] = updated
+  writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
+  return { ...updated }
+}
+
 export function createMockProjectService(): ProjectService {
   return {
     async listProjects(request: ListProjectsRequest): Promise<ProjectRecord[]> {
@@ -625,932 +653,184 @@ export function createMockProjectService(): ProjectService {
 
     async saveDiscoveryDraft(request: SaveDiscoveryDraftRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Draft project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-      const nowIso = new Date().toISOString()
-      const total = request.discoveryDraft.questions.length
-      const questionPos = Math.min(request.discoveryDraft.currentQuestionIndex + 1, total)
-      const stageGuidance =
-        request.discoveryDraft.viewMode === 'review'
-          ? 'Discovery answers ready for review'
-          : `Question ${questionPos} of ${total} in progress`
-
-      const updated: ProjectRecord = {
-        ...existing,
-        name: request.name && request.name.trim().length > 0 ? request.name.trim() : existing.name,
-        description: request.description ?? existing.description,
-        planningStage: request.planningStage ?? existing.planningStage,
-        updatedAt: nowIso,
-        discoveryDraft: {
-          ...request.discoveryDraft,
-          updatedAt: nowIso,
-        },
-        mainPreview: {
-          ...existing.mainPreview,
-          kind: 'brief',
-          documentLabel: 'Discovery Brief',
-          overviewHeading: existing.mainPreview.overviewHeading ?? 'Discovery progress',
-          guidanceText: stageGuidance,
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Draft project no longer exists.',
+        (existing, nowIso) => applySaveDiscoveryDraft(existing, request, nowIso),
+      )
     },
 
     async completeDiscovery(request: CompleteDiscoveryRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Draft project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-      const nowIso = new Date().toISOString()
-      const updated: ProjectRecord = {
-        ...existing,
-        planningStage: 'tech-stack',
-        isDraft: true,
-        updatedAt: nowIso,
-        discoveryDraft: {
-          ...request.draft,
-          viewMode: 'review',
-          updatedAt: nowIso,
-        },
-        confirmedDiscovery: request.confirmedDiscovery,
-        mainPreview: {
-          kind: 'brief',
-          documentLabel: 'Discovery Brief',
-          overviewHeading: 'Confirmed discovery scope',
-          guidanceText: request.confirmedDiscovery.analysisSummary,
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Draft project no longer exists.',
+        (existing, nowIso) => applyCompleteDiscovery(existing, request, nowIso),
+      )
     },
 
     async saveTechStackDraft(request: SaveTechStackDraftRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Draft project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be modified directly.')
-      }
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-
-      const nowIso = new Date().toISOString()
-      const selectedCount = request.techStackDraft.selections.filter(
-        (item) => item.technologyId !== null,
-      ).length
-      const totalCount = request.techStackDraft.categories.length
-
-      const updated: ProjectRecord = {
-        ...existing,
-        planningStage: request.planningStage ?? existing.planningStage,
-        updatedAt: nowIso,
-        techStackDraft: {
-          ...request.techStackDraft,
-          updatedAt: nowIso,
-        },
-        mainPreview: {
-          ...existing.mainPreview,
-          kind: 'brief',
-          documentLabel: 'Tech Stack Brief',
-          overviewHeading: 'Tech stack selection',
-          guidanceText: `${selectedCount} of ${totalCount} categories selected`,
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Draft project no longer exists.',
+        (existing, nowIso) => applySaveTechStackDraft(existing, request, nowIso),
+      )
     },
 
     async completeTechStackAndGenerateFeatures(
       request: CompleteTechStackRequest,
     ): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Draft project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot advance to feature generation.')
-      }
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-
-      const nowIso = new Date().toISOString()
-      const moduleTitles = request.featureGenerationHandoff.seedNodes
-        .filter((node) => node.kind === 'module')
-        .map((node) => node.title)
-        .slice(0, 4)
-
-      const updated: ProjectRecord = {
-        ...existing,
-        planningStage: 'features',
-        isDraft: true,
-        updatedAt: nowIso,
-        techStackDraft: {
-          ...request.techStackDraft,
-          updatedAt: nowIso,
-        },
-        featureGenerationHandoff: request.featureGenerationHandoff,
-        mainPreview: {
-          kind: 'features',
-          documentLabel: 'Feature Seed',
-          overviewHeading: 'Prepared modules',
-          featureItems: moduleTitles,
-          guidanceText: `${request.featureGenerationHandoff.seedNodes.length} hierarchy nodes prepared for Feature Canvas.`,
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Draft project no longer exists.',
+        (existing, nowIso) => applyCompleteTechStackAndGenerateFeatures(existing, request, nowIso),
+      )
     },
 
     async saveFeatureCanvas(request: SaveFeatureCanvasRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-
-      const nowIso = new Date().toISOString()
-      const rootNode = request.featureCanvasState.nodes.find((n) => n.kind === 'project')
-      const resolvedName = rootNode?.title.trim() || existing.name
-      const moduleNodes = request.featureCanvasState.nodes.filter((n) => n.kind === 'module')
-      const featureNodes = request.featureCanvasState.nodes.filter((n) => n.kind === 'feature')
-
-      const updated: ProjectRecord = {
-        ...existing,
-        name: resolvedName,
-        planningStage: request.planningStage ?? existing.planningStage,
-        updatedAt: nowIso,
-        featureCanvasState: {
-          ...request.featureCanvasState,
-          updatedAt: nowIso,
-        },
-        mainPreview:
-          existing.planningStage === 'workspace' && existing.mainPreview.kind === 'prd'
-            ? existing.mainPreview
-            : {
-                kind: 'features',
-                documentLabel: 'Feature Canvas',
-                overviewHeading: `${moduleNodes.length} modules - ${featureNodes.length} features`,
-                featureItems: moduleNodes.slice(0, 4).map((m) => m.title),
-                guidanceText: `${featureNodes.length} top-level features organized across ${moduleNodes.length} modules.`,
-              },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveFeatureCanvas(existing, request, nowIso),
+      )
     },
 
     async saveWireframe(request: SaveWireframeRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-      if (request.wireframeState.projectId !== request.projectId) {
-        throw new Error('Wireframe does not belong to this project.')
-      }
-      const nowIso = new Date().toISOString()
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        wireframeState: {
-          ...request.wireframeState,
-          updatedAt: nowIso,
-        },
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveWireframe(existing, request, nowIso),
+      )
     },
 
     async updateWireframeCanvas(request: UpdateWireframeCanvasRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-      const wireframe = existing.wireframeState
-      if (!wireframe) {
-        throw new Error('No wireframe exists for this project.')
-      }
-      const nowIso = new Date().toISOString()
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        wireframeState: {
-          ...wireframe,
-          canvasState: request.canvasState,
-          updatedAt: nowIso,
-        },
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applyUpdateWireframeCanvas(existing, request, nowIso),
+      )
     },
 
     async completeFeaturesAndGeneratePrd(
       request: CompleteFeaturesGeneratePrdRequest,
     ): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot advance to Spec generation.')
-      }
-      if (hasCommittedPrd(existing)) {
-        throw new PlanningWorkflowLockedError()
-      }
-
-      const nowIso = new Date().toISOString()
-      const rootNode = request.featureCanvasState.nodes.find((n) => n.kind === 'project')
-      const resolvedName =
-        rootNode?.title.trim() || request.initialPrdHandoff.projectName || existing.name
-
-      const updated: ProjectRecord = {
-        ...existing,
-        name: resolvedName,
-        planningStage: 'workspace',
-        isDraft: true,
-        updatedAt: nowIso,
-        featureCanvasState: {
-          ...request.featureCanvasState,
-          updatedAt: nowIso,
-        },
-        initialPrdHandoff: {
-          ...request.initialPrdHandoff,
-          projectName: resolvedName,
-        },
-        mainPreview: {
-          kind: 'prd',
-          documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
-          overviewHeading: request.initialPrdHandoff.sections[0]?.heading ?? 'Overview',
-          featureItems: request.initialPrdHandoff.featureTraceability
-            .slice(0, 4)
-            .map((item) => item.title),
-          guidanceText: request.initialPrdHandoff.summary,
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applyCompleteFeaturesAndGeneratePrd(existing, request, nowIso),
+      )
     },
 
     async savePrdWorkspace(request: SavePrdWorkspaceRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-
-      const nowIso = new Date().toISOString()
-      const doc = request.prdWorkspaceState.document
-      const headings = extractTocHeadings(doc.content)
-      const firstParagraph = (doc.content.content ?? []).find(
-        (node) => node.type === 'paragraph' && extractPlainText(node).trim().length > 0,
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySavePrdWorkspace(existing, request, nowIso),
       )
-      const excerpt = firstParagraph
-        ? extractPlainText(firstParagraph).trim().slice(0, 140)
-        : undefined
-
-      const existingAc = existing.acceptanceCriteriaGenerationResult
-      const meaningfulChangedForAc = Boolean(
-        existingAc && existingAc.sourceMeaningfulPrdRevision !== doc.meaningfulRevision,
-      )
-
-      const prevDownstream = existing.downstreamArtifactStatus
-      const nextDownstream = existingAc
-        ? {
-            acNeedsReview: meaningfulChangedForAc,
-            tasksNeedsReview: prevDownstream?.tasksNeedsReview ?? false,
-            affectedRequirementIds: meaningfulChangedForAc
-              ? headings.slice(0, 4).map((h) => h.sectionId)
-              : (prevDownstream?.affectedRequirementIds ?? []),
-            lastAcSyncedPrdRevision: existingAc.sourcePrdRevision,
-            lastTasksSyncedAcRevision: prevDownstream?.lastTasksSyncedAcRevision,
-          }
-        : (prevDownstream ?? null)
-
-      const updated: ProjectRecord = {
-        ...existing,
-        planningStage: 'workspace',
-        updatedAt: nowIso,
-        prdWorkspaceState: {
-          ...request.prdWorkspaceState,
-          document: {
-            ...doc,
-            updatedAt: nowIso,
-          },
-        },
-        downstreamArtifactStatus: nextDownstream,
-        mainPreview: {
-          kind: 'prd',
-          documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
-          overviewHeading: headings[0]?.text ?? 'Product overview',
-          secondaryHeading: headings[1]?.text,
-          featureItems: headings.slice(0, 4).map((h) => h.text),
-          guidanceText: excerpt ?? existing.mainPreview.guidanceText,
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
     },
 
     async completePrdAndGenerateAc(
       request: CompletePrdAndGenerateAcRequest,
     ): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot generate acceptance criteria.')
-      }
-
-      const nowIso = new Date().toISOString()
-      const firstCriterion = request.acGenerationResult.criteria[0]
-
-      const updated: ProjectRecord = {
-        ...existing,
-        planningStage: 'workspace',
-        updatedAt: nowIso,
-        prdWorkspaceState: {
-          ...request.prdWorkspaceState,
-          document: {
-            ...request.prdWorkspaceState.document,
-            updatedAt: nowIso,
-          },
-        },
-        acceptanceCriteriaGenerationResult: request.acGenerationResult,
-        downstreamArtifactStatus: {
-          acNeedsReview: false,
-          tasksNeedsReview: Boolean(existing.taskGraphPreview),
-          affectedRequirementIds: [],
-          lastAcSyncedPrdRevision: request.acGenerationResult.sourcePrdRevision,
-          lastTasksSyncedAcRevision: existing.downstreamArtifactStatus?.lastTasksSyncedAcRevision,
-        },
-        acceptancePreview: firstCriterion
-          ? {
-              code: firstCriterion.id,
-              title: firstCriterion.title,
-              givenText: firstCriterion.givenText,
-              whenText: firstCriterion.whenText,
-              thenText: firstCriterion.thenText,
-            }
-          : existing.acceptancePreview,
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applyCompletePrdAndGenerateAc(existing, request, nowIso),
+      )
     },
 
     async saveAcWorkspace(request: SaveAcWorkspaceRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-
-      const state: AcWorkspaceState = request.acWorkspaceState
-      const nowIso = new Date().toISOString()
-      const firstCriterion = state.criteria[0]
-      const currentPrdRevision = existing.prdWorkspaceState?.document.meaningfulRevision ?? null
-      const previousDownstream = existing.downstreamArtifactStatus
-      const reviewed = request.acknowledgeReview === true
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        acWorkspaceState: state,
-        acceptancePreview: firstCriterion
-          ? {
-              code: firstCriterion.displayId || firstCriterion.id,
-              title: firstCriterion.title,
-              givenText: firstCriterion.givenText,
-              whenText: firstCriterion.whenText,
-              thenText: firstCriterion.thenText,
-            }
-          : null,
-        downstreamArtifactStatus: {
-          acNeedsReview: reviewed ? false : (previousDownstream?.acNeedsReview ?? false),
-          tasksNeedsReview:
-            Boolean(
-              existing.taskWorkspaceState ??
-              existing.taskGenerationResult ??
-              existing.taskGraphPreview,
-            ) ||
-            (previousDownstream?.tasksNeedsReview ?? false),
-          affectedRequirementIds: reviewed
-            ? []
-            : (previousDownstream?.affectedRequirementIds ?? []),
-          lastAcSyncedPrdRevision: existing.acceptanceCriteriaGenerationResult?.sourcePrdRevision,
-          lastTasksSyncedAcRevision: previousDownstream?.lastTasksSyncedAcRevision,
-          ...(reviewed && currentPrdRevision
-            ? { acknowledgedPrdRevision: currentPrdRevision }
-            : {}),
-        },
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({
-        ...library,
-        projects: nextProjects,
-        updatedAt: nowIso,
-      })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveAcWorkspace(existing, request, nowIso),
+      )
     },
 
     async saveTaskGenerationResult(
       request: SaveTaskGenerationResultRequest,
     ): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      if (request.result.projectId !== request.projectId) {
-        throw new Error('Task generation result belongs to another project.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (existing.taskGenerationResult) {
-        throw new Error('A task artifact already exists for this project.')
-      }
-
-      const nowIso = new Date().toISOString()
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        taskGenerationResult: request.result,
-        taskWorkspaceState:
-          existing.taskWorkspaceState ??
-          initializeTaskWorkspace(request.projectId, request.result, nowIso),
-        taskGraphPreview: {
-          rootLabel: 'Foundation',
-          leftLabel: 'Core services',
-          rightLabel: 'Product features',
-          outcomeLabel: 'Verification',
-        },
-        downstreamArtifactStatus: {
-          acNeedsReview: existing.downstreamArtifactStatus?.acNeedsReview ?? false,
-          tasksNeedsReview: false,
-          affectedRequirementIds: existing.downstreamArtifactStatus?.affectedRequirementIds ?? [],
-          lastAcSyncedPrdRevision: existing.downstreamArtifactStatus?.lastAcSyncedPrdRevision,
-          lastTasksSyncedAcRevision: request.result.sourceAcRevision,
-        },
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveTaskGenerationResult(existing, request, nowIso),
+      )
     },
 
     async saveDesignGenerationResult(
       request: SaveDesignGenerationResultRequest,
     ): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      if (request.result.projectId !== request.projectId) {
-        throw new Error('Design generation result belongs to another project.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (existing.designGenerationResult) {
-        throw new Error('A design artifact already exists for this project.')
-      }
-
-      const nowIso = new Date().toISOString()
-      // Design commit touches only its own field: no downstream status,
-      // previews, or existing Spec/AC/Tasks state are rewritten (§32).
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        designGenerationResult: request.result,
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveDesignGenerationResult(existing, request, nowIso),
+      )
     },
 
     async updateDesignLayout(request: UpdateDesignLayoutRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      const artifact = existing.designGenerationResult
-      if (!artifact) {
-        throw new Error('No design artifact exists for this project.')
-      }
-
-      // Layout patches only (§25): positions, device preferences, and the
-      // canvas viewport/selection. Screen identity, HTML, criteria links,
-      // and content timestamps are never rewritten by layout changes.
-      const patches = new Map((request.screens ?? []).map((patch) => [patch.id, patch]))
-      const screens = artifact.screens.map((screen) => {
-        const patch = patches.get(screen.id)
-        if (!patch) return screen
-        return {
-          ...screen,
-          ...(patch.position ? { position: patch.position } : {}),
-          ...(patch.device ? { device: patch.device } : {}),
-        }
-      })
-      const nowIso = new Date().toISOString()
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        designGenerationResult: {
-          ...artifact,
-          screens,
-          ...(request.canvasState !== undefined ? { canvasState: request.canvasState } : {}),
-          updatedAt: nowIso,
-        },
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applyUpdateDesignLayout(existing, request, nowIso),
+      )
     },
 
     async updateDesignContent(request: UpdateDesignContentRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      const artifact = existing.designGenerationResult
-      if (!artifact) {
-        throw new Error('No design artifact exists for this project.')
-      }
-      if (artifact.versionId !== request.baseVersionId) {
-        throw new Error('Design has newer changes. Reload before applying this edit.')
-      }
-      const nowIso = new Date().toISOString()
-      const nextArtifact = applyDesignContentPatch(
-        artifact,
-        {
-          screens: request.screens,
-          title: request.title,
-          source: request.source,
-          ...(request.proposalId ? { proposalId: request.proposalId } : {}),
-        },
-        nowIso,
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applyUpdateDesignContent(existing, request, nowIso),
       )
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        designGenerationResult: nextArtifact,
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
-      return { ...updated }
     },
 
     async saveTaskWorkspace(request: SaveTaskWorkspaceRequest): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (request.taskWorkspaceState.projectId !== request.projectId) {
-        throw new Error('Task workspace belongs to another project.')
-      }
-
-      if (request.expectedUpdatedAt && existing.updatedAt !== request.expectedUpdatedAt) {
-        throw new Error(
-          'A newer saved version replaced this task workspace. Reload before saving again.',
-        )
-      }
-      const nowIso = new Date().toISOString()
-      const previous = existing.downstreamArtifactStatus
-      const reviewed = request.acknowledgeReview === true
-      const updated: ProjectRecord = {
-        ...existing,
-        updatedAt: nowIso,
-        taskWorkspaceState: request.taskWorkspaceState,
-        downstreamArtifactStatus: {
-          acNeedsReview: previous?.acNeedsReview ?? false,
-          tasksNeedsReview: reviewed ? false : (previous?.tasksNeedsReview ?? false),
-          affectedRequirementIds: previous?.affectedRequirementIds ?? [],
-          lastAcSyncedPrdRevision: previous?.lastAcSyncedPrdRevision,
-          lastTasksSyncedAcRevision:
-            previous?.lastTasksSyncedAcRevision ?? request.taskWorkspaceState.source.acRevision,
-        },
-      }
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: nowIso })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveTaskWorkspace(existing, request, nowIso),
+      )
     },
 
     async saveProjectAssistantState(
       request: SaveProjectAssistantStateRequest,
     ): Promise<ProjectRecord> {
       await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      const library = readLibraryStore(request.ownerId)
-      const targetIndex = library.projects.findIndex((item) => item.id === request.projectId)
-      if (targetIndex === -1) {
-        throw new Error('Project no longer exists.')
-      }
-
-      const existing = library.projects[targetIndex]!
-      if (existing.lifecycle === 'archived') {
-        throw new Error('Archived projects cannot be edited.')
-      }
-      if (request.projectAssistantState.projectId !== request.projectId) {
-        throw new Error('Assistant conversation belongs to another project.')
-      }
-
-      const workspaceUpdate = request.workspaceUpdate
-      const workspaceProjectId =
-        workspaceUpdate?.target === 'prd'
-          ? workspaceUpdate.state.document.projectId
-          : workspaceUpdate?.state.projectId
-      if (workspaceUpdate && workspaceProjectId !== request.projectId) {
-        throw new Error('Assistant proposal belongs to another project.')
-      }
-
-      const isLegacyMigration = !existing.projectAssistantState
-      const clearLegacyMessages = <T extends { conversations: Array<{ messages: unknown[] }> }>(
-        workspace: T | null | undefined,
-      ): T | null | undefined =>
-        workspace
-          ? {
-              ...workspace,
-              conversations: workspace.conversations.map((conversation) => ({
-                ...conversation,
-                messages: [],
-              })),
-            }
-          : workspace
-
-      const prdWorkspaceState =
-        workspaceUpdate?.target === 'prd' ? workspaceUpdate.state : existing.prdWorkspaceState
-      const acWorkspaceState =
-        workspaceUpdate?.target === 'ac' ? workspaceUpdate.state : existing.acWorkspaceState
-      const taskWorkspaceState =
-        workspaceUpdate?.target === 'tasks' ? workspaceUpdate.state : existing.taskWorkspaceState
-      const designGenerationResult =
-        workspaceUpdate?.target === 'design'
-          ? workspaceUpdate.state
-          : existing.designGenerationResult
-      let mainPreview = existing.mainPreview
-      let acceptancePreview = existing.acceptancePreview
-      let downstreamArtifactStatus = existing.downstreamArtifactStatus
-
-      if (workspaceUpdate?.target === 'prd') {
-        const document = workspaceUpdate.state.document
-        const headings = extractTocHeadings(document.content)
-        const firstParagraph = (document.content.content ?? []).find(
-          (node) => node.type === 'paragraph' && extractPlainText(node).trim().length > 0,
-        )
-        const excerpt = firstParagraph
-          ? extractPlainText(firstParagraph).trim().slice(0, 140)
-          : undefined
-        const existingAc = existing.acceptanceCriteriaGenerationResult
-        const meaningfulChangedForAc = Boolean(
-          existingAc && existingAc.sourceMeaningfulPrdRevision !== document.meaningfulRevision,
-        )
-        const previous = existing.downstreamArtifactStatus
-        downstreamArtifactStatus = existingAc
-          ? {
-              acNeedsReview: meaningfulChangedForAc,
-              tasksNeedsReview: previous?.tasksNeedsReview ?? false,
-              affectedRequirementIds: meaningfulChangedForAc
-                ? headings.slice(0, 4).map((heading) => heading.sectionId)
-                : (previous?.affectedRequirementIds ?? []),
-              lastAcSyncedPrdRevision: existingAc.sourcePrdRevision,
-              lastTasksSyncedAcRevision: previous?.lastTasksSyncedAcRevision,
-            }
-          : (previous ?? null)
-        mainPreview = {
-          kind: 'prd',
-          documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
-          overviewHeading: headings[0]?.text ?? 'Product overview',
-          secondaryHeading: headings[1]?.text,
-          featureItems: headings.slice(0, 4).map((heading) => heading.text),
-          guidanceText: excerpt ?? existing.mainPreview.guidanceText,
-        }
-      } else if (workspaceUpdate?.target === 'ac') {
-        const firstCriterion = workspaceUpdate.state.criteria[0]
-        acceptancePreview = firstCriterion
-          ? {
-              code: firstCriterion.displayId || firstCriterion.id,
-              title: firstCriterion.title,
-              givenText: firstCriterion.givenText,
-              whenText: firstCriterion.whenText,
-              thenText: firstCriterion.thenText,
-            }
-          : null
-        const previous = existing.downstreamArtifactStatus
-        downstreamArtifactStatus = {
-          acNeedsReview: previous?.acNeedsReview ?? false,
-          tasksNeedsReview:
-            Boolean(existing.taskGenerationResult ?? existing.taskGraphPreview) ||
-            (previous?.tasksNeedsReview ?? false),
-          affectedRequirementIds: previous?.affectedRequirementIds ?? [],
-          lastAcSyncedPrdRevision: existing.acceptanceCriteriaGenerationResult?.sourcePrdRevision,
-          lastTasksSyncedAcRevision: previous?.lastTasksSyncedAcRevision,
-        }
-      } else if (workspaceUpdate?.target === 'tasks') {
-        const previous = existing.downstreamArtifactStatus
-        downstreamArtifactStatus = {
-          acNeedsReview: previous?.acNeedsReview ?? false,
-          tasksNeedsReview: previous?.tasksNeedsReview ?? false,
-          affectedRequirementIds: previous?.affectedRequirementIds ?? [],
-          lastAcSyncedPrdRevision: previous?.lastAcSyncedPrdRevision,
-          lastTasksSyncedAcRevision:
-            previous?.lastTasksSyncedAcRevision ?? workspaceUpdate.state.source.acRevision,
-        }
-      }
-
-      const updated: ProjectRecord = {
-        ...existing,
-        ...(workspaceUpdate?.target === 'prd' ? { planningStage: 'workspace' as const } : {}),
-        updatedAt: new Date().toISOString(),
-        projectAssistantState: request.projectAssistantState,
-        mainPreview,
-        acceptancePreview,
-        downstreamArtifactStatus,
-        prdWorkspaceState: isLegacyMigration
-          ? clearLegacyMessages(prdWorkspaceState)
-          : prdWorkspaceState,
-        acWorkspaceState: isLegacyMigration
-          ? clearLegacyMessages(acWorkspaceState)
-          : acWorkspaceState,
-        designGenerationResult,
-        taskWorkspaceState: isLegacyMigration
-          ? clearLegacyMessages(taskWorkspaceState)
-          : taskWorkspaceState,
-      }
-
-      const nextProjects = [...library.projects]
-      nextProjects[targetIndex] = updated
-      writeLibraryStore({ ...library, projects: nextProjects, updatedAt: updated.updatedAt })
-      return { ...updated }
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applySaveProjectAssistantState(existing, request, nowIso),
+      )
     },
   }
 }

@@ -16,7 +16,7 @@ import type { ProjectRecord } from '@/schemas/project'
 import { normalizeTaskViewId } from '@/schemas/task'
 import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import { mockTechStackService } from '@/services/mock/tech-stack'
 import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import {
@@ -227,7 +227,7 @@ function FeatureCanvasPageContent({
   returnTaskView,
   referenceMode = false,
   onReferenceBack,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
   techStackService = mockTechStackService,
 }: FeatureCanvasPageProps) {
   const user = useSessionStore((state) => state.user)

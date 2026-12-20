@@ -8,7 +8,7 @@ import {
   type WorkspaceReferenceStage,
 } from '@/features/planning-reference/domain/workspace-navigation'
 import type { PlanningStage } from '@/schemas/project'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
@@ -41,7 +41,7 @@ const STAGE_ORDER: readonly PlanningStage[] = [
 export function ProjectWorkspaceHandoffPage({
   projectId,
   stageParam,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: ProjectWorkspaceHandoffPageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'

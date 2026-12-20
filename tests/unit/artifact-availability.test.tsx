@@ -23,6 +23,11 @@ import { clearMockProjectLibrary, seedMockProjectLibrary } from '@/services/mock
 import { useSessionStore } from '@/stores/session'
 import { buildProject } from './prd-generation.fixtures'
 
+vi.mock('@/services/project-client', async () => {
+  const { createMockProjectService } = await import('@/services/mock/projects')
+  return { serverProjectService: createMockProjectService() }
+})
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const TEST_USER = {

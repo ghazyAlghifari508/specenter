@@ -58,7 +58,7 @@ import { detectWorkspaceDrift } from './domain/drift'
 import { type AcAssistantService, type SelectedAcContext } from '@/services/ac-assistant'
 import type { AcceptanceCriteriaGenerationService } from '@/services/acceptance-criteria-generation'
 import { mockAcAssistantService } from '@/services/mock/ac-assistant'
-import { mockProjectService } from '@/services/mock/projects'
+import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import type { DesignGenerationService } from '@/services/design-generation'
 import type { TaskGenerationService } from '@/services/task-generation'
@@ -1724,7 +1724,7 @@ export function AcWorkspacePage(props: AcWorkspacePageProps) {
 function AcWorkspacePageContent({
   projectId,
   targetCriterionId,
-  projectService = mockProjectService,
+  projectService = serverProjectService,
 }: AcWorkspacePageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
