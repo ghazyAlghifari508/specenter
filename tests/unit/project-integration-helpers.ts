@@ -1,0 +1,101 @@
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { testUtils } from 'better-auth/plugins'
+import { inArray } from 'drizzle-orm'
+import { getDatabase } from '@/db'
+import * as schema from '@/db/schema'
+import type { DiscoveryDraft } from '@/schemas/discovery'
+
+export interface ProjectIntegrationActor {
+  userId: string
+  email: string
+  accountId: string
+  request: Request
+}
+
+function createIntegrationAuth() {
+  const secret = process.env.BETTER_AUTH_SECRET
+  const baseURL = process.env.BETTER_AUTH_URL ?? 'http://localhost:3000'
+  if (!secret) {
+    throw new Error('BETTER_AUTH_SECRET is required for project integration tests')
+  }
+  return betterAuth({
+    database: drizzleAdapter(getDatabase(), {
+      provider: 'pg',
+      schema: {
+        user: schema.user,
+        session: schema.session,
+        account: schema.account,
+        verification: schema.verification,
+      },
+    }),
+    baseURL,
+    secret,
+    plugins: [testUtils()],
+  })
+}
+
+/**
+ * Creates an isolated Better Auth user + real signed session cookie. Session
+ * resolution, account creation, ownership checks, and database writes all run
+ * through the real application boundary.
+ */
+export async function createProjectIntegrationActor(
+  label: string,
+): Promise<ProjectIntegrationActor> {
+  const auth = createIntegrationAuth()
+  const context = await auth.$context
+  const suffix = globalThis.crypto.randomUUID()
+  const user = context.test.createUser({
+    email: `p04-${label}-${suffix}@example.test`,
+    name: `P04 ${label}`,
+    emailVerified: true,
+  })
+  await context.test.saveUser(user)
+  const login = await context.test.login({ userId: user.id })
+  const request = new Request('http://localhost:3000/api/project-integration', {
+    headers: login.headers,
+  })
+  const { requireAuthenticatedAccount } = await import('@/server/auth/request-account')
+  const account = await requireAuthenticatedAccount(request)
+  return {
+    userId: user.id,
+    email: user.email,
+    accountId: account.accountId,
+    request,
+  }
+}
+
+export async function cleanupProjectIntegrationActors(
+  actors: ProjectIntegrationActor[],
+): Promise<void> {
+  if (actors.length === 0) return
+  const db = getDatabase()
+  const accountIds = actors.map((actor) => actor.accountId)
+  const userIds = actors.map((actor) => actor.userId)
+  await db.delete(schema.projects).where(inArray(schema.projects.ownerId, accountIds))
+  // Deleting the Better Auth user cascades sessions, OAuth links, accounts, and
+  // onboarding preferences for only the test-owned users.
+  await db.delete(schema.user).where(inArray(schema.user.id, userIds))
+}
+
+export function makeIntegrationProjectId(label = 'project'): string {
+  return `proj_it_${label}_${globalThis.crypto.randomUUID().replaceAll('-', '_')}`
+}
+
+export function makeIntegrationDiscoveryDraft(
+  overrides: Partial<DiscoveryDraft> = {},
+): DiscoveryDraft {
+  return {
+    ideaText: 'A project idea for integration verification',
+    categoryKey: 'generic',
+    inferredName: 'Integration Project',
+    analysisSummary: 'Focused integration verification scope.',
+    currentQuestionIndex: 0,
+    viewMode: 'questions',
+    questions: [],
+    answers: {},
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  }
+}
