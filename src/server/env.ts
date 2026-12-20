@@ -13,6 +13,7 @@ const serverEnvSchema = z.object({
   GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
   NINE_ROUTER_BASE_URL: z.string().url().optional(),
   NINE_ROUTER_API_KEY: z.string().min(1).optional(),
+  NINE_ROUTER_MODEL: z.string().min(1).optional(),
   MIDTRANS_SERVER_KEY: z.string().min(1).optional(),
   MIDTRANS_CLIENT_KEY: z.string().min(1).optional(),
   MIDTRANS_IS_PRODUCTION: z.enum(['true', 'false']).optional(),

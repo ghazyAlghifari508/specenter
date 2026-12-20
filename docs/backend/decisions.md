@@ -58,9 +58,14 @@
 | UD04 | Project deletion retention    | UNRESOLVED | Provisional reversible soft delete implemented in P04 (D37); final retention policy still open |
 | UD05 | Artifact versioning depth     | UNRESOLVED | 50-version cap modeled as default                                                              |
 | UD06 | Prototype data migration      | UNRESOLVED | Not needed until production deployment; P04 leaves `specenter.mock-projects.*` untouched       |
-| UD07 | AI model selection            | UNRESOLVED | Not blocking architecture                                                                      |
 | UD08 | Admin role provisioning       | UNRESOLVED | Secure boundary implemented (D14); no approved way to grant admin rights exists yet            |
 | UD09 | Subscription renewal          | UNRESOLVED | Not blocking architecture                                                                      |
+
+## AI Model Configuration (Pre-P06)
+
+| ID   | Decision           | Status                    | Resolution                                                                                                                                                                                                                         |
+| ---- | ------------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UD07 | AI model selection | RESOLVED (user selection) | Specenter AI generation uses the 9Router model/combo id `specenter` by default (`DEFAULT_AI_MODEL_ID` in `src/server/ai/index.ts`), configurable via server-only `NINE_ROUTER_MODEL`. Gateway request wiring remains owned by P06. |
 
 ## Resolved Decisions (During P01)
 
