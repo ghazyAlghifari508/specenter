@@ -2,8 +2,10 @@ import '@tanstack/react-start/server-only'
 import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
+import { stableJson } from '@/lib/stable-json'
 import type { DiscoveryDraft } from '@/schemas/discovery'
 import type { ProjectWorkspaceTransition } from '@/schemas/project'
+import { hasCompletePlanningSourceChain } from './planning-source'
 
 export type ProjectRow = typeof schema.projects.$inferSelect
 
@@ -26,24 +28,12 @@ export type ProjectMutationFailureReason =
   | 'stale'
   | 'invalid-transition'
   | 'planning-locked'
+  | 'invalid'
+  | 'conflict'
 
 export type ProjectMutationResult =
   | { status: 'updated'; row: ProjectRow }
   | { status: 'failed'; reason: ProjectMutationFailureReason }
-
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => stableJson(item)).join(',')}]`
-  }
-  if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value)
-      .filter(([, entryValue]) => entryValue !== undefined)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableJson(entryValue)}`)
-    return `{${entries.join(',')}}`
-  }
-  return JSON.stringify(value) ?? 'null'
-}
 
 function withoutDraftTimestamp(draft: DiscoveryDraft | null): Record<string, unknown> | null {
   if (!draft) return null
@@ -316,10 +306,6 @@ export async function deleteProjectRow(input: {
 }
 
 const PROJECT_PLANNING_LOCKED_TYPES: Record<ProjectWorkspaceTransition['type'], boolean> = {
-  'discovery-draft': true,
-  'discovery-completed': true,
-  'tech-stack-draft': true,
-  'tech-stack-completed': true,
   'feature-canvas-saved': true,
   'planning-step-saved': true,
   'spec-handoff-committed': true,
@@ -330,19 +316,6 @@ const PROJECT_PLANNING_LOCKED_TYPES: Record<ProjectWorkspaceTransition['type'], 
 function workspaceTransitionUpdateSet(transition: ProjectWorkspaceTransition, now: Date) {
   const base = { revision: sql`revision + 1`, updatedAt: now }
   switch (transition.type) {
-    case 'discovery-draft':
-      return {
-        ...base,
-        name: transition.name,
-        description: transition.description,
-        planningStage: 'discovery' as const,
-      }
-    case 'discovery-completed':
-      return { ...base, planningStage: 'tech-stack' as const, isDraft: true }
-    case 'tech-stack-draft':
-      return { ...base, planningStage: 'tech-stack' as const }
-    case 'tech-stack-completed':
-      return { ...base, planningStage: 'features' as const, isDraft: true }
     case 'feature-canvas-saved':
       return { ...base, name: transition.name }
     case 'planning-step-saved':
@@ -388,6 +361,35 @@ export async function applyWorkspaceTransitionRow(input: {
     conditions.push(ne(schema.projects.planningStage, 'workspace'))
   }
 
+  const requiresSourceChain =
+    transition.type === 'feature-canvas-saved' ||
+    transition.type === 'planning-step-saved' ||
+    transition.type === 'spec-handoff-committed'
+  let snapshotRevision: number | null = null
+  if (requiresSourceChain || transition.type === 'prd-workspace-saved') {
+    const current = await findProjectRow(input.ownerId, input.projectId)
+    if (!current) {
+      return { status: 'failed', reason: 'not-found' }
+    }
+    if (current.lifecycle === 'archived') {
+      return { status: 'failed', reason: 'archived' }
+    }
+    if (requiresSourceChain) {
+      if (current.planningStage === 'workspace') {
+        return { status: 'failed', reason: 'planning-locked' }
+      }
+      if (current.planningStage !== 'features' || !hasCompletePlanningSourceChain(current)) {
+        return { status: 'failed', reason: 'invalid-transition' }
+      }
+    }
+    if (transition.type === 'prd-workspace-saved' && current.planningStage !== 'workspace') {
+      return { status: 'failed', reason: 'invalid-transition' }
+    }
+    snapshotRevision = current.revision
+    conditions.push(eq(schema.projects.revision, current.revision))
+    conditions.push(eq(schema.projects.planningStage, current.planningStage))
+  }
+
   let expectedUpdatedAtDate: Date | null = null
   if (transition.type === 'workspace-saved' && transition.expectedUpdatedAt) {
     expectedUpdatedAtDate = new Date(transition.expectedUpdatedAt)
@@ -419,6 +421,9 @@ export async function applyWorkspaceTransitionRow(input: {
     return { status: 'failed', reason: 'planning-locked' }
   }
   if (expectedUpdatedAtDate) {
+    return { status: 'failed', reason: 'stale' }
+  }
+  if (snapshotRevision !== null && current.revision !== snapshotRevision) {
     return { status: 'failed', reason: 'stale' }
   }
   return { status: 'failed', reason: 'invalid-transition' }

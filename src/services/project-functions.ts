@@ -67,6 +67,34 @@ export const deleteProjectFn = createServerFn({ method: 'POST' })
     return deleteProject(data)
   })
 
+export const saveDiscoveryDraftFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveDiscoveryDraft } = await import('@/server/project-lifecycle')
+    return saveDiscoveryDraft(data)
+  })
+
+export const completeDiscoveryFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { completeDiscovery } = await import('@/server/project-lifecycle')
+    return completeDiscovery(data)
+  })
+
+export const saveTechStackDraftFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveTechStackDraft } = await import('@/server/project-lifecycle')
+    return saveTechStackDraft(data)
+  })
+
+export const completeTechStackAndGenerateFeaturesFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { completeTechStackAndGenerateFeatures } = await import('@/server/project-lifecycle')
+    return completeTechStackAndGenerateFeatures(data)
+  })
+
 export const transitionProjectWorkspaceFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input)
   .handler(async ({ data }): Promise<ProjectRecordResult> => {

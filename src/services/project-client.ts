@@ -1,18 +1,14 @@
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
 import {
-  applyCompleteDiscovery,
   applyCompleteFeaturesAndGeneratePrd,
   applyCompletePrdAndGenerateAc,
-  applyCompleteTechStackAndGenerateFeatures,
   applySaveAcWorkspace,
   applySaveDesignGenerationResult,
-  applySaveDiscoveryDraft,
   applySaveFeatureCanvas,
   applySavePrdWorkspace,
   applySaveProjectAssistantState,
   applySaveTaskGenerationResult,
   applySaveTaskWorkspace,
-  applySaveTechStackDraft,
   applySaveWireframe,
   applyUpdateDesignContent,
   applyUpdateDesignLayout,
@@ -35,12 +31,16 @@ import {
 } from '@/services/project-artifacts'
 import {
   archiveProjectFn,
+  completeDiscoveryFn,
+  completeTechStackAndGenerateFeaturesFn,
   createDraftProjectFn,
   deleteProjectFn,
   getProjectFn,
   listProjectsFn,
   renameProjectFn,
   restoreProjectFn,
+  saveDiscoveryDraftFn,
+  saveTechStackDraftFn,
   transitionProjectWorkspaceFn,
 } from '@/services/project-functions'
 
@@ -53,6 +53,13 @@ function requireExpectedRevision(expectedRevision: number | undefined): number {
     throw new Error('A project revision is required to change this project.')
   }
   return expectedRevision
+}
+
+function requireExpectedWriteRevision(expectedWriteRevision: number | undefined): number {
+  if (typeof expectedWriteRevision !== 'number' || !Number.isInteger(expectedWriteRevision)) {
+    throw new Error('An artifact write revision is required to save this artifact.')
+  }
+  return expectedWriteRevision
 }
 
 function mapListFailure(reason: ProjectFailureReason): Error {
@@ -84,7 +91,9 @@ function mapMutationFailure(reason: ProjectFailureReason, fallback: string): Err
     case 'stale':
       return new Error(STALE_MESSAGE)
     case 'conflict':
-      return new Error('A project with this identifier already exists.')
+      return new Error(
+        'This project changed or the request conflicts with saved state. Reload and try again.',
+      )
     case 'invalid':
     case 'unavailable':
       return new Error(fallback)
@@ -256,52 +265,66 @@ export const serverProjectService: ProjectService = {
   },
 
   async saveDiscoveryDraft(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveDiscoveryDraft(existing, request, nowIso),
-      {
-        missingMessage: 'Draft project no longer exists.',
-        archivedMessage: 'Archived projects cannot be modified directly.',
-        buildTransition: (_existing, next) => ({
-          type: 'discovery-draft',
-          name: next.name,
-          description: next.description,
-        }),
+    const result = await saveDiscoveryDraftFn({
+      data: {
+        projectId: request.projectId,
+        discoveryDraft: request.discoveryDraft,
+        expectedRevision: requireExpectedRevision(request.expectedRevision),
+        expectedWriteRevision: requireExpectedWriteRevision(request.expectedWriteRevision),
+        ...(request.name !== undefined ? { name: request.name } : {}),
+        ...(request.description !== undefined ? { description: request.description } : {}),
       },
-    )
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save Discovery. Please try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async completeDiscovery(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applyCompleteDiscovery(existing, request, nowIso),
-      {
-        missingMessage: 'Draft project no longer exists.',
-        buildTransition: () => ({ type: 'discovery-completed' }),
+    const result = await completeDiscoveryFn({
+      data: {
+        projectId: request.projectId,
+        draft: request.draft,
+        expectedRevision: requireExpectedRevision(request.expectedRevision),
+        expectedWriteRevision: requireExpectedWriteRevision(request.expectedWriteRevision),
       },
-    )
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't complete Discovery. Please try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async saveTechStackDraft(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveTechStackDraft(existing, request, nowIso),
-      {
-        missingMessage: 'Draft project no longer exists.',
-        buildTransition: () => ({ type: 'tech-stack-draft' }),
+    const result = await saveTechStackDraftFn({
+      data: {
+        projectId: request.projectId,
+        techStackDraft: request.techStackDraft,
+        expectedRevision: requireExpectedRevision(request.expectedRevision),
+        expectedWriteRevision: requireExpectedWriteRevision(request.expectedWriteRevision),
       },
-    )
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save Tech Stack. Please try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async completeTechStackAndGenerateFeatures(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applyCompleteTechStackAndGenerateFeatures(existing, request, nowIso),
-      {
-        missingMessage: 'Draft project no longer exists.',
-        buildTransition: () => ({ type: 'tech-stack-completed' }),
+    const result = await completeTechStackAndGenerateFeaturesFn({
+      data: {
+        projectId: request.projectId,
+        techStackDraft: request.techStackDraft,
+        featureGenerationHandoff: request.featureGenerationHandoff,
+        expectedRevision: requireExpectedRevision(request.expectedRevision),
+        expectedWriteRevision: requireExpectedWriteRevision(request.expectedWriteRevision),
       },
-    )
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't complete Tech Stack. Please try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async saveFeatureCanvas(request) {

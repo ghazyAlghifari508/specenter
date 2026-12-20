@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight, ExternalLink, PanelLeftClose } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { resolveTechnology, TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-catalog'
+import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
+import { TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-logo-map'
 import type { ProjectRecord } from '@/schemas/project'
 import { buildUpstreamContextSummary } from '../domain/context-sync'
 

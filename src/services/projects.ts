@@ -1,4 +1,4 @@
-import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '@/schemas/discovery'
+import type { DiscoveryDraft } from '@/schemas/discovery'
 import type {
   InitialPrdHandoff,
   ProjectFeatureCanvasState,
@@ -96,7 +96,10 @@ export interface SaveDiscoveryDraftRequest {
   name?: string
   description?: string
   discoveryDraft: DiscoveryDraft
-  planningStage?: PlanningStage
+  /** Canonical project metadata revision precondition (required by the real server path). */
+  expectedRevision?: number
+  /** Discovery artifact write revision precondition (required by the real server path). */
+  expectedWriteRevision?: number
   delayMs?: number
 }
 
@@ -104,7 +107,10 @@ export interface CompleteDiscoveryRequest {
   ownerId: string
   projectId: string
   draft: DiscoveryDraft
-  confirmedDiscovery: ConfirmedDiscoveryContext
+  /** Canonical project metadata revision precondition (required by the real server path). */
+  expectedRevision?: number
+  /** Discovery artifact write revision precondition (required by the real server path). */
+  expectedWriteRevision?: number
   delayMs?: number
 }
 
@@ -112,7 +118,10 @@ export interface SaveTechStackDraftRequest {
   ownerId: string
   projectId: string
   techStackDraft: ProjectTechStackDraft
-  planningStage?: PlanningStage
+  /** Canonical project metadata revision precondition (required by the real server path). */
+  expectedRevision?: number
+  /** Tech Stack artifact write revision precondition (required by the real server path). */
+  expectedWriteRevision?: number
   delayMs?: number
 }
 
@@ -121,6 +130,10 @@ export interface CompleteTechStackRequest {
   projectId: string
   techStackDraft: ProjectTechStackDraft
   featureGenerationHandoff: FeatureGenerationHandoff
+  /** Canonical project metadata revision precondition (required by the real server path). */
+  expectedRevision?: number
+  /** Tech Stack artifact write revision precondition (required by the real server path). */
+  expectedWriteRevision?: number
   delayMs?: number
 }
 

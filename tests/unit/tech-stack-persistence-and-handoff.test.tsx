@@ -20,7 +20,7 @@ import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { ThemeProvider } from '@/lib/theme'
-import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import { createEmptyAnswer } from '@/schemas/discovery'
 import type { FeatureGenerationHandoff } from '@/schemas/tech-stack'
 import {
   clearMockProjectLibrary,
@@ -116,29 +116,14 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
   })
 
   async function seedSavedFintrack(projectService: ProjectService, projectId = 'proj_f12_save') {
-    const confirmed: ConfirmedDiscoveryContext = {
-      projectId,
-      projectName: 'Fintrack',
-      ideaText: 'Personal finance web application for tracking expenses.',
-      categoryKey: 'finance-fintrack',
-      analysisSummary: 'Summary.',
-      items: [],
-      confirmedAt: '2026-11-29T10:00:00.000Z',
-    }
-    const baseline = buildRecommendedBaseline({
-      projectName: 'Fintrack',
-      confirmedDiscovery: confirmed,
-      mode: 'complete',
-    })
-    const stackDraft = createDraftFromBaseline({ projectId, baseline })
-
+    const ideaText = 'Personal finance web application for tracking expenses.'
     const created = await projectService.createDraftProject({
       ownerId: TEST_USER.id,
       projectId,
       name: 'Fintrack',
-      description: confirmed.ideaText,
+      description: ideaText,
       discoveryDraft: {
-        ideaText: confirmed.ideaText,
+        ideaText,
         categoryKey: 'finance-fintrack',
         inferredName: 'Fintrack',
         analysisSummary: 'Summary.',
@@ -166,18 +151,26 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       },
     })
 
-    await projectService.completeDiscovery({
+    const completed = await projectService.completeDiscovery({
       ownerId: TEST_USER.id,
       projectId: created.id,
       draft: created.discoveryDraft!,
-      confirmedDiscovery: confirmed,
     })
+    const confirmed = completed.confirmedDiscovery
+    if (!confirmed) {
+      throw new Error('Expected canonical confirmed discovery')
+    }
+    const baseline = buildRecommendedBaseline({
+      projectName: 'Fintrack',
+      confirmedDiscovery: confirmed,
+      mode: 'complete',
+    })
+    const stackDraft = createDraftFromBaseline({ projectId, baseline })
 
     return projectService.saveTechStackDraft({
       ownerId: TEST_USER.id,
       projectId: created.id,
       techStackDraft: stackDraft,
-      planningStage: 'tech-stack',
     })
   }
 
@@ -348,7 +341,8 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
     await clickButton(document.body, 'Apply')
     await flushUi()
 
-    // Now update confirmed discovery answers -> triggers Requirements changed
+    // Now update a Discovery answer -> canonical confirmed content changes and
+    // the Tech Stack page reports changed requirements.
     const latest = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: created.id,
@@ -356,10 +350,16 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
     await projectService.completeDiscovery({
       ownerId: TEST_USER.id,
       projectId: created.id,
-      draft: latest!.discoveryDraft!,
-      confirmedDiscovery: {
-        ...latest!.confirmedDiscovery!,
-        ideaText: 'Personal finance web application with shared household budgets and forecasting.',
+      draft: {
+        ...latest!.discoveryDraft!,
+        answers: {
+          ...latest!.discoveryDraft!.answers,
+          BL01: {
+            ...createEmptyAnswer('BL01'),
+            otherSelected: true,
+            otherText: 'Households managing shared budgets and forecasting',
+          },
+        },
       },
     })
 

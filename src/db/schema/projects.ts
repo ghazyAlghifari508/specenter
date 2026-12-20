@@ -10,8 +10,9 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { DiscoveryDraft } from '../../schemas/discovery'
+import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '../../schemas/discovery'
 import type { PlanningStage, ProjectLifecycle } from '../../schemas/project'
+import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '../../schemas/tech-stack'
 import { accounts } from './account'
 
 /**
@@ -40,10 +41,22 @@ export const projects = pgTable(
     lifecycle: text('lifecycle').$type<ProjectLifecycle>().notNull().default('active'),
     planningStage: text('planning_stage').$type<PlanningStage>().notNull().default('idea'),
     isDraft: boolean('is_draft').notNull().default(false),
-    /** Validated initial (and last canonical) Discovery draft state. */
+    /** Canonical Discovery draft state (initial, editable draft, and last draft). */
     discoveryDraft: jsonb('discovery_draft').$type<DiscoveryDraft | null>(),
+    /** Persisted confirmed Discovery context. */
+    confirmedDiscovery: jsonb('confirmed_discovery').$type<ConfirmedDiscoveryContext | null>(),
+    /** Persisted Tech Stack draft including selections, baseline, and compatibility. */
+    techStackDraft: jsonb('tech_stack_draft').$type<ProjectTechStackDraft | null>(),
+    /** Persisted Feature Generation handoff for the current confirmed stack. */
+    featureGenerationHandoff: jsonb(
+      'feature_generation_handoff',
+    ).$type<FeatureGenerationHandoff | null>(),
     /** Optimistic-concurrency revision for canonical project metadata writes. */
     revision: integer('revision').notNull().default(0),
+    /** Monotonic write concurrency revision for the Discovery artifact. */
+    discoveryWriteRevision: integer('discovery_write_revision').notNull().default(0),
+    /** Monotonic write concurrency revision for the Tech Stack artifact + handoff. */
+    techStackWriteRevision: integer('tech_stack_write_revision').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -56,6 +69,8 @@ export const projects = pgTable(
       sql`${table.planningStage} in ('idea', 'discovery', 'tech-stack', 'features', 'workspace')`,
     ),
     check('projects_revision_valid', sql`${table.revision} >= 0`),
+    check('projects_discovery_write_revision_valid', sql`${table.discoveryWriteRevision} >= 0`),
+    check('projects_tech_stack_write_revision_valid', sql`${table.techStackWriteRevision} >= 0`),
     check('projects_name_not_blank', sql`char_length(btrim(${table.name})) > 0`),
     check(
       'projects_archive_metadata_valid',

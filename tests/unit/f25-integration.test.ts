@@ -412,19 +412,19 @@ describe('F25 group B — planning pipeline', () => {
       ownerId: USER.id,
       projectId: created.id,
       discoveryDraft,
-      planningStage: 'discovery',
     })
     expect(saved.id).toBe(created.id)
+    expect(saved.discoveryWriteRevision).toBe(1)
 
     const completed = await projects.completeDiscovery({
       ownerId: USER.id,
       projectId: created.id,
       draft: discoveryDraft,
-      confirmedDiscovery: { ...confirmedDiscovery, projectId: created.id },
     })
     expect(completed.id).toBe(created.id)
     expect(completed.planningStage).toBe('tech-stack')
-    expect(completed.confirmedDiscovery?.items).toHaveLength(1)
+    expect(completed.confirmedDiscovery?.projectId).toBe(created.id)
+    expect(completed.confirmedDiscovery?.items.some((item) => item.questionId === 'dq1')).toBe(true)
 
     const all = await projects.listProjects({ ownerId: USER.id })
     expect(all.map((project) => project.id)).toEqual([created.id])

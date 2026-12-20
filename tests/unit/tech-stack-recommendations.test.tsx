@@ -298,7 +298,6 @@ describe('F12 Recommendations, Categories, Partial Recovery & Cancellation', () 
       ownerId: TEST_USER.id,
       projectId: created.id,
       draft: created.discoveryDraft!,
-      confirmedDiscovery: confirmed,
     })
     return created
   }

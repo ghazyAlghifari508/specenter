@@ -12,7 +12,11 @@ import {
 } from './prd'
 import { TaskGenerationResultSchema, TaskWorkspaceStateSchema } from './task'
 import { ProjectDesignDirectionSchema, ProjectDesignGenerationResultSchema } from './design'
-import { ConfirmedDiscoveryContextSchema, DiscoveryDraftSchema } from './discovery'
+import {
+  ConfirmedDiscoveryContextSchema,
+  DiscoveryDraftInputSchema,
+  DiscoveryDraftSchema,
+} from './discovery'
 import { FeatureGenerationHandoffSchema, ProjectTechStackDraftSchema } from './tech-stack'
 import { ProjectAssistantStateSchema } from './project-assistant'
 
@@ -91,6 +95,10 @@ export const ProjectRecordSchema = z.object({
   confirmedDiscovery: ConfirmedDiscoveryContextSchema.nullable().optional(),
   techStackDraft: ProjectTechStackDraftSchema.nullable().optional(),
   featureGenerationHandoff: FeatureGenerationHandoffSchema.nullable().optional(),
+  /** Monotonic write revision for the Discovery artifact (draft + confirmed context). */
+  discoveryWriteRevision: z.number().int().min(0).optional(),
+  /** Monotonic write revision for the Tech Stack artifact (draft + feature handoff). */
+  techStackWriteRevision: z.number().int().min(0).optional(),
   featureCanvasState: ProjectFeatureCanvasStateSchema.nullable().optional(),
   wireframeState: ProjectWireframeStateSchema.nullable().optional(),
   initialPrdHandoff: InitialPrdHandoffSchema.nullable().optional(),
@@ -135,8 +143,12 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   taskGraphPreview: true,
   discoveryDraft: true,
   confirmedDiscovery: true,
+  techStackDraft: true,
+  featureGenerationHandoff: true,
 }).extend({
   revision: z.number().int().min(0),
+  discoveryWriteRevision: z.number().int().min(0),
+  techStackWriteRevision: z.number().int().min(0),
 })
 export type CanonicalProjectRecord = z.infer<typeof CanonicalProjectRecordSchema>
 
@@ -212,16 +224,6 @@ export type GetProjectInput = z.infer<typeof GetProjectInputSchema>
 export const ProjectWorkspaceTransitionSchema = z.discriminatedUnion('type', [
   z
     .object({
-      type: z.literal('discovery-draft'),
-      name: z.string().trim().min(1, EMPTY_NAME_ERROR),
-      description: z.string(),
-    })
-    .strict(),
-  z.object({ type: z.literal('discovery-completed') }).strict(),
-  z.object({ type: z.literal('tech-stack-draft') }).strict(),
-  z.object({ type: z.literal('tech-stack-completed') }).strict(),
-  z
-    .object({
       type: z.literal('feature-canvas-saved'),
       name: z.string().trim().min(1, EMPTY_NAME_ERROR),
     })
@@ -250,6 +252,107 @@ export const TransitionProjectWorkspaceInputSchema = z
   })
   .strict()
 export type TransitionProjectWorkspaceInput = z.infer<typeof TransitionProjectWorkspaceInputSchema>
+
+/**
+ * P05 authenticated transport inputs. Owner identity, lifecycle, planning
+ * stage, timestamps, and server-managed revisions are never accepted here.
+ * Both the project metadata revision and the artifact write revision describe
+ * the exact snapshot the client edited.
+ */
+export const SaveDiscoveryDraftInputSchema = z
+  .object({
+    projectId: ProjectIdSchema,
+    name: z.string().trim().min(1, EMPTY_NAME_ERROR).optional(),
+    description: z.string().max(20_000).optional(),
+    discoveryDraft: DiscoveryDraftInputSchema,
+    expectedRevision: z.number().int().min(0),
+    expectedWriteRevision: z.number().int().min(0),
+  })
+  .strict()
+export type SaveDiscoveryDraftInput = z.infer<typeof SaveDiscoveryDraftInputSchema>
+
+export const CompleteDiscoveryInputSchema = z
+  .object({
+    projectId: ProjectIdSchema,
+    draft: DiscoveryDraftInputSchema,
+    expectedRevision: z.number().int().min(0),
+    expectedWriteRevision: z.number().int().min(0),
+  })
+  .strict()
+export type CompleteDiscoveryInput = z.infer<typeof CompleteDiscoveryInputSchema>
+
+const ProjectTechStackDraftInputSchema = ProjectTechStackDraftSchema.superRefine(
+  (draft, context) => {
+    if (draft.categories.length > 100) {
+      context.addIssue({
+        code: 'custom',
+        path: ['categories'],
+        message: 'Tech Stack draft has too many categories.',
+      })
+    }
+    if (draft.selections.length > 200) {
+      context.addIssue({
+        code: 'custom',
+        path: ['selections'],
+        message: 'Tech Stack draft has too many selections.',
+      })
+    }
+    if (draft.baseline && draft.baseline.items.length > 100) {
+      context.addIssue({
+        code: 'custom',
+        path: ['baseline', 'items'],
+        message: 'Tech Stack baseline has too many items.',
+      })
+    }
+    if (Object.keys(draft.customTechnologies).length > 100) {
+      context.addIssue({
+        code: 'custom',
+        path: ['customTechnologies'],
+        message: 'Tech Stack draft has too many custom technologies.',
+      })
+    }
+  },
+)
+
+export const SaveTechStackDraftInputSchema = z
+  .object({
+    projectId: ProjectIdSchema,
+    techStackDraft: ProjectTechStackDraftInputSchema,
+    expectedRevision: z.number().int().min(0),
+    expectedWriteRevision: z.number().int().min(0),
+  })
+  .strict()
+export type SaveTechStackDraftInput = z.infer<typeof SaveTechStackDraftInputSchema>
+
+const FeatureGenerationHandoffInputSchema = FeatureGenerationHandoffSchema.superRefine(
+  (handoff, context) => {
+    if (handoff.seedNodes.length > 2_000) {
+      context.addIssue({
+        code: 'custom',
+        path: ['seedNodes'],
+        message: 'Feature Generation handoff has too many seed nodes.',
+      })
+    }
+    if (handoff.seedNodes.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['seedNodes'],
+        message: 'Feature Generation handoff requires seed nodes.',
+      })
+    }
+  },
+)
+
+export const CompleteTechStackInputSchema = z
+  .object({
+    projectId: ProjectIdSchema,
+    techStackDraft: ProjectTechStackDraftInputSchema,
+    featureGenerationHandoff: FeatureGenerationHandoffInputSchema,
+    expectedRevision: z.number().int().min(0),
+    expectedWriteRevision: z.number().int().min(0),
+  })
+  .strict()
+export type CompleteTechStackInput = z.infer<typeof CompleteTechStackInputSchema>
 
 export function validateProjectName(rawName: string): {
   valid: boolean

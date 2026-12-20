@@ -1,9 +1,13 @@
 import '@tanstack/react-start/server-only'
 import {
+  CompleteDiscoveryInputSchema,
+  CompleteTechStackInputSchema,
   CreateDraftProjectInputSchema,
   GetProjectInputSchema,
   ProjectLifecycleInputSchema,
   RenameProjectInputSchema,
+  SaveDiscoveryDraftInputSchema,
+  SaveTechStackDraftInputSchema,
   TransitionProjectWorkspaceInputSchema,
   createProjectIdentifier,
   validateProjectName,
@@ -15,6 +19,13 @@ import {
 } from '@/server/auth/request-account'
 import { createServerLogger } from '@/server/logger'
 import { toProjectRecord } from '@/server/projects/records'
+import {
+  completeDiscoveryRow,
+  completeTechStackAndGenerateFeaturesRow,
+  saveDiscoveryDraftRow,
+  saveTechStackDraftRow,
+  type PlanningMutationResult,
+} from '@/server/projects/planning-store'
 import {
   applyWorkspaceTransitionRow,
   archiveProjectRow,
@@ -58,7 +69,17 @@ function failureFromMutation(
       return { ok: false, reason: 'planning-locked' }
     case 'invalid-transition':
       return { ok: false, reason: 'invalid-transition' }
+    case 'invalid':
+      return { ok: false, reason: 'invalid' }
+    case 'conflict':
+      return { ok: false, reason: 'conflict' }
   }
+}
+
+function failureFromPlanningMutation(
+  result: Extract<PlanningMutationResult, { status: 'failed' }>,
+): ProjectOperationFailure {
+  return failureFromMutation(result)
 }
 
 /** Lists active and archived canonical projects owned by the authenticated account. */
@@ -241,6 +262,105 @@ export async function deleteProject(
       return failureFromMutation(result)
     }
     return { ok: true, deletedId: parsed.data.projectId }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/** Saves the authenticated owner's Discovery draft with write-revision protection. */
+export async function saveDiscoveryDraft(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = SaveDiscoveryDraftInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await saveDiscoveryDraftRow({
+      ...parsed.data,
+      ownerId: account.accountId,
+    })
+    if (result.status === 'failed') {
+      return failureFromPlanningMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/** Completes Discovery atomically: draft, confirmed context, and stage transition. */
+export async function completeDiscovery(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = CompleteDiscoveryInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await completeDiscoveryRow({
+      ...parsed.data,
+      ownerId: account.accountId,
+    })
+    if (result.status === 'failed') {
+      return failureFromPlanningMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/** Saves the authenticated owner's Tech Stack draft for the confirmed Discovery. */
+export async function saveTechStackDraft(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = SaveTechStackDraftInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await saveTechStackDraftRow({
+      ...parsed.data,
+      ownerId: account.accountId,
+    })
+    if (result.status === 'failed') {
+      return failureFromPlanningMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
+  } catch (error) {
+    return failureFromError(error)
+  }
+}
+
+/**
+ * Completes Tech Stack and persists the validated Feature Generation handoff
+ * atomically with the transition to the `features` planning stage.
+ */
+export async function completeTechStackAndGenerateFeatures(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = CompleteTechStackInputSchema.safeParse(input)
+  if (!parsed.success) {
+    return { ok: false, reason: 'invalid' }
+  }
+  try {
+    const account = await requireAuthenticatedAccount(request)
+    const result = await completeTechStackAndGenerateFeaturesRow({
+      ...parsed.data,
+      ownerId: account.accountId,
+    })
+    if (result.status === 'failed') {
+      return failureFromPlanningMutation(result)
+    }
+    return { ok: true, project: toProjectRecord(result.row) }
   } catch (error) {
     return failureFromError(error)
   }

@@ -4,22 +4,34 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
-import { useProjectsQuery } from '@/features/projects/hooks/use-projects'
-import type { DiscoveryDraft } from '@/schemas/discovery'
+import {
+  projectQueryKeys,
+  useProjectsQuery,
+  useSaveDiscoveryDraftMutation,
+} from '@/features/projects/hooks/use-projects'
+import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '@/schemas/discovery'
 import type { CanonicalProjectRecord } from '@/schemas/project'
+import {
+  computeDiscoveryRevision,
+  computeStackRevision,
+  type FeatureGenerationHandoff,
+  type ProjectTechStackDraft,
+} from '@/schemas/tech-stack'
 import {
   TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY,
   applyProjectArtifactOverlay,
+  applyProjectArtifactOverlays,
   readProjectArtifactOverlay,
-  removeProjectArtifactOverlayEverywhere,
   writeProjectArtifactOverlay,
 } from '@/services/project-artifacts'
 import { serverProjectService } from '@/services/project-client'
 import {
   MOCK_PROJECTS_STORAGE_KEY,
   clearMockProjectLibrary,
+  createMockProjectService,
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
+import type { ProjectRecord } from '@/schemas/project'
 
 const projectFns = vi.hoisted(() => ({
   listProjectsFn: vi.fn(),
@@ -29,6 +41,10 @@ const projectFns = vi.hoisted(() => ({
   archiveProjectFn: vi.fn(),
   restoreProjectFn: vi.fn(),
   deleteProjectFn: vi.fn(),
+  saveDiscoveryDraftFn: vi.fn(),
+  completeDiscoveryFn: vi.fn(),
+  saveTechStackDraftFn: vi.fn(),
+  completeTechStackAndGenerateFeaturesFn: vi.fn(),
   transitionProjectWorkspaceFn: vi.fn(),
 }))
 
@@ -40,6 +56,10 @@ const OWNER_A = '11111111-1111-4111-8111-111111111111'
 const OWNER_B = '22222222-2222-4222-8222-222222222222'
 const PROJECT_ID = 'proj_adapter_workspace'
 const NOW = '2026-12-01T10:00:00.000Z'
+
+interface RawArtifactEnvelope {
+  owners?: Record<string, Record<string, Record<string, unknown>>>
+}
 
 function makeDiscoveryDraft(overrides: Partial<DiscoveryDraft> = {}): DiscoveryDraft {
   return {
@@ -56,6 +76,87 @@ function makeDiscoveryDraft(overrides: Partial<DiscoveryDraft> = {}): DiscoveryD
   }
 }
 
+function makeConfirmedDiscovery(
+  overrides: Partial<ConfirmedDiscoveryContext> = {},
+): ConfirmedDiscoveryContext {
+  const draft = makeDiscoveryDraft()
+  return {
+    projectId: PROJECT_ID,
+    projectName: 'Atlas Planner',
+    ideaText: draft.ideaText,
+    categoryKey: draft.categoryKey,
+    analysisSummary: draft.analysisSummary,
+    items: [],
+    resolvedConflictIds: [],
+    confirmedAt: NOW,
+    ...overrides,
+  }
+}
+
+function makeStackDraft(
+  confirmedDiscovery: ConfirmedDiscoveryContext,
+  overrides: Partial<ProjectTechStackDraft> = {},
+): ProjectTechStackDraft {
+  const categories = [
+    {
+      id: 'frontend',
+      name: 'Frontend',
+      description: 'Client UI',
+      required: true,
+      isCustom: false,
+    },
+  ]
+  const selections = [
+    {
+      categoryId: 'frontend',
+      technologyId: 'react',
+      recommendationStatus: 'recommended' as const,
+      rationale: 'Recommended frontend.',
+    },
+  ]
+  const customTechnologies = {}
+  const stackRevision = computeStackRevision({ categories, selections, customTechnologies })
+  return {
+    projectId: PROJECT_ID,
+    discoveryRevision: computeDiscoveryRevision(confirmedDiscovery),
+    stackRevision,
+    categories,
+    baseline: null,
+    selections,
+    customTechnologies,
+    compatibility: { stackRevision, status: 'compatible', issues: [] },
+    updatedAt: NOW,
+    ...overrides,
+  }
+}
+
+function makeHandoff(
+  confirmedDiscovery: ConfirmedDiscoveryContext,
+  draft: ProjectTechStackDraft,
+  overrides: Partial<FeatureGenerationHandoff> = {},
+): FeatureGenerationHandoff {
+  return {
+    operationId: 'gen_test_1',
+    projectId: PROJECT_ID,
+    projectName: 'Atlas Planner',
+    discoveryRevision: computeDiscoveryRevision(confirmedDiscovery),
+    stackRevision: draft.stackRevision,
+    status: 'ready',
+    confirmedDiscovery,
+    categories: draft.categories,
+    selections: draft.selections,
+    customTechnologies: draft.customTechnologies,
+    seedNodes: [
+      { id: 'node_root', parentId: null, kind: 'project', title: 'Atlas Planner' },
+      { id: 'mod_core', parentId: 'node_root', kind: 'module', title: 'Core' },
+      { id: 'feat_home', parentId: 'mod_core', kind: 'feature', title: 'Home' },
+      { id: 'sub_home', parentId: 'feat_home', kind: 'subfeature', title: 'Overview' },
+    ],
+    generatedAt: NOW,
+    ...overrides,
+  }
+}
+
 function makeCanonical(overrides: Partial<CanonicalProjectRecord> = {}): CanonicalProjectRecord {
   return {
     id: PROJECT_ID,
@@ -66,6 +167,8 @@ function makeCanonical(overrides: Partial<CanonicalProjectRecord> = {}): Canonic
     planningStage: 'discovery',
     isDraft: true,
     revision: 0,
+    discoveryWriteRevision: 0,
+    techStackWriteRevision: 0,
     createdAt: NOW,
     updatedAt: NOW,
     archivedAt: null,
@@ -79,20 +182,38 @@ function makeCanonical(overrides: Partial<CanonicalProjectRecord> = {}): Canonic
     taskGraphPreview: null,
     discoveryDraft: makeDiscoveryDraft(),
     confirmedDiscovery: null,
+    techStackDraft: null,
+    featureGenerationHandoff: null,
     ...overrides,
   }
 }
 
-function seedLocalArtifactPreview(ownerId = OWNER_A, projectId = PROJECT_ID) {
+function writeDeferredOverlay(ownerId = OWNER_A, projectId = PROJECT_ID) {
   writeProjectArtifactOverlay(ownerId, projectId, {
-    mainPreview: {
-      kind: 'prd',
-      documentLabel: 'Spec',
-      overviewHeading: 'Local artifact preview',
-      guidanceText: 'Deferred local artifact',
+    downstreamArtifactStatus: {
+      acNeedsReview: true,
+      tasksNeedsReview: false,
+      affectedRequirementIds: ['REQ-1'],
     },
-    discoveryDraft: makeDiscoveryDraft({ ideaText: 'Locally edited discovery draft' }),
   })
+}
+
+function writeLegacyOverlay(
+  ownerId: string,
+  projectId: string,
+  entry: Record<string, unknown>,
+): void {
+  window.localStorage.setItem(
+    TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY,
+    JSON.stringify({
+      version: 1,
+      owners: {
+        [ownerId]: {
+          [projectId]: entry,
+        },
+      },
+    }),
+  )
 }
 
 async function flushUi(rounds = 6) {
@@ -103,7 +224,7 @@ async function flushUi(rounds = 6) {
   }
 }
 
-describe('P04 server project service adapter', () => {
+describe('P05 server project service adapter', () => {
   beforeEach(() => {
     window.localStorage.clear()
     clearMockProjectLibrary()
@@ -115,11 +236,30 @@ describe('P04 server project service adapter', () => {
     vi.restoreAllMocks()
   })
 
-  it('delegates list/get to server transport, attaches only the canonical owner overlay, and preserves legacy data', async () => {
+  it('delegates list/get to server transport, merges deferred artifacts only, keeps canonical P05 fields authoritative, and preserves legacy data', async () => {
     seedMockProjectLibrary({ ownerId: OWNER_A })
     const legacyBefore = window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)
     expect(legacyBefore).not.toBeNull()
-    seedLocalArtifactPreview()
+
+    // Existing v1 envelope contains both retired P05 fields and a valid deferred artifact.
+    writeLegacyOverlay(OWNER_A, PROJECT_ID, {
+      discoveryDraft: makeDiscoveryDraft({ ideaText: 'Legacy local discovery draft' }),
+      confirmedDiscovery: makeConfirmedDiscovery({ ideaText: 'Legacy local confirmation' }),
+      techStackDraft: null,
+      featureGenerationHandoff: null,
+      downstreamArtifactStatus: {
+        acNeedsReview: true,
+        tasksNeedsReview: false,
+        affectedRequirementIds: ['REQ-1'],
+      },
+      mainPreview: {
+        kind: 'prd',
+        documentLabel: 'Stale local preview',
+        overviewHeading: 'Local artifact preview',
+        guidanceText: 'Deferred local artifact',
+      },
+    })
+
     const canonical = makeCanonical()
     projectFns.listProjectsFn.mockResolvedValue({ ok: true, projects: [canonical] })
     projectFns.getProjectFn.mockResolvedValue({ ok: true, project: canonical })
@@ -129,9 +269,13 @@ describe('P04 server project service adapter', () => {
     expect(projects).toHaveLength(1)
     expect(projects[0]?.name).toBe('Atlas Planner')
     expect(projects[0]?.ownerId).toBe(OWNER_A)
-    expect(projects[0]?.revision).toBe(0)
-    expect(projects[0]?.mainPreview.documentLabel).toBe('Spec')
-    expect(projects[0]?.discoveryDraft?.ideaText).toBe('Locally edited discovery draft')
+    expect(projects[0]?.discoveryWriteRevision).toBe(0)
+    // Canonical P05 fields and canonical discovery-stage preview win.
+    expect(projects[0]?.discoveryDraft?.ideaText).toBe('Initial idea text')
+    expect(projects[0]?.confirmedDiscovery).toBeNull()
+    expect(projects[0]?.mainPreview.documentLabel).toBe('Idea Brief')
+    // Valid deferred artifact survives legacy decoding.
+    expect(projects[0]?.downstreamArtifactStatus?.acNeedsReview).toBe(true)
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(legacyBefore)
 
     const project = await serverProjectService.getProject({
@@ -139,8 +283,9 @@ describe('P04 server project service adapter', () => {
       projectId: PROJECT_ID,
     })
     expect(projectFns.getProjectFn).toHaveBeenCalledWith({ data: { projectId: PROJECT_ID } })
-    expect(project?.name).toBe('Atlas Planner')
-    expect(project?.mainPreview.documentLabel).toBe('Spec')
+    expect(project?.discoveryDraft?.ideaText).toBe('Initial idea text')
+    expect(project?.confirmedDiscovery).toBeNull()
+    expect(project?.downstreamArtifactStatus?.acNeedsReview).toBe(true)
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(legacyBefore)
 
     // Missing project returns null; database failure surfaces an error and never
@@ -161,9 +306,7 @@ describe('P04 server project service adapter', () => {
     ).rejects.toThrow('Could not load project')
   })
 
-  it('prevents local overlay data from overriding canonical metadata and isolates accounts', async () => {
-    // Corrupt/hostile overlay attempting to set canonical columns is rejected
-    // outright by the artifact-only schema.
+  it('prevents local overlay data from overriding canonical metadata/P05 fields, isolates accounts, and salvages valid deferred fields', async () => {
     window.localStorage.setItem(
       TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY,
       JSON.stringify({
@@ -176,7 +319,9 @@ describe('P04 server project service adapter', () => {
               lifecycle: 'archived',
               planningStage: 'workspace',
               revision: 99,
+              discoveryWriteRevision: 44,
               updatedAt: '2030-01-01T00:00:00.000Z',
+              discoveryDraft: makeDiscoveryDraft({ ideaText: 'Hijacked draft' }),
             },
           },
         },
@@ -190,15 +335,50 @@ describe('P04 server project service adapter', () => {
     })
     expect(project).toEqual(canonical)
 
-    // Valid overlay for Owner A is never attached to Owner B's canonical project.
-    seedLocalArtifactPreview(OWNER_A, PROJECT_ID)
+    // Valid deferred overlay for Owner A is never attached to Owner B's project.
+    writeDeferredOverlay(OWNER_A, PROJECT_ID)
     const canonicalForB = makeCanonical({ ownerId: OWNER_B })
-    expect(applyProjectArtifactOverlay(canonicalForB).mainPreview.documentLabel).toBe('Idea Brief')
-    expect(applyProjectArtifactOverlay(canonical).mainPreview.documentLabel).toBe('Spec')
+    expect(applyProjectArtifactOverlay(canonicalForB).downstreamArtifactStatus).toBeUndefined()
+    expect(applyProjectArtifactOverlay(canonical).downstreamArtifactStatus?.acNeedsReview).toBe(
+      true,
+    )
+
+    // One malformed deferred field does not discard a valid sibling field.
+    const corruptProjectId = 'proj_corrupt_deferred'
+    window.localStorage.setItem(
+      TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        owners: {
+          [OWNER_A]: {
+            [PROJECT_ID]: {
+              featureCanvasState: { invalid: true },
+              downstreamArtifactStatus: {
+                acNeedsReview: true,
+                tasksNeedsReview: false,
+                affectedRequirementIds: ['REQ-2'],
+              },
+            },
+            [corruptProjectId]: {
+              featureCanvasState: { invalid: true },
+            },
+          },
+        },
+      }),
+    )
+    const decoded = readProjectArtifactOverlay(OWNER_A, PROJECT_ID)
+    expect(decoded?.featureCanvasState).toBeUndefined()
+    expect(decoded?.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-2'])
+
+    // Batch decoding also keeps unrelated projects when one entry is corrupt.
+    const fixtures = [canonical, makeCanonical({ id: corruptProjectId, planningStage: 'features' })]
+    const merged = applyProjectArtifactOverlays(fixtures)
+    expect(merged[0]?.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-2'])
+    expect(merged[1]?.featureCanvasState).toBeUndefined()
   })
 
-  it('sends only allowed mutation fields, requires revision, and preserves/removes overlay coherently', async () => {
-    seedLocalArtifactPreview(OWNER_A, PROJECT_ID)
+  it('sends only allowed mutation fields, requires revision preconditions, and preserves/removes deferred overlay coherently', async () => {
+    writeDeferredOverlay(OWNER_A, PROJECT_ID)
 
     projectFns.createDraftProjectFn.mockResolvedValue({
       ok: true,
@@ -254,7 +434,7 @@ describe('P04 server project service adapter', () => {
     })
     expect(renamed.name).toBe('Renamed')
     expect(renamed.revision).toBe(1)
-    expect(renamed.mainPreview.documentLabel).toBe('Spec')
+    expect(renamed.downstreamArtifactStatus?.acNeedsReview).toBe(true)
 
     projectFns.archiveProjectFn.mockResolvedValue({
       ok: true,
@@ -273,7 +453,7 @@ describe('P04 server project service adapter', () => {
       data: { projectId: PROJECT_ID, expectedRevision: 1 },
     })
     expect(archived.lifecycle).toBe('archived')
-    expect(archived.mainPreview.documentLabel).toBe('Spec')
+    expect(archived.downstreamArtifactStatus?.acNeedsReview).toBe(true)
 
     projectFns.restoreProjectFn.mockResolvedValue({
       ok: true,
@@ -285,7 +465,7 @@ describe('P04 server project service adapter', () => {
       expectedRevision: 2,
     })
     expect(restored.lifecycle).toBe('active')
-    expect(restored.mainPreview.documentLabel).toBe('Spec')
+    expect(restored.downstreamArtifactStatus?.acNeedsReview).toBe(true)
     expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)).not.toBeNull()
 
     projectFns.deleteProjectFn.mockResolvedValue({ ok: true, deletedId: PROJECT_ID })
@@ -297,193 +477,334 @@ describe('P04 server project service adapter', () => {
     expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)).toBeNull()
   })
 
-  it('runs the workspace compatibility flow through narrow server transitions and the local overlay', async () => {
+  it('routes all four P05 methods through authenticated server functions with write-revision preconditions and never writes P05 fields to the overlay', async () => {
+    writeLegacyOverlay(OWNER_A, PROJECT_ID, {
+      discoveryDraft: makeDiscoveryDraft({ ideaText: 'Legacy draft kept on disk' }),
+      downstreamArtifactStatus: {
+        acNeedsReview: true,
+        tasksNeedsReview: false,
+        affectedRequirementIds: ['REQ-1'],
+      },
+    })
+    const rawBefore = window.localStorage.getItem(TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY)
+
     let serverProject = makeCanonical({
       planningStage: 'discovery',
       revision: 0,
+      discoveryWriteRevision: 0,
+      techStackWriteRevision: 0,
       updatedAt: NOW,
     })
+    const nextTimestamp = (base: string, offsetMs: number) =>
+      new Date(Date.parse(base) + offsetMs).toISOString()
+
     projectFns.getProjectFn.mockImplementation(async () => ({
       ok: true,
       project: serverProject,
     }))
-    projectFns.transitionProjectWorkspaceFn.mockImplementation(
+    projectFns.saveDiscoveryDraftFn.mockImplementation(
       async ({
         data,
       }: {
         data: {
           projectId: string
-          transition: { type: string; name?: string; description?: string }
+          name?: string
+          description?: string
+          discoveryDraft: DiscoveryDraft
+          expectedRevision: number
+          expectedWriteRevision: number
         }
       }) => {
-        const { transition } = data
-        const nextRevision = serverProject.revision + 1
-        const nextUpdatedAt = new Date(Date.parse(serverProject.updatedAt) + 1000).toISOString()
-        if (transition.type === 'discovery-draft') {
-          serverProject = {
-            ...serverProject,
-            name: transition.name ?? serverProject.name,
-            description: transition.description ?? serverProject.description,
-            planningStage: 'discovery',
-            revision: nextRevision,
-            updatedAt: nextUpdatedAt,
-          }
-        } else if (transition.type === 'discovery-completed') {
-          serverProject = {
-            ...serverProject,
-            planningStage: 'tech-stack',
-            revision: nextRevision,
-            updatedAt: nextUpdatedAt,
-          }
-        } else if (transition.type === 'workspace-saved') {
-          serverProject = { ...serverProject, revision: nextRevision, updatedAt: nextUpdatedAt }
+        const updatedAt = nextTimestamp(serverProject.updatedAt, 1000)
+        serverProject = {
+          ...serverProject,
+          name: data.name ?? serverProject.name,
+          description: data.description ?? serverProject.description,
+          discoveryDraft: { ...data.discoveryDraft, updatedAt },
+          discoveryWriteRevision: serverProject.discoveryWriteRevision + 1,
+          updatedAt,
+          mainPreview: {
+            kind: 'brief',
+            documentLabel: 'Discovery Brief',
+            overviewHeading: 'Discovery progress',
+            guidanceText: 'Saved discovery',
+          },
         }
         return { ok: true, project: serverProject }
       },
     )
-    projectFns.renameProjectFn.mockImplementation(async ({ data }: { data: { name: string } }) => {
-      serverProject = {
-        ...serverProject,
-        name: data.name,
-        revision: serverProject.revision + 1,
-        updatedAt: new Date(Date.parse(serverProject.updatedAt) + 1000).toISOString(),
-      }
-      return { ok: true, project: serverProject }
-    })
+    projectFns.completeDiscoveryFn.mockImplementation(
+      async ({
+        data,
+      }: {
+        data: {
+          projectId: string
+          draft: DiscoveryDraft
+          expectedRevision: number
+          expectedWriteRevision: number
+        }
+      }) => {
+        const updatedAt = nextTimestamp(serverProject.updatedAt, 1000)
+        const confirmed = makeConfirmedDiscovery({
+          confirmedAt: updatedAt,
+          projectName: serverProject.name,
+          ideaText: data.draft.ideaText,
+        })
+        serverProject = {
+          ...serverProject,
+          planningStage: 'tech-stack',
+          isDraft: true,
+          revision: serverProject.revision + 1,
+          discoveryWriteRevision: serverProject.discoveryWriteRevision + 1,
+          discoveryDraft: { ...data.draft, viewMode: 'review', updatedAt },
+          confirmedDiscovery: confirmed,
+          updatedAt,
+          mainPreview: {
+            kind: 'brief',
+            documentLabel: 'Discovery Brief',
+            overviewHeading: 'Confirmed discovery scope',
+            guidanceText: confirmed.analysisSummary,
+          },
+        }
+        return { ok: true, project: serverProject }
+      },
+    )
+    projectFns.saveTechStackDraftFn.mockImplementation(
+      async ({
+        data,
+      }: {
+        data: {
+          projectId: string
+          techStackDraft: ProjectTechStackDraft
+          expectedRevision: number
+          expectedWriteRevision: number
+        }
+      }) => {
+        const updatedAt = nextTimestamp(serverProject.updatedAt, 1000)
+        serverProject = {
+          ...serverProject,
+          techStackDraft: { ...data.techStackDraft, updatedAt },
+          techStackWriteRevision: serverProject.techStackWriteRevision + 1,
+          updatedAt,
+          mainPreview: {
+            kind: 'brief',
+            documentLabel: 'Tech Stack Brief',
+            overviewHeading: 'Tech stack selection',
+            guidanceText: '1 of 1 categories selected',
+          },
+        }
+        return { ok: true, project: serverProject }
+      },
+    )
+    projectFns.completeTechStackAndGenerateFeaturesFn.mockImplementation(
+      async ({
+        data,
+      }: {
+        data: {
+          projectId: string
+          techStackDraft: ProjectTechStackDraft
+          featureGenerationHandoff: FeatureGenerationHandoff
+          expectedRevision: number
+          expectedWriteRevision: number
+        }
+      }) => {
+        const updatedAt = nextTimestamp(serverProject.updatedAt, 1000)
+        serverProject = {
+          ...serverProject,
+          planningStage: 'features',
+          isDraft: true,
+          revision: serverProject.revision + 1,
+          techStackWriteRevision: serverProject.techStackWriteRevision + 1,
+          techStackDraft: { ...data.techStackDraft, updatedAt },
+          featureGenerationHandoff: {
+            ...data.featureGenerationHandoff,
+            projectName: serverProject.name,
+            generatedAt: updatedAt,
+          },
+          updatedAt,
+        }
+        return { ok: true, project: serverProject }
+      },
+    )
 
-    // Existing workspace consumer receives a valid project contract from create/get.
-    projectFns.createDraftProjectFn.mockResolvedValue({ ok: true, project: serverProject })
-    const created = await serverProjectService.createDraftProject({
-      ownerId: OWNER_A,
-      name: 'Atlas Planner',
-      description: 'Initial idea text',
-      discoveryDraft: makeDiscoveryDraft(),
-    })
-    expect(created.discoveryDraft?.ideaText).toBe('Initial idea text')
-
-    const opened = await serverProjectService.getProject({
-      ownerId: OWNER_A,
-      projectId: PROJECT_ID,
-    })
-    expect(opened?.planningStage).toBe('discovery')
-
-    // Discovery draft save updates canonical metadata via a narrow transition and
-    // stores the deferred draft/preview in the local overlay.
-    const draft = makeDiscoveryDraft({
-      ideaText: 'Updated discovery answers',
-      inferredName: 'Atlas Planner',
-    })
+    const draft = makeDiscoveryDraft({ ideaText: 'Updated discovery answers' })
     const saved = await serverProjectService.saveDiscoveryDraft({
       ownerId: OWNER_A,
       projectId: PROJECT_ID,
       name: 'Atlas Planner',
       description: 'Updated discovery answers',
       discoveryDraft: draft,
-      planningStage: 'discovery',
+      expectedRevision: 0,
+      expectedWriteRevision: 0,
     })
-    expect(projectFns.getProjectFn).toHaveBeenCalledWith({ data: { projectId: PROJECT_ID } })
-    expect(projectFns.transitionProjectWorkspaceFn).toHaveBeenCalledWith({
+    expect(projectFns.saveDiscoveryDraftFn).toHaveBeenCalledWith({
       data: {
         projectId: PROJECT_ID,
-        transition: {
-          type: 'discovery-draft',
-          name: 'Atlas Planner',
-          description: 'Updated discovery answers',
-        },
+        name: 'Atlas Planner',
+        description: 'Updated discovery answers',
+        discoveryDraft: draft,
+        expectedRevision: 0,
+        expectedWriteRevision: 0,
       },
     })
-    expect(saved.revision).toBe(1)
-    expect(saved.planningStage).toBe('discovery')
+    const saveDiscoveryPayload = projectFns.saveDiscoveryDraftFn.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>
+    }
+    expect('ownerId' in saveDiscoveryPayload.data).toBe(false)
+    expect('planningStage' in saveDiscoveryPayload.data).toBe(false)
+    expect(saved.discoveryWriteRevision).toBe(1)
     expect(saved.discoveryDraft?.ideaText).toBe('Updated discovery answers')
-    expect(saved.mainPreview.documentLabel).toBe('Discovery Brief')
+    // Deferred overlay still merges after server response.
+    expect(saved.downstreamArtifactStatus?.acNeedsReview).toBe(true)
 
-    // Refresh returns canonical metadata + persisted local artifacts.
-    const refreshed = await serverProjectService.getProject({
-      ownerId: OWNER_A,
-      projectId: PROJECT_ID,
-    })
-    expect(refreshed?.revision).toBe(1)
-    expect(refreshed?.discoveryDraft?.ideaText).toBe('Updated discovery answers')
-
-    // Rename preserves deferred artifact state without regenerating it.
-    const renamed = await serverProjectService.renameProject({
-      ownerId: OWNER_A,
-      projectId: PROJECT_ID,
-      name: 'Atlas Planner V2',
-      expectedRevision: 1,
-    })
-    expect(renamed.name).toBe('Atlas Planner V2')
-    expect(renamed.discoveryDraft?.ideaText).toBe('Updated discovery answers')
-    expect(renamed.mainPreview.documentLabel).toBe('Discovery Brief')
-
-    // Completing discovery moves the canonical stage and keeps local artifacts.
     const completed = await serverProjectService.completeDiscovery({
       ownerId: OWNER_A,
       projectId: PROJECT_ID,
       draft,
-      confirmedDiscovery: {
+      expectedRevision: 0,
+      expectedWriteRevision: 1,
+    })
+    expect(projectFns.completeDiscoveryFn).toHaveBeenCalledWith({
+      data: {
         projectId: PROJECT_ID,
-        projectName: 'Atlas Planner V2',
-        ideaText: draft.ideaText,
-        categoryKey: draft.categoryKey,
-        analysisSummary: draft.analysisSummary,
-        items: [],
-        confirmedAt: NOW,
+        draft,
+        expectedRevision: 0,
+        expectedWriteRevision: 1,
       },
     })
+    const completeDiscoveryPayload = projectFns.completeDiscoveryFn.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>
+    }
+    expect('ownerId' in completeDiscoveryPayload.data).toBe(false)
+    expect('confirmedDiscovery' in completeDiscoveryPayload.data).toBe(false)
     expect(completed.planningStage).toBe('tech-stack')
-    expect(completed.confirmedDiscovery?.projectName).toBe('Atlas Planner V2')
-    expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)?.confirmedDiscovery?.projectName).toBe(
-      'Atlas Planner V2',
-    )
+    expect(completed.confirmedDiscovery?.projectName).toBe('Atlas Planner')
+    expect(completed.revision).toBe(1)
 
-    // Deleted projects reject stale workspace mutations and are never resurrected.
-    removeProjectArtifactOverlayEverywhere(PROJECT_ID)
-    projectFns.getProjectFn.mockResolvedValue({ ok: false, reason: 'not-found' })
+    const confirmed = completed.confirmedDiscovery
+    if (!confirmed) throw new Error('Expected confirmed discovery in response')
+    const stackDraft = makeStackDraft(confirmed)
+    const savedStack = await serverProjectService.saveTechStackDraft({
+      ownerId: OWNER_A,
+      projectId: PROJECT_ID,
+      techStackDraft: stackDraft,
+      expectedRevision: 1,
+      expectedWriteRevision: 0,
+    })
+    expect(projectFns.saveTechStackDraftFn).toHaveBeenCalledWith({
+      data: {
+        projectId: PROJECT_ID,
+        techStackDraft: stackDraft,
+        expectedRevision: 1,
+        expectedWriteRevision: 0,
+      },
+    })
+    const saveStackPayload = projectFns.saveTechStackDraftFn.mock.calls[0]?.[0] as {
+      data: Record<string, unknown>
+    }
+    expect('ownerId' in saveStackPayload.data).toBe(false)
+    expect('planningStage' in saveStackPayload.data).toBe(false)
+    expect(savedStack.techStackWriteRevision).toBe(1)
+    expect(savedStack.techStackDraft?.selections[0]?.technologyId).toBe('react')
+
+    const handoff = makeHandoff(confirmed, stackDraft)
+    const featureReady = await serverProjectService.completeTechStackAndGenerateFeatures({
+      ownerId: OWNER_A,
+      projectId: PROJECT_ID,
+      techStackDraft: stackDraft,
+      featureGenerationHandoff: handoff,
+      expectedRevision: 1,
+      expectedWriteRevision: 1,
+    })
+    expect(projectFns.completeTechStackAndGenerateFeaturesFn).toHaveBeenCalledWith({
+      data: {
+        projectId: PROJECT_ID,
+        techStackDraft: stackDraft,
+        featureGenerationHandoff: handoff,
+        expectedRevision: 1,
+        expectedWriteRevision: 1,
+      },
+    })
+    const completeStackPayload = projectFns.completeTechStackAndGenerateFeaturesFn.mock
+      .calls[0]?.[0] as { data: Record<string, unknown> }
+    expect('ownerId' in completeStackPayload.data).toBe(false)
+    expect(featureReady.planningStage).toBe('features')
+    expect(featureReady.featureGenerationHandoff?.operationId).toBe('gen_test_1')
+    expect(featureReady.revision).toBe(2)
+    expect(featureReady.techStackWriteRevision).toBe(2)
+
+    // Retired P05 fields were never written back to the active overlay; the raw
+    // legacy content stays intact on disk for user-owned data preservation.
+    const activeOverlay = readProjectArtifactOverlay(OWNER_A, PROJECT_ID)
+    expect(activeOverlay?.downstreamArtifactStatus?.acNeedsReview).toBe(true)
+    expect('discoveryDraft' in (activeOverlay ?? {})).toBe(false)
+    expect(window.localStorage.getItem(TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY)).toBe(rawBefore)
+
+    // Deleted project rejects P05 operations through the server boundary.
+    projectFns.saveDiscoveryDraftFn.mockResolvedValueOnce({ ok: false, reason: 'not-found' })
     await expect(
       serverProjectService.saveDiscoveryDraft({
         ownerId: OWNER_A,
         projectId: PROJECT_ID,
         discoveryDraft: draft,
+        expectedRevision: 2,
+        expectedWriteRevision: 2,
       }),
-    ).rejects.toThrow('Draft project no longer exists.')
-    expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)).toBeNull()
+    ).rejects.toThrow('Project not found.')
   })
 
-  it('rejects archived and planning-locked workspace transitions without writing overlay', async () => {
-    projectFns.getProjectFn.mockResolvedValue({
-      ok: true,
-      project: makeCanonical({ planningStage: 'workspace', lifecycle: 'active' }),
-    })
+  it('requires artifact write revisions and maps stale, archived, and planning-locked failures without writing the overlay', async () => {
     await expect(
       serverProjectService.saveDiscoveryDraft({
         ownerId: OWNER_A,
         projectId: PROJECT_ID,
         discoveryDraft: makeDiscoveryDraft(),
+      }),
+    ).rejects.toThrow('revision is required')
+    expect(projectFns.saveDiscoveryDraftFn).not.toHaveBeenCalled()
+
+    await expect(
+      serverProjectService.saveDiscoveryDraft({
+        ownerId: OWNER_A,
+        projectId: PROJECT_ID,
+        discoveryDraft: makeDiscoveryDraft(),
+        expectedRevision: 0,
+      }),
+    ).rejects.toThrow('artifact write revision is required')
+    expect(projectFns.saveDiscoveryDraftFn).not.toHaveBeenCalled()
+
+    projectFns.saveDiscoveryDraftFn.mockResolvedValueOnce({ ok: false, reason: 'stale' })
+    await expect(
+      serverProjectService.saveDiscoveryDraft({
+        ownerId: OWNER_A,
+        projectId: PROJECT_ID,
+        discoveryDraft: makeDiscoveryDraft(),
+        expectedRevision: 0,
+        expectedWriteRevision: 0,
+      }),
+    ).rejects.toThrow('This project changed in another tab. Reload before trying again.')
+
+    projectFns.saveDiscoveryDraftFn.mockResolvedValueOnce({ ok: false, reason: 'planning-locked' })
+    await expect(
+      serverProjectService.saveDiscoveryDraft({
+        ownerId: OWNER_A,
+        projectId: PROJECT_ID,
+        discoveryDraft: makeDiscoveryDraft(),
+        expectedRevision: 0,
+        expectedWriteRevision: 0,
       }),
     ).rejects.toBeInstanceOf(PlanningWorkflowLockedError)
-    expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)).toBeNull()
-    expect(projectFns.transitionProjectWorkspaceFn).not.toHaveBeenCalled()
 
-    projectFns.getProjectFn.mockResolvedValue({
-      ok: true,
-      project: makeCanonical({
-        planningStage: 'discovery',
-        lifecycle: 'archived',
-        archivedAt: NOW,
-      }),
-    })
-    projectFns.transitionProjectWorkspaceFn.mockResolvedValueOnce({
-      ok: false,
-      reason: 'archived',
-    })
+    projectFns.saveDiscoveryDraftFn.mockResolvedValueOnce({ ok: false, reason: 'archived' })
     await expect(
       serverProjectService.saveDiscoveryDraft({
         ownerId: OWNER_A,
         projectId: PROJECT_ID,
         discoveryDraft: makeDiscoveryDraft(),
+        expectedRevision: 0,
+        expectedWriteRevision: 0,
       }),
-    ).rejects.toThrow('Archived projects cannot be modified')
+    ).rejects.toThrow('Archived projects cannot be modified directly.')
     expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)).toBeNull()
   })
 
@@ -519,8 +840,6 @@ describe('P04 server project service adapter', () => {
     expect(container.textContent).toContain('library:Server Project')
     expect(container.textContent).not.toContain('Fintrack')
 
-    // Database failure renders an error state, not an empty successful result or
-    // the legacy fixture library.
     projectFns.listProjectsFn.mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
     queryClient.removeQueries({ queryKey: ['projects'] })
     await act(async () => {
@@ -540,8 +859,218 @@ describe('P04 server project service adapter', () => {
     container.remove()
   })
 
+  it('ignores an older mutation response so out-of-order responses cannot downgrade newer project cache state', async () => {
+    const baseService = createMockProjectService()
+    const resolvers: Array<(project: ProjectRecord) => void> = []
+    const guardedService = {
+      ...baseService,
+      saveDiscoveryDraft: vi.fn(
+        () =>
+          new Promise<ProjectRecord>((resolve) => {
+            resolvers.push(resolve)
+          }),
+      ),
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    const initial = makeCanonical({
+      revision: 0,
+      discoveryWriteRevision: 0,
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    })
+    const older = makeCanonical({
+      revision: 1,
+      discoveryWriteRevision: 1,
+      updatedAt: '2026-12-01T10:00:01.000Z',
+      discoveryDraft: makeDiscoveryDraft({ ideaText: 'Older accepted edit' }),
+    })
+    const newer = makeCanonical({
+      revision: 2,
+      discoveryWriteRevision: 2,
+      updatedAt: '2026-12-01T10:00:02.000Z',
+      discoveryDraft: makeDiscoveryDraft({ ideaText: 'Newer accepted edit' }),
+    })
+    queryClient.setQueryData(projectQueryKeys.library(OWNER_A), [initial])
+    queryClient.setQueryData(projectQueryKeys.detail(OWNER_A, PROJECT_ID), initial)
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root: Root = createRoot(container)
+    const triggers: Array<() => Promise<ProjectRecord>> = []
+    function Probe() {
+      const mutation = useSaveDiscoveryDraftMutation(OWNER_A, guardedService)
+      triggers[0] = () =>
+        mutation.mutateAsync({
+          projectId: PROJECT_ID,
+          discoveryDraft: makeDiscoveryDraft(),
+          expectedRevision: 0,
+          expectedWriteRevision: 0,
+        })
+      return null
+    }
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <Probe />
+        </QueryClientProvider>,
+      )
+    })
+    let first: Promise<ProjectRecord> | null = null
+    let second: Promise<ProjectRecord> | null = null
+    await act(async () => {
+      const trigger = triggers[0]
+      if (!trigger) throw new Error('Mutation trigger unavailable')
+      first = trigger()
+      second = trigger()
+      await Promise.resolve()
+    })
+    if (!first || !second) throw new Error('Mutation promises unavailable')
+    expect(resolvers).toHaveLength(2)
+    const resolveSecond = resolvers[1]
+    const resolveFirst = resolvers[0]
+    if (!resolveSecond || !resolveFirst) throw new Error('Mutation resolvers unavailable')
+
+    // The second (newer) response arrives first; the older response arrives last.
+    await act(async () => {
+      resolveSecond(newer)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await act(async () => {
+      resolveFirst(older)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await Promise.all([first, second])
+
+    expect(queryClient.getQueryData(projectQueryKeys.detail(OWNER_A, PROJECT_ID))).toEqual(newer)
+    expect(
+      queryClient.getQueryData<ProjectRecord[]>(projectQueryKeys.library(OWNER_A))?.[0],
+    ).toEqual(newer)
+
+    await act(async () => {
+      root.unmount()
+    })
+    container.remove()
+  })
+
+  it('later transitional workspace mutations preserve legacy retired raw fields and never write P05 fields into the active overlay', async () => {
+    const legacyConfirmed = makeConfirmedDiscovery({ ideaText: 'Legacy local confirmation' })
+    const legacyStack = makeStackDraft(legacyConfirmed)
+    const legacyHandoff = makeHandoff(legacyConfirmed, legacyStack)
+    writeLegacyOverlay(OWNER_A, PROJECT_ID, {
+      discoveryDraft: makeDiscoveryDraft({ ideaText: 'Legacy local discovery work' }),
+      confirmedDiscovery: legacyConfirmed,
+      techStackDraft: legacyStack,
+      featureGenerationHandoff: legacyHandoff,
+      downstreamArtifactStatus: {
+        acNeedsReview: true,
+        tasksNeedsReview: false,
+        affectedRequirementIds: ['REQ-LEGACY'],
+      },
+    })
+
+    const canonical = makeCanonical({ planningStage: 'discovery', revision: 0, updatedAt: NOW })
+    projectFns.getProjectFn.mockResolvedValue({ ok: true, project: canonical })
+    projectFns.transitionProjectWorkspaceFn.mockResolvedValue({
+      ok: true,
+      project: makeCanonical({
+        planningStage: 'discovery',
+        revision: 1,
+        updatedAt: '2026-12-01T10:00:01.000Z',
+      }),
+    })
+    const assistantState = {
+      projectId: PROJECT_ID,
+      conversations: [
+        {
+          id: 'conv_1',
+          projectId: PROJECT_ID,
+          title: 'Planning',
+          messages: [],
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+      ],
+      activeConversationId: 'conv_1',
+    }
+
+    const result = await serverProjectService.saveProjectAssistantState({
+      ownerId: OWNER_A,
+      projectId: PROJECT_ID,
+      projectAssistantState: assistantState,
+    })
+    expect(projectFns.transitionProjectWorkspaceFn).toHaveBeenCalledWith({
+      data: { projectId: PROJECT_ID, transition: { type: 'workspace-saved' } },
+    })
+    // Canonical P05 fields win; deferred artifacts survive the merge.
+    expect(result.discoveryDraft?.ideaText).toBe('Initial idea text')
+    expect(result.confirmedDiscovery).toBeNull()
+    expect(result.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-LEGACY'])
+    expect(result.projectAssistantState).toEqual(assistantState)
+
+    const raw: RawArtifactEnvelope = JSON.parse(
+      window.localStorage.getItem(TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY) ?? '{}',
+    )
+    const rawEntry = raw.owners?.[OWNER_A]?.[PROJECT_ID] ?? {}
+    // Retired raw data is preserved on disk, not deleted or overwritten by deferring writes.
+    expect(rawEntry.discoveryDraft).toBeDefined()
+    expect(rawEntry.confirmedDiscovery).toBeDefined()
+    expect(rawEntry.techStackDraft).toBeDefined()
+    expect(rawEntry.featureGenerationHandoff).toBeDefined()
+    expect(rawEntry.projectAssistantState).toEqual(assistantState)
+    expect(rawEntry.downstreamArtifactStatus).toEqual({
+      acNeedsReview: true,
+      tasksNeedsReview: false,
+      affectedRequirementIds: ['REQ-LEGACY'],
+    })
+
+    const activeOverlay = readProjectArtifactOverlay(OWNER_A, PROJECT_ID)
+    expect(activeOverlay?.projectAssistantState).toEqual(assistantState)
+    for (const retiredKey of [
+      'discoveryDraft',
+      'confirmedDiscovery',
+      'techStackDraft',
+      'featureGenerationHandoff',
+    ]) {
+      expect(Object.hasOwn(activeOverlay ?? {}, retiredKey)).toBe(false)
+    }
+
+    // Old Discovery/Tech Stack previews in legacy overlays cannot supersede the
+    // canonical preview for deferred stages either.
+    const legacyPreviewCanonical = makeCanonical({
+      planningStage: 'features',
+      mainPreview: {
+        kind: 'features',
+        documentLabel: 'Feature Seed',
+        overviewHeading: 'Prepared modules',
+        featureItems: ['Core'],
+        guidanceText: '4 hierarchy nodes prepared for Feature Canvas.',
+      },
+    })
+    writeLegacyOverlay(OWNER_A, PROJECT_ID, {
+      discoveryDraft: makeDiscoveryDraft({ ideaText: 'Legacy local discovery work' }),
+      downstreamArtifactStatus: {
+        acNeedsReview: true,
+        tasksNeedsReview: false,
+        affectedRequirementIds: ['REQ-LEGACY'],
+      },
+      mainPreview: {
+        kind: 'brief',
+        documentLabel: 'Discovery Brief',
+        overviewHeading: 'Discovery progress',
+        guidanceText: 'Old local preview',
+      },
+    })
+    expect(applyProjectArtifactOverlay(legacyPreviewCanonical).mainPreview.documentLabel).toBe(
+      'Feature Seed',
+    )
+  })
+
   it('keeps prototype fixture storage separate from the transitional artifact key', () => {
-    seedLocalArtifactPreview()
+    writeDeferredOverlay()
     const raw = window.localStorage.getItem(TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY)
     expect(raw).not.toBeNull()
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBeNull()

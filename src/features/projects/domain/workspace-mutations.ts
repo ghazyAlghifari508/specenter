@@ -1,9 +1,12 @@
 import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
+import { stableJson } from '@/lib/stable-json'
+import { buildCanonicalConfirmedDiscovery } from '@/features/discovery/domain/discovery-validation'
 import { applyDesignContentPatch } from '@/features/design/domain/content-revision'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectRecord } from '@/schemas/project'
+import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import type {
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
@@ -53,8 +56,8 @@ export function applySaveDiscoveryDraft(
     ...existing,
     name: request.name && request.name.trim().length > 0 ? request.name.trim() : existing.name,
     description: request.description ?? existing.description,
-    planningStage: request.planningStage ?? existing.planningStage,
     updatedAt: nowIso,
+    discoveryWriteRevision: (existing.discoveryWriteRevision ?? 0) + 1,
     discoveryDraft: {
       ...request.discoveryDraft,
       updatedAt: nowIso,
@@ -77,22 +80,69 @@ export function applyCompleteDiscovery(
   if (hasCommittedPrd(existing)) {
     throw new PlanningWorkflowLockedError()
   }
+  const savedDraft = {
+    ...request.draft,
+    viewMode: 'review' as const,
+    updatedAt: nowIso,
+  }
+  const confirmedDiscovery = buildCanonicalConfirmedDiscovery({
+    projectId: existing.id,
+    projectName: existing.name,
+    draft: savedDraft,
+    nowIso,
+  })
+  const nextDiscoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
+  const previousDiscoveryRevision = existing.confirmedDiscovery
+    ? computeDiscoveryRevision(existing.confirmedDiscovery)
+    : null
+  const existingStack = existing.techStackDraft ?? null
+  const existingHandoff = existing.featureGenerationHandoff ?? null
+  const stackRevision = existingStack
+    ? computeStackRevision({
+        categories: existingStack.categories,
+        selections: existingStack.selections,
+        customTechnologies: existingStack.customTechnologies,
+      })
+    : null
+  const handoffConsistent =
+    existingHandoff !== null &&
+    existingStack !== null &&
+    stackRevision !== null &&
+    previousDiscoveryRevision === nextDiscoveryRevision &&
+    existing.planningStage === 'features' &&
+    existingStack.discoveryRevision === nextDiscoveryRevision &&
+    existingHandoff.discoveryRevision === nextDiscoveryRevision &&
+    existingHandoff.stackRevision === stackRevision &&
+    stableJson(existingHandoff.categories) === stableJson(existingStack.categories) &&
+    stableJson(existingHandoff.selections) === stableJson(existingStack.selections) &&
+    stableJson(existingHandoff.customTechnologies) === stableJson(existingStack.customTechnologies)
+
+  const nextHandoff =
+    handoffConsistent && existingHandoff !== null
+      ? {
+          ...existingHandoff,
+          projectName: existing.name,
+          confirmedDiscovery,
+        }
+      : null
+  const handoffChanged =
+    stableJson(existing.featureGenerationHandoff ?? null) !== stableJson(nextHandoff)
+
   return {
     ...existing,
-    planningStage: 'tech-stack',
+    planningStage: handoffConsistent ? 'features' : 'tech-stack',
     isDraft: true,
     updatedAt: nowIso,
-    discoveryDraft: {
-      ...request.draft,
-      viewMode: 'review',
-      updatedAt: nowIso,
-    },
-    confirmedDiscovery: request.confirmedDiscovery,
+    discoveryWriteRevision: (existing.discoveryWriteRevision ?? 0) + 1,
+    techStackWriteRevision: (existing.techStackWriteRevision ?? 0) + (handoffChanged ? 1 : 0),
+    discoveryDraft: savedDraft,
+    confirmedDiscovery,
+    featureGenerationHandoff: nextHandoff,
     mainPreview: {
       kind: 'brief',
       documentLabel: 'Discovery Brief',
       overviewHeading: 'Confirmed discovery scope',
-      guidanceText: request.confirmedDiscovery.analysisSummary,
+      guidanceText: confirmedDiscovery.analysisSummary,
     },
   }
 }
@@ -113,15 +163,28 @@ export function applySaveTechStackDraft(
     (item) => item.technologyId !== null,
   ).length
   const totalCount = request.techStackDraft.categories.length
+  const savedDraft = {
+    ...request.techStackDraft,
+    updatedAt: nowIso,
+  }
+  const existingHandoff = existing.featureGenerationHandoff ?? null
+  const handoffConsistent =
+    existingHandoff !== null &&
+    existing.planningStage === 'features' &&
+    existingHandoff.discoveryRevision === savedDraft.discoveryRevision &&
+    existingHandoff.stackRevision === savedDraft.stackRevision &&
+    stableJson(existingHandoff.categories) === stableJson(savedDraft.categories) &&
+    stableJson(existingHandoff.selections) === stableJson(savedDraft.selections) &&
+    stableJson(existingHandoff.customTechnologies) === stableJson(savedDraft.customTechnologies)
+  const nextHandoff = handoffConsistent ? existingHandoff : null
 
   return {
     ...existing,
-    planningStage: request.planningStage ?? existing.planningStage,
+    planningStage: nextHandoff !== null ? 'features' : 'tech-stack',
     updatedAt: nowIso,
-    techStackDraft: {
-      ...request.techStackDraft,
-      updatedAt: nowIso,
-    },
+    techStackWriteRevision: (existing.techStackWriteRevision ?? 0) + 1,
+    techStackDraft: savedDraft,
+    featureGenerationHandoff: nextHandoff,
     mainPreview: {
       ...existing.mainPreview,
       kind: 'brief',
@@ -154,6 +217,7 @@ export function applyCompleteTechStackAndGenerateFeatures(
     planningStage: 'features',
     isDraft: true,
     updatedAt: nowIso,
+    techStackWriteRevision: (existing.techStackWriteRevision ?? 0) + 1,
     techStackDraft: {
       ...request.techStackDraft,
       updatedAt: nowIso,

@@ -80,12 +80,7 @@ export function useRenameProjectMutation(
       expectedRevision?: number
     }) => projectService.renameProject({ ownerId, projectId, name, expectedRevision }),
     onSuccess: (updatedProject) => {
-      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
-        prev
-          ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
-          : [updatedProject],
-      )
-      queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+      upsertProjectInCache(queryClient, ownerId, updatedProject)
       void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
     },
   })
@@ -106,12 +101,7 @@ export function useArchiveProjectMutation(
       expectedRevision?: number
     }) => projectService.archiveProject({ ownerId, projectId, expectedRevision }),
     onSuccess: (updatedProject) => {
-      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
-        prev
-          ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
-          : [updatedProject],
-      )
-      queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+      upsertProjectInCache(queryClient, ownerId, updatedProject)
       void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
     },
   })
@@ -132,12 +122,7 @@ export function useRestoreProjectMutation(
       expectedRevision?: number
     }) => projectService.restoreProject({ ownerId, projectId, expectedRevision }),
     onSuccess: (updatedProject) => {
-      queryClient.setQueryData<ProjectRecord[]>(projectQueryKeys.library(ownerId), (prev) =>
-        prev
-          ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
-          : [updatedProject],
-      )
-      queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+      upsertProjectInCache(queryClient, ownerId, updatedProject)
       void queryClient.invalidateQueries({ queryKey: projectQueryKeys.library(ownerId) })
     },
   })
@@ -169,6 +154,37 @@ export function useDeleteProjectMutation(
   })
 }
 
+/**
+ * Rejects out-of-order mutation responses so an older accepted response can
+ * never replace newer canonical project state in the query cache. Server
+ * timestamps advance on every canonical write; revisions break same-ms ties.
+ */
+function shouldReplaceCachedProject(current: ProjectRecord, incoming: ProjectRecord): boolean {
+  if (current.id !== incoming.id) {
+    return true
+  }
+  const currentUpdatedMs = Date.parse(current.updatedAt)
+  const incomingUpdatedMs = Date.parse(incoming.updatedAt)
+  if (
+    Number.isFinite(currentUpdatedMs) &&
+    Number.isFinite(incomingUpdatedMs) &&
+    incomingUpdatedMs !== currentUpdatedMs
+  ) {
+    return incomingUpdatedMs > currentUpdatedMs
+  }
+  const comparisons: Array<[number, number]> = [
+    [incoming.revision ?? 0, current.revision ?? 0],
+    [incoming.discoveryWriteRevision ?? 0, current.discoveryWriteRevision ?? 0],
+    [incoming.techStackWriteRevision ?? 0, current.techStackWriteRevision ?? 0],
+  ]
+  for (const [incomingValue, currentValue] of comparisons) {
+    if (incomingValue !== currentValue) {
+      return incomingValue > currentValue
+    }
+  }
+  return true
+}
+
 function upsertProjectInCache(
   queryClient: ReturnType<typeof useQueryClient>,
   ownerId: string,
@@ -180,10 +196,22 @@ function upsertProjectInCache(
     }
     const exists = prev.some((item) => item.id === updatedProject.id)
     return exists
-      ? prev.map((item) => (item.id === updatedProject.id ? updatedProject : item))
+      ? prev.map((item) =>
+          item.id === updatedProject.id && shouldReplaceCachedProject(item, updatedProject)
+            ? updatedProject
+            : item,
+        )
       : [updatedProject, ...prev]
   })
-  queryClient.setQueryData(projectQueryKeys.detail(ownerId, updatedProject.id), updatedProject)
+  queryClient.setQueryData<ProjectRecord | null>(
+    projectQueryKeys.detail(ownerId, updatedProject.id),
+    (prev) => {
+      if (!prev) {
+        return updatedProject
+      }
+      return shouldReplaceCachedProject(prev, updatedProject) ? updatedProject : prev
+    },
+  )
 }
 
 export function useCreateDraftProjectMutation(

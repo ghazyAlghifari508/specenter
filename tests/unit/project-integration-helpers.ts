@@ -4,7 +4,8 @@ import { testUtils } from 'better-auth/plugins'
 import { inArray } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
-import type { DiscoveryDraft } from '@/schemas/discovery'
+import { buildContextualDefaultQuestions } from '@/features/discovery/content/discovery-fixtures'
+import { createEmptyAnswer, type DiscoveryAnswer, type DiscoveryDraft } from '@/schemas/discovery'
 
 export interface ProjectIntegrationActor {
   userId: string
@@ -95,6 +96,73 @@ export function makeIntegrationDiscoveryDraft(
     viewMode: 'questions',
     questions: [],
     answers: {},
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  }
+}
+
+/**
+ * A Discovery draft that satisfies the existing review completion rules
+ * (every required baseline question answered, no unresolved conflicts).
+ */
+export function makeCompletableIntegrationDiscoveryDraft(
+  overrides: Partial<DiscoveryDraft> = {},
+): DiscoveryDraft {
+  const ideaText = overrides.ideaText ?? 'A project idea for integration verification'
+  const categoryKey = overrides.categoryKey ?? 'generic'
+  const inferredName = overrides.inferredName ?? 'Integration Project'
+  const analysisSummary = overrides.analysisSummary ?? 'Focused integration verification scope.'
+  let baseline = buildContextualDefaultQuestions({ ideaText, answers: {} })
+  const answers: Record<string, DiscoveryAnswer> = {}
+  for (const question of baseline) {
+    if (question.id !== 'BL01' && question.id !== 'BL02' && question.id !== 'BL03') {
+      continue
+    }
+    const option = question.options[0]
+    answers[question.id] = option
+      ? { ...createEmptyAnswer(question.id), selectedIds: [option.id] }
+      : { ...createEmptyAnswer(question.id), otherSelected: true, otherText: 'Primary users' }
+  }
+  baseline = buildContextualDefaultQuestions({ ideaText, answers })
+  for (const question of baseline) {
+    if (answers[question.id]) {
+      continue
+    }
+    if (question.id === 'BL06') {
+      const exclusiveId = question.exclusiveOptionIds?.[0] ?? question.options[0]?.id
+      answers[question.id] = exclusiveId
+        ? { ...createEmptyAnswer(question.id), selectedIds: [exclusiveId] }
+        : { ...createEmptyAnswer(question.id), optionalDeclined: true }
+      continue
+    }
+    if (question.type === 'single-choice' || question.type === 'multiple-choice') {
+      const option = question.options[0]
+      answers[question.id] = option
+        ? { ...createEmptyAnswer(question.id), selectedIds: [option.id] }
+        : {
+            ...createEmptyAnswer(question.id),
+            otherSelected: true,
+            otherText: 'Primary capability',
+          }
+      continue
+    }
+    answers[question.id] = {
+      ...createEmptyAnswer(question.id),
+      freeText: 'Confirmed requirement',
+    }
+  }
+  return {
+    ideaText,
+    categoryKey,
+    inferredName,
+    analysisSummary,
+    currentQuestionIndex: 0,
+    currentSection: 'details',
+    sequenceVersion: 2,
+    viewMode: 'review',
+    questions: [],
+    answers,
+    resolvedConflictIds: [],
     updatedAt: new Date().toISOString(),
     ...overrides,
   }

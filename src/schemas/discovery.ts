@@ -215,6 +215,66 @@ export const DiscoveryDraftSchema = z.object({
 })
 export type DiscoveryDraft = z.infer<typeof DiscoveryDraftSchema>
 
+/**
+ * Server transport bounds for a full Discovery draft. Generous relative to
+ * real product usage: they reject abuse-sized payloads without truncating
+ * legitimate long-form requirements.
+ */
+export const DiscoveryDraftInputSchema = DiscoveryDraftSchema.superRefine((draft, context) => {
+  const checkText = (value: string, path: Array<string | number>, limit = 20_000) => {
+    if (value.length > limit) {
+      context.addIssue({
+        code: 'custom',
+        path,
+        message: `Discovery text exceeds the ${limit} character limit.`,
+      })
+    }
+  }
+  checkText(draft.ideaText, ['ideaText'])
+  checkText(draft.analysisSummary, ['analysisSummary'])
+  checkText(draft.inferredName, ['inferredName'], 500)
+  if (draft.questions.length > 100) {
+    context.addIssue({
+      code: 'custom',
+      path: ['questions'],
+      message: 'Discovery draft has too many questions.',
+    })
+  }
+  draft.questions.forEach((question, index) => {
+    checkText(question.prompt, ['questions', index, 'prompt'], 4_000)
+    checkText(question.helperText, ['questions', index, 'helperText'], 4_000)
+    if (question.options.length > 100) {
+      context.addIssue({
+        code: 'custom',
+        path: ['questions', index, 'options'],
+        message: 'Discovery question has too many options.',
+      })
+    }
+  })
+  const answerEntries = Object.entries(draft.answers)
+  if (answerEntries.length > 200) {
+    context.addIssue({
+      code: 'custom',
+      path: ['answers'],
+      message: 'Discovery draft has too many answers.',
+    })
+  }
+  for (const [questionId, answer] of answerEntries) {
+    checkText(answer.freeText, ['answers', questionId, 'freeText'])
+    checkText(answer.otherText, ['answers', questionId, 'otherText'])
+    if (answer.selectedIds.length > 100 || answer.customItems.length > 100) {
+      context.addIssue({
+        code: 'custom',
+        path: ['answers', questionId],
+        message: 'Discovery answer has too many entries.',
+      })
+    }
+    answer.customItems.forEach((item, index) => {
+      checkText(item, ['answers', questionId, 'customItems', index], 2_000)
+    })
+  }
+})
+
 export const ConfirmedDiscoveryItemSchema = z.object({
   questionId: z.string().min(1),
   code: z.string().min(1),
@@ -378,6 +438,7 @@ export function buildConfirmedDiscoveryContext(options: {
   projectName: string
   draft: DiscoveryDraft
   defaultQuestions?: DiscoveryQuestion[]
+  confirmedAt?: string
 }): ConfirmedDiscoveryContext {
   const { projectId, projectName, draft } = options
   const defaultQuestionIds = new Set(DEFAULT_DISCOVERY_QUESTIONS.map((question) => question.id))
@@ -404,7 +465,7 @@ export function buildConfirmedDiscoveryContext(options: {
         rawAnswer,
       }
     }),
-    confirmedAt: new Date().toISOString(),
+    confirmedAt: options.confirmedAt ?? new Date().toISOString(),
   }
 }
 

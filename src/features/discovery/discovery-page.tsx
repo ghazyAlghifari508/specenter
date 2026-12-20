@@ -35,7 +35,6 @@ import {
   useSaveDiscoveryDraftMutation,
 } from '@/features/projects/hooks/use-projects'
 import {
-  buildConfirmedDiscoveryContext,
   canAdvanceQuestion,
   DEFAULT_DISCOVERY_QUESTIONS,
   DiscoveryAnswerSchema,
@@ -208,6 +207,11 @@ function DiscoveryWorkspaceSession({
   const [recommendationError, setRecommendationError] = useState<string | null>(null)
 
   const draftRef = useRef(draft)
+  const projectRevisionRef = useRef(project.revision ?? 0)
+  const discoveryWriteRevisionRef = useRef(project.discoveryWriteRevision ?? 0)
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true))
+  const latestSaveRequestIdRef = useRef(0)
+  const isConfirmingRef = useRef(false)
   const recommendationRequestRef = useRef(0)
   const bulkRecommendationControllerRef = useRef<AbortController | null>(null)
 
@@ -275,31 +279,60 @@ function DiscoveryWorkspaceSession({
 
   const persistenceStatus: PersistenceStatus = isOffline ? 'offline' : saveState
 
-  const persistDraft = async (nextDraft: DiscoveryDraft, nextName?: string): Promise<boolean> => {
+  const persistDraft = (nextDraft: DiscoveryDraft, nextName?: string): Promise<boolean> => {
     if (isReference) {
-      return true
+      return Promise.resolve(true)
     }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setIsOffline(true)
-      setSaveState('error')
-      return false
+    if (isConfirmingRef.current) {
+      return Promise.resolve(false)
     }
-
-    setSaveState('saving')
-    try {
-      await saveDraftMutation.mutateAsync({
-        projectId: project.id,
-        name: nextName ?? projectName,
-        description: nextDraft.ideaText,
-        discoveryDraft: nextDraft,
-        planningStage: 'discovery',
-      })
-      setSaveState('saved')
-      return true
-    } catch {
-      setSaveState('error')
-      return false
+    const requestId = ++latestSaveRequestIdRef.current
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      setSaveState('saving')
     }
+    const run = async (): Promise<boolean> => {
+      if (isConfirmingRef.current) {
+        return false
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setIsOffline(true)
+        if (requestId === latestSaveRequestIdRef.current) {
+          setSaveState('error')
+        }
+        return false
+      }
+      try {
+        const saved = await saveDraftMutation.mutateAsync({
+          projectId: project.id,
+          name: nextName ?? projectName,
+          description: nextDraft.ideaText,
+          discoveryDraft: nextDraft,
+          expectedRevision: projectRevisionRef.current,
+          expectedWriteRevision: discoveryWriteRevisionRef.current,
+        })
+        if (typeof saved.revision === 'number') {
+          projectRevisionRef.current = saved.revision
+        }
+        if (typeof saved.discoveryWriteRevision === 'number') {
+          discoveryWriteRevisionRef.current = saved.discoveryWriteRevision
+        }
+        if (requestId === latestSaveRequestIdRef.current) {
+          setSaveState('saved')
+        }
+        return true
+      } catch {
+        if (requestId === latestSaveRequestIdRef.current) {
+          setSaveState('error')
+        }
+        return false
+      }
+    }
+    const task = saveChainRef.current.then(run, run)
+    saveChainRef.current = task.then(
+      (ok) => ok,
+      () => false,
+    )
+    return task
   }
 
   const requestAdaptiveFollowUps = async (
@@ -1087,32 +1120,31 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleConfirmDiscovery = async () => {
-    if (isReference) {
+    if (isReference || isConfirmingRef.current) {
       return
     }
-    const current = draftRef.current
-    const confirmedDiscovery = buildConfirmedDiscoveryContext({
-      projectId: project.id,
-      projectName,
-      draft: current,
-      defaultQuestions: buildContextualDefaultQuestions({
-        ideaText: current.ideaText,
-        answers: current.answers,
-      }),
-    })
-
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsOffline(true)
       setSaveState('error')
       return
     }
 
+    isConfirmingRef.current = true
     try {
+      await saveChainRef.current
+      const current = draftRef.current
       const completed = await completeDiscoveryMutation.mutateAsync({
         projectId: project.id,
         draft: current,
-        confirmedDiscovery,
+        expectedRevision: projectRevisionRef.current,
+        expectedWriteRevision: discoveryWriteRevisionRef.current,
       })
+      if (typeof completed.revision === 'number') {
+        projectRevisionRef.current = completed.revision
+      }
+      if (typeof completed.discoveryWriteRevision === 'number') {
+        discoveryWriteRevisionRef.current = completed.discoveryWriteRevision
+      }
 
       if (onCompletedDiscovery) {
         onCompletedDiscovery(completed)
@@ -1125,6 +1157,8 @@ function DiscoveryWorkspaceSession({
       })
     } catch {
       setSaveState('error')
+    } finally {
+      isConfirmingRef.current = false
     }
   }
 

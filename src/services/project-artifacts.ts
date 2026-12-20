@@ -5,16 +5,21 @@ import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
  * Transitional prototype persistence for deferred workspace artifacts.
  *
  * PostgreSQL is authoritative for project identity, ownership, metadata,
- * lifecycle, revision, and the canonical Discovery draft. Until P05–P10 migrate
- * workspace artifacts, the remaining artifact fields live in a browser-local
- * overlay keyed by the canonical (server-derived) owner and project id.
+ * lifecycle, revision, and the P05 Discovery/Tech Stack artifacts
+ * (`discoveryDraft`, `confirmedDiscovery`, `techStackDraft`,
+ * `featureGenerationHandoff`). Those P05 fields are retired from active overlay
+ * authority: legacy v1 envelopes may still contain them on disk, but decoding
+ * ignores them, merging never lets them override canonical server state, and
+ * later deferred writes preserve the legacy raw keys instead of deleting
+ * un-migrated user work.
  *
  * Invariants:
- * - The overlay schema cannot carry canonical metadata columns, so local data
- *   can never override ownership, name, lifecycle, planning stage, revision,
- *   or server timestamps.
+ * - The active overlay schema cannot carry canonical metadata or P05 artifact
+ *   fields, so local data can never override server state.
  * - It is never read to decide whether a project exists; callers must first
  *   load an authorized canonical project from the server.
+ * - Malformed owner/project/field entries are skipped independently so one
+ *   corrupt deferred artifact cannot discard unrelated valid entries.
  * - It does not read, migrate, or delete the legacy `specenter.mock-projects.*`
  *   prototype libraries.
  * - It is account-scoped, so switching accounts cannot expose another
@@ -23,10 +28,6 @@ import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
 export const TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY = 'specenter.project-artifacts.v1'
 
 const ProjectArtifactOverlaySchema = ProjectRecordSchema.pick({
-  discoveryDraft: true,
-  confirmedDiscovery: true,
-  techStackDraft: true,
-  featureGenerationHandoff: true,
   featureCanvasState: true,
   wireframeState: true,
   initialPrdHandoff: true,
@@ -50,11 +51,9 @@ export type ProjectArtifactOverlay = z.infer<typeof ProjectArtifactOverlaySchema
 
 type ArtifactFieldKey = keyof ProjectArtifactOverlay
 
-const ARTIFACT_FIELD_KEYS: readonly ArtifactFieldKey[] = [
-  'discoveryDraft',
-  'confirmedDiscovery',
-  'techStackDraft',
-  'featureGenerationHandoff',
+const PREVIEW_FIELD_KEYS = ['mainPreview', 'acceptancePreview', 'taskGraphPreview'] as const
+
+const DEFERRED_ARTIFACT_FIELD_KEYS = [
   'featureCanvasState',
   'wireframeState',
   'initialPrdHandoff',
@@ -67,17 +66,30 @@ const ARTIFACT_FIELD_KEYS: readonly ArtifactFieldKey[] = [
   'designGenerationResult',
   'designDirection',
   'downstreamArtifactStatus',
-  'mainPreview',
-  'acceptancePreview',
-  'taskGraphPreview',
+] as const satisfies readonly ArtifactFieldKey[]
+
+const ARTIFACT_FIELD_KEYS: readonly ArtifactFieldKey[] = [
+  ...DEFERRED_ARTIFACT_FIELD_KEYS,
+  ...PREVIEW_FIELD_KEYS,
 ]
 
-const ProjectArtifactsEnvelopeSchema = z.object({
+const RETIRED_P05_FIELD_KEYS = [
+  'discoveryDraft',
+  'confirmedDiscovery',
+  'techStackDraft',
+  'featureGenerationHandoff',
+] as const
+
+const RawEnvelopeSchema = z.object({
   version: z.literal(1),
-  owners: z.record(z.string(), z.record(z.string(), ProjectArtifactOverlaySchema)),
+  owners: z.record(z.string(), z.unknown()),
 })
 
-type ProjectArtifactsEnvelope = z.infer<typeof ProjectArtifactsEnvelopeSchema>
+type RawEnvelope = z.infer<typeof RawEnvelopeSchema>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 function getSafeLocalStorage(): Storage | null {
   if (typeof window === 'undefined') {
@@ -90,7 +102,7 @@ function getSafeLocalStorage(): Storage | null {
   }
 }
 
-function readEnvelope(): ProjectArtifactsEnvelope {
+function readRawEnvelope(): RawEnvelope {
   const storage = getSafeLocalStorage()
   if (!storage) {
     return { version: 1, owners: {} }
@@ -108,23 +120,74 @@ function readEnvelope(): ProjectArtifactsEnvelope {
 
   try {
     const parsed: unknown = JSON.parse(raw)
-    const validated = ProjectArtifactsEnvelopeSchema.safeParse(parsed)
+    const validated = RawEnvelopeSchema.safeParse(parsed)
     return validated.success ? validated.data : { version: 1, owners: {} }
   } catch {
     return { version: 1, owners: {} }
   }
 }
 
-function writeEnvelope(envelope: ProjectArtifactsEnvelope): void {
+function writeRawEnvelope(owners: Record<string, unknown>): void {
   const storage = getSafeLocalStorage()
   if (!storage) {
     throw new Error('Workspace changes could not be saved in this browser.')
   }
   try {
-    storage.setItem(TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY, JSON.stringify(envelope))
+    storage.setItem(
+      TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY,
+      JSON.stringify({ version: 1, owners }),
+    )
   } catch {
     throw new Error('Workspace changes could not be saved in this browser.')
   }
+}
+
+/**
+ * Decodes one legacy or current project entry into the active deferred-only
+ * overlay. Retired P05 fields are ignored; invalid fields are dropped
+ * individually so valid sibling deferred artifacts survive.
+ */
+function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
+  if (!isRecord(raw)) {
+    return null
+  }
+  const candidate: Record<string, unknown> = {}
+  for (const key of ARTIFACT_FIELD_KEYS) {
+    if (raw[key] !== undefined) {
+      candidate[key] = raw[key]
+    }
+  }
+  if (Object.keys(candidate).length === 0) {
+    return null
+  }
+
+  const direct = ProjectArtifactOverlaySchema.safeParse(candidate)
+  if (direct.success) {
+    return Object.keys(direct.data).length > 0 ? direct.data : null
+  }
+
+  const salvaged: Record<string, unknown> = {}
+  for (const key of ARTIFACT_FIELD_KEYS) {
+    const value = raw[key]
+    if (value === undefined) continue
+    const parsedField = ProjectArtifactOverlaySchema.shape[key].safeParse(value)
+    if (parsedField.success && parsedField.data !== undefined) {
+      salvaged[key] = parsedField.data
+    }
+  }
+  const salvagedParse = ProjectArtifactOverlaySchema.safeParse(salvaged)
+  if (!salvagedParse.success || Object.keys(salvagedParse.data).length === 0) {
+    return null
+  }
+  return salvagedParse.data
+}
+
+function readOwnerProjects(
+  envelope: RawEnvelope,
+  canonicalOwnerId: string,
+): Record<string, unknown> | null {
+  const ownerProjects = envelope.owners[canonicalOwnerId]
+  return isRecord(ownerProjects) ? ownerProjects : null
 }
 
 export function extractArtifactOverlay(project: ProjectRecord): ProjectArtifactOverlay {
@@ -143,9 +206,12 @@ export function readProjectArtifactOverlay(
   canonicalOwnerId: string,
   projectId: string,
 ): ProjectArtifactOverlay | null {
-  const envelope = readEnvelope()
-  const overlay = envelope.owners[canonicalOwnerId]?.[projectId]
-  return overlay ?? null
+  const envelope = readRawEnvelope()
+  const ownerProjects = readOwnerProjects(envelope, canonicalOwnerId)
+  if (!ownerProjects) {
+    return null
+  }
+  return decodeProjectEntry(ownerProjects[projectId])
 }
 
 export function writeProjectArtifactOverlay(
@@ -154,16 +220,23 @@ export function writeProjectArtifactOverlay(
   overlay: ProjectArtifactOverlay,
 ): void {
   const validated = ProjectArtifactOverlaySchema.parse(overlay)
-  const envelope = readEnvelope()
-  const ownerProjects = envelope.owners[canonicalOwnerId] ?? {}
-  writeEnvelope({
-    version: 1,
-    owners: {
-      ...envelope.owners,
-      [canonicalOwnerId]: {
-        ...ownerProjects,
-        [projectId]: validated,
-      },
+  const envelope = readRawEnvelope()
+  const existingOwnerProjects = readOwnerProjects(envelope, canonicalOwnerId) ?? {}
+  const existingEntry = existingOwnerProjects[projectId]
+  const nextEntry: Record<string, unknown> = isRecord(existingEntry) ? { ...existingEntry } : {}
+
+  // Replace only active deferred fields. Legacy retired P05 fields and any
+  // unrecognized raw keys remain untouched on disk rather than being deleted.
+  for (const key of ARTIFACT_FIELD_KEYS) {
+    delete nextEntry[key]
+  }
+  Object.assign(nextEntry, validated)
+
+  writeRawEnvelope({
+    ...envelope.owners,
+    [canonicalOwnerId]: {
+      ...existingOwnerProjects,
+      [projectId]: nextEntry,
     },
   })
 }
@@ -173,8 +246,8 @@ export function removeProjectArtifactOverlay(canonicalOwnerId: string, projectId
   if (!storage) {
     return
   }
-  const envelope = readEnvelope()
-  const ownerProjects = envelope.owners[canonicalOwnerId]
+  const envelope = readRawEnvelope()
+  const ownerProjects = readOwnerProjects(envelope, canonicalOwnerId)
   if (!ownerProjects || !(projectId in ownerProjects)) {
     return
   }
@@ -211,11 +284,11 @@ export function removeProjectArtifactOverlayEverywhere(projectId: string): void 
   if (!storage) {
     return
   }
-  const envelope = readEnvelope()
-  const nextOwners: ProjectArtifactsEnvelope['owners'] = {}
+  const envelope = readRawEnvelope()
+  const nextOwners: Record<string, unknown> = {}
   let changed = false
   for (const [ownerId, ownerProjects] of Object.entries(envelope.owners)) {
-    if (!(projectId in ownerProjects)) {
+    if (!isRecord(ownerProjects) || !(projectId in ownerProjects)) {
       nextOwners[ownerId] = ownerProjects
       continue
     }
@@ -251,9 +324,44 @@ export function mergeProjectWithOverlay(
   if (!overlay) {
     return canonicalProject
   }
-  // `overlay` is validated against the artifact-only schema and therefore
-  // cannot contain canonical metadata keys.
-  return ProjectRecordSchema.parse({ ...canonicalProject, ...overlay })
+  const parsed = ProjectArtifactOverlaySchema.safeParse(overlay)
+  if (!parsed.success) {
+    return canonicalProject
+  }
+  const activeOverlay = parsed.data
+  const hasDeferredArtifact = DEFERRED_ARTIFACT_FIELD_KEYS.some(
+    (key) => activeOverlay[key] !== undefined,
+  )
+
+  // Start from the canonical project and copy only deferred fields, so P05
+  // fields and canonical metadata always win over browser-local data.
+  const merged: Record<string, unknown> = { ...canonicalProject }
+  for (const key of DEFERRED_ARTIFACT_FIELD_KEYS) {
+    const value = activeOverlay[key]
+    if (value !== undefined) {
+      merged[key] = value
+    }
+  }
+  if (hasDeferredArtifact) {
+    if (canonicalProject.planningStage === 'features') {
+      // Legacy Discovery/Tech Stack previews are `brief`; only a deferred
+      // Feature Canvas preview may supersede the canonical Feature Seed preview.
+      if (activeOverlay.mainPreview?.kind === 'features') {
+        merged.mainPreview = activeOverlay.mainPreview
+      }
+    } else if (canonicalProject.planningStage === 'workspace') {
+      if (activeOverlay.mainPreview?.kind === 'prd') {
+        merged.mainPreview = activeOverlay.mainPreview
+      }
+      if (activeOverlay.acceptancePreview !== undefined) {
+        merged.acceptancePreview = activeOverlay.acceptancePreview
+      }
+      if (activeOverlay.taskGraphPreview !== undefined) {
+        merged.taskGraphPreview = activeOverlay.taskGraphPreview
+      }
+    }
+  }
+  return ProjectRecordSchema.parse(merged)
 }
 
 /** Applies the canonical owner's verified local overlay to a server project. */
@@ -266,9 +374,14 @@ export function applyProjectArtifactOverlays(projects: ProjectRecord[]): Project
   if (projects.length === 0) {
     return projects
   }
-  const envelope = readEnvelope()
+  const envelope = readRawEnvelope()
   return projects.map((project) => {
-    const overlay = envelope.owners[project.ownerId]?.[project.id] ?? null
+    const ownerProjects = readOwnerProjects(envelope, project.ownerId)
+    const overlay = ownerProjects ? decodeProjectEntry(ownerProjects[project.id]) : null
     return mergeProjectWithOverlay(project, overlay)
   })
+}
+
+export function isRetiredPlanningOverlayField(key: string): boolean {
+  return (RETIRED_P05_FIELD_KEYS as readonly string[]).includes(key)
 }

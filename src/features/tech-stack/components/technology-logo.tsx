@@ -1,5 +1,6 @@
 import { Layers } from 'lucide-react'
-import { TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-catalog'
+import { TECH_LOGO_MAP } from '@/features/tech-stack/content/technology-logo-map'
+
 import { cn } from '@/lib/cn'
 import type { TechnologyDefinition } from '@/schemas/tech-stack'
 

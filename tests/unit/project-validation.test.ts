@@ -159,10 +159,6 @@ describe('P04 project schema and validation', () => {
 
   it('validates the narrow workspace transition union and rejects arbitrary patches', () => {
     const validTransitions = [
-      { type: 'discovery-draft', name: 'Name', description: 'Desc' },
-      { type: 'discovery-completed' },
-      { type: 'tech-stack-draft' },
-      { type: 'tech-stack-completed' },
       { type: 'feature-canvas-saved', name: 'Feature Project' },
       { type: 'planning-step-saved' },
       { type: 'spec-handoff-committed', name: 'Spec Project' },
@@ -182,12 +178,14 @@ describe('P04 project schema and validation', () => {
 
     const invalidTransitions = [
       { type: 'unknown-transition' },
-      { type: 'discovery-draft', name: '   ', description: 'Desc' },
+      { type: 'discovery-draft', name: 'Name', description: 'Desc' },
+      { type: 'discovery-completed' },
+      { type: 'tech-stack-draft' },
+      { type: 'tech-stack-completed' },
       { type: 'feature-canvas-saved', name: '' },
       { type: 'spec-handoff-committed', name: '  ' },
       { type: 'workspace-saved', expectedUpdatedAt: '' },
       { type: 'workspace-saved', planningStage: 'workspace' },
-      { type: 'discovery-draft', name: 'Name', description: 'Desc', ownerId: 'x' },
       { type: 'spec-handoff-committed', name: 'Name', lifecycle: 'archived' },
     ]
     for (const transition of invalidTransitions) {
@@ -224,6 +222,10 @@ describe('P04 project schema and validation', () => {
       taskGraphPreview: null,
       discoveryDraft: discoveryDraft(),
       confirmedDiscovery: null,
+      techStackDraft: null,
+      featureGenerationHandoff: null,
+      discoveryWriteRevision: 0,
+      techStackWriteRevision: 0,
     }
     expect(CanonicalProjectRecordSchema.safeParse({ ...canonical, revision: 0 }).success).toBe(true)
     expect(CanonicalProjectRecordSchema.safeParse(canonical).success).toBe(false)

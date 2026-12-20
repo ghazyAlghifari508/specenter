@@ -112,7 +112,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P04 project persistence (PostgreSQL)', () =
       })
       expect(
         await transitionProjectWorkspace(
-          { projectId, transition: { type: 'discovery-completed' } },
+          { projectId, transition: { type: 'workspace-saved' } },
           request,
         ),
       ).toEqual({ ok: false, reason: 'session' })
@@ -573,101 +573,83 @@ describe.runIf(HAS_INTEGRATION_ENV)('P04 project persistence (PostgreSQL)', () =
     expect(generatedLeft.project.id).toMatch(/^proj_/)
   })
 
-  it('validates narrow workspace metadata transitions and planning locks atomically', async () => {
+  it('rejects removed P05 transitions, validates later-stage prerequisites, and keeps workspace-saved checks atomic', async () => {
     const project = await createOwnedProject(actorA, 'transition', { name: 'Transition' })
 
-    const discoveryDraft = await transitionProjectWorkspace(
-      {
-        projectId: project.id,
-        transition: {
-          type: 'discovery-draft',
-          name: 'Transition Renamed',
-          description: 'Updated discovery description',
+    // The four obsolete transition-only P05 paths are removed from the schema.
+    for (const transition of [
+      { type: 'discovery-draft', name: 'Too late', description: 'Too late' },
+      { type: 'discovery-completed' },
+      { type: 'tech-stack-draft' },
+      { type: 'tech-stack-completed' },
+    ]) {
+      expect(
+        await transitionProjectWorkspace({ projectId: project.id, transition }, actorA.request),
+      ).toEqual({ ok: false, reason: 'invalid' })
+    }
+
+    // Later-stage transitions cannot bypass persisted Discovery/Tech Stack evidence.
+    expect(
+      await transitionProjectWorkspace(
+        {
+          projectId: project.id,
+          transition: { type: 'feature-canvas-saved', name: 'Bypass' },
         },
-      },
-      actorA.request,
-    )
-    expectOk(discoveryDraft)
-    expect(discoveryDraft.project.name).toBe('Transition Renamed')
-    expect(discoveryDraft.project.description).toBe('Updated discovery description')
-    expect(discoveryDraft.project.planningStage).toBe('discovery')
-    expect(discoveryDraft.project.revision).toBe(project.revision + 1)
-
-    const discoveryCompleted = await transitionProjectWorkspace(
-      { projectId: project.id, transition: { type: 'discovery-completed' } },
-      actorA.request,
-    )
-    expectOk(discoveryCompleted)
-    expect(discoveryCompleted.project.planningStage).toBe('tech-stack')
-    expect(discoveryCompleted.project.isDraft).toBe(true)
-
-    const techStackCompleted = await transitionProjectWorkspace(
-      { projectId: project.id, transition: { type: 'tech-stack-completed' } },
-      actorA.request,
-    )
-    expectOk(techStackCompleted)
-    expect(techStackCompleted.project.planningStage).toBe('features')
+        actorA.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid-transition' })
+    expect(
+      await transitionProjectWorkspace(
+        {
+          projectId: project.id,
+          transition: { type: 'planning-step-saved' },
+        },
+        actorA.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid-transition' })
+    expect(
+      await transitionProjectWorkspace(
+        {
+          projectId: project.id,
+          transition: { type: 'spec-handoff-committed', name: 'Bypass' },
+        },
+        actorA.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid-transition' })
+    expect(
+      await transitionProjectWorkspace(
+        {
+          projectId: project.id,
+          transition: { type: 'prd-workspace-saved' },
+        },
+        actorA.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid-transition' })
 
     const saved = await transitionProjectWorkspace(
       {
         projectId: project.id,
         transition: {
           type: 'workspace-saved',
-          expectedUpdatedAt: techStackCompleted.project.updatedAt,
+          expectedUpdatedAt: project.updatedAt,
         },
       },
       actorA.request,
     )
     expectOk(saved)
-    expect(saved.project.revision).toBe(techStackCompleted.project.revision + 1)
+    expect(saved.project.revision).toBe(project.revision + 1)
 
     const staleSave = await transitionProjectWorkspace(
       {
         projectId: project.id,
         transition: {
           type: 'workspace-saved',
-          expectedUpdatedAt: techStackCompleted.project.updatedAt,
+          expectedUpdatedAt: project.updatedAt,
         },
       },
       actorA.request,
     )
     expect(staleSave).toEqual({ ok: false, reason: 'stale' })
-
-    const workspace = await transitionProjectWorkspace(
-      {
-        projectId: project.id,
-        transition: { type: 'spec-handoff-committed', name: 'Transition Workspace' },
-      },
-      actorA.request,
-    )
-    expectOk(workspace)
-    expect(workspace.project.planningStage).toBe('workspace')
-    expect(workspace.project.name).toBe('Transition Workspace')
-    expect(workspace.project.isDraft).toBe(true)
-
-    // Initial-planning transitions are locked after the project reaches workspace.
-    expect(
-      await transitionProjectWorkspace(
-        {
-          projectId: project.id,
-          transition: {
-            type: 'discovery-draft',
-            name: 'Too late',
-            description: 'Too late',
-          },
-        },
-        actorA.request,
-      ),
-    ).toEqual({ ok: false, reason: 'planning-locked' })
-    expect(
-      await transitionProjectWorkspace(
-        {
-          projectId: project.id,
-          transition: { type: 'feature-canvas-saved', name: 'Too late' },
-        },
-        actorA.request,
-      ),
-    ).toEqual({ ok: false, reason: 'planning-locked' })
 
     // Unexpected transition fields are rejected by the strict schema.
     expect(
@@ -682,7 +664,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P04 project persistence (PostgreSQL)', () =
 
     // Archiving blocks workspace mutations atomically.
     const archived = await archiveProject(
-      { projectId: project.id, expectedRevision: workspace.project.revision },
+      { projectId: project.id, expectedRevision: saved.project.revision },
       actorA.request,
     )
     expectOk(archived)
@@ -713,6 +695,16 @@ describe.runIf(HAS_INTEGRATION_ENV)('P04 project persistence (PostgreSQL)', () =
     await expect(
       db.execute(
         sql`insert into projects (id, owner_id, name, revision) values (${baseId}, ${ownerId}, 'Bad revision', -1)`,
+      ),
+    ).rejects.toBeTruthy()
+    await expect(
+      db.execute(
+        sql`insert into projects (id, owner_id, name, discovery_write_revision) values (${baseId}, ${ownerId}, 'Bad discovery write revision', -1)`,
+      ),
+    ).rejects.toBeTruthy()
+    await expect(
+      db.execute(
+        sql`insert into projects (id, owner_id, name, tech_stack_write_revision) values (${baseId}, ${ownerId}, 'Bad stack write revision', -1)`,
       ),
     ).rejects.toBeTruthy()
     await expect(

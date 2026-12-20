@@ -18,7 +18,6 @@ import {
 } from '@/features/tech-stack/content/recommendation-fixtures'
 import { TechStackPage } from '@/features/tech-stack/tech-stack-page'
 import { ThemeProvider } from '@/lib/theme'
-import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import {
   clearMockProjectLibrary,
   createMockProjectService,
@@ -115,37 +114,20 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
     const projectService = createMockProjectService()
     const techStackService = createMockTechStackService({ defaultDelayMs: 0 })
 
-    const confirmed: ConfirmedDiscoveryContext = {
-      projectId: 'proj_f12_web',
-      projectName: 'Fintrack',
-      ideaText:
-        'I want to build a personal finance web application where users can track daily expenses.',
-      categoryKey: 'finance-fintrack',
-      analysisSummary: 'Personal finance app.',
-      items: [],
-      confirmedAt: '2026-11-29T10:00:00.000Z',
-    }
-
-    const baseline = buildRecommendedBaseline({
-      projectName: 'Fintrack',
-      confirmedDiscovery: confirmed,
-      mode: 'complete',
-    })
-    const initialStackDraft = createDraftFromBaseline({
-      projectId: 'proj_f12_web',
-      baseline,
-    })
+    const ideaText =
+      'I want to build a personal finance web application where users can track daily expenses.'
+    const analysisSummary = 'Personal finance app.'
 
     const created = await projectService.createDraftProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f12_web',
       name: 'Fintrack',
-      description: confirmed.ideaText,
+      description: ideaText,
       discoveryDraft: {
-        ideaText: confirmed.ideaText,
+        ideaText,
         categoryKey: 'finance-fintrack',
         inferredName: 'Fintrack',
-        analysisSummary: confirmed.analysisSummary,
+        analysisSummary,
         currentQuestionIndex: 0,
         viewMode: 'review',
         questions: [
@@ -170,18 +152,29 @@ describe('F12 Selection Dialogs, Search, Comparison, Custom Tech & Compatibility
       },
     })
 
-    await projectService.completeDiscovery({
+    const completed = await projectService.completeDiscovery({
       ownerId: TEST_USER.id,
       projectId: created.id,
       draft: created.discoveryDraft!,
+    })
+    const confirmed = completed.confirmedDiscovery
+    if (!confirmed) {
+      throw new Error('Expected canonical confirmed discovery')
+    }
+    const baseline = buildRecommendedBaseline({
+      projectName: 'Fintrack',
       confirmedDiscovery: confirmed,
+      mode: 'complete',
+    })
+    const initialStackDraft = createDraftFromBaseline({
+      projectId: 'proj_f12_web',
+      baseline,
     })
 
     await projectService.saveTechStackDraft({
       ownerId: TEST_USER.id,
       projectId: created.id,
       techStackDraft: initialStackDraft,
-      planningStage: 'tech-stack',
     })
 
     const rootRoute = createRootRoute({

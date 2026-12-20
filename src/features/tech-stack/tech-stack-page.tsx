@@ -159,7 +159,10 @@ function TechStackWorkspaceSession({
     draftRef.current = draft
   }, [draft])
 
+  const projectRevisionRef = useRef(project.revision ?? 0)
+  const techStackWriteRevisionRef = useRef(project.techStackWriteRevision ?? 0)
   const persistQueueRef = useRef<ProjectTechStackDraft | null>(null)
+  const persistFlushRef = useRef<Promise<boolean> | null>(null)
 
   useEffect(() => {
     const onOffline = () => setIsOffline(true)
@@ -178,34 +181,82 @@ function TechStackWorkspaceSession({
     }
   }, [])
 
-  const persistDraft = async (nextDraft: ProjectTechStackDraft): Promise<boolean> => {
-    if (isReference) {
+  const startPersistFlush = (): Promise<boolean> => {
+    if (persistFlushRef.current) {
+      return persistFlushRef.current
+    }
+    const run = async (): Promise<boolean> => {
+      while (true) {
+        const snapshot = persistQueueRef.current
+        if (!snapshot) {
+          break
+        }
+        persistQueueRef.current = null
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          persistQueueRef.current = snapshot
+          setIsOffline(true)
+          setNetworkErrorVisible(true)
+          setSaveState('error')
+          persistFlushRef.current = null
+          return false
+        }
+        try {
+          const saved = await saveDraftMutation.mutateAsync({
+            projectId: project.id,
+            techStackDraft: snapshot,
+            expectedRevision: projectRevisionRef.current,
+            expectedWriteRevision: techStackWriteRevisionRef.current,
+          })
+          if (typeof saved.revision === 'number') {
+            projectRevisionRef.current = saved.revision
+          }
+          if (typeof saved.techStackWriteRevision === 'number') {
+            techStackWriteRevisionRef.current = saved.techStackWriteRevision
+          }
+        } catch {
+          persistQueueRef.current = persistQueueRef.current ?? snapshot
+          setSaveState('error')
+          persistFlushRef.current = null
+          return false
+        }
+      }
+      setSaveState('saved')
+      setNetworkErrorVisible(false)
+      persistFlushRef.current = null
       return true
+    }
+    const promise = run()
+    persistFlushRef.current = promise
+    return promise
+  }
+
+  const persistDraft = (nextDraft: ProjectTechStackDraft): Promise<boolean> => {
+    if (isReference) {
+      return Promise.resolve(true)
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       persistQueueRef.current = nextDraft
       setIsOffline(true)
       setNetworkErrorVisible(true)
       setSaveState('error')
-      return false
+      return Promise.resolve(false)
     }
 
     persistQueueRef.current = nextDraft
     setSaveState('saving')
-    try {
-      await saveDraftMutation.mutateAsync({
-        projectId: project.id,
-        techStackDraft: nextDraft,
-        planningStage: 'tech-stack',
+    const drain = (): Promise<boolean> => {
+      const active = persistFlushRef.current ?? startPersistFlush()
+      return active.then((ok) => {
+        if (!ok) {
+          return false
+        }
+        if (persistQueueRef.current) {
+          return drain()
+        }
+        return true
       })
-      persistQueueRef.current = null
-      setSaveState('saved')
-      setNetworkErrorVisible(false)
-      return true
-    } catch {
-      setSaveState('error')
-      return false
     }
+    return drain()
   }
 
   const executeRecommendationAsync = async () => {
@@ -755,7 +806,15 @@ function TechStackWorkspaceSession({
         projectId: project.id,
         techStackDraft: evaluatedDraft,
         featureGenerationHandoff: handoff,
+        expectedRevision: projectRevisionRef.current,
+        expectedWriteRevision: techStackWriteRevisionRef.current,
       })
+      if (typeof updatedProject.revision === 'number') {
+        projectRevisionRef.current = updatedProject.revision
+      }
+      if (typeof updatedProject.techStackWriteRevision === 'number') {
+        techStackWriteRevisionRef.current = updatedProject.techStackWriteRevision
+      }
 
       if (generateTokenRef.current !== token) {
         return
