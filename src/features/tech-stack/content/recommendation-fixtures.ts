@@ -189,6 +189,20 @@ export function detectRecommendationTemplate(
   return 'generic-web'
 }
 
+/** Core category coverage expected for each deterministic recommendation template. */
+export function getTemplateCategoryIds(templateKey: RecommendationTemplateKey): string[] {
+  if (templateKey === 'campus-hub-mobile' || templateKey === 'generic-mobile') {
+    return ['mobile-framework', 'programming-language', 'backend-service', 'local-storage']
+  }
+  if (templateKey === 'ledger-api-backend' || templateKey === 'backend-api') {
+    return ['programming-language', 'backend-framework', 'database', 'deployment']
+  }
+  if (templateKey === 'fintrack-web' || templateKey === 'generic-web') {
+    return ['frontend', 'framework', 'backend-runtime', 'database', 'orm', 'styling']
+  }
+  return ['frontend', 'framework', 'database', 'styling']
+}
+
 export function buildManualOnlyDraft(options: {
   projectId: string
   projectName: string
@@ -198,24 +212,10 @@ export function buildManualOnlyDraft(options: {
   const discoveryRevision = computeDiscoveryRevision(options.confirmedDiscovery)
   const detected = options.templateHint ?? detectRecommendationTemplate(options.confirmedDiscovery)
 
-  let categories: StackCategoryDefinition[]
-  if (detected === 'campus-hub-mobile' || detected === 'generic-mobile') {
-    categories = pickCategories([
-      'mobile-framework',
-      'programming-language',
-      'backend-service',
-      'local-storage',
-    ])
-  } else if (detected === 'ledger-api-backend' || detected === 'backend-api') {
-    categories = pickCategories([
-      'programming-language',
-      'backend-framework',
-      'database',
-      'deployment',
-    ])
-  } else {
-    categories = pickCategories(['frontend', 'framework', 'database', 'styling'])
-  }
+  const categories: StackCategoryDefinition[] =
+    detected === 'fintrack-web' || detected === 'generic-web'
+      ? pickCategories(['frontend', 'framework', 'database', 'styling'])
+      : pickCategories(getTemplateCategoryIds(detected))
 
   const selections: StackSelectionItem[] = categories.map((cat) => ({
     categoryId: cat.id,
@@ -275,12 +275,7 @@ export function buildRecommendedBaseline(options: {
   )
 
   if (templateKey === 'campus-hub-mobile') {
-    const categories = pickCategories([
-      'mobile-framework',
-      'programming-language',
-      'backend-service',
-      'local-storage',
-    ])
+    const categories = pickCategories(getTemplateCategoryIds(templateKey))
     const items: StackSelectionItem[] = [
       {
         categoryId: 'mobile-framework',
@@ -331,12 +326,7 @@ export function buildRecommendedBaseline(options: {
   }
 
   if (templateKey === 'ledger-api-backend') {
-    const categories = pickCategories([
-      'programming-language',
-      'backend-framework',
-      'database',
-      'deployment',
-    ])
+    const categories = pickCategories(getTemplateCategoryIds(templateKey))
     const items: StackSelectionItem[] = [
       {
         categoryId: 'programming-language',
@@ -387,12 +377,7 @@ export function buildRecommendedBaseline(options: {
   }
 
   if (templateKey === 'backend-api') {
-    const categories = pickCategories([
-      'programming-language',
-      'backend-framework',
-      'database',
-      'deployment',
-    ])
+    const categories = pickCategories(getTemplateCategoryIds(templateKey))
     const items: StackSelectionItem[] = [
       {
         categoryId: 'programming-language',
@@ -444,12 +429,7 @@ export function buildRecommendedBaseline(options: {
   }
 
   if (templateKey === 'generic-mobile') {
-    const categories = pickCategories([
-      'mobile-framework',
-      'programming-language',
-      'backend-service',
-      'local-storage',
-    ])
+    const categories = pickCategories(getTemplateCategoryIds(templateKey))
     const items: StackSelectionItem[] = [
       {
         categoryId: 'mobile-framework',

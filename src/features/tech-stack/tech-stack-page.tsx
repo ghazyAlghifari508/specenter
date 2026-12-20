@@ -27,9 +27,9 @@ import {
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
 import { serverProjectService } from '@/services/project-client'
-import { mockTechStackService } from '@/services/mock/tech-stack'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
+import { serverTechStackService } from '@/services/tech-stack-client'
 import { useSessionStore } from '@/stores/session'
 import { evaluateStackCompatibility } from './compatibility-rules'
 import { AddCategoryDialog } from './components/add-category-dialog'
@@ -1172,7 +1172,7 @@ function TechStackWorkspaceSession({
 export function TechStackPage({
   projectId,
   projectService = serverProjectService,
-  techStackService = mockTechStackService,
+  techStackService = serverTechStackService,
   planTier = 'free',
   mode = 'planning',
   onReferenceBack,

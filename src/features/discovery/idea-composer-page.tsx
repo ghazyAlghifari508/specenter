@@ -11,7 +11,7 @@ import { useCreateDraftProjectMutation } from '@/features/projects/hooks/use-pro
 import type { DiscoveryDraft } from '@/schemas/discovery'
 import { createProjectIdentifier, type ProjectRecord } from '@/schemas/project'
 import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
-import { mockDiscoveryService } from '@/services/mock/discovery'
+import { serverDiscoveryService } from '@/services/discovery-client'
 import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
@@ -32,7 +32,7 @@ type ComposerPhase = 'composer' | AnalysisViewState
 
 export function IdeaComposerPage({
   projectService = serverProjectService,
-  discoveryService = mockDiscoveryService,
+  discoveryService = serverDiscoveryService,
   planTier = 'free',
   onExitNavigate,
   onInitializedProject,

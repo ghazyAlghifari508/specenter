@@ -46,7 +46,7 @@ import {
 } from '@/schemas/discovery'
 import type { ProjectRecord } from '@/schemas/project'
 import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
-import { mockDiscoveryService } from '@/services/mock/discovery'
+import { serverDiscoveryService } from '@/services/discovery-client'
 import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
@@ -339,29 +339,19 @@ function DiscoveryWorkspaceSession({
     snapshot: DiscoveryDraft,
     signal: AbortSignal,
   ): Promise<DiscoveryDraft['questions']> => {
-    try {
-      const followUps = discoveryService.generateAdaptiveFollowUpQuestions
-        ? await discoveryService.generateAdaptiveFollowUpQuestions({
-            projectId: project.id,
-            ideaText: snapshot.ideaText,
-            questions: snapshot.questions,
-            answers: snapshot.answers,
-            signal,
-          })
-        : buildAdaptiveFollowUpQuestionFixtures({
-            questions: snapshot.questions,
-            answers: snapshot.answers,
-          })
-
-      return signal.aborted ? [] : followUps
-    } catch {
-      return signal.aborted
-        ? []
-        : buildAdaptiveFollowUpQuestionFixtures({
-            questions: snapshot.questions,
-            answers: snapshot.answers,
-          })
-    }
+    const followUps = discoveryService.generateAdaptiveFollowUpQuestions
+      ? await discoveryService.generateAdaptiveFollowUpQuestions({
+          projectId: project.id,
+          ideaText: snapshot.ideaText,
+          questions: snapshot.questions,
+          answers: snapshot.answers,
+          signal,
+        })
+      : buildAdaptiveFollowUpQuestionFixtures({
+          questions: snapshot.questions,
+          answers: snapshot.answers,
+        })
+    return signal.aborted ? [] : followUps
   }
 
   const requestInitialAdaptiveQuestions = async (
@@ -373,38 +363,23 @@ function DiscoveryWorkspaceSession({
       answers: snapshot.answers,
     })
     const baselineAnswers = resolveBaselineAnswers(baselineQuestions, snapshot.answers)
-    try {
-      const adaptive = discoveryService.generateAdaptiveQuestions
-        ? await discoveryService.generateAdaptiveQuestions({
-            projectId: project.id,
-            ideaText: snapshot.ideaText,
-            categoryKey: snapshot.categoryKey,
-            projectName,
-            baselineAnswers,
-            signal,
-          })
-        : buildAdaptiveQuestionFixtures({
-            ideaText: snapshot.ideaText,
-            answers: baselineAnswers,
-          })
-      if (signal.aborted) {
-        return []
-      }
-      return adaptive.length > 0
-        ? adaptive
-        : buildAdaptiveQuestionFixtures({
-            ideaText: snapshot.ideaText,
-            answers: baselineAnswers,
-          })
-    } catch {
-      if (signal.aborted) {
-        return []
-      }
-      return buildAdaptiveQuestionFixtures({
-        ideaText: snapshot.ideaText,
-        answers: baselineAnswers,
-      })
+    const adaptive = discoveryService.generateAdaptiveQuestions
+      ? await discoveryService.generateAdaptiveQuestions({
+          projectId: project.id,
+          ideaText: snapshot.ideaText,
+          categoryKey: snapshot.categoryKey,
+          projectName,
+          baselineAnswers,
+          signal,
+        })
+      : buildAdaptiveQuestionFixtures({
+          ideaText: snapshot.ideaText,
+          answers: baselineAnswers,
+        })
+    if (signal.aborted) {
+      return []
     }
+    return adaptive
   }
 
   // R38.39 §4: prepare the complete initial sequence so baseline and
@@ -436,7 +411,16 @@ function DiscoveryWorkspaceSession({
       draftRef.current = nextDraft
       setDraft(nextDraft)
       await persistDraft(nextDraft)
-    })()
+    })().catch((error: unknown) => {
+      if (
+        !controller.signal.aborted &&
+        !(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')
+      ) {
+        setRecommendationError(
+          'Could not prepare project-specific questions. Continue with the available questions or try again.',
+        )
+      }
+    })
     return () => controller.abort()
     // The initial sequence is prepared once per mounted Discovery session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -559,8 +543,8 @@ function DiscoveryWorkspaceSession({
     adaptiveFollowUpControllerRef.current = controller
     const token = ++adaptiveFollowUpTokenRef.current
 
-    const preparation = requestAdaptiveFollowUps(snapshot, controller.signal).then(
-      async (followUps) => {
+    const preparation = requestAdaptiveFollowUps(snapshot, controller.signal)
+      .then(async (followUps) => {
         if (controller.signal.aborted || adaptiveFollowUpTokenRef.current !== token) {
           return
         }
@@ -614,8 +598,18 @@ function DiscoveryWorkspaceSession({
         draftRef.current = nextDraft
         setDraft(nextDraft)
         await persistDraft(nextDraft)
-      },
-    )
+      })
+      .catch((error: unknown) => {
+        if (
+          !controller.signal.aborted &&
+          adaptiveFollowUpTokenRef.current === token &&
+          !(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')
+        ) {
+          setRecommendationError(
+            'Could not prepare follow-up questions. Continue manually or try again.',
+          )
+        }
+      })
     adaptiveFollowUpPromiseRef.current = preparation
     void preparation.finally(() => {
       if (adaptiveFollowUpPromiseRef.current === preparation) {
@@ -1021,6 +1015,10 @@ function DiscoveryWorkspaceSession({
       if (activeQuestion) {
         prepareAdaptiveFollowUpsInBackground(current, activeQuestion.id)
       }
+    } catch (error) {
+      if (!(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')) {
+        setRecommendationError('Could not prepare the next questions. Please try again.')
+      }
     } finally {
       questionActionInFlightRef.current = false
       clearDelayedSubPhase()
@@ -1312,7 +1310,7 @@ function DiscoveryWorkspaceSession({
 export function DiscoveryPage({
   projectId,
   projectService = serverProjectService,
-  discoveryService = mockDiscoveryService,
+  discoveryService = serverDiscoveryService,
   resumedFromLibrary = false,
   mode = 'planning',
   onReferenceBack,

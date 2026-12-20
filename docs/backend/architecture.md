@@ -166,6 +166,16 @@ Rules:
 - Overlay: P05 fields retired from active LocalStorage authority; legacy v1 envelopes decode safely preserving deferred artifacts and raw legacy data (`src/services/project-artifacts.ts`).
 - Details: `docs/backend/planning-persistence.md`, `docs/backend/phases/P05.md`.
 
+### Implemented P06 Surface
+
+- Server-only AI gateway: `src/server/ai/config.ts`, `provider.ts`, `execution.ts`, `runtime.ts`, `errors.ts`, `usage.ts` (real 9Router OpenAI-compatible provider, structured/streaming boundaries, bounded attempts, cancellation, safe error normalization, usage normalization).
+- Operation tracking: `execution_operations`, `execution_operation_attempts`, `usage_records` (`src/db/schema/ai.ts`, migrations `drizzle/0004_last_santa_claus.sql` and `drizzle/0005_ai_worker_inputs.sql`); server stores in `src/server/ai/operations-store.ts`, interactive orchestration in `operation-runner.ts`, authenticated status/cancellation in `operation-control.ts`.
+- Discovery and Tech Stack execution handlers: `src/server/ai/discovery-operations.ts`, `discovery-prompts.ts`, `discovery-schemas.ts`, `tech-stack-operations.ts` with canonical context/freshness resolution in `context.ts` and access/operational safeguards in `access-policy.ts`.
+- Authenticated transport: server functions in `src/services/ai-functions.ts` (dynamic server-only imports); runtime adapters `src/services/discovery-client.ts` (`serverDiscoveryService`) and `src/services/tech-stack-client.ts` (`serverTechStackService`) replace runtime mocks for Discovery and Tech Stack recommendations. Feature Generation remains explicitly prototype until P07.
+- Worker foundation: standalone `worker/index.ts` (`pnpm worker`) → `worker-entry.ts` / `worker-runtime.ts` / `worker-handler.ts`, pg-boss queue `ai-operation-execute`, minimal `{ operationId }` payloads, validated `executable_input` on the operation row, cancellation monitor, bounded concurrency, graceful shutdown. Web process never starts the worker.
+- Security: transient input caps (256 KiB), 3 active operations per account (interim operational safeguard, not commercial quota), ownership predicates, stale-context rejection, prompt-injection data boundaries, no raw provider response/credential exposure. P12 can attach authoritative commercial entitlements at `evaluateAiOperationAccess`.
+- Details: `docs/backend/ai-execution.md`, `worker/README.md`, `docs/backend/phases/P06.md`.
+
 ### Authorization Boundaries
 
 | Operation            | Authorization Check                              | Enforcement Layer |
@@ -206,10 +216,10 @@ UI → Typed client-facing contract (shared types)
 
 ### Transport
 
-- TanStack Start server functions for direct UI-to-server operations.
+- TanStack Start server functions for direct UI-to-server operations (`src/services/project-functions.ts`, `src/services/ai-functions.ts`; dynamic server-only imports).
 - Server routes for webhook endpoints (Midtrans).
-- Streaming responses for AI generation.
-- Internal server-only functions for worker-orchestrated operations.
+- P06 SSE streaming transport helper: `createAiStreamResponse()` in `src/server/ai/streaming-transport.ts` for operation-specific authenticated streaming routes. No generic client-prompt proxy exists; P06 has no UI streaming consumer yet.
+- Internal server-only functions for worker-orchestrated operations; dedicated pg-boss worker process.
 
 ## Transaction Architecture
 
@@ -269,46 +279,57 @@ Layout-only changes do not affect content revisions or downstream generation val
 
 ## AI Execution Architecture
 
-### Operation Classification
+### Operation Classification (P06 implemented)
 
-| Category              | Operations                                         | Streaming | Durability              |
-| --------------------- | -------------------------------------------------- | --------- | ----------------------- |
-| Interactive streaming | PRD/AC/Design/Task generation, assistant revisions | Yes       | Must survive navigation |
-| Short structured      | Discovery analysis, tech-stack recommendation      | No        | May be synchronous      |
-| Local deterministic   | Proposal review, artifact export                   | No        | N/A                     |
+| Category              | P06 operations                                                                                                                                                           | Streaming                                    | Durability                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Short structured      | Discovery idea analysis (`discovery.analyze-idea`, account-scoped), adaptive/follow-up questions, single/recommend-all answers, Tech Stack recommendation/category retry | No (UI consumes final validated objects)     | Synchronous operation tracking; `tech-stack.recommend-stack` also supports durable worker mode |
+| Durable worker-backed | `tech-stack.recommend-stack` via `startDurableTechStackRecommendationOperation` + `pnpm worker`                                                                          | No                                           | pg-boss job + durable result/status/cancellation                                               |
+| Interactive streaming | Future PRD/AC/Design/Task/assistant operations (P08–P10)                                                                                                                 | Reusable boundary implemented; live verified | Must survive navigation in future phases                                                       |
+| Local deterministic   | Discovery baseline questions/sequence/reconciliation, Tech Stack compatibility, prototype Feature Generation (until P07), proposal review, export                        | No                                           | N/A                                                                                            |
 
-### Execution Lifecycle
+### Execution Lifecycle (P06 implemented)
 
 ```
-Request → Auth + Authorization → Entitlement → Registration
-  → AI Execution (provider) → Output Validation
-  → Source Revision Verification → Atomic Publication → Usage Reconciliation
+Server function / worker job → authenticateAiInput / worker pre-claim validation
+  → canonical project + source revision context
+  → register/load execution_operations row (idempotent by operationId + fingerprint)
+  → atomic claim (queued → running) + active-operation/cancellation tracking
+  → executeStructured with one bounded attempt budget, cancellation signal, hooks
+  → schema + domain validation + canonical freshness re-check
+  → finalize atomic terminal state (succeeded/failed/cancelled) + per-attempt usage
+  → client applies validated result only through existing P05 save/complete operations
 ```
 
-### Worker Requirements
+No AI operation writes `projects.discovery_draft`, `confirmed_discovery`,
+`tech_stack_draft`, or `feature_generation_handoff` directly.
 
-Essential worker foundations required before P07:
+### Worker foundations (P06 implemented)
 
-- Durable execution that survives browser navigation/disconnection.
-- Execution registration and status tracking.
-- Cancellation support.
-- Retry and idempotency for generation operations.
-
-P11 handles remaining recovery, reliability, and operational requirements.
+- Dedicated standalone worker process (`pnpm worker`) using pg-boss v12 with its own `pgboss` schema; never started by `pnpm dev`.
+- Queue `ai-operation-execute` with minimal `{ operationId }` payload, `retryLimit: 0`, bounded expiration, concurrency 2.
+- Validated `executable_input` stored on the server-owned operation row; canonical context reloaded and freshness verified by the worker.
+- Durable result/status retrieval and owner-scoped cancellation (`getAiOperationStatusFn`, `cancelAiOperationFn`).
+- Atomic attempt budget/usage accounting shared by interactive and worker paths; AI SDK retries disabled.
+- Cancellation monitor observes persisted cancellation requests while running; active provider request aborted best-effort.
+- Graceful SIGINT/SIGTERM shutdown drains/stops pg-boss, then closes the application pool once.
+- P11 remains responsible for advanced recovery (orphan reconciliation, redrive, long-running workflows, production reliability).
 
 ## Usage and Entitlement Architecture
 
 ### Usage Measurements (Foundation)
 
-| Measurement                    | Purpose                   | Storage          |
-| ------------------------------ | ------------------------- | ---------------- |
-| Operation type                 | Accounting classification | Execution record |
-| Execution count                | Volume tracking           | Execution record |
-| Provider tokens (input/output) | Cost analysis             | Execution record |
-| Model identity                 | Tier tracking             | Execution record |
-| Account + project identity     | Ownership                 | Execution record |
-| Execution status               | Validity                  | Execution record |
-| Timestamps                     | Period tracking           | Execution record |
+| Measurement                                           | Purpose                   | Storage (P06 implemented)                                            |
+| ----------------------------------------------------- | ------------------------- | -------------------------------------------------------------------- |
+| Operation type                                        | Accounting classification | `execution_operations`, `usage_records`                              |
+| Execution count / attempts                            | Volume tracking           | `execution_operations.attempt_count`, `execution_operation_attempts` |
+| Provider tokens (input/output/total/cached/reasoning) | Cost analysis             | per-attempt fields on attempts + `usage_records`                     |
+| Model identity                                        | Tier tracking             | `execution_operations.model_id`, attempts, usage                     |
+| Account + project identity                            | Ownership                 | `usage_records.account_id` / optional `project_id`                   |
+| Execution status/outcome                              | Validity                  | operation status, attempt status, usage outcome                      |
+| Timestamps/duration                                   | Period tracking           | operation/attempt/usage timestamps + `duration_ms`                   |
+
+Unknown usage stays null/`missing`/`unknown`; usage is idempotent per attempt (`ux_usage_records_attempt_id`). No commercial credit conversion or balances exist (UD02 unresolved). `summarizeAccountUsage()` is the internal query boundary for P12.
 
 ### Plan Structure (Current)
 
@@ -321,10 +342,9 @@ P11 handles remaining recovery, reliability, and operational requirements.
 
 ### Entitlement Enforcement (Foundational, P06)
 
-- Project creation limits by plan.
-- AI operation availability by plan/entitlement.
-- Usage allowance enforcement.
-- Administrative restrictions.
+- `evaluateAiOperationAccess()` (`src/server/ai/access-policy.ts`) checks the active authenticated account, project ownership/deletion, an authoritative entitlement hook (currently no server subscription source → null), and an interim 3-active-operation operational safeguard.
+- P06 does not trust browser-local billing state, does not invent paid-plan quotas, and does not claim commercial quota enforcement. Authoritative commercial policy/allowance enforcement attaches at this boundary in P12 (UD03/UD02 unresolved).
+- A reserved future entitlement hook exists; no P06 feature is gated by fabricated commercial limits.
 
 ### Note on P00 Discrepancy
 

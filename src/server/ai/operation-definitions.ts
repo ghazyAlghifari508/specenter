@@ -1,0 +1,83 @@
+import '@tanstack/react-start/server-only'
+import type { AiOperationType } from '@/schemas/ai'
+
+/**
+ * Bounded execution budgets per operation. Output allowances are intentionally
+ * generous because reasoning-enabled routes count reasoning tokens against
+ * `max_tokens`; the overall timeout bounds wall-clock execution.
+ *
+ * One coordinated attempt budget lives here. AI SDK automatic retries are
+ * disabled (`maxRetries: 0`) and pg-boss queue automatic retries are disabled,
+ * so nested retry multipliers cannot occur.
+ */
+export interface AiExecutionLimits {
+  /** Overall deadline for one structured operation call, in milliseconds. */
+  timeoutMs: number
+  /** Provider output token budget (includes reasoning tokens on such routes). */
+  maxOutputTokens: number
+  /** Total provider attempts including the first and any repair attempts. */
+  maxAttempts: number
+  /** Base delay for bounded backoff between retryable attempts. */
+  backoffBaseMs: number
+}
+
+export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
+  'discovery.analyze-idea': {
+    timeoutMs: 60_000,
+    maxOutputTokens: 5_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  'discovery.generate-adaptive-questions': {
+    timeoutMs: 45_000,
+    maxOutputTokens: 4_500,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  'discovery.generate-follow-up-questions': {
+    timeoutMs: 45_000,
+    maxOutputTokens: 3_500,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  'discovery.recommend-answer': {
+    timeoutMs: 45_000,
+    maxOutputTokens: 3_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  'discovery.recommend-all-answers': {
+    timeoutMs: 90_000,
+    maxOutputTokens: 8_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  'tech-stack.recommend-stack': {
+    timeoutMs: 60_000,
+    maxOutputTokens: 5_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  'tech-stack.retry-category': {
+    timeoutMs: 45_000,
+    maxOutputTokens: 2_500,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+}
+
+export function resolveExecutionLimits(
+  operationType: AiOperationType,
+  overrides?: Partial<AiExecutionLimits>,
+): AiExecutionLimits {
+  return { ...AI_OPERATION_LIMITS[operationType], ...overrides }
+}
+
+/** Worker concurrency default (bounded parallel provider requests per worker). */
+export const AI_WORKER_CONCURRENCY = 2
+/** Interval for worker-side observation of persisted cancellation requests. */
+export const AI_CANCELLATION_POLL_INTERVAL_MS = 500
+/** Interim per-account active operation safeguard (not a commercial quota). */
+export const AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT = 3
+/** Maximum serialized transient Discovery input bytes accepted per request. */
+export const AI_MAX_TRANSIENT_INPUT_BYTES = 256 * 1024

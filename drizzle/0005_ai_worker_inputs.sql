@@ -1,0 +1,1 @@
+ALTER TABLE "execution_operations" ADD COLUMN "executable_input" jsonb;

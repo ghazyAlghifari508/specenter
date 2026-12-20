@@ -9,22 +9,25 @@
 | P04 starting HEAD      | `1a64116`                                                                                                                     |
 | P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                                                              |
 | P05 starting HEAD      | `a1bc96a`                                                                                                                     |
-| Latest completed phase | P05 (implementation; see limitations)                                                                                         |
-| Current phase          | P05 (completion)                                                                                                              |
-| Next phase             | P06 — AI Gateway, Usage & Worker Foundation                                                                                   |
+| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                                                   |
+| P06 starting HEAD      | `71e2f60`                                                                                                                     |
+| Latest completed phase | P06 (implementation, automated + live provider/worker verification; manual UI checklist pending)                              |
+| Current phase          | P06 (completion)                                                                                                              |
+| Next phase             | P07 — Feature Generation & Feature Canvas                                                                                     |
 | Outstanding blockers   | None technical                                                                                                                |
 | Pending decisions      | See `decisions.md` (UD01–UD09; UD04 deletion retention, UD02 usage unit, UD06 legacy migration, UD08 provisioning unresolved) |
 
 ## Phase History
 
-| Phase | Status                       | Branch      | SHA                             |
-| ----- | ---------------------------- | ----------- | ------------------------------- |
-| P00   | ✅ Complete                  | `fullstack` | `bc149fe`                       |
-| P01   | ✅ Complete                  | `fullstack` | `5617043`                       |
-| P02   | ✅ Complete                  | `fullstack` | (see commits)                   |
-| P03   | ✅ Complete (implementation) | `fullstack` | (see commits)                   |
-| P04   | ✅ Complete (implementation) | `fullstack` | `2bdc825` + user push `a1bc96a` |
-| P05   | ✅ Complete (implementation) | `fullstack` | (see commits)                   |
+| Phase | Status                                                      | Branch      | SHA                             |
+| ----- | ----------------------------------------------------------- | ----------- | ------------------------------- |
+| P00   | ✅ Complete                                                 | `fullstack` | `bc149fe`                       |
+| P01   | ✅ Complete                                                 | `fullstack` | `5617043`                       |
+| P02   | ✅ Complete                                                 | `fullstack` | (see commits)                   |
+| P03   | ✅ Complete (implementation)                                | `fullstack` | (see commits)                   |
+| P04   | ✅ Complete (implementation)                                | `fullstack` | `2bdc825` + user push `a1bc96a` |
+| P05   | ✅ Complete (implementation; user-reported manual verified) | `fullstack` | `71e2f60`                       |
+| P06   | ✅ Complete (implementation; manual UI checklist pending)   | `fullstack` | (see commits)                   |
 
 ## Branch Summary
 
@@ -73,15 +76,32 @@ Implemented authenticated, account-owned PostgreSQL persistence for Discovery an
 - Removed the four obsolete transition-only P05 types (`discovery-draft`, `discovery-completed`, `tech-stack-draft`, `tech-stack-completed`). Remaining later transitions validate P05 prerequisites where they advance/depend on them (`hasCompletePlanningSourceChain`; `prd-workspace-saved` requires existing `workspace`).
 - Client transport/adapter (`src/services/project-functions.ts`, `src/services/project-client.ts`) requires `expectedRevision` + `expectedWriteRevision`; Discovery/Tech Stack pages serialize/queue saves, coordinate completion with pending saves, retain unsaved input on failure, and query-cache updates guard against out-of-order older responses.
 - Overlay (`src/services/project-artifacts.ts`) retires P05 fields from active authority, decodes legacy v1 per-field preserving valid deferred artifacts and account/project scoping, preserves raw legacy keys on write, and keeps canonical P05/preview priority. Legacy `specenter.mock-projects.v1/v2` untouched (UD06); legacy P04 overlay content not auto-imported. Advanced P04 states displayed honestly without fabricated contexts/handoffs.
-- Prototype generation remains deterministic/mocked: `mockDiscoveryService` (analysis/adaptive/recommendations) and `mockTechStackService` (recommendations/compatibility/feature seed generation) are not live AI.
+- Prototype generation remained deterministic/mocked during P05; P06 subsequently replaced Discovery and Tech Stack recommendation runtime paths with real AI (see P06 summary).
 - Focused P05 real PostgreSQL tests: persistence/independent read, validation, authorization/cross-account/admin non-bypass, concurrency (Discovery/Tech Stack saves, same-content metadata, rename/archive/delete/workspace-lock races), atomic rollback, reconfirmation, legacy states, overlay/cache compatibility, P04 regressions.
+
+**P05 manual verification — USER-REPORTED CONFIRMED:** the user explicitly confirmed that all requested P05 manual verification steps succeeded. Recorded as user-reported manual verification, not an independently executed automated browser check.
+
+## P06 Summary
+
+Implemented the real AI execution, operation tracking, usage measurement, and durable worker foundation while preserving P05 artifact authority and the existing UI:
+
+- Server-only 9Router gateway (`src/server/ai/config.ts`, `provider.ts`, `execution.ts`, `runtime.ts`, `errors.ts`, `usage.ts`): lazy config, normalized base URL, manual-redirect fetch wrapper, non-streaming `data: [DONE]` normalization (including concatenated marker verified live), native structured output via AI SDK 7 `generateText` + `Output.object`, real streaming via `streamText` `partialOutputStream`/`textStream`, `maxRetries: 0`, cancellation/timeout signals, safe error mapping, normalized usage (including reasoning token detail).
+- AI operation persistence (`src/db/schema/ai.ts`; migrations `drizzle/0004_last_santa_claus.sql`, `drizzle/0005_ai_worker_inputs.sql`): `execution_operations`, `execution_operation_attempts`, `usage_records` with atomic state transitions, idempotent operation id/fingerprint conflicts, per-attempt unique usage, validated `executable_input`, safe errors, no commercial credit/balance fields.
+- Discovery real AI handlers (`src/server/ai/discovery-operations.ts`, `discovery-prompts.ts`, `discovery-schemas.ts`): idea analysis (account-scoped), adaptive/follow-up questions (preserve existing answered question definitions, reject collisions), single recommendation, recommend-all (atomic batch, manual/confirmed answer preservation, follow-up recommendation phase, shared operation attempt budget), stale-context rejection, cancellation.
+- Tech Stack real AI handlers (`src/server/ai/tech-stack-operations.ts`): canonical confirmed Discovery grounding, deterministic template category coverage, static catalog validation, manual/null selection semantics, category retry isolation, stale Discovery/Stack/project rejection, deterministic compatibility retained.
+- Authenticated transport and runtime adapters (`src/services/ai-functions.ts`, `discovery-client.ts`, `tech-stack-client.ts`, `src/server/ai/operation-control.ts`, `durable-operations.ts`): server functions with dynamic server-only imports; runtime pages default to `serverDiscoveryService` / `serverTechStackService`; Discovery no longer silently falls back to fixtures on failure; `generateFeatures` remains explicitly prototype via `buildPrototypeFeatureHandoff()`.
+- Durable worker foundation (`worker/index.ts`, `worker-entry.ts`, `worker-runtime.ts`, `worker-handler.ts`, `queue.ts`, `worker-protocol.ts`; `pnpm worker` via declared `tsx`): pg-boss v12 queue `ai-operation-execute`, minimal `{ operationId }` payload, validated executable input/revision checks, pre-claim validation, atomic claim, 500ms persisted cancellation monitor, bounded concurrency 2, usage/attempt recording, duplicate-delivery skip, graceful shutdown, independent of web process.
+- Interim access policy (`access-policy.ts`): authenticated active account, project ownership/deletion, reserved P12 entitlement hook, 3 active-operation safeguard, 256 KiB transient input cap, per-operation timeout/output/attempt budgets; no mock billing trust or fabricated paid quotas.
+- Reusable SSE streaming transport helper (`streaming-transport.ts`) with cancellation/safe error events; no P06 UI streaming consumer and no generic prompt proxy. Live verification observed incremental provider chunks through the helper.
+- Documentation: `docs/backend/ai-execution.md`, `worker/README.md`, `docs/backend/phases/P06.md`, and updates to architecture/data-model/workflows/decisions/database/migration-matrix/planning-persistence/progress.
 
 ## Completed Migration Responsibilities
 
 - P03: M01 Auth, M02 Session, M04 Account, M20 Onboarding (see `migration-matrix.md`).
 - P04: M03 Projects CRUD/ownership/lifecycle persisted; M03 remainder then P05–P10.
-- P05: M03 Discovery/Tech Stack operations persisted; M05 Discovery persistence complete (AI generation remains mock/P06); M06 Tech Stack persistence complete (AI recommendation/feature generation remains mock/P06–P07). M07–M22 remain owned by later phases.
-- Deferred P07–P10 workspace artifacts still use browser-local overlay `specenter.project-artifacts.v1`; later transitions validate only persisted P05 source chain, not browser-local artifact evidence.
+- P05: M03 Discovery/Tech Stack operations persisted; M05 Discovery persistence complete; M06 Tech Stack persistence complete.
+- P06: M05 Discovery AI generation complete (idea analysis, adaptive/follow-up questions, single/recommend-all answers); M06 Tech Stack recommendations + category retry complete and real provider/worker verified. M06 still owns prototype Feature Generation until P07; deterministic compatibility remains code-owned. M07–M22 remain owned by later phases.
+- Deferred P07–P10 workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) still use browser-local overlay `specenter.project-artifacts.v1`; later transitions validate only persisted P05/P06 source chain, not browser-local artifact evidence.
 
 ## Verification Results (P05 final)
 
@@ -100,23 +120,42 @@ Implemented authenticated, account-owned PostgreSQL persistence for Discovery an
 - Production build (`pnpm build`): PASS.
 - Server-only boundary: PASS (build succeeds with Vite `importProtection`; client assets contain no PostgreSQL/Drizzle init, `src/server/**`/server persistence, DB credentials, or auth secret values).
 - Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
-- Manual UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P05.md`).
+- Manual UI checklist (P05): USER-REPORTED CONFIRMED (not agent-executed browser QA).
+
+## Verification Results (P06 current)
+
+- Typecheck (`pnpm typecheck`): PASS.
+- Lint (`pnpm lint`): PASS (0 errors; existing repository warnings only).
+- Format (`pnpm format:check`): FAIL only for pre-existing/user-owned `docs/prompts/p1.md`, user-owned `docs/prompts/p2.md`, `docs/prompts/p3.md` (user-modified), and pre-existing `drizzle/meta/0001_snapshot.json`; all P06 files formatted.
+- Full unit suite (`pnpm test`, live tests gated off): 1210 passed, 1 pre-existing unrelated fail (`tests/unit/billing-ui.test.tsx` F19), 3 skipped (opt-in live suite) — 1214 total.
+- Focused P06 deterministic/provider-double suites: `ai-provider`, `ai-execution-retries`, `ai-execution-stream`, `ai-stream-cleanup`, `ai-discovery-analysis`, `ai-discovery-schemas`, `ai-discovery-signal`, `ai-operation-cancellation`, `ai-operations-integration`, `ai-discovery-regressions`, `ai-tech-stack-validation`, `ai-tech-stack-operations`, `ai-service-adapters`, `ai-streaming-transport`, `ai-worker-entry`, `ai-worker-integration` PASS.
+- Opt-in live 9Router verification (`RUN_AI_LIVE_TESTS=1 pnpm exec vitest run tests/unit/ai-live-provider.test.ts`, model `specenter`): PASS (3 tests; 13 real provider requests observed in logs bounded to text/structured/streaming probes + Discovery analysis/adaptive/follow-up/single/recommend-all + Tech Stack interactive/category-retry/worker durable). Actual incremental streaming chunks (>1) and reported usage through SSE helper verified; adaptive repair retry exercised once.
+- Migration `0004`/`0005`: applied; rerun pending final command check; `pnpm db:check` PASS; `node scripts/verify-db.mjs` PASS (`10 passed, 0 failed`).
+- Standalone worker startup (`pnpm worker`): starts queue `ai-operation-execute` with concurrency 2 and no web-process dependency; graceful stop verified via worker integration/entry tests (Windows console signal delivery note below).
+- Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
+- Manual P06 UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P06.md`).
 
 ## Remaining Limitations
 
-- Real AI generation for Discovery analysis/questions/recommendations, Tech Stack recommendation, and Feature Generation remains mocked/deterministic (P06/P07); P05 persists validated prototype source context/handoff only.
+- Real Feature Generation remains prototype/deterministic until P07; P05 persists validated prototype handoff, and P06 provides real Discovery/Tech Stack recommendation generation only.
+- P06 worker recovery is foundational only: orphaned-operation reconciliation, redrive/dead-letter tooling, long-running workflow orchestration, and production reliability hardening remain P11. Provider execution is not exactly-once; local operation/usage finalization is idempotent.
+- P06 commercial entitlement/quota enforcement is not implemented (UD02/UD03 unresolved); interim operational safeguards are not subscription limits. No token-to-credit conversion exists.
+- Streaming transport helper and execution boundary are implemented/live-verified, but no P06 product UI consumes streaming yet; P08–P10 will add operation-specific authenticated streaming routes.
+- Platform-dependent console signal delivery limited direct `pnpm worker` SIGTERM observation on Windows; graceful shutdown logic is covered by worker-handle integration and signal lifecycle unit tests.
+- P06 manual UI checklist remains pending; automated browser QA/Playwright were not run per phase instructions.
 - Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) remain browser-local and do not sync across devices; P07–P10 own persistence and full server-side artifact validation. Later transitions validate lifecycle/P05 source-chain prerequisites only.
 - Legacy P04 overlay content containing P05 artifacts is preserved raw but not authoritative and not automatically imported to PostgreSQL (no approved policy; UD06 unresolved).
 - Existing advanced P04 rows without P05 artifacts are preserved honestly; no fabrication or silent regression. Legacy workspace rows can continue deferred workspace saves; `features`/`tech-stack` rows without prerequisites reject later transitions until canonical flow is completed.
 - Account deletion unavailable until project/billing ownership policies exist (D29); UD04 retention unresolved (provisional soft delete).
 - Plan entitlements (UD03) unresolved; no server-side project-limit enforcement until P12.
-- UD02 usage accounting unit, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id configured (`specenter`) but gateway not wired until P06.
+- UD02 usage accounting unit, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id (`specenter`) and gateway wiring are implemented in P06, while plan-based model tiers/entitlements remain unresolved (UD03).
 - Playwright E2E specs still seed legacy mock-session storage; not updated/run (excluded).
-- Manual UI verification for P05 pending (automated browser QA not permitted in phase).
+- Manual UI verification for P06 pending (automated browser QA not permitted in phase); P05 manual verification is user-reported confirmed.
 
-## Manual Verification Requirements (P05 checklist)
+## Manual Verification Requirements
 
-See `docs/backend/phases/P05.md` → “Manual Verification Checklist (P05)”. Summary: create disposable project; answer multiple Discovery answer types; refresh and verify saved answers/navigation; complete Discovery and open Tech Stack; modify selections/add custom tech; refresh stack persistence; complete Tech Stack and verify existing Feature Canvas flow opens; open same project in an independent browser session with same account and confirm canonical Discovery/Tech Stack data. Do not repeat P03/P04 checks.
+- P05 checklist: see `docs/backend/phases/P05.md` (user-reported confirmed; not repeated here).
+- P06 checklist: see `docs/backend/phases/P06.md` → “Manual Verification Checklist (P06)” (pending). Summary: start `pnpm dev` and `pnpm worker`; create disposable project; verify real idea analysis, adaptive/follow-up questions, single/recommend-all recommendations, cancellation, Discovery completion, real Tech Stack recommendation/category retry, deterministic compatibility, refresh persistence, worker-backed durable operation/status/result/usage, graceful worker stop, and existing Feature Canvas transition. Do not repeat P03/P04/P05 setup checks.
 
 ## Unresolved User Decisions
 
@@ -142,6 +181,9 @@ See `docs/backend/phases/P05.md` → “Manual Verification Checklist (P05)”. 
 | Authentication             | `docs/backend/authentication.md`       |
 | Projects (P04)             | `docs/backend/projects.md`             |
 | Planning Persistence (P05) | `docs/backend/planning-persistence.md` |
+| AI Execution (P06)         | `docs/backend/ai-execution.md`         |
+| Worker                     | `worker/README.md`                     |
+| P06 Handoff                | `docs/backend/phases/P06.md`           |
 | Progress                   | `docs/backend/progress.md`             |
 | P00 Handoff                | `docs/backend/phases/P00.md`           |
 | P01 Handoff                | `docs/backend/phases/P01.md`           |

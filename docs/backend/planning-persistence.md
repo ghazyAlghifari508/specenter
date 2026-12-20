@@ -5,6 +5,12 @@ draft, confirmed Discovery context, Tech Stack draft, and Feature Generation
 handoff. The existing `ProjectService` operations now use authenticated server
 operations instead of the browser-local overlay.
 
+P05 manual verification: the user explicitly confirmed that all requested P05
+manual verification steps succeeded. This is recorded as **user-reported manual
+verification**, not an automated browser check executed by this agent. P06
+builds on these canonical persistence contracts without changing their
+ownership or revision rules.
+
 ## Physical schema decision
 
 P05 retains `projects.discovery_draft` as the canonical Discovery draft and
@@ -350,6 +356,39 @@ client-built confirmed context):
   silently regressed, workspace deferred saves remain available for legacy
   workspace rows, and later transitions requiring the P05 source chain reject
   until the canonical workflow is completed.
+
+## P06 AI integration boundary
+
+P06 replaces prototype AI generation for Discovery and Tech Stack
+recommendations without changing P05 artifact authority:
+
+- AI handlers read canonical context through `resolveAuthorizedAiProject()`
+  (`src/server/ai/context.ts`), validate transient input snapshots, and
+  re-check Discovery/Tech Stack/project source revisions after provider
+  execution. Stale results fail with `stale` and are not returned as success.
+- Validated AI results are returned to runtime service adapters; they are never
+  written directly to `projects.discovery_draft`, `confirmed_discovery`,
+  `tech_stack_draft`, or `feature_generation_handoff`. The existing client
+  flows persist accepted results only through P05
+  `saveDiscoveryDraft`/`completeDiscovery`/`saveTechStackDraft`/
+  `completeTechStackAndGenerateFeatures` with `expectedRevision` and
+  `expectedWriteRevision` preconditions.
+- Discovery adaptive question generation preserves existing answered question
+  definitions/ids, rejects duplicate/colliding ids, and does not insert
+  questions into a newer Discovery state when cancelled/stale.
+- Recommend-all preserves manual/confirmed answers and applies a validated
+  batch atomically; follow-up recommendations are validated against their
+  follow-up question definitions.
+- Tech Stack recommendations use the canonical confirmed Discovery revision and
+  static catalog; category retry returns one category item and leaves unrelated
+  accepted selections untouched. Deterministic compatibility evaluation remains
+  authoritative; AI output cannot mark conflicts compatible.
+- Durable worker executable input stores only server-computed revision fields
+  (`execution_operations.executable_input`); canonical context is reloaded from
+  PostgreSQL by the worker and revalidated before/after execution.
+- Feature Generation (`generateFeatures`) remains the explicit prototype
+  handoff builder until P07; P05 handoff validation and persistence are
+  unchanged.
 
 ## Verification commands
 

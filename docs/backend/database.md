@@ -142,36 +142,39 @@ src/db/
   config.ts         — DATABASE_URL validation
   pool.ts           — pg Pool singleton, lifecycle, error handling
   schema/
-    index.ts        — Schema registry (P03 auth/account + P04/P05 projects)
+    index.ts        — Schema registry (P03 auth/account + P04/P05 projects + P06 AI execution)
     auth.ts         — Better Auth tables (user, session, account, verification)
     account.ts      — Application account + onboarding preferences
     projects.ts     — Canonical project entity (P04) + P05 Discovery/Tech Stack artifact columns
+    ai.ts           — P06 AI execution operations, per-provider attempts, factual usage measurements
 ```
 
-## Application Migrations (P03–P05)
+## Application Migrations (P03–P06)
 
 - `drizzle/0000_flimsy_salo.sql` (P03): creates `user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences` with FKs/indexes.
 - `drizzle/0001_slippery_landau.sql` (P03 fix): adds the `user.provider_username` column declared in the Better Auth user schema.
 - `drizzle/0002_happy_kylun.sql` (P04): creates `projects` (13 columns), check constraints for lifecycle/planning stage/revision/non-blank name/archive coherence, `owner_id → accounts.id` FK (`ON DELETE restrict`), and `ix_projects_owner_deleted_at`.
 - `drizzle/0003_light_cerise.sql` (P05): adds `projects.confirmed_discovery`, `tech_stack_draft`, `feature_generation_handoff` (nullable JSONB), `discovery_write_revision` and `tech_stack_write_revision` (integer NOT NULL default 0), and non-negative check constraints. Existing project rows and their `discovery_draft` values are preserved untouched.
-- Journal/snapshots live in `drizzle/meta/`; bookkeeping is Drizzle's `__drizzle_migrations` table.
-- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03/P04 account/onboarding/project rows are preserved; P05 adds no new tables (artifacts are project-owned columns).
+- `drizzle/0004_last_santa_claus.sql` (P06): creates `execution_operations`, `execution_operation_attempts`, and `usage_records` with account/project/attempt FKs (`ON DELETE restrict`), status/mode/token/duration coherence checks, unique `(operation_id, attempt_number)`, unique usage per attempt, and query indexes. No future artifact/billing tables are added.
+- `drizzle/0005_ai_worker_inputs.sql` (P06 follow-up): adds nullable `execution_operations.executable_input jsonb` for validated worker execution revisions.
+- Journal/snapshots live in `drizzle/meta/`; bookkeeping is Drizzle's `__drizzle_migrations` table. pg-boss manages its own `pgboss` schema separately and is not recreated in Drizzle migrations.
+- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03/P04 account/onboarding/project data is preserved by P06 (additive tables/column).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
 
-| Phase | Schema Module               | Entity Tables                                                                         |
-| ----- | --------------------------- | ------------------------------------------------------------------------------------- |
-| P03   | `src/db/schema/auth.ts`     | Better Auth-managed (via adapter)                                                     |
-| P03   | `src/db/schema/account.ts`  | `accounts`, `onboarding_preferences`                                                  |
-| P04   | `src/db/schema/projects.ts` | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)      |
-| P05   | `src/db/schema/projects.ts` | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables) |
-| P06   | `src/db/schema/...`         | AI execution tables                                                                   |
-| P07   | `src/db/schema/...`         | Feature Canvas and Wireframe                                                          |
-| P08   | `src/db/schema/...`         | PRD and AC                                                                            |
-| P09   | `src/db/schema/...`         | Design artifacts                                                                      |
-| P10   | `src/db/schema/...`         | Build/Task tables                                                                     |
-| P12   | `src/db/schema/...`         | Billing and subscription                                                              |
-| P13   | `src/db/schema/...`         | Admin support tables                                                                  |
+| Phase | Schema Module               | Entity Tables                                                                                                    |
+| ----- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| P03   | `src/db/schema/auth.ts`     | Better Auth-managed (via adapter)                                                                                |
+| P03   | `src/db/schema/account.ts`  | `accounts`, `onboarding_preferences`                                                                             |
+| P04   | `src/db/schema/projects.ts` | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)                                 |
+| P05   | `src/db/schema/projects.ts` | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables)                            |
+| P06   | `src/db/schema/ai.ts`       | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input) |
+| P07   | `src/db/schema/...`         | Feature Canvas and Wireframe                                                                                     |
+| P08   | `src/db/schema/...`         | PRD and AC                                                                                                       |
+| P09   | `src/db/schema/...`         | Design artifacts                                                                                                 |
+| P10   | `src/db/schema/...`         | Build/Task tables                                                                                                |
+| P12   | `src/db/schema/...`         | Billing and subscription                                                                                         |
+| P13   | `src/db/schema/...`         | Admin support tables                                                                                             |
 
 ## Available Database Commands
 
@@ -216,7 +219,7 @@ Expected output: 10 checks (`Results: 10 passed, 0 failed`), including the appli
 
 ## Integration Testing
 
-Database integration tests skip automatically when no local database credentials are present. Project persistence integration tests (P04) live in `tests/unit/project-persistence-integration.test.ts`; P05 planning persistence/authorization/concurrency/atomicity tests live in `tests/unit/planning-artifacts-integration.test.ts`; the service → server → PostgreSQL → deferred overlay compatibility flow lives in `tests/unit/project-workspace-compatibility-integration.test.tsx`. All create and clean only isolated test-owned Better Auth users/accounts/projects.
+Database integration tests skip automatically when no local database credentials are present. Project persistence integration tests (P04) live in `tests/unit/project-persistence-integration.test.ts`; P05 planning persistence/authorization/concurrency/atomicity tests live in `tests/unit/planning-artifacts-integration.test.ts`; the service → server → PostgreSQL → deferred overlay compatibility flow lives in `tests/unit/project-workspace-compatibility-integration.test.tsx`. P06 AI persistence/worker integration coverage lives in `tests/unit/ai-operations-integration.test.ts`, `ai-discovery-regressions.test.ts`, `ai-tech-stack-operations.test.ts`, and `ai-worker-integration.test.ts` (real PostgreSQL + pg-boss, deterministic provider doubles). All create and clean only isolated test-owned Better Auth users/accounts/projects and AI operation rows.
 
 To run database verification:
 

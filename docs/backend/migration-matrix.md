@@ -80,17 +80,24 @@ The four obsolete transition-only P05 paths (`discovery-draft`, `discovery-compl
 | `saveTaskGenerationResult`, `saveTaskWorkspace`                                                     | Build/Task persistence                          | P10          |
 | `saveProjectAssistantState`                                                                         | Assistant conversations/proposals (all targets) | P08–P10      |
 
-### M05 Discovery — Persistence Migrated (P05); AI Generation Remains Mocked (P06)
+### M05 Discovery — Persistence Migrated (P05); AI Generation Migrated (P06)
 
 - **MIGRATED (P05 persistence):** `DiscoveryDraft` and `ConfirmedDiscoveryContext` persist in PostgreSQL (`projects.discovery_draft`, `projects.confirmed_discovery`, `projects.discovery_write_revision`); all six question types, answer metadata, custom/other/exclusive/uncertain/optional semantics, recommendation provenance, conflict resolution, server-constructed confirmed context, and completion rules are validated server-side. Browser-local P05 overlay fields are retired.
-- **NOT MIGRATED (P06):** `DiscoveryService` idea analysis, adaptive question generation/follow-ups, and answer recommendation remain deterministic prototype fixtures (`src/services/mock/discovery.ts`, `src/features/discovery/content/discovery-fixtures.ts`). P05 did not call an AI provider.
+- **MIGRATED (P06 AI generation, verified):** `DiscoveryService` idea analysis, adaptive question/follow-up generation, single-answer recommendation, and recommend-all now call the authenticated real-AI boundary (`src/services/discovery-client.ts`, `src/services/ai-functions.ts`, `src/server/ai/discovery-operations.ts`) with real 9Router execution, structured/domain validation, bounded repair/attempts, cancellation, ownership/source freshness checks, persistent operations/attempts/usage. Runtime pages no longer silently fall back to fixtures on execution failure. Deterministic Discovery baseline/question sequencing, answer reconciliation, and reference-mode fixtures remain local deterministic behavior. Real provider verification for all migrated Discovery paths passed in `tests/unit/ai-live-provider.test.ts`.
 
-### M06 Tech Stack — Persistence Migrated (P05); AI Recommendation/Feature Generation Remain Mocked (P06/P07)
+### M06 Tech Stack — Persistence Migrated (P05); AI Recommendations Migrated (P06); Feature Generation Remains Prototype (P07)
 
 - **MIGRATED (P05 persistence):** `ProjectTechStackDraft`, selections/custom technologies/baseline/compatibility, and `FeatureGenerationHandoff` persist in PostgreSQL (`projects.tech_stack_draft`, `projects.feature_generation_handoff`, `projects.tech_stack_write_revision`); source/content revision checks, static catalog validation, deterministic compatibility validation, handoff consistency/idempotency, and atomic `features` stage transitions are server-authoritative. Static technology catalog remains code-owned.
-- **NOT MIGRATED:** Real AI stack recommendation and feature generation (`TechStackService` `recommendStack`, `retryCategoryRecommendation`, `checkCompatibility`, `generateFeatures`) remain deterministic prototype code (`src/services/mock/tech-stack.ts`, `src/features/tech-stack/content/*`). P06 owns AI gateway/usage; P07 owns real Feature Generation and Feature Canvas persistence. The persisted handoff is the validated prototype-generated source context for P06/P07.
+- **MIGRATED (P06 AI recommendations, verified):** `TechStackService.recommendStack` and `retryCategoryRecommendation` now call real authenticated 9Router structured generation (`src/services/tech-stack-client.ts`, `src/server/ai/tech-stack-operations.ts`) grounded in canonical confirmed Discovery, template category coverage, and static catalog ids; interactive and durable worker-backed execution, category retry isolation, stale-context rejection, and provider-double worker/integration tests passed. Live provider verification passed for interactive recommendation, category retry, and a real worker-backed operation.
+- **REMAINS PROTOTYPE (P07):** `generateFeatures` remains the explicit deterministic prototype path (`buildPrototypeFeatureHandoff`) and `checkCompatibility` remains deterministic local domain evaluation (`evaluateStackCompatibility`). Real Feature Generation and Feature Canvas/Wireframe persistence belong to P07; M06 is therefore **not fully complete**.
 
-P04 project CRUD/ownership/lifecycle contracts are unchanged; P05 extends the same `projects` row (migration `drizzle/0003_light_cerise.sql`) and preserves existing rows/data.
+P04 project CRUD/ownership/lifecycle contracts are unchanged; P05 extended the same `projects` row (migration `drizzle/0003_light_cerise.sql`); P06 adds AI operation tracking tables (`drizzle/0004_last_santa_claus.sql`, `0005_ai_worker_inputs.sql`) and preserves existing rows/data.
+
+## Migration Entry Changes (P06)
+
+- Added `execution_operations`, `execution_operation_attempts`, and `usage_records` (`src/db/schema/ai.ts`); `executable_input` was added in follow-up migration 0005.
+- Added server-only 9Router execution gateway, structured/streaming boundaries, runtime adapters/server functions, operation status/cancellation transport, and standalone pg-boss worker (`worker/index.ts`, `pnpm worker`, queue `ai-operation-execute`).
+- M05 is complete for P06 responsibilities. M06 is complete for recommendations/category retry but still owns prototype Feature Generation until P07; PRD/AC/Design/Build/assistant mocks remain deferred to P08–P10.
 
 ## Migration Entry Changes (P03)
 

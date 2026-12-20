@@ -13,3 +13,12 @@
 export { user, session, account, verification } from './auth'
 export { accounts, onboardingPreferences } from './account'
 export { projects } from './projects'
+export {
+  AI_ATTEMPT_STATUSES,
+  AI_OPERATION_EXECUTION_MODES,
+  AI_OPERATION_STATUSES,
+  AI_USAGE_STATUSES,
+  executionOperationAttempts,
+  executionOperations,
+  usageRecords,
+} from './ai'

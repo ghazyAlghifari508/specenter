@@ -149,10 +149,12 @@ erDiagram
 
 ```mermaid
 erDiagram
-    accounts ||--o{ execution_operations : initiates
-    projects ||--o{ execution_operations : scoped_to
-    execution_operations ||--o{ usage_records : produces
-    execution_operations }o--|| execution_operations : retries
+    accounts ||--o{ execution_operations : owns
+    projects o|--o{ execution_operations : optional_scope
+    execution_operations ||--o{ execution_operation_attempts : attempts
+    execution_operation_attempts ||--o| usage_records : measures
+    accounts ||--o{ usage_records : owns
+    projects o|--o{ usage_records : optional_scope
 ```
 
 ## Data Dictionary
@@ -194,21 +196,24 @@ erDiagram
 **Deletion:** Cascade with account
 **Sensitivity:** Internal
 
-### Implemented in P03–P05
+### Implemented in P03–P06
 
-Migrations: `drizzle/0000_flimsy_salo.sql`, `drizzle/0001_slippery_landau.sql` (provider_username fix), `drizzle/0002_happy_kylun.sql`, `drizzle/0003_light_cerise.sql` (P05, applied).
+Migrations: `drizzle/0000_flimsy_salo.sql`, `drizzle/0001_slippery_landau.sql` (provider_username fix), `drizzle/0002_happy_kylun.sql`, `drizzle/0003_light_cerise.sql` (P05), `drizzle/0004_last_santa_claus.sql` and `drizzle/0005_ai_worker_inputs.sql` (P06, applied).
 
-| Table                    | Owner       | Notes                                                                                              |
-| ------------------------ | ----------- | -------------------------------------------------------------------------------------------------- |
-| `user`                   | Better Auth | Identity; `provider_username` additional field                                                     |
-| `session`                | Better Auth | Active sessions                                                                                    |
-| `account`                | Better Auth | OAuth provider links (singular; distinct from `accounts`)                                          |
-| `verification`           | Better Auth | Verification records                                                                               |
-| `accounts`               | Specenter   | Application profile, admin flag, revision                                                          |
-| `onboarding_preferences` | Specenter   | Committed onboarding preferences                                                                   |
-| `projects`               | Specenter   | Canonical project identity, ownership, metadata, lifecycle, and P05 Discovery/Tech Stack artifacts |
+| Table                          | Owner       | Notes                                                                                                   |
+| ------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------- |
+| `user`                         | Better Auth | Identity; `provider_username` additional field                                                          |
+| `session`                      | Better Auth | Active sessions                                                                                         |
+| `account`                      | Better Auth | OAuth provider links (singular; distinct from `accounts`)                                               |
+| `verification`                 | Better Auth | Verification records                                                                                    |
+| `accounts`                     | Specenter   | Application profile, admin flag, revision                                                               |
+| `onboarding_preferences`       | Specenter   | Committed onboarding preferences                                                                        |
+| `projects`                     | Specenter   | Canonical project identity, ownership, metadata, lifecycle, and P05 Discovery/Tech Stack artifacts      |
+| `execution_operations`         | Specenter   | P06 durable AI operation state, idempotency/source revisions, validated executable input/result, job id |
+| `execution_operation_attempts` | Specenter   | P06 per-provider-attempt state, normalized token measurements, usage status, duration                   |
+| `usage_records`                | Specenter   | P06 factual per-attempt usage measurements (unique per attempt; no commercial credit/balance policy)    |
 
-Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, `src/db/schema/projects.ts`, registered in `src/db/schema/index.ts`.
+Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, `src/db/schema/projects.ts`, `src/db/schema/ai.ts`, registered in `src/db/schema/index.ts`. AI execution/tracking tables are documented in `docs/backend/ai-execution.md`.
 
 ### Entity: `projects` (IMPLEMENTED in P04; extended in P05)
 
@@ -302,33 +307,84 @@ P05 stores Discovery draft, confirmed Discovery, Tech Stack draft, and Feature G
 **Sensitivity:** User content
 **Phase:** P09
 
-### Entity: `execution_operations`
+### Entity: `execution_operations` (IMPLEMENTED in P06)
 
-| Field               | Type          | Nullable | Default           | Description                                                     |
-| ------------------- | ------------- | -------- | ----------------- | --------------------------------------------------------------- |
-| id                  | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                                     |
-| project_id          | `uuid`        | NOT NULL | —                 | FK to projects.id                                               |
-| account_id          | `uuid`        | NOT NULL | —                 | FK to accounts.id (the requesting user)                         |
-| operation_type      | `text`        | NOT NULL | —                 | Operation identifier (prd-generation, discovery-analysis, etc.) |
-| status              | `text`        | NOT NULL | 'pending'         | pending, running, completed, failed, cancelled                  |
-| provider            | `text`        | NULLABLE | NULL              | AI provider identifier                                          |
-| model               | `text`        | NULLABLE | NULL              | Model identifier                                                |
-| input_tokens        | `integer`     | NULLABLE | NULL              | Provider-reported input tokens                                  |
-| output_tokens       | `integer`     | NULLABLE | NULL              | Provider-reported output tokens                                 |
-| parent_operation_id | `uuid`        | NULLABLE | NULL              | FK to self (retry chain)                                        |
-| idempotency_key     | `text`        | NOT NULL | —                 | Idempotency guarantee                                           |
-| error_code          | `text`        | NULLABLE | NULL              | Failure classification                                          |
-| error_message       | `text`        | NULLABLE | NULL              | User-safe error message                                         |
-| started_at          | `timestamptz` | NULLABLE | NULL              |                                                                 |
-| completed_at        | `timestamptz` | NULLABLE | NULL              |                                                                 |
-| cancelled_at        | `timestamptz` | NULLABLE | NULL              |                                                                 |
-| created_at          | `timestamptz` | NOT NULL | now()             |                                                                 |
+| Field               | Type          | Nullable | Default           | Description                                                                       |
+| ------------------- | ------------- | -------- | ----------------- | --------------------------------------------------------------------------------- |
+| id                  | `uuid`        | NOT NULL | gen_random_uuid() | Primary key; stable operation id                                                  |
+| account_id          | `uuid`        | NOT NULL | —                 | FK to `accounts.id` (application owner)                                           |
+| project_id          | `text`        | NULLABLE | NULL              | Optional FK to `projects.id`; null for account-scoped idea analysis               |
+| operation_type      | `text`        | NOT NULL | —                 | One of `AI_OPERATION_TYPE_VALUES`                                                 |
+| execution_mode      | `text`        | NOT NULL | —                 | `interactive` or `worker`                                                         |
+| status              | `text`        | NOT NULL | `queued`          | `queued`, `running`, `succeeded`, `failed`, `cancellation_requested`, `cancelled` |
+| model_id            | `text`        | NOT NULL | —                 | Server-resolved model id                                                          |
+| provider            | `text`        | NOT NULL | `9router`         | Provider identifier                                                               |
+| request_fingerprint | `text`        | NOT NULL | —                 | Deterministic request/input hash for idempotency conflicts                        |
+| source_revisions    | `jsonb`       | NOT NULL | `{}`              | Trusted source revision digests captured at start                                 |
+| attempt_count       | `integer`     | NOT NULL | 0                 | Number of provider attempts started                                               |
+| worker_job_id       | `text`        | NULLABLE | NULL              | pg-boss job correlation id                                                        |
+| executable_input    | `jsonb`       | NULLABLE | NULL              | Validated worker input (server-computed revisions only; added in 0005)            |
+| result              | `jsonb`       | NULLABLE | NULL              | Validated result payload `{ operationType, result }`                              |
+| error_code          | `text`        | NULLABLE | NULL              | Safe failure classification                                                       |
+| error_message       | `text`        | NULLABLE | NULL              | Safe error message                                                                |
+| created_at          | `timestamptz` | NOT NULL | now()             | Server timestamp                                                                  |
+| started_at          | `timestamptz` | NULLABLE | NULL              | First claim timestamp                                                             |
+| completed_at        | `timestamptz` | NULLABLE | NULL              | Terminal timestamp (coherence check with status)                                  |
+| cancelled_at        | `timestamptz` | NULLABLE | NULL              | Present only when `status = 'cancelled'`                                          |
 
-**Foreign keys:** `project_id` → `projects(id)` ON DELETE CASCADE, `account_id` → `accounts(id)`, `parent_operation_id` → `execution_operations(id)`
-**Unique constraints:** `idempotency_key` UNIQUE
-**Indexes:** `ix_execution_operations_project_id` on `project_id`, `ix_execution_operations_account_id` on `account_id`, `ix_execution_operations_status` on `status`
-**Ownership:** Account (via account_id)
-**Sensitivity:** Operation metadata only (not project content)
+**Constraints:** status/mode/attempt_count checks; completion coherence check (terminal statuses require `completed_at`, active statuses forbid it); cancelled timestamp coherence. Indexes: `ix_execution_operations_account_created`, `ix_execution_operations_project_id`, `ix_execution_operations_status`. Foreign keys use `ON DELETE restrict` while UD04 retention is unresolved.
+
+### Entity: `execution_operation_attempts` (IMPLEMENTED in P06)
+
+One row per provider attempt (including failed/invalid/cancelled/timeout attempts).
+
+| Field               | Type          | Nullable | Default           | Description                                                                  |
+| ------------------- | ------------- | -------- | ----------------- | ---------------------------------------------------------------------------- |
+| id                  | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                                                  |
+| operation_id        | `uuid`        | NOT NULL | —                 | FK to `execution_operations.id`                                              |
+| attempt_number      | `integer`     | NOT NULL | —                 | 1-based per operation; unique with operation_id                              |
+| status              | `text`        | NOT NULL | `running`         | `running`, `succeeded`, `failed`, `cancelled`, `timed_out`, `invalid_output` |
+| model_id            | `text`        | NOT NULL | —                 | Attempt model id                                                             |
+| provider_request_id | `text`        | NULLABLE | NULL              | Reserved correlation slot                                                    |
+| input_tokens        | `integer`     | NULLABLE | NULL              | Provider-reported input tokens                                               |
+| output_tokens       | `integer`     | NULLABLE | NULL              | Provider-reported output tokens                                              |
+| total_tokens        | `integer`     | NULLABLE | NULL              | Provider-reported total tokens                                               |
+| cached_input_tokens | `integer`     | NULLABLE | NULL              | Provider-reported cached input tokens                                        |
+| reasoning_tokens    | `integer`     | NULLABLE | NULL              | Provider-reported reasoning tokens (separate detail, not double-counted)     |
+| usage_status        | `text`        | NOT NULL | `missing`         | `reported`, `partial`, `missing`, `unknown`                                  |
+| error_code          | `text`        | NULLABLE | NULL              | Safe attempt error classification                                            |
+| started_at          | `timestamptz` | NOT NULL | now()             | Attempt start                                                                |
+| completed_at        | `timestamptz` | NULLABLE | NULL              | Attempt completion                                                           |
+| duration_ms         | `integer`     | NULLABLE | NULL              | Non-negative duration                                                        |
+
+**Constraints/indexes:** unique `(operation_id, attempt_number)`; non-negative token/duration checks; valid status/usage checks; `ix_execution_operation_attempts_operation_id`.
+
+### Entity: `usage_records` (IMPLEMENTED in P06)
+
+Factual per-attempt usage measurement separated from commercial policy (D25/UD02).
+
+| Field               | Type          | Nullable | Default           | Description                                                                         |
+| ------------------- | ------------- | -------- | ----------------- | ----------------------------------------------------------------------------------- |
+| id                  | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                                                         |
+| operation_id        | `uuid`        | NOT NULL | —                 | FK to `execution_operations.id`                                                     |
+| attempt_id          | `uuid`        | NOT NULL | —                 | FK to `execution_operation_attempts.id`; UNIQUE enforces idempotent finalization    |
+| account_id          | `uuid`        | NOT NULL | —                 | FK to `accounts.id`                                                                 |
+| project_id          | `text`        | NULLABLE | NULL              | Optional FK to `projects.id`                                                        |
+| operation_type      | `text`        | NOT NULL | —                 | Operation type                                                                      |
+| provider            | `text`        | NOT NULL | `9router`         | Provider identifier                                                                 |
+| model_id            | `text`        | NOT NULL | —                 | Model id                                                                            |
+| outcome             | `text`        | NOT NULL | —                 | Attempt outcome (`succeeded`, `failed`, `cancelled`, `timed_out`, `invalid_output`) |
+| input_tokens        | `integer`     | NULLABLE | NULL              | Provider-reported input tokens                                                      |
+| output_tokens       | `integer`     | NULLABLE | NULL              | Provider-reported output tokens                                                     |
+| total_tokens        | `integer`     | NULLABLE | NULL              | Provider-reported total tokens                                                      |
+| cached_input_tokens | `integer`     | NULLABLE | NULL              | Cached input token detail                                                           |
+| reasoning_tokens    | `integer`     | NULLABLE | NULL              | Reasoning token detail                                                              |
+| usage_status        | `text`        | NOT NULL | —                 | `reported`, `partial`, `missing`, `unknown`                                         |
+| is_estimated        | `boolean`     | NOT NULL | false             | Always false for provider measurements                                              |
+| duration_ms         | `integer`     | NULLABLE | NULL              | Attempt duration                                                                    |
+| recorded_at         | `timestamptz` | NOT NULL | now()             | Measurement timestamp                                                               |
+
+**Ownership/sensitivity:** account/project scoped; factual execution metadata only (no prompt/content, no credentials, no commercial balance). No credit conversion fields exist until UD02/P12.
 **Phase:** P06
 
 ### Entity: `subscriptions`
@@ -415,8 +471,8 @@ P05 stores Discovery draft, confirmed Discovery, Tech Stack draft, and Feature G
 
 ### Ephemeral Server Execution State
 
-- Active generation operations: tracked in `execution_operations`, cleaned after completion.
-- Worker job state: managed by pg-boss.
+- Operation/attempt/usage tracking is durable in PostgreSQL (`execution_operations`, `execution_operation_attempts`, `usage_records`); P11 owns orphan reconciliation and operational cleanup tooling.
+- Queue/job runtime state is managed by pg-boss in its own `pgboss` schema (at-least-once delivery; not recreated by Drizzle migrations).
 
 ### Browser-Local Presentation State
 

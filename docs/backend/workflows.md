@@ -68,31 +68,30 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 
 ## Supported Generation Operations
 
-| Operation                 | Input                | Output                       | Streaming | AI Required |
-| ------------------------- | -------------------- | ---------------------------- | --------- | ----------- |
-| Discovery analysis        | Idea description     | Analysis, adaptive questions | No        | Yes (P06)   |
-| Discovery revision        | Answers              | Updated analysis             | No        | Yes (P06)   |
-| Tech stack recommendation | Discovery context    | Stack recommendations        | No        | Yes (P06)   |
-| Tech stack revision       | Selection changes    | Updated recommendations      | No        | Yes (P06)   |
-| Feature canvas generation | Stack selections     | Feature/subfeature graph     | No        | Yes (P06)   |
-| Feature canvas revision   | Graph edits          | Updated graph                | No        | Yes (P06)   |
-| PRD generation            | Feature graph        | PRD document                 | Yes       | Yes (P06)   |
-| PRD assistant revision    | PRD + instruction    | Document changes             | Yes       | Yes (P06)   |
-| AC generation             | PRD document         | AC document                  | Yes       | Yes (P06)   |
-| AC missing generation     | Partial AC           | Completed AC                 | Yes       | Yes (P06)   |
-| AC assistant revision     | AC + instruction     | Document changes             | Yes       | Yes (P06)   |
-| Design generation         | PRD + AC             | Design artifact (screens)    | No        | Yes (P06)   |
-| Design assistant revision | Design + instruction | Screen changes               | Yes       | Yes (P06)   |
-| Task generation           | AC + features        | Task plan                    | Yes       | Yes (P06)   |
-| Task assistant revision   | Tasks + instruction  | Task changes                 | Yes       | Yes (P06)   |
+| Operation                              | Input                          | Output                                                        | Streaming | Implementation Status                                      |
+| -------------------------------------- | ------------------------------ | ------------------------------------------------------------- | --------- | ---------------------------------------------------------- |
+| Discovery analysis                     | Idea description               | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped) |
+| Discovery adaptive/follow-up questions | Idea/answers/question context  | Validated Discovery questions                                 | No        | Implemented P06                                            |
+| Discovery single recommendation        | Question + context             | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                            |
+| Discovery recommend-all                | Sequence + answers             | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                    |
+| Tech stack recommendation              | Confirmed Discovery            | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)      |
+| Tech stack category retry              | Confirmed Discovery + category | One validated `StackSelectionItem`                            | No        | Implemented P06                                            |
+| Feature canvas generation              | Stack selections               | Feature/subfeature graph                                      | No        | Prototype only (real AI deferred to P07)                   |
+| PRD generation / assistant             | Feature graph / instruction    | PRD document                                                  | Yes       | Deferred P08 (streaming boundary ready)                    |
+| AC generation / assistant              | PRD document / instruction     | AC document                                                   | Yes       | Deferred P08                                               |
+| Design generation / assistant          | PRD + AC / instruction         | Screens                                                       | No/Yes    | Deferred P09                                               |
+| Task generation / assistant            | AC + features / instruction    | Task plan                                                     | Yes       | Deferred P10                                               |
 
 ### Non-AI Deterministic Operations
 
-| Operation                   | Description                               | Phase   |
-| --------------------------- | ----------------------------------------- | ------- |
-| Proposal review             | Local diff/validation of proposed changes | P08–P10 |
-| Artifact export             | Format conversion and packaging           | P10     |
-| Project preview computation | Derived preview fields                    | P04     |
+| Operation                                            | Description                                                     | Phase              |
+| ---------------------------------------------------- | --------------------------------------------------------------- | ------------------ |
+| Discovery baseline/questions/sequence reconciliation | System-owned questions and local sequence/answer reconciliation | P05–P06            |
+| Tech Stack compatibility evaluation                  | Deterministic conflict/unverified/compatible rules              | P05–P06            |
+| Prototype Feature Generation                         | Deterministic feature seed/handoff builder until P07            | P05 (retained P06) |
+| Proposal review                                      | Local diff/validation of proposed changes                       | P08–P10            |
+| Artifact export                                      | Format conversion and packaging                                 | P10                |
+| Project preview computation                          | Derived preview fields                                          | P04                |
 
 ## Transaction Boundaries
 
@@ -126,6 +125,14 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
    planning_stage (tech-stack/features), is_draft=true, updated_at, fields from above
 9. COMMIT; RETURN validated CanonicalProjectRecord
 ```
+
+### AI Operation Tracking and Worker Dispatch (P06 implemented)
+
+- Interactive operations register `execution_operations` (`queued`) with owner/project/type/mode/model/fingerprint/source revisions, then atomically claim `queued → running`. Each provider attempt inserts an `execution_operation_attempts` row (unique attempt number) and records `usage_records` idempotently per attempt in the same transaction.
+- Terminal transitions are atomic conditional updates: success only from `running`; failure from `queued`/`running`; cancellation request moves `queued → cancelled` and `running → cancellation_requested`; cancellation_requested finalizes to `cancelled`. Terminal rows are never overwritten.
+- Durable operations (`tech-stack.recommend-stack`) store validated `executable_input` revisions on the operation row and enqueue a minimal `{ operationId }` pg-boss job. There is no cross-store transaction claim: enqueue failure finalizes the operation as `failed` (`unavailable`); `worker_job_id` persistence is best-effort after enqueue.
+- Worker validates executable input/ownership/context/revisions before claiming, then executes the shared boundary, records attempts/usage, re-checks freshness, and finalizes. Duplicate job delivery skips once non-queued.
+- AI operations never write canonical project artifacts directly; accepted results are persisted through P05 `saveDiscoveryDraft`/`completeDiscovery`/`saveTechStackDraft`/`completeTechStackAndGenerateFeatures`.
 
 ### Tech Stack Completion (P05 implemented)
 
@@ -239,21 +246,21 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 2. Tab B saves with old `documentRevision` → rejected as `outdated`
 3. Tab B must reload to get latest revision
 
-## Cancellation
+## Cancellation (P06 implemented)
 
-- Generation operations accept `AbortSignal`.
-- Cancellation sets `execution_operation.status = 'cancelled'`.
-- Cancelled operations do not create artifacts.
-- No phantom progress or partially saved state.
+- Interactive transports forward `AbortSignal` to provider calls; in-process active controllers abort on authenticated cancellation requests.
+- Persistent cancellation: `queued` → `cancelled`; running → `cancellation_requested` (worker monitors every 500ms and aborts the provider signal) → `cancelled`. Cancellation wins over success; success cannot commit after cancellation requested the state transition.
+- Cancelled/failed/timed-out attempts record unknown/missing usage honestly; no success toast or partially saved artifact is produced. Provider cancellation is best-effort; upstream billing/computation may not stop immediately.
 
 ## Failure Recovery
 
-| Failure                     | Behavior                                           | Recovery                             |
-| --------------------------- | -------------------------------------------------- | ------------------------------------ |
-| Provider error (retryable)  | Mark operation as failed, record error             | Manual retry or automatic (P11)      |
-| Provider error (fatal)      | Mark operation as failed                           | User notification                    |
-| Output validation failure   | Mark operation as failed, discard output           | User notification + re-generation    |
-| Source revision mismatch    | Reject save, return `stale` / `invalid`            | User reloads / refreshes             |
-| Stale artifact write        | Reject save, return `stale`; local input preserved | User reloads / retries same snapshot |
-| Database connection failure | Return 503                                         | Automatic reconnect (pg pool)        |
-| Idempotency violation       | Return existing result                             | Safe to retry                        |
+| Failure                     | Behavior                                                                                                      | Recovery                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Provider error (retryable)  | Bounded operation attempts (AI SDK/pg-boss retries disabled); record every attempt/usage; fail when exhausted | Manual retry/user notification; advanced recovery P11 |
+| Provider error (fatal)      | Mark operation as failed with safe error code                                                                 | User notification                                     |
+| Output validation failure   | Bounded repair attempts; discard output atomically if exhausted (`invalid-output`)                            | User retry/re-generation                              |
+| Source revision mismatch    | Reject result with `stale`, leave persisted artifacts unchanged                                               | User reloads/refreshes                                |
+| Stale artifact write        | Reject save, return `stale`; local input preserved                                                            | User reloads / retries same snapshot                  |
+| Database connection failure | Return safe unavailable failure                                                                               | Automatic reconnect (pg pool)                         |
+| Idempotency violation       | Matching retry returns existing/result; conflicting account/project/type/fingerprint returns `conflict`       | Safe to retry same request                            |
+| Duplicate worker delivery   | Non-queued operation skipped without provider call                                                            | Safe at-least-once delivery                           |

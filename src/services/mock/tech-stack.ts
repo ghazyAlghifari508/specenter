@@ -52,6 +52,46 @@ function waitWithSignal(ms: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
+/**
+ * Explicitly deferred prototype Feature Generation path (P07 owns real AI
+ * Feature Generation). Shared with the runtime Tech Stack adapter so the
+ * handoff contract stays identical without artificial delay or outcomes.
+ */
+export async function buildPrototypeFeatureHandoff(
+  request: Pick<
+    GenerateFeaturesRequest,
+    'operationId' | 'projectId' | 'projectName' | 'confirmedDiscovery' | 'draft'
+  >,
+): Promise<FeatureGenerationHandoff> {
+  const seedNodes = buildFeatureSeedNodes({
+    projectName: request.projectName,
+    confirmedDiscovery: request.confirmedDiscovery,
+  })
+  // R38.40: a newly generated hierarchy is only handed off once every
+  // product feature has meaningful canonical subfeatures.
+  if (validateFeatureDecomposition(seedNodes).length > 0) {
+    throw new TechStackOperationError(
+      'failed',
+      "Couldn't generate a complete feature hierarchy. Try again.",
+    )
+  }
+
+  return {
+    operationId: request.operationId,
+    projectId: request.projectId,
+    projectName: request.projectName,
+    discoveryRevision: request.draft.discoveryRevision,
+    stackRevision: request.draft.stackRevision,
+    status: 'ready',
+    confirmedDiscovery: request.confirmedDiscovery,
+    categories: request.draft.categories.map((cat) => ({ ...cat })),
+    selections: request.draft.selections.map((sel) => ({ ...sel })),
+    customTechnologies: { ...request.draft.customTechnologies },
+    seedNodes,
+    generatedAt: new Date().toISOString(),
+  }
+}
+
 export function createMockTechStackService(options?: {
   defaultDelayMs?: number
   defaultRecommendOutcome?: TechStackRecommendOutcome
@@ -158,33 +198,7 @@ export function createMockTechStackService(options?: {
         )
       }
 
-      const seedNodes = buildFeatureSeedNodes({
-        projectName: request.projectName,
-        confirmedDiscovery: request.confirmedDiscovery,
-      })
-      // R38.40: a newly generated hierarchy is only handed off once every
-      // product feature has meaningful canonical subfeatures.
-      if (validateFeatureDecomposition(seedNodes).length > 0) {
-        throw new TechStackOperationError(
-          'failed',
-          "Couldn't generate a complete feature hierarchy. Try again.",
-        )
-      }
-
-      return {
-        operationId: request.operationId,
-        projectId: request.projectId,
-        projectName: request.projectName,
-        discoveryRevision: request.draft.discoveryRevision,
-        stackRevision: request.draft.stackRevision,
-        status: 'ready',
-        confirmedDiscovery: request.confirmedDiscovery,
-        categories: request.draft.categories.map((cat) => ({ ...cat })),
-        selections: request.draft.selections.map((sel) => ({ ...sel })),
-        customTechnologies: { ...request.draft.customTechnologies },
-        seedNodes,
-        generatedAt: new Date().toISOString(),
-      }
+      return buildPrototypeFeatureHandoff(request)
     },
   }
 }

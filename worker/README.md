@@ -1,15 +1,102 @@
-# Specenter Dedicated Worker Boundary
+# Specenter Dedicated AI Worker
 
-This directory reserves the dedicated Node.js background worker boundary for future durable job processing using `pg-boss` and PostgreSQL.
+Standalone Node.js worker for durable AI operations, built on the installed `pg-boss` v12 and shared server-only AI execution modules.
 
-## Current Status (F01)
+## Current Status (P06)
 
-- **Status:** Deferred (dormant boundary only).
-- **Active worker process:** None.
-- **Database connection:** None.
+- **Status:** Active executable worker foundation.
+- **Entry point:** `worker/index.ts` → `runWorkerMain()` in `src/server/ai/worker-entry.ts`.
+- **Queue:** `ai-operation-execute` (queue protocol in `src/server/ai/worker-protocol.ts`).
+- **Registered durable handler:** `tech-stack.recommend-stack`.
+- **Web application behavior:** `pnpm dev` never starts or registers this worker. Interactive Discovery and Tech Stack operations execute in the web process; only durable worker-backed operations require `pnpm worker`.
 
-## Architectural Rules
+## Commands
 
-1. The worker runs as a separate Node.js process in this same repository (modular monolith) and shares domain schemas/services with the TanStack Start web application.
-2. Do not start or connect a worker process during normal frontend development (`pnpm dev`).
-3. Do not register queues, polling loops, or job handlers until the backend phase implements PostgreSQL persistence and AI artifact generation.
+```bash
+pnpm worker          # start the standalone worker (tsx runtime, repo root)
+pnpm typecheck       # includes worker/**/*.ts
+pnpm exec vitest run \
+  tests/unit/ai-worker-integration.test.ts \
+  tests/unit/ai-worker-entry.test.ts
+```
+
+There is no separate worker bundle/build step in P06; the worker runs TypeScript through the declared `tsx` dev dependency, which resolves the repository `@/*` path alias and shares source modules with the web application.
+
+## Process Architecture
+
+1. `worker/index.ts` calls `runWorkerMain()`.
+2. `runWorkerMain()` loads environment files with the shared loader `scripts/lib/load-env.mjs` (explicit process env > `.env.local` > `.env`; never prints values).
+3. `startAiWorker()` in `src/server/ai/worker-runtime.ts` starts a dedicated `PgBoss` instance against the existing `DATABASE_URL` configuration, using its own pg-boss connection pool and letting pg-boss manage its `pgboss` schema (separate from Drizzle-managed application migrations).
+4. The worker creates the single `ai-operation-execute` queue with bounded defaults:
+   - `policy: standard`
+   - `retryLimit: 0` (provider retries are coordinated by the shared operation attempt budget; pg-boss must not multiply provider requests)
+   - `expireInSeconds: 180`
+   - `retentionSeconds: 604800`, `deleteAfterSeconds: 86400`
+5. `boss.work()` registers the queue handler with `localConcurrency = AI_WORKER_CONCURRENCY` (default `2`) and bounded polling (`pollingIntervalSeconds: 0.5`).
+
+No worker handlers, polling loops, or queue registration run in the web process. The web process lazily creates a send-only pg-boss producer (`src/server/ai/queue.ts`) only when a durable operation is started.
+
+## Job Payload and Executable Input
+
+- Job payload is strictly `{ operationId: uuid }` validated by `AiOperationQueuePayloadSchema`.
+- Executable context is stored on the server-owned `execution_operations` row in `executable_input` (migration `drizzle/0005_ai_worker_inputs.sql`) as a validated, strict object containing only server-computed project/discovery/stack/project revisions:
+  - `projectId`
+  - `expectedDiscoveryRevision`
+  - `expectedStackWriteRevision`
+  - `expectedProjectRevision`
+  - `expectedStackRevision`
+- No provider key, session cookie, raw prompt, arbitrary instructions, or full project record is placed in the job payload or executable input. The worker resolves canonical project context from PostgreSQL.
+
+## Dispatch and Consistency
+
+- `startDurableTechStackRecommendationOperation` authenticates the account, validates canonical confirmed Discovery, resolves the trusted server model configuration, registers a `worker` operation with its executable input, then enqueues the minimal job.
+- pg-boss does not share the application Drizzle transaction here. There is no cross-store atomicity claim:
+  - If enqueue fails or returns no job id, the operation is explicitly finalized as `failed` (`unavailable`) instead of being reported as queued.
+  - If persisting `worker_job_id` fails after a successful enqueue, the job remains valid and queued; the correlation gap is logged safely without concealing the enqueue or pretending atomicity.
+  - A queued operation without `worker_job_id` can be re-enqueued by an idempotent start retry with the same `operationId` and matching request fingerprint.
+- Duplicate job delivery is safe: `claimQueuedOperation` atomically transitions `queued -> running`; a second delivery finds the operation non-queued and skips provider execution.
+
+## Worker Execution Flow
+
+`runDurableAiOperationJob()` in `src/server/ai/worker-handler.ts`:
+
+1. Validates the minimal payload and loads the operation row.
+2. Rejects unsupported execution modes/types.
+3. Validates executable input, account eligibility, project ownership/deletion/lifecycle/planning lock, canonical confirmed Discovery, and captured source revisions before claiming.
+4. Atomically claims `queued -> running`.
+5. Starts a persisted-cancellation monitor (`AI_CANCELLATION_POLL_INTERVAL_MS = 500`) and persistent attempt/usage hooks.
+6. Executes the shared Tech Stack recommendation boundary (`executeTechStackRecommendationCore`) with the real or injected model runtime.
+7. Validates output and re-checks canonical freshness before success.
+8. Records every attempt and factual usage in PostgreSQL.
+9. Finalizes `succeeded`/`failed`/`cancelled` atomically; cancellation requested while running wins over success.
+
+## Cancellation
+
+- The authenticated transport (`cancelAiOperationFn` → `cancelAiOperationOperation`) marks queued operations `cancelled` immediately and running operations `cancellation_requested`.
+- Interactive operations are aborted in-process via the active-controller registry.
+- Workers observe persisted cancellation through `createOperationCancellationMonitor`, which aborts the provider `AbortSignal` and is also checked by execution hooks before/after attempts. The monitor clears on completion or cancellation.
+- Cancellation of an upstream provider request is best-effort; unknown usage after interruption is recorded as `unknown`, never fabricated as zero. No exactly-once provider execution claim is made.
+
+## Shutdown
+
+- `SIGINT`/`SIGTERM` call `boss.stop({ graceful: true, timeout: 30000, close: true })`, then `closeDatabase()` once. The pg-boss pool is pg-boss-owned; the application Drizzle pool is closed separately and never double-closed.
+- Startup failure logs a safe classified summary, closes the application database pool, and sets a non-zero exit code.
+- `pnpm worker` was verified to start cleanly. Graceful stop is covered by `startAiWorker(...).stop()` integration tests and the signal lifecycle unit test; Windows console signal delivery is platform-dependent.
+
+## Verification
+
+- Unit/integration tests (real PostgreSQL + pg-boss, deterministic provider doubles):
+  - `tests/unit/ai-worker-integration.test.ts` — registration/enqueue/worker pickup/result/usage/status authorization, queued cancellation, running cancellation, duplicate delivery, stale pre-claim rejection, bounded retry/usage accounting, idempotent graceful stop.
+  - `tests/unit/ai-worker-entry.test.ts` — SIGTERM shutdown ordering and startup-failure cleanup.
+- Opt-in real provider worker verification:
+  - `RUN_AI_LIVE_TESTS=1 pnpm exec vitest run tests/unit/ai-live-provider.test.ts` starts the real worker (no provider doubles), runs a durable Tech Stack recommendation through the configured 9Router model, and verifies result/usage/status. Credentials are never printed.
+
+## Known P11 Recovery Limitations
+
+P06 deliberately does not implement advanced recovery:
+
+- No orphaned-operation reconciliation for a worker crash between claim and finalization.
+- No automatic re-drive/dead-letter recovery workflow.
+- No distributed progress reporting or long-running workflow orchestration.
+- A provider request may have completed externally even if the worker process lost the response; local operation state is idempotent, but external provider execution is not exactly-once.
+- Advanced retry policies, crash recovery tooling, and production reliability hardening remain P11.

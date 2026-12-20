@@ -17,7 +17,6 @@ import { normalizeTaskViewId } from '@/schemas/task'
 import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import { serverProjectService } from '@/services/project-client'
-import { mockTechStackService } from '@/services/mock/tech-stack'
 import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import {
   GenerationWorkflowBoundary,
@@ -25,6 +24,7 @@ import {
 } from '@/features/generation/generation-workflow'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
+import { serverTechStackService } from '@/services/tech-stack-client'
 import { useSessionStore } from '@/stores/session'
 import {
   CanvasShell,
@@ -228,7 +228,7 @@ function FeatureCanvasPageContent({
   referenceMode = false,
   onReferenceBack,
   projectService = serverProjectService,
-  techStackService = mockTechStackService,
+  techStackService = serverTechStackService,
 }: FeatureCanvasPageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'

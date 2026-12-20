@@ -1,26 +1,135 @@
 import '@tanstack/react-start/server-only'
-import { getServerEnv, type ServerEnv } from '@/server/env'
 
 /**
- * AI integration boundary reserved for the backend implementation phase.
- * Planned stack:
- * - Core streaming & structured outputs: `ai` (Vercel AI SDK)
- * - Gateway adapter: `createOpenAICompatible` from `@ai-sdk/openai-compatible` targeting 9Router
- * - Transport: direct SSE / ReadableStream for interactive conversations; pg-boss for durable generation
- *
- * No provider requests or endpoints are active during F01.
+ * Server-only AI execution boundary (P06). The web process uses the real
+ * 9Router provider through the shared structured/streaming execution layer;
+ * durable operations are dispatched to the standalone pg-boss worker.
  */
-export const AI_BOUNDARY_STATUS = 'deferred' as const
+export const AI_BOUNDARY_STATUS = 'active' as const
 
-/** Default 9Router model/ combo for Specenter AI generation. */
-export const DEFAULT_AI_MODEL_ID = 'specenter'
-
-/**
- * Resolves the 9Router model id used for AI generation. Defaults to the
- * `specenter` combo and allows an explicit `NINE_ROUTER_MODEL` override.
- */
-export function resolveAiModelId(
-  env: Pick<ServerEnv, 'NINE_ROUTER_MODEL'> = getServerEnv(),
-): string {
-  return env.NINE_ROUTER_MODEL ?? DEFAULT_AI_MODEL_ID
-}
+export {
+  DEFAULT_AI_MODEL_ID,
+  AiConfigurationError,
+  normalizeNineRouterBaseUrl,
+  loadNineRouterConfig,
+  resolveAiModelId,
+  type NineRouterConfig,
+} from './config'
+export {
+  AI_PROVIDER_NAME,
+  createNineRouterProvider,
+  resolveNineRouterModel,
+  type ResolvedNineRouterModel,
+} from './provider'
+export {
+  executeStructured,
+  executeStructuredStream,
+  executeTextStream,
+  defaultStructuredGenerator,
+  defaultStructuredStreamGenerator,
+  defaultTextStreamGenerator,
+  type AttemptDescriptor,
+  type DomainValidationResult,
+  type ExecuteStructuredOptions,
+  type ExecuteStructuredStreamOptions,
+  type ExecuteTextStreamOptions,
+  type ExecutionHooks,
+  type StreamingExecutionResult,
+  type StructuredExecutionResult,
+  type StructuredGenerator,
+  type StructuredStreamGenerator,
+  type TextStreamGenerator,
+} from './execution'
+export {
+  AI_CANCELLATION_POLL_INTERVAL_MS,
+  AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT,
+  AI_MAX_TRANSIENT_INPUT_BYTES,
+  AI_OPERATION_LIMITS,
+  AI_WORKER_CONCURRENCY,
+  resolveExecutionLimits,
+  type AiExecutionLimits,
+} from './operation-definitions'
+export {
+  beginOperationAttempt,
+  claimQueuedOperation,
+  countActiveOperationsForAccount,
+  createPersistentExecutionHooks,
+  finalizeOperationCancelled,
+  finalizeOperationFailure,
+  finalizeOperationSuccess,
+  finishOperationAttempt,
+  getOperationById,
+  getOperationForAccount,
+  isOperationCancellationRequested,
+  isTerminalOperationStatus,
+  listAttemptsForOperation,
+  listOperationsForAccount,
+  listUsageRecordsForOperation,
+  parseStoredOperationResult,
+  registerOperation,
+  registerOperationWithDb,
+  requestOperationCancellation,
+  setOperationWorkerJobId,
+  startInteractiveOperation,
+  summarizeAccountUsage,
+  type AccountUsageSummary,
+  type AiAttemptRow,
+  type AiOperationRow,
+  type AiUsageRow,
+  type RegisterOperationInput,
+  type RegisterOperationResult,
+} from './operations-store'
+export {
+  runInteractiveOperation,
+  toPublicOperationRecord,
+  type InteractiveOperationOutcome,
+  type RunInteractiveOperationOptions,
+} from './operation-runner'
+export { resolveAiRuntime, type AiExecutionOverrides, type ResolvedAiRuntime } from './runtime'
+export {
+  computePersistedStackRevision,
+  discoverySourceRevisions,
+  requireCanonicalConfirmedDiscovery,
+  requireDiscoveryPlanningStage,
+  resolveAuthorizedAiProject,
+  sha256Fingerprint,
+  techStackSourceRevisions,
+  verifyDiscoverySourceFresh,
+  verifyTechStackSourceFresh,
+  type AuthorizedAiProjectContext,
+} from './context'
+export {
+  assertAiOperationAccess,
+  evaluateAiOperationAccess,
+  loadAuthoritativeEntitlement,
+  type AiAccessDecision,
+  type AuthoritativeEntitlement,
+  type EvaluateAiAccessInput,
+  type EvaluateAiAccessOptions,
+} from './access-policy'
+export {
+  AiOperationError,
+  classifyProviderError,
+  isRetryableAiError,
+  safeFailureMessage,
+  summarizeAiError,
+  toAiFailure,
+  type SafeAiErrorSummary,
+} from './errors'
+export { normalizeProviderUsage, hasReportedTokenUsage, type NormalizedUsage } from './usage'
+export {
+  startDurableTechStackRecommendationForAccount,
+  startDurableTechStackRecommendationOperation,
+} from './durable-operations'
+export { cancelAiOperationOperation, getAiOperationStatusOperation } from './operation-control'
+export {
+  AI_OPERATION_QUEUE,
+  AiOperationQueuePayloadSchema,
+  type AiOperationQueuePayload,
+} from './worker-protocol'
+export {
+  createAiStreamResponse,
+  encodeSseEvent,
+  type AiStreamRunContext,
+  type CreateAiStreamResponseOptions,
+} from './streaming-transport'

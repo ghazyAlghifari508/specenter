@@ -1,0 +1,63 @@
+import '@tanstack/react-start/server-only'
+import { closeDatabase } from '@/db'
+import { createServerLogger } from '@/server/logger'
+import { loadProjectEnv } from '../../../scripts/lib/load-env.mjs'
+import { summarizeAiError } from './errors'
+import { AI_WORKER_CONCURRENCY } from './operation-definitions'
+import { AI_OPERATION_QUEUE } from './worker-protocol'
+import { startAiWorker, type AiWorkerRuntimeHandle } from './worker-runtime'
+
+const log = createServerLogger({ name: 'ai-worker-process' })
+
+/**
+ * Standalone worker process lifecycle:
+ * - loads environment with process env > .env.local > .env precedence
+ * - starts pg-boss worker runtime (no TanStack Start web server)
+ * - handles SIGINT/SIGTERM with graceful drain, then closes the app DB pool once
+ */
+export async function runWorkerMain(): Promise<void> {
+  loadProjectEnv(process.cwd())
+
+  let handle: AiWorkerRuntimeHandle
+  try {
+    handle = await startAiWorker()
+  } catch (error) {
+    log.error({ error: summarizeAiError(error) }, 'Failed to start Specenter AI worker')
+    process.exitCode = 1
+    await closeDatabase().catch(() => undefined)
+    return
+  }
+
+  log.info(
+    {
+      queue: AI_OPERATION_QUEUE,
+      concurrency: AI_WORKER_CONCURRENCY,
+      pid: process.pid,
+    },
+    'Specenter AI worker started',
+  )
+
+  await new Promise<void>((resolve) => {
+    let shuttingDown = false
+    const shutdown = async (signal: string) => {
+      if (shuttingDown) return
+      shuttingDown = true
+      log.info({ signal }, 'Specenter AI worker stopping')
+      try {
+        await handle.stop()
+        log.info('Specenter AI worker stopped')
+      } catch (error) {
+        log.error({ error: summarizeAiError(error) }, 'Specenter AI worker shutdown failed')
+        process.exitCode = 1
+      } finally {
+        await closeDatabase().catch((error: unknown) => {
+          log.error({ error: summarizeAiError(error) }, 'Failed to close worker database pool')
+          process.exitCode = 1
+        })
+        resolve()
+      }
+    }
+    process.once('SIGINT', () => void shutdown('SIGINT'))
+    process.once('SIGTERM', () => void shutdown('SIGTERM'))
+  })
+}

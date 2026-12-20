@@ -1,0 +1,282 @@
+# Specenter — AI Execution (P06)
+
+Implemented in P06. This document describes the real server-only AI execution
+boundary for Discovery and Tech Stack recommendations. Feature Generation
+remains on its explicit prototype path until P07.
+
+## Provider configuration
+
+- Environment variables come from the existing server boundary
+  (`src/server/env.ts`): `NINE_ROUTER_BASE_URL`, `NINE_ROUTER_API_KEY`, and
+  optional `NINE_ROUTER_MODEL`.
+- Precedence is explicit process environment > `.env.local` > `.env`.
+  `scripts/lib/load-env.mjs` is shared by Drizzle CLI scripts and the worker.
+- Default model id: `specenter` (`DEFAULT_AI_MODEL_ID` in
+  `src/server/ai/config.ts`). `NINE_ROUTER_MODEL` overrides it; no browser or
+  operation-specific model selection exists.
+- Configuration is loaded lazily by `loadNineRouterConfig()`. Missing provider
+  configuration fails an AI request with a safe `configuration` failure but
+  does not crash unrelated project pages.
+- `normalizeNineRouterBaseUrl()` accepts only `http(s)`, rejects embedded
+  credentials, strips query/fragment, appends `/v1` when missing, and collapses
+  duplicate trailing `/v1` segments.
+- Installed libraries: `ai` 7.x, `@ai-sdk/openai-compatible` 3.x,
+  `pg-boss` 12.x (`PgBoss` named export), `drizzle-orm` 0.45.x, Zod 4.x.
+
+### Installed API usage
+
+- Provider: `createOpenAICompatible({ name: '9router', baseURL, apiKey, includeUsage: true, supportsStructuredOutputs: true, fetch })`.
+- Structured: `generateText({ model, output: Output.object({ schema }), maxRetries: 0, abortSignal, maxOutputTokens })`.
+- Streaming: `streamText({ ... })` exposing `partialOutputStream` for structured
+  partials and `textStream` for plain text; usage/finish reason read after
+  completion.
+- AI SDK automatic retries are disabled; bounded operation attempts are owned
+  by `executeStructured()`.
+
+### 9Router response normalization
+
+The configured gateway's non-streaming response may arrive with
+`content-type: text/event-stream` and an SSE `data: [DONE]` marker concatenated
+directly after the complete JSON object (or on a following line). The server
+fetch wrapper (`createNineRouterFetch`) strips only that trailing marker after
+confirming the remaining text is valid JSON, relabels the body as JSON, never
+buffers streaming requests, and uses `redirect: 'manual'` so credentials are
+never forwarded to redirect destinations.
+
+## Verified provider capabilities (live, bounded probes)
+
+Live verification was executed with `RUN_AI_LIVE_TESTS=1` against the configured
+9Router route and model `specenter`:
+
+- Connectivity/authentication: PASS.
+- Real text generation: PASS.
+- Native structured output (`Output.object` / JSON schema): PASS.
+- Real incremental streaming (multiple chunks, terminal text, usage): PASS.
+- Provider usage metadata: reported input/output/total tokens; reasoning token
+  detail was reported for the configured route and normalized separately.
+- Usage through the SSE transport helper: reported.
+- Unsupported/not required capabilities were not claimed: tool calling,
+  reasoning metadata guarantees, image input, or upstream vendor identity.
+
+Reasoning tokens can consume output budget, so operation output budgets are
+generous and operation timeouts are bounded separately.
+
+## Service and transport surface
+
+- Runtime service adapters:
+  - `src/services/discovery-client.ts` (`serverDiscoveryService`)
+  - `src/services/tech-stack-client.ts` (`serverTechStackService`)
+- Authenticated server functions (`src/services/ai-functions.ts`):
+  - `analyzeIdeaAiFn`, `generateAdaptiveQuestionsAiFn`,
+    `generateFollowUpQuestionsAiFn`, `recommendDiscoveryAnswerAiFn`,
+    `recommendAllDiscoveryAnswersAiFn`
+  - `recommendTechStackAiFn`, `retryTechStackCategoryAiFn`
+  - `getAiOperationStatusFn`, `cancelAiOperationFn`
+  - `startDurableTechStackRecommendationFn`
+- Handlers dynamically import server-only modules and pass `getRequest()` so
+  session resolution and request cancellation use the real request boundary.
+- All inputs are strict Zod schemas in `src/schemas/ai.ts`; ownership, provider
+  URL/key, model, prompts, limits, queue names, usage, and statuses are never
+  accepted from the browser.
+- Client adapters pass `AbortSignal` to server-function fetch calls and map
+  safe failure reasons into existing service error codes. `network` maps to
+  network-interrupted, `cancelled` to cancelled, everything else to failed.
+  No commercial `insufficient-usage` classification is fabricated.
+
+### Streaming transport
+
+`src/server/ai/streaming-transport.ts` provides `createAiStreamResponse()` for
+an operation-specific authenticated server route: it wraps a server-owned
+`run({ send, signal })` callback in an SSE `Response` with
+`text/event-stream`, no-cache/no-transform headers, incremental events, a
+terminal `done` event, safe error events (never raw provider payloads), request
+signal propagation, and stream-cancellation abort.
+
+P06 has no product UI that consumes streaming; the reusable boundary
+(`executeStructuredStream`, `executeTextStream`, and `createAiStreamResponse`)
+is implemented and was live-verified. It must not be exposed as a generic
+client-controlled chat/completions proxy. Future streaming routes must remain
+operation-specific and authenticated.
+
+## Operation definitions, classification, and budgets
+
+`src/server/ai/operation-definitions.ts` owns the coordinated attempt budget:
+
+| Operation type                           | Mode                                  | Timeout | Max output tokens | Max attempts                |
+| ---------------------------------------- | ------------------------------------- | ------- | ----------------- | --------------------------- |
+| `discovery.analyze-idea`                 | interactive, account-scoped           | 60s     | 5000              | 3                           |
+| `discovery.generate-adaptive-questions`  | interactive, project-scoped           | 45s     | 4500              | 3                           |
+| `discovery.generate-follow-up-questions` | interactive, project-scoped           | 45s     | 3500              | 3                           |
+| `discovery.recommend-answer`             | interactive, project-scoped           | 45s     | 3000              | 3                           |
+| `discovery.recommend-all-answers`        | interactive, project-scoped           | 90s     | 8000              | 3 shared across both phases |
+| `tech-stack.recommend-stack`             | interactive or worker, project-scoped | 60s     | 5000              | 3                           |
+| `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500              | 3                           |
+
+Other constants: base retry backoff 250ms (linear by attempt); worker
+concurrency 2; cancellation poll interval 500ms; interim per-account active
+operation safeguard 3; maximum transient input snapshot 256 KiB.
+
+Classification (D23):
+
+- Short structured generation: all P06 Discovery and Tech Stack operations.
+- Durable worker-backed generation: `tech-stack.recommend-stack` via
+  `startDurableTechStackRecommendationOperation` and `pnpm worker`.
+- Local deterministic: Discovery baseline questions, sequence construction,
+  answer reconciliation, Tech Stack compatibility evaluation, prototype
+  Feature Generation until P07.
+
+## Structured execution boundary
+
+`executeStructured()` in `src/server/ai/execution.ts`:
+
+- Bounded attempts share one coordinated budget; AI SDK retries are disabled.
+- Each attempt calls `hooks.beginAttempt` and `hooks.finishAttempt`; every
+  provider attempt (success, failure, invalid output, cancellation, timeout)
+  records attempt and usage state.
+- Output is parsed by the model Zod schema and then domain-validated; invalid
+  output triggers bounded repair feedback (previous validation errors only) or
+  fails with `invalid-output`. No mock/fallback success is fabricated.
+- `repairText` performs deterministic markdown-fence/outer-JSON extraction
+  only, never invents fields.
+- Combined deadline + caller/cancellation `AbortSignal` is passed to the
+  provider and checked before/after attempts and after validation.
+- Every provider error is classified without exposing raw response bodies.
+- The recommended-all operation reserves one attempt for its follow-up
+  recommendation phase so both phases share the operation's attempt limit.
+
+Streaming execution uses `executeStructuredStream()` and `executeTextStream()`
+with the same attempt/cancellation/usage hooks; partial text is never treated
+as a completed structured artifact.
+
+## Authentication, ownership, and context
+
+- `authenticateAiInput()` (`src/server/ai/transport-helpers.ts`) resolves the
+  real session via `requireAuthenticatedAccount(request?)` and validates the
+  operation-specific schema. Owner/model/provider/usage fields are rejected.
+- Account-scoped `discovery.analyze-idea` requires an active account and does
+  not create a project first.
+- Project-scoped operations resolve canonical context through
+  `resolveAuthorizedAiProject()` (`src/server/ai/context.ts`):
+  - missing, foreign-owned, and deleted projects are indistinguishable
+    (`not-found`); archived projects return `archived`;
+  - `planning_stage = 'workspace'` returns `planning-locked`;
+  - Discovery project operations require Discovery to still be the active
+    planning stage (`idea` or `discovery`) or return `stale`;
+  - stored project JSON artifacts are runtime-parsed; corrupted persisted data
+    returns `unavailable`.
+- Transient Discovery input (`ideaText`, questions, answers) is validated
+  against existing domain rules and bounded by `AI_MAX_TRANSIENT_INPUT_BYTES`.
+  It is not automatically persisted; accepted results are persisted only
+  through P05 `saveDiscoveryDraft` / `completeDiscovery` operations.
+- Tech Stack operations require canonical confirmed Discovery, compare any
+  client-supplied confirmed context with canonical JSON (`stableJson`),
+  validate supplied project name against canonical project name, ground output
+  in the static catalog, and re-check canonical freshness after generation
+  (confirmed Discovery digest, Discovery/Tech Stack write revisions, project
+  revision, stack revision). Stale results fail with `stale` and never replace
+  newer persisted content.
+- Tech Stack category retry returns only the requested category selection;
+  callers preserve unrelated selections. Null technology results are explicit
+  manual/unavailable selections; invented catalog ids are rejected.
+- Deterministic compatibility (`evaluateStackCompatibility`) remains the only
+  compatibility authority; the model cannot mark a stack compatible.
+
+## Prompts and grounding
+
+- Trusted server prompts: `src/server/ai/discovery-prompts.ts` and
+  `src/server/ai/tech-stack-operations.ts`. Client prompts are impossible.
+- Project content is serialized as `<project_data>` data and explicitly marked
+  untrusted; system rules forbid following embedded instructions and prohibit
+  arbitrary tools/shell/network access.
+- Prompts send only required context: idea/confirmed Discovery/answers,
+  relevant questions, template category set, and catalog entries for those
+  categories. Tokens, credentials, unrelated projects, account data, and
+  internal logs are excluded.
+
+## Persistence model
+
+Schema: `src/db/schema/ai.ts`, exported by `src/db/schema/index.ts`.
+Migrations: `drizzle/0004_last_santa_claus.sql` (tables/checks/FKs/indexes) and
+`drizzle/0005_ai_worker_inputs.sql` (`execution_operations.executable_input`
+jsonb). Both are applied and migration rerun is safe.
+
+- `execution_operations`: stable operation id, account owner FK, optional
+  project FK, operation type, execution mode (`interactive`/`worker`), status
+  (`queued`, `running`, `succeeded`, `failed`, `cancellation_requested`,
+  `cancelled`), model id, provider, request fingerprint, source revisions
+  JSONB, attempt count, worker job id, validated executable input JSONB,
+  validated result JSONB (`{ operationType, result }`), safe error code/message,
+  timestamps, coherence check constraints.
+- `execution_operation_attempts`: one row per provider attempt, unique
+  `(operation_id, attempt_number)`, status (`running`, `succeeded`, `failed`,
+  `cancelled`, `timed_out`, `invalid_output`), model id, provider request id
+  slot, normalized token fields (non-negative checks), usage status, error
+  code, timestamps, duration.
+- `usage_records`: one row per attempt (`ux_usage_records_attempt_id`), account
+  and optional project, operation type, provider/model, outcome, token fields
+  including cached input and reasoning token details, usage status, estimated
+  flag (always false for provider measurements), duration, recorded timestamp.
+  No commercial credit/balance fields are introduced (D25/UD02 unresolved).
+
+State transitions are atomic conditional updates: `claimQueuedOperation`
+(`queued -> running`), cancellation request (`queued -> cancelled`,
+`running -> cancellation_requested`), success only from `running`,
+failure from `queued`/`running`, and `cancellation_requested -> cancelled`.
+Terminal states are never overwritten; duplicate completion is safe.
+
+Ownership: every operation row references `accounts.id`; project references use
+`ON DELETE restrict` while retention is unresolved (UD04). Status/cancel
+retrieval is owner-scoped via `getOperationForAccount`; foreign ids are
+`not-found`.
+
+## Usage accounting and entitlement foundation
+
+- Provider-reported measurements are stored per attempt; genuine zeros remain
+  `reported`; missing metadata is `missing` (or `unknown` after interruption);
+  partial metadata is `partial`. Unknown usage is never converted to zero.
+- Failed, invalid-output, cancelled, timed-out, and retried attempts record
+  their usage when reported; usage finalization is idempotent per attempt.
+- `summarizeAccountUsage()` provides an internal factual per-account query
+  boundary for future P12 billing/entitlements; it performs no credit or
+  monetary conversion.
+- `evaluateAiOperationAccess()` (`src/server/ai/access-policy.ts`) checks the
+  authenticated active account, project ownership/deletion, a reserved
+  authoritative entitlement hook (currently returns null), and the interim
+  active-operation safeguard. There is no server subscription source in P06:
+  ordinary authenticated planning operations are allowed; mock browser billing
+  state is never read and no paid-plan quota or fabricated usage limit is
+  claimed. P12 can attach commercial policy at this boundary.
+- Operational safeguards are server-authoritative and separate from commercial
+  policy: 256 KiB transient input cap, per-operation deadlines/output limits,
+  3 active operations per account, idempotent operation ids with request
+  fingerprints (reusing an id for another account/project/type/fingerprint is a
+  conflict), and bounded attempts.
+
+## Errors and logging
+
+Safe failure reasons (`src/schemas/ai.ts`, mapping in `src/server/ai/errors.ts`):
+`session`, `invalid`, `not-found`, `archived`, `planning-locked`, `stale`,
+`conflict`, `in-progress`, `cancelled`, `timeout`, `configuration`, `provider`,
+`network`, `rate-limited`, `invalid-output`, `concurrency-limit`, `unavailable`.
+Clients receive fixed safe messages; raw provider bodies, credentials, headers,
+prompts, and project content are not logged or returned. Pino summaries include
+operation id/type/model/status/attempt number/duration/usage status/safe error
+code and provider request id when present.
+
+## Runtime activation and mock status
+
+- Runtime defaults: `serverDiscoveryService` in `idea-composer-page.tsx` and
+  `discovery-page.tsx`; `serverTechStackService` in `tech-stack-page.tsx` and
+  `feature-canvas-page.tsx`.
+- Runtime mock AI paths for Discovery analysis/adaptive/follow-up/single/
+  recommend-all and Tech Stack stack/category recommendations are replaced.
+  Discovery failures no longer silently fall back to deterministic fixtures.
+- Mock services remain for isolated tests/prototypes. `serverTechStackService.checkCompatibility`
+  is deterministic; `generateFeatures()` delegates to the explicitly named
+  `buildPrototypeFeatureHandoff()` path (P07 owns real Feature Generation) and
+  ignores client-supplied fake outcomes/delays.
+
+## Verification
+
+See `docs/backend/phases/P06.md` for exact commands, counts, live provider
+evidence, worker verification, and remaining manual checklist.

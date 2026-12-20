@@ -1,0 +1,123 @@
+// Server-only implementations are imported dynamically inside handlers, matching
+// `project-functions.ts`. A static import would pull `src/server/**` into the
+// client bundle, which `vite.config.ts` importProtection rejects.
+import { createServerFn } from '@tanstack/react-start'
+import type {
+  AnalyzeIdeaAiResult,
+  CancelAiOperationResult,
+  GenerateAdaptiveQuestionsAiResult,
+  GenerateFollowUpQuestionsAiResult,
+  GetAiOperationStatusResult,
+  RecommendAllDiscoveryAnswersAiResult,
+  RecommendDiscoveryAnswerAiResult,
+  RecommendTechStackAiResult,
+  RetryTechStackCategoryAiResult,
+  StartDurableTechStackRecommendationResult,
+} from '@/schemas/ai'
+
+/**
+ * Client-callable AI operation transport. Every handler dynamically imports
+ * the server-only implementation and forwards the active request so session
+ * authentication and request cancellation use the real request boundary.
+ * Accepted inputs are operation-specific strict schemas validated server-side.
+ */
+
+export const analyzeIdeaAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<AnalyzeIdeaAiResult> => {
+    const [{ analyzeIdeaOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/discovery-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return analyzeIdeaOperation(data, getRequest())
+  })
+
+export const generateAdaptiveQuestionsAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<GenerateAdaptiveQuestionsAiResult> => {
+    const [{ generateAdaptiveQuestionsOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/discovery-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return generateAdaptiveQuestionsOperation(data, getRequest())
+  })
+
+export const generateFollowUpQuestionsAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<GenerateFollowUpQuestionsAiResult> => {
+    const [{ generateFollowUpQuestionsOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/discovery-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return generateFollowUpQuestionsOperation(data, getRequest())
+  })
+
+export const recommendDiscoveryAnswerAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<RecommendDiscoveryAnswerAiResult> => {
+    const [{ recommendDiscoveryAnswerOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/discovery-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recommendDiscoveryAnswerOperation(data, getRequest())
+  })
+
+export const recommendAllDiscoveryAnswersAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<RecommendAllDiscoveryAnswersAiResult> => {
+    const [{ recommendAllDiscoveryAnswersOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/discovery-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recommendAllDiscoveryAnswersOperation(data, getRequest())
+  })
+
+export const recommendTechStackAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<RecommendTechStackAiResult> => {
+    const [{ recommendTechStackOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/tech-stack-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recommendTechStackOperation(data, getRequest())
+  })
+
+export const retryTechStackCategoryAiFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<RetryTechStackCategoryAiResult> => {
+    const [{ retryTechStackCategoryOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/tech-stack-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return retryTechStackCategoryOperation(data, getRequest())
+  })
+
+export const getAiOperationStatusFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<GetAiOperationStatusResult> => {
+    const [{ getAiOperationStatusOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/operation-control'),
+      import('@tanstack/react-start/server'),
+    ])
+    return getAiOperationStatusOperation(data, getRequest())
+  })
+
+export const cancelAiOperationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<CancelAiOperationResult> => {
+    const [{ cancelAiOperationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/operation-control'),
+      import('@tanstack/react-start/server'),
+    ])
+    return cancelAiOperationOperation(data, getRequest())
+  })
+
+export const startDurableTechStackRecommendationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<StartDurableTechStackRecommendationResult> => {
+    const [{ startDurableTechStackRecommendationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/durable-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return startDurableTechStackRecommendationOperation(data, getRequest())
+  })
