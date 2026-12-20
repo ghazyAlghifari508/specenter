@@ -4,7 +4,7 @@
 
 This document defines the logical persistence model for Specenter's production backend. It covers entity definitions, data dictionary, ER diagrams, ownership, constraints, indexing rationale, versioning strategy, deletion behavior, and sensitivity classification.
 
-> **Implementation status:** Only the P03 authentication and account entities are implemented today (migration `drizzle/0000_flimsy_salo.sql`). Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03" for the actual schema.
+> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`) and the P04 canonical `projects` entity are implemented today (migrations `0000_flimsy_salo.sql`, `0001_slippery_landau.sql`, `0002_happy_kylun.sql`). Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P04" for the actual schema.
 
 ## Entity Inventory
 
@@ -21,62 +21,62 @@ Better Auth with Drizzle adapter manages the following tables. These are referen
 
 ### Application-Owned Tables (Required Foundation)
 
-| #   | Entity                          | Domain             | Phase                         | Evidence                                          |
-| --- | ------------------------------- | ------------------ | ----------------------------- | ------------------------------------------------- |
-| 1   | `accounts`                      | Auth & Account     | P03                           | Account profile service, onboarding schema        |
-| 2   | `onboarding_preferences`        | Auth & Account     | P03                           | Onboarding preferences schema                     |
-| 3   | `projects`                      | Project Management | P04                           | ProjectRecord schema, ProjectService              |
-| 4   | `project_drafts`                | Project Management | P04                           | Discovery/tech-stack draft state in ProjectRecord |
-| 5   | `discovery_drafts`              | Discovery          | P05                           | DiscoveryDraftSchema                              |
-| 6   | `discovery_confirmed_contexts`  | Discovery          | P05                           | ConfirmedDiscoveryContextSchema                   |
-| 7   | `tech_stack_drafts`             | Tech Stack         | P05                           | ProjectTechStackDraftSchema                       |
-| 8   | `feature_generation_handoffs`   | Tech Stack         | P05                           | FeatureGenerationHandoffSchema                    |
-| 9   | `feature_canvas_graphs`         | Feature Canvas     | P07                           | ProjectFeatureCanvasStateSchema                   |
-| 10  | `wireframe_states`              | Feature Canvas     | P07                           | ProjectWireframeStateSchema                       |
-| 11  | `prd_documents`                 | PRD                | P08                           | PrdDocumentSchema                                 |
-| 12  | `prd_versions`                  | PRD                | P08                           | PrdVersionSchema                                  |
-| 13  | `prd_workspace_states`          | PRD                | P08                           | ProjectPrdWorkspaceStateSchema                    |
-| 14  | `acceptance_criteria_documents` | AC                 | P08                           | AcGeneratedDocumentSchema                         |
-| 15  | `ac_versions`                   | AC                 | P08                           | AcVersionSchema                                   |
-| 16  | `ac_workspace_states`           | AC                 | P08                           | AcWorkspaceStateSchema                            |
-| 17  | `design_artifacts`              | Design             | P09                           | ProjectDesignArtifactSchema                       |
-| 18  | `design_proposals`              | Design             | P09                           | DesignProposalSchema                              |
-| 19  | `design_history`                | Design             | P09                           | DesignHistoryEntrySchema                          |
-| 20  | `task_plans`                    | Build              | P10                           | TaskGenerationResultSchema                        |
-| 21  | `tasks`                         | Build              | P10                           | ImplementationTaskSchema                          |
-| 22  | `task_versions`                 | Build              | P10                           | TaskVersionSchema                                 |
-| 23  | `task_workspace_states`         | Build              | P10                           | TaskWorkspaceStateSchema                          |
-| 24  | `assistant_conversations`       | Assistant          | P08–P10                       | ProjectAssistantConversationSchema                |
-| 25  | `assistant_proposals`           | Assistant          | P08–P10                       | Proposal schemas (PRD/AC/Design/Tasks)            |
-| 26  | `execution_operations`          | AI Execution       | P06                           | AI operation tracking requirements                |
-| 27  | `subscriptions`                 | Billing            | P12                           | BillingSubscriptionSchema                         |
-| 28  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full) | UsageBalanceSchema                                |
-| 29  | `usage_records`                 | Billing            | P06 (foundation)              | Usage accounting requirements                     |
-| 30  | `transactions`                  | Billing            | P12                           | BillingTransactionSchema                          |
-| 31  | `payment_methods`               | Billing            | P12                           | PaymentMethodSchema                               |
-| 32  | `invoices`                      | Billing            | P12                           | DemoInvoiceSchema                                 |
-| 33  | `plan_definitions`              | Billing            | P12                           | PLAN_CATALOG                                      |
-| 34  | `extra_usage_packages`          | Billing            | P12                           | EXTRA_USAGE_PACKAGES                              |
+| #   | Entity                          | Domain             | Phase                         | Evidence                                                                           |
+| --- | ------------------------------- | ------------------ | ----------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | `accounts`                      | Auth & Account     | P03                           | Account profile service, onboarding schema                                         |
+| 2   | `onboarding_preferences`        | Auth & Account     | P03                           | Onboarding preferences schema                                                      |
+| 3   | `projects`                      | Project Management | P04 (IMPLEMENTED)             | ProjectRecord schema, ProjectService                                               |
+| 4   | `project_drafts`                | Project Management | Not a separate table in P04   | Initial Discovery draft is `projects.discovery_draft`; later drafts belong to P05+ |
+| 5   | `discovery_drafts`              | Discovery          | P05                           | DiscoveryDraftSchema                                                               |
+| 6   | `discovery_confirmed_contexts`  | Discovery          | P05                           | ConfirmedDiscoveryContextSchema                                                    |
+| 7   | `tech_stack_drafts`             | Tech Stack         | P05                           | ProjectTechStackDraftSchema                                                        |
+| 8   | `feature_generation_handoffs`   | Tech Stack         | P05                           | FeatureGenerationHandoffSchema                                                     |
+| 9   | `feature_canvas_graphs`         | Feature Canvas     | P07                           | ProjectFeatureCanvasStateSchema                                                    |
+| 10  | `wireframe_states`              | Feature Canvas     | P07                           | ProjectWireframeStateSchema                                                        |
+| 11  | `prd_documents`                 | PRD                | P08                           | PrdDocumentSchema                                                                  |
+| 12  | `prd_versions`                  | PRD                | P08                           | PrdVersionSchema                                                                   |
+| 13  | `prd_workspace_states`          | PRD                | P08                           | ProjectPrdWorkspaceStateSchema                                                     |
+| 14  | `acceptance_criteria_documents` | AC                 | P08                           | AcGeneratedDocumentSchema                                                          |
+| 15  | `ac_versions`                   | AC                 | P08                           | AcVersionSchema                                                                    |
+| 16  | `ac_workspace_states`           | AC                 | P08                           | AcWorkspaceStateSchema                                                             |
+| 17  | `design_artifacts`              | Design             | P09                           | ProjectDesignArtifactSchema                                                        |
+| 18  | `design_proposals`              | Design             | P09                           | DesignProposalSchema                                                               |
+| 19  | `design_history`                | Design             | P09                           | DesignHistoryEntrySchema                                                           |
+| 20  | `task_plans`                    | Build              | P10                           | TaskGenerationResultSchema                                                         |
+| 21  | `tasks`                         | Build              | P10                           | ImplementationTaskSchema                                                           |
+| 22  | `task_versions`                 | Build              | P10                           | TaskVersionSchema                                                                  |
+| 23  | `task_workspace_states`         | Build              | P10                           | TaskWorkspaceStateSchema                                                           |
+| 24  | `assistant_conversations`       | Assistant          | P08–P10                       | ProjectAssistantConversationSchema                                                 |
+| 25  | `assistant_proposals`           | Assistant          | P08–P10                       | Proposal schemas (PRD/AC/Design/Tasks)                                             |
+| 26  | `execution_operations`          | AI Execution       | P06                           | AI operation tracking requirements                                                 |
+| 27  | `subscriptions`                 | Billing            | P12                           | BillingSubscriptionSchema                                                          |
+| 28  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full) | UsageBalanceSchema                                                                 |
+| 29  | `usage_records`                 | Billing            | P06 (foundation)              | Usage accounting requirements                                                      |
+| 30  | `transactions`                  | Billing            | P12                           | BillingTransactionSchema                                                           |
+| 31  | `payment_methods`               | Billing            | P12                           | PaymentMethodSchema                                                                |
+| 32  | `invoices`                      | Billing            | P12                           | DemoInvoiceSchema                                                                  |
+| 33  | `plan_definitions`              | Billing            | P12                           | PLAN_CATALOG                                                                       |
+| 34  | `extra_usage_packages`          | Billing            | P12                           | EXTRA_USAGE_PACKAGES                                                               |
 
-### JSONB Artifact Responsibilities
+### JSONB Artifact Responsibilities (Conceptual Model)
 
-Rather than fully normalizing every nested object, cohesive artifacts that are read/written as units are stored as JSONB:
+Rather than fully normalizing every nested object, cohesive artifacts that are read/written as units are stored as JSONB. **Only `projects.discovery_draft` is implemented in P04** (validated `DiscoveryDraftSchema`, initial/last canonical draft; later Discovery edits remain in the transitional browser overlay until P05). Every other row below is conceptual and requires its owning phase to create the actual storage (future phases are not required to use every column listed here):
 
-| Owning Entity | JSONB Column                            | Schema                                   | Rationale                                   |
-| ------------- | --------------------------------------- | ---------------------------------------- | ------------------------------------------- |
-| `projects`    | `discovery_draft`                       | DiscoveryDraftSchema                     | Editable draft, read/written as unit        |
-| `projects`    | `confirmed_discovery`                   | ConfirmedDiscoveryContextSchema          | Committed context, read-only after creation |
-| `projects`    | `tech_stack_draft`                      | ProjectTechStackDraftSchema              | Editable draft with selections              |
-| `projects`    | `feature_generation_handoff`            | FeatureGenerationHandoffSchema           | Generation context                          |
-| `projects`    | `wireframe_state`                       | ProjectWireframeStateSchema              | Complex structured artifact                 |
-| `projects`    | `acceptance_criteria_generation_result` | AcceptanceCriteriaGenerationResultSchema | Generated result                            |
-| `projects`    | `task_generation_result`                | TaskGenerationResultSchema               | Generated result                            |
-| `projects`    | `design_direction`                      | ProjectDesignDirectionSchema             | Optional preference                         |
-| `projects`    | `downstream_artifact_status`            | DownstreamArtifactStatusSchema           | Derived status flags                        |
-| `projects`    | `main_preview`                          | ProjectMainPreviewSchema                 | Derived preview                             |
-| `projects`    | `acceptance_preview`                    | ProjectAcceptanceCriterionPreviewSchema  | Derived preview                             |
-| `projects`    | `task_graph_preview`                    | ProjectTaskGraphPreviewSchema            | Derived preview                             |
-| `projects`    | `project_assistant_state`               | ProjectAssistantStateSchema              | Assistant conversation state                |
+| Owning Entity | JSONB Column                            | Schema                                   | Rationale                                     |
+| ------------- | --------------------------------------- | ---------------------------------------- | --------------------------------------------- |
+| `projects`    | `discovery_draft` (IMPLEMENTED P04)     | DiscoveryDraftSchema                     | Initial Discovery draft, validated at runtime |
+| `projects`    | `confirmed_discovery` (future P05)      | ConfirmedDiscoveryContextSchema          | Committed context, read-only after creation   |
+| `projects`    | `tech_stack_draft`                      | ProjectTechStackDraftSchema              | Editable draft with selections                |
+| `projects`    | `feature_generation_handoff`            | FeatureGenerationHandoffSchema           | Generation context                            |
+| `projects`    | `wireframe_state`                       | ProjectWireframeStateSchema              | Complex structured artifact                   |
+| `projects`    | `acceptance_criteria_generation_result` | AcceptanceCriteriaGenerationResultSchema | Generated result                              |
+| `projects`    | `task_generation_result`                | TaskGenerationResultSchema               | Generated result                              |
+| `projects`    | `design_direction`                      | ProjectDesignDirectionSchema             | Optional preference                           |
+| `projects`    | `downstream_artifact_status`            | DownstreamArtifactStatusSchema           | Derived status flags                          |
+| `projects`    | `main_preview`                          | ProjectMainPreviewSchema                 | Derived preview                               |
+| `projects`    | `acceptance_preview`                    | ProjectAcceptanceCriterionPreviewSchema  | Derived preview                               |
+| `projects`    | `task_graph_preview`                    | ProjectTaskGraphPreviewSchema            | Derived preview                               |
+| `projects`    | `project_assistant_state`               | ProjectAssistantStateSchema              | Assistant conversation state                  |
 
 ### Conditional Entities
 
@@ -194,56 +194,49 @@ erDiagram
 **Deletion:** Cascade with account
 **Sensitivity:** Internal
 
-### Implemented in P03
+### Implemented in P03–P04
 
-Migration: `drizzle/0000_flimsy_salo.sql` (applied).
+Migrations: `drizzle/0000_flimsy_salo.sql`, `drizzle/0001_slippery_landau.sql` (provider_username fix), `drizzle/0002_happy_kylun.sql` (applied).
 
-| Table                    | Owner       | Notes                                                     |
-| ------------------------ | ----------- | --------------------------------------------------------- |
-| `user`                   | Better Auth | Identity; `provider_username` additional field            |
-| `session`                | Better Auth | Active sessions                                           |
-| `account`                | Better Auth | OAuth provider links (singular; distinct from `accounts`) |
-| `verification`           | Better Auth | Verification records                                      |
-| `accounts`               | Specenter   | Application profile, admin flag, revision                 |
-| `onboarding_preferences` | Specenter   | Committed onboarding preferences                          |
+| Table                    | Owner       | Notes                                                                               |
+| ------------------------ | ----------- | ----------------------------------------------------------------------------------- |
+| `user`                   | Better Auth | Identity; `provider_username` additional field                                      |
+| `session`                | Better Auth | Active sessions                                                                     |
+| `account`                | Better Auth | OAuth provider links (singular; distinct from `accounts`)                           |
+| `verification`           | Better Auth | Verification records                                                                |
+| `accounts`               | Specenter   | Application profile, admin flag, revision                                           |
+| `onboarding_preferences` | Specenter   | Committed onboarding preferences                                                    |
+| `projects`               | Specenter   | Canonical project identity, ownership, metadata, lifecycle, initial Discovery draft |
 
-Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, registered in `src/db/schema/index.ts`.
+Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, `src/db/schema/projects.ts`, registered in `src/db/schema/index.ts`.
 
-### Entity: `projects`
+### Entity: `projects` (IMPLEMENTED in P04)
 
-| Field                                 | Type          | Nullable | Default           | Description                      |
-| ------------------------------------- | ------------- | -------- | ----------------- | -------------------------------- |
-| id                                    | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                      |
-| owner_id                              | `uuid`        | NOT NULL | —                 | FK to accounts.id                |
-| name                                  | `text`        | NOT NULL | —                 | Project name                     |
-| description                           | `text`        | NOT NULL | ''                | Project description              |
-| lifecycle                             | `text`        | NOT NULL | 'active'          | active or archived               |
-| planning_stage                        | `text`        | NOT NULL | 'idea'            | Current planning stage           |
-| is_draft                              | `boolean`     | NOT NULL | false             | Whether project is still a draft |
-| discovery_draft                       | `jsonb`       | NULLABLE | NULL              | Editable discovery answers       |
-| confirmed_discovery                   | `jsonb`       | NULLABLE | NULL              | Committed discovery context      |
-| tech_stack_draft                      | `jsonb`       | NULLABLE | NULL              | Tech stack selections            |
-| feature_generation_handoff            | `jsonb`       | NULLABLE | NULL              | Feature generation context       |
-| feature_canvas_state                  | `jsonb`       | NULLABLE | NULL              | Feature graph state              |
-| wireframe_state                       | `jsonb`       | NULLABLE | NULL              | Wireframe pages/sections         |
-| acceptance_criteria_generation_result | `jsonb`       | NULLABLE | NULL              | Generated AC result              |
-| task_generation_result                | `jsonb`       | NULLABLE | NULL              | Generated task result            |
-| design_direction                      | `jsonb`       | NULLABLE | NULL              | Optional design direction        |
-| downstream_artifact_status            | `jsonb`       | NULLABLE | NULL              | Derived downstream status        |
-| main_preview                          | `jsonb`       | NOT NULL | —                 | Derived dashboard preview        |
-| acceptance_preview                    | `jsonb`       | NULLABLE | NULL              | Derived AC preview               |
-| task_graph_preview                    | `jsonb`       | NULLABLE | NULL              | Derived task graph preview       |
-| project_assistant_state               | `jsonb`       | NULLABLE | NULL              | Assistant conversation state     |
-| created_at                            | `timestamptz` | NOT NULL | now()             |                                  |
-| updated_at                            | `timestamptz` | NOT NULL | now()             |                                  |
-| archived_at                           | `timestamptz` | NULLABLE | NULL              |                                  |
+| Field           | Type          | Nullable | Default  | Description                                                  |
+| --------------- | ------------- | -------- | -------- | ------------------------------------------------------------ |
+| id              | `text`        | NOT NULL | —        | Primary key; route-safe project id (`proj_*`)                |
+| owner_id        | `uuid`        | NOT NULL | —        | FK to `accounts.id` (application identity, not auth user id) |
+| name            | `text`        | NOT NULL | —        | Non-blank trimmed project name                               |
+| description     | `text`        | NOT NULL | ''       | Project description / idea text                              |
+| lifecycle       | `text`        | NOT NULL | 'active' | `active` or `archived`                                       |
+| planning_stage  | `text`        | NOT NULL | 'idea'   | `idea`, `discovery`, `tech-stack`, `features`, `workspace`   |
+| is_draft        | `boolean`     | NOT NULL | false    | Draft presentation flag (creation sets `true`)               |
+| discovery_draft | `jsonb`       | NULL     | NULL     | Runtime-validated `DiscoveryDraftSchema` (initial/canonical) |
+| revision        | `integer`     | NOT NULL | 0        | Optimistic-concurrency revision for canonical metadata       |
+| created_at      | `timestamptz` | NOT NULL | now()    | Server-managed creation timestamp                            |
+| updated_at      | `timestamptz` | NOT NULL | now()    | Server-managed metadata update timestamp                     |
+| archived_at     | `timestamptz` | NULL     | NULL     | Present iff `lifecycle = 'archived'`                         |
+| deleted_at      | `timestamptz` | NULL     | NULL     | Provisional reversible deletion marker (UD04 unresolved)     |
 
-**Foreign key:** `owner_id` → `accounts(id)` ON DELETE CASCADE
-**Indexes:** `ix_projects_owner_id` on `owner_id`, `ix_projects_lifecycle` on `lifecycle`, `ix_projects_owner_active` on `(owner_id, lifecycle)` WHERE lifecycle = 'active'
-**Ownership:** Account (owner_id)
-**Deletion:** Soft delete via lifecycle. Hard delete cascade to all artifacts.
+**Constraints:** check constraints enforce lifecycle values, planning-stage values, `revision >= 0`, non-blank name, and archive-metadata coherence.
+**Foreign key:** `owner_id` → `accounts(id)` `ON DELETE restrict` (account deletion remains governed by D29/future domains).
+**Indexes:** primary key on `id`; `ix_projects_owner_deleted_at` on `(owner_id, deleted_at)`.
+**Ownership:** Application account (`owner_id`), enforced in every query predicate by the authenticated session account.
+**Deletion:** Provisional reversible soft delete (`deleted_at`): excluded from lists/reads/mutations, retained without purge; final retention policy is UD04 (unresolved).
 **Sensitivity:** User content — not in telemetry
 **Phase:** P04
+
+Deferred workspace artifact fields (confirmed discovery, tech stack, feature canvas, wireframe, PRD, AC, Design, Build, assistant state, previews) are **not** columns on `projects` in P04. They remain in the transitional browser-local overlay (`specenter.project-artifacts.v1`) until P05–P10 own their tables. `mainPreview`/`acceptancePreview`/`taskGraphPreview` in the client contract are derived presentation fields, not canonical columns.
 
 ### Entity: `prd_documents`
 
@@ -432,38 +425,37 @@ Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, registered in `src
 
 ## Versioning Strategy
 
-| Artifact        | Strategy                                                           | Staleness Detection                        |
-| --------------- | ------------------------------------------------------------------ | ------------------------------------------ |
-| PRD             | `documentRevision` (opaque string) per document update             | Source revisions checked on generation     |
-| AC              | Workspace `revision` (opaque string)                               | Source PRD revision checked                |
-| Design          | `versionId` advances on content change; layout changes independent | `sourceReferences` checked on generation   |
-| Tasks           | `planRevision` + `progressRevision`                                | Source artifact revisions checked          |
-| Account profile | `revision` (integer) + `expectedUpdatedAt`                         | Both checked on mutation                   |
-| Subscription    | `revision` (integer)                                               | Expected revision on mutation              |
-| Project         | `updatedAt` timestamp                                              | `expectedUpdatedAt` on task workspace save |
+| Artifact        | Strategy                                                           | Staleness Detection                                                                                                              |
+| --------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| PRD             | `documentRevision` (opaque string) per document update             | Source revisions checked on generation                                                                                           |
+| AC              | Workspace `revision` (opaque string)                               | Source PRD revision checked                                                                                                      |
+| Design          | `versionId` advances on content change; layout changes independent | `sourceReferences` checked on generation                                                                                         |
+| Tasks           | `planRevision` + `progressRevision`                                | Source artifact revisions checked                                                                                                |
+| Account profile | `revision` (integer) + `expectedUpdatedAt`                         | Both checked on mutation                                                                                                         |
+| Subscription    | `revision` (integer)                                               | Expected revision on mutation                                                                                                    |
+| Project         | `revision` (integer)                                               | `expectedRevision` required for rename/archive/restore/delete (P04); task workspace save keeps its own `expectedUpdatedAt` check |
 
 ## Deletion Behavior
 
-| Entity                      | Type                      | Cascade                      | Notes                                               |
-| --------------------------- | ------------------------- | ---------------------------- | --------------------------------------------------- |
-| Account                     | Soft delete (deleted_at)  | Cascade to all owned data    | 30-day retention per UD04 discussion                |
-| Project                     | Soft delete via lifecycle | Cascade to all artifacts     | Archive before delete                               |
-| PRD/AC/Design/Task versions | Hard delete               | Cascade from parent document | Retain last N versions                              |
-| Execution operations        | Hard delete               | Orphan when project deleted  | Cleanup completed operations after retention period |
-| Subscriptions               | Hard delete               | Cascade from account         | Keep transaction records for audit                  |
-| Transactions                | Hard delete               | Keep for audit               | Never delete financial records                      |
+| Entity                      | Type                                              | Cascade                      | Notes                                                                                                                                        |
+| --------------------------- | ------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account                     | Soft delete (deleted_at)                          | Deferred (D29)               | Account deletion unavailable until owning domains exist                                                                                      |
+| Project                     | Provisional reversible soft delete (`deleted_at`) | No physical cascade in P04   | Archive and delete are distinct; no purge/trash UI; retention is UD04 (unresolved). Future artifact tables must respect parent `deleted_at`. |
+| PRD/AC/Design/Task versions | Hard delete                                       | Cascade from parent document | Retain last N versions                                                                                                                       |
+| Execution operations        | Hard delete                                       | Orphan when project deleted  | Cleanup completed operations after retention period                                                                                          |
+| Subscriptions               | Hard delete                                       | Cascade from account         | Keep transaction records for audit                                                                                                           |
+| Transactions                | Hard delete                                       | Keep for audit               | Never delete financial records                                                                                                               |
 
 ## Index Rationale
 
-| Index                            | Entity               | Purpose                | Justification                                       |
-| -------------------------------- | -------------------- | ---------------------- | --------------------------------------------------- |
-| `ix_accounts_user_id`            | accounts             | Auth lookup            | Every authenticated request resolves user → account |
-| `ix_projects_owner_id`           | projects             | Dashboard listing      | Filter projects by owner                            |
-| `ix_projects_owner_active`       | projects             | Active project queries | Most common query pattern (dashboard)               |
-| `ix_prd_documents_project_id`    | prd_documents        | Unique per project     | One document per project                            |
-| `ix_design_artifacts_project_id` | design_artifacts     | Unique per project     | One artifact per project                            |
-| `ix_execution_operations_status` | execution_operations | Status-based queries   | Worker poll for pending/running operations          |
-| `ix_transactions_provider_ref`   | transactions         | Payment reconciliation | Midtrans webhook lookup                             |
+| Index                            | Entity               | Purpose                | Justification                                                              |
+| -------------------------------- | -------------------- | ---------------------- | -------------------------------------------------------------------------- |
+| `ix_accounts_user_id`            | accounts             | Auth lookup            | Every authenticated request resolves user → account                        |
+| `ix_projects_owner_deleted_at`   | projects             | Owner-scoped listing   | Lists non-deleted projects for the authenticated account (implemented P04) |
+| `ix_prd_documents_project_id`    | prd_documents        | Unique per project     | One document per project                                                   |
+| `ix_design_artifacts_project_id` | design_artifacts     | Unique per project     | One artifact per project                                                   |
+| `ix_execution_operations_status` | execution_operations | Status-based queries   | Worker poll for pending/running operations                                 |
+| `ix_transactions_provider_ref`   | transactions         | Payment reconciliation | Midtrans webhook lookup                                                    |
 
 ## Conditional Entity Details
 

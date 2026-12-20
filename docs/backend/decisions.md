@@ -50,17 +50,17 @@
 
 ## Unresolved Decisions (Status Unchanged)
 
-| ID   | Question                      | Status     | Notes                                                                               |
-| ---- | ----------------------------- | ---------- | ----------------------------------------------------------------------------------- |
-| UD01 | Subscription vs credit top-up | UNRESOLVED | Not blocking architecture                                                           |
-| UD02 | Usage accounting unit         | UNRESOLVED | Not blocking architecture                                                           |
-| UD03 | Plan entitlements             | UNRESOLVED | Current mock structure documented                                                   |
-| UD04 | Project deletion retention    | UNRESOLVED | Soft delete modeled, retention period open                                          |
-| UD05 | Artifact versioning depth     | UNRESOLVED | 50-version cap modeled as default                                                   |
-| UD06 | Prototype data migration      | UNRESOLVED | Not needed until production deployment                                              |
-| UD07 | AI model selection            | UNRESOLVED | Not blocking architecture                                                           |
-| UD08 | Admin role provisioning       | UNRESOLVED | Secure boundary implemented (D14); no approved way to grant admin rights exists yet |
-| UD09 | Subscription renewal          | UNRESOLVED | Not blocking architecture                                                           |
+| ID   | Question                      | Status     | Notes                                                                                          |
+| ---- | ----------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| UD01 | Subscription vs credit top-up | UNRESOLVED | Not blocking architecture                                                                      |
+| UD02 | Usage accounting unit         | UNRESOLVED | Not blocking architecture                                                                      |
+| UD03 | Plan entitlements             | UNRESOLVED | Current mock structure documented; P04 defers server project-limit enforcement (D38)           |
+| UD04 | Project deletion retention    | UNRESOLVED | Provisional reversible soft delete implemented in P04 (D37); final retention policy still open |
+| UD05 | Artifact versioning depth     | UNRESOLVED | 50-version cap modeled as default                                                              |
+| UD06 | Prototype data migration      | UNRESOLVED | Not needed until production deployment; P04 leaves `specenter.mock-projects.*` untouched       |
+| UD07 | AI model selection            | UNRESOLVED | Not blocking architecture                                                                      |
+| UD08 | Admin role provisioning       | UNRESOLVED | Secure boundary implemented (D14); no approved way to grant admin rights exists yet            |
+| UD09 | Subscription renewal          | UNRESOLVED | Not blocking architecture                                                                      |
 
 ## Resolved Decisions (During P01)
 
@@ -99,6 +99,17 @@
 | D30 | NodePgDatabase typed type                         | IMPLEMENTED | `SpecenterDatabase = NodePgDatabase<typeof schema>` — type automatically includes all registered schema tables as they're added.                                                        |
 | D31 | No custom migration tracking table                | IMPLEMENTED | Drizzle Kit manages its own `__drizzle_migrations` metadata table. No custom migration bookkeeping is needed.                                                                           |
 | D32 | Pino logging for database operations              | IMPLEMENTED | Reuses existing server Pino logger for pool creation, config loading, and error events. No credentials in log messages.                                                                 |
+
+## P04 Implementation Decisions
+
+| ID  | Decision                                                                   | Status                  | Rationale                                                                                                                                                                                                                                                                        |
+| --- | -------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D33 | Project identifiers are route-safe `text` ids (`proj_*`), not UUID columns | IMPLEMENTED (P04)       | Existing routes/draft creation use string ids. New clients generate `proj_<uuid>` for retry idempotency; the server generates the same format when omitted; client-supplied ids are validated and never reused across owners. Legacy fixture ids are not reinterpreted.          |
+| D34 | Project ownership references `accounts.id` (UUID) with non-null FK         | IMPLEMENTED (P04)       | Application identity is distinct from Better Auth `user.id`. Every project predicate scopes to the session-derived account. FK uses `ON DELETE restrict` because account deletion remains governed by D29/future domains.                                                        |
+| D35 | Project metadata concurrency uses an integer `revision`                    | IMPLEMENTED (P04)       | Matches account-profile style. Rename/archive/restore/delete require `expectedRevision` enforced atomically in SQL. Workspace metadata transitions bump revision/timestamp atomically; task workspace keeps its own `expectedUpdatedAt` guard. Artifact revisions stay separate. |
+| D36 | Deferred workspace artifacts use a transitional browser-local overlay      | IMPLEMENTED (temporary) | Key `specenter.project-artifacts.v1`, scoped by server-derived canonical owner/project id. Overlay schema excludes canonical metadata, attaches only to authorized canonical projects, and is paired with narrow authenticated server metadata transitions. P05–P10 replace it.  |
+| D37 | Project deletion is provisionally reversible soft delete (`deleted_at`)    | PROVISIONAL (UD04 open) | UD04 has no approved final retention policy. Soft delete excludes access/mutations and preserves identity/data without purge, trash UI, or recovery workflow. Not an approved final policy.                                                                                      |
+| D38 | Server-side project-limit enforcement deferred to P12                      | INTERIM                 | UD03/plan entitlements unresolved and no approved server subscription source exists. Client mock subscription state is never trusted; no quotas are enforced yet and no fake paid defaults are assumed.                                                                          |
 
 ## Explicitly Excluded Product Scope
 

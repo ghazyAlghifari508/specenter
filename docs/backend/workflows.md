@@ -31,6 +31,16 @@ idea → discovery → tech-stack → features → workspace
 - `hasCommittedPrd` locks initial planning at `workspace` stage.
 - No reopening or bypassing the lock.
 
+### Implemented Project Lifecycle (P04)
+
+- Canonical project states: `lifecycle = 'active' | 'archived'`, `planningStage`, `isDraft`, metadata `revision`, and provisional `deletedAt`. PostgreSQL is authoritative; browser storage never determines existence, ownership, metadata, or lifecycle.
+- **Rename**: owner-only, active projects only, requires matching `expectedRevision`; updates `name`/`updatedAt`/`revision` atomically. Preserves route identity and deferred artifacts without regenerating content.
+- **Archive**: `active → archived` with `archivedAt`; requires `expectedRevision`. Repeated archive returns `invalid-transition`. Archived projects remain readable/listed for archive views but reject ordinary mutations (rename, workspace saves, planning transitions).
+- **Restore**: `archived → active` with `archivedAt = null`; requires `expectedRevision`. Does not reset planning progress/identity or regenerate artifacts. Restoring an active project returns `invalid-transition`.
+- **Delete (provisional, UD04 unresolved)**: records `deletedAt` (reversible soft delete), increments revision, excludes the project from ordinary lists/reads, rejects all ordinary mutations, and prevents recreation with the same id. No physical purge, retention worker, or trash/recovery UI exists.
+- **Planning transitions during deferred workspace persistence**: deferred workspace operations update canonical name/description/planningStage/isDraft/updatedAt/revision through narrow typed authenticated transitions (`discovery-draft`, `discovery-completed`, `tech-stack-draft`, `tech-stack-completed`, `feature-canvas-saved`, `planning-step-saved`, `spec-handoff-committed`, `prd-workspace-saved`, `workspace-saved`). These validate lifecycle and workspace-lock predicates; server-side artifact evidence validation arrives with P05–P10.
+- Deferred workspace artifacts remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until their owning phases migrate them. Cross-device synchronization of these artifacts is not yet available.
+
 ## Artifact Dependencies
 
 ```
@@ -85,15 +95,21 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 
 ## Transaction Boundaries
 
-### Project Creation
+### Project Creation (P04 implemented)
 
 ```
-1. Authenticate
-2. Check project limit (plan)
-3. INSERT project (owner, name, description, stage='idea')
-4. INSERT default preview
-5. RETURN project
+1. Authenticate Better Auth session → resolve application account accounts.id
+2. Validate CreateDraftProjectInputSchema (name, description, discoveryDraft, optional projectId)
+   — reject unexpected fields such as ownerId/lifecycle/revision/timestamps
+3. INSERT projects (id, owner_id, name, description, lifecycle='active',
+   planning_stage='discovery', is_draft=true, discovery_draft, revision=0,
+   created_at/updated_at from server, archived_at=null, deleted_at=null)
+   — duplicate client id: same owner + identical payload returns existing;
+     otherwise conflict (never overwrite/claim/resurrect)
+4. RETURN canonical project (validated CanonicalProjectRecord)
 ```
+
+Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no approved server-authoritative subscription source exists; browser mock subscription state is never trusted. New accounts receive an empty canonical library (no fixtures).
 
 ### Draft Confirmation
 

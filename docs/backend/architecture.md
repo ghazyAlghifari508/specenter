@@ -68,7 +68,7 @@
 
 - **Relational Store:** PostgreSQL via Drizzle ORM + node-postgres
 - **Queue:** pg-boss (deferred)
-- **Current:** Browser localStorage under versioned keys (prototype only)
+- **Current:** PostgreSQL is authoritative for auth/accounts (P03) and project identity/ownership/metadata/lifecycle plus the initial Discovery draft (P04). Deferred workspace artifacts remain browser-local under the transitional key `specenter.project-artifacts.v1` until P05–P10 migrate them. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched.
 
 ## Logical Domain Boundaries
 
@@ -113,13 +113,13 @@
 ### Architecture
 
 - Better Auth owns authentication identity, OAuth accounts, and sessions (implemented in P03).
-- Application account profiles link to Better Auth user identity via `userId` (`accounts.user_id → user.id`). `accounts.id` is the stable application identity that future domain phases use for ownership (e.g. `projects.owner_id` in P04).
+- Application account profiles link to Better Auth user identity via `userId` (`accounts.user_id → user.id`). `accounts.id` is the stable application identity used for domain ownership; P04 implements `projects.owner_id → accounts.id` (UUID, non-null, `ON DELETE restrict`).
 - Every protected operation derives identity from trusted server-side session, not from browser-supplied `ownerId`.
 - Authorization is enforced at the service layer, not only in route guards.
 
-### How Future Phases Obtain Account Identity
+### How Domain Phases Obtain Account Identity
 
-A later domain phase (e.g. P04 projects) receives identity the same way P03 account operations do:
+Domain phases (implemented for projects in P04 via `requireAuthenticatedAccount` in `src/server/auth/request-account.ts`) receive identity the same way P03 account operations do:
 
 ```text
 route / component → createServerFn (src/services/*-functions.ts)
@@ -143,6 +143,17 @@ Rules:
 - Application account lifecycle: `src/server/account-lifecycle.ts`; transport: `src/services/auth-functions.ts`.
 - Tables: `user`, `session`, `account`, `verification` (Better Auth) and `accounts`, `onboarding_preferences` (application).
 - Details: `docs/backend/authentication.md`.
+
+### Implemented P04 Surface
+
+- Canonical project table: `projects` in `src/db/schema/projects.ts`, migration `drizzle/0002_happy_kylun.sql`.
+- Owner identity: `accounts.id` via `requireAuthenticatedAccount()` (`src/server/auth/request-account.ts`); browser-supplied `ownerId` is non-authoritative and absent from server transport inputs.
+- Server orchestration: `src/server/project-lifecycle.ts` + `src/server/projects/store.ts` (owner-scoped predicates, atomic revision checks, narrow typed workspace transitions).
+- Client transport: `src/services/project-functions.ts` (`createServerFn`) returns explicit result unions and `CanonicalProjectRecord` payloads.
+- Runtime service adapter: `src/services/project-client.ts` (`serverProjectService`) replaces the mock project service as the runtime default for P04 operations.
+- Canonical vs deferred boundary: PostgreSQL owns project identity, ownership, name, description, lifecycle, planning stage, revision, timestamps, deletion marker, and the initial Discovery draft. Deferred workspace artifacts (Discovery edits/confirmed context, Tech Stack, Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) remain in the explicitly transitional browser-local overlay (`src/services/project-artifacts.ts`, key `specenter.project-artifacts.v1`) and are preserved through narrow server metadata transitions.
+- Deletion is provisionally reversible soft delete (`deleted_at`); UD04 retention remains unresolved (no purge job or trash UI).
+- Details: `docs/backend/projects.md`, `docs/backend/phases/P04.md`.
 
 ### Authorization Boundaries
 
