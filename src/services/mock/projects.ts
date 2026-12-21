@@ -12,6 +12,11 @@ import {
   initializePrdWorkspaceFromProject,
 } from '@/features/prd/domain/document-seed'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
+import {
+  applyProposalChanges,
+  initializeTaskWorkspace,
+} from '@/features/tasks/domain/task-commands'
+import { restoreTaskVersion } from '@/features/tasks/domain/task-history'
 import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
 import {
   applyCompleteDiscovery,
@@ -31,15 +36,24 @@ import {
   applyUpdateDesignContent,
   applyUpdateDesignLayout,
   applyUpdateWireframeCanvas,
+  applyPrototypeBuildPlanMutation,
+  applyPrototypeBuildProgressMutation,
 } from '@/features/projects/domain/workspace-mutations'
 import type {
   AcceptAcGenerationRequest,
+  AcceptBuildGenerationRequest,
   AcceptDesignGenerationRequest,
   AcceptSpecGenerationRequest,
+  ApplyBuildProposalRequest,
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
   CompletePrdAndGenerateAcRequest,
   CompleteTechStackRequest,
+  CreateBuildVersionRequest,
+  MutateBuildPlanRequest,
+  MutateBuildProgressRequest,
+  RestoreBuildVersionRequest,
+  SaveBuildLayoutRequest,
   SaveDesignGenerationResultRequest,
   UpdateDesignContentRequest,
   UpdateDesignLayoutRequest,
@@ -894,6 +908,157 @@ export function createMockProjectService(): ProjectService {
         (existing) => {
           if (existing.designGenerationResult) return existing
           throw new Error('No generated Design to accept.')
+        },
+      )
+    },
+
+    // Prototype-only Build operations for isolated fixtures. Production Build
+    // persistence is server-authoritative (PostgreSQL); these exist so the
+    // prototype service keeps the same interface.
+    async acceptBuildGeneration(request: AcceptBuildGenerationRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          if (existing.taskWorkspaceState) return existing
+          if (!existing.taskGenerationResult) throw new Error('No generated Build plan to accept.')
+          return {
+            ...existing,
+            taskWorkspaceState: initializeTaskWorkspace(
+              existing.id,
+              existing.taskGenerationResult,
+              nowIso,
+            ),
+          }
+        },
+      )
+    },
+
+    async mutateBuildPlan(request: MutateBuildPlanRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => applyPrototypeBuildPlanMutation(existing, request.mutation, nowIso),
+      )
+    },
+
+    async mutateBuildProgress(request: MutateBuildProgressRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) =>
+          applyPrototypeBuildProgressMutation(existing, request.mutation, nowIso),
+      )
+    },
+
+    async saveBuildLayout(request: SaveBuildLayoutRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          const state = existing.taskWorkspaceState
+          if (!state) throw new Error('No Build plan exists for this project.')
+          if (
+            state.layoutRevision !== undefined &&
+            state.layoutRevision !== request.expectedLayoutRevision
+          ) {
+            throw new Error('A newer saved layout replaced this Build view.')
+          }
+          return {
+            ...existing,
+            updatedAt: nowIso,
+            taskWorkspaceState: {
+              ...state,
+              ...(request.positions ? { positions: request.positions } : {}),
+              ...(request.viewport ? { viewport: request.viewport } : {}),
+              ...(request.viewportInitialized !== undefined
+                ? { viewportInitialized: request.viewportInitialized }
+                : {}),
+              ...(request.activeView ? { activeView: request.activeView } : {}),
+              ...(request.selectedTaskId !== undefined
+                ? { selectedTaskId: request.selectedTaskId }
+                : {}),
+              layoutRevision: (state.layoutRevision ?? 0) + 1,
+              updatedAt: nowIso,
+            },
+          }
+        },
+      )
+    },
+
+    async createBuildVersion(request: CreateBuildVersionRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          const state = existing.taskWorkspaceState
+          if (!state) throw new Error('No Build plan exists for this project.')
+          return {
+            ...existing,
+            taskWorkspaceState: {
+              ...state,
+              versions: [
+                ...state.versions,
+                {
+                  id: `taskver_${existing.id}_${state.versions.length + 1}`,
+                  label: request.title ?? `Version ${state.versions.length + 1}`,
+                  source: request.source,
+                  createdAt: nowIso,
+                  planRevision: state.planRevision,
+                  tasks: state.tasks,
+                  positions: state.positions,
+                  phases: state.phases,
+                },
+              ],
+              updatedAt: nowIso,
+            },
+          }
+        },
+      )
+    },
+
+    async applyBuildProposal(request: ApplyBuildProposalRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          const state = existing.taskWorkspaceState
+          if (!state) throw new Error('No Build plan exists for this project.')
+          const proposal = state.proposals.find((item) => item.id === request.proposalId)
+          if (!proposal) throw new Error('The proposal is no longer available.')
+          const result = applyProposalChanges(state, proposal, nowIso)
+          if (!result.changed) throw new Error(result.error ?? 'The proposal could not be applied.')
+          return { ...existing, updatedAt: nowIso, taskWorkspaceState: result.state }
+        },
+      )
+    },
+
+    async restoreBuildVersion(request: RestoreBuildVersionRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          const state = existing.taskWorkspaceState
+          if (!state) throw new Error('No Build plan exists for this project.')
+          const version = state.versions.find((item) => item.id === request.versionId)
+          if (!version) throw new Error('The selected version is no longer available.')
+          const restored = restoreTaskVersion(state, version, nowIso)
+          if (!restored) throw new Error('This build plan cannot be restored.')
+          return { ...existing, updatedAt: nowIso, taskWorkspaceState: restored }
         },
       )
     },

@@ -1,5 +1,6 @@
 import '@tanstack/react-start/server-only'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import { getDatabase, type SpecenterDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
@@ -33,7 +34,31 @@ import type {
   CanonicalProjectRecord,
   ProjectAcceptanceCriterionPreview,
   ProjectMainPreview,
+  ProjectTaskGraphPreview,
 } from '@/schemas/project'
+import {
+  ImplementationTaskSchema,
+  TaskImplementationStatusSchema,
+  TaskNodePositionSchema,
+  TaskPhaseSchema,
+  TaskViewIdCompatSchema,
+  TaskViewportSchema,
+  TaskWorkspaceSourceSchema,
+  TaskWorkspaceStateSchema,
+  ProjectBuildSourceReferencesSchema,
+  type ImplementationTask,
+  type ProjectBuildSourceReferences,
+  type TaskImplementationStatus,
+  type TaskNodePosition,
+  type TaskPhase,
+  type TaskVersion,
+  type TaskViewport,
+  type TaskWorkspaceSource,
+  type TaskWorkspaceState,
+} from '@/schemas/task'
+import { computeStackRevision } from '@/schemas/tech-stack'
+import { computeBuildSourceFingerprint } from '@/features/tasks/domain/content-revision'
+import { resolveDesignApplicability } from '@/features/projects/domain/artifact-availability'
 import { applyDesignLayoutToScreens } from '@/features/design/domain/artifact-layout'
 import { computeDesignDirectionRevision } from '@/features/design/domain/content-revision'
 import { toProjectRecord } from './records'
@@ -46,6 +71,8 @@ export type AcVersionRow = typeof schema.acVersions.$inferSelect
 export type DesignArtifactRow = typeof schema.designArtifacts.$inferSelect
 export type DesignVersionRow = typeof schema.designVersions.$inferSelect
 export type DesignDirectionRow = typeof schema.designDirections.$inferSelect
+export type TaskArtifactRow = typeof schema.taskArtifacts.$inferSelect
+export type TaskVersionRow = typeof schema.taskVersions.$inferSelect
 
 type ReadDb = Pick<SpecenterDatabase, 'select'>
 
@@ -313,6 +340,10 @@ export interface WorkspaceArtifactRows {
   designArtifact: DesignArtifactRow | null
   designVersions: DesignVersionRow[]
   designDirection: DesignDirectionRow | null
+  taskArtifact: TaskArtifactRow | null
+  taskVersions: TaskVersionRow[]
+  /** Presentation-only phase projection for library listings (no task content). */
+  taskPreviewPhases?: TaskPhase[] | null
 }
 
 export async function loadSpecDocument(
@@ -402,19 +433,46 @@ export async function loadDesignVersions(
   return options.limit ? query.limit(options.limit) : query
 }
 
+export async function loadTaskArtifact(
+  projectId: string,
+  db: ReadDb = getDatabase(),
+): Promise<TaskArtifactRow | null> {
+  const [row] = await db
+    .select()
+    .from(schema.taskArtifacts)
+    .where(eq(schema.taskArtifacts.projectId, projectId))
+    .limit(1)
+  return row ?? null
+}
+
+export async function loadTaskVersions(
+  artifactId: string,
+  options: { limit?: number; db?: ReadDb } = {},
+): Promise<TaskVersionRow[]> {
+  const db = options.db ?? getDatabase()
+  const query = db
+    .select()
+    .from(schema.taskVersions)
+    .where(eq(schema.taskVersions.artifactId, artifactId))
+    .orderBy(asc(schema.taskVersions.sequence))
+  return options.limit ? query.limit(options.limit) : query
+}
+
 export async function loadWorkspaceArtifacts(
   projectId: string,
   options: { includeVersions?: boolean; db?: ReadDb } = {},
 ): Promise<WorkspaceArtifactRows> {
   const db = options.db ?? getDatabase()
-  const [prdDocument, acDocument, designArtifact, designDirection] = await Promise.all([
-    loadSpecDocument(projectId, db),
-    loadAcDocument(projectId, db),
-    loadDesignArtifact(projectId, db),
-    loadDesignDirection(projectId, db),
-  ])
+  const [prdDocument, acDocument, designArtifact, designDirection, taskArtifact] =
+    await Promise.all([
+      loadSpecDocument(projectId, db),
+      loadAcDocument(projectId, db),
+      loadDesignArtifact(projectId, db),
+      loadDesignDirection(projectId, db),
+      loadTaskArtifact(projectId, db),
+    ])
   const includeVersions = options.includeVersions ?? true
-  const [prdVersions, acVersions, designVersions] = await Promise.all([
+  const [prdVersions, acVersions, designVersions, taskVersions] = await Promise.all([
     includeVersions && prdDocument
       ? loadSpecVersions(prdDocument.id, { db })
       : Promise.resolve([] as PrdVersionRow[]),
@@ -424,6 +482,9 @@ export async function loadWorkspaceArtifacts(
     includeVersions && designArtifact
       ? loadDesignVersions(designArtifact.id, { db })
       : Promise.resolve([] as DesignVersionRow[]),
+    includeVersions && taskArtifact
+      ? loadTaskVersions(taskArtifact.id, { db })
+      : Promise.resolve([] as TaskVersionRow[]),
   ])
   return {
     prdDocument,
@@ -433,6 +494,207 @@ export async function loadWorkspaceArtifacts(
     designArtifact,
     designVersions,
     designDirection,
+    taskArtifact,
+    taskVersions,
+  }
+}
+
+const EMPTY_CLI_STATE = {
+  status: 'disconnected',
+  lastEventId: null,
+  lastSequence: 0,
+  failureMessage: null,
+  incomingNotice: null,
+} as const
+
+export function parseStoredBuildTasks(value: unknown): ImplementationTask[] {
+  const parsed = ImplementationTaskSchema.array().safeParse(value)
+  if (!parsed.success) throw new Error('Stored Build tasks are invalid')
+  return parsed.data
+}
+
+export function parseStoredBuildPhases(value: unknown): TaskPhase[] {
+  const parsed = TaskPhaseSchema.array().safeParse(value)
+  if (!parsed.success) throw new Error('Stored Build phases are invalid')
+  return parsed.data
+}
+
+export function parseStoredBuildPositions(value: unknown): Record<string, TaskNodePosition> {
+  const parsed = z.record(z.string(), TaskNodePositionSchema).safeParse(value)
+  if (!parsed.success) throw new Error('Stored Build positions are invalid')
+  return parsed.data
+}
+
+export function parseStoredBuildViewport(value: unknown): TaskViewport {
+  const parsed = TaskViewportSchema.safeParse(value)
+  if (!parsed.success) throw new Error('Stored Build viewport is invalid')
+  return parsed.data
+}
+
+export function parseStoredBuildKanbanOrder(
+  value: unknown,
+): Record<TaskImplementationStatus, string[]> {
+  const parsed = z.record(TaskImplementationStatusSchema, z.array(z.string())).safeParse(value)
+  if (!parsed.success) throw new Error('Stored Build board ordering is invalid')
+  return {
+    'To do': parsed.data['To do'] ?? [],
+    'In progress': parsed.data['In progress'] ?? [],
+    'In review': parsed.data['In review'] ?? [],
+    Done: parsed.data.Done ?? [],
+  }
+}
+
+export function parseStoredBuildSourceReferences(value: unknown): ProjectBuildSourceReferences {
+  const parsed = ProjectBuildSourceReferencesSchema.safeParse(value)
+  if (!parsed.success) throw new Error('Stored Build source references are invalid')
+  return parsed.data
+}
+
+/** UI-facing source fingerprint derived from exact canonical provenance. */
+export function sourceFromBuildReferences(
+  references: ProjectBuildSourceReferences,
+  extra: { generationOperationId?: string | null; generatedAt?: string | null } = {},
+): TaskWorkspaceSource {
+  return TaskWorkspaceSourceSchema.parse({
+    prdRevision: references.specificationDocumentRevision,
+    acRevision: references.acceptanceCriteriaRevision,
+    featureRevision: references.featureHierarchyRevision,
+    stackRevision: references.techStackRevision,
+    ...(references.designVersionId ? { designRevision: references.designVersionId } : {}),
+    ...(extra.generationOperationId !== undefined
+      ? { generationOperationId: extra.generationOperationId }
+      : {}),
+    ...(extra.generatedAt !== undefined ? { generatedAt: extra.generatedAt } : {}),
+  })
+}
+
+/** Immutable historical Build plan projected for the existing history UI. */
+export function toTaskVersion(row: TaskVersionRow): TaskVersion {
+  return {
+    id: row.id,
+    label: row.title,
+    source: row.source,
+    createdAt: row.createdAt.toISOString(),
+    planRevision: row.planRevision,
+    tasks: parseStoredBuildTasks(row.tasks),
+    positions: parseStoredBuildPositions(row.positions),
+    phases: parseStoredBuildPhases(row.phases),
+    workspaceSource: sourceFromBuildReferences(
+      parseStoredBuildSourceReferences(row.sourceReferences),
+    ),
+    ...(row.restoredFromVersionId ? { restoredFromVersionId: row.restoredFromVersionId } : {}),
+    sequence: row.sequence,
+  }
+}
+
+/** Current upstream source fingerprint for a project's Build plan. */
+export function deriveCurrentBuildSource(input: {
+  specDocument: PrdDocumentRow | null
+  acDocument: AcDocumentRow | null
+  project: ProjectRow
+  designArtifact: DesignArtifactRow | null
+}): TaskWorkspaceSource {
+  const designApplicable = resolveDesignApplicability(input.project) === 'applicable'
+  return TaskWorkspaceSourceSchema.parse({
+    prdRevision: input.specDocument?.documentRevision ?? '',
+    acRevision: input.acDocument?.revision ?? '',
+    featureRevision: input.project.featureCanvasState?.hierarchyRevision ?? '',
+    stackRevision: input.project.techStackDraft
+      ? computeStackRevision({
+          categories: input.project.techStackDraft.categories,
+          selections: input.project.techStackDraft.selections,
+          customTechnologies: input.project.techStackDraft.customTechnologies,
+        })
+      : '',
+    ...(designApplicable && input.designArtifact
+      ? { designRevision: input.designArtifact.versionId }
+      : {}),
+  })
+}
+
+/**
+ * Honest derived Build review state: the plan captured upstream revisions that
+ * no longer match. Acknowledgment hides the indicator for the exact current
+ * sources but never rewrites captured provenance. It is never destructive.
+ */
+export function deriveBuildNeedsReview(input: {
+  artifact: TaskArtifactRow | null
+  specDocument: PrdDocumentRow | null
+  acDocument: AcDocumentRow | null
+  project: ProjectRow
+  designArtifact: DesignArtifactRow | null
+}): { needsReview: boolean; currentSource: TaskWorkspaceSource } | null {
+  if (!input.artifact) return null
+  const references = parseStoredBuildSourceReferences(input.artifact.sourceReferences)
+  const currentSource = deriveCurrentBuildSource(input)
+  const captured = sourceFromBuildReferences(references)
+  const mismatch =
+    captured.prdRevision !== currentSource.prdRevision ||
+    captured.acRevision !== currentSource.acRevision ||
+    captured.featureRevision !== currentSource.featureRevision ||
+    captured.stackRevision !== currentSource.stackRevision ||
+    (captured.designRevision ?? null) !== (currentSource.designRevision ?? null)
+  const acknowledged =
+    input.artifact.reviewAcknowledgedRevision === computeBuildSourceFingerprint(currentSource)
+  return { needsReview: mismatch && !acknowledged, currentSource }
+}
+
+/** Composes the canonical Build artifact into the existing UI workspace shape. */
+export function composeTaskWorkspace(
+  row: TaskArtifactRow,
+  versions: readonly TaskVersionRow[],
+): TaskWorkspaceState {
+  const tasks = parseStoredBuildTasks(row.tasks)
+  const phases = parseStoredBuildPhases(row.phases)
+  const positions = parseStoredBuildPositions(row.positions)
+  const viewport = parseStoredBuildViewport(row.viewport)
+  const kanbanOrder = parseStoredBuildKanbanOrder(row.kanbanOrder)
+  const references = parseStoredBuildSourceReferences(row.sourceReferences)
+  const generatedVersion = versions.find((version) => version.source === 'generated')
+  return TaskWorkspaceStateSchema.parse({
+    projectId: row.projectId,
+    artifactId: `tasks:${row.projectId}`,
+    planRevision: row.planRevision,
+    progressRevision: row.progressRevision,
+    nextDisplayNumber: row.nextDisplayNumber,
+    tasks,
+    phases,
+    positions,
+    viewport,
+    viewportInitialized: row.viewportInitialized,
+    selectedTaskId: row.selectedTaskId,
+    activeView: TaskViewIdCompatSchema.parse(row.activeView),
+    kanbanOrder,
+    source: sourceFromBuildReferences(references, {
+      generationOperationId: generatedVersion?.operationId ?? null,
+      generatedAt: generatedVersion?.createdAt.toISOString() ?? null,
+    }),
+    conversations: [],
+    activeConversationId: null,
+    proposals: [],
+    versions: versions.map(toTaskVersion),
+    cli: EMPTY_CLI_STATE,
+    processedEventIds: [],
+    updatedAt: row.updatedAt.toISOString(),
+    planWriteRevision: row.planWriteRevision,
+    progressWriteRevision: row.progressWriteRevision,
+    layoutRevision: row.layoutRevision,
+  })
+}
+
+/** Honest library miniature derived from the canonical phase structure. */
+export function deriveTaskGraphPreview(
+  phases: readonly TaskPhase[],
+): ProjectTaskGraphPreview | null {
+  if (phases.length === 0) return null
+  const ordered = [...phases].sort((left, right) => left.order - right.order)
+  const titles = ordered.map((phase) => phase.title)
+  const verification = titles.find((title) => /verif|test|integrat/i.test(title))
+  return {
+    rootLabel: titles[0]!,
+    leftLabel: titles[1] ?? titles[0]!,
+    rightLabel: titles[2] ?? titles[titles.length - 1]!,
+    outcomeLabel: verification ?? titles[titles.length - 1]!,
   }
 }
 
@@ -441,6 +703,8 @@ export interface WorkspaceDownstreamStatus {
   affectedRequirementIds: string[]
   lastAcSyncedPrdRevision?: string
   acknowledgedPrdRevision?: string
+  tasksNeedsReview?: boolean
+  lastTasksSyncedAcRevision?: string
 }
 
 /** Canonical P08-owned downstream freshness fields, derived from persisted state. */
@@ -499,12 +763,30 @@ export function composeWorkspaceProject(
   const designDirection = artifacts.designDirection
     ? toDesignDirection(artifacts.designDirection)
     : (designGenerationResult?.designDirection ?? null)
+  const buildNeedsReview = deriveBuildNeedsReview({
+    artifact: artifacts.taskArtifact,
+    specDocument: artifacts.prdDocument,
+    acDocument: artifacts.acDocument,
+    project: row,
+    designArtifact: artifacts.designArtifact,
+  })
+  const taskWorkspaceState =
+    includeWorkspaceStates && artifacts.taskArtifact
+      ? composeTaskWorkspace(artifacts.taskArtifact, artifacts.taskVersions)
+      : null
+  const taskGraphPreview = artifacts.taskArtifact
+    ? deriveTaskGraphPreview(parseStoredBuildPhases(artifacts.taskArtifact.phases))
+    : artifacts.taskPreviewPhases
+      ? deriveTaskGraphPreview(artifacts.taskPreviewPhases)
+      : base.taskGraphPreview
   return {
     ...base,
     mainPreview:
       artifacts.prdDocument !== null ? artifacts.prdDocument.mainPreview : base.mainPreview,
     acceptancePreview:
       artifacts.acDocument !== null ? (artifacts.acDocument.acceptancePreview ?? null) : null,
+    ...(taskWorkspaceState !== null ? { taskWorkspaceState } : {}),
+    taskGraphPreview,
     ...(prdWorkspaceState !== null ? { prdWorkspaceState } : {}),
     ...(acWorkspaceState !== null ? { acWorkspaceState } : {}),
     ...(designGenerationResult !== null ? { designGenerationResult } : {}),
@@ -528,17 +810,24 @@ export function composeWorkspaceProject(
           }),
         }
       : {}),
-    ...(artifacts.prdDocument !== null || artifacts.acDocument !== null
+    ...(artifacts.prdDocument !== null || artifacts.acDocument !== null || buildNeedsReview
       ? {
           downstreamArtifactStatus: {
             acNeedsReview: downstream.acNeedsReview,
-            tasksNeedsReview: false,
+            tasksNeedsReview: buildNeedsReview?.needsReview ?? false,
             affectedRequirementIds: downstream.affectedRequirementIds,
             ...(downstream.lastAcSyncedPrdRevision
               ? { lastAcSyncedPrdRevision: downstream.lastAcSyncedPrdRevision }
               : {}),
             ...(downstream.acknowledgedPrdRevision
               ? { acknowledgedPrdRevision: downstream.acknowledgedPrdRevision }
+              : {}),
+            ...(artifacts.taskArtifact
+              ? {
+                  lastTasksSyncedAcRevision: parseStoredBuildSourceReferences(
+                    artifacts.taskArtifact.sourceReferences,
+                  ).acceptanceCriteriaRevision,
+                }
               : {}),
           },
         }
@@ -569,12 +858,17 @@ export async function listWorkspaceProjects(ownerId: string): Promise<CanonicalP
     .orderBy(desc(schema.projects.updatedAt), asc(schema.projects.id))
   if (rows.length === 0) return []
   const projectIds = rows.map((row) => row.id)
-  const [prdRows, acRows] = await Promise.all([
+  const [prdRows, acRows, taskRows] = await Promise.all([
     db.select().from(schema.prdDocuments).where(inArray(schema.prdDocuments.projectId, projectIds)),
     db.select().from(schema.acDocuments).where(inArray(schema.acDocuments.projectId, projectIds)),
+    db
+      .select({ projectId: schema.taskArtifacts.projectId, phases: schema.taskArtifacts.phases })
+      .from(schema.taskArtifacts)
+      .where(inArray(schema.taskArtifacts.projectId, projectIds)),
   ])
   const prdByProject = new Map(prdRows.map((row) => [row.projectId, row]))
   const acByProject = new Map(acRows.map((row) => [row.projectId, row]))
+  const taskPhasesByProject = new Map(taskRows.map((row) => [row.projectId, row.phases]))
   return rows.map((row) =>
     composeWorkspaceProject(
       row,
@@ -586,6 +880,9 @@ export async function listWorkspaceProjects(ownerId: string): Promise<CanonicalP
         designArtifact: null,
         designVersions: [],
         designDirection: null,
+        taskArtifact: null,
+        taskVersions: [],
+        taskPreviewPhases: taskPhasesByProject.get(row.id) ?? null,
       },
       // Library entries never carry workspace documents or version history.
       { includeWorkspaceStates: false },

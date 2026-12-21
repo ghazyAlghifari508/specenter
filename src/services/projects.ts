@@ -10,6 +10,14 @@ import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '@/schemas/
 import type { TaskGenerationResult, TaskWorkspaceState } from '@/schemas/task'
 import type { ProjectAssistantState } from '@/schemas/project-assistant'
 import type { ProjectDesignArtifact } from '@/schemas/design'
+import type {
+  ApplyBuildProposalInput,
+  BuildPlanMutationInput,
+  BuildProgressMutationInput,
+  CreateBuildVersionInput,
+  RestoreBuildVersionInput,
+  SaveBuildLayoutInput,
+} from '@/schemas/build'
 
 import type {
   ProjectWireframeState,
@@ -279,6 +287,44 @@ export interface SaveTaskWorkspaceRequest {
   expectedUpdatedAt?: string
   delayMs?: number
 }
+
+// ── P10 canonical Build requests ───────────────────────────────────────
+
+export interface AcceptBuildGenerationRequest {
+  ownerId: string
+  projectId: string
+  operationId: string
+  expectedProjectRevision?: number
+}
+
+export interface MutateBuildPlanRequest {
+  ownerId: string
+  projectId: string
+  mutation: BuildPlanMutationInput
+}
+
+export interface MutateBuildProgressRequest {
+  ownerId: string
+  projectId: string
+  mutation: BuildProgressMutationInput
+}
+
+export interface SaveBuildLayoutRequest extends SaveBuildLayoutInput {
+  ownerId: string
+}
+
+export interface CreateBuildVersionRequest extends CreateBuildVersionInput {
+  ownerId: string
+}
+
+export interface ApplyBuildProposalRequest extends ApplyBuildProposalInput {
+  ownerId: string
+}
+
+export interface RestoreBuildVersionRequest extends RestoreBuildVersionInput {
+  ownerId: string
+}
+
 export interface ProjectService {
   listProjects: (request: ListProjectsRequest) => Promise<ProjectRecord[]>
   getProject: (request: GetProjectRequest) => Promise<ProjectRecord | null>
@@ -305,6 +351,13 @@ export interface ProjectService {
   acceptSpecGeneration: (request: AcceptSpecGenerationRequest) => Promise<ProjectRecord>
   acceptAcGeneration: (request: AcceptAcGenerationRequest) => Promise<ProjectRecord>
   acceptDesignGeneration: (request: AcceptDesignGenerationRequest) => Promise<ProjectRecord>
+  acceptBuildGeneration: (request: AcceptBuildGenerationRequest) => Promise<ProjectRecord>
+  mutateBuildPlan: (request: MutateBuildPlanRequest) => Promise<ProjectRecord>
+  mutateBuildProgress: (request: MutateBuildProgressRequest) => Promise<ProjectRecord>
+  saveBuildLayout: (request: SaveBuildLayoutRequest) => Promise<ProjectRecord>
+  createBuildVersion: (request: CreateBuildVersionRequest) => Promise<ProjectRecord>
+  applyBuildProposal: (request: ApplyBuildProposalRequest) => Promise<ProjectRecord>
+  restoreBuildVersion: (request: RestoreBuildVersionRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>
   updateDesignLayout: (request: UpdateDesignLayoutRequest) => Promise<ProjectRecord>

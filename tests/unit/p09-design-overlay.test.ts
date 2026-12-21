@@ -181,11 +181,10 @@ describe('P09 Design overlay compatibility', () => {
     expect(existing?.designProposals?.map((item) => item.id)).toEqual(['prop_keep'])
     writeProjectArtifactOverlay(OWNER_ID, PROJECT_ID, {
       ...existing,
-      taskGraphPreview: {
-        rootLabel: 'Root',
-        leftLabel: 'Left',
-        rightLabel: 'Right',
-        outcomeLabel: 'Outcome',
+      mainPreview: {
+        kind: 'prd',
+        documentLabel: 'Product Spec',
+        overviewHeading: 'Overview',
       },
     })
     expect(readProjectArtifactOverlay(OWNER_ID, PROJECT_ID)?.designProposals).toHaveLength(1)

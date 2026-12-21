@@ -273,3 +273,68 @@ export const getDesignVersionFn = createServerFn({ method: 'POST' })
     const { getDesignVersionOperation } = await import('@/server/projects/workspace-operations')
     return getDesignVersionOperation(data)
   })
+
+// ── P10 canonical Build workspace persistence ───────────────────────────
+
+export const acceptBuildGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { acceptBuildGeneration } = await import('@/server/projects/workspace-operations')
+    return acceptBuildGeneration(data)
+  })
+
+export const mutateBuildPlanFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { mutateBuildPlan } = await import('@/server/projects/workspace-operations')
+    return mutateBuildPlan(data)
+  })
+
+export const mutateBuildProgressFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { mutateBuildProgress } = await import('@/server/projects/workspace-operations')
+    return mutateBuildProgress(data)
+  })
+
+export const saveBuildLayoutFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveBuildLayout } = await import('@/server/projects/workspace-operations')
+    return saveBuildLayout(data)
+  })
+
+export const createBuildVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { createBuildVersion } = await import('@/server/projects/workspace-operations')
+    return createBuildVersion(data)
+  })
+
+export const applyBuildProposalFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { applyBuildProposal } = await import('@/server/projects/workspace-operations')
+    return applyBuildProposal(data)
+  })
+
+export const restoreBuildVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { restoreBuildVersion } = await import('@/server/projects/workspace-operations')
+    return restoreBuildVersion(data)
+  })
+
+export const listBuildVersionsFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { listBuildVersionsOperation } = await import('@/server/projects/workspace-operations')
+    return listBuildVersionsOperation(data)
+  })
+
+export const getBuildVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { getBuildVersionOperation } = await import('@/server/projects/workspace-operations')
+    return getBuildVersionOperation(data)
+  })

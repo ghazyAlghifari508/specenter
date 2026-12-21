@@ -190,8 +190,10 @@ function makeCanonical(overrides: Partial<CanonicalProjectRecord> = {}): Canonic
 
 function writeDeferredOverlay(ownerId = OWNER_A, projectId = PROJECT_ID) {
   writeProjectArtifactOverlay(ownerId, projectId, {
-    buildDownstreamStatus: {
-      tasksNeedsReview: false,
+    projectAssistantState: {
+      projectId,
+      conversations: [],
+      activeConversationId: 'conv_deferred',
     },
   })
 }
@@ -272,10 +274,9 @@ describe('P05 server project service adapter', () => {
     expect(projects[0]?.discoveryDraft?.ideaText).toBe('Initial idea text')
     expect(projects[0]?.confirmedDiscovery).toBeNull()
     expect(projects[0]?.mainPreview.documentLabel).toBe('Idea Brief')
-    // Legacy P08-owned freshness fields are retired; only Build-owned deferred
-    // fields survive the compatibility projection.
-    expect(projects[0]?.downstreamArtifactStatus?.acNeedsReview).toBe(false)
-    expect(projects[0]?.downstreamArtifactStatus?.tasksNeedsReview).toBe(false)
+    // Legacy P08/P10 freshness fields are retired; the overlay no longer
+    // supplies downstream status, so the canonical record stays authoritative.
+    expect(projects[0]?.downstreamArtifactStatus).toBeUndefined()
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(legacyBefore)
 
     const project = await serverProjectService.getProject({
@@ -285,7 +286,7 @@ describe('P05 server project service adapter', () => {
     expect(projectFns.getProjectFn).toHaveBeenCalledWith({ data: { projectId: PROJECT_ID } })
     expect(project?.discoveryDraft?.ideaText).toBe('Initial idea text')
     expect(project?.confirmedDiscovery).toBeNull()
-    expect(project?.downstreamArtifactStatus?.acNeedsReview).toBe(false)
+    expect(project?.downstreamArtifactStatus).toBeUndefined()
     expect(window.localStorage.getItem(MOCK_PROJECTS_STORAGE_KEY)).toBe(legacyBefore)
 
     // Missing project returns null; database failure surfaces an error and never
@@ -339,9 +340,7 @@ describe('P05 server project service adapter', () => {
     writeDeferredOverlay(OWNER_A, PROJECT_ID)
     const canonicalForB = makeCanonical({ ownerId: OWNER_B })
     expect(applyProjectArtifactOverlay(canonicalForB).downstreamArtifactStatus).toBeUndefined()
-    expect(applyProjectArtifactOverlay(canonical).downstreamArtifactStatus?.tasksNeedsReview).toBe(
-      false,
-    )
+    expect(applyProjectArtifactOverlay(canonical).downstreamArtifactStatus).toBeUndefined()
 
     // One malformed deferred field does not discard a valid sibling field.
     const corruptProjectId = 'proj_corrupt_deferred'
@@ -353,8 +352,10 @@ describe('P05 server project service adapter', () => {
           [OWNER_A]: {
             [PROJECT_ID]: {
               featureCanvasState: { invalid: true },
-              buildDownstreamStatus: {
-                tasksNeedsReview: true,
+              projectAssistantState: {
+                projectId: PROJECT_ID,
+                conversations: [],
+                activeConversationId: 'conv_valid',
               },
             },
             [corruptProjectId]: {
@@ -366,12 +367,12 @@ describe('P05 server project service adapter', () => {
     )
     const decoded = readProjectArtifactOverlay(OWNER_A, PROJECT_ID)
     expect(decoded?.featureCanvasState).toBeUndefined()
-    expect(decoded?.buildDownstreamStatus?.tasksNeedsReview).toBe(true)
+    expect(decoded?.projectAssistantState?.activeConversationId).toBe('conv_valid')
 
     // Batch decoding also keeps unrelated projects when one entry is corrupt.
     const fixtures = [canonical, makeCanonical({ id: corruptProjectId, planningStage: 'features' })]
     const merged = applyProjectArtifactOverlays(fixtures)
-    expect(merged[0]?.downstreamArtifactStatus?.tasksNeedsReview).toBe(true)
+    expect(merged[0]?.projectAssistantState?.activeConversationId).toBe('conv_valid')
     expect(merged[1]?.featureCanvasState).toBeUndefined()
   })
 
@@ -432,7 +433,7 @@ describe('P05 server project service adapter', () => {
     })
     expect(renamed.name).toBe('Renamed')
     expect(renamed.revision).toBe(1)
-    expect(renamed.downstreamArtifactStatus?.acNeedsReview).toBe(false)
+    expect(renamed.downstreamArtifactStatus).toBeUndefined()
 
     projectFns.archiveProjectFn.mockResolvedValue({
       ok: true,
@@ -451,7 +452,7 @@ describe('P05 server project service adapter', () => {
       data: { projectId: PROJECT_ID, expectedRevision: 1 },
     })
     expect(archived.lifecycle).toBe('archived')
-    expect(archived.downstreamArtifactStatus?.acNeedsReview).toBe(false)
+    expect(archived.downstreamArtifactStatus).toBeUndefined()
 
     projectFns.restoreProjectFn.mockResolvedValue({
       ok: true,
@@ -463,7 +464,7 @@ describe('P05 server project service adapter', () => {
       expectedRevision: 2,
     })
     expect(restored.lifecycle).toBe('active')
-    expect(restored.downstreamArtifactStatus?.acNeedsReview).toBe(false)
+    expect(restored.downstreamArtifactStatus).toBeUndefined()
     expect(readProjectArtifactOverlay(OWNER_A, PROJECT_ID)).not.toBeNull()
 
     projectFns.deleteProjectFn.mockResolvedValue({ ok: true, deletedId: PROJECT_ID })
@@ -652,9 +653,9 @@ describe('P05 server project service adapter', () => {
     expect('planningStage' in saveDiscoveryPayload.data).toBe(false)
     expect(saved.discoveryWriteRevision).toBe(1)
     expect(saved.discoveryDraft?.ideaText).toBe('Updated discovery answers')
-    // Deferred overlay still merges after server response; canonical P08
-    // freshness is absent for a planning-stage project.
-    expect(saved.downstreamArtifactStatus?.acNeedsReview).toBe(false)
+    // Deferred overlay still merges after server response; canonical
+    // downstream freshness is absent for a planning-stage project.
+    expect(saved.downstreamArtifactStatus).toBeUndefined()
 
     const completed = await serverProjectService.completeDiscovery({
       ownerId: OWNER_A,
@@ -732,10 +733,11 @@ describe('P05 server project service adapter', () => {
     expect(featureReady.revision).toBe(2)
     expect(featureReady.techStackWriteRevision).toBe(2)
 
-    // Retired P05 fields were never written back to the active overlay; the raw
-    // legacy content stays intact on disk for user-owned data preservation.
+    // Retired P05/P10 fields were never written back to the active overlay;
+    // the raw legacy content stays intact on disk for user-owned data
+    // preservation.
     const activeOverlay = readProjectArtifactOverlay(OWNER_A, PROJECT_ID)
-    expect(activeOverlay?.buildDownstreamStatus?.tasksNeedsReview).toBe(false)
+    expect(activeOverlay).toBeNull()
     expect('discoveryDraft' in (activeOverlay ?? {})).toBe(false)
     expect(window.localStorage.getItem(TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY)).toBe(rawBefore)
 

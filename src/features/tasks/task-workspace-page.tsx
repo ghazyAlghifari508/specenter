@@ -22,20 +22,27 @@ import { useWorkspaceImplementationActions } from '@/features/project-handoff/ho
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { getCommittedCriteria } from '@/features/tasks/domain/task-criteria'
 import {
+  useApplyBuildProposalMutation,
+  useMutateBuildPlanMutation,
+  useMutateBuildProgressMutation,
   useProjectQuery,
-  useSaveTaskWorkspaceMutation,
+  useRestoreBuildVersionMutation,
+  useSaveBuildLayoutMutation,
 } from '@/features/projects/hooks/use-projects'
+import { writeDeferredBuildState, extractDeferredBuildState } from '@/services/project-artifacts'
+import { detectBuildPersistenceActions } from './domain/build-persistence'
 import {
   resolveArtifactAvailability,
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
 import { useSessionStore } from '@/stores/session'
-import { normalizeTaskViewId, type TaskVersion, type TaskViewId } from '@/schemas/task'
 import {
-  computeTaskPlanDiff,
-  getTaskRestoreProgressImpact,
-  restoreTaskVersion as restoreTaskPlan,
-} from './domain/task-history'
+  normalizeTaskViewId,
+  type TaskVersion,
+  type TaskViewId,
+  type TaskWorkspaceState,
+} from '@/schemas/task'
+import { computeTaskPlanDiff, getTaskRestoreProgressImpact } from './domain/task-history'
 import { TaskHistoryPreview } from './components/task-history-preview'
 const TaskCanvas = lazy(() =>
   import('./components/task-canvas').then((module) => ({ default: module.TaskCanvas })),
@@ -46,7 +53,6 @@ import { TaskKanbanView } from './components/task-kanban-view'
 import { TaskPhasesView } from './components/task-phases-view'
 import { ProposalReviewDialog } from './components/proposal-review-dialog'
 import { TaskWorkspaceToolbar } from './components/task-workspace-toolbar'
-import { markRequirementsChanged, syncTaskSourceRevisions } from './domain/task-commands'
 import { collectDependencyIssues } from './domain/dependency-validation'
 import { useTaskWorkspaceStore } from './store/task-workspace-store'
 
@@ -69,10 +75,13 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId)
-  const refetchProject = projectQuery.refetch
   const project = projectQuery.data
   const generation = useGenerationWorkflow(projectId)
-  const saveMutation = useSaveTaskWorkspaceMutation(ownerId)
+  const savePlanMutation = useMutateBuildPlanMutation(ownerId)
+  const saveProgressMutation = useMutateBuildProgressMutation(ownerId)
+  const saveLayoutMutation = useSaveBuildLayoutMutation(ownerId)
+  const applyProposalMutation = useApplyBuildProposalMutation(ownerId)
+  const restoreVersionMutation = useRestoreBuildVersionMutation(ownerId)
 
   const workspace = useTaskWorkspaceStore((state) => state.workspace)
   const storeProjectId = useTaskWorkspaceStore((state) => state.projectId)
@@ -81,7 +90,6 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const errorMessage = useTaskWorkspaceStore((state) => state.errorMessage)
   const initialize = useTaskWorkspaceStore((state) => state.initializeProjectTasks)
   const reset = useTaskWorkspaceStore((state) => state.resetTaskStore)
-  const runCommand = useTaskWorkspaceStore((state) => state.runCommand)
   const markSaving = useTaskWorkspaceStore((state) => state.markSaving)
   const markSaved = useTaskWorkspaceStore((state) => state.markSaved)
   const markSaveError = useTaskWorkspaceStore((state) => state.markSaveError)
@@ -139,6 +147,10 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const restoreInFlightRef = useRef(false)
   const initializedRef = useRef<string | null>(null)
+  const lastPersistedRef = useRef<TaskWorkspaceState | null>(null)
+  const deferredSnapshotRef = useRef<string | null>(null)
+  const persistingRef = useRef(false)
+  const [retryToken, setRetryToken] = useState(0)
 
   useEffect(() => {
     if (!project) {
@@ -156,6 +168,10 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     } else if (project.taskGenerationResult) {
       initialize(projectId, initializeTaskWorkspace(projectId, project.taskGenerationResult))
     }
+    // The normalized store state is the persistence baseline: legacy
+    // normalization is persisted once through a narrow layout mutation rather
+    // than replayed on every read.
+    lastPersistedRef.current = useTaskWorkspaceStore.getState().workspace
     initializedRef.current = key
   }, [project, projectId, initialize, reset, storeProjectId, workspace])
 
@@ -175,85 +191,132 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     if (!workspace || !project) {
       return
     }
-    const revisions = {
-      prdRevision:
-        project.prdWorkspaceState?.document.documentRevision ?? workspace.source.prdRevision,
-      acRevision: project.acWorkspaceState?.revision ?? workspace.source.acRevision,
-      featureRevision:
-        project.featureCanvasState?.hierarchyRevision ?? workspace.source.featureRevision,
-      stackRevision: project.techStackDraft?.stackRevision ?? workspace.source.stackRevision,
+    // Deferred-only metadata (conversations, unaccepted proposals, prototype
+    // CLI simulation) is browser-local; it never writes canonical Build state.
+    const deferred = extractDeferredBuildState(workspace)
+    const serialized = JSON.stringify(deferred)
+    if (deferredSnapshotRef.current === serialized) return
+    deferredSnapshotRef.current = serialized
+    try {
+      writeDeferredBuildState(project.ownerId, projectId, deferred)
+    } catch {
+      // Deferred metadata is best-effort; canonical state is unaffected.
     }
-    if (
-      revisions.prdRevision !== workspace.source.prdRevision ||
-      revisions.acRevision !== workspace.source.acRevision ||
-      revisions.featureRevision !== workspace.source.featureRevision ||
-      revisions.stackRevision !== workspace.source.stackRevision
-    ) {
-      runCommand('Sync source revisions', (current) => syncTaskSourceRevisions(current, revisions))
-    }
-  }, [project, workspace, runCommand])
+  }, [workspace, project, projectId])
 
   useEffect(() => {
-    if (!workspace) {
+    if (!workspace || !project || storeProjectId !== projectId) return
+    if (restoreInFlightRef.current || persistingRef.current) return
+    const previous = lastPersistedRef.current
+    if (!previous) return
+    const actions = detectBuildPersistenceActions(previous, workspace)
+    if (actions.length === 0) {
+      lastPersistedRef.current = workspace
       return
     }
-    const status = project?.downstreamArtifactStatus
-    if (!status?.tasksNeedsReview || status.affectedRequirementIds.length === 0) {
-      return
-    }
-    const affected = new Set(status.affectedRequirementIds)
-    const needsMarking = workspace.tasks.some(
-      (task) =>
-        !task.reviewState.required &&
-        [...task.sourceRequirementIds, ...task.sourceCriterionIds, ...task.featureIds].some((id) =>
-          affected.has(id),
-        ),
-    )
-    if (!needsMarking) {
-      return
-    }
-    runCommand('Mark requirements changed', (current) =>
-      markRequirementsChanged(current, status.affectedRequirementIds),
-    )
-  }, [project?.downstreamArtifactStatus, workspace, runCommand])
-
-  useEffect(() => {
-    if (!workspace || !project || saveStatus !== 'dirty' || restoreInFlightRef.current) {
-      return
-    }
+    const action = actions[0]!
+    const snapshot = workspace
     const timer = setTimeout(() => {
-      if (restoreInFlightRef.current) return
+      if (restoreInFlightRef.current || persistingRef.current) return
+      persistingRef.current = true
       markSaving()
-      saveMutation.mutate(
-        {
-          projectId,
-          taskWorkspaceState: workspace,
-          acknowledgeReview: !workspace.tasks.some((task) => task.reviewState.required),
-          expectedUpdatedAt: project.updatedAt,
-        },
-        {
-          onSuccess: (updated) => markSaved(updated.updatedAt),
-          onError: (error) => {
-            const message = error instanceof Error ? error.message : 'Save failed.'
-            markSaveError(message)
-            if (message.includes('newer saved version')) {
-              void refetchProject()
+      void (async () => {
+        try {
+          const expectedPlanWriteRevision = snapshot.planWriteRevision
+          if (action.kind !== 'save-layout' && expectedPlanWriteRevision === undefined) {
+            throw new Error('The Build plan revision is unavailable. Reload and try again.')
+          }
+          if (action.kind === 'save-layout') {
+            const expectedLayoutRevision = snapshot.layoutRevision
+            if (expectedLayoutRevision === undefined) {
+              throw new Error('The Build layout revision is unavailable. Reload and try again.')
             }
-          },
-        },
-      )
-    }, 650)
+            await saveLayoutMutation.mutateAsync({
+              projectId,
+              positions: snapshot.positions,
+              viewport: snapshot.viewport,
+              viewportInitialized: snapshot.viewportInitialized ?? false,
+              activeView: snapshot.activeView,
+              selectedTaskId: snapshot.selectedTaskId,
+              expectedLayoutRevision,
+            })
+          } else if (action.kind === 'acknowledge-review') {
+            await savePlanMutation.mutateAsync({
+              projectId,
+              mutation: {
+                kind: 'acknowledge-review',
+                projectId,
+                taskId: action.taskId,
+                expectedPlanWriteRevision: expectedPlanWriteRevision!,
+              },
+            })
+          } else if (action.kind === 'apply-proposal') {
+            const proposal = snapshot.proposals.find((item) => item.id === action.proposalId)
+            if (!proposal) throw new Error('The proposal is no longer available.')
+            await applyProposalMutation.mutateAsync({
+              projectId,
+              proposalId: proposal.id,
+              basePlanRevision: proposal.basePlanRevision,
+              sourceRevisionFingerprint: proposal.sourceRevisionFingerprint,
+              instruction: proposal.instruction,
+              changes: proposal.changes,
+              expectedPlanWriteRevision: expectedPlanWriteRevision!,
+            })
+          } else if (action.kind === 'set-status') {
+            const expectedProgressWriteRevision = snapshot.progressWriteRevision
+            if (expectedProgressWriteRevision === undefined) {
+              throw new Error('The Build progress revision is unavailable. Reload and try again.')
+            }
+            await saveProgressMutation.mutateAsync({
+              projectId,
+              mutation: {
+                kind: 'set-status',
+                projectId,
+                taskId: action.taskId,
+                status: action.status,
+                expectedProgressWriteRevision,
+              },
+            })
+          } else if (action.kind === 'reorder-board') {
+            const expectedProgressWriteRevision = snapshot.progressWriteRevision
+            if (expectedProgressWriteRevision === undefined) {
+              throw new Error('The Build progress revision is unavailable. Reload and try again.')
+            }
+            await saveProgressMutation.mutateAsync({
+              projectId,
+              mutation: {
+                kind: 'reorder-board',
+                projectId,
+                kanbanOrder: snapshot.kanbanOrder,
+                expectedProgressWriteRevision,
+              },
+            })
+          }
+          // 'unsupported-plan-change' stays local-only until a supported
+          // canonical mutation exists for it (no UI creates one today).
+          markSaved()
+        } catch (error) {
+          markSaveError(error instanceof Error ? error.message : 'Save failed.')
+        } finally {
+          persistingRef.current = false
+          lastPersistedRef.current = snapshot
+        }
+      })()
+    }, 500)
     return () => clearTimeout(timer)
   }, [
     workspace,
     project,
     projectId,
-    saveStatus,
-    saveMutation,
+    storeProjectId,
+    retryToken,
+    savePlanMutation,
+    saveProgressMutation,
+    saveLayoutMutation,
+    applyProposalMutation,
     markSaving,
     markSaved,
     markSaveError,
-    refetchProject,
   ])
 
   function openEditWithAI(taskId: string) {
@@ -452,34 +515,27 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
   async function confirmTaskVersionRestore(version: TaskVersion | null) {
     if (!version || !workspace || !project || restoreInFlightRef.current) return
-    const restored = restoreTaskPlan(workspace, version)
-    if (!restored) {
-      setRestoreError('This build plan cannot be restored because its dependencies are invalid.')
+    const expectedPlanWriteRevision = workspace.planWriteRevision
+    if (expectedPlanWriteRevision === undefined) {
+      setRestoreError('The Build plan revision is unavailable. Reload and try again.')
       return
     }
-
     restoreInFlightRef.current = true
     setIsRestoringVersion(true)
     setRestoreError(null)
-    const hadUnsavedChanges = saveStatus === 'dirty' || saveStatus === 'saving'
     try {
-      await saveMutation.mutateAsync({
+      const updated = await restoreVersionMutation.mutateAsync({
         projectId,
-        taskWorkspaceState: restored,
-        acknowledgeReview: false,
-        expectedUpdatedAt: project.updatedAt,
+        versionId: version.id,
+        expectedPlanWriteRevision,
       })
-      initialize(projectId, restored)
+      if (updated.taskWorkspaceState) {
+        initialize(projectId, updated.taskWorkspaceState)
+      }
       setHistoryView({ projectId, versionId: null, mode: 'preview' })
       setRestoreVersionId(null)
       toast.add({ title: 'Version restored.', timeout: 5000 })
-    } catch (error) {
-      if (hadUnsavedChanges) {
-        markSaveError('Could not save the current build plan. Retry saving before restoring.')
-      }
-      if (error instanceof Error && error.message.includes('newer saved version')) {
-        void refetchProject()
-      }
+    } catch {
       setRestoreError(
         "Couldn't restore this plan. Your current plan is unchanged. Check your connection and retry.",
       )
@@ -577,27 +633,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
       onOpenExport={implementationActions.exportProjectZip}
       onRetrySave={() => {
         clearError()
-        if (workspace) {
-          markSaving()
-          saveMutation.mutate(
-            {
-              projectId,
-              taskWorkspaceState: workspace,
-              acknowledgeReview: !workspace.tasks.some((task) => task.reviewState.required),
-              expectedUpdatedAt: project?.updatedAt,
-            },
-            {
-              onSuccess: (updated) => markSaved(updated.updatedAt),
-              onError: (error) => {
-                const message = error instanceof Error ? error.message : 'Save failed.'
-                markSaveError(message)
-                if (message.includes('newer saved version')) {
-                  void refetchProject()
-                }
-              },
-            },
-          )
-        }
+        setRetryToken((token) => token + 1)
       }}
     >
       {!artifactAvailability.tasks && (!workspace || storeProjectId !== projectId) ? (

@@ -8,12 +8,23 @@ import {
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import type { AcListItem, AcceptanceCriterion } from '@/schemas/ac'
 import type { DesignScreen } from '@/schemas/design'
-import type { TaskDesignReference, TaskPhase, TaskPriority, TaskSeed } from '@/schemas/task'
-import {
-  TaskGenerationError,
-  type TaskGenerationRequest,
-  type TaskGenerationService,
-} from '@/services/task-generation'
+import type {
+  TaskDesignReference,
+  TaskGenerationResult,
+  TaskPhase,
+  TaskPriority,
+  TaskSeed,
+} from '@/schemas/task'
+import { TaskGenerationError, type TaskGenerationRequest } from '@/services/task-generation'
+
+/**
+ * Prototype generator with a concrete (non-durable) result type. It remains
+ * available for isolated fixtures and tests; the production adapter returns a
+ * durable handle instead.
+ */
+export interface PrototypeTaskGenerationService {
+  generateTasks: (request: TaskGenerationRequest) => Promise<TaskGenerationResult>
+}
 
 function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) {
@@ -364,7 +375,7 @@ function uniqueIds(ids: readonly (string | undefined)[]): string[] {
   return [...new Set(ids.filter((id): id is string => Boolean(id)))]
 }
 
-export function createMockTaskGenerationService(): TaskGenerationService {
+export function createMockTaskGenerationService(): PrototypeTaskGenerationService {
   return {
     async generateTasks(request: TaskGenerationRequest) {
       if (
@@ -1335,4 +1346,5 @@ export function createMockTaskGenerationService(): TaskGenerationService {
   }
 }
 
-export const mockTaskGenerationService: TaskGenerationService = createMockTaskGenerationService()
+export const mockTaskGenerationService: PrototypeTaskGenerationService =
+  createMockTaskGenerationService()

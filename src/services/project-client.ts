@@ -2,8 +2,6 @@ import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-
 import {
   applyCompletePrdAndGenerateAc,
   applySaveProjectAssistantState,
-  applySaveTaskGenerationResult,
-  applySaveTaskWorkspace,
 } from '@/features/projects/domain/workspace-mutations'
 import {
   EMPTY_NAME_ERROR,
@@ -17,36 +15,45 @@ import {
   applyProjectArtifactOverlay,
   applyProjectArtifactOverlays,
   extractArtifactOverlay,
+  extractDeferredBuildState,
   mergeProjectWithOverlay,
   readProjectArtifactOverlay,
   removeProjectArtifactOverlayEverywhere,
+  writeDeferredBuildState,
   writeDeferredConversations,
   writeDeferredDesignProposals,
   writeProjectArtifactOverlay,
 } from '@/services/project-artifacts'
 import {
   acceptAcGenerationFn,
+  acceptBuildGenerationFn,
   acceptDesignGenerationFn,
   acceptSpecGenerationFn,
   applyAcProposalFn,
+  applyBuildProposalFn,
   applyDesignProposalFn,
   applySpecProposalFn,
   archiveProjectFn,
   completeDiscoveryFn,
   completeTechStackAndGenerateFeaturesFn,
   createAcVersionFn,
+  createBuildVersionFn,
   createDraftProjectFn,
   createSpecVersionFn,
   deleteProjectFn,
   getProjectFn,
   listProjectsFn,
+  mutateBuildPlanFn,
+  mutateBuildProgressFn,
   mutatePlanningArtifactFn,
   renameProjectFn,
   restoreAcVersionFn,
+  restoreBuildVersionFn,
   restoreDesignVersionFn,
   restoreProjectFn,
   restoreSpecVersionFn,
   saveAcDocumentFn,
+  saveBuildLayoutFn,
   saveDesignContentFn,
   saveDesignLayoutFn,
   saveDiscoveryDraftFn,
@@ -614,14 +621,11 @@ export const serverProjectService: ProjectService = {
     return applyProjectArtifactOverlay(result.project)
   },
 
-  async saveTaskGenerationResult(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveTaskGenerationResult(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'workspace-saved' }),
-      },
+  async saveTaskGenerationResult(_request) {
+    // Prototype artifact replacement is not a canonical Build path. Generated
+    // Build plans are accepted only from stored durable operations.
+    throw new Error(
+      'Prototype Build results are not accepted. Generate the Build plan through the workspace.',
     )
   },
 
@@ -717,24 +721,158 @@ export const serverProjectService: ProjectService = {
     return applyProjectArtifactOverlay(result.project)
   },
 
-  async saveTaskWorkspace(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveTaskWorkspace(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: (_existing, _next) => ({
-          type: 'workspace-saved',
-          ...(request.expectedUpdatedAt ? { expectedUpdatedAt: request.expectedUpdatedAt } : {}),
-        }),
-      },
+  async saveTaskWorkspace(_request) {
+    // Whole-workspace replacement is not accepted: Build mutations are narrow
+    // and revision-checked on the server.
+    throw new Error(
+      'The Build workspace is saved through its canonical mutations. Reload and try again.',
     )
+  },
+
+  async acceptBuildGeneration(request) {
+    const result = await acceptBuildGenerationFn({
+      data: {
+        projectId: request.projectId,
+        operationId: request.operationId,
+        ...(request.expectedProjectRevision !== undefined
+          ? { expectedProjectRevision: request.expectedProjectRevision }
+          : {}),
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the generated Build plan. Try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async mutateBuildPlan(request) {
+    const result = await mutateBuildPlanFn({
+      data: { ...request.mutation, projectId: request.projectId },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the Build plan change.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async mutateBuildProgress(request) {
+    const result = await mutateBuildProgressFn({
+      data: { ...request.mutation, projectId: request.projectId },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the Build progress change.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async saveBuildLayout(request) {
+    let expected = request.expectedLayoutRevision
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const result = await saveBuildLayoutFn({
+        data: {
+          projectId: request.projectId,
+          expectedLayoutRevision: expected,
+          ...(request.positions ? { positions: request.positions } : {}),
+          ...(request.viewport ? { viewport: request.viewport } : {}),
+          ...(request.viewportInitialized !== undefined
+            ? { viewportInitialized: request.viewportInitialized }
+            : {}),
+          ...(request.activeView ? { activeView: request.activeView } : {}),
+          ...(request.selectedTaskId !== undefined
+            ? { selectedTaskId: request.selectedTaskId }
+            : {}),
+        },
+      })
+      if (result.ok) return applyProjectArtifactOverlay(result.project)
+      if (result.reason !== 'stale') {
+        throw mapMutationFailure(result.reason, "Couldn't save the Build view.")
+      }
+      // Layout patches are narrow and idempotent: retry against the latest
+      // layout revision instead of dropping the user's view change.
+      const latest = await loadCanonicalProjectForWorkspace(
+        request.projectId,
+        'Project no longer exists.',
+      )
+      const nextRevision = latest.taskWorkspaceState?.layoutRevision
+      if (nextRevision === undefined) {
+        throw new Error('The Build layout is not available for this project.')
+      }
+      expected = nextRevision
+    }
+    throw new Error(STALE_MESSAGE)
+  },
+
+  async createBuildVersion(request) {
+    const result = await createBuildVersionFn({
+      data: {
+        projectId: request.projectId,
+        expectedPlanWriteRevision: request.expectedPlanWriteRevision,
+        source: request.source,
+        ...(request.title ? { title: request.title } : {}),
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't create the Build version.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async applyBuildProposal(request) {
+    const result = await applyBuildProposalFn({
+      data: {
+        projectId: request.projectId,
+        proposalId: request.proposalId,
+        basePlanRevision: request.basePlanRevision,
+        sourceRevisionFingerprint: request.sourceRevisionFingerprint,
+        instruction: request.instruction,
+        changes: request.changes,
+        expectedPlanWriteRevision: request.expectedPlanWriteRevision,
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't apply the Build proposal.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async restoreBuildVersion(request) {
+    const result = await restoreBuildVersionFn({
+      data: {
+        projectId: request.projectId,
+        versionId: request.versionId,
+        expectedPlanWriteRevision: request.expectedPlanWriteRevision,
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't restore this Build version.")
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async saveProjectAssistantState(request) {
     const workspaceUpdate = request.workspaceUpdate
     if (workspaceUpdate?.target === 'design') {
       return persistDesignProposalState(request, workspaceUpdate.state)
+    }
+    if (workspaceUpdate?.target === 'tasks') {
+      // Deferred-only Build metadata: conversations, unaccepted proposals and
+      // the prototype CLI simulation. Canonical Build content is never written
+      // from assistant state.
+      const canonical = await loadCanonicalProjectForWorkspace(
+        request.projectId,
+        'Project no longer exists.',
+      )
+      writeDeferredBuildState(
+        canonical.ownerId,
+        request.projectId,
+        extractDeferredBuildState(workspaceUpdate.state),
+      )
+      const existing = readProjectArtifactOverlay(canonical.ownerId, request.projectId) ?? {}
+      writeProjectArtifactOverlay(canonical.ownerId, request.projectId, {
+        ...existing,
+        projectAssistantState: request.projectAssistantState,
+      })
+      return applyProjectArtifactOverlay(canonical)
     }
     const updated = await runTransitionalWorkspaceMutation(
       request,

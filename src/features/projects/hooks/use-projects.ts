@@ -20,6 +20,13 @@ import type {
   UpdateDesignLayoutRequest,
   SaveTaskWorkspaceRequest,
   SaveProjectAssistantStateRequest,
+  AcceptBuildGenerationRequest,
+  MutateBuildPlanRequest,
+  MutateBuildProgressRequest,
+  SaveBuildLayoutRequest,
+  CreateBuildVersionRequest,
+  ApplyBuildProposalRequest,
+  RestoreBuildVersionRequest,
 } from '@/services/projects'
 
 export const projectQueryKeys = {
@@ -448,6 +455,104 @@ export function useSaveTaskWorkspaceMutation(
   return useMutation({
     mutationFn: (payload: Omit<SaveTaskWorkspaceRequest, 'ownerId'>) =>
       projectService.saveTaskWorkspace({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useAcceptBuildGenerationMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<AcceptBuildGenerationRequest, 'ownerId'>) =>
+      projectService.acceptBuildGeneration({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useMutateBuildPlanMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<MutateBuildPlanRequest, 'ownerId'>) =>
+      projectService.mutateBuildPlan({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useMutateBuildProgressMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<MutateBuildProgressRequest, 'ownerId'>) =>
+      projectService.mutateBuildProgress({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useSaveBuildLayoutMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<SaveBuildLayoutRequest, 'ownerId'>) =>
+      projectService.saveBuildLayout({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useCreateBuildVersionMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<CreateBuildVersionRequest, 'ownerId'>) =>
+      projectService.createBuildVersion({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useApplyBuildProposalMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<ApplyBuildProposalRequest, 'ownerId'>) =>
+      projectService.applyBuildProposal({ ...payload, ownerId }),
+    onSuccess: (updated) => {
+      upsertProjectInCache(queryClient, ownerId, updated)
+    },
+  })
+}
+
+export function useRestoreBuildVersionMutation(
+  ownerId: string,
+  projectService: ProjectService = serverProjectService,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: Omit<RestoreBuildVersionRequest, 'ownerId'>) =>
+      projectService.restoreBuildVersion({ ...payload, ownerId }),
     onSuccess: (updated) => {
       upsertProjectInCache(queryClient, ownerId, updated)
     },

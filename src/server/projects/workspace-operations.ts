@@ -27,6 +27,17 @@ import {
   SaveDesignLayoutInputSchema,
   SaveSpecDocumentInputSchema,
 } from '@/schemas/workspace'
+import {
+  AcceptBuildGenerationInputSchema,
+  ApplyBuildProposalInputSchema,
+  BuildPlanMutationInputSchema,
+  BuildProgressMutationInputSchema,
+  CreateBuildVersionInputSchema,
+  GetBuildVersionInputSchema,
+  ListBuildVersionsInputSchema,
+  RestoreBuildVersionInputSchema,
+  SaveBuildLayoutInputSchema,
+} from '@/schemas/build'
 import { requireAuthenticatedAccount } from '@/server/auth/request-account'
 import { createServerLogger } from '@/server/logger'
 import {
@@ -62,6 +73,17 @@ import {
   saveDesignDirectionRow,
   saveDesignLayoutRow,
 } from '@/server/projects/design-store'
+import {
+  acceptBuildGenerationRow,
+  applyBuildProposalRow,
+  createBuildVersionRow,
+  getBuildVersionRow,
+  listBuildVersionRows,
+  mutateBuildPlanRow,
+  mutateBuildProgressRow,
+  restoreBuildVersionRow,
+  saveBuildLayoutRow,
+} from '@/server/projects/build-store'
 import type { ProjectOperationFailure, ProjectRecordResult } from '@/services/projects'
 
 const log = createServerLogger({ name: 'workspace-operations' })
@@ -421,4 +443,108 @@ export async function getDesignVersionOperation(input: unknown, request?: Reques
   if (!account) return { ok: false as const, reason: 'session' as const }
   if (!parsed.success) return { ok: false as const, reason: 'invalid' as const }
   return getDesignVersionRow(account.accountId, parsed.data.projectId, parsed.data.versionId)
+}
+
+// ── P10 canonical Build workspace operations ────────────────────────────
+
+export async function acceptBuildGeneration(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = AcceptBuildGenerationInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() =>
+    acceptBuildGenerationRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      operationId: parsed.data.operationId,
+      ...(parsed.data.expectedProjectRevision !== undefined
+        ? { expectedProjectRevision: parsed.data.expectedProjectRevision }
+        : {}),
+    }),
+  )
+}
+
+export async function mutateBuildPlan(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = BuildPlanMutationInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => mutateBuildPlanRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function mutateBuildProgress(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = BuildProgressMutationInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => mutateBuildProgressRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function saveBuildLayout(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = SaveBuildLayoutInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => saveBuildLayoutRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function createBuildVersion(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = CreateBuildVersionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => createBuildVersionRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function applyBuildProposal(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = ApplyBuildProposalInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => applyBuildProposalRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function restoreBuildVersion(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = RestoreBuildVersionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => restoreBuildVersionRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function listBuildVersionsOperation(input: unknown, request?: Request) {
+  const parsed = ListBuildVersionsInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false as const, reason: 'session' as const }
+  if (!parsed.success) return { ok: false as const, reason: 'invalid' as const }
+  return listBuildVersionRows(account.accountId, parsed.data.projectId, parsed.data.limit ?? 100)
+}
+
+export async function getBuildVersionOperation(input: unknown, request?: Request) {
+  const parsed = GetBuildVersionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false as const, reason: 'session' as const }
+  if (!parsed.success) return { ok: false as const, reason: 'invalid' as const }
+  return getBuildVersionRow(account.accountId, parsed.data.projectId, parsed.data.versionId)
 }

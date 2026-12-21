@@ -6,6 +6,12 @@ import {
   type ProjectPrdWorkspaceState,
 } from '@/schemas/prd'
 import { DesignProposalSchema } from '@/schemas/design'
+import {
+  TaskCliStateSchema,
+  TaskConversationSchema,
+  TaskPlanProposalSchema,
+  type TaskWorkspaceState,
+} from '@/schemas/task'
 import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
 
 /**
@@ -48,27 +54,36 @@ const DeferredAcConversationsSchema = z.object({
   activeConversationId: z.string(),
 })
 
-const BuildDownstreamStatusSchema = z.object({
-  tasksNeedsReview: z.boolean().optional(),
-  lastTasksSyncedAcRevision: z.string().optional(),
-})
+/**
+ * Deferred-only Build metadata. It can never carry canonical plan content,
+ * phases, dependencies, progress, board ordering, layout, version history,
+ * generation result, source provenance or freshness state.
+ */
+const DeferredBuildStateSchema = z
+  .object({
+    conversations: z.array(TaskConversationSchema).optional(),
+    activeConversationId: z.string().nullable().optional(),
+    proposals: z.array(TaskPlanProposalSchema).optional(),
+    cli: TaskCliStateSchema.optional(),
+    processedEventIds: z.array(z.string()).optional(),
+  })
+  .strict()
+export type DeferredBuildState = z.infer<typeof DeferredBuildStateSchema>
 
 const ProjectArtifactOverlaySchema = ProjectRecordSchema.pick({
   featureCanvasState: true,
   wireframeState: true,
   initialPrdHandoff: true,
-  taskGenerationResult: true,
-  taskWorkspaceState: true,
   projectAssistantState: true,
-  taskGraphPreview: true,
   mainPreview: true,
 })
   .extend({
     prdConversations: DeferredPrdConversationsSchema.optional(),
     acConversations: DeferredAcConversationsSchema.optional(),
-    buildDownstreamStatus: BuildDownstreamStatusSchema.optional(),
     /** Deferred Design Assistant proposals (metadata only; never HTML authority). */
     designProposals: z.array(DesignProposalSchema).optional(),
+    /** Deferred Build conversations/proposals/CLI simulation only. */
+    buildDeferredState: DeferredBuildStateSchema.optional(),
   })
   .partial()
   .strict()
@@ -77,7 +92,7 @@ export type ProjectArtifactOverlay = z.infer<typeof ProjectArtifactOverlaySchema
 
 type ArtifactFieldKey = keyof ProjectArtifactOverlay
 
-const PREVIEW_FIELD_KEYS = ['taskGraphPreview', 'mainPreview'] as const
+const PREVIEW_FIELD_KEYS = ['mainPreview'] as const
 
 const LEGACY_PLANNING_FIELD_KEYS = [
   'featureCanvasState',
@@ -100,14 +115,24 @@ const RETIRED_P08_FIELD_KEYS = [
  */
 const RETIRED_P09_FIELD_KEYS = ['designGenerationResult', 'designDirection'] as const
 
+/**
+ * Canonical Build authority retired from this overlay in P10. Raw values stay
+ * on disk for UD06; deferred Build conversations/proposals/CLI state are
+ * salvaged into the explicit deferred-only projection.
+ */
+const RETIRED_P10_FIELD_KEYS = [
+  'taskGenerationResult',
+  'taskWorkspaceState',
+  'buildDownstreamStatus',
+  'taskGraphPreview',
+] as const
+
 const DEFERRED_ARTIFACT_FIELD_KEYS = [
   'prdConversations',
   'acConversations',
-  'taskGenerationResult',
-  'taskWorkspaceState',
   'projectAssistantState',
-  'buildDownstreamStatus',
   'designProposals',
+  'buildDeferredState',
 ] as const satisfies readonly ArtifactFieldKey[]
 
 const ARTIFACT_FIELD_KEYS: readonly ArtifactFieldKey[] = [
@@ -208,18 +233,32 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
     const salvaged = salvageConversations(raw.acWorkspaceState, AcConversationSchema)
     if (salvaged) candidate.acConversations = salvaged
   }
-  if (candidate.buildDownstreamStatus === undefined && isRecord(raw.downstreamArtifactStatus)) {
-    // Compatibility projection: Build-owned fields stay deferred; P08-owned
-    // freshness fields are canonical and are never read back from LocalStorage.
-    const legacy = raw.downstreamArtifactStatus
-    const salvaged: Record<string, unknown> = {}
-    if (typeof legacy.tasksNeedsReview === 'boolean') {
-      salvaged.tasksNeedsReview = legacy.tasksNeedsReview
+  if (candidate.buildDeferredState === undefined && isRecord(raw.taskWorkspaceState)) {
+    // Deferred-only salvage: conversations, unaccepted proposals and the
+    // prototype CLI simulation are preserved; canonical plan content,
+    // progress, layout and history are never promoted from LocalStorage.
+    const legacy = raw.taskWorkspaceState
+    const salvaged: DeferredBuildState = {}
+    const conversations = z.array(TaskConversationSchema).safeParse(legacy.conversations)
+    if (conversations.success && conversations.data.length > 0) {
+      salvaged.conversations = conversations.data
     }
-    if (typeof legacy.lastTasksSyncedAcRevision === 'string') {
-      salvaged.lastTasksSyncedAcRevision = legacy.lastTasksSyncedAcRevision
+    if (typeof legacy.activeConversationId === 'string' || legacy.activeConversationId === null) {
+      salvaged.activeConversationId = legacy.activeConversationId
     }
-    if (Object.keys(salvaged).length > 0) candidate.buildDownstreamStatus = salvaged
+    const proposals = z.array(TaskPlanProposalSchema).safeParse(legacy.proposals)
+    if (proposals.success && proposals.data.length > 0) {
+      salvaged.proposals = proposals.data
+    }
+    const cli = TaskCliStateSchema.safeParse(legacy.cli)
+    if (cli.success) {
+      salvaged.cli = cli.data
+    }
+    const processed = z.array(z.string()).safeParse(legacy.processedEventIds)
+    if (processed.success && processed.data.length > 0) {
+      salvaged.processedEventIds = processed.data
+    }
+    if (Object.keys(salvaged).length > 0) candidate.buildDeferredState = salvaged
   }
   if (candidate.designProposals === undefined && isRecord(raw.designGenerationResult)) {
     // Only deferred proposal metadata is salvaged; legacy Design content and
@@ -509,8 +548,14 @@ export function mergeProjectWithOverlay(
   // canonical artifacts and metadata always win over browser-local data.
   const merged: Record<string, unknown> = { ...canonicalProject }
   for (const key of DEFERRED_ARTIFACT_FIELD_KEYS) {
-    if (key === 'prdConversations' || key === 'acConversations') continue
-    if (key === 'buildDownstreamStatus' || key === 'designProposals') continue
+    if (
+      key === 'prdConversations' ||
+      key === 'acConversations' ||
+      key === 'buildDeferredState' ||
+      key === 'designProposals'
+    ) {
+      continue
+    }
     const value = activeOverlay[key]
     if (value !== undefined) {
       merged[key] = value
@@ -540,21 +585,22 @@ export function mergeProjectWithOverlay(
     }
   }
   const canonical = canonicalProject.downstreamArtifactStatus
-  const deferred = activeOverlay.buildDownstreamStatus
-  if (canonical || deferred) {
-    const lastTasksSyncedAcRevision =
-      deferred?.lastTasksSyncedAcRevision ?? canonical?.lastTasksSyncedAcRevision
+  if (canonical) {
+    // Canonical downstream state always wins; browser-local Build freshness is
+    // retired and can never override it.
     merged.downstreamArtifactStatus = {
-      acNeedsReview: canonical?.acNeedsReview ?? false,
-      tasksNeedsReview: deferred?.tasksNeedsReview ?? canonical?.tasksNeedsReview ?? false,
-      affectedRequirementIds: canonical?.affectedRequirementIds ?? [],
-      ...(canonical?.lastAcSyncedPrdRevision
+      acNeedsReview: canonical.acNeedsReview,
+      tasksNeedsReview: canonical.tasksNeedsReview,
+      affectedRequirementIds: canonical.affectedRequirementIds,
+      ...(canonical.lastAcSyncedPrdRevision
         ? { lastAcSyncedPrdRevision: canonical.lastAcSyncedPrdRevision }
         : {}),
-      ...(canonical?.acknowledgedPrdRevision
+      ...(canonical.acknowledgedPrdRevision
         ? { acknowledgedPrdRevision: canonical.acknowledgedPrdRevision }
         : {}),
-      ...(lastTasksSyncedAcRevision !== undefined ? { lastTasksSyncedAcRevision } : {}),
+      ...(canonical.lastTasksSyncedAcRevision
+        ? { lastTasksSyncedAcRevision: canonical.lastTasksSyncedAcRevision }
+        : {}),
     }
   }
   // Deferred Design Assistant proposals attach to the canonical artifact.
@@ -564,6 +610,15 @@ export function mergeProjectWithOverlay(
       ...canonicalProject.designGenerationResult,
       proposals: activeOverlay.designProposals ?? [],
     }
+  }
+  // Deferred Build metadata (conversations, unaccepted proposals, prototype CLI
+  // simulation) attaches to the canonical workspace. It can never override
+  // canonical plan content, progress, layout, history or freshness.
+  if (canonicalProject.taskWorkspaceState) {
+    merged.taskWorkspaceState = composeTaskWorkspaceDeferred(
+      canonicalProject.taskWorkspaceState,
+      activeOverlay.buildDeferredState,
+    )
   }
   if (canonicalProject.planningStage === 'workspace' && !canonicalProject.featureCanvasState) {
     for (const key of LEGACY_PLANNING_FIELD_KEYS) {
@@ -579,15 +634,57 @@ export function mergeProjectWithOverlay(
       if (activeOverlay.mainPreview?.kind === 'features') {
         merged.mainPreview = activeOverlay.mainPreview
       }
-    } else if (canonicalProject.planningStage === 'workspace') {
-      // Canonical Spec/AC previews always win; only the deferred Build graph
-      // preview may come from the overlay.
-      if (activeOverlay.taskGraphPreview !== undefined) {
-        merged.taskGraphPreview = activeOverlay.taskGraphPreview
-      }
     }
+    // Build previews are canonical; a browser-local preview never wins.
   }
   return ProjectRecordSchema.parse(merged)
+}
+
+/** Merges deferred-only Build metadata into the canonical workspace shape. */
+export function composeTaskWorkspaceDeferred(
+  workspace: TaskWorkspaceState,
+  deferred: DeferredBuildState | undefined,
+): TaskWorkspaceState {
+  const conversations = deferred?.conversations ?? []
+  const active = deferred?.activeConversationId
+  return {
+    ...workspace,
+    conversations,
+    activeConversationId:
+      active && conversations.some((conversation) => conversation.id === active)
+        ? active
+        : (conversations[0]?.id ?? null),
+    proposals: deferred?.proposals ?? [],
+    cli: deferred?.cli ?? workspace.cli,
+    processedEventIds: deferred?.processedEventIds ?? [],
+  }
+}
+
+/** Extracts the deferred-only Build projection from a workspace-shaped state. */
+export function extractDeferredBuildState(workspace: TaskWorkspaceState): DeferredBuildState {
+  return DeferredBuildStateSchema.parse({
+    conversations: workspace.conversations,
+    activeConversationId: workspace.activeConversationId,
+    proposals: workspace.proposals,
+    cli: workspace.cli,
+    processedEventIds: workspace.processedEventIds,
+  })
+}
+
+/**
+ * Writes only the deferred Build metadata for one project, preserving every
+ * other deferred artifact. Canonical Build content cannot be written here.
+ */
+export function writeDeferredBuildState(
+  canonicalOwnerId: string,
+  projectId: string,
+  state: DeferredBuildState,
+): void {
+  const existing = readProjectArtifactOverlay(canonicalOwnerId, projectId) ?? {}
+  writeProjectArtifactOverlay(canonicalOwnerId, projectId, {
+    ...existing,
+    buildDeferredState: state,
+  })
 }
 
 /** Applies the canonical owner's verified local overlay to a server project. */
@@ -614,5 +711,6 @@ export function isRetiredPlanningOverlayField(key: string): boolean {
     ...LEGACY_PLANNING_FIELD_KEYS,
     ...RETIRED_P08_FIELD_KEYS,
     ...RETIRED_P09_FIELD_KEYS,
+    ...RETIRED_P10_FIELD_KEYS,
   ].some((field) => field === key)
 }

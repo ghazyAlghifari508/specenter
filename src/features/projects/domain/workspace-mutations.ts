@@ -3,6 +3,18 @@ import { stableJson } from '@/lib/stable-json'
 import { buildCanonicalConfirmedDiscovery } from '@/features/discovery/domain/discovery-validation'
 import { applyDesignContentPatch } from '@/features/design/domain/content-revision'
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
+import {
+  acknowledgeTaskReview,
+  addTask,
+  deleteTask,
+  duplicateTask,
+  setTaskPrerequisites,
+  setTaskStatus,
+  splitTask,
+  updateTask,
+  type TaskCommandResult,
+} from '@/features/tasks/domain/task-commands'
+import { rebuildKanbanOrder } from '@/features/tasks/domain/content-revision'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectRecord } from '@/schemas/project'
@@ -25,6 +37,8 @@ import type {
   UpdateDesignContentRequest,
   UpdateDesignLayoutRequest,
   UpdateWireframeCanvasRequest,
+  MutateBuildPlanRequest,
+  MutateBuildProgressRequest,
 } from '@/services/projects'
 import { hasCommittedPrd, PlanningWorkflowLockedError } from './project-lifecycle'
 
@@ -636,6 +650,117 @@ export function applyUpdateDesignContent(
     ...existing,
     updatedAt: nowIso,
     designGenerationResult: nextArtifact,
+  }
+}
+
+/**
+ * Prototype-only Build plan mutation for isolated fixtures. Production Build
+ * mutations are applied inside the owner-scoped PostgreSQL transaction.
+ */
+export function applyPrototypeBuildPlanMutation(
+  existing: ProjectRecord,
+  mutation: MutateBuildPlanRequest['mutation'],
+  nowIso: string,
+): ProjectRecord {
+  const state = existing.taskWorkspaceState
+  if (!state) throw new Error('No Build plan exists for this project.')
+  let command: TaskCommandResult
+  switch (mutation.kind) {
+    case 'update-task': {
+      const { priority, ...patch } = mutation.patch
+      command = updateTask(state, mutation.taskId, patch, nowIso)
+      if (command.changed && priority !== undefined) {
+        command = {
+          ...command,
+          state: {
+            ...command.state,
+            tasks: command.state.tasks.map((task) =>
+              task.id === mutation.taskId ? { ...task, priority } : task,
+            ),
+          },
+        }
+      }
+      break
+    }
+    case 'add-task':
+      command = addTask(state, mutation.draft, nowIso)
+      break
+    case 'remove-task':
+      command = deleteTask(state, mutation.taskId, nowIso)
+      break
+    case 'duplicate-task':
+      command = duplicateTask(state, mutation.taskId, nowIso)
+      break
+    case 'split-task':
+      command = splitTask(
+        state,
+        mutation.taskId,
+        mutation.replacements,
+        nowIso,
+        mutation.arrangement,
+      )
+      break
+    case 'set-dependencies':
+      command = setTaskPrerequisites(state, mutation.taskId, mutation.prerequisiteTaskIds, nowIso)
+      break
+    case 'acknowledge-review':
+      command = mutation.taskId
+        ? acknowledgeTaskReview(state, mutation.taskId, nowIso)
+        : { state, changed: true }
+      break
+  }
+  if (command.warning) throw new Error(command.warning.message)
+  if (command.error) throw new Error(command.error)
+  if (!command.changed) return existing
+  return {
+    ...existing,
+    updatedAt: nowIso,
+    taskWorkspaceState: { ...command.state, updatedAt: nowIso },
+  }
+}
+
+/** Prototype-only Build progress mutation for isolated fixtures. */
+export function applyPrototypeBuildProgressMutation(
+  existing: ProjectRecord,
+  mutation: MutateBuildProgressRequest['mutation'],
+  nowIso: string,
+): ProjectRecord {
+  const state = existing.taskWorkspaceState
+  if (!state) throw new Error('No Build plan exists for this project.')
+  if (mutation.kind === 'set-status') {
+    const command = setTaskStatus(
+      state,
+      mutation.taskId,
+      mutation.status,
+      { source: 'manual', ...(mutation.acknowledgeWarning ? { acknowledgeWarning: true } : {}) },
+      nowIso,
+    )
+    if (command.warning) throw new Error(command.warning.message)
+    if (command.error) throw new Error(command.error)
+    if (!command.changed) return existing
+    return {
+      ...existing,
+      updatedAt: nowIso,
+      taskWorkspaceState: { ...command.state, updatedAt: nowIso },
+    }
+  }
+  const order = { ...state.kanbanOrder }
+  for (const status of ['To do', 'In progress', 'In review', 'Done'] as const) {
+    const ids = (mutation.kanbanOrder as Record<string, string[] | undefined>)[status] ?? []
+    const allowed = new Set(state.tasks.filter((task) => task.status === status).map((t) => t.id))
+    if (ids.some((id) => !allowed.has(id)) || new Set(ids).size !== ids.length) {
+      throw new Error('The board ordering references invalid tasks.')
+    }
+    order[status] = ids
+  }
+  return {
+    ...existing,
+    updatedAt: nowIso,
+    taskWorkspaceState: {
+      ...state,
+      kanbanOrder: rebuildKanbanOrder(state.tasks, order),
+      updatedAt: nowIso,
+    },
   }
 }
 

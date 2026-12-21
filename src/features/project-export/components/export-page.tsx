@@ -15,10 +15,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/cn'
 import { copyText } from '@/lib/clipboard'
-import {
-  useProjectQuery,
-  useSaveTaskWorkspaceMutation,
-} from '@/features/projects/hooks/use-projects'
+import { useProjectQuery } from '@/features/projects/hooks/use-projects'
 import { useSessionStore } from '@/stores/session'
 import { useTaskWorkspaceStore } from '@/features/tasks/store/task-workspace-store'
 import type { ProjectService } from '@/services/projects'
@@ -56,7 +53,6 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
   const ownerId = useSessionStore((state) => state.user?.id ?? 'user_demo')
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const project = projectQuery.data ?? null
-  const saveMutation = useSaveTaskWorkspaceMutation(ownerId)
   const taskStoreWorkspace = useTaskWorkspaceStore((state) => state.workspace)
   const taskStoreProjectId = useTaskWorkspaceStore((state) => state.projectId)
   const taskSaveStatus = useTaskWorkspaceStore((state) => state.saveStatus)
@@ -201,28 +197,17 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
     }
   }
 
-  async function saveAndContinue() {
-    if (!project || !taskStoreWorkspace || savingDraft) {
+  async function continueWithSavedVersion() {
+    if (!project || savingDraft) {
       return
     }
     setSavingDraft(true)
     try {
-      const updated = await saveMutation.mutateAsync({
-        projectId,
-        taskWorkspaceState: taskStoreWorkspace,
-        acknowledgeReview: !taskStoreWorkspace.tasks.some((task) => task.reviewState.required),
-        expectedUpdatedAt: project.updatedAt,
-      })
+      // Canonical Build state is already persisted by its narrow mutations;
+      // the export always uses the last saved server version.
+      await prepareExport(project)
+    } finally {
       setSavingDraft(false)
-      await prepareExport(updated)
-    } catch (error) {
-      setSavingDraft(false)
-      toast.add({
-        type: 'error',
-        title: "Couldn't save task changes.",
-        description: error instanceof Error ? error.message : 'Save failed.',
-        timeout: 6000,
-      })
     }
   }
 
@@ -486,10 +471,10 @@ export function ExportPage({ projectId, projectService }: ExportPageProps) {
               variant="secondary"
               size="sm"
               className="h-8 px-2.5 text-[11px]"
-              onClick={() => void saveAndContinue()}
+              onClick={() => void continueWithSavedVersion()}
               loading={savingDraft}
             >
-              Save &amp; continue
+              Continue with saved version
             </Button>
           </section>
         ) : null}
