@@ -181,3 +181,23 @@ export const recoverAcGenerationFn = createServerFn({ method: 'POST' })
     ])
     return recoverAcGenerationOperation(data, getRequest())
   })
+
+export const startDesignGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<StartDurableTechStackRecommendationResult> => {
+    const [{ startDesignGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/design-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return startDesignGenerationOperation(data, getRequest())
+  })
+
+export const recoverDesignGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ recoverDesignGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/design-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recoverDesignGenerationOperation(data, getRequest())
+  })

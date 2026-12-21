@@ -5,6 +5,7 @@ import {
   type PrdConversation,
   type ProjectPrdWorkspaceState,
 } from '@/schemas/prd'
+import { DesignProposalSchema } from '@/schemas/design'
 import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
 
 /**
@@ -17,7 +18,9 @@ import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
  *
  * - assistant conversations and proposals for Spec/AC (until the Workspace
  *   Assistant migrates),
- * - deferred Build/Task and Design artifacts,
+ * - deferred Design Assistant proposals (metadata only; Design content,
+ *   direction, layout and history are canonical PostgreSQL since P09),
+ * - deferred Build/Task artifacts,
  * - deferred Build downstream status and task graph preview.
  *
  * Invariants:
@@ -57,8 +60,6 @@ const ProjectArtifactOverlaySchema = ProjectRecordSchema.pick({
   taskGenerationResult: true,
   taskWorkspaceState: true,
   projectAssistantState: true,
-  designGenerationResult: true,
-  designDirection: true,
   taskGraphPreview: true,
   mainPreview: true,
 })
@@ -66,6 +67,8 @@ const ProjectArtifactOverlaySchema = ProjectRecordSchema.pick({
     prdConversations: DeferredPrdConversationsSchema.optional(),
     acConversations: DeferredAcConversationsSchema.optional(),
     buildDownstreamStatus: BuildDownstreamStatusSchema.optional(),
+    /** Deferred Design Assistant proposals (metadata only; never HTML authority). */
+    designProposals: z.array(DesignProposalSchema).optional(),
   })
   .partial()
   .strict()
@@ -91,15 +94,20 @@ const RETIRED_P08_FIELD_KEYS = [
   'acceptancePreview',
 ] as const
 
+/**
+ * Canonical Design authority retired from this overlay in P09. Raw values stay
+ * on disk for UD06; they are never read back as authority.
+ */
+const RETIRED_P09_FIELD_KEYS = ['designGenerationResult', 'designDirection'] as const
+
 const DEFERRED_ARTIFACT_FIELD_KEYS = [
   'prdConversations',
   'acConversations',
   'taskGenerationResult',
   'taskWorkspaceState',
   'projectAssistantState',
-  'designGenerationResult',
-  'designDirection',
   'buildDownstreamStatus',
+  'designProposals',
 ] as const satisfies readonly ArtifactFieldKey[]
 
 const ARTIFACT_FIELD_KEYS: readonly ArtifactFieldKey[] = [
@@ -212,6 +220,12 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
       salvaged.lastTasksSyncedAcRevision = legacy.lastTasksSyncedAcRevision
     }
     if (Object.keys(salvaged).length > 0) candidate.buildDownstreamStatus = salvaged
+  }
+  if (candidate.designProposals === undefined && isRecord(raw.designGenerationResult)) {
+    // Only deferred proposal metadata is salvaged; legacy Design content and
+    // history are never promoted to canonical authority.
+    const parsed = z.array(DesignProposalSchema).safeParse(raw.designGenerationResult.proposals)
+    if (parsed.success && parsed.data.length > 0) candidate.designProposals = parsed.data
   }
   if (Object.keys(candidate).length === 0) {
     return null
@@ -333,6 +347,23 @@ export function writeDeferredConversations(
     ...existing,
     ...(conversations.prd ? { prdConversations: conversations.prd } : {}),
     ...(conversations.ac ? { acConversations: conversations.ac } : {}),
+  })
+}
+
+/**
+ * Writes only the deferred Design proposal metadata for one project,
+ * preserving every other deferred artifact. Canonical Design content cannot be
+ * written here.
+ */
+export function writeDeferredDesignProposals(
+  canonicalOwnerId: string,
+  projectId: string,
+  proposals: NonNullable<ProjectArtifactOverlay['designProposals']>,
+): void {
+  const existing = readProjectArtifactOverlay(canonicalOwnerId, projectId) ?? {}
+  writeProjectArtifactOverlay(canonicalOwnerId, projectId, {
+    ...existing,
+    designProposals: proposals,
   })
 }
 
@@ -479,7 +510,7 @@ export function mergeProjectWithOverlay(
   const merged: Record<string, unknown> = { ...canonicalProject }
   for (const key of DEFERRED_ARTIFACT_FIELD_KEYS) {
     if (key === 'prdConversations' || key === 'acConversations') continue
-    if (key === 'buildDownstreamStatus') continue
+    if (key === 'buildDownstreamStatus' || key === 'designProposals') continue
     const value = activeOverlay[key]
     if (value !== undefined) {
       merged[key] = value
@@ -526,6 +557,14 @@ export function mergeProjectWithOverlay(
       ...(lastTasksSyncedAcRevision !== undefined ? { lastTasksSyncedAcRevision } : {}),
     }
   }
+  // Deferred Design Assistant proposals attach to the canonical artifact.
+  // Legacy browser-local Design content is never used as a fallback.
+  if (canonicalProject.designGenerationResult) {
+    merged.designGenerationResult = {
+      ...canonicalProject.designGenerationResult,
+      proposals: activeOverlay.designProposals ?? [],
+    }
+  }
   if (canonicalProject.planningStage === 'workspace' && !canonicalProject.featureCanvasState) {
     for (const key of LEGACY_PLANNING_FIELD_KEYS) {
       if (canonicalProject[key] == null && activeOverlay[key] !== undefined) {
@@ -570,7 +609,10 @@ export function applyProjectArtifactOverlays(projects: ProjectRecord[]): Project
 }
 
 export function isRetiredPlanningOverlayField(key: string): boolean {
-  return [...RETIRED_P05_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS, ...RETIRED_P08_FIELD_KEYS].some(
-    (field) => field === key,
-  )
+  return [
+    ...RETIRED_P05_FIELD_KEYS,
+    ...LEGACY_PLANNING_FIELD_KEYS,
+    ...RETIRED_P08_FIELD_KEYS,
+    ...RETIRED_P09_FIELD_KEYS,
+  ].some((field) => field === key)
 }

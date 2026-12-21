@@ -40,9 +40,11 @@ export const DesignScreenManifestSchema = z.object({
 export type DesignScreenManifest = z.infer<typeof DesignScreenManifestSchema>
 
 /** One complete, self-contained screen HTML document. */
-export const DesignScreenHtmlSchema = z.object({
-  html: z.string().min(1),
-})
+export const DesignScreenHtmlSchema = z
+  .object({
+    html: z.string().min(1),
+  })
+  .strict()
 export type DesignScreenHtml = z.infer<typeof DesignScreenHtmlSchema>
 
 /** Derives the authoritative stable screen identity from the logical key. */

@@ -208,3 +208,68 @@ export const acceptAcGenerationFn = createServerFn({ method: 'POST' })
     const { acceptAcGeneration } = await import('@/server/projects/workspace-operations')
     return acceptAcGeneration(data)
   })
+
+// ── P09 canonical Design workspace persistence ──────────────────────────
+
+export const saveDesignContentFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveDesignContent } = await import('@/server/projects/workspace-operations')
+    return saveDesignContent(data)
+  })
+
+export const saveDesignLayoutFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveDesignLayout } = await import('@/server/projects/workspace-operations')
+    return saveDesignLayout(data)
+  })
+
+export const createDesignVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { createDesignVersion } = await import('@/server/projects/workspace-operations')
+    return createDesignVersion(data)
+  })
+
+export const applyDesignProposalFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { applyDesignProposal } = await import('@/server/projects/workspace-operations')
+    return applyDesignProposal(data)
+  })
+
+export const restoreDesignVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { restoreDesignVersion } = await import('@/server/projects/workspace-operations')
+    return restoreDesignVersion(data)
+  })
+
+export const saveDesignDirectionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveDesignDirection } = await import('@/server/projects/workspace-operations')
+    return saveDesignDirection(data)
+  })
+
+export const acceptDesignGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { acceptDesignGeneration } = await import('@/server/projects/workspace-operations')
+    return acceptDesignGeneration(data)
+  })
+
+export const listDesignVersionsFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { listDesignVersionsOperation } = await import('@/server/projects/workspace-operations')
+    return listDesignVersionsOperation(data)
+  })
+
+export const getDesignVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { getDesignVersionOperation } = await import('@/server/projects/workspace-operations')
+    return getDesignVersionOperation(data)
+  })

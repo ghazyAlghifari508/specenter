@@ -9,6 +9,11 @@ import { ProjectIdSchema } from './project'
 import { AcceptanceCriteriaGenerationResultSchema } from './prd'
 import { PrdJsonNodeSchema, PrdSectionMappingSchema } from './prd'
 import {
+  DESIGN_MAX_INSTRUCTION_LENGTH,
+  DesignScreenSchema,
+  ProjectDesignSourceReferencesSchema,
+} from './design'
+import {
   FeatureGenerationHandoffSchema,
   StackSelectionItemSchema,
   TechStackBaselineSchema,
@@ -34,6 +39,7 @@ export const AI_OPERATION_TYPE_VALUES = [
   'tech-stack.generate-features',
   'spec.generate-document',
   'ac.generate-criteria',
+  'design.generate-screens',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
 export type AiOperationType = z.infer<typeof AiOperationTypeSchema>
@@ -122,6 +128,21 @@ export const SpecGenerationResultPayloadSchema = z.object({
 })
 export type SpecGenerationResultPayload = z.infer<typeof SpecGenerationResultPayloadSchema>
 
+/**
+ * Durable Design generation result. The server constructs screen identities,
+ * timestamps, viewport defaults and the exact source provenance; the model only
+ * supplies validated logical screen content and HTML.
+ */
+export const DesignGenerationResultPayloadSchema = z.object({
+  projectId: ProjectIdSchema,
+  directionId: z.string().min(1).max(200),
+  directionRevision: z.string().min(1),
+  sourceReferences: ProjectDesignSourceReferencesSchema,
+  screens: z.array(DesignScreenSchema).min(1),
+  generatedAt: z.string(),
+})
+export type DesignGenerationResultPayload = z.infer<typeof DesignGenerationResultPayloadSchema>
+
 /** Discriminated validated result payload persisted per operation type. */
 export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationType', [
   z.object({
@@ -135,6 +156,10 @@ export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationTyp
   z.object({
     operationType: z.literal('ac.generate-criteria'),
     result: AcceptanceCriteriaGenerationResultSchema,
+  }),
+  z.object({
+    operationType: z.literal('design.generate-screens'),
+    result: DesignGenerationResultPayloadSchema,
   }),
   z.object({
     operationType: z.literal('discovery.analyze-idea'),
@@ -377,6 +402,50 @@ export const StartAcGenerationInputSchema = z.strictObject({
   instruction: z.string().trim().min(1).max(2_000).optional(),
 })
 export type StartAcGenerationInput = z.infer<typeof StartAcGenerationInputSchema>
+
+/**
+ * Trusted Design generation worker input. Every value is server-computed from
+ * canonical PostgreSQL state (current Spec, AC, Feature Canvas, Wireframe and
+ * Design Direction) plus bounded preconditions; no project snapshot, prompt,
+ * provider setting or generated HTML is stored here.
+ */
+export const DesignGenerationExecutableInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  expectedProjectRevision: z.number().int().min(0),
+  expectedSpecDocumentId: z.string().min(1),
+  expectedSpecDocumentRevision: z.string().min(1),
+  expectedSpecMeaningfulRevision: z.string().min(1),
+  expectedSpecWriteRevision: z.number().int().min(0),
+  expectedAcDocumentId: z.string().min(1),
+  expectedAcRevision: z.string().min(1),
+  expectedAcWriteRevision: z.number().int().min(0),
+  expectedAcSourcePrdRevision: z.string(),
+  expectedAcSourceMeaningfulPrdRevision: z.string(),
+  expectedFeatureHierarchyRevision: z.string().min(1),
+  expectedWireframeRevision: z.string().min(1).nullable(),
+  designDirectionId: z.string().min(1).max(200),
+  designDirectionRevision: z.string().min(1),
+  /** Present only when an existing Design artifact is being regenerated. */
+  expectedDesignWriteRevision: z.number().int().min(0).optional(),
+  /** Bounded, validated user instruction captured at registration. */
+  instruction: z.string().trim().min(1).max(DESIGN_MAX_INSTRUCTION_LENGTH).optional(),
+})
+export type DesignGenerationExecutableInput = z.infer<typeof DesignGenerationExecutableInputSchema>
+
+export const StartDesignGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema,
+  expectedProjectRevision: z.number().int().min(0),
+  expectedSpecDocumentRevision: z.string().min(1),
+  expectedSpecMeaningfulRevision: z.string().min(1),
+  expectedSpecWriteRevision: z.number().int().min(0),
+  expectedAcRevision: z.string().min(1),
+  expectedAcWriteRevision: z.number().int().min(0),
+  /** Present only when regenerating an existing Design artifact. */
+  expectedDesignWriteRevision: z.number().int().min(0).optional(),
+  instruction: z.string().trim().min(1).max(DESIGN_MAX_INSTRUCTION_LENGTH).optional(),
+})
+export type StartDesignGenerationInput = z.infer<typeof StartDesignGenerationInputSchema>
 
 export const RecoverWorkspaceGenerationInputSchema = z.strictObject({
   projectId: ProjectIdSchema,

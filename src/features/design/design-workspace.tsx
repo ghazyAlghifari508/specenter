@@ -46,6 +46,7 @@ import {
   GenerationWorkflowBoundary,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
+import { recoverGenerationOperations } from '@/features/generation/generation-manager'
 import { DesignGenerationView } from '@/features/generation/components/generation-progress'
 import {
   createAcWorkspaceFromGeneration,
@@ -111,6 +112,10 @@ function DesignWorkspacePageContent({
   useEffect(() => {
     void activateArtifact('design')
   }, [activateArtifact])
+
+  useEffect(() => {
+    if (project) void recoverGenerationOperations(project)
+  }, [project])
 
   const updateDesignLayout = useUpdateDesignLayoutMutation(ownerId, projectService)
   const updateDesignContent = useUpdateDesignContentMutation(ownerId, projectService)
@@ -282,6 +287,9 @@ function DesignWorkspacePageContent({
         title: input.title,
         source: input.source,
         ...(input.proposalId ? { proposalId: input.proposalId } : {}),
+        ...(project.designWriteRevision !== undefined
+          ? { expectedWriteRevision: project.designWriteRevision }
+          : {}),
       })
       const nextArtifact = updated.designGenerationResult
       if (!nextArtifact) {
@@ -418,9 +426,13 @@ function DesignWorkspacePageContent({
       const updated = await updateDesignContent.mutateAsync({
         projectId: project.id,
         baseVersionId: artifact.versionId,
+        versionId: selectedHistoryEntry.id,
         screens: restoredScreens,
         title: `Restore ${selectedHistoryEntry.title}`,
         source: 'restored',
+        ...(project.designWriteRevision !== undefined
+          ? { expectedWriteRevision: project.designWriteRevision }
+          : {}),
       })
       if (!updated.designGenerationResult) {
         throw new Error("Design couldn't be restored.")
@@ -616,6 +628,20 @@ function DesignWorkspacePageContent({
               </button>
             </div>
           ) : null}
+          {project?.designNeedsReview ? (
+            <div
+              role="status"
+              data-testid="design-source-review-banner"
+              className="flex shrink-0 items-center gap-2 border-b border-border bg-surface px-4 py-2 text-[12px] text-foreground-secondary"
+            >
+              <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+              <span>
+                The Spec, acceptance criteria, scope or design direction changed after this design
+                was generated. The existing design is preserved; review the sources before
+                regenerating or editing.
+              </span>
+            </div>
+          ) : null}
           {selectedHistoryEntry && artifact ? (
             <div
               role="status"
@@ -709,7 +735,14 @@ function DesignWorkspacePageContent({
                 onPersistLayout={
                   previewReadOnly
                     ? () => undefined
-                    : (patch) => updateDesignLayout.mutate({ projectId, ...patch })
+                    : (patch) =>
+                        updateDesignLayout.mutate({
+                          projectId,
+                          ...patch,
+                          ...(project?.designLayoutRevision !== undefined
+                            ? { expectedLayoutRevision: project.designLayoutRevision }
+                            : {}),
+                        })
                 }
                 onCommitContent={previewReadOnly ? undefined : handleCommitContent}
                 onAttachFrameContext={previewReadOnly ? undefined : attachFrameContext}

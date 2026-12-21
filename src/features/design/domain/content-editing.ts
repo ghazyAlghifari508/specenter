@@ -93,6 +93,88 @@ const PROTECTED_TAGS: Record<string, true> = {
 
 const RAW_TEXT_TAGS: Record<string, true> = { script: true, style: true }
 
+/**
+ * Tags whose end tag is optional in HTML. Browsers close them implicitly, so
+ * the structural validator must not classify ordinary model-authored markup
+ * (an unclosed <p> or <li>) as malformed.
+ */
+const OPTIONAL_END_TAGS: Record<string, true> = {
+  li: true,
+  dt: true,
+  dd: true,
+  p: true,
+  rt: true,
+  rp: true,
+  optgroup: true,
+  option: true,
+  thead: true,
+  tbody: true,
+  tfoot: true,
+  tr: true,
+  td: true,
+  th: true,
+}
+
+const BLOCK_TAGS: Record<string, true> = {
+  address: true,
+  article: true,
+  aside: true,
+  blockquote: true,
+  details: true,
+  div: true,
+  dl: true,
+  fieldset: true,
+  figcaption: true,
+  figure: true,
+  footer: true,
+  form: true,
+  h1: true,
+  h2: true,
+  h3: true,
+  h4: true,
+  h5: true,
+  h6: true,
+  header: true,
+  hr: true,
+  main: true,
+  menu: true,
+  nav: true,
+  ol: true,
+  p: true,
+  pre: true,
+  section: true,
+  table: true,
+  ul: true,
+}
+
+/** Whether a newly opened tag implicitly closes the currently open tag. */
+function startTagCloses(openTag: string, nextTag: string): boolean {
+  switch (openTag) {
+    case 'li':
+      return nextTag === 'li'
+    case 'dt':
+    case 'dd':
+      return nextTag === 'dt' || nextTag === 'dd'
+    case 'p':
+      return BLOCK_TAGS[nextTag] === true
+    case 'option':
+      return nextTag === 'option' || nextTag === 'optgroup'
+    case 'optgroup':
+      return nextTag === 'optgroup'
+    case 'thead':
+      return nextTag === 'tbody' || nextTag === 'tfoot'
+    case 'tbody':
+      return nextTag === 'tbody' || nextTag === 'tfoot'
+    case 'tr':
+      return nextTag === 'tr'
+    case 'td':
+    case 'th':
+      return nextTag === 'td' || nextTag === 'th' || nextTag === 'tr'
+    default:
+      return false
+  }
+}
+
 function createSyntheticRoot(start: number, end: number): ParsedElementNode {
   return {
     type: 'element',
@@ -212,17 +294,14 @@ function parseDocument(html: string): ParsedDocument {
         }
       }
       if (matchIndex === -1) {
-        malformed = true
+        // Browsers ignore a stray end tag; it cannot smuggle active content.
         index = close + 1
         continue
       }
-      if (matchIndex !== stack.length - 1) {
-        malformed = true
-        for (let cursor = stack.length - 1; cursor > matchIndex; cursor -= 1) {
-          const unclosed = stack.pop()!
-          unclosed.closeStart = index
-          unclosed.end = close + 1
-        }
+      for (let cursor = stack.length - 1; cursor > matchIndex; cursor -= 1) {
+        const unclosed = stack.pop()!
+        unclosed.closeStart = index
+        unclosed.end = close + 1
       }
       const closed = stack.pop()!
       closed.closeStart = index
@@ -234,6 +313,12 @@ function parseDocument(html: string): ParsedDocument {
       let cursor = index + 1
       while (cursor < html.length && /[A-Za-z0-9:-]/.test(html[cursor]!)) cursor += 1
       const tag = html.slice(index + 1, cursor).toLowerCase()
+      // Browser-style implicit closing for optional end tags.
+      while (stack.length > 1 && startTagCloses(stack[stack.length - 1]!.tag, tag)) {
+        const implicitlyClosed = stack.pop()!
+        implicitlyClosed.closeStart = index
+        implicitlyClosed.end = index
+      }
       let closeBracket = cursor
       let quote: string | null = null
       while (closeBracket < html.length) {
@@ -320,9 +405,11 @@ function parseDocument(html: string): ParsedDocument {
   }
 
   if (stack.length > 1) {
-    malformed = true
+    // Browsers auto-close unclosed elements at EOF. Keep closeStart null so
+    // editing cannot assume an explicit boundary, but do not reject the markup:
+    // the security checks operate on the parsed element/attribute set.
     for (const unclosed of stack.slice(1)) {
-      unclosed.closeStart = null
+      unclosed.closeStart = OPTIONAL_END_TAGS[unclosed.tag] ? html.length : null
       unclosed.end = html.length
     }
   }

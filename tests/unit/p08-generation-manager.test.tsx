@@ -19,6 +19,8 @@ vi.mock('@/services/ai-functions', () => ({
   cancelAiOperationFn: vi.fn(),
   startAcGenerationFn: vi.fn(),
   recoverAcGenerationFn: vi.fn(),
+  startDesignGenerationFn: vi.fn(),
+  recoverDesignGenerationFn: vi.fn(async () => ({ ok: true, operationId: null })),
 }))
 
 import {

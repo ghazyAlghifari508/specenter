@@ -68,6 +68,7 @@ import {
   cancelAiOperationFn,
   getAiOperationStatusFn,
   recoverAcGenerationFn,
+  recoverDesignGenerationFn,
   recoverSpecGenerationFn,
 } from '@/services/ai-functions'
 import type { AiOperationPublicRecord } from '@/schemas/ai'
@@ -75,8 +76,8 @@ import { waitForDurableOperation } from '@/services/workspace-generation'
 import { serverProjectService } from '@/services/project-client'
 import { serverSpecGenerationService } from '@/services/spec-generation-client'
 import { serverAcGenerationService } from '@/services/ac-generation-client'
-import { mockDesignGenerationService } from '@/services/mock/design-generation'
 import { mockTaskGenerationService } from '@/services/mock/task-generation'
+import { serverDesignGenerationService } from '@/services/design-generation-client'
 
 export type GenerationTarget = ProjectAssistantArtifactTarget
 
@@ -292,7 +293,7 @@ function generationStorageKey(projectId: string): string {
 }
 
 /**
- * Only deferred (non-durable) targets use SessionStorage. Spec and AC
+ * Only deferred (non-durable) targets use SessionStorage. Spec, AC and Design
  * operations are recovered from the authoritative server operation record.
  */
 function persistActiveOperations(projectId: string, state: ProjectGenerationState): void {
@@ -300,7 +301,7 @@ function persistActiveOperations(projectId: string, state: ProjectGenerationStat
   try {
     const active = Object.values(state.internals)
       .filter((item): item is InternalOperation => Boolean(item))
-      .filter((item) => item.snapshot.target === 'design' || item.snapshot.target === 'tasks')
+      .filter((item) => item.snapshot.target === 'tasks')
       .filter((item) => isActiveStatus(item.snapshot.status))
       .map((item) => ({
         target: item.snapshot.target,
@@ -334,7 +335,7 @@ function recoverInterruptedOperations(projectId: string): void {
     if (!Array.isArray(parsed)) return
     const state = getState(projectId)
     for (const entry of parsed) {
-      if (typeof entry.target !== 'string' || !['design', 'tasks'].includes(entry.target)) {
+      if (typeof entry.target !== 'string' || !['tasks'].includes(entry.target)) {
         continue
       }
       const target = entry.target as GenerationTarget
@@ -386,7 +387,7 @@ export function configureGenerationProject(
     designGenerationService:
       config.designGenerationService ??
       inherited?.designGenerationService ??
-      mockDesignGenerationService,
+      serverDesignGenerationService,
     taskGenerationService:
       config.taskGenerationService ?? inherited?.taskGenerationService ?? mockTaskGenerationService,
     planTier: config.planTier ?? inherited?.planTier,
@@ -999,7 +1000,7 @@ export function dismissGeneration(projectId: string, target: GenerationTarget): 
 const RECOVERY_IN_FLIGHT = new Set<string>()
 
 function durableAcceptFor(
-  target: 'prd' | 'ac',
+  target: 'prd' | 'ac' | 'design',
   projectId: string,
   config: ResolvedGenerationProjectConfig,
 ): (result: unknown) => Promise<ProjectRecord> {
@@ -1009,6 +1010,17 @@ function durableAcceptFor(
       const latest = await resolveLatestProject(config)
       if (latest?.prdWorkspaceState) return latest
       const accepted = await config.projectService.acceptSpecGeneration({
+        ownerId: config.ownerId,
+        projectId,
+        operationId: result.operationId,
+      })
+      applyProjectUpdate(config, accepted)
+      return accepted
+    }
+    if (target === 'design') {
+      const latest = await resolveLatestProject(config)
+      if (latest?.designGenerationResult) return latest
+      const accepted = await config.projectService.acceptDesignGeneration({
         ownerId: config.ownerId,
         projectId,
         operationId: result.operationId,
@@ -1031,7 +1043,7 @@ function durableAcceptFor(
 function durableRetryFor(
   operationId: string,
   projectId: string,
-  target: 'prd' | 'ac',
+  target: 'prd' | 'ac' | 'design',
 ): NonNullable<InternalOperation['retry']> {
   return async (_operationId, signal) => {
     const state = await waitForDurableOperation({ operationId, signal })
@@ -1049,7 +1061,7 @@ function durableRetryFor(
 
 function adoptRecoveredOperation(
   project: ProjectRecord,
-  target: 'prd' | 'ac',
+  target: 'prd' | 'ac' | 'design',
   operation: AiOperationPublicRecord,
 ): void {
   const config = CONFIGS.get(project.id)
@@ -1061,14 +1073,26 @@ function adoptRecoveredOperation(
       ? project.featureCanvasState
         ? createSpecGenerationContext(project, project.featureCanvasState)
         : null
-      : project.prdWorkspaceState
-        ? createAcGenerationContext(project, project.prdWorkspaceState)
-        : null
+      : target === 'ac'
+        ? project.prdWorkspaceState
+          ? createAcGenerationContext(project, project.prdWorkspaceState)
+          : null
+        : project.prdWorkspaceState && project.acWorkspaceState
+          ? createDesignGenerationContext(
+              project,
+              project.prdWorkspaceState.document,
+              project.acWorkspaceState,
+            )
+          : null
   if (!conversationContext) return
   const sourceRevision =
     target === 'prd'
       ? (project.featureCanvasState?.hierarchyRevision ?? '')
-      : (project.prdWorkspaceState?.document.documentRevision ?? '')
+      : target === 'ac'
+        ? (project.prdWorkspaceState?.document.documentRevision ?? '')
+        : project.prdWorkspaceState && project.acWorkspaceState
+          ? `${project.prdWorkspaceState.document.documentRevision}|${project.acWorkspaceState.revision}`
+          : ''
   const timestamp = nowIso()
   const snapshot: GenerationTargetOperation = {
     projectId: project.id,
@@ -1116,17 +1140,23 @@ function adoptRecoveredOperation(
   void executeOperation(project.id, target, operation.id)
 }
 
-async function recoverTarget(project: ProjectRecord, target: 'prd' | 'ac'): Promise<void> {
+async function recoverTarget(
+  project: ProjectRecord,
+  target: 'prd' | 'ac' | 'design',
+): Promise<void> {
   const config = CONFIGS.get(project.id)
   if (!config) return
   if (target === 'prd' && project.prdWorkspaceState) return
   if (target === 'ac' && project.acWorkspaceState) return
+  if (target === 'design' && project.designGenerationResult) return
   const state = getState(project.id)
   if (state.internals[target]) return
   const recovered =
     target === 'prd'
       ? await recoverSpecGenerationFn({ data: { projectId: project.id } }).catch(() => null)
-      : await recoverAcGenerationFn({ data: { projectId: project.id } }).catch(() => null)
+      : target === 'ac'
+        ? await recoverAcGenerationFn({ data: { projectId: project.id } }).catch(() => null)
+        : await recoverDesignGenerationFn({ data: { projectId: project.id } }).catch(() => null)
   if (!recovered || !recovered.ok || !recovered.operationId) return
   const status = await getAiOperationStatusFn({
     data: { operationId: recovered.operationId },
@@ -1138,8 +1168,8 @@ async function recoverTarget(project: ProjectRecord, target: 'prd' | 'ac'): Prom
 /**
  * Owner-scoped durable recovery after refresh or navigation. Reads the
  * authoritative server operation record; SessionStorage is never proof that a
- * Spec/AC operation exists or succeeded, and a running operation is never
- * marked interrupted. Stops polling when the consumer unmounts without
+ * Spec/AC/Design operation exists or succeeded, and a running operation is
+ * never marked interrupted. Stops polling when the consumer unmounts without
  * cancelling durable server work.
  */
 export async function recoverGenerationOperations(project: ProjectRecord): Promise<void> {
@@ -1149,7 +1179,11 @@ export async function recoverGenerationOperations(project: ProjectRecord): Promi
   if (RECOVERY_IN_FLIGHT.has(key)) return
   RECOVERY_IN_FLIGHT.add(key)
   try {
-    await Promise.all([recoverTarget(project, 'prd'), recoverTarget(project, 'ac')])
+    await Promise.all([
+      recoverTarget(project, 'prd'),
+      recoverTarget(project, 'ac'),
+      recoverTarget(project, 'design'),
+    ])
   } finally {
     RECOVERY_IN_FLIGHT.delete(key)
   }
@@ -1441,6 +1475,9 @@ export function startDesignGeneration(
           })
         },
       })
+      if (isDurableHandle(result)) {
+        return result
+      }
       if (
         result.projectId !== project.id ||
         result.sourceReferences.specificationVersionId !== document.documentRevision ||
@@ -1453,6 +1490,12 @@ export function startDesignGeneration(
       return result
     },
     saveResult: async (result) => {
+      if (isDurableHandle(result)) {
+        return durableAcceptFor('design', projectId, config)(result)
+      }
+      // Isolated prototype/test-double path. The production Design adapter
+      // always returns a durable handle and the production project service
+      // rejects prototype artifact replacement.
       const latest = await resolveLatestProject(config)
       if (latest && hasCommittedDesign(latest)) {
         throw new GenerationArtifactExistsError(

@@ -34,6 +34,7 @@ import {
 } from '@/features/projects/domain/workspace-mutations'
 import type {
   AcceptAcGenerationRequest,
+  AcceptDesignGenerationRequest,
   AcceptSpecGenerationRequest,
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
@@ -878,6 +879,21 @@ export function createMockProjectService(): ProjectService {
               existing.featureCanvasState?.nodes ?? [],
             ),
           }
+        },
+      )
+    },
+
+    // Prototype-only acceptance for isolated fixtures. The durable production
+    // path accepts stored operation results through PostgreSQL instead.
+    async acceptDesignGeneration(request: AcceptDesignGenerationRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing) => {
+          if (existing.designGenerationResult) return existing
+          throw new Error('No generated Design to accept.')
         },
       )
     },

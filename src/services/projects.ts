@@ -234,6 +234,13 @@ export interface SaveDesignGenerationResultRequest {
   result: ProjectDesignArtifact
   delayMs?: number
 }
+export interface AcceptDesignGenerationRequest {
+  ownerId: string
+  projectId: string
+  operationId: string
+  expectedProjectRevision?: number
+  expectedDesignWriteRevision?: number
+}
 export interface UpdateDesignLayoutRequest {
   ownerId: string
   projectId: string
@@ -245,6 +252,8 @@ export interface UpdateDesignLayoutRequest {
   }[]
   /** Layout-only canvas viewport/selection state (never a content revision). */
   canvasState?: ProjectDesignArtifact['canvasState']
+  /** Layout write revision the patch was prepared against. */
+  expectedLayoutRevision?: number
   delayMs?: number
 }
 export interface UpdateDesignContentRequest {
@@ -255,6 +264,10 @@ export interface UpdateDesignContentRequest {
   title: string
   source: 'manual' | 'ai-assisted' | 'restored'
   proposalId?: string
+  /** Historical version id for an explicit restoration. */
+  versionId?: string
+  /** Content write revision the edit was prepared against. */
+  expectedWriteRevision?: number
   delayMs?: number
 }
 export interface SaveTaskWorkspaceRequest {
@@ -291,6 +304,7 @@ export interface ProjectService {
   saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
   acceptSpecGeneration: (request: AcceptSpecGenerationRequest) => Promise<ProjectRecord>
   acceptAcGeneration: (request: AcceptAcGenerationRequest) => Promise<ProjectRecord>
+  acceptDesignGeneration: (request: AcceptDesignGenerationRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>
   updateDesignLayout: (request: UpdateDesignLayoutRequest) => Promise<ProjectRecord>

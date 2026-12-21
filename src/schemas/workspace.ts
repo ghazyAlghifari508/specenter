@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { AcGeneratedDocumentSchema, AcceptanceCriterionSchema } from './ac'
 import { AiOperationIdSchema } from './ai'
+import {
+  DESIGN_MAX_HISTORY_PAGE,
+  DESIGN_MAX_HTML_BYTES_PER_SCREEN,
+  DESIGN_MAX_SCREENS,
+  DesignCanvasStateSchema,
+  DesignDeviceSchema,
+  ProjectDesignDirectionSchema,
+} from './design'
 import { PrdJsonNodeSchema, PrdSectionMappingSchema } from './prd'
 import { ProjectIdSchema } from './project'
 
@@ -140,3 +148,97 @@ export const AcceptAcGenerationInputSchema = z.strictObject({
   expectedAcWriteRevision: z.number().int().min(0).optional(),
 })
 export type AcceptAcGenerationInput = z.infer<typeof AcceptAcGenerationInputSchema>
+
+// ── P09 canonical Design workspace persistence ──────────────────────────
+
+export const DesignScreenContentPatchSchema = z.strictObject({
+  id: z.string().trim().min(1).max(200),
+  html: z.string().max(DESIGN_MAX_HTML_BYTES_PER_SCREEN),
+})
+export type DesignScreenContentPatch = z.infer<typeof DesignScreenContentPatchSchema>
+
+export const SaveDesignContentInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  /** Content version the edit was prepared against. */
+  baseVersionId: z.string().trim().min(1).max(200),
+  screens: z.array(DesignScreenContentPatchSchema).min(1).max(DESIGN_MAX_SCREENS),
+  title: z.string().trim().min(1).max(200),
+  source: z.enum(['manual', 'ai-assisted']),
+  expectedWriteRevision: z.number().int().min(0),
+})
+export type SaveDesignContentInput = z.infer<typeof SaveDesignContentInputSchema>
+
+export const DesignFrameLayoutPatchSchema = z.strictObject({
+  id: z.string().trim().min(1).max(200),
+  position: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
+  device: DesignDeviceSchema.optional(),
+})
+export type DesignFrameLayoutPatch = z.infer<typeof DesignFrameLayoutPatchSchema>
+
+export const SaveDesignLayoutInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  screens: z.array(DesignFrameLayoutPatchSchema).max(DESIGN_MAX_SCREENS).optional(),
+  canvasState: DesignCanvasStateSchema.optional(),
+  expectedLayoutRevision: z.number().int().min(0),
+})
+export type SaveDesignLayoutInput = z.infer<typeof SaveDesignLayoutInputSchema>
+
+export const CreateDesignVersionInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  expectedWriteRevision: z.number().int().min(0),
+  source: WorkspaceVersionSourceInputSchema,
+  title: z.string().trim().min(1).max(200).optional(),
+})
+export type CreateDesignVersionInput = z.infer<typeof CreateDesignVersionInputSchema>
+
+export const ApplyDesignProposalInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  /** Deferred Assistant proposal identity (metadata stays browser-local). */
+  proposalId: z.string().trim().min(1).max(200),
+  /** Content version the proposal was generated from. */
+  baseVersionId: z.string().trim().min(1).max(200),
+  screenId: z.string().trim().min(1).max(200),
+  html: z.string().max(DESIGN_MAX_HTML_BYTES_PER_SCREEN),
+  title: z.string().trim().min(1).max(200).optional(),
+  expectedWriteRevision: z.number().int().min(0),
+})
+export type ApplyDesignProposalInput = z.infer<typeof ApplyDesignProposalInputSchema>
+
+export const RestoreDesignVersionInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  versionId: z.uuid(),
+  expectedWriteRevision: z.number().int().min(0),
+})
+export type RestoreDesignVersionInput = z.infer<typeof RestoreDesignVersionInputSchema>
+
+export const ListDesignVersionsInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  limit: z.number().int().min(1).max(DESIGN_MAX_HISTORY_PAGE).optional(),
+})
+export type ListDesignVersionsInput = z.infer<typeof ListDesignVersionsInputSchema>
+
+export const GetDesignVersionInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  versionId: z.uuid(),
+})
+export type GetDesignVersionInput = z.infer<typeof GetDesignVersionInputSchema>
+
+export const SaveDesignDirectionInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  direction: ProjectDesignDirectionSchema,
+  expectedWriteRevision: z.number().int().min(0).optional(),
+})
+export type SaveDesignDirectionInput = z.infer<typeof SaveDesignDirectionInputSchema>
+
+/**
+ * Server-authoritative acceptance of a durable Design generation result. The
+ * stored operation result is the only artifact authority; the client supplies
+ * only identifiers and optional revision preconditions.
+ */
+export const AcceptDesignGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema,
+  expectedProjectRevision: z.number().int().min(0).optional(),
+  expectedDesignWriteRevision: z.number().int().min(0).optional(),
+})
+export type AcceptDesignGenerationInput = z.infer<typeof AcceptDesignGenerationInputSchema>

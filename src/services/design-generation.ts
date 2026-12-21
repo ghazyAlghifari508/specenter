@@ -2,6 +2,7 @@ import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
+import type { DurableGenerationHandle } from './prd-generation'
 
 export type DesignGenerationErrorCode =
   | 'cancelled'
@@ -38,6 +39,13 @@ export interface GenerateDesignRequest {
   onProgress?: (progress: DesignGenerationProgress) => void
 }
 
+/**
+ * A prototype artifact (mock/test double) or a durable server handle whose
+ * stored result must be accepted canonically. No artifact is fabricated on the
+ * client for the production adapter.
+ */
+export type DesignGenerationResult = ProjectDesignArtifact | DurableGenerationHandle
+
 export interface DesignGenerationService {
-  generateDesign: (request: GenerateDesignRequest) => Promise<ProjectDesignArtifact>
+  generateDesign: (request: GenerateDesignRequest) => Promise<DesignGenerationResult>
 }

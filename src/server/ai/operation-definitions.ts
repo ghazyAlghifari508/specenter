@@ -86,6 +86,16 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 3,
     backoffBaseMs: 250,
   },
+  // Design is multi-call (screen manifest then per-screen HTML). The deadline
+  // here is the shared operation budget used by the pipeline, not a per-call
+  // allowance; the pipeline passes the remaining time to each provider call.
+  // The queue expiration exceeds this deadline.
+  'design.generate-screens': {
+    timeoutMs: 420_000,
+    maxOutputTokens: 12_000,
+    maxAttempts: 2,
+    backoffBaseMs: 250,
+  },
 }
 
 export function resolveExecutionLimits(

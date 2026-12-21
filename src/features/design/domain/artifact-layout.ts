@@ -42,9 +42,7 @@ export function extractDesignLayoutFromScreens(
 }
 
 /** Strips layout fields from content screens before canonical content writes. */
-export function stripDesignLayoutFromScreens(
-  screens: readonly DesignScreen[],
-): DesignScreen[] {
+export function stripDesignLayoutFromScreens(screens: readonly DesignScreen[]): DesignScreen[] {
   return screens.map((screen) => {
     const { position: _position, device: _device, ...content } = screen
     return content

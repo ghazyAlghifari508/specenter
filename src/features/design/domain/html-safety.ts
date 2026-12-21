@@ -143,6 +143,12 @@ const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set([
   'dir',
   'hidden',
   'tabindex',
+  'inputmode',
+  'enterkeyhint',
+  'autocapitalize',
+  'autocorrect',
+  'spellcheck',
+  'translate',
   'width',
   'height',
   'align',
@@ -179,7 +185,7 @@ const GLOBAL_ATTRIBUTES: ReadonlySet<string> = new Set([
 
 const TAG_ATTRIBUTES: Readonly<Record<string, ReadonlySet<string>>> = {
   a: new Set(['href']),
-  img: new Set(['src', 'alt', 'loading']),
+  img: new Set(['src', 'alt', 'loading', 'decoding']),
   input: new Set([
     'type',
     'name',
@@ -197,6 +203,8 @@ const TAG_ATTRIBUTES: Readonly<Record<string, ReadonlySet<string>>> = {
     'maxlength',
     'accept',
     'multiple',
+    'pattern',
+    'size',
   ]),
   button: new Set(['type', 'name', 'value', 'disabled']),
   form: new Set(['name']),
@@ -253,9 +261,10 @@ function unsafeCssReason(css: string): string | null {
   return null
 }
 
-function attributeIssue(tag: string, attribute: DesignHtmlStructureElement['attributes'][number]):
-  | string
-  | null {
+function attributeIssue(
+  tag: string,
+  attribute: DesignHtmlStructureElement['attributes'][number],
+): string | null {
   const { lowerName, value } = attribute
   if (!lowerName.trim()) return 'An attribute has an empty name.'
   if (!isAllowedAttribute(tag, lowerName)) {

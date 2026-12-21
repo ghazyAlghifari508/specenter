@@ -6,7 +6,7 @@ import type {
   ProjectDesignArtifact,
   ProjectDesignDirection,
 } from '@/schemas/design'
-import { validateDesignHtml } from './content-editing'
+import { validateDesignScreenHtml } from './html-safety'
 
 function parseVersionNumber(versionId: string): number {
   const match = /_(\d+)$/.exec(versionId)
@@ -31,7 +31,10 @@ function stableStringify(value: unknown): string {
   if (value !== null && typeof value === 'object') {
     return `{${Object.keys(value as Record<string, unknown>)
       .sort()
-      .map((key) => `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`)
+      .map(
+        (key) =>
+          `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`,
+      )
       .join(',')}}`
   }
   return JSON.stringify(value) ?? 'null'
@@ -135,7 +138,7 @@ export function applyDesignContentPatch(
     if (!artifact.screens.some((screen) => screen.id === patch.id)) {
       throw new Error('The edited screen no longer exists in this design.')
     }
-    const validation = validateDesignHtml(patch.html)
+    const validation = validateDesignScreenHtml(patch.html)
     if (!validation.ok) {
       throw new Error(validation.error)
     }
@@ -222,7 +225,7 @@ export function applyDesignProposalToArtifact(
       artifact: setDesignProposalStatus(artifact, proposal.id, 'apply-failed'),
     }
   }
-  const validation = validateDesignHtml(proposedScreen.html)
+  const validation = validateDesignScreenHtml(proposedScreen.html)
   if (!validation.ok) {
     return {
       kind: 'failed',

@@ -1,0 +1,675 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { closeDatabase } from '@/db'
+import { extractTocHeadings } from '@/features/prd/domain/document-identity'
+import type { StructuredGenerator } from '@/server/ai/execution'
+import {
+  cancelAiOperationOperation,
+  getAiOperationStatusOperation,
+} from '@/server/ai/operation-control'
+import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
+import { getOperationById } from '@/server/ai/operations-store'
+import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
+import { startAcGenerationForAccount } from '@/server/ai/ac-operations'
+import { startDesignGenerationForAccount } from '@/server/ai/design-operations'
+import {
+  DESIGN_GENERATION_SYSTEM_PROMPT,
+  DESIGN_SCREEN_SYSTEM_PROMPT,
+} from '@/server/ai/design-generation'
+import { getProject } from '@/server/project-lifecycle'
+import {
+  acceptAcGeneration,
+  acceptDesignGeneration,
+  acceptSpecGeneration,
+  applyDesignProposal,
+  createDesignVersion,
+  getDesignVersionOperation,
+  listDesignVersionsOperation,
+  restoreDesignVersion,
+  saveDesignContent,
+  saveDesignLayout,
+  saveSpecDocument,
+} from '@/server/projects/workspace-operations'
+import {
+  cleanupProjectIntegrationActors,
+  createProjectIntegrationActor,
+  makeIntegrationProjectId,
+  type ProjectIntegrationActor,
+} from './project-integration-helpers'
+import { createP08PlanningProject } from './p08-project-fixture'
+import { createP09DesignProject } from './p09-project-fixture'
+
+const databaseConfigured = Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET)
+
+function response(output: unknown) {
+  return {
+    output,
+    usage: { inputTokens: 60, outputTokens: 40, totalTokens: 100 },
+    text: JSON.stringify(output),
+    finishReason: 'stop',
+  }
+}
+
+function designHtml(title: string, body: string): string {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>:root{--ink:#0f172a;--accent:#0f766e}body{font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:var(--ink);margin:0}.shell{max-width:960px;margin:0 auto;padding:24px}@media (max-width:640px){.shell{padding:12px}}</style></head><body><div class="shell"><header><h1>${title}</h1></header><main>${body}</main></div></body></html>`
+}
+
+describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreSQL', () => {
+  let actor: ProjectIntegrationActor
+  let other: ProjectIntegrationActor
+  const provider = vi.fn<StructuredGenerator>()
+  const overrides = {
+    structuredGenerator: provider,
+    limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+  }
+  let featureId = ''
+  let requirementId = ''
+  let criterionId = ''
+
+  beforeAll(async () => {
+    actor = await createProjectIntegrationActor('p09-owner')
+    other = await createProjectIntegrationActor('p09-other')
+  })
+
+  afterAll(async () => {
+    await cleanupProjectIntegrationActors([actor, other].filter(Boolean))
+    await closeDatabase()
+  })
+
+  async function runJob(operationId: string) {
+    const outcome = await runDurableAiOperationJob({ operationId }, { overrides })
+    if (outcome.status === 'failed') throw new Error(`Worker failed: ${outcome.reason}`)
+    return outcome
+  }
+
+  const fakeEnqueue = async () => globalThis.crypto.randomUUID()
+
+  it('generates, accepts, edits, versions and restores Design', async () => {
+    const fixture = await createP08PlanningProject(actor, 'workspace')
+    const projectId = fixture.projectId
+    const name = fixture.projectName
+    const planningProject = fixture.project
+    featureId = fixture.featureId
+    const canvas = planningProject.featureCanvasState!
+
+    provider.mockImplementation(async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        return response({
+          screens: [
+            {
+              key: 'garden-dashboard',
+              name: 'Garden dashboard',
+              purpose: 'See plots, plantings and harvests at a glance.',
+              screenType: 'application',
+              featureIds: [featureId],
+              acceptanceCriterionIds: criterionId ? [criterionId] : [],
+              wireframePageRefs: [],
+              device: 'desktop',
+              interactions: ['Open a plot', 'Record a planting'],
+            },
+          ],
+          sharedVisualDirection: 'Calm garden palette with a teal accent.',
+        })
+      }
+      if (request.system === DESIGN_SCREEN_SYSTEM_PROMPT) {
+        return response({
+          html: designHtml(
+            'Garden dashboard',
+            `<section aria-label="Plots"><h2>Your plots</h2><p>Two plots are ready for planting.</p>
+            <table><thead><tr><th>Plot</th><th>Plantings</th></tr></thead><tbody><tr><td>North bed</td><td>12</td></tr></tbody></table>
+            <button type="button">Record planting</button></section>`,
+          ),
+        })
+      }
+      if (request.system.includes('acceptance criteria')) {
+        return response({
+          criteria: [
+            {
+              title: 'Record a planting with a valid quantity',
+              criterionKind: 'scenario',
+              givenText: 'The plot workspace is open.',
+              whenText: 'The user records a planting with a positive quantity.',
+              thenText: 'The planting is saved and listed under the plot.',
+              scenarioType: 'happy-path',
+              featureRef: featureId,
+              requirementRefs: requirementId ? [requirementId] : [],
+            },
+            {
+              title: 'Reject a non-positive planting quantity',
+              criterionKind: 'rule',
+              statement: 'A planting quantity must be greater than zero.',
+              featureRef: featureId,
+              requirementRefs: requirementId ? [requirementId] : [],
+            },
+          ],
+          document: {
+            scope: [{ kind: 'paragraph', text: 'Covers planting behavior.' }],
+          },
+        })
+      }
+      return response({
+        title: `${name} specification`,
+        summary: 'Garden planning with plot, planting and harvest workflows.',
+        sections: [
+          {
+            heading: 'Product overview',
+            level: 2,
+            featureRefs: [],
+            blocks: [
+              {
+                kind: 'paragraph',
+                text: 'Garden Plot Manager helps gardeners plan plots, record plantings and review harvests.',
+              },
+            ],
+          },
+          {
+            heading: 'Planting management',
+            level: 2,
+            featureRefs: [featureId],
+            blocks: [
+              {
+                kind: 'list',
+                ordered: false,
+                items: ['Record a planting with a plot and quantity.', 'List plantings per plot.'],
+              },
+            ],
+          },
+          {
+            heading: 'Access boundaries',
+            level: 2,
+            featureRefs: [],
+            blocks: [
+              {
+                kind: 'paragraph',
+                text: 'Only the owning gardener can read or edit a plot.',
+              },
+            ],
+          },
+        ],
+      })
+    })
+
+    // ── Canonical Spec ────────────────────────────────────────────────────
+    const specOperationId = globalThis.crypto.randomUUID()
+    expect(
+      await startSpecGenerationForAccount(
+        actor.accountId,
+        {
+          projectId,
+          operationId: specOperationId,
+          expectedProjectRevision: planningProject.revision ?? 0,
+          expectedHierarchyRevision: canvas.hierarchyRevision,
+        },
+        overrides,
+        fakeEnqueue,
+      ),
+    ).toEqual({ ok: true, operationId: specOperationId })
+    await runJob(specOperationId)
+    const acceptedSpec = await acceptSpecGeneration(
+      { projectId, operationId: specOperationId },
+      actor.request,
+    )
+    if (!acceptedSpec.ok) throw new Error(acceptedSpec.reason)
+    const specDocument = acceptedSpec.project.prdWorkspaceState!.document
+    requirementId = extractTocHeadings(specDocument.content)[1]?.sectionId ?? ''
+
+    // ── Canonical AC ─────────────────────────────────────────────────────
+    const acOperationId = globalThis.crypto.randomUUID()
+    expect(
+      await startAcGenerationForAccount(
+        actor.accountId,
+        {
+          projectId,
+          operationId: acOperationId,
+          expectedPrdRevision: specDocument.documentRevision,
+          expectedMeaningfulPrdRevision: specDocument.meaningfulRevision,
+          expectedPrdWriteRevision: acceptedSpec.project.prdWriteRevision!,
+        },
+        overrides,
+        fakeEnqueue,
+      ),
+    ).toEqual({ ok: true, operationId: acOperationId })
+    await runJob(acOperationId)
+    const acceptedAc = await acceptAcGeneration(
+      { projectId, operationId: acOperationId },
+      actor.request,
+    )
+    if (!acceptedAc.ok) throw new Error(acceptedAc.reason)
+    criterionId = acceptedAc.project.acWorkspaceState!.criteria[0]!.id
+
+    // ── Durable Design generation ────────────────────────────────────────
+    const designOperationId = globalThis.crypto.randomUUID()
+    const designRequest = {
+      projectId,
+      operationId: designOperationId,
+      expectedProjectRevision: acceptedAc.project.revision ?? 0,
+      expectedSpecDocumentRevision: specDocument.documentRevision,
+      expectedSpecMeaningfulRevision: specDocument.meaningfulRevision,
+      expectedSpecWriteRevision: acceptedAc.project.prdWriteRevision!,
+      expectedAcRevision: acceptedAc.project.acWorkspaceState!.revision,
+      expectedAcWriteRevision: acceptedAc.project.acWriteRevision!,
+    }
+    expect(
+      await startDesignGenerationForAccount(other.accountId, designRequest, overrides, fakeEnqueue),
+    ).toMatchObject({ ok: false, reason: 'not-found' })
+    expect(
+      await startDesignGenerationForAccount(actor.accountId, designRequest, overrides, fakeEnqueue),
+    ).toEqual({ ok: true, operationId: designOperationId })
+    // Idempotent registration of the same request.
+    expect(
+      await startDesignGenerationForAccount(actor.accountId, designRequest, overrides, fakeEnqueue),
+    ).toEqual({ ok: true, operationId: designOperationId })
+    await runJob(designOperationId)
+    // Duplicate delivery is safe.
+    expect(
+      await runDurableAiOperationJob({ operationId: designOperationId }, { overrides }),
+    ).toMatchObject({ status: 'skipped', reason: 'not-queued' })
+    const designStatus = await getAiOperationStatusOperation(
+      { operationId: designOperationId },
+      actor.request,
+    )
+    expect(designStatus).toMatchObject({ ok: true, operation: { status: 'succeeded' } })
+    if (!designStatus.ok || !designStatus.operation.result) {
+      throw new Error('Missing Design result')
+    }
+    expect(designStatus.operation.result.operationType).toBe('design.generate-screens')
+    expect(
+      await getAiOperationStatusOperation({ operationId: designOperationId }, other.request),
+    ).toMatchObject({ ok: false, reason: 'not-found' })
+
+    // Forged acceptance identities are rejected.
+    expect(
+      await acceptDesignGeneration(
+        { projectId, operationId: globalThis.crypto.randomUUID() },
+        actor.request,
+      ),
+    ).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(
+      await acceptDesignGeneration({ projectId, operationId: designOperationId }, other.request),
+    ).toMatchObject({ ok: false })
+    expect(
+      await acceptDesignGeneration(
+        {
+          projectId: makeIntegrationProjectId('p09-wrong-project'),
+          operationId: designOperationId,
+        },
+        actor.request,
+      ),
+    ).toMatchObject({ ok: false })
+
+    const accepted = await acceptDesignGeneration(
+      { projectId, operationId: designOperationId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(accepted.project.designWriteRevision).toBe(1)
+    expect(accepted.project.designLayoutRevision).toBe(1)
+    expect(accepted.project.designGenerationResult?.screens).toHaveLength(1)
+    expect(accepted.project.designGenerationResult?.history).toHaveLength(1)
+    expect(accepted.project.designGenerationResult?.history?.[0]?.source).toBe('generated')
+    expect(accepted.project.designGenerationResult?.screens[0]?.html).toContain('Garden dashboard')
+    expect(accepted.project.designDirection?.source).toBe('deterministic-default')
+    expect(accepted.project.designNeedsReview).toBe(false)
+    const artifact = accepted.project.designGenerationResult!
+    const screenId = artifact.screens[0]!.id
+
+    // Duplicate acceptance preserves current state.
+    const repeated = await acceptDesignGeneration(
+      { projectId, operationId: designOperationId },
+      actor.request,
+    )
+    expect(repeated).toMatchObject({
+      ok: true,
+      project: { designWriteRevision: 1, designLayoutRevision: 1 },
+    })
+
+    // ── Content editing: independent from layout ─────────────────────────
+    const editedHtml = designHtml(
+      'Garden dashboard',
+      '<section aria-label="Plots"><h2>Your plots</h2><p>North bed needs water today.</p><button type="button">Water plot</button></section>',
+    )
+    const savedContent = await saveDesignContent(
+      {
+        projectId,
+        baseVersionId: artifact.versionId,
+        screens: [{ id: screenId, html: editedHtml }],
+        title: 'Edit dashboard copy',
+        source: 'manual',
+        expectedWriteRevision: 1,
+      },
+      actor.request,
+    )
+    if (!savedContent.ok) throw new Error(savedContent.reason)
+    expect(savedContent.project.designWriteRevision).toBe(2)
+    expect(savedContent.project.designLayoutRevision).toBe(1)
+    expect(savedContent.project.designGenerationResult?.screens[0]?.html).toBe(editedHtml)
+    expect(savedContent.project.designGenerationResult?.history).toHaveLength(1)
+    // Stale content write is rejected.
+    expect(
+      await saveDesignContent(
+        {
+          projectId,
+          baseVersionId: artifact.versionId,
+          screens: [{ id: screenId, html: editedHtml }],
+          title: 'Stale edit',
+          source: 'manual',
+          expectedWriteRevision: 1,
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'stale' })
+    // Invalid HTML is rejected.
+    expect(
+      await saveDesignContent(
+        {
+          projectId,
+          baseVersionId: savedContent.project.designGenerationResult!.versionId,
+          screens: [{ id: screenId, html: '<html><body><script>alert(1)</script></body></html>' }],
+          title: 'Unsafe edit',
+          source: 'manual',
+          expectedWriteRevision: 2,
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
+
+    // ── Layout editing: independent revision, no history/version ────────
+    const savedLayout = await saveDesignLayout(
+      {
+        projectId,
+        screens: [{ id: screenId, position: { x: 320, y: 180 }, device: 'tablet' }],
+        canvasState: {
+          viewport: { zoom: 1.2, pan: { x: 40, y: -20 } },
+          selectedScreenId: screenId,
+        },
+        expectedLayoutRevision: 1,
+      },
+      actor.request,
+    )
+    if (!savedLayout.ok) throw new Error(savedLayout.reason)
+    expect(savedLayout.project.designLayoutRevision).toBe(2)
+    expect(savedLayout.project.designWriteRevision).toBe(2)
+    expect(savedLayout.project.designGenerationResult?.versionId).toBe(
+      savedContent.project.designGenerationResult!.versionId,
+    )
+    expect(savedLayout.project.designGenerationResult?.history).toHaveLength(1)
+    expect(savedLayout.project.designGenerationResult?.screens[0]?.html).toBe(editedHtml)
+    expect(savedLayout.project.designGenerationResult?.screens[0]?.position).toEqual({
+      x: 320,
+      y: 180,
+    })
+    expect(savedLayout.project.designGenerationResult?.screens[0]?.device).toBe('tablet')
+    expect(savedLayout.project.designGenerationResult?.canvasState?.viewport).toEqual({
+      zoom: 1.2,
+      pan: { x: 40, y: -20 },
+    })
+    // Stale layout write is rejected.
+    expect(
+      await saveDesignLayout(
+        {
+          projectId,
+          screens: [{ id: screenId, position: { x: 1, y: 1 } }],
+          expectedLayoutRevision: 1,
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'stale' })
+    // Unknown screen membership is rejected.
+    expect(
+      await saveDesignLayout(
+        {
+          projectId,
+          screens: [{ id: 'screen_invented', position: { x: 1, y: 1 } }],
+          expectedLayoutRevision: 2,
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
+
+    // Content save preserves the newer layout.
+    const secondContent = await saveDesignContent(
+      {
+        projectId,
+        baseVersionId: savedLayout.project.designGenerationResult!.versionId,
+        screens: [{ id: screenId, html: designHtml('Garden dashboard', '<p>Updated copy.</p>') }],
+        title: 'Second edit',
+        source: 'manual',
+        expectedWriteRevision: 2,
+      },
+      actor.request,
+    )
+    if (!secondContent.ok) throw new Error(secondContent.reason)
+    expect(secondContent.project.designWriteRevision).toBe(3)
+    expect(secondContent.project.designLayoutRevision).toBe(2)
+    expect(secondContent.project.designGenerationResult?.screens[0]?.position).toEqual({
+      x: 320,
+      y: 180,
+    })
+    // Duplicate acceptance after manual content and layout edits preserves them.
+    const duplicateAfterEdits = await acceptDesignGeneration(
+      { projectId, operationId: designOperationId },
+      actor.request,
+    )
+    if (!duplicateAfterEdits.ok) throw new Error(duplicateAfterEdits.reason)
+    expect(duplicateAfterEdits.project.designWriteRevision).toBe(3)
+    expect(duplicateAfterEdits.project.designLayoutRevision).toBe(2)
+    expect(duplicateAfterEdits.project.designGenerationResult?.screens[0]?.html).toBe(
+      secondContent.project.designGenerationResult?.screens[0]?.html,
+    )
+    expect(duplicateAfterEdits.project.designGenerationResult?.screens[0]?.position).toEqual({
+      x: 320,
+      y: 180,
+    })
+
+    // ── Checkpoint, history retrieval and restoration ───────────────────
+    const checkpoint = await createDesignVersion(
+      { projectId, expectedWriteRevision: 3, source: 'manual', title: 'Reviewed design' },
+      actor.request,
+    )
+    if (!checkpoint.ok) throw new Error(checkpoint.reason)
+    const versions = await listDesignVersionsOperation({ projectId }, actor.request)
+    expect(versions).toMatchObject({ ok: true })
+    if (!versions.ok) throw new Error(versions.reason)
+    expect(versions.versions.length).toBeGreaterThanOrEqual(3)
+    const initialVersionId = versions.versions[0]!.id
+    expect(
+      await getDesignVersionOperation({ projectId, versionId: initialVersionId }, other.request),
+    ).toMatchObject({ ok: false, reason: 'not-found' })
+    const restored = await restoreDesignVersion(
+      { projectId, versionId: initialVersionId, expectedWriteRevision: 3 },
+      actor.request,
+    )
+    if (!restored.ok) throw new Error(restored.reason)
+    expect(restored.project.designWriteRevision).toBe(4)
+    expect(restored.project.designLayoutRevision).toBe(2)
+    expect(restored.project.designGenerationResult?.history?.at(-1)?.source).toBe('restored')
+    expect(restored.project.designGenerationResult?.history?.at(-1)?.id).not.toBe(initialVersionId)
+    // Layout is reconciled by stable screen id, so the moved frame survives.
+    expect(restored.project.designGenerationResult?.screens[0]?.position).toEqual({
+      x: 320,
+      y: 180,
+    })
+    // Stale restoration is rejected.
+    expect(
+      await restoreDesignVersion(
+        { projectId, versionId: initialVersionId, expectedWriteRevision: 3 },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'stale' })
+
+    // ── Existing proposal application through canonical mutation ────────
+    const currentArtifact = restored.project.designGenerationResult!
+    const proposal = await applyDesignProposal(
+      {
+        projectId,
+        proposalId: 'proposal_p09',
+        baseVersionId: currentArtifact.versionId,
+        screenId,
+        html: designHtml('Garden dashboard', '<p>AI-assisted revision.</p>'),
+        title: 'AI-assisted revision',
+        expectedWriteRevision: 4,
+      },
+      actor.request,
+    )
+    if (!proposal.ok) throw new Error(proposal.reason)
+    expect(proposal.project.designWriteRevision).toBe(5)
+    expect(proposal.project.designLayoutRevision).toBe(2)
+    expect(proposal.project.designGenerationResult?.screens[0]?.html).toContain(
+      'AI-assisted revision',
+    )
+
+    // ── Source consistency: meaningful Spec change, no auto regeneration ─
+    const currentSpec = await getProject({ projectId }, actor.request)
+    if (!currentSpec.ok) throw new Error(currentSpec.reason)
+    const currentDocument = currentSpec.project.prdWorkspaceState!.document
+    const paragraphIndex = currentDocument.content.content!.findIndex(
+      (node) => node.type === 'paragraph',
+    )
+    expect(paragraphIndex).toBeGreaterThanOrEqual(0)
+    const changedSpec = await saveSpecDocument(
+      {
+        projectId,
+        document: {
+          content: {
+            ...currentDocument.content,
+            content: currentDocument.content.content!.map((node, index) =>
+              index === paragraphIndex
+                ? {
+                    ...node,
+                    content: [{ type: 'text' as const, text: 'A materially new requirement.' }],
+                  }
+                : node,
+            ),
+          },
+          sectionMappings: currentDocument.sectionMappings,
+        },
+        expectedWriteRevision: currentSpec.project.prdWriteRevision!,
+      },
+      actor.request,
+    )
+    if (!changedSpec.ok) throw new Error(changedSpec.reason)
+    expect(changedSpec.project.designNeedsReview).toBe(true)
+    expect(changedSpec.project.designGenerationResult?.screens[0]?.html).toContain(
+      'AI-assisted revision',
+    )
+    expect(changedSpec.project.designGenerationResult?.history?.at(-1)?.sourceReferences).toEqual(
+      restored.project.designGenerationResult?.history?.at(-1)?.sourceReferences,
+    )
+
+    // ── Queued cancellation never initializes another Design ────────────
+    const cancelledId = globalThis.crypto.randomUUID()
+    const startCancelled = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId,
+        operationId: cancelledId,
+        expectedProjectRevision: changedSpec.project.revision ?? 0,
+        expectedSpecDocumentRevision:
+          changedSpec.project.prdWorkspaceState!.document.documentRevision,
+        expectedSpecMeaningfulRevision:
+          changedSpec.project.prdWorkspaceState!.document.meaningfulRevision,
+        expectedSpecWriteRevision: changedSpec.project.prdWriteRevision!,
+        expectedAcRevision: changedSpec.project.acWorkspaceState!.revision,
+        expectedAcWriteRevision: changedSpec.project.acWriteRevision!,
+      },
+      overrides,
+      fakeEnqueue,
+    )
+    // An existing Design artifact cannot be regenerated by the initial generation path.
+    expect(startCancelled).toMatchObject({ ok: false, reason: 'conflict' })
+  }, 420_000)
+
+  it('cancels a queued Design operation without provider execution', async () => {
+    const fixture = await createP08PlanningProject(actor, 'cancel')
+    const projectId = fixture.projectId
+    const operationId = globalThis.crypto.randomUUID()
+    // Minimal canonical prerequisites are absent, so registration must fail
+    // honestly rather than silently run the provider.
+    const result = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId,
+        operationId,
+        expectedProjectRevision: fixture.project.revision ?? 0,
+        expectedSpecDocumentRevision: 'missing',
+        expectedSpecMeaningfulRevision: 'missing',
+        expectedSpecWriteRevision: 0,
+        expectedAcRevision: 'missing',
+        expectedAcWriteRevision: 0,
+      },
+      overrides,
+      fakeEnqueue,
+    )
+    expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(await cancelAiOperationOperation({ operationId }, actor.request)).toMatchObject({
+      ok: false,
+    })
+  })
+
+  it('cancels a running Design operation and never initializes the artifact', async () => {
+    const fixture = await createP09DesignProject(actor, 'running-cancel')
+    const project = fixture.project
+    let releaseScreen: () => void = () => {}
+    const screenBlocked = new Promise<void>((resolve) => {
+      releaseScreen = resolve
+    })
+    let screenStartedResolve: () => void = () => {}
+    const screenStarted = new Promise<void>((resolve) => {
+      screenStartedResolve = resolve
+    })
+    provider.mockImplementation(async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        return response({
+          screens: [
+            {
+              key: 'cancel-screen',
+              name: 'Cancel screen',
+              purpose: 'Exercise running cancellation.',
+              screenType: 'application',
+              featureIds: [fixture.featureId],
+              acceptanceCriterionIds: [fixture.criterionId],
+              wireframePageRefs: [],
+              device: 'desktop',
+              interactions: [],
+            },
+          ],
+        })
+      }
+      if (request.system === DESIGN_SCREEN_SYSTEM_PROMPT) {
+        screenStartedResolve()
+        await screenBlocked
+        return response({ html: designHtml('Cancel screen', '<p>Cancelled content.</p>') })
+      }
+      throw new Error('Unexpected prompt in cancellation test')
+    })
+    const operationId = globalThis.crypto.randomUUID()
+    const started = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId: fixture.projectId,
+        operationId,
+        expectedProjectRevision: project.revision ?? 0,
+        expectedSpecDocumentRevision: project.prdWorkspaceState!.document.documentRevision,
+        expectedSpecMeaningfulRevision: project.prdWorkspaceState!.document.meaningfulRevision,
+        expectedSpecWriteRevision: project.prdWriteRevision!,
+        expectedAcRevision: project.acWorkspaceState!.revision,
+        expectedAcWriteRevision: project.acWriteRevision!,
+      },
+      overrides,
+      fakeEnqueue,
+    )
+    expect(started).toEqual({ ok: true, operationId })
+    const job = runDurableAiOperationJob({ operationId }, { overrides })
+    await screenStarted
+    expect(await cancelAiOperationOperation({ operationId }, actor.request)).toMatchObject({
+      ok: true,
+    })
+    releaseScreen()
+    const outcome = await job
+    expect(outcome.status).toBe('failed')
+    const row = await getOperationById(operationId)
+    expect(row?.status).toBe('cancelled')
+    const current = await getProject({ projectId: fixture.projectId }, actor.request)
+    if (!current.ok) throw new Error(current.reason)
+    expect(current.project.designGenerationResult).toBeUndefined()
+  }, 120_000)
+})

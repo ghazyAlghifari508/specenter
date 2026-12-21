@@ -46,7 +46,7 @@ export interface DurableGenerationHandle {
   mode: 'durable'
   operationId: string
   projectId: string
-  target: 'prd' | 'ac'
+  target: 'prd' | 'ac' | 'design'
 }
 
 export type PrdGenerationResult =

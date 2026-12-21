@@ -7,7 +7,7 @@ import {
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
 import { resolveConfirmedCapabilities } from '@/features/tech-stack/domain/stack-capabilities'
-import type { DesignScreen } from '@/schemas/design'
+import type { DesignScreen, ProjectDesignArtifact } from '@/schemas/design'
 import { getSavedWireframeScreens } from '@/features/wireframe/domain/wireframe-source'
 import {
   DesignGenerationError,
@@ -48,7 +48,9 @@ function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
  * service. Screens derive deterministically from the confirmed feature
  * hierarchy and the live AC snapshot; no HTML is produced (R38.34).
  */
-export function createMockDesignGenerationService(): DesignGenerationService {
+export function createMockDesignGenerationService(): {
+  generateDesign: (request: GenerateDesignRequest) => Promise<ProjectDesignArtifact>
+} {
   return {
     async generateDesign(request: GenerateDesignRequest) {
       const { project, document, acWorkspace, signal } = request

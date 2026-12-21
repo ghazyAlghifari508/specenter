@@ -117,9 +117,15 @@ export const ProjectRecordSchema = z.object({
   // committed from a committed Spec + Acceptance Criteria. Absent for
   // legacy projects (committed Tasks without Design) and non-UI projects.
   designGenerationResult: ProjectDesignGenerationResultSchema.nullable().optional(),
-  // Optional recorded Design Direction selection, preferred by the mock
-  // generator over its deterministic default. No selection UI in R38.33.
+  // Canonical current Design Direction (selected or honest deterministic
+  // default). Persisted in PostgreSQL since P09; no selection UI exists.
   designDirection: ProjectDesignDirectionSchema.nullable().optional(),
+  /** Monotonic content write revision of the canonical Design artifact (P09). */
+  designWriteRevision: z.number().int().min(0).optional(),
+  /** Independent monotonic layout write revision of the Design artifact (P09). */
+  designLayoutRevision: z.number().int().min(0).optional(),
+  /** Honest derived Design review state when its canonical sources changed. */
+  designNeedsReview: z.boolean().optional(),
   downstreamArtifactStatus: DownstreamArtifactStatusSchema.nullable().optional(),
 })
 export type ProjectRecord = z.infer<typeof ProjectRecordSchema>
@@ -154,6 +160,8 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   initialPrdHandoff: true,
   prdWorkspaceState: true,
   acWorkspaceState: true,
+  designGenerationResult: true,
+  designDirection: true,
   downstreamArtifactStatus: true,
 }).extend({
   revision: z.number().int().min(0),
@@ -161,6 +169,9 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   techStackWriteRevision: z.number().int().min(0),
   prdWriteRevision: z.number().int().min(0).optional(),
   acWriteRevision: z.number().int().min(0).optional(),
+  designWriteRevision: z.number().int().min(0).optional(),
+  designLayoutRevision: z.number().int().min(0).optional(),
+  designNeedsReview: z.boolean().optional(),
 })
 export type CanonicalProjectRecord = z.infer<typeof CanonicalProjectRecordSchema>
 

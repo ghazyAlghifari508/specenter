@@ -80,7 +80,16 @@ export async function cleanupProjectIntegrationActors(
     .where(inArray(schema.projects.ownerId, accountIds))
   const projectIds = ownedProjects.map((project) => project.id)
   if (projectIds.length > 0) {
-    // P08 workspace artifacts reference projects and generation operations.
+    // P08/P09 workspace artifacts reference projects and generation operations.
+    await db
+      .delete(schema.designVersions)
+      .where(inArray(schema.designVersions.projectId, projectIds))
+    await db
+      .delete(schema.designArtifacts)
+      .where(inArray(schema.designArtifacts.projectId, projectIds))
+    await db
+      .delete(schema.designDirections)
+      .where(inArray(schema.designDirections.projectId, projectIds))
     await db.delete(schema.acVersions).where(inArray(schema.acVersions.projectId, projectIds))
     await db.delete(schema.acDocuments).where(inArray(schema.acDocuments.projectId, projectIds))
     await db.delete(schema.prdVersions).where(inArray(schema.prdVersions.projectId, projectIds))

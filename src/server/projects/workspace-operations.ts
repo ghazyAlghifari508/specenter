@@ -4,18 +4,27 @@ import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import {
   AcceptAcGenerationInputSchema,
+  AcceptDesignGenerationInputSchema,
   AcceptSpecGenerationInputSchema,
   ApplyAcProposalInputSchema,
+  ApplyDesignProposalInputSchema,
   ApplySpecProposalInputSchema,
   CreateAcVersionInputSchema,
+  CreateDesignVersionInputSchema,
   CreateSpecVersionInputSchema,
   GetAcVersionInputSchema,
+  GetDesignVersionInputSchema,
   GetSpecVersionInputSchema,
   ListAcVersionsInputSchema,
+  ListDesignVersionsInputSchema,
   ListSpecVersionsInputSchema,
   RestoreAcVersionInputSchema,
+  RestoreDesignVersionInputSchema,
   RestoreSpecVersionInputSchema,
   SaveAcDocumentInputSchema,
+  SaveDesignContentInputSchema,
+  SaveDesignDirectionInputSchema,
+  SaveDesignLayoutInputSchema,
   SaveSpecDocumentInputSchema,
 } from '@/schemas/workspace'
 import { requireAuthenticatedAccount } from '@/server/auth/request-account'
@@ -42,6 +51,17 @@ import {
   restoreSpecVersionRow,
   saveSpecDocumentRow,
 } from '@/server/projects/spec-store'
+import {
+  acceptDesignGenerationRow,
+  applyDesignProposalRow,
+  createDesignVersionRow,
+  getDesignVersionRow,
+  listDesignVersionRows,
+  restoreDesignVersionRow,
+  saveDesignContentRow,
+  saveDesignDirectionRow,
+  saveDesignLayoutRow,
+} from '@/server/projects/design-store'
 import type { ProjectOperationFailure, ProjectRecordResult } from '@/services/projects'
 
 const log = createServerLogger({ name: 'workspace-operations' })
@@ -294,4 +314,111 @@ export async function getAcVersionOperation(input: unknown, request?: Request) {
   return version
     ? { ok: true as const, version: toAcVersion(version) }
     : { ok: false as const, reason: 'not-found' as const }
+}
+
+// ── P09 canonical Design workspace operations ────────────────────────────
+
+export async function saveDesignContent(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = SaveDesignContentInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => saveDesignContentRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function saveDesignLayout(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = SaveDesignLayoutInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => saveDesignLayoutRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function createDesignVersion(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = CreateDesignVersionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => createDesignVersionRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function applyDesignProposal(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = ApplyDesignProposalInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => applyDesignProposalRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function restoreDesignVersion(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = RestoreDesignVersionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => restoreDesignVersionRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function saveDesignDirection(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = SaveDesignDirectionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() => saveDesignDirectionRow({ ...parsed.data, ownerId: account.accountId }))
+}
+
+export async function acceptDesignGeneration(
+  input: unknown,
+  request?: Request,
+): Promise<ProjectRecordResult> {
+  const parsed = AcceptDesignGenerationInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false, reason: 'session' }
+  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  return runStore(() =>
+    acceptDesignGenerationRow({
+      ownerId: account.accountId,
+      projectId: parsed.data.projectId,
+      operationId: parsed.data.operationId,
+      ...(parsed.data.expectedProjectRevision !== undefined
+        ? { expectedProjectRevision: parsed.data.expectedProjectRevision }
+        : {}),
+      ...(parsed.data.expectedDesignWriteRevision !== undefined
+        ? { expectedDesignWriteRevision: parsed.data.expectedDesignWriteRevision }
+        : {}),
+    }),
+  )
+}
+
+export async function listDesignVersionsOperation(input: unknown, request?: Request) {
+  const parsed = ListDesignVersionsInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false as const, reason: 'session' as const }
+  if (!parsed.success) return { ok: false as const, reason: 'invalid' as const }
+  return listDesignVersionRows(account.accountId, parsed.data.projectId, parsed.data.limit ?? 100)
+}
+
+export async function getDesignVersionOperation(input: unknown, request?: Request) {
+  const parsed = GetDesignVersionInputSchema.safeParse(input)
+  const account = await authenticatedAccount(request)
+  if (!account) return { ok: false as const, reason: 'session' as const }
+  if (!parsed.success) return { ok: false as const, reason: 'invalid' as const }
+  return getDesignVersionRow(account.accountId, parsed.data.projectId, parsed.data.versionId)
 }

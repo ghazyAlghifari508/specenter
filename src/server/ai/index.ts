@@ -139,6 +139,19 @@ export {
   startAcGenerationOperation,
   recoverAcGenerationOperation,
 } from './ac-operations'
+export {
+  startDesignGenerationForAccount,
+  startDesignGenerationOperation,
+  recoverDesignGenerationOperation,
+} from './design-operations'
+export {
+  DESIGN_GENERATION_SYSTEM_PROMPT,
+  DESIGN_SCREEN_SYSTEM_PROMPT,
+  executeDesignScreensGeneration,
+  resolveCanonicalDesignDirection,
+  resolveDesignGenerationSource,
+  type DesignGenerationSource,
+} from './design-generation'
 export { cancelAiOperationOperation, getAiOperationStatusOperation } from './operation-control'
 export {
   AI_OPERATION_QUEUE,

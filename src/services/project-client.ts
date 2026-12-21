@@ -1,12 +1,9 @@
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
 import {
   applyCompletePrdAndGenerateAc,
-  applySaveDesignGenerationResult,
   applySaveProjectAssistantState,
   applySaveTaskGenerationResult,
   applySaveTaskWorkspace,
-  applyUpdateDesignContent,
-  applyUpdateDesignLayout,
 } from '@/features/projects/domain/workspace-mutations'
 import {
   EMPTY_NAME_ERROR,
@@ -14,20 +11,25 @@ import {
   type ProjectRecord,
   type ProjectWorkspaceTransition,
 } from '@/schemas/project'
+import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { ProjectFailureReason, ProjectService } from '@/services/projects'
 import {
   applyProjectArtifactOverlay,
   applyProjectArtifactOverlays,
   extractArtifactOverlay,
   mergeProjectWithOverlay,
+  readProjectArtifactOverlay,
   removeProjectArtifactOverlayEverywhere,
   writeDeferredConversations,
+  writeDeferredDesignProposals,
   writeProjectArtifactOverlay,
 } from '@/services/project-artifacts'
 import {
   acceptAcGenerationFn,
+  acceptDesignGenerationFn,
   acceptSpecGenerationFn,
   applyAcProposalFn,
+  applyDesignProposalFn,
   applySpecProposalFn,
   archiveProjectFn,
   completeDiscoveryFn,
@@ -41,9 +43,12 @@ import {
   mutatePlanningArtifactFn,
   renameProjectFn,
   restoreAcVersionFn,
+  restoreDesignVersionFn,
   restoreProjectFn,
   restoreSpecVersionFn,
   saveAcDocumentFn,
+  saveDesignContentFn,
+  saveDesignLayoutFn,
   saveDiscoveryDraftFn,
   saveSpecDocumentFn,
   saveTechStackDraftFn,
@@ -182,6 +187,56 @@ async function runTransitionalWorkspaceMutation(
   const overlay = extractArtifactOverlay(next)
   writeProjectArtifactOverlay(updatedCanonical.ownerId, updatedCanonical.id, overlay)
   return mergeProjectWithOverlay(updatedCanonical, overlay)
+}
+
+/**
+ * Persists deferred Design Assistant proposals without touching canonical
+ * Design content, and applies any proposal that the UI marked `applied`
+ * through the canonical, revision-checked Design mutation boundary.
+ */
+async function persistDesignProposalState(
+  request: { ownerId: string; projectId: string },
+  artifactState: ProjectDesignArtifact,
+): Promise<ProjectRecord> {
+  const canonical = await loadCanonicalProjectForWorkspace(
+    request.projectId,
+    'Project no longer exists.',
+  )
+  const desired = artifactState.proposals ?? []
+  const previous =
+    readProjectArtifactOverlay(canonical.ownerId, request.projectId)?.designProposals ??
+    canonical.designGenerationResult?.proposals ??
+    []
+  let updated = canonical
+  for (const proposal of desired) {
+    const before = previous.find((candidate) => candidate.id === proposal.id)
+    if (proposal.status !== 'applied' || before?.status === 'applied') continue
+    const html = proposal.proposedScreens.find((screen) => screen.id === proposal.screenId)?.html
+    if (html === undefined) {
+      throw new Error('The proposed screen is no longer available.')
+    }
+    const expectedWriteRevision = updated.designWriteRevision
+    if (expectedWriteRevision === undefined) {
+      throw new Error('Design is not available for this project.')
+    }
+    const result = await applyDesignProposalFn({
+      data: {
+        projectId: request.projectId,
+        proposalId: proposal.id,
+        baseVersionId: proposal.baseVersionId,
+        screenId: proposal.screenId,
+        html,
+        title: proposal.assistantSummary,
+        expectedWriteRevision,
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't apply the design proposal.")
+    }
+    updated = result.project
+  }
+  writeDeferredDesignProposals(canonical.ownerId, request.projectId, desired)
+  return applyProjectArtifactOverlay(updated)
 }
 
 /**
@@ -540,6 +595,25 @@ export const serverProjectService: ProjectService = {
     return applyProjectArtifactOverlay(result.project)
   },
 
+  async acceptDesignGeneration(request) {
+    const result = await acceptDesignGenerationFn({
+      data: {
+        projectId: request.projectId,
+        operationId: request.operationId,
+        ...(request.expectedProjectRevision !== undefined
+          ? { expectedProjectRevision: request.expectedProjectRevision }
+          : {}),
+        ...(request.expectedDesignWriteRevision !== undefined
+          ? { expectedDesignWriteRevision: request.expectedDesignWriteRevision }
+          : {}),
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the generated Design. Try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
   async saveTaskGenerationResult(request) {
     return runTransitionalWorkspaceMutation(
       request,
@@ -551,37 +625,96 @@ export const serverProjectService: ProjectService = {
     )
   },
 
-  async saveDesignGenerationResult(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveDesignGenerationResult(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'workspace-saved' }),
-      },
+  async saveDesignGenerationResult(_request) {
+    // Prototype artifact replacement is not a canonical Design path. Generated
+    // Design results are accepted only from stored durable operations.
+    throw new Error(
+      'Prototype Design results are not accepted. Generate Design through the workspace.',
     )
   },
 
   async updateDesignLayout(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applyUpdateDesignLayout(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'workspace-saved' }),
-      },
-    )
+    let expected = request.expectedLayoutRevision
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (expected === undefined) {
+        const latest = await loadCanonicalProjectForWorkspace(
+          request.projectId,
+          'Project no longer exists.',
+        )
+        expected = latest.designLayoutRevision
+        if (expected === undefined) {
+          throw new Error('Design layout is not available for this project.')
+        }
+      }
+      const result = await saveDesignLayoutFn({
+        data: {
+          projectId: request.projectId,
+          expectedLayoutRevision: expected,
+          ...(request.screens
+            ? {
+                screens: request.screens.map((screen) => ({
+                  id: screen.id,
+                  ...(screen.position ? { position: screen.position } : {}),
+                  ...(screen.device ? { device: screen.device } : {}),
+                })),
+              }
+            : {}),
+          ...(request.canvasState !== undefined ? { canvasState: request.canvasState } : {}),
+        },
+      })
+      if (result.ok) return applyProjectArtifactOverlay(result.project)
+      if (result.reason !== 'stale') {
+        throw mapMutationFailure(result.reason, "Couldn't save the design layout.")
+      }
+      // Layout patches are narrow and idempotent; retry against the latest
+      // layout revision instead of dropping the user's move.
+      expected = undefined
+    }
+    throw new Error(STALE_MESSAGE)
   },
 
   async updateDesignContent(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applyUpdateDesignContent(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'workspace-saved' }),
+    if (request.versionId) {
+      const expectedWriteRevision =
+        request.expectedWriteRevision ??
+        (await loadCanonicalProjectForWorkspace(request.projectId, 'Project no longer exists.'))
+          .designWriteRevision
+      if (expectedWriteRevision === undefined) {
+        throw new Error('A Design revision is required to restore this version.')
+      }
+      const result = await restoreDesignVersionFn({
+        data: {
+          projectId: request.projectId,
+          versionId: request.versionId,
+          expectedWriteRevision,
+        },
+      })
+      if (!result.ok) {
+        throw mapMutationFailure(result.reason, "Couldn't restore this Design version.")
+      }
+      return applyProjectArtifactOverlay(result.project)
+    }
+    const expectedWriteRevision =
+      request.expectedWriteRevision ??
+      (await loadCanonicalProjectForWorkspace(request.projectId, 'Project no longer exists.'))
+        .designWriteRevision
+    if (expectedWriteRevision === undefined) {
+      throw new Error('A Design revision is required to save this change.')
+    }
+    const result = await saveDesignContentFn({
+      data: {
+        projectId: request.projectId,
+        baseVersionId: request.baseVersionId,
+        screens: request.screens.map((screen) => ({ id: screen.id, html: screen.html })),
+        title: request.title,
+        source: request.source === 'ai-assisted' ? 'ai-assisted' : 'manual',
+        expectedWriteRevision,
       },
-    )
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the Design change.")
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async saveTaskWorkspace(request) {
@@ -599,18 +732,20 @@ export const serverProjectService: ProjectService = {
   },
 
   async saveProjectAssistantState(request) {
+    const workspaceUpdate = request.workspaceUpdate
+    if (workspaceUpdate?.target === 'design') {
+      return persistDesignProposalState(request, workspaceUpdate.state)
+    }
     const updated = await runTransitionalWorkspaceMutation(
       request,
       (existing, nowIso) => applySaveProjectAssistantState(existing, request, nowIso),
       {
         missingMessage: 'Project no longer exists.',
         buildTransition: () => ({
-          type:
-            request.workspaceUpdate?.target === 'prd' ? 'prd-workspace-saved' : 'workspace-saved',
+          type: workspaceUpdate?.target === 'prd' ? 'prd-workspace-saved' : 'workspace-saved',
         }),
       },
     )
-    const workspaceUpdate = request.workspaceUpdate
     if (workspaceUpdate?.target === 'prd') {
       writeDeferredConversations(request.ownerId, request.projectId, {
         prd: {

@@ -1,7 +1,4 @@
-import {
-  ProjectDesignDirectionSchema,
-  type ProjectDesignDirection,
-} from '@/schemas/design'
+import { ProjectDesignDirectionSchema, type ProjectDesignDirection } from '@/schemas/design'
 
 /**
  * Validates a Design Direction as untrusted project data.
@@ -19,12 +16,14 @@ const MAX_TOKEN_NAME_LENGTH = 60
 const MAX_TOKEN_VALUE_LENGTH = 200
 const MAX_TYPOGRAPHY_LENGTH = 120
 const MAX_PRESET_LENGTH = 80
+const MAX_DIRECTION_ID_LENGTH = 200
 
 const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]{1,24})$/i
 const SAFE_FONT_FAMILY = /^[a-z0-9\s\-,'"]{1,120}$/i
 const SAFE_PRESET = /^[a-z0-9][a-z0-9._-]*$/i
 const SAFE_TOKEN_NAME = /^[a-z][a-z0-9-]*$/i
-const UNSAFE_TOKEN_VALUE = /(?:url\s*\(|@|expression\s*\(|javascript:|behavior\s*:|-moz-binding|[{}<>;])/i
+const UNSAFE_TOKEN_VALUE =
+  /(?:url\s*\(|@|expression\s*\(|javascript:|behavior\s*:|-moz-binding|[{}<>;])/i
 
 export type DesignDirectionValidation =
   | { ok: true; direction: ProjectDesignDirection }
@@ -40,7 +39,7 @@ export function validateDesignDirection(input: unknown): DesignDirectionValidati
   }
   const direction = parsed.data
   const errors: string[] = []
-  if (direction.id.length > MAX_PRESET_LENGTH) errors.push('Direction id is too long.')
+  if (direction.id.length > MAX_DIRECTION_ID_LENGTH) errors.push('Direction id is too long.')
   if (direction.designSystemPreset.length > MAX_PRESET_LENGTH) {
     errors.push('Design system preset is too long.')
   }

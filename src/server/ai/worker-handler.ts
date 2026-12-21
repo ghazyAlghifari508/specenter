@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import {
   AcGenerationExecutableInputSchema,
+  DesignGenerationExecutableInputSchema,
   DurableTechStackRecommendationExecutableInputSchema,
   FeatureGenerationExecutableInputSchema,
   SpecGenerationExecutableInputSchema,
@@ -9,7 +10,12 @@ import {
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { computeDiscoveryRevision, type TechStackBaseline } from '@/schemas/tech-stack'
 import { createServerLogger } from '@/server/logger'
-import { loadAcDocument, loadSpecDocument } from '@/server/projects/workspace-records'
+import {
+  loadAcDocument,
+  loadDesignArtifact,
+  loadDesignDirection,
+  loadSpecDocument,
+} from '@/server/projects/workspace-records'
 import { assertAiOperationAccess } from './access-policy'
 import { createOperationCancellationMonitor } from './cancellation'
 import {
@@ -31,6 +37,11 @@ import { stableJson } from '@/lib/stable-json'
 import { executeFeatureGeneration, resolveFeatureGenerationSource } from './feature-generation'
 import { executeSpecDocumentGeneration, resolveSpecGenerationSource } from './spec-generation'
 import { executeAcceptanceCriteriaGeneration, resolveAcGenerationSource } from './ac-generation'
+import {
+  executeDesignScreensGeneration,
+  resolveCanonicalDesignDirection,
+  resolveDesignGenerationSource,
+} from './design-generation'
 import type { ExecutionHooks } from './execution'
 import { AI_OPERATION_QUEUE, AiOperationQueuePayloadSchema } from './worker-protocol'
 import {
@@ -281,6 +292,61 @@ async function prepareAcGeneration(operation: AiOperationRow) {
   return { context, source, instruction: input.data.instruction }
 }
 
+async function prepareDesignGeneration(operation: AiOperationRow) {
+  const input = DesignGenerationExecutableInputSchema.safeParse(operation.executableInput)
+  if (!input.success || input.data.projectId !== operation.projectId) {
+    throw new AiOperationError('invalid', 'The Design generation executable input is invalid.', {
+      retryable: false,
+    })
+  }
+  await assertAiOperationAccess(
+    {
+      accountId: operation.accountId,
+      operationType: operation.operationType,
+      projectId: input.data.projectId,
+    },
+    { checkCapacity: false },
+  )
+  const context = await resolveAuthorizedWorkspaceProject(operation.accountId, input.data.projectId)
+  const spec = await loadSpecDocument(input.data.projectId)
+  const ac = await loadAcDocument(input.data.projectId)
+  if (!spec || !ac) {
+    throw new AiOperationError('stale', 'The Design sources changed.', { retryable: false })
+  }
+  const directionRow = await loadDesignDirection(input.data.projectId)
+  if (!directionRow) {
+    throw new AiOperationError('stale', 'The Design Direction changed.', { retryable: false })
+  }
+  const direction = resolveCanonicalDesignDirection(context.row, directionRow.direction)
+  const source = resolveDesignGenerationSource({ context, spec, ac, direction })
+  const artifact = await loadDesignArtifact(input.data.projectId)
+  const expected = input.data
+  if (
+    expected.expectedProjectRevision !== context.row.revision ||
+    expected.expectedSpecDocumentId !== spec.id ||
+    expected.expectedSpecDocumentRevision !== spec.documentRevision ||
+    expected.expectedSpecMeaningfulRevision !== spec.meaningfulRevision ||
+    expected.expectedSpecWriteRevision !== spec.writeRevision ||
+    expected.expectedAcDocumentId !== ac.id ||
+    expected.expectedAcRevision !== ac.revision ||
+    expected.expectedAcWriteRevision !== ac.writeRevision ||
+    expected.expectedAcSourcePrdRevision !== (ac.sourcePrdRevision ?? '') ||
+    expected.expectedAcSourceMeaningfulPrdRevision !== (ac.sourceMeaningfulPrdRevision ?? '') ||
+    expected.expectedFeatureHierarchyRevision !== source.canvas.hierarchyRevision ||
+    expected.expectedWireframeRevision !== (source.wireframe?.revision ?? null) ||
+    expected.designDirectionId !== source.direction.id ||
+    expected.designDirectionRevision !== source.directionRevision ||
+    (artifact
+      ? expected.expectedDesignWriteRevision !== artifact.writeRevision
+      : expected.expectedDesignWriteRevision !== undefined)
+  ) {
+    throw new AiOperationError('stale', 'Design generation sources changed.', {
+      retryable: false,
+    })
+  }
+  return { context, source, instruction: expected.instruction }
+}
+
 type PreparedExecution = (
   hooks: ExecutionHooks,
   signal: AbortSignal,
@@ -362,6 +428,31 @@ async function prepareExecution(
       return { operationType: 'ac.generate-criteria', result }
     }
   }
+  if (operation.operationType === 'design.generate-screens') {
+    const prepared = await prepareDesignGeneration(operation)
+    const runtime = resolveAiRuntime(overrides)
+    if (runtime.modelId !== operation.modelId || runtime.provider !== operation.provider) {
+      throw new AiOperationError(
+        'configuration',
+        'The configured AI model does not match the queued operation.',
+        { retryable: false },
+      )
+    }
+    return async (hooks, signal) => {
+      const result = await executeDesignScreensGeneration({
+        operationId: operation.id,
+        context: prepared.context,
+        source: prepared.source,
+        runtime,
+        overrides,
+        hooks,
+        signal,
+        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+      })
+      await prepareDesignGeneration(operation)
+      return { operationType: 'design.generate-screens', result }
+    }
+  }
   const prepared = await prepareDurableTechStackExecution({ operation, overrides })
   return async (hooks, signal) => ({
     operationType: 'tech-stack.recommend-stack',
@@ -423,7 +514,8 @@ export async function runDurableAiOperationJob(
     operation.operationType !== 'tech-stack.recommend-stack' &&
     operation.operationType !== 'tech-stack.generate-features' &&
     operation.operationType !== 'spec.generate-document' &&
-    operation.operationType !== 'ac.generate-criteria'
+    operation.operationType !== 'ac.generate-criteria' &&
+    operation.operationType !== 'design.generate-screens'
   ) {
     await finalizeOperationFailure(operationId, {
       code: 'unavailable',

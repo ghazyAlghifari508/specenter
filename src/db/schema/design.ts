@@ -77,9 +77,7 @@ export const designArtifacts = pgTable(
     layoutRevision: integer('layout_revision').notNull().default(0),
     /** Direction used by the current content (historical snapshot). */
     designDirection: jsonb('design_direction').$type<ProjectDesignDirection>().notNull(),
-    sourceReferences: jsonb('source_references')
-      .$type<ProjectDesignSourceReferences>()
-      .notNull(),
+    sourceReferences: jsonb('source_references').$type<ProjectDesignSourceReferences>().notNull(),
     /** Canonical content screens. Layout fields are stored separately. */
     screens: jsonb('screens').$type<DesignScreen[]>().notNull(),
     /** Frame positions, preferred devices, canvas viewport and selection. */
@@ -112,9 +110,7 @@ export const designVersions = pgTable(
     contentRevision: text('content_revision').notNull(),
     screens: jsonb('screens').$type<DesignScreen[]>().notNull(),
     designDirection: jsonb('design_direction').$type<ProjectDesignDirection>().notNull(),
-    sourceReferences: jsonb('source_references')
-      .$type<ProjectDesignSourceReferences>()
-      .notNull(),
+    sourceReferences: jsonb('source_references').$type<ProjectDesignSourceReferences>().notNull(),
     source: text('source').$type<'generated' | 'manual' | 'ai-assisted' | 'restored'>().notNull(),
     title: text('title').notNull(),
     restoredFromVersionId: uuid('restored_from_version_id'),
