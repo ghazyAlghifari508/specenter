@@ -231,6 +231,7 @@ function DiscoveryWorkspaceSession({
 
   const abortControllerRef = useRef<AbortController | null>(null)
   const adaptiveFollowUpControllerRef = useRef<AbortController | null>(null)
+  const initialAdaptivePromiseRef = useRef<Promise<void> | null>(null)
   const adaptiveFollowUpPromiseRef = useRef<Promise<void> | null>(null)
   const adaptiveFollowUpTokenRef = useRef(0)
   const requestTokenRef = useRef(0)
@@ -393,7 +394,7 @@ function DiscoveryWorkspaceSession({
       return
     }
     const controller = new AbortController()
-    void (async () => {
+    const preparation = (async () => {
       const adaptive = await requestInitialAdaptiveQuestions(snapshot, controller.signal)
       if (controller.signal.aborted || adaptive.length === 0) {
         return
@@ -419,6 +420,12 @@ function DiscoveryWorkspaceSession({
         setRecommendationError(
           'Could not prepare project-specific questions. Continue with the available questions or try again.',
         )
+      }
+    })
+    initialAdaptivePromiseRef.current = preparation
+    void preparation.finally(() => {
+      if (initialAdaptivePromiseRef.current === preparation) {
+        initialAdaptivePromiseRef.current = null
       }
     })
     return () => controller.abort()
@@ -721,30 +728,45 @@ function DiscoveryWorkspaceSession({
   }
 
   const handleRecommendAllAnswers = async () => {
-    if (isReference || isRecommending || isRecommendingAll) {
+    if (
+      isReference ||
+      isRecommending ||
+      bulkRecommendationControllerRef.current ||
+      questionActionInFlightRef.current
+    ) {
       return
     }
-
-    const snapshot = draftRef.current
-    const baselineQuestions = buildContextualDefaultQuestions({
-      ideaText: snapshot.ideaText,
-      answers: snapshot.answers,
-    })
-    const sequence = buildDiscoverySequence({
-      baselineQuestions,
-      adaptiveQuestions: snapshot.questions,
-    })
-    const activeQuestionId =
-      sequence[clampQuestionIndex(snapshot.currentQuestionIndex, sequence.length)]?.id
 
     const token = ++recommendationRequestRef.current
     setIsRecommendingAll(true)
     setRecommendationError(null)
-    bulkRecommendationControllerRef.current?.abort()
     const controller = new AbortController()
     bulkRecommendationControllerRef.current = controller
 
     try {
+      // These operations can still write the Discovery draft while a question is visible.
+      await Promise.all([initialAdaptivePromiseRef.current, adaptiveFollowUpPromiseRef.current])
+      const savedCurrentDraft = await saveChainRef.current
+      if (recommendationRequestRef.current !== token || controller.signal.aborted) return
+      if (!savedCurrentDraft) {
+        setRecommendationError(
+          'Could not save Discovery before preparing recommendations. Retry saving first.',
+        )
+        return
+      }
+
+      const snapshot = draftRef.current
+      const baselineQuestions = buildContextualDefaultQuestions({
+        ideaText: snapshot.ideaText,
+        answers: snapshot.answers,
+      })
+      const sequence = buildDiscoverySequence({
+        baselineQuestions,
+        adaptiveQuestions: snapshot.questions,
+      })
+      const activeQuestionId =
+        sequence[clampQuestionIndex(snapshot.currentQuestionIndex, sequence.length)]?.id
+
       const result = discoveryService.recommendAllAnswers
         ? await discoveryService.recommendAllAnswers({
             projectId: project.id,
@@ -853,11 +875,9 @@ function DiscoveryWorkspaceSession({
         setRecommendationError('Could not prepare recommendations. Your answers are unchanged.')
       }
     } finally {
-      if (recommendationRequestRef.current === token) {
-        setIsRecommendingAll(false)
-      }
       if (bulkRecommendationControllerRef.current === controller) {
         bulkRecommendationControllerRef.current = null
+        if (!controller.signal.aborted) setIsRecommendingAll(false)
       }
     }
   }
@@ -1018,6 +1038,8 @@ function DiscoveryWorkspaceSession({
     if (isReference) {
       return
     }
+    bulkRecommendationControllerRef.current?.abort()
+    bulkRecommendationControllerRef.current = null
     recommendationRequestRef.current += 1
     setIsRecommending(false)
     setIsRecommendingAll(false)

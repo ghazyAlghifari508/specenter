@@ -1072,6 +1072,63 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(recommendedAdaptive.length).toBeGreaterThan(0)
   })
 
+  it('waits for initial adaptive questions to be saved before requesting all recommendations', async () => {
+    const projectService = createMockProjectService()
+    const created = await seedFintrackProject(projectService)
+    const draft = created.discoveryDraft
+    if (!draft || draft.questions.length === 0) throw new Error('Expected seed questions')
+    await projectService.saveDiscoveryDraft({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+      discoveryDraft: { ...draft, questions: [] },
+    })
+
+    const saveDraft = projectService.saveDiscoveryDraft.bind(projectService)
+    let releaseSave: (() => void) | undefined
+    const saveGate = new Promise<void>((resolve) => {
+      releaseSave = resolve
+    })
+    vi.spyOn(projectService, 'saveDiscoveryDraft').mockImplementationOnce(async (request) => {
+      await saveGate
+      return saveDraft(request)
+    })
+    const discoveryService = createMockDiscoveryService({
+      defaultDelayMs: 0,
+      recommendAllDelayMs: 0,
+    })
+    let releaseAdaptive: (() => void) | undefined
+    vi.spyOn(discoveryService, 'generateAdaptiveQuestions').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseAdaptive = () => resolve(draft.questions)
+        }),
+    )
+    const recommendAll = vi.spyOn(discoveryService, 'recommendAllAnswers')
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
+    })
+
+    await clickButtonContaining(container, 'Recommend all answers')
+    expect(recommendAll).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Preparing all answers')
+
+    await act(async () => releaseAdaptive?.())
+    await flushUi()
+    expect(recommendAll).not.toHaveBeenCalled()
+
+    await act(async () => releaseSave?.())
+    await flushUi()
+    expect(recommendAll).toHaveBeenCalledOnce()
+    expect(recommendAll.mock.calls[0]?.[0].questions.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(draft.questions.map(({ id }) => id)),
+    )
+    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
+    expect(saved?.discoveryDraft?.viewMode).toBe('review')
+    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
+  })
+
   it('keeps manual answers when recommending all answers', async () => {
     const projectService = createMockProjectService()
     const created = await seedFintrackProject(projectService)
