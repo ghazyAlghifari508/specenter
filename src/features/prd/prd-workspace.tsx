@@ -487,9 +487,8 @@ function PrdWorkspaceSession({
     [
       activeConversation,
       isApplyingProposal,
-      project.id,
+      persistStateNow,
       project.initialPrdHandoff?.featureTraceability,
-      saveMutation,
       updateWorkspaceState,
     ],
   )
