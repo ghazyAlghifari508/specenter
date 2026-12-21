@@ -4,7 +4,8 @@ P09 replaces the prototype Design pipeline with real 9Router generation through
 the existing durable worker, canonical PostgreSQL Design content, independent
 layout persistence, immutable version history, server-authoritative acceptance
 and a parser-based HTML safety boundary. Design Assistant generation remains
-transitional; Build remains P10.
+transitional; Build was implemented in P10
+([build-persistence.md](build-persistence.md)).
 
 ## Canonical storage
 
@@ -339,6 +340,7 @@ The active overlay (`specenter.project-artifacts.v1`) no longer holds Design
 content, direction, layout or history authority. Retired keys
 (`designGenerationResult`, `designDirection`) remain raw on disk (UD06) and are
 never read back as authority. Deferred Design proposals are preserved (and
-salvaged from legacy artifacts), as are Spec/AC conversations, Build state and
-Assistant state. Malformed entries are isolated per field. Canonical Design
-always wins; there is no fallback to legacy Design after a server failure.
+salvaged from legacy artifacts), as are Spec/AC conversations and Assistant
+state. Build metadata is limited to the P10 deferred-only projection. Malformed
+entries are isolated per field. Canonical Design always wins; there is no
+fallback to legacy Design after a server failure.

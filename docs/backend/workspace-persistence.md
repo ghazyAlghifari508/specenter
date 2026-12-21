@@ -4,8 +4,9 @@ P08 replaces the prototype Spec/Acceptance Criteria pipeline with real 9Router
 generation through the existing durable worker, canonical PostgreSQL documents
 and immutable version history, server-authoritative acceptance, revision-safe
 editing, and canonical Spec-to-AC freshness. Design was implemented in P09
-([design-persistence.md](design-persistence.md)); Build remains deferred to
-P10. The Workspace Assistant remains transitional.
+([design-persistence.md](design-persistence.md)) and Build in P10
+([build-persistence.md](build-persistence.md)). The Workspace Assistant remains
+transitional.
 
 ## Canonical storage
 
@@ -275,11 +276,10 @@ The active overlay (`specenter.project-artifacts.v1`, `src/services/project-arti
 now carries only deferred responsibilities:
 
 - `prdConversations`, `acConversations`
-- `taskGenerationResult`, `taskWorkspaceState`
 - `projectAssistantState`
 - `designProposals` (deferred Design Assistant proposal metadata only)
-- `buildDownstreamStatus`
-- `taskGraphPreview`, and `mainPreview` only for the pre-workspace Feature Seed case
+- `buildDeferredState` (deferred Build conversations, unaccepted proposals and prototype CLI state only)
+- `mainPreview` only for the pre-workspace Feature Seed case
 
 Retired from active authority (raw data preserved on disk): `prdWorkspaceState`,
 `acWorkspaceState`, `acceptanceCriteriaGenerationResult`,

@@ -40,7 +40,7 @@ idea → discovery → tech-stack → features → workspace
 - **Delete (provisional, UD04 unresolved)**: records `deletedAt` (reversible soft delete), increments revision, excludes the project from ordinary lists/reads, rejects all ordinary mutations, and prevents recreation with the same id. No physical purge, retention worker, or trash/recovery UI exists.
 - **P05 Discovery & Tech Stack persistence**: `saveDiscoveryDraft`, `completeDiscovery`, `saveTechStackDraft`, and `completeTechStackAndGenerateFeatures` are authenticated PostgreSQL operations with atomic stage transitions (`src/server/project-lifecycle.ts`, `src/server/projects/planning-store.ts`). Discovery draft saves preserve all question types/answer metadata and never regress planning stage; completion constructs and persists the canonical confirmed context and advances `discovery → tech-stack` (or preserves valid `features` state when requirements are equivalent). Tech Stack saves validate canonical confirmed Discovery/stack references/compatibility revision; completion persists the validated Feature Generation handoff and advances `tech-stack → features` atomically. Both carry `expectedRevision` + artifact `expectedWriteRevision` and serialize on the parent project row.
 - **Planning transitions during deferred workspace persistence**: remaining narrow typed transitions are `feature-canvas-saved`, `planning-step-saved`, `spec-handoff-committed`, `prd-workspace-saved`, `workspace-saved`. The four obsolete P05 transition-only types are removed. `feature-canvas-saved`, `planning-step-saved`, and `spec-handoff-committed` require active `features` stage and a complete consistent P05 source chain (confirmed Discovery + Tech Stack draft + handoff); `prd-workspace-saved` requires the project already at `workspace` (so no transition can bypass P05 to enter later stages). Deferred artifact content remains browser-local and is not fully server-validated.
-- Deferred workspace artifacts (Build and assistant state, plus Design Assistant proposal metadata) remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until later phases migrate them. Feature Canvas/Wireframe (P07), Spec/AC (P08) and Design content/direction/layout/history (P09) are canonical PostgreSQL. Retired overlay fields are ignored by active reads/writes and canonical PostgreSQL values always win. Cross-device synchronization is available for everything canonical.
+- Deferred workspace artifacts (assistant conversations/proposals, Build Assistant metadata and prototype CLI state) remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until the Workspace Assistant migrates. Feature Canvas/Wireframe (P07), Spec/AC (P08), Design content/direction/layout/history (P09) and Build plan/progress/layout/history (P10) are canonical PostgreSQL. Retired overlay fields are ignored by active reads/writes and canonical PostgreSQL values always win. Cross-device synchronization is available for everything canonical.
 
 ## Artifact Dependencies
 
@@ -80,7 +80,7 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 | PRD generation / assistant             | Feature graph / instruction              | PRD document                                                  | Yes       | P08 durable `spec.generate-document` + canonical acceptance; assistant remains transitional  |
 | AC generation / assistant              | PRD document / instruction               | AC document                                                   | Yes       | P08 durable `ac.generate-criteria` + canonical acceptance; assistant remains transitional    |
 | Design generation / assistant          | PRD + AC / instruction                   | Screens                                                       | No        | P09 durable `design.generate-screens` + canonical acceptance; assistant remains transitional |
-| Task generation / assistant            | AC + features / instruction              | Task plan                                                     | Yes       | Deferred P10                                                                                 |
+| Task generation / assistant            | AC + features + Design / instruction     | Build plan                                                    | No        | P10 durable `build.generate-plan` + canonical acceptance; assistant remains transitional     |
 
 ### Non-AI Deterministic Operations
 
@@ -176,7 +176,38 @@ Layout:  lock project → artifact; check layout revision; validate frame
          layout revision; no history, no AI usage, no project revision.
 ```
 
-### Version Restoration (P08/P09 implemented)
+### Build Workspace Mutations (P10 implemented)
+
+```
+Plan:     lock project → Build artifact; check plan write revision; apply one
+          narrow domain command (edit/add/remove/duplicate/split/dependencies/
+          acknowledge) to the locked current tasks; validate references and the
+          complete dependency graph; advance plan write revision (plus progress
+          and layout revisions when task membership changed); bump project revision.
+Progress: lock project → Build artifact; check progress write revision; apply a
+          status change (server timestamp, manual provenance) or validate board
+          ordering; advance only progress revision.
+Layout:   lock project → Build artifact; check layout revision; validate
+          positions/viewport/zoom/active view/selection; advance only layout
+          revision; no history, no AI usage, no project revision.
+```
+
+### Build Generation and Acceptance (P10 implemented)
+
+```
+1. Authenticate → owner-scoped workspace project (active, workspace stage)
+2. Resolve canonical Spec, AC, Feature Canvas, Tech Stack and applicable Design;
+   enforce AC freshness/validity/coverage and Design prerequisite
+3. Register durable build.generate-plan operation with server-computed revisions
+4. Worker: claim → execute one bounded structured call with repair → validate
+   references/graph → re-check sources → persist result/usage → finalize
+5. Acceptance (separate transaction): lock project → Spec → AC → Design → Build;
+   verify stored successful operation + all source revisions; reject an existing
+   artifact unless this exact operation was already accepted; insert artifact,
+   initial layout, board order, progress and generated version; COMMIT
+```
+
+### Version Restoration (P08/P09/P10 implemented)
 
 ```
 1. Authenticate + authorize (owner)
@@ -186,6 +217,8 @@ Layout:  lock project → artifact; check layout revision; validate frame
 5. UPDATE the current document with the snapshot (new write revision)
 6. INSERT a new version entry (source='restored', restored_from_version_id)
 7. Design: restore historical direction/provenance and reconcile layout by screen id
+   Build: keep newer progress for unchanged task scope, reset changed tasks to
+          To do with review, reconcile map positions by stable task id
 8. Recompute downstream drift; COMMIT
 ```
 
@@ -234,7 +267,10 @@ Layout:  lock project → artifact; check layout revision; validate frame
 - Only `meaningfulRevision` advances on explicit commit/save; autosave updates `documentRevision`.
 - AC workspace state saves on edit with `revision` check.
 - Design content saves with `baseVersionId` + `expectedWriteRevision`; Design layout saves with `expectedLayoutRevision` on a debounced interaction boundary (never per pointer move). Layout never advances content.
-- Task workspace saves with `expectedUpdatedAt` staleness check.
+- Task workspace plan saves require `planWriteRevision`; progress saves require
+  `progressWriteRevision`; layout saves require `layoutRevision`. A stale write
+  is rejected explicitly. A status change never invalidates the plan, and a
+  layout change never creates a plan revision.
 
 ### Regeneration Behavior
 

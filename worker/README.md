@@ -2,12 +2,12 @@
 
 Standalone Node.js worker for durable AI operations, built on the installed `pg-boss` v12 and shared server-only AI execution modules.
 
-## Current Status (P09)
+## Current Status (P10)
 
 - **Status:** Active executable worker foundation.
 - **Entry point:** `worker/index.ts` → `runWorkerMain()` in `src/server/ai/worker-entry.ts`.
 - **Queue:** `ai-operation-execute` (queue protocol in `src/server/ai/worker-protocol.ts`).
-- **Registered durable handlers:** `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document`, `ac.generate-criteria` (P08) and `design.generate-screens` (P09).
+- **Registered durable handlers:** `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document`, `ac.generate-criteria` (P08), `design.generate-screens` (P09) and `build.generate-plan` (P10).
 - **Web application behavior:** `pnpm dev` never starts or registers this worker. Interactive Discovery and Tech Stack operations execute in the web process; durable worker-backed operations require `pnpm worker`. Restart any worker that predates the latest operation types.
 
 ## Commands
@@ -45,7 +45,7 @@ No worker handlers, polling loops, or queue registration run in the web process.
   - `expectedStackWriteRevision`
   - `expectedProjectRevision`
   - `expectedStackRevision`
-- No provider key, session cookie, raw prompt, arbitrary instructions, or full project record is placed in the job payload or executable input. The worker resolves canonical project context from PostgreSQL. P07–P09 operations use their own strict executable-input schemas documented in [workspace-persistence](../docs/backend/workspace-persistence.md) and [design-persistence](../docs/backend/design-persistence.md).
+- No provider key, session cookie, raw prompt, arbitrary instructions, or full project record is placed in the job payload or executable input. The worker resolves canonical project context from PostgreSQL. P07–P10 operations use their own strict executable-input schemas documented in [workspace-persistence](../docs/backend/workspace-persistence.md), [design-persistence](../docs/backend/design-persistence.md) and [build-persistence](../docs/backend/build-persistence.md).
 
 ## Dispatch and Consistency
 
@@ -153,6 +153,31 @@ payload.
   `tests/unit/p09-design-integration.test.ts` (including running cancellation)
   and one opt-in live operation via `RUN_P09_LIVE_TEST=1 pnpm exec vitest run
   tests/unit/p09-live-generation.test.ts`.
+
+Advanced recovery remains P11.
+
+## Build Generation (P10)
+
+Run `pnpm worker` alongside `pnpm dev`. The existing `ai-operation-execute`
+queue handles `build.generate-plan` with `{ operationId }` as the job payload.
+
+- Executable input stores only server-computed revisions: project, Spec
+  document id/document/meaningful/write, AC document id/revision/write and source
+  Spec revisions, Feature Canvas hierarchy, Tech Stack revision, applicable
+  Design artifact id/version/content revision/direction revision, and a bounded
+  instruction.
+- The worker reloads the canonical Spec, AC, Feature Canvas, Tech Stack and
+  applicable Design from PostgreSQL. One bounded structured call produces an
+  adaptive implementation plan; the server validates every reference and the
+  complete dependency graph, constructs canonical identities, status, layout
+  and provenance, and re-checks sources before finalizing.
+- A successful result is not an artifact: `acceptBuildGenerationFn` accepts it
+  atomically with the initial layout, board order, progress state and generated
+  version. Plan, progress and layout are then edited through independent
+  revision-checked operations.
+- Verification: deterministic worker-handler coverage in
+  `tests/unit/p10-build-integration.test.ts` and one opt-in live operation via
+  `RUN_P10_LIVE_TEST=1 pnpm exec vitest run tests/unit/p10-live-generation.test.ts`.
 
 Advanced recovery remains P11.
 

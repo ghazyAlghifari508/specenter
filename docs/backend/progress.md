@@ -14,9 +14,9 @@
 | P07 starting HEAD      | `2f49694`                                                                                     |
 | P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                            |
 | P08 starting HEAD      | `8a7b870`                                                                                     |
-| Latest completed phase | P08 (manual verification explicitly confirmed by the user)                                    |
-| Current phase          | P09 (implementation and automated verification complete; manual browser verification pending) |
-| Next phase             | P10 — Build                                                                                   |
+| Latest completed phase | P09 (manual verification explicitly confirmed by the user)                                    |
+| Current phase          | P10 (implementation and automated verification complete; manual browser verification pending) |
+| Next phase             | P11 — Durable recovery and production reliability                                             |
 | Outstanding blockers   | None technical                                                                                |
 | Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                     |
 
@@ -33,7 +33,8 @@
 | P06   | ✅ Complete (manual UI checklist confirmed by user)                          | `fullstack` | (see commits)                   |
 | P07   | ✅ Complete (implementation; user-reported manual verified)                  | `fullstack` | `400e3e2` + `306968c`           |
 | P08   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P08 commits)                   |
-| P09   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P09 commits)                   |
+| P09   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P09 commits)                   |
+| P10   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P10 commits)                   |
 
 ## Branch Summary
 
@@ -130,13 +131,25 @@ Implemented real AI Design generation with durable execution, canonical PostgreS
 - Overlay retirement: Design content, direction, layout and history authority removed from LocalStorage while deferred Design Assistant proposal metadata, Build state and other deferred artifacts are preserved; legacy raw data is untouched (UD06).
 - Documentation: `docs/backend/design-persistence.md`, `docs/backend/phases/P09.md`, and updates to architecture/data-model/workflows/decisions/database/ai-execution/workspace-persistence/migration-matrix/progress and `worker/README.md`.
 
+## P10 Summary
+
+Implemented real AI Build plan generation with durable execution, canonical PostgreSQL plan/progress/layout persistence, immutable version history, server-authoritative acceptance and narrow revision-checked mutations, while preserving the existing Build workspace UI:
+
+- Canonical storage (`src/db/schema/build.ts`; migration `drizzle/0010_familiar_meggan.sql`): `task_artifacts` (plan content, implementation progress and layout with independent integer write revisions, captured source provenance, review acknowledgment) and `task_versions` (immutable snapshots with historical provenance and partial-unique generation/proposal identities), project ownership FKs.
+- Real durable generation (`build.generate-plan`): server-only source resolution over canonical Spec, AC, Feature Canvas, accepted Tech Stack and applicable Design with AC/Design freshness rules and existing coverage/validity preconditions; one bounded structured call with repair; a bounded model contract; server-constructed identities/status/layout/provenance; full reference and dependency-graph validation; no prototype fallback.
+- Server-authoritative acceptance: `acceptBuildGenerationRow` accepts only successful stored operations in one transaction (project → Spec → AC → Design → Build), creates the artifact, initial layout, board order, progress state and initial version atomically and is idempotent without resetting edits.
+- Canonical workspace: independent plan/progress/layout mutations with write-revision preconditions, checkpoints, proposal application, restoration, owner-scoped retrieval and derived `tasksNeedsReview`.
+- Runtime integration: production adapter `src/services/build-generation-client.ts`, durable start/status/recovery/acceptance in `generation-manager.ts`, and the task workspace page persisting through canonical mutations.
+- Overlay retirement: Build content, progress, layout and history authority removed from LocalStorage while deferred Build conversations/proposals and the prototype CLI simulation are preserved under a strict deferred-only projection; legacy raw data is untouched (UD06).
+- Documentation: `docs/backend/build-persistence.md`, `docs/backend/phases/P10.md`, and updates to architecture/data-model/workflows/decisions/database/workspace-persistence/design-persistence/migration-matrix/roadmap/progress and `worker/README.md`.
+
 ## Completed Migration Responsibilities
 
 - P03: M01 Auth, M02 Session, M04 Account, M20 Onboarding (see `migration-matrix.md`).
 - P04: M03 Projects CRUD/ownership/lifecycle persisted; M03 remainder then P05–P10.
 - P05: M03 Discovery/Tech Stack operations persisted; M05 Discovery persistence complete; M06 Tech Stack persistence complete.
 - P06: M05 Discovery AI generation complete (idea analysis, adaptive/follow-up questions, single/recommend-all answers); M06 Tech Stack recommendations + category retry complete and real provider/worker verified. P07 adds durable Feature Generation. Compatibility remains deterministic domain logic. M07–M22 remain owned by later phases.
-- Deferred workspace artifacts (Build, assistant conversations/proposals and Design proposal metadata) still use the browser-local overlay `specenter.project-artifacts.v1`; Feature Canvas/Wireframe (P07), Spec/AC (P08) and Design (P09) are canonical.
+- Deferred workspace artifacts (assistant conversations/proposals, Build Assistant metadata and prototype CLI state) still use the browser-local overlay `specenter.project-artifacts.v1`; Feature Canvas/Wireframe (P07), Spec/AC (P08), Design (P09) and Build (P10) are canonical.
 
 ## Verification Results (P05 final)
 
@@ -200,6 +213,21 @@ Implemented real AI Design generation with durable execution, canonical PostgreS
 - Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
 - Manual P09 UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P09.md`).
 
+## Verification Results (P10 current)
+
+- Typecheck (`pnpm typecheck`): PASS.
+- Lint (`pnpm lint`): PASS (0 errors; existing repository warnings only).
+- Format (`pnpm format:check`): all P10 files formatted. Repository-wide check still reports the pre-existing user-owned prompt files (`docs/prompts/p1.md`–`p4.md`) and `drizzle/meta/0001_snapshot.json`.
+- Full unit suite (`pnpm test`, live tests gated off): 1,282 passed, 7 failed, 6 skipped (1,295 total). The failures were the known baseline `tests/unit/billing-ui.test.tsx` F19 assertion plus 6 assertions in `ai-discovery-analysis`, `feature-canvas-ui-and-prd` and `prd-document-rendering`; those three files pass in isolation under the documented parallel-load interference and no P10 test failed. The skipped tests are the opt-in live provider suites.
+- P10 focused suites: `p10-build-domain` (15: adaptive phases, canonical construction, invalid phase/feature/subfeature/requirement/criterion/Design references, duplicate keys, unknown/self/duplicate dependencies, cycle detection on canonical write, oversized plans, canonical identity/cross-project/phase/reference validation), `p10-build-integration` (3: full durable Build workflow on PostgreSQL including acceptance, plan/progress/layout concurrency, versions, restoration, proposal application and honest source drift; stale Spec acceptance rejection; source change during execution), `p10-build-overlay` (5), `p10-generation-manager` (3).
+- P10 opt-in live 9Router verification (`RUN_P10_LIVE_TEST=1 pnpm exec vitest run tests/unit/p10-live-generation.test.ts`): PASS. One real Build operation was executed by the real pg-boss worker against model `specenter`; the provider produced an invalid feature reference on the first attempt, the bounded repair returned a valid plan, usage records were persisted, and the accepted artifact was retrieved from PostgreSQL with valid references, dependency graph and idempotent acceptance retry.
+- Migration generation/review/apply/rerun: PASS (`drizzle/0010_familiar_meggan.sql`; 11 migrations recorded; a second `pnpm db:migrate` applied nothing). `pnpm db:check` PASS; `pnpm db:migrations` recorded unchanged.
+- Existing data preservation: PASS as far as the local database allows. The migration is additive (two new tables/indexes). Counts before the rerun (after one earlier P10 test run left one disposable artifact): 1 user, 5 accounts, 9 projects, 35 execution operations, 26 attempts, 26 usage records, 1 task artifact/version, 11 migrations. Disposable test-owned rows from an earlier failed run were removed with an ownership-scoped procedure (test account `p04-*@example.test`). After the rerun: 1 user, 4 accounts, 6 projects, 20 execution operations, 26 attempts, 26 usage records, 0 task artifacts/versions, 11 migrations. No user project was touched.
+- Production build (`pnpm build`): PASS (server-only boundary enforced; Build server modules are server chunks only).
+- Standalone worker startup (`pnpm worker`): PASS (queue `ai-operation-execute`, concurrency 2, no web-process dependency; graceful stop covered by worker integration/entry tests).
+- Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
+- Manual P10 UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P10.md`).
+
 ## Remaining Limitations
 
 - P07 uses the configured provider and pg-boss queue for Feature Generation. The original prototype helper is retained for isolated fixtures.
@@ -207,8 +235,11 @@ Implemented real AI Design generation with durable execution, canonical PostgreS
 - P06 commercial entitlement/quota enforcement is not implemented (UD02/UD03 unresolved); interim operational safeguards are not subscription limits. No token-to-credit conversion exists.
 - Streaming transport helper and execution boundary are implemented/live-verified, but no P06 product UI consumes streaming yet; P08–P10 will add operation-specific authenticated streaming routes.
 - Platform-dependent console signal delivery limited direct `pnpm worker` SIGTERM observation on Windows; graceful shutdown logic is covered by worker-handle integration and signal lifecycle unit tests.
-- The user confirmed the P06 manual UI checklist and the P07 and P08 manual verification. P09 browser verification remains pending.
-- Deferred workspace artifacts still browser-local: assistant conversations/proposals (Spec/AC/Build) and Design proposal metadata, plus Build workspace state. They do not sync across devices; the later Assistant migration and P10 own them. Spec, AC and Design documents, versions, layout and freshness are canonical.
+- The user confirmed the P06 manual UI checklist and the P07, P08 and P09 manual verification. P10 browser verification remains pending.
+- Deferred workspace artifacts still browser-local: assistant conversations/proposals (Spec/AC/Build), Design proposal metadata, and the prototype CLI simulation. They do not sync across devices; the Workspace Assistant migration owns them. Spec, AC, Design and Build documents, versions, layout, progress and freshness are canonical.
+- P10 Build Generation is real and durable, but the Build workspace still needs manual browser assessment (visual/interaction quality); automated browser QA was not run.
+- Build task editing, dependency editing and Board drag-and-drop have no product UI yet; the canonical server mutations are covered by automated integration tests instead. No new UI was invented.
+- Build CLI integration (M22) remains deferred: no real CLI transport, credential lifecycle or authorization contract exists, and simulated CLI events cannot mutate canonical progress. Real Build Assistant generation (M14) is also not migrated.
 - P09 Design Generation is real and durable, but visual quality of generated screens still requires manual browser assessment; automated browser QA was not run. Design version comparison has no existing UI and was not invented.
 - Design Assistant proposal metadata remains deferred; real Assistant chat generation, new AI frame/element editing operations and full conversation persistence are not migrated (M13 not migrated).
 - P08 does not migrate real Workspace Assistant generation, full assistant conversation persistence or proposal tables; existing proposal application uses canonical document mutation boundaries with deferred conversation state.
@@ -228,7 +259,8 @@ Implemented real AI Design generation with durable execution, canonical PostgreS
 - P06 checklist: see `docs/backend/phases/P06.md` → “Manual Verification Checklist (P06)” (user-reported confirmed).
 - P07 checklist: see `docs/backend/phases/P07.md` (user-reported confirmed).
 - P08 checklist: see `docs/backend/phases/P08.md` → “Manual verification”. Summary: start `pnpm dev` and a fresh `pnpm worker` (restart any worker that predates P08); use a disposable or P07-complete project; generate Spec and check queued/running behavior and durable recovery after refresh; edit Spec and refresh; exercise version creation/comparison/restoration; generate AC from the current Spec; verify traceability; edit AC and refresh; compare/restore AC versions; modify the Spec meaningfully and check AC review behavior; open the same project in another browser with the same account; test Cancel and retry. Do not repeat P03–P07 setup checks. (User-confirmed.)
-- P09 checklist: see `docs/backend/phases/P09.md` → “Manual verification”. Summary: start `pnpm dev` and a fresh `pnpm worker`; use a disposable UI-bearing project with committed Spec and AC; trigger Generate Design; verify truthful status, project-specific screens, Wireframe/Direction consistency and visual quality; refresh during generation; move frames, pan/zoom and switch devices without HTML reload; refresh and verify layout; use element selection, inline editing, Edit Tool, undo/redo; refresh and verify content; apply a proposal; preview/restore a version; change the Spec and verify the review banner without regeneration; retrieve the project in another browser; cancel/retry a separate generation; verify a non-UI project skips Design.
+- P09 checklist: see `docs/backend/phases/P09.md` → “Manual verification” (user-confirmed; not repeated here).
+- P10 checklist: see `docs/backend/phases/P10.md` → “Manual verification”. Summary: start `pnpm dev` and a fresh `pnpm worker`; open a disposable project with committed Spec, AC and applicable Design (or a non-UI project); trigger Generate Build; verify truthful status, project-specific phases/tasks, objectives/scope/verification, traceability, Map hierarchy and dependencies; refresh during generation; switch Phases/Map/Board; exercise version history and restoration; apply an existing Build proposal; export the plan; modify an upstream artifact and verify honest review behavior without losing tasks/progress/layout; open the same project in another browser; cancel/retry a separate generation; verify a non-UI project skips Design.
 
 ## Unresolved User Decisions
 
@@ -258,11 +290,13 @@ Implemented real AI Design generation with durable execution, canonical PostgreS
 | AI Execution (P06)         | `docs/backend/ai-execution.md`          |
 | Spec/AC Persistence (P08)  | `docs/backend/workspace-persistence.md` |
 | Design Persistence (P09)   | `docs/backend/design-persistence.md`    |
+| Build Persistence (P10)    | `docs/backend/build-persistence.md`     |
 | Worker                     | `worker/README.md`                      |
 | P06 Handoff                | `docs/backend/phases/P06.md`            |
 | P07 Handoff                | `docs/backend/phases/P07.md`            |
 | P08 Handoff                | `docs/backend/phases/P08.md`            |
 | P09 Handoff                | `docs/backend/phases/P09.md`            |
+| P10 Handoff                | `docs/backend/phases/P10.md`            |
 | Progress                   | `docs/backend/progress.md`              |
 | P00 Handoff                | `docs/backend/phases/P00.md`            |
 | P01 Handoff                | `docs/backend/phases/P01.md`            |
