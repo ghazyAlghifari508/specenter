@@ -25,7 +25,7 @@ import {
   useArchivePackageMutation,
   useSavePackageMutation,
 } from '@/features/admin/hooks/use-admin-catalog'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import {
   formatCountLabel,
   formatMinorAsMajorInput,
@@ -44,7 +44,7 @@ const AVAILABILITY_OPTIONS = [
 export function PackageDialog({
   entry,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   entry?: AdminPackageSummary

@@ -31,7 +31,7 @@ import {
 } from '@/features/admin/shared/admin-controls'
 import { AdminNumberedPagination } from '@/features/admin/shared/numbered-pagination'
 import { AdminSubscriptionSourceText } from '@/features/admin/shared/admin-status-text'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import { GrantSubscriptionDialog } from './subscription-action-dialogs'
 
 const PLAN_FILTER_OPTIONS = [
@@ -118,7 +118,7 @@ export interface AdminSubscriptionsPageProps {
 }
 
 export function AdminSubscriptionsPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   initialFilter,
   initialPage = 1,
   initialPageSize = ADMIN_DEFAULT_PAGE_SIZE,

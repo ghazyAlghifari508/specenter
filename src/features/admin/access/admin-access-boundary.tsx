@@ -7,7 +7,8 @@ import { useSessionStore } from '@/stores/session'
 import { GenerationStateScreen } from '@/components/brand'
 import { AccessDenied } from './access-denied'
 
-export const adminAccessQueryKey = ['admin-access'] as const
+export const adminAccessQueryKey = (accountId: string | null) =>
+  ['admin-access', accountId ?? 'anonymous'] as const
 
 /**
  * Administrative route boundary.
@@ -23,11 +24,12 @@ export const adminAccessQueryKey = ['admin-access'] as const
 export function AdminAccessBoundary({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const status = useSessionStore((state) => state.status)
+  const accountId = useSessionStore((state) => state.user?.id ?? null)
   const authenticated = status === 'authenticated'
   const locationHref = useRouterState({ select: (state) => state.location.href })
 
   const accessQuery = useQuery({
-    queryKey: adminAccessQueryKey,
+    queryKey: adminAccessQueryKey(accountId),
     queryFn: () => fetchAdminAccessFn(),
     enabled: authenticated,
     staleTime: 30_000,

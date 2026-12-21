@@ -797,17 +797,15 @@ function buildUsage(
   percent: number,
   status: 'available' | 'inactive',
 ): AdminSubscriptionRecord['usage'] {
-  const granted = getDemoMonthlyAllowance(user.planId)
+  const allowance = getDemoMonthlyAllowance(user.planId)
   return {
     status,
-    monthlyGranted: granted,
-    monthlyUsed: percentOf(granted, percent),
-    monthlyResetAt: user.subscriptionEndsAt,
-    extraGranted: granted > 100 ? 50 : 0,
-    extraUsed: 0,
-    periodId: `period-${user.id}`,
-    revision: 1,
-    consumedOperationIds: [],
+    allowance,
+    consumed: percentOf(allowance, percent),
+    reserved: 0,
+    periodStart: user.subscriptionStartedAt,
+    periodEnd: user.subscriptionEndsAt,
+    policyVersion: `fixture-policy-${user.planId}`,
   }
 }
 
@@ -835,6 +833,7 @@ function buildSubscriptions(
       source: position % 11 === 5 ? 'granted' : 'paid',
       subscription: {
         planId: user.planId,
+        effectivePlanId: user.subscriptionStatus === 'expired' ? 'free' : user.planId,
         status: user.subscriptionStatus,
         billingInterval: user.subscriptionInterval,
         periodStart: user.subscriptionStartedAt,
@@ -842,6 +841,8 @@ function buildSubscriptions(
         cancelAtPeriodEnd: user.subscriptionStatus === 'ending',
         scheduledPlanId: null,
         revision: 1,
+        paidEntitlementActive:
+          user.subscriptionStatus === 'active' || user.subscriptionStatus === 'ending',
       },
       usage: buildUsage(user, percent, 'available'),
       linkedTransactionId: latestTransaction?.id ?? null,
@@ -861,6 +862,7 @@ function buildSubscriptions(
       source: 'paid',
       subscription: {
         planId: user.planId,
+        effectivePlanId: user.subscriptionStatus === 'expired' ? 'free' : user.planId,
         status: user.subscriptionStatus,
         billingInterval: user.subscriptionInterval,
         periodStart: user.subscriptionStartedAt,
@@ -868,6 +870,8 @@ function buildSubscriptions(
         cancelAtPeriodEnd: false,
         scheduledPlanId: null,
         revision: 1,
+        paidEntitlementActive:
+          user.subscriptionStatus === 'active' || user.subscriptionStatus === 'ending',
       },
       usage: buildUsage(user, pick(PAID_USAGE_PERCENTS, index + 3), 'inactive'),
       linkedTransactionId: null,
@@ -884,8 +888,11 @@ function patchUsagePercents(
 ): void {
   const percentByAccount = new Map<string, number>()
   for (const subscription of subscriptions) {
-    const granted = subscription.usage.monthlyGranted
-    const percent = granted === 0 ? 0 : Math.round((subscription.usage.monthlyUsed / granted) * 100)
+    const allowance = subscription.usage.allowance
+    const percent =
+      allowance === null || allowance === 0
+        ? 0
+        : Math.round((subscription.usage.consumed / allowance) * 100)
     percentByAccount.set(subscription.accountId, percent)
   }
 

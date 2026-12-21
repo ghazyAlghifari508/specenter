@@ -23,6 +23,7 @@ export const ADMIN_SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionLifecycle, str
 
 export const ADMIN_SUBSCRIPTION_SOURCE_LABELS: Record<AdminSubscriptionSource, string> = {
   paid: 'Paid',
+  free: 'Free',
   granted: 'Granted',
 }
 

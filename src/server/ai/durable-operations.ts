@@ -483,6 +483,39 @@ async function persistWorkerJobId(operationId: string, jobId: string): Promise<v
   }
 }
 
+export interface QueuedDispatchReconciliation {
+  status: 'reconciled' | 'not-found' | 'not-queued' | 'ambiguous' | 'dispatch-unavailable'
+  operationId: string
+}
+
+/**
+ * Narrow administrative dispatch reconciliation for one queued operation.
+ *
+ * Reuses the idempotent enqueue path (the operation row is the dispatch intent),
+ * never resets attempts, status or fencing generation, never creates a new
+ * generation, and never calls the provider. Operations with a registered
+ * provider attempt are ambiguous and are refused.
+ */
+export async function reconcileQueuedOperationDispatch(
+  operationId: string,
+): Promise<QueuedDispatchReconciliation> {
+  const operation = await getOperationById(operationId).catch(() => null)
+  if (!operation) return { status: 'not-found', operationId }
+  if (operation.status !== 'queued') return { status: 'not-queued', operationId }
+  if (operation.attemptCount > 0 || operation.executionOwner !== null) {
+    return { status: 'ambiguous', operationId }
+  }
+  const result = await enqueueRegisteredOperation(
+    operationId,
+    enqueueAiOperation,
+    defaultDurableJobLookup,
+    DEFAULT_AI_RELIABILITY_CONFIG.maxDispatchAttempts,
+  )
+  return result.ok
+    ? { status: 'reconciled', operationId }
+    : { status: 'dispatch-unavailable', operationId }
+}
+
 export async function startDurableTechStackRecommendationOperation(
   input: unknown,
   request?: Request,

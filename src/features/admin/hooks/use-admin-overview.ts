@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AdminOverviewPeriod } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminOverviewReader = Pick<AdminService, 'getOverview'>
 
@@ -19,7 +19,7 @@ export const adminQueryKeys = {
 export function useAdminOverviewQuery(
   accountId: string | null | undefined,
   period: AdminOverviewPeriod,
-  adminService: AdminOverviewReader = mockAdminService,
+  adminService: AdminOverviewReader = defaultAdminService,
   enabled = true,
 ) {
   return useQuery({

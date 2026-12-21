@@ -14,7 +14,7 @@ import {
   useVerifyPaymentStatusMutation,
   type AdminTransactionsService,
 } from '@/features/admin/hooks/use-admin-transactions'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 const ACTIVATION_LABELS: Record<FulfillmentStatus, string> = {
   'not-started': 'Not started',
@@ -39,7 +39,7 @@ export interface AdminTransactionDetailPageProps {
 
 export function AdminTransactionDetailPage({
   transactionId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
 }: AdminTransactionDetailPageProps) {
   const toast = useToast()
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
@@ -126,15 +126,14 @@ export function AdminTransactionDetailPage({
           {transaction.displayId} — {transaction.userDisplayName}
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={pending}
-            onClick={() => void handleVerify()}
-          >
+          <Button size="sm" disabled={pending} onClick={() => void handleVerify()}>
             Verify payment status
           </Button>
-          <Button size="sm" disabled={pending || !mismatch} onClick={() => void handleRetry()}>
+          <Button
+            size="sm"
+            disabled={pending || transaction.fulfillmentStatus !== 'pending'}
+            onClick={() => void handleRetry()}
+          >
             Retry activation
           </Button>
         </div>
@@ -149,12 +148,23 @@ export function AdminTransactionDetailPage({
       {mismatch ? (
         <div className="rounded-[10px] border border-border bg-surface-subtle px-4 py-3.5">
           <p className="text-[13px] leading-[18px] font-medium text-foreground">
-            Activation mismatch detected
+            Payment record mismatch
           </p>
           <p className="mt-1 text-[12px] leading-[18px] text-foreground-secondary">
-            Payment status: {adminTransactionStatusLabel(transaction.status)} — Subscription
-            activation: {ACTIVATION_LABELS[transaction.fulfillmentStatus]}. Retry activation without
-            charging the user again.
+            The verified amount differs from the immutable purchase snapshot. Reconciliation
+            updates provider state only; it never rewrites the snapshot.
+          </p>
+        </div>
+      ) : null}
+
+      {transaction.fulfillmentStatus === 'requires-review' ? (
+        <div className="rounded-[10px] border border-border bg-surface-subtle px-4 py-3.5">
+          <p className="text-[13px] leading-[18px] font-medium text-foreground">
+            Activation requires review
+          </p>
+          <p className="mt-1 text-[12px] leading-[18px] text-foreground-secondary">
+            An unresolved commercial transition blocks activation. Retrying cannot bypass it;
+            inspect the subscription state instead.
           </p>
         </div>
       ) : null}

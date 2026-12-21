@@ -7,28 +7,28 @@ type AttentionRow =
   | {
       id: 'pending-payments'
       label: string
-      count: number
+      count: number | null
       to: '/admin/transactions'
       search: { status: 'pending' }
     }
   | {
       id: 'failed-generations'
       label: string
-      count: number
+      count: number | null
       to: '/admin/ai-operations'
       search: { status: 'failed' }
     }
   | {
       id: 'cli-sync-failures'
       label: string
-      count: number
+      count: number | null
       to: '/admin/system-health'
       search: { issue: 'cli-sync' }
     }
   | {
       id: 'subscriptions-ending'
       label: string
-      count: number
+      count: number | null
       to: '/admin/subscriptions'
       search: { filter: 'ending' }
     }
@@ -139,7 +139,7 @@ export function NeedsAttention({ attention }: { attention: AdminAttentionSummary
             <AttentionRowLink row={row}>
               <span>{row.label}</span>
               <span className="flex items-center gap-1">
-                <span>{row.count}</span>
+                <span>{row.count ?? 'Unavailable'}</span>
                 <ChevronRight className="size-3.5 text-foreground-muted" aria-hidden="true" />
               </span>
             </AttentionRowLink>

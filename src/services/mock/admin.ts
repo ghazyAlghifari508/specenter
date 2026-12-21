@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { getDemoMonthlyAllowance } from '@/features/billing/domain/billing-catalog'
-import type { UsageBalance } from '@/features/billing/domain/billing-schema'
 import {
   ADMIN_REPORTING_CURRENCY,
   AdminPackageInputSchema,
@@ -140,11 +139,11 @@ function percentOf(granted: number, percent: number): number {
   return Math.round((granted * percent) / 100)
 }
 
-function usagePercent(usage: UsageBalance): number | null {
-  if (usage.monthlyGranted <= 0) {
+function usagePercent(usage: AdminSubscriptionRecord['usage']): number | null {
+  if (usage.allowance === null || usage.allowance <= 0) {
     return null
   }
-  return Math.min(100, Math.max(0, Math.round((usage.monthlyUsed / usage.monthlyGranted) * 100)))
+  return Math.min(100, Math.max(0, Math.round((usage.consumed / usage.allowance) * 100)))
 }
 
 function validateInput<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -160,12 +159,12 @@ function validateInput<T>(schema: z.ZodType<T>, input: unknown): T {
 }
 
 const SYSTEM_SERVICES: AdminSystemHealthService[] = [
-  { id: 'application-api', name: 'Application API', status: 'operational' },
-  { id: 'database', name: 'Database', status: 'operational' },
-  { id: 'background-workers', name: 'Background workers', status: 'operational' },
-  { id: 'ai-provider', name: 'AI provider', status: 'degraded' },
-  { id: 'payment-integration', name: 'Payment integration', status: 'operational' },
-  { id: 'cli-synchronization', name: 'CLI synchronization', status: 'operational' },
+  { id: 'application-api', name: 'Application API', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
+  { id: 'database', name: 'Database', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
+  { id: 'background-workers', name: 'Background workers', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
+  { id: 'ai-provider', name: 'AI provider', status: 'degraded', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
+  { id: 'payment-integration', name: 'Payment integration', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
+  { id: 'cli-synchronization', name: 'CLI synchronization', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
 ]
 
 const BACKGROUND_JOBS = { queued: 4, running: 2, failed: 5 } as const
@@ -479,7 +478,16 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
     const userCount = dataset.users.filter(
       (user) => (resolveUser(state, user.id) ?? user).planId === plan.id,
     ).length
-    return { ...plan, userCount }
+    return {
+      ...plan,
+      userCount,
+      projectLimit: null,
+      checkoutMonthlyAmount: null,
+      checkoutYearlyAmount: null,
+      checkoutCurrency: 'IDR',
+      checkoutAvailable: false,
+      configurationVersion: 'prototype-fixture',
+    }
   }
 
   function allPackages(state: PersistedAdminState): AdminPackageEntry[] {
@@ -572,6 +580,32 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
       userDisplayId: user?.userId ?? null,
       userDisplayName: user?.displayName ?? null,
       accountStatus: resolveAccountStatus(resolveRestriction(state, operation.accountId)),
+      attempts: [],
+      usage: [],
+      providerUsage: {
+        recordCount: 0,
+        reported: 0,
+        missing: 0,
+        unknown: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        totalTokens: 0,
+      },
+      recovery: {
+        executionMode: 'worker',
+        attemptCount: 0,
+        dispatchAttempts: 0,
+        recoveryAttempts: 0,
+        lastRecoveryAt: null,
+        interruptionReason: null,
+        executionOwned: false,
+        executionGeneration: 0,
+        leaseExpiresAt: null,
+        lastHeartbeatAt: null,
+      },
+      cancellation: { requested: false, cancelledAt: null },
+      acceptance: 'unknown',
+      resultAvailable: false,
     }
   }
 
@@ -1002,6 +1036,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         source: 'granted',
         subscription: {
           planId: input.planId,
+          effectivePlanId: input.planId,
           status: 'active',
           billingInterval: 'monthly',
           periodStart: nowIso,
@@ -1009,17 +1044,16 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
           cancelAtPeriodEnd: false,
           scheduledPlanId: null,
           revision: 1,
+          paidEntitlementActive: true,
         },
         usage: {
           status: 'available',
-          monthlyGranted: granted,
-          monthlyUsed: 0,
-          monthlyResetAt: input.periodEnd,
-          extraGranted: 0,
-          extraUsed: 0,
-          periodId: `period-${user.id}-granted`,
-          revision: 1,
-          consumedOperationIds: [],
+          allowance: granted,
+          consumed: 0,
+          reserved: 0,
+          periodStart: nowIso,
+          periodEnd: input.periodEnd,
+          policyVersion: `fixture-${input.planId}`,
         },
         linkedTransactionId: null,
         updatedAt: nowIso,
@@ -1118,7 +1152,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
       const nextRecord: AdminSubscriptionRecord = {
         ...record,
         subscription: { ...record.subscription, periodEnd: input.newPeriodEnd },
-        usage: { ...record.usage, monthlyResetAt: input.newPeriodEnd },
+        usage: { ...record.usage, periodEnd: input.newPeriodEnd },
         updatedAt: nowIso,
       }
       let next = {
@@ -1152,7 +1186,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
       if (record.subscription.status === 'expired') {
         throw new AdminMutationError('invalid', 'The subscription has expired.')
       }
-      if (record.usage.monthlyGranted <= 0) {
+      if (record.usage.allowance === null || record.usage.allowance <= 0) {
         throw new AdminMutationError(
           'invalid',
           'The subscription has no monthly allowance to correct.',
@@ -1163,8 +1197,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
         ...record,
         usage: {
           ...record.usage,
-          monthlyUsed: percentOf(record.usage.monthlyGranted, input.correctedPercent),
-          revision: record.usage.revision + 1,
+          consumed: percentOf(record.usage.allowance, input.correctedPercent),
         },
         updatedAt: nowIso,
       }
@@ -1210,7 +1243,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
           scheduledPlanId: null,
           periodEnd: nowIso,
         },
-        usage: { ...record.usage, status: 'inactive', monthlyResetAt: nowIso },
+        usage: { ...record.usage, status: 'inactive', periodEnd: nowIso },
         updatedAt: nowIso,
       }
       let next = {

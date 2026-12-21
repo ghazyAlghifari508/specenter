@@ -209,8 +209,7 @@ describe('F23 transactions UI', () => {
     await mount(service(), `/admin/transactions/${unapplied.id}`)
 
     let text = document.body.textContent ?? ''
-    expect(text).toContain('Activation mismatch detected')
-    expect(text).toContain('Retry activation without charging the user again.')
+    expect(text).toContain('Payment record mismatch')
     expect(text).toContain(unapplied.providerReference)
     expect(text).toContain('Amount')
 
@@ -220,45 +219,31 @@ describe('F23 transactions UI', () => {
 
     text = document.body.textContent ?? ''
     expect(text).toContain('Activation retried')
-    expect(text).not.toContain('Activation mismatch detected')
+    expect(text).not.toContain('Payment record mismatch')
     expect(text).toContain('Applied')
   })
 })
 
 describe('F23 plans & pricing UI', () => {
-  it('reviews and confirms a plan price change', async () => {
+  it('presents the authoritative plan catalog as read-only', async () => {
     await mount(service(), '/admin/plans')
 
-    let text = document.body.textContent ?? ''
+    const text = document.body.textContent ?? ''
     expect(text).toContain('Plans & Pricing')
     expect(text).toContain('Free')
     expect(text).toContain('$19.00')
     expect(text).toContain('100 / mo — Extra usage: Enabled')
-    expect(text).toContain('Create plan')
+    expect(findButton('Create plan')?.disabled).toBe(true)
 
-    const editButtons = Array.from(document.querySelectorAll('button')).filter(
-      (button) => button.textContent?.trim() === 'Edit',
+    const viewButtons = Array.from(document.querySelectorAll('button')).filter(
+      (button) => button.textContent?.trim() === 'View',
     )
-    expect(editButtons).toHaveLength(3)
-    await click(editButtons[1] ?? null)
-
+    expect(viewButtons.length).toBeGreaterThanOrEqual(1)
+    await click(viewButtons[1] ?? null)
     expect(document.body.textContent).toContain('Edit plan — Pro')
-    await typeInto(document.querySelector<HTMLInputElement>('input[type="number"]'), '25.00')
-    await click(findButton('Review changes'))
-
-    text = document.body.textContent ?? ''
-    expect(text).toContain('Review plan changes')
-    expect(text).toContain('$19.00 → $25.00')
-    expect(text).toContain('Affected subscriptions')
-    expect(text).toContain('Next billing period')
-
-    await click(findButton('Confirm changes'))
-    text = document.body.textContent ?? ''
-    expect(text).toContain('Plan updated')
-    expect(text).toContain('$25.00')
   })
 
-  it('shows extra usage packages within the Plans surface', async () => {
+  it('shows extra usage packages with creation unavailable', async () => {
     await mount(service(), '/admin/plans')
 
     await click(findButton('Extra usage packages'))
@@ -266,10 +251,6 @@ describe('F23 plans & pricing UI', () => {
     expect(text).toContain('50 AI usage')
     expect(text).toContain('$9.00')
     expect(text).toContain('Pro, Max — One-time')
-    expect(text).toContain('Create package')
-
-    await click(findButton('Create package'))
-    expect(document.body.textContent).toContain('Create package')
-    expect(document.body.textContent).toContain('Eligible plans')
+    expect(findButton('Create package')?.disabled).toBe(true)
   })
 })

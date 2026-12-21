@@ -21,7 +21,7 @@ import {
   AdminPageHeader,
   AdminSearchInput,
 } from '@/features/admin/shared/admin-controls'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import { PackageDialog } from './package-dialog'
 import { PlanDialog } from './plan-dialog'
 
@@ -53,7 +53,7 @@ function matchesCatalogFilter(
 }
 
 export function AdminPlansPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
 }: {
   adminService?: AdminCatalogService
 }) {
@@ -98,9 +98,19 @@ export function AdminPlansPage({
       id: 'allowance',
       header: 'Monthly allowance',
       cell: (plan) =>
-        `${plan.monthlyAllowance} / mo — Extra usage: ${
-          plan.extraUsageEnabled ? 'Enabled' : 'Disabled'
-        }`,
+        `${
+          plan.monthlyAllowance === null
+            ? 'Not configured'
+            : `${plan.monthlyAllowance} / mo`
+        } — Extra usage: ${plan.extraUsageEnabled ? 'Enabled' : 'Disabled'}`,
+    },
+    {
+      id: 'checkout',
+      header: 'IDR checkout',
+      cell: (plan) =>
+        plan.checkoutAvailable
+          ? `${plan.checkoutCurrency} ${plan.checkoutMonthlyAmount ?? '—'} / ${plan.checkoutYearlyAmount ?? '—'}`
+          : 'Not configured',
     },
     { id: 'users', header: 'Users', cell: (plan) => formatAdminCount(plan.userCount) },
     {
@@ -117,7 +127,7 @@ export function AdminPlansPage({
           onClick={() => setDialog({ kind: 'plan', plan })}
           className="font-medium text-accent-text transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          {plan.availability === 'archived' ? 'View' : 'Edit'}
+          View
         </button>
       ),
     },
@@ -151,7 +161,7 @@ export function AdminPlansPage({
           onClick={() => setDialog({ kind: 'package', entry })}
           className="font-medium text-accent-text transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          {entry.availability === 'archived' ? 'View' : 'Edit'}
+          View
         </button>
       ),
     },
@@ -166,12 +176,19 @@ export function AdminPlansPage({
         actions={
           <Button
             size="sm"
-            onClick={() => setDialog(tab === 'plans' ? { kind: 'plan' } : { kind: 'package' })}
+            disabled
+            title="Pricing is environment-configured by the billing server and read-only here."
           >
             {tab === 'plans' ? 'Create plan' : 'Create package'}
           </Button>
         }
       />
+
+      <p className="-mt-3 text-[12px] leading-[16px] text-foreground-secondary">
+        Plan identity, entitlements and project limits come from the shared pricing catalog; payable
+        IDR amounts come from server environment configuration. Credit packages and top-ups are not
+        an approved commercial capability, so this catalog is read-only.
+      </p>
 
       <Tabs
         value={tab}

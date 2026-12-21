@@ -5,7 +5,7 @@ import type {
   AdminSubscriptionPage,
 } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminSubscriptionsReader = Pick<AdminService, 'listSubscriptions' | 'getSubscription'>
 export type AdminSubscriptionWriter = Pick<
@@ -31,7 +31,7 @@ export function useAdminSubscriptionsQuery(
   filter: AdminSubscriptionFilter,
   page: number,
   pageSize: number,
-  adminService: AdminSubscriptionsReader = mockAdminService,
+  adminService: AdminSubscriptionsReader = defaultAdminService,
 ) {
   return useQuery<AdminSubscriptionPage>({
     queryKey: adminSubscriptionQueryKeys.list(
@@ -56,7 +56,7 @@ export function useAdminSubscriptionsQuery(
 export function useAdminSubscriptionDetailQuery(
   adminAccountId: string | null | undefined,
   subscriptionId: string,
-  adminService: AdminSubscriptionsReader = mockAdminService,
+  adminService: AdminSubscriptionsReader = defaultAdminService,
 ) {
   return useQuery<AdminSubscriptionDetail>({
     queryKey: adminSubscriptionQueryKeys.detail(adminAccountId ?? 'anonymous', subscriptionId),
@@ -83,7 +83,7 @@ function useSubscriptionMutationCache() {
 
 export function useGrantSubscriptionMutation(
   adminAccountId: string,
-  adminService: AdminSubscriptionWriter = mockAdminService,
+  adminService: AdminSubscriptionWriter = defaultAdminService,
 ) {
   const invalidate = useSubscriptionMutationCache()
   return useMutation({
@@ -95,7 +95,7 @@ export function useGrantSubscriptionMutation(
 
 export function useChangeSubscriptionPlanMutation(
   adminAccountId: string,
-  adminService: AdminSubscriptionWriter = mockAdminService,
+  adminService: AdminSubscriptionWriter = defaultAdminService,
 ) {
   const invalidate = useSubscriptionMutationCache()
   return useMutation({
@@ -108,7 +108,7 @@ export function useChangeSubscriptionPlanMutation(
 
 export function useExtendSubscriptionMutation(
   adminAccountId: string,
-  adminService: AdminSubscriptionWriter = mockAdminService,
+  adminService: AdminSubscriptionWriter = defaultAdminService,
 ) {
   const invalidate = useSubscriptionMutationCache()
   return useMutation({
@@ -120,7 +120,7 @@ export function useExtendSubscriptionMutation(
 
 export function useCorrectUsageMutation(
   adminAccountId: string,
-  adminService: AdminSubscriptionWriter = mockAdminService,
+  adminService: AdminSubscriptionWriter = defaultAdminService,
 ) {
   const invalidate = useSubscriptionMutationCache()
   return useMutation({
@@ -132,7 +132,7 @@ export function useCorrectUsageMutation(
 
 export function useRevokeSubscriptionMutation(
   adminAccountId: string,
-  adminService: Pick<AdminSubscriptionWriter, 'revokeSubscription'> = mockAdminService,
+  adminService: Pick<AdminSubscriptionWriter, 'revokeSubscription'> = defaultAdminService,
 ) {
   const invalidate = useSubscriptionMutationCache()
   return useMutation({

@@ -52,7 +52,15 @@ export class AdminReadError extends Error {
   }
 }
 
-export type AdminMutationFailure = 'not-found' | 'invalid' | 'storage' | 'forbidden' | 'stale'
+export type AdminMutationFailure =
+  | 'not-found'
+  | 'invalid'
+  | 'storage'
+  | 'forbidden'
+  | 'stale'
+  | 'conflict'
+  | 'unsupported'
+  | 'unavailable'
 
 export class AdminMutationError extends Error {
   readonly failure: AdminMutationFailure

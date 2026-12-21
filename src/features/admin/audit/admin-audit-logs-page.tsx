@@ -24,36 +24,7 @@ import {
   AdminSearchInput,
 } from '@/features/admin/shared/admin-controls'
 import { AdminCursorPagination } from '@/features/admin/shared/cursor-pagination'
-import { mockAdminService } from '@/services/mock/admin'
-
-const AUDIT_ACTIONS = [
-  'Account banned',
-  'Subscription extended',
-  'Plan updated',
-  'Sessions revoked',
-  'Account access restored',
-  'Usage corrected',
-  'Payment verified',
-  'Account suspended',
-  'Subscription revoked',
-  'Subscription granted',
-  'Activation recovered',
-  'Operation retried',
-  'Usage reviewed',
-  'Package updated',
-] as const
-
-const ACTION_OPTIONS = [
-  { value: '', label: 'All actions' },
-  ...AUDIT_ACTIONS.map((action) => ({ value: action, label: action })),
-]
-
-const ADMINISTRATOR_OPTIONS = [
-  { value: '', label: 'All administrators' },
-  { value: 'Administrator', label: 'Administrator (this prototype)' },
-  { value: 'Alex Morgan', label: 'Alex Morgan' },
-  { value: 'Jordan Lee', label: 'Jordan Lee' },
-] as const
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 const DATE_RANGE_OPTIONS = [
   { value: 'any', label: 'Any date' },
@@ -86,7 +57,7 @@ export interface AdminAuditLogsPageProps {
   adminService?: AdminAuditReader
 }
 
-export function AdminAuditLogsPage({ adminService = mockAdminService }: AdminAuditLogsPageProps) {
+export function AdminAuditLogsPage({ adminService = defaultAdminService }: AdminAuditLogsPageProps) {
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const [filter, setFilter] = useState<AdminAuditFilter>(createDefaultAdminAuditFilter())
   const [cursor, setCursor] = useState<string | null>(null)
@@ -94,6 +65,14 @@ export function AdminAuditLogsPage({ adminService = mockAdminService }: AdminAud
   const [selected, setSelected] = useState<AdminAuditEntry | null>(null)
   const query = useAdminAuditQuery(adminAccountId, filter, cursor, pageSize, adminService)
   const rows = query.data?.rows ?? []
+  const actionOptions = [
+    { value: '', label: 'All actions' },
+    ...(query.data?.actionTypes ?? []).map((action) => ({ value: action, label: action })),
+  ]
+  const administratorOptions = [
+    { value: '', label: 'All administrators' },
+    ...(query.data?.actors ?? []).map((actor) => ({ value: actor.id, label: actor.name })),
+  ]
   const hasFilter =
     filter.search.trim().length > 0 ||
     filter.action !== null ||
@@ -119,13 +98,13 @@ export function AdminAuditLogsPage({ adminService = mockAdminService }: AdminAud
         <AdminFilterSelect
           label="Filter by action"
           value={filter.action ?? ''}
-          options={ACTION_OPTIONS}
+          options={actionOptions}
           onValueChange={(value) => updateFilter({ action: value === '' ? null : value })}
         />
         <AdminFilterSelect
           label="Filter by administrator"
           value={filter.administrator ?? ''}
-          options={ADMINISTRATOR_OPTIONS}
+          options={administratorOptions}
           onValueChange={(value) => updateFilter({ administrator: value === '' ? null : value })}
         />
         <AdminFilterSelect

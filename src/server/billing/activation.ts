@@ -231,6 +231,29 @@ async function markRequiresReview(
 }
 
 /**
+ * Bounded retry for a single verified paid order whose activation did not
+ * commit. Reuses the exact activation transaction semantics of the recovery
+ * reconciliation without scanning or touching other orders.
+ */
+export async function reconcilePaymentActivationForOrder(
+  orderId: string,
+): Promise<'applied' | 'requires-review' | 'skipped'> {
+  const db = getDatabase()
+  return db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(schema.paymentOrders)
+      .where(eq(schema.paymentOrders.id, orderId))
+      .limit(1)
+    if (!order || order.status !== 'paid' || order.activationStatus !== 'pending') {
+      return 'skipped'
+    }
+    const outcome = await activateSubscriptionFromVerifiedPayment(tx, { order, now: new Date() })
+    return outcome.status === 'applied' ? 'applied' : 'requires-review'
+  })
+}
+
+/**
  * Bounded retry for verified paid orders whose activation did not commit
  * (process exit between the payment-state commit and activation). Runs in the
  * existing recovery cycle.

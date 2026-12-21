@@ -5,7 +5,7 @@ import type {
   AdminUserPage,
 } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminUsersReader = Pick<AdminService, 'listUsers' | 'getUser'>
 export type AdminRestrictionWriter = Pick<
@@ -27,7 +27,7 @@ export function useAdminUsersQuery(
   filter: AdminUserFilter,
   page: number,
   pageSize: number,
-  adminService: AdminUsersReader = mockAdminService,
+  adminService: AdminUsersReader = defaultAdminService,
 ) {
   return useQuery<AdminUserPage>({
     queryKey: adminUserQueryKeys.list(adminAccountId ?? 'anonymous', filter, page, pageSize),
@@ -47,7 +47,7 @@ export function useAdminUsersQuery(
 export function useAdminUserDetailQuery(
   adminAccountId: string | null | undefined,
   userId: string,
-  adminService: AdminUsersReader = mockAdminService,
+  adminService: AdminUsersReader = defaultAdminService,
 ) {
   return useQuery<AdminUserDetail>({
     queryKey: adminUserQueryKeys.detail(adminAccountId ?? 'anonymous', userId),
@@ -74,7 +74,7 @@ function useUserMutationCache() {
 
 export function useSuspendAccountMutation(
   adminAccountId: string,
-  adminService: AdminRestrictionWriter = mockAdminService,
+  adminService: AdminRestrictionWriter = defaultAdminService,
 ) {
   const invalidate = useUserMutationCache()
   return useMutation({
@@ -86,7 +86,7 @@ export function useSuspendAccountMutation(
 
 export function useBanAccountMutation(
   adminAccountId: string,
-  adminService: AdminRestrictionWriter = mockAdminService,
+  adminService: AdminRestrictionWriter = defaultAdminService,
 ) {
   const invalidate = useUserMutationCache()
   return useMutation({
@@ -98,7 +98,7 @@ export function useBanAccountMutation(
 
 export function useRestoreAccountMutation(
   adminAccountId: string,
-  adminService: AdminRestrictionWriter = mockAdminService,
+  adminService: AdminRestrictionWriter = defaultAdminService,
 ) {
   const invalidate = useUserMutationCache()
   return useMutation({

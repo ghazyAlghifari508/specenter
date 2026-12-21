@@ -28,7 +28,7 @@ import {
 import { AdminBulkSelectionBar } from '@/features/admin/shared/bulk-selection-bar'
 import { AdminNumberedPagination } from '@/features/admin/shared/numbered-pagination'
 import { useCurrentPageSelection } from '@/features/admin/shared/selection'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import {
   RestrictionDialog,
   type RestrictionAction,
@@ -110,7 +110,7 @@ export interface AdminUsersPageProps {
 }
 
 export function AdminUsersPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   initialFilter,
   initialPage = 1,
   initialPageSize = ADMIN_DEFAULT_PAGE_SIZE,

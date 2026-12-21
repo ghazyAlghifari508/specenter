@@ -25,7 +25,7 @@ import { AdminDataTable, type AdminTableColumn } from '@/features/admin/shared/a
 import { AdminFeedbackBanner } from '@/features/admin/shared/admin-feedback'
 import { AdminPageHeader } from '@/features/admin/shared/admin-controls'
 import { AdminCursorPagination } from '@/features/admin/shared/cursor-pagination'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -59,7 +59,7 @@ export interface AdminSystemHealthPageProps {
 }
 
 export function AdminSystemHealthPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   initialIssue = null,
 }: AdminSystemHealthPageProps) {
   const toast = useToast()
@@ -90,7 +90,7 @@ export function AdminSystemHealthPage({
     setFeedback({
       tone: 'success',
       title: 'Status refreshed',
-      description: 'Service states and incident history were re-read from synthetic fixtures.',
+      description: 'Service states were re-read from the server.',
     })
     toast.add({ title: 'Status refreshed', timeout: 5000 })
   }
@@ -157,8 +157,8 @@ export function AdminSystemHealthPage({
       {showIssueFilter ? (
         <AdminFeedbackBanner
           tone="info"
-          title="Filtered to CLI synchronization failures"
-          description={`${unresolved.length} unresolved simulated CLI sync issues are listed below.`}
+          title="CLI synchronization is not implemented"
+          description="Real CLI integration (M22) remains deferred, so no CLI sync issues can be observed."
           action={
             <Button variant="secondary" size="sm" onClick={() => setShowIssueFilter(false)}>
               Clear filter
@@ -173,18 +173,27 @@ export function AdminSystemHealthPage({
           {snapshot.services.map((service) => (
             <li
               key={service.id}
-              className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+              className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0"
             >
-              <span className="text-[13px] leading-[19px] text-foreground">{service.name}</span>
-              <span
-                className={
-                  service.status === 'operational'
-                    ? 'text-[13px] leading-[19px] text-foreground'
-                    : 'text-[13px] leading-[19px] text-[var(--warning)]'
-                }
-              >
-                {ADMIN_SYSTEM_SERVICE_STATUS_LABELS[service.status]}
-              </span>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[13px] leading-[19px] text-foreground">{service.name}</span>
+                <span
+                  className={
+                    service.status === 'operational'
+                      ? 'text-[13px] leading-[19px] text-foreground'
+                      : service.status === 'unknown' ||
+                          service.status === 'not-configured' ||
+                          service.status === 'not-implemented'
+                        ? 'text-[13px] leading-[19px] text-foreground-secondary'
+                        : 'text-[13px] leading-[19px] text-[var(--warning)]'
+                  }
+                >
+                  {ADMIN_SYSTEM_SERVICE_STATUS_LABELS[service.status]}
+                </span>
+              </div>
+              <p className="text-[12px] leading-[16px] text-foreground-secondary">
+                {service.detail} Observed {formatAdminDateTime(service.observedAt)}.
+              </p>
             </li>
           ))}
         </ul>
@@ -207,7 +216,7 @@ export function AdminSystemHealthPage({
         </div>
         {unresolved.length === 0 ? (
           <p className="text-[13px] leading-[19px] text-foreground-secondary">
-            No unresolved simulated CLI sync issues.
+            CLI synchronization is not implemented (M22 deferred), so no sync issues exist to list.
           </p>
         ) : (
           <ul className="flex flex-col divide-y divide-border-subtle">
@@ -234,7 +243,7 @@ export function AdminSystemHealthPage({
           columns={INCIDENT_COLUMNS}
           rows={incidents.rows}
           getRowId={(incident) => incident.id}
-          caption="Simulated incident history"
+          caption="Incident history"
           actionColumn={{
             header: 'Action',
             cell: (incident) => (
@@ -247,7 +256,10 @@ export function AdminSystemHealthPage({
               </button>
             ),
           }}
-          emptyState={{ title: 'No incidents.', description: 'No simulated incidents recorded.' }}
+          emptyState={{
+            title: 'No incidents.',
+            description: 'No incident history is recorded in this system.',
+          }}
         />
         <div className="rounded-[12px] border border-border bg-surface">
           <AdminCursorPagination

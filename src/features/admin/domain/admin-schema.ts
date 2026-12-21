@@ -2,13 +2,12 @@ import { z } from 'zod'
 import {
   BillingIntervalSchema,
   BillingPlanIdSchema,
-  BillingSubscriptionSchema,
   FulfillmentStatusSchema,
   MoneySchema,
   SubscriptionLifecycleSchema,
   TransactionStatusSchema,
-  UsageBalanceSchema,
 } from '@/features/billing/domain/billing-schema'
+import { EffectiveSubscriptionSchema } from '@/schemas/billing'
 
 /**
  * Administrative domain contracts for F21-F24.
@@ -79,7 +78,7 @@ export const AdminUserRecordSchema = z.object({
   userId: z.string().min(1),
   displayName: z.string().min(1),
   email: z.string().min(1),
-  signInProvider: z.enum(['google', 'github']),
+  signInProvider: z.enum(['google', 'github']).nullable(),
   registeredAt: z.string().min(1),
   planId: BillingPlanIdSchema,
   subscriptionStatus: SubscriptionLifecycleSchema,
@@ -117,7 +116,8 @@ export const AdminPlanEntrySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   monthlyPrice: MoneySchema,
-  monthlyAllowance: z.number().int().nonnegative(),
+  /** Null when the commercial allowance is unconfigured (never zero-as-unlimited). */
+  monthlyAllowance: z.number().int().nonnegative().nullable(),
   extraUsageEnabled: z.boolean(),
   availability: AdminCatalogAvailabilitySchema,
   displayOrder: z.number().int().nonnegative(),
@@ -137,10 +137,21 @@ export const AdminPackageEntrySchema = z.object({
 })
 export type AdminPackageEntry = z.infer<typeof AdminPackageEntrySchema>
 
-export const AdminAiOperationStatusSchema = z.enum(['succeeded', 'failed'])
+export const AdminAiOperationStatusSchema = z.enum([
+  'queued',
+  'running',
+  'succeeded',
+  'failed',
+  'cancellation-requested',
+  'cancelled',
+])
 export type AdminAiOperationStatus = z.infer<typeof AdminAiOperationStatusSchema>
 
-export const AdminOperationUsageAccountingSchema = z.enum(['applied', 'requires-review'])
+export const AdminOperationUsageAccountingSchema = z.enum([
+  'applied',
+  'requires-review',
+  'unconfigured',
+])
 export type AdminOperationUsageAccounting = z.infer<typeof AdminOperationUsageAccountingSchema>
 
 export const AdminAiOperationRecordSchema = z.object({
@@ -194,17 +205,32 @@ export const AdminAuditEntrySchema = z.object({
 })
 export type AdminAuditEntry = z.infer<typeof AdminAuditEntrySchema>
 
-export const AdminSubscriptionSourceSchema = z.enum(['paid', 'granted'])
+export const AdminSubscriptionSourceSchema = z.enum(['paid', 'free', 'granted'])
 export type AdminSubscriptionSource = z.infer<typeof AdminSubscriptionSourceSchema>
 
-/** Platform subscription record reusing the F19 subscription and usage shapes. */
+/**
+ * Commercial usage projection for administration. `unconfigured` means no
+ * approved allowance exists; it is never rendered as unlimited or as zero.
+ */
+export const AdminCommercialUsageSchema = z.object({
+  status: z.enum(['available', 'unconfigured', 'inactive']),
+  allowance: z.number().int().nonnegative().nullable(),
+  consumed: z.number().int().nonnegative(),
+  reserved: z.number().int().nonnegative(),
+  periodStart: z.string().nullable(),
+  periodEnd: z.string().nullable(),
+  policyVersion: z.string().nullable(),
+})
+export type AdminCommercialUsage = z.infer<typeof AdminCommercialUsageSchema>
+
+/** Platform subscription record built from canonical P12 state. */
 export const AdminSubscriptionRecordSchema = z.object({
   id: z.string().min(1),
   accountId: z.string().min(1),
   userDisplayName: z.string().min(1),
   source: AdminSubscriptionSourceSchema,
-  subscription: BillingSubscriptionSchema,
-  usage: UsageBalanceSchema,
+  subscription: EffectiveSubscriptionSchema,
+  usage: AdminCommercialUsageSchema,
   linkedTransactionId: z.string().min(1).nullable(),
   updatedAt: z.string().min(1),
 })
@@ -229,6 +255,7 @@ export const AdminAccountEventTypeSchema = z.enum([
   'usage-reviewed',
   'plan-configured',
   'package-configured',
+  'administrative-action',
 ])
 export type AdminAccountEventType = z.infer<typeof AdminAccountEventTypeSchema>
 
@@ -262,7 +289,8 @@ export type AdminDataset = z.infer<typeof AdminDatasetSchema>
 export const AdminAttentionSummarySchema = z.object({
   pendingPayments: z.number().int().nonnegative(),
   failedGenerations: z.number().int().nonnegative(),
-  cliSyncFailures: z.number().int().nonnegative(),
+  /** Null when the capability does not exist yet (CLI integration deferred). */
+  cliSyncFailures: z.number().int().nonnegative().nullable(),
   subscriptionsEnding: z.number().int().nonnegative(),
 })
 export type AdminAttentionSummary = z.infer<typeof AdminAttentionSummarySchema>
@@ -298,7 +326,7 @@ export const AdminOverviewSnapshotSchema = z.object({
   attention: AdminAttentionSummarySchema,
   recentTransactions: z.array(AdminTransactionSummarySchema),
   platformEmpty: z.boolean(),
-  simulated: z.literal(true),
+  simulated: z.boolean(),
 })
 export type AdminOverviewSnapshot = z.infer<typeof AdminOverviewSnapshotSchema>
 
@@ -309,7 +337,7 @@ export const AdminUserSummarySchema = z.object({
   userId: z.string().min(1),
   displayName: z.string().min(1),
   email: z.string().min(1),
-  signInProvider: z.enum(['google', 'github']),
+  signInProvider: z.enum(['google', 'github']).nullable(),
   planId: BillingPlanIdSchema,
   subscriptionStatus: SubscriptionLifecycleSchema,
   registeredAt: z.string().min(1),
@@ -587,6 +615,12 @@ export type AdminTransactionDetail = z.infer<typeof AdminTransactionDetailSchema
 
 export const AdminPlanSummarySchema = AdminPlanEntrySchema.extend({
   userCount: z.number().int().nonnegative(),
+  projectLimit: z.number().int().nonnegative().nullable(),
+  checkoutMonthlyAmount: z.number().int().positive().nullable(),
+  checkoutYearlyAmount: z.number().int().positive().nullable(),
+  checkoutCurrency: z.string().min(3).max(8),
+  checkoutAvailable: z.boolean(),
+  configurationVersion: z.string().min(1),
 })
 export type AdminPlanSummary = z.infer<typeof AdminPlanSummarySchema>
 
@@ -704,16 +738,81 @@ export const AdminOperationDetailSchema = z.object({
   userDisplayId: z.string().min(1).nullable(),
   userDisplayName: z.string().min(1).nullable(),
   accountStatus: AdminAccountStatusSchema,
+  attempts: z.array(
+    z.object({
+      attemptNumber: z.number().int().positive(),
+      status: z.string().min(1),
+      modelId: z.string().min(1),
+      usageStatus: z.enum(['reported', 'partial', 'missing', 'unknown']),
+      inputTokens: z.number().int().nonnegative().nullable(),
+      outputTokens: z.number().int().nonnegative().nullable(),
+      totalTokens: z.number().int().nonnegative().nullable(),
+      errorCode: z.string().nullable(),
+      startedAt: z.string().min(1),
+      completedAt: z.string().nullable(),
+      durationMs: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+  usage: z.array(
+    z.object({
+      id: z.string().min(1),
+      modelId: z.string().min(1),
+      provider: z.string().min(1),
+      outcome: z.string().min(1),
+      usageStatus: z.enum(['reported', 'partial', 'missing', 'unknown']),
+      inputTokens: z.number().int().nonnegative().nullable(),
+      outputTokens: z.number().int().nonnegative().nullable(),
+      totalTokens: z.number().int().nonnegative().nullable(),
+      recordedAt: z.string().min(1),
+    }),
+  ),
+  providerUsage: z.object({
+    recordCount: z.number().int().nonnegative(),
+    reported: z.number().int().nonnegative(),
+    missing: z.number().int().nonnegative(),
+    unknown: z.number().int().nonnegative(),
+    inputTokens: z.number().int().nonnegative(),
+    outputTokens: z.number().int().nonnegative(),
+    totalTokens: z.number().int().nonnegative(),
+  }),
+  recovery: z.object({
+    executionMode: z.enum(['interactive', 'worker']),
+    attemptCount: z.number().int().nonnegative(),
+    dispatchAttempts: z.number().int().nonnegative(),
+    recoveryAttempts: z.number().int().nonnegative(),
+    lastRecoveryAt: z.string().nullable(),
+    interruptionReason: z.string().nullable(),
+    executionOwned: z.boolean(),
+    executionGeneration: z.number().int().nonnegative(),
+    leaseExpiresAt: z.string().nullable(),
+    lastHeartbeatAt: z.string().nullable(),
+  }),
+  cancellation: z.object({
+    requested: z.boolean(),
+    cancelledAt: z.string().nullable(),
+  }),
+  acceptance: z.enum(['accepted', 'not-accepted', 'unknown']),
+  resultAvailable: z.boolean(),
 })
 export type AdminOperationDetail = z.infer<typeof AdminOperationDetailSchema>
 
-export const AdminSystemServiceStatusSchema = z.enum(['operational', 'degraded', 'outage'])
+export const AdminSystemServiceStatusSchema = z.enum([
+  'operational',
+  'degraded',
+  'outage',
+  'unknown',
+  'not-configured',
+  'not-implemented',
+])
 export type AdminSystemServiceStatus = z.infer<typeof AdminSystemServiceStatusSchema>
 
 export const AdminSystemHealthServiceSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   status: AdminSystemServiceStatusSchema,
+  /** What the observation actually measured, or why it could not be measured. */
+  detail: z.string().min(1),
+  observedAt: z.string().min(1),
 })
 export type AdminSystemHealthService = z.infer<typeof AdminSystemHealthServiceSchema>
 
@@ -766,6 +865,10 @@ export const AdminAuditPageSchema = z.object({
   rows: z.array(AdminAuditEntrySchema),
   previousCursor: z.string().min(1).nullable(),
   nextCursor: z.string().min(1).nullable(),
+  /** Distinct action types present in the durable log (bounded). */
+  actionTypes: z.array(z.string().min(1)).optional(),
+  /** Known administrator actors for the existing filter control (bounded). */
+  actors: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })).optional(),
 })
 export type AdminAuditPage = z.infer<typeof AdminAuditPageSchema>
 
@@ -776,19 +879,27 @@ export const ADMIN_OPERATION_PERIOD_LABELS: Record<AdminOperationsPeriod, string
 }
 
 export const ADMIN_OPERATION_STATUS_LABELS: Record<AdminAiOperationStatus, string> = {
+  queued: 'Queued',
+  running: 'Running',
   succeeded: 'Completed',
   failed: 'Failed',
+  'cancellation-requested': 'Cancellation requested',
+  cancelled: 'Cancelled',
 }
 
 export const ADMIN_USAGE_ACCOUNTING_LABELS: Record<AdminOperationUsageAccounting, string> = {
   applied: 'Applied',
   'requires-review': 'Requires review',
+  unconfigured: 'Commercial policy unconfigured',
 }
 
 export const ADMIN_SYSTEM_SERVICE_STATUS_LABELS: Record<AdminSystemServiceStatus, string> = {
   operational: 'Operational',
   degraded: 'Degraded',
   outage: 'Outage',
+  unknown: 'Unknown',
+  'not-configured': 'Not configured',
+  'not-implemented': 'Not implemented',
 }
 
 export const ADMIN_INCIDENT_STATUS_LABELS: Record<AdminIncidentStatus, string> = {

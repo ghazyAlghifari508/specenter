@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSessionStore } from '@/stores/session'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import type { AdminOverviewPeriod } from '../domain/admin-schema'
 import { useAdminOverviewQuery, type AdminOverviewReader } from '../hooks/use-admin-overview'
 import { DataUnavailable } from './data-unavailable'
@@ -13,7 +13,7 @@ import { RevenueChart } from './revenue-chart'
 import { NeedsAttention } from './needs-attention'
 
 export function AdminOverviewPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
 }: {
   adminService?: AdminOverviewReader
 }) {

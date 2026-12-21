@@ -32,7 +32,7 @@ import {
   AdminSearchInput,
 } from '@/features/admin/shared/admin-controls'
 import { AdminNumberedPagination } from '@/features/admin/shared/numbered-pagination'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: 'All statuses' },
@@ -113,7 +113,7 @@ export interface AdminTransactionsPageProps {
 }
 
 export function AdminTransactionsPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   initialFilter,
   initialPage = 1,
   initialPageSize = ADMIN_DEFAULT_PAGE_SIZE,

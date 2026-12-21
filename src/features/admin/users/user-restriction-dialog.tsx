@@ -22,7 +22,7 @@ import {
   useRestoreAccountMutation,
   useSuspendAccountMutation,
 } from '@/features/admin/hooks/use-admin-users'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type RestrictionAction = 'suspend' | 'ban' | 'restore'
 
@@ -89,7 +89,7 @@ export function RestrictionDialog({
   action,
   targets,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   action: RestrictionAction

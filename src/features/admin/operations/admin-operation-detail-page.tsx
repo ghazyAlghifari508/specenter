@@ -17,7 +17,7 @@ import {
   type AdminOperationsService,
 } from '@/features/admin/hooks/use-admin-operations'
 import { AdminFeedbackBanner } from '@/features/admin/shared/admin-feedback'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -35,7 +35,7 @@ export interface AdminOperationDetailPageProps {
 
 export function AdminOperationDetailPage({
   operationId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
 }: AdminOperationDetailPageProps) {
   const toast = useToast()
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
@@ -89,9 +89,21 @@ export function AdminOperationDetailPage({
   }
 
   const { operation } = query.data
+  const { recovery, accountStatus } = query.data
   const pending = retry.isPending || review.isPending
-  const canRetry = operation.status === 'failed' && operation.retriedAt === null
+  const canRetry =
+    operation.status === 'queued' && operation.retriedAt === null && recovery.attemptCount === 0
   const canReview = operation.usageAccounting === 'requires-review'
+  const retryUnavailableReason =
+    operation.status === 'queued' && recovery.attemptCount > 0
+      ? 'A provider attempt is already registered for this operation. Ambiguous execution is never replayed.'
+      : operation.status === 'running' || operation.status === 'cancellation-requested'
+        ? 'Active execution is owned by a worker or interactive request; cancellation governs it, not redrive.'
+        : operation.status !== 'queued'
+          ? 'Terminal operations are never reset to queued.'
+          : accountStatus !== 'active'
+            ? 'The owning account is restricted, so the operation cannot be redriven.'
+            : null
 
   async function handleRetry() {
     setFeedback(null)
@@ -99,10 +111,11 @@ export function AdminOperationDetailPage({
       await retry.mutateAsync(operation.id)
       setFeedback({
         tone: 'success',
-        title: 'Retry requested',
-        description: 'A retry is queued for this operation. No usage was charged.',
+        title: 'Dispatch reconciliation requested',
+        description:
+          'The idempotent queue reconciliation ran. Attempt counters and fencing were preserved; no provider call was made.',
       })
-      toast.add({ title: 'Retry requested', timeout: 5000 })
+      toast.add({ title: 'Dispatch reconciliation requested', timeout: 5000 })
     } catch (caught) {
       setFeedback({
         tone: 'danger',
@@ -118,10 +131,11 @@ export function AdminOperationDetailPage({
       await review.mutateAsync(operation.id)
       setFeedback({
         tone: 'success',
-        title: 'Usage accounting reviewed',
-        description: 'The failed operation is marked as reviewed and excluded from usage.',
+        title: 'Usage review recorded',
+        description:
+          'The review was written to the administrative audit log. Provider usage was not modified.',
       })
-      toast.add({ title: 'Usage accounting reviewed', timeout: 5000 })
+      toast.add({ title: 'Usage review recorded', timeout: 5000 })
     } catch (caught) {
       setFeedback({
         tone: 'danger',
@@ -176,6 +190,12 @@ export function AdminOperationDetailPage({
         />
       ) : null}
 
+      {!canRetry && retryUnavailableReason ? (
+        <p className="text-[12px] leading-[16px] text-foreground-secondary">
+          Redrive unavailable: {retryUnavailableReason}
+        </p>
+      ) : null}
+
       <section className="flex flex-col gap-4 rounded-[12px] border border-border bg-surface p-5">
         <dl className="flex flex-col gap-3">
           <DetailRow label="Operation ID" value={operation.displayId} />
@@ -203,6 +223,68 @@ export function AdminOperationDetailPage({
             value={operation.retriedAt ? formatAdminDate(operation.retriedAt) : 'Not requested'}
           />
         </dl>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-[12px] border border-border bg-surface p-5">
+        <h2 className="text-[15px] leading-[20px] font-medium text-foreground">Execution evidence</h2>
+        <dl className="flex flex-col gap-3">
+          <DetailRow label="Execution mode" value={recovery.executionMode} />
+          <DetailRow label="Provider attempts" value={String(recovery.attemptCount)} />
+          <DetailRow label="Dispatch attempts" value={String(recovery.dispatchAttempts)} />
+          <DetailRow label="Recovery attempts" value={String(recovery.recoveryAttempts)} />
+          <DetailRow
+            label="Last recovery"
+            value={recovery.lastRecoveryAt ? formatAdminDate(recovery.lastRecoveryAt) : 'None'}
+          />
+          <DetailRow label="Interruption" value={recovery.interruptionReason ?? '—'} />
+          <DetailRow
+            label="Cancellation"
+            value={
+              query.data.cancellation.cancelledAt
+                ? `Cancelled ${formatAdminDate(query.data.cancellation.cancelledAt)}`
+                : query.data.cancellation.requested
+                  ? 'Requested'
+                  : 'Not requested'
+            }
+          />
+          <DetailRow
+            label="Canonical acceptance"
+            value={
+              query.data.acceptance === 'accepted'
+                ? 'Accepted artifact'
+                : query.data.acceptance === 'not-accepted'
+                  ? 'Not accepted'
+                  : 'Unknown'
+            }
+          />
+          <DetailRow label="Result available" value={query.data.resultAvailable ? 'Yes' : 'No'} />
+          <DetailRow
+            label="Provider usage"
+            value={`${query.data.providerUsage.reported} reported, ${query.data.providerUsage.missing} missing, ${query.data.providerUsage.unknown} unknown; ${query.data.providerUsage.inputTokens} input / ${query.data.providerUsage.outputTokens} output tokens`}
+          />
+        </dl>
+        {query.data.attempts.length === 0 ? (
+          <p className="text-[13px] leading-[19px] text-foreground-secondary">
+            No provider attempts recorded.
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border-subtle">
+            {query.data.attempts.map((attempt) => (
+              <li
+                key={attempt.attemptNumber}
+                className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px] leading-[19px]"
+              >
+                <span className="text-foreground">
+                  Attempt {attempt.attemptNumber} · {attempt.status}
+                </span>
+                <span className="text-foreground-secondary">
+                  {attempt.usageStatus} usage · {attempt.inputTokens ?? '?'} in /{' '}
+                  {attempt.outputTokens ?? '?'} out
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   )

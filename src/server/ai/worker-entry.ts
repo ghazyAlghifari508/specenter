@@ -7,6 +7,7 @@ import { AI_WORKER_CONCURRENCY } from './operation-definitions'
 import { loadAiReliabilityConfig } from './reliability-config'
 import { AI_OPERATION_QUEUE } from './worker-protocol'
 import { startAiWorker, type AiWorkerRuntimeHandle } from './worker-runtime'
+import { startWorkerHealthReporter } from './worker-health-store'
 
 const log = createServerLogger({ name: 'ai-worker-process' })
 
@@ -19,6 +20,8 @@ const log = createServerLogger({ name: 'ai-worker-process' })
 export async function runWorkerMain(): Promise<void> {
   loadProjectEnv(process.cwd())
 
+  const health = startWorkerHealthReporter()
+
   let handle: AiWorkerRuntimeHandle
   try {
     handle = await startAiWorker({
@@ -27,10 +30,12 @@ export async function runWorkerMain(): Promise<void> {
     })
   } catch (error) {
     log.error({ error: summarizeAiError(error) }, 'Failed to start Specenter AI worker')
+    await health.markStopped()
     process.exitCode = 1
     await closeDatabase().catch(() => undefined)
     return
   }
+  await health.markReady()
 
   log.info(
     {
@@ -47,6 +52,7 @@ export async function runWorkerMain(): Promise<void> {
       if (shuttingDown) return
       shuttingDown = true
       log.info({ signal }, 'Specenter AI worker stopping')
+      await health.markDraining()
       try {
         await handle.stop()
         log.info('Specenter AI worker stopped')
@@ -54,6 +60,7 @@ export async function runWorkerMain(): Promise<void> {
         log.error({ error: summarizeAiError(error) }, 'Specenter AI worker shutdown failed')
         process.exitCode = 1
       } finally {
+        await health.markStopped()
         await closeDatabase().catch((error: unknown) => {
           log.error({ error: summarizeAiError(error) }, 'Failed to close worker database pool')
           process.exitCode = 1

@@ -5,7 +5,7 @@ import type {
   AdminOperationsPage,
 } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminOperationsReader = Pick<AdminService, 'listOperations' | 'getOperation'>
 export type AdminOperationsWriter = Pick<AdminService, 'retryOperation' | 'reviewOperationUsage'>
@@ -28,7 +28,7 @@ export function useAdminOperationsQuery(
   filter: AdminOperationFilter,
   cursor: string | null,
   pageSize: number,
-  adminService: AdminOperationsReader = mockAdminService,
+  adminService: AdminOperationsReader = defaultAdminService,
 ) {
   return useQuery<AdminOperationsPage>({
     queryKey: adminOperationQueryKeys.list(adminAccountId ?? 'anonymous', filter, cursor, pageSize),
@@ -48,7 +48,7 @@ export function useAdminOperationsQuery(
 export function useAdminOperationDetailQuery(
   adminAccountId: string | null | undefined,
   operationId: string,
-  adminService: AdminOperationsReader = mockAdminService,
+  adminService: AdminOperationsReader = defaultAdminService,
 ) {
   return useQuery<AdminOperationDetail>({
     queryKey: adminOperationQueryKeys.detail(adminAccountId ?? 'anonymous', operationId),
@@ -74,7 +74,7 @@ function useOperationMutationCache() {
 
 export function useRetryOperationMutation(
   adminAccountId: string,
-  adminService: AdminOperationsWriter = mockAdminService,
+  adminService: AdminOperationsWriter = defaultAdminService,
 ) {
   const invalidate = useOperationMutationCache()
   return useMutation({
@@ -86,7 +86,7 @@ export function useRetryOperationMutation(
 
 export function useReviewOperationUsageMutation(
   adminAccountId: string,
-  adminService: AdminOperationsWriter = mockAdminService,
+  adminService: AdminOperationsWriter = defaultAdminService,
 ) {
   const invalidate = useOperationMutationCache()
   return useMutation({

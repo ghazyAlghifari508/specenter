@@ -35,7 +35,7 @@ import {
   useGrantSubscriptionMutation,
   useRevokeSubscriptionMutation,
 } from '@/features/admin/hooks/use-admin-subscriptions'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 const PLAN_OPTIONS = [
   { value: 'pro', label: 'Pro' },
@@ -60,7 +60,7 @@ function errorMessage(caught: unknown): string {
 
 export function GrantSubscriptionDialog({
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   adminAccountId: string
@@ -169,7 +169,7 @@ export function GrantSubscriptionDialog({
 export function ChangePlanDialog({
   detail,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   detail: AdminSubscriptionDetail
@@ -261,7 +261,7 @@ export function ChangePlanDialog({
 export function ExtendSubscriptionDialog({
   detail,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   detail: AdminSubscriptionDetail
@@ -359,7 +359,7 @@ export function ExtendSubscriptionDialog({
 export function CorrectUsageDialog({
   detail,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   detail: AdminSubscriptionDetail
@@ -371,8 +371,12 @@ export function CorrectUsageDialog({
   const mutation = useCorrectUsageMutation(adminAccountId, adminService)
   const usage = detail.subscription.usage
   const currentPercent =
-    usage.monthlyGranted > 0 ? Math.round((usage.monthlyUsed / usage.monthlyGranted) * 100) : 0
-  const [correctedPercent, setCorrectedPercent] = useState(String(currentPercent))
+    usage.allowance && usage.allowance > 0
+      ? Math.round((usage.consumed / usage.allowance) * 100)
+      : null
+  const [correctedPercent, setCorrectedPercent] = useState(
+    currentPercent === null ? '' : String(currentPercent),
+  )
   const [relatedOperationId, setRelatedOperationId] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -470,7 +474,7 @@ export function RevokeSubscriptionDialog({
   subscriptionId,
   userDisplayName,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   subscriptionId: string

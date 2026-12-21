@@ -27,7 +27,7 @@ import type {
 import { useAdminUserDetailQuery } from '@/features/admin/hooks/use-admin-users'
 import type { AdminSubscriptionWriter } from '@/features/admin/hooks/use-admin-subscriptions'
 import { AdminAccountStatusText } from '@/features/admin/shared/admin-status-text'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import { RestrictionDialog, type RestrictionAction } from './user-restriction-dialog'
 import { RevokeSubscriptionDialog } from '@/features/admin/subscriptions/subscription-action-dialogs'
 
@@ -77,7 +77,7 @@ export interface AdminUserDetailPageProps {
 
 export function AdminUserDetailPage({
   userId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
 }: AdminUserDetailPageProps) {
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const query = useAdminUserDetailQuery(adminAccountId, userId, adminService)
@@ -218,7 +218,13 @@ export function AdminUserDetailPage({
                 <InfoRow label="User ID" value={user.userId} />
                 <InfoRow
                   label="Sign-in provider"
-                  value={user.signInProvider === 'google' ? 'Google' : 'GitHub'}
+                  value={
+                    user.signInProvider === 'google'
+                      ? 'Google'
+                      : user.signInProvider === 'github'
+                        ? 'GitHub'
+                        : 'Unknown'
+                  }
                 />
                 <InfoRow label="Registered" value={formatAdminDate(user.registeredAt)} />
                 <InfoRow
@@ -264,16 +270,17 @@ export function AdminUserDetailPage({
                   />
                   <InfoRow
                     label="Monthly AI usage"
-                    value={`${subscription.usage.monthlyUsed} / ${subscription.usage.monthlyGranted}${
-                      subscription.usage.monthlyResetAt
-                        ? ` — resets ${formatAdminDate(subscription.usage.monthlyResetAt)}`
-                        : ''
-                    }`}
+                    value={
+                      subscription.usage.allowance === null
+                        ? 'Unavailable — commercial allowance not configured'
+                        : `${subscription.usage.consumed} / ${subscription.usage.allowance}${
+                            subscription.usage.periodEnd
+                              ? ` — resets ${formatAdminDate(subscription.usage.periodEnd)}`
+                              : ''
+                          }`
+                    }
                   />
-                  <InfoRow
-                    label="Extra usage"
-                    value={`${subscription.usage.extraGranted} available`}
-                  />
+                  <InfoRow label="Extra usage" value="Not available" />
                 </dl>
               ) : (
                 <p className="text-[13px] leading-[19px] text-foreground-secondary">
@@ -309,7 +316,11 @@ export function AdminUserDetailPage({
                 />
                 <InfoRow
                   label="Monthly AI usage"
-                  value={`${subscription.usage.monthlyUsed} / ${subscription.usage.monthlyGranted}`}
+                  value={
+                    subscription.usage.allowance === null
+                      ? 'Unavailable — commercial allowance not configured'
+                      : `${subscription.usage.consumed} / ${subscription.usage.allowance}`
+                  }
                 />
               </dl>
               <Link

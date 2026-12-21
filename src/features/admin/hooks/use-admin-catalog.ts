@@ -6,7 +6,7 @@ import type {
   AdminPlanSummary,
 } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminCatalogReader = Pick<AdminService, 'listPlans' | 'listPackages'>
 export type AdminCatalogWriter = Pick<
@@ -23,7 +23,7 @@ export const adminCatalogQueryKeys = {
 
 export function useAdminPlansQuery(
   adminAccountId: string | null | undefined,
-  adminService: AdminCatalogReader = mockAdminService,
+  adminService: AdminCatalogReader = defaultAdminService,
 ) {
   return useQuery<AdminPlanSummary[]>({
     queryKey: adminCatalogQueryKeys.plans(adminAccountId ?? 'anonymous'),
@@ -41,7 +41,7 @@ export function useAdminPlansQuery(
 
 export function useAdminPackagesQuery(
   adminAccountId: string | null | undefined,
-  adminService: AdminCatalogReader = mockAdminService,
+  adminService: AdminCatalogReader = defaultAdminService,
 ) {
   return useQuery<AdminPackageSummary[]>({
     queryKey: adminCatalogQueryKeys.packages(adminAccountId ?? 'anonymous'),
@@ -66,7 +66,7 @@ function useCatalogMutationCache() {
 
 export function useSavePlanMutation(
   adminAccountId: string,
-  adminService: AdminCatalogWriter = mockAdminService,
+  adminService: AdminCatalogWriter = defaultAdminService,
 ) {
   const invalidate = useCatalogMutationCache()
   return useMutation({
@@ -77,7 +77,7 @@ export function useSavePlanMutation(
 
 export function useArchivePlanMutation(
   adminAccountId: string,
-  adminService: AdminCatalogWriter = mockAdminService,
+  adminService: AdminCatalogWriter = defaultAdminService,
 ) {
   const invalidate = useCatalogMutationCache()
   return useMutation({
@@ -88,7 +88,7 @@ export function useArchivePlanMutation(
 
 export function useSavePackageMutation(
   adminAccountId: string,
-  adminService: AdminCatalogWriter = mockAdminService,
+  adminService: AdminCatalogWriter = defaultAdminService,
 ) {
   const invalidate = useCatalogMutationCache()
   return useMutation({
@@ -99,7 +99,7 @@ export function useSavePackageMutation(
 
 export function useArchivePackageMutation(
   adminAccountId: string,
-  adminService: AdminCatalogWriter = mockAdminService,
+  adminService: AdminCatalogWriter = defaultAdminService,
 ) {
   const invalidate = useCatalogMutationCache()
   return useMutation({

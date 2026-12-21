@@ -115,7 +115,7 @@ describe('F22 administrative management data', () => {
     expect(jamie.subscription).not.toBeNull()
     expect(jamie.subscription?.id).toBe('sub_2041')
     expect(jamie.subscription?.subscription.planId).toBe('pro')
-    expect(jamie.subscription?.usage.monthlyUsed).toBe(42)
+    expect(jamie.subscription?.usage.consumed).toBe(42)
     expect(jamie.events.map((event) => event.type)).toEqual(
       expect.arrayContaining(['registered', 'signed-in', 'subscribed', 'renewed']),
     )
@@ -404,7 +404,7 @@ describe('F22 administrative management data', () => {
       },
     })
     expect(extended.subscription.subscription.periodEnd).toBe('2027-01-15T00:00:00.000Z')
-    expect(extended.subscription.usage.monthlyResetAt).toBe('2027-01-15T00:00:00.000Z')
+    expect(extended.subscription.usage.periodEnd).toBe('2027-01-15T00:00:00.000Z')
 
     await expect(
       admin.extendSubscription({
@@ -426,8 +426,8 @@ describe('F22 administrative management data', () => {
         reason: 'Failed generation metering correction',
       },
     })
-    expect(corrected.subscription.usage.monthlyUsed).toBe(34)
-    expect(corrected.subscription.usage.revision).toBe(2)
+    expect(corrected.subscription.usage.consumed).toBe(34)
+    expect(corrected.subscription.usage.allowance).toBe(100)
     expect(corrected.events[0]?.summary).toContain('34%')
     expect(corrected.events[0]?.summary).toContain('OP-1043')
 

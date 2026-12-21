@@ -5,7 +5,7 @@ import type {
   AdminTransactionPage,
 } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminTransactionsReader = Pick<AdminService, 'listTransactions' | 'getTransaction'>
 export type AdminTransactionWriter = Pick<AdminService, 'verifyPaymentStatus' | 'retryActivation'>
@@ -24,7 +24,7 @@ export function useAdminTransactionsQuery(
   filter: AdminTransactionFilter,
   page: number,
   pageSize: number,
-  adminService: AdminTransactionsReader = mockAdminService,
+  adminService: AdminTransactionsReader = defaultAdminService,
 ) {
   return useQuery<AdminTransactionPage>({
     queryKey: adminTransactionQueryKeys.list(adminAccountId ?? 'anonymous', filter, page, pageSize),
@@ -44,7 +44,7 @@ export function useAdminTransactionsQuery(
 export function useAdminTransactionDetailQuery(
   adminAccountId: string | null | undefined,
   transactionId: string,
-  adminService: AdminTransactionsReader = mockAdminService,
+  adminService: AdminTransactionsReader = defaultAdminService,
 ) {
   return useQuery<AdminTransactionDetail>({
     queryKey: adminTransactionQueryKeys.detail(adminAccountId ?? 'anonymous', transactionId),
@@ -70,7 +70,7 @@ function useTransactionMutationCache() {
 
 export function useVerifyPaymentStatusMutation(
   adminAccountId: string,
-  adminService: AdminTransactionWriter = mockAdminService,
+  adminService: AdminTransactionWriter = defaultAdminService,
 ) {
   const invalidate = useTransactionMutationCache()
   return useMutation({
@@ -82,7 +82,7 @@ export function useVerifyPaymentStatusMutation(
 
 export function useRetryActivationMutation(
   adminAccountId: string,
-  adminService: AdminTransactionWriter = mockAdminService,
+  adminService: AdminTransactionWriter = defaultAdminService,
 ) {
   const invalidate = useTransactionMutationCache()
   return useMutation({

@@ -27,6 +27,15 @@ import { createInMemoryAdminStorage } from '@/services/mock/admin-store'
 import { createMockAdminService } from '@/services/mock/admin'
 import { useSessionStore } from '@/stores/session'
 
+const restrictionResponse = vi.hoisted(() => ({
+  current: null as { kind: 'suspended' | 'banned'; reason: string; endsAt: string | null } | null,
+}))
+
+vi.mock('@/services/auth-functions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/auth-functions')>()
+  return { ...actual, fetchAccountRestrictionFn: async () => restrictionResponse.current }
+})
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const ADMIN_USER = {
@@ -225,6 +234,7 @@ async function typeInto(element: HTMLInputElement | HTMLTextAreaElement | null, 
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  restrictionResponse.current = null
   useSessionStore.getState().resetForTests()
   window.localStorage.clear()
   window.sessionStorage.clear()
@@ -288,26 +298,21 @@ describe('F22 subscriptions management UI', () => {
     expect(document.body.textContent).toContain('Ending')
   })
 
-  it('renders subscription detail and applies a usage correction', async () => {
+  it('renders subscription detail and represents unavailable commercial actions honestly', async () => {
     await mount(service(), '/admin/subscriptions/sub_2041')
 
-    let text = document.body.textContent ?? ''
+    const text = document.body.textContent ?? ''
     expect(text).toContain('sub_2041 — Jamie Wilson')
     expect(text).toContain('Pro (Monthly)')
     expect(text).toContain('Linked transaction')
     expect(text).toContain('TX-')
     expect(text).toContain('42%')
+    expect(text).toContain('unavailable until commercial policy is approved')
 
-    await click(findButton('Correct usage'))
-    expect(document.body.textContent).toContain('Correct monthly usage')
-
-    await typeInto(document.querySelector<HTMLInputElement>('input[type="number"]'), '34')
-    await typeInto(document.querySelector<HTMLTextAreaElement>('textarea'), 'Metering correction')
-    await click(findButton('Review correction'))
-
-    text = document.body.textContent ?? ''
-    expect(text).toContain('Monthly usage corrected')
-    expect(text).toContain('34%')
+    const correctUsage = findButton('Correct usage')
+    expect(correctUsage?.disabled).toBe(true)
+    expect(findButton('Revoke')?.disabled).toBe(true)
+    expect(findButton('Change plan')?.disabled).toBe(true)
   })
 })
 
@@ -353,17 +358,13 @@ describe('F22 restriction flows', () => {
   })
 
   it('blocks the user application for a suspended signed-in account', async () => {
-    const admin = createMockAdminService({ dataset, delayMs: 0 })
-    await admin.suspendAccount({
-      adminAccountId: ADMIN_USER.id,
-      input: {
-        accountId: 'mock-user-github-01',
-        durationDays: 7,
-        reason: 'Violation of platform usage policy',
-      },
-    })
+    restrictionResponse.current = {
+      kind: 'suspended',
+      reason: 'Violation of platform usage policy',
+      endsAt: '2026-12-07T12:00:00.000Z',
+    }
 
-    await mount(admin, '/restricted')
+    await mount(service(), '/restricted')
 
     const text = document.body.textContent ?? ''
     expect(text).toContain('Account suspended')
@@ -374,13 +375,13 @@ describe('F22 restriction flows', () => {
   })
 
   it('renders the banned restricted state without a suspension end date', async () => {
-    const admin = createMockAdminService({ dataset, delayMs: 0 })
-    await admin.banAccount({
-      adminAccountId: ADMIN_USER.id,
-      input: { accountId: 'mock-user-github-01', reason: 'Repeated abuse', confirmation: 'BAN' },
-    })
+    restrictionResponse.current = {
+      kind: 'banned',
+      reason: 'Repeated abuse',
+      endsAt: null,
+    }
 
-    await mount(admin, '/restricted')
+    await mount(service(), '/restricted')
 
     const text = document.body.textContent ?? ''
     expect(text).toContain('Account restricted')

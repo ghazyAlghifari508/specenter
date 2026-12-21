@@ -23,7 +23,7 @@ import {
   useArchivePlanMutation,
   useSavePlanMutation,
 } from '@/features/admin/hooks/use-admin-catalog'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import { formatMinorAsMajorInput, parseMajorInputToMinor } from './catalog-form-utils'
 import { ReviewRow } from './catalog-review'
 
@@ -43,7 +43,7 @@ const EXTRA_USAGE_OPTIONS = [
 export function PlanDialog({
   plan,
   adminAccountId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   onClose,
 }: {
   plan?: AdminPlanSummary

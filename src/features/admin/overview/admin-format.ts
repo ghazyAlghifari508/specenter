@@ -9,18 +9,39 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
 })
 
 /**
+ * Minor-unit digits for a currency (IDR: 0, USD: 2). Unknown codes fall back
+ * to two decimals rather than throwing.
+ */
+function minorUnitDigits(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
+    )
+  } catch {
+    return 2
+  }
+}
+
+/**
  * Formats integer minor units without floating-point arithmetic.
  * Metric and chart values omit cents when the amount is whole; transaction
- * tables always show two decimals.
+ * tables always show two decimals. Currencies without a minor unit (IDR) are
+ * never divided by 100.
  */
 export function formatAdminMoney(money: Money, minimumFractionDigits = 0): string {
-  const digits = money.amountMinor % 100 === 0 ? minimumFractionDigits : 2
+  const minorDigits = minorUnitDigits(money.currency)
+  const divisor = 10 ** minorDigits
+  const digits =
+    money.amountMinor % divisor === 0
+      ? Math.min(minimumFractionDigits, minorDigits)
+      : minorDigits
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: money.currency,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(money.amountMinor / 100)
+  }).format(money.amountMinor / divisor)
 }
 
 export function formatAdminCount(value: number): string {

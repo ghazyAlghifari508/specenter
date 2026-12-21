@@ -214,14 +214,13 @@ describe('F24 AI operations UI', () => {
 
     await click(findButton('Review usage'))
     text = document.body.textContent ?? ''
-    expect(text).toContain('Usage accounting reviewed')
+    expect(text).toContain('Usage review recorded')
     expect(text).toContain('Applied')
 
-    await click(findButton('Retry operation'))
-    text = document.body.textContent ?? ''
-    expect(text).toContain('Retry requested')
+    // Terminal operations are never reset to queued by an administrative retry.
     const retry = findButton('Retry operation')
     expect(retry?.disabled).toBe(true)
+    expect(text).toContain('Redrive unavailable')
   })
 })
 
@@ -246,7 +245,7 @@ describe('F24 system health and audit UI', () => {
 
   it('consumes the CLI sync issue filter intent', async () => {
     await mount(service(), '/admin/system-health-cli')
-    expect(document.body.textContent).toContain('Filtered to CLI synchronization failures')
+    expect(document.body.textContent).toContain('CLI synchronization is not implemented')
     expect(findButton('Clear filter')).not.toBeNull()
   })
 

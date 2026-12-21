@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AdminSystemHealthSnapshot } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminHealthReader = Pick<AdminService, 'getSystemHealth'>
 
@@ -15,7 +15,7 @@ export function useSystemHealthQuery(
   adminAccountId: string | null | undefined,
   cursor: string | null,
   pageSize: number,
-  adminService: AdminHealthReader = mockAdminService,
+  adminService: AdminHealthReader = defaultAdminService,
 ) {
   return useQuery<AdminSystemHealthSnapshot>({
     queryKey: adminHealthQueryKey(adminAccountId ?? 'anonymous', cursor, pageSize),

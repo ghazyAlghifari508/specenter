@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AdminAuditFilter, AdminAuditPage } from '@/features/admin/domain/admin-schema'
 import type { AdminService } from '@/services/admin'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 export type AdminAuditReader = Pick<AdminService, 'listAuditEntries'>
 
@@ -17,7 +17,7 @@ export function useAdminAuditQuery(
   filter: AdminAuditFilter,
   cursor: string | null,
   pageSize: number,
-  adminService: AdminAuditReader = mockAdminService,
+  adminService: AdminAuditReader = defaultAdminService,
 ) {
   return useQuery<AdminAuditPage>({
     queryKey: adminAuditQueryKey(adminAccountId ?? 'anonymous', filter, cursor, pageSize),

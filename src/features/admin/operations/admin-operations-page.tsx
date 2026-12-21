@@ -24,7 +24,7 @@ import {
   AdminSearchInput,
 } from '@/features/admin/shared/admin-controls'
 import { AdminCursorPagination } from '@/features/admin/shared/cursor-pagination'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 
 const OPERATION_NAMES = [
   'Discovery analysis',
@@ -98,7 +98,7 @@ export interface AdminOperationsPageProps {
 }
 
 export function AdminOperationsPage({
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
   initialFilter,
 }: AdminOperationsPageProps) {
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)

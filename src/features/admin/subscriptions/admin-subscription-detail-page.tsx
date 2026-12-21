@@ -13,7 +13,7 @@ import {
 import { formatAdminDate, formatAdminDateRange } from '@/features/admin/overview/admin-format'
 import type { AdminSubscriptionsService } from '@/features/admin/hooks/use-admin-subscriptions'
 import { useAdminSubscriptionDetailQuery } from '@/features/admin/hooks/use-admin-subscriptions'
-import { mockAdminService } from '@/services/mock/admin'
+import { adminService as defaultAdminService } from '@/services/admin-client'
 import {
   ChangePlanDialog,
   CorrectUsageDialog,
@@ -39,7 +39,7 @@ export interface AdminSubscriptionDetailPageProps {
 
 export function AdminSubscriptionDetailPage({
   subscriptionId,
-  adminService = mockAdminService,
+  adminService = defaultAdminService,
 }: AdminSubscriptionDetailPageProps) {
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const query = useAdminSubscriptionDetailQuery(adminAccountId, subscriptionId, adminService)
@@ -89,10 +89,9 @@ export function AdminSubscriptionDetailPage({
   const record = detail.subscription
   const subscription = record.subscription
   const usagePercent =
-    record.usage.monthlyGranted > 0
-      ? Math.round((record.usage.monthlyUsed / record.usage.monthlyGranted) * 100)
-      : 0
-  const canChangePlan = subscription.status === 'active'
+    record.usage.allowance && record.usage.allowance > 0
+      ? Math.round((record.usage.consumed / record.usage.allowance) * 100)
+      : null
 
   return (
     <div className="flex w-full flex-col gap-5">
@@ -109,40 +108,26 @@ export function AdminSubscriptionDetailPage({
           {record.id} — {record.userDisplayName}
         </h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!canChangePlan}
-            onClick={() => setDialog('change-plan')}
-          >
+          <Button variant="secondary" size="sm" disabled onClick={() => setDialog('change-plan')}>
             Change plan
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={subscription.status === 'expired'}
-            onClick={() => setDialog('extend')}
-          >
+          <Button variant="secondary" size="sm" disabled onClick={() => setDialog('extend')}>
             Extend
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={subscription.status === 'expired'}
-            onClick={() => setDialog('correct-usage')}
-          >
+          <Button variant="secondary" size="sm" disabled onClick={() => setDialog('correct-usage')}>
             Correct usage
           </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={subscription.status === 'expired'}
-            onClick={() => setDialog('revoke')}
-          >
+          <Button variant="destructive" size="sm" disabled onClick={() => setDialog('revoke')}>
             Revoke
           </Button>
         </div>
       </div>
+
+      <p className="text-[12px] leading-[16px] text-foreground-secondary">
+        Subscription grants, plan changes, extensions, usage corrections and revocation are
+        unavailable until commercial policy is approved. Verified payment activation is the
+        supported path.
+      </p>
 
       <section className="flex flex-col gap-4 rounded-[12px] border border-border bg-surface p-5">
         <dl className="flex flex-col gap-3">
@@ -162,11 +147,15 @@ export function AdminSubscriptionDetailPage({
           />
           <DetailRow
             label="Monthly AI usage"
-            value={`${usagePercent}%${
-              record.usage.monthlyResetAt
-                ? ` — resets ${formatAdminDate(record.usage.monthlyResetAt)}`
-                : ''
-            }`}
+            value={
+              usagePercent === null
+                ? 'Unavailable — commercial allowance not configured'
+                : `${usagePercent}%${
+                    record.usage.periodEnd
+                      ? ` — resets ${formatAdminDate(record.usage.periodEnd)}`
+                      : ''
+                  }`
+            }
           />
           <DetailRow label="Linked transaction" value={detail.linkedTransactionDisplayId ?? '—'} />
           <DetailRow label="Status" value={ADMIN_SUBSCRIPTION_STATUS_LABELS[subscription.status]} />
@@ -182,19 +171,28 @@ export function AdminSubscriptionDetailPage({
           <div className="flex items-center justify-between text-[12px] leading-[16px] text-foreground-secondary">
             <span>Monthly allowance</span>
             <span>
-              {record.usage.monthlyUsed} / {record.usage.monthlyGranted}
+              {usagePercent === null
+                ? 'Not configured'
+                : `${record.usage.consumed} / ${record.usage.allowance}`}
             </span>
           </div>
-          <div
-            role="progressbar"
-            aria-label="Monthly AI usage"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={usagePercent}
-            className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary"
-          >
-            <div className="h-full rounded-full bg-accent" style={{ width: `${usagePercent}%` }} />
-          </div>
+          {usagePercent === null ? (
+            <p className="text-[12px] leading-[16px] text-foreground-secondary">
+              No approved commercial allowance exists. Provider token usage is recorded
+              separately and is never converted into an invented percentage.
+            </p>
+          ) : (
+            <div
+              role="progressbar"
+              aria-label="Monthly AI usage"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={usagePercent}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary"
+            >
+              <div className="h-full rounded-full bg-accent" style={{ width: `${usagePercent}%` }} />
+            </div>
+          )}
         </div>
       </section>
 
