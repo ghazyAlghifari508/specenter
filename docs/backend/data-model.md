@@ -4,7 +4,7 @@
 
 This document defines the logical persistence model for Specenter's production backend. It covers entity definitions, data dictionary, ER diagrams, ownership, constraints, indexing rationale, versioning strategy, deletion behavior, and sensitivity classification.
 
-> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`), the P04 canonical `projects` entity, and the P05 Discovery/Tech Stack artifacts stored on `projects` are implemented today (migrations `0000_flimsy_salo.sql`, `0001_slippery_landau.sql`, `0002_happy_kylun.sql`, `0003_light_cerise.sql`). Discovery drafts, confirmed Discovery, Tech Stack drafts, and Feature Generation handoffs are project-owned JSONB columns on `projects` (not separate tables). Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P05" for the actual schema.
+> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`), the P04 canonical `projects` entity, P05 Discovery/Tech Stack artifacts stored on `projects`, P06 AI execution/usage tables, P07 Feature Canvas/Wireframe/Initial PRD Handoff columns, and P08 canonical Spec/AC documents plus immutable versions (`prd_documents`, `prd_versions`, `ac_documents`, `ac_versions`) are implemented today (migrations `0000`–`0008`). Discovery drafts, confirmed Discovery, Tech Stack drafts, and Feature Generation handoffs are project-owned JSONB columns on `projects` (not separate tables). Spec and AC workspace _documents and versions_ are separate tables; their conversation/proposal state remains deferred. Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P08" for the actual schema.
 
 ## Entity Inventory
 
@@ -246,42 +246,74 @@ Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, `src/db/schema/pro
 
 P05 stores Discovery draft, confirmed Discovery, Tech Stack draft, and Feature Generation handoff as JSONB columns on `projects` with two separate monotonic write revisions (`discovery_write_revision`, `tech_stack_write_revision`). P04 advanced rows without these values are preserved (NULL/0). Deferred workspace artifact fields (Feature Canvas, Wireframe, PRD, AC, Design, Build, assistant state, deferred previews) remain in the transitional browser-local overlay (`specenter.project-artifacts.v1`) until P07–P10 own them; retired P05 fields in legacy overlays are ignored and preserved raw. `mainPreview`/`acceptancePreview`/`taskGraphPreview` in the client contract are derived presentation fields, not canonical columns. See `docs/backend/planning-persistence.md`.
 
-### Entity: `prd_documents`
+### Entity: `prd_documents` (IMPLEMENTED in P08)
 
-| Field                     | Type          | Nullable | Default           | Description                             |
-| ------------------------- | ------------- | -------- | ----------------- | --------------------------------------- |
-| id                        | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                             |
-| project_id                | `uuid`        | NOT NULL | —                 | FK to projects.id                       |
-| document                  | `jsonb`       | NOT NULL | —                 | PrdDocument (TipTap JSON)               |
-| document_revision         | `text`        | NOT NULL | —                 | Current document revision               |
-| meaningful_revision       | `text`        | NOT NULL | —                 | Last meaningful (non-autosave) revision |
-| source_discovery_revision | `text`        | NOT NULL | —                 | Source discovery revision at generation |
-| source_stack_revision     | `text`        | NOT NULL | —                 | Source stack revision at generation     |
-| source_feature_revision   | `text`        | NOT NULL | —                 | Source feature revision at generation   |
-| created_at                | `timestamptz` | NOT NULL | now()             |                                         |
-| updated_at                | `timestamptz` | NOT NULL | now()             |                                         |
+One current Spec per project (`src/db/schema/workspace.ts`, migration `0007` + `0008`).
 
-**Foreign key:** `project_id` → `projects(id)` ON DELETE CASCADE
-**Indexes:** `ix_prd_documents_project_id` UNIQUE on `project_id`
-**Revision strategy:** Optimistic concurrency via `document_revision`. Each update checks that the supplied revision matches the stored one.
-**Sensitivity:** User content — not in telemetry
+| Field                         | Type          | Nullable | Default           | Description                                           |
+| ----------------------------- | ------------- | -------- | ----------------- | ----------------------------------------------------- |
+| id                            | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                           |
+| project_id                    | `text`        | NOT NULL | —                 | FK to projects.id (ON DELETE restrict)                |
+| document_revision             | `text`        | NOT NULL | —                 | Content digest of the current document                |
+| meaningful_revision           | `text`        | NOT NULL | —                 | Semantic (presentation-stripped) requirement revision |
+| write_revision                | `integer`     | NOT NULL | 0                 | Monotonic write-concurrency revision                  |
+| content                       | `jsonb`       | NOT NULL | —                 | Validated Tiptap `PrdJsonNode` document               |
+| section_mappings              | `jsonb`       | NOT NULL | —                 | Validated `PrdSectionMapping[]`                       |
+| acknowledged_context_revision | `text`        | NULL     | NULL              | Upstream context revision the user acknowledged       |
+| source_discovery_revision     | `text`        | NOT NULL | —                 | Canonical Discovery revision at generation            |
+| source_stack_revision         | `text`        | NOT NULL | —                 | Canonical Tech Stack revision at generation           |
+| source_feature_revision       | `text`        | NOT NULL | —                 | Canonical Feature Canvas revision at generation       |
+| main_preview                  | `jsonb`       | NOT NULL | —                 | Derived library preview                               |
+| created_at / updated_at       | `timestamptz` | NOT NULL | now()             | Server timestamps                                     |
+
+**Constraints:** unique `project_id`; `write_revision >= 0`.
 **Phase:** P08
 
-### Entity: `prd_versions`
+### Entity: `prd_versions` (IMPLEMENTED in P08)
 
-| Field             | Type          | Nullable | Default           | Description                              |
-| ----------------- | ------------- | -------- | ----------------- | ---------------------------------------- |
-| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                              |
-| prd_document_id   | `uuid`        | NOT NULL | —                 | FK to prd_documents.id                   |
-| revision          | `text`        | NOT NULL | —                 | Version revision identifier              |
-| document_snapshot | `jsonb`       | NOT NULL | —                 | Full PrdDocument snapshot                |
-| source            | `text`        | NOT NULL | —                 | generated, manual, ai-assisted, restored |
-| created_at        | `timestamptz` | NOT NULL | now()             |                                          |
+Immutable Spec snapshots. Never updated by autosave, checkpoint or restoration.
 
-**Foreign key:** `prd_document_id` → `prd_documents(id)` ON DELETE CASCADE
-**Indexes:** `ix_prd_versions_doc_revision` UNIQUE on `(prd_document_id, revision)`
-**Retention:** Per UD05 discussion — last 50 versions per document (configurable per plan)
-**Sensitivity:** User content
+| Field                          | Type          | Nullable | Default           | Description                                        |
+| ------------------------------ | ------------- | -------- | ----------------- | -------------------------------------------------- |
+| id                             | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                        |
+| project_id                     | `text`        | NOT NULL | —                 | FK to projects.id (ON DELETE restrict)             |
+| document_id                    | `uuid`        | NOT NULL | —                 | FK to prd_documents.id                             |
+| sequence                       | `integer`     | NOT NULL | —                 | Monotonic per-document ordering                    |
+| revision / meaningful_revision | `text`        | NOT NULL | —                 | Snapshot revisions                                 |
+| content / section_mappings     | `jsonb`       | NOT NULL | —                 | Snapshot document and mappings                     |
+| source                         | `text`        | NOT NULL | —                 | generated, manual, ai-assisted, restored           |
+| title                          | `text`        | NOT NULL | —                 | Human-readable snapshot label                      |
+| restored_from_version_id       | `uuid`        | NULL     | NULL              | Restoration origin                                 |
+| operation_id                   | `uuid`        | NULL     | NULL              | Durable generation operation (unique when present) |
+| source_*_revision              | `text`        | NULL     | NULL              | Historical planning source provenance              |
+| acknowledged_context_revision  | `text`        | NULL     | NULL              | Historical acknowledgment                          |
+| created_at                     | `timestamptz` | NOT NULL | now()             |                                                    |
+
+**Constraints/indexes:** unique `(document_id, sequence)`; partial unique
+`operation_id`; `sequence >= 1`; source enum check; index on `(project_id, created_at)`.
+**Retention:** UD05 unresolved; no pruning implemented.
+**Phase:** P08
+
+### Entity: `ac_documents` and `ac_versions` (IMPLEMENTED in P08)
+
+`ac_documents` holds one current AC artifact per project: `revision` (semantic
+criteria digest), `write_revision`, `criteria`, optional `document`
+(`AcGeneratedDocument`), `source` (`AcWorkspaceSource`), `next_display_number`,
+`partial_generation`, Spec source revisions (`source_prd_revision`,
+`source_meaningful_prd_revision`, `source_feature_revision`),
+`acknowledged_prd_revision`, `affected_requirement_ids`,
+`source_requirement_digests`, stored `acceptance_preview`, and timestamps.
+Unique `project_id`; checks `write_revision >= 0`, `next_display_number >= 1`.
+
+`ac_versions` holds immutable AC snapshots with the same content fields plus
+`sequence`, `source`, `title`, historical Spec source revisions,
+`next_display_number`, `restored_from_version_id` and `operation_id`.
+Unique `(ac_document_id, sequence)` and partial unique `operation_id`.
+
+**Ownership:** through `project_id`; no cross-project version attachment.
+**Deletion:** project deletion remains provisional soft delete (UD04); FKs restrict
+while retention is unresolved.
+**Sensitivity:** user content — not in telemetry.
 **Phase:** P08
 
 ### Entity: `design_artifacts`
@@ -484,17 +516,17 @@ Factual per-attempt usage measurement separated from commercial policy (D25/UD02
 
 ## Versioning Strategy
 
-| Artifact        | Strategy                                                                       | Staleness Detection                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PRD             | `documentRevision` (opaque string) per document update                         | Source revisions checked on generation                                                                                                                       |
-| AC              | Workspace `revision` (opaque string)                                           | Source PRD revision checked                                                                                                                                  |
-| Design          | `versionId` advances on content change; layout changes independent             | `sourceReferences` checked on generation                                                                                                                     |
-| Tasks           | `planRevision` + `progressRevision`                                            | Source artifact revisions checked                                                                                                                            |
-| Account profile | `revision` (integer) + `expectedUpdatedAt`                                     | Both checked on mutation                                                                                                                                     |
-| Subscription    | `revision` (integer)                                                           | Expected revision on mutation                                                                                                                                |
-| Discovery       | `computeDiscoveryRevision` content digest + `discovery_write_revision` integer | Content revision for source context; write revision + `expectedRevision` for stale writes (P05)                                                              |
-| Tech Stack      | `computeStackRevision` content digest + `tech_stack_write_revision` integer    | Content revision for source/handoff context; write revision + `expectedRevision` for stale writes (P05)                                                      |
-| Project         | `revision` (integer)                                                           | `expectedRevision` required for rename/archive/restore/delete (P04) and P05 planning operations; task workspace save keeps its own `expectedUpdatedAt` check |
+| Artifact        | Strategy                                                                                                           | Staleness Detection                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PRD             | `documentRevision` (content), `meaningfulRevision` (semantic), `writeRevision` (integer), immutable `prd_versions` | Source revisions checked on generation and acceptance; write revision on every mutation                                                                      |
+| AC              | Semantic `revision`, `writeRevision` (integer), immutable `ac_versions`                                            | Source Spec document/meaningful revisions checked on generation and acceptance                                                                               |
+| Design          | `versionId` advances on content change; layout changes independent                                                 | `sourceReferences` checked on generation                                                                                                                     |
+| Tasks           | `planRevision` + `progressRevision`                                                                                | Source artifact revisions checked                                                                                                                            |
+| Account profile | `revision` (integer) + `expectedUpdatedAt`                                                                         | Both checked on mutation                                                                                                                                     |
+| Subscription    | `revision` (integer)                                                                                               | Expected revision on mutation                                                                                                                                |
+| Discovery       | `computeDiscoveryRevision` content digest + `discovery_write_revision` integer                                     | Content revision for source context; write revision + `expectedRevision` for stale writes (P05)                                                              |
+| Tech Stack      | `computeStackRevision` content digest + `tech_stack_write_revision` integer                                        | Content revision for source/handoff context; write revision + `expectedRevision` for stale writes (P05)                                                      |
+| Project         | `revision` (integer)                                                                                               | `expectedRevision` required for rename/archive/restore/delete (P04) and P05 planning operations; task workspace save keeps its own `expectedUpdatedAt` check |
 
 ## Deletion Behavior
 

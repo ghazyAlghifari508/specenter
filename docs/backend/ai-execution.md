@@ -2,7 +2,10 @@
 
 Implemented in P06. This document describes the real server-only AI execution
 boundary for Discovery and Tech Stack recommendations. P07 adds durable
-Feature Generation through the same gateway.
+Feature Generation and P08 adds durable Spec and Acceptance Criteria generation
+through the same gateway, queue and worker. See
+[workspace-persistence.md](workspace-persistence.md) for the P08 operation
+contracts.
 
 ## Provider configuration
 
@@ -111,19 +114,25 @@ operation-specific and authenticated.
 | `discovery.recommend-all-answers`        | interactive, project-scoped           | 90s     | 8000              | 3 shared across both phases |
 | `tech-stack.recommend-stack`             | interactive or worker, project-scoped | 60s     | 5000              | 3                           |
 | `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500              | 3                           |
+| `tech-stack.generate-features`           | worker, project-scoped                | 140s    | 12000             | 3                           |
+| `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000             | 3                           |
+| `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000             | 3                           |
 
 Other constants: base retry backoff 250ms (linear by attempt); worker
 concurrency 2; cancellation poll interval 500ms; interim per-account active
-operation safeguard 3; maximum transient input snapshot 256 KiB.
+operation safeguard 3; maximum transient input snapshot 256 KiB; queue
+expiration 300 seconds (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`), above the
+longest operation deadline.
 
 Classification (D23):
 
 - Short structured generation: all P06 Discovery and Tech Stack operations.
-- Durable worker-backed generation: `tech-stack.recommend-stack` via
-  `startDurableTechStackRecommendationOperation` and `pnpm worker`.
+- Durable worker-backed generation: `tech-stack.recommend-stack`,
+  `tech-stack.generate-features` (P07), and `spec.generate-document` /
+  `ac.generate-criteria` (P08) via `pnpm worker` and their start operations in
+  `durable-operations.ts`, `spec-operations.ts` and `ac-operations.ts`.
 - Local deterministic: Discovery baseline questions, sequence construction,
-  answer reconciliation, Tech Stack compatibility evaluation, prototype
-  Feature Generation until P07.
+  answer reconciliation, Tech Stack compatibility evaluation.
 
 ## Structured execution boundary
 

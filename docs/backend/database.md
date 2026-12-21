@@ -142,11 +142,12 @@ src/db/
   config.ts         — DATABASE_URL validation
   pool.ts           — pg Pool singleton, lifecycle, error handling
   schema/
-    index.ts        — Schema registry (P03 auth/account + P04/P05 projects + P06 AI execution)
+    index.ts        — Schema registry (P03 auth/account + P04/P05 projects + P06 AI execution + P08 workspace documents)
     auth.ts         — Better Auth tables (user, session, account, verification)
     account.ts      — Application account + onboarding preferences
-    projects.ts     — Canonical project entity (P04) + P05 Discovery/Tech Stack artifact columns
+    projects.ts     — Canonical project entity (P04) + P05 Discovery/Tech Stack + P07 planning artifact columns
     ai.ts           — P06 AI execution operations, per-provider attempts, factual usage measurements
+    workspace.ts    — P08 canonical Spec/AC documents and immutable version history
 ```
 
 ## Application Migrations (P03–P06)
@@ -159,23 +160,25 @@ src/db/
 - `drizzle/0005_ai_worker_inputs.sql` (P06 follow-up): adds nullable `execution_operations.executable_input jsonb` for validated worker execution revisions.
 - Journal/snapshots live in `drizzle/meta/`; bookkeeping is Drizzle's `__drizzle_migrations` table. pg-boss manages its own `pgboss` schema separately and is not recreated in Drizzle migrations.
 - `drizzle/0006_p07_planning_artifacts.sql` adds nullable `projects.feature_canvas_state`, `projects.wireframe_state`, and `projects.initial_prd_handoff` JSONB columns. The existing project owner foreign key governs all three.
-- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03/P04 account/onboarding/project data is preserved by P06 (additive tables/column).
+- `drizzle/0007_wet_puma.sql` (P08) creates `prd_documents`, `prd_versions`, `ac_documents`, and `ac_versions` with project ownership FKs (`ON DELETE restrict`), unique current-document-per-project indexes, unique version sequences, partial unique generation-acceptance identities, and non-negative revision checks.
+- `drizzle/0008_big_psynapse.sql` (P08 follow-up) adds derived preview columns (`prd_documents.main_preview`, `ac_documents.acceptance_preview`) and `ac_documents.source_requirement_digests`.
+- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P07 account/onboarding/project/AI data is preserved (additive tables/columns).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
 
-| Phase | Schema Module               | Entity Tables                                                                                                    |
-| ----- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| P03   | `src/db/schema/auth.ts`     | Better Auth-managed (via adapter)                                                                                |
-| P03   | `src/db/schema/account.ts`  | `accounts`, `onboarding_preferences`                                                                             |
-| P04   | `src/db/schema/projects.ts` | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)                                 |
-| P05   | `src/db/schema/projects.ts` | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables)                            |
-| P06   | `src/db/schema/ai.ts`       | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input) |
-| P07   | `src/db/schema/projects.ts` | Feature Canvas, Wireframe and Initial PRD Handoff on `projects` (migration 0006)                                 |
-| P08   | `src/db/schema/...`         | PRD and AC                                                                                                       |
-| P09   | `src/db/schema/...`         | Design artifacts                                                                                                 |
-| P10   | `src/db/schema/...`         | Build/Task tables                                                                                                |
-| P12   | `src/db/schema/...`         | Billing and subscription                                                                                         |
-| P13   | `src/db/schema/...`         | Admin support tables                                                                                             |
+| Phase | Schema Module                | Entity Tables                                                                                                    |
+| ----- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| P03   | `src/db/schema/auth.ts`      | Better Auth-managed (via adapter)                                                                                |
+| P03   | `src/db/schema/account.ts`   | `accounts`, `onboarding_preferences`                                                                             |
+| P04   | `src/db/schema/projects.ts`  | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)                                 |
+| P05   | `src/db/schema/projects.ts`  | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables)                            |
+| P06   | `src/db/schema/ai.ts`        | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input) |
+| P07   | `src/db/schema/projects.ts`  | Feature Canvas, Wireframe and Initial PRD Handoff on `projects` (migration 0006)                                 |
+| P08   | `src/db/schema/workspace.ts` | `prd_documents`, `prd_versions`, `ac_documents`, `ac_versions` (migrations 0007–0008)                            |
+| P09   | `src/db/schema/...`          | Design artifacts                                                                                                 |
+| P10   | `src/db/schema/...`          | Build/Task tables                                                                                                |
+| P12   | `src/db/schema/...`          | Billing and subscription                                                                                         |
+| P13   | `src/db/schema/...`          | Admin support tables                                                                                             |
 
 ## Available Database Commands
 

@@ -1,9 +1,12 @@
 # Specenter — Discovery & Tech Stack Persistence (P05)
 
 P07 extends the P05 contract with durable Feature Generation, canonical
-Feature Canvas and Wireframe, and the Initial PRD Handoff. A successful worker
-result is required for production acceptance. See [P07](phases/P07.md) for
-the current transaction, revision and compatibility rules.
+Feature Canvas and Wireframe, and the Initial PRD Handoff. P08 extends it with
+canonical Spec and Acceptance Criteria documents/version history and real
+durable Spec/AC generation; see [workspace-persistence.md](workspace-persistence.md)
+and [P08](phases/P08.md). A successful worker result is required for production
+acceptance. See [P07](phases/P07.md) for the current transaction, revision and
+compatibility rules.
 
 Implemented in P05. PostgreSQL is the authoritative store for the Discovery
 draft, confirmed Discovery context, Tech Stack draft, and Feature Generation

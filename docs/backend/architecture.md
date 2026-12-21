@@ -68,7 +68,7 @@
 
 - **Relational Store:** PostgreSQL via Drizzle ORM + node-postgres
 - **Queue:** pg-boss (deferred)
-- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), and Discovery/Tech Stack artifacts — Discovery draft, confirmed Discovery context, Tech Stack draft, and Feature Generation handoff (P05). Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, assistant state) remain browser-local under the transitional key `specenter.project-artifacts.v1` until P07–P10 migrate them; retired P05 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
+- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), Discovery/Tech Stack artifacts (P05), AI execution/usage records (P06), Feature Canvas/Wireframe/Initial PRD Handoff (P07), and canonical Spec and Acceptance Criteria documents with immutable version history (P08). Deferred workspace artifacts that remain browser-local are limited to assistant conversations/proposals, Design, Build and their transitional previews under `specenter.project-artifacts.v1`; retired P05/P07/P08 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
 
 ## Logical Domain Boundaries
 
@@ -176,6 +176,17 @@ Rules:
 - Security: transient input caps (256 KiB), 3 active operations per account (interim operational safeguard, not commercial quota), ownership predicates, stale-context rejection, prompt-injection data boundaries, no raw provider response/credential exposure. P12 can attach authoritative commercial entitlements at `evaluateAiOperationAccess`.
 - Details: `docs/backend/ai-execution.md`, `worker/README.md`, `docs/backend/phases/P06.md`.
 
+### Implemented P08 Surface
+
+- Canonical Spec/AC storage (`src/db/schema/workspace.ts`; migrations `drizzle/0007_wet_puma.sql`, `drizzle/0008_big_psynapse.sql`): `prd_documents`, `prd_versions`, `ac_documents`, `ac_versions` with project ownership FKs, unique document-per-project and version-sequence constraints, partial unique generation-acceptance identities, and integer write revisions.
+- Durable real generation: operation types `spec.generate-document` and `ac.generate-criteria` executed by the existing worker (`src/server/ai/spec-generation.ts`, `ac-generation.ts`, `spec-operations.ts`, `ac-operations.ts`; dispatch in `worker-handler.ts`). Canonical planning sources and Spec revisions are resolved server-side; browser documents are never authoritative.
+- Trusted prompt and output boundaries: server-only system prompts; bounded model outline schemas converted deterministically into editor JSON; editor-compatibility, safety and bounds validation (`src/features/prd/domain/document-validation.ts`); AC scenario/rule and reference validation.
+- Server-authoritative acceptance: `src/server/projects/spec-store.ts` and `ac-store.ts` accept only successful stored operations in one owner-scoped transaction, creating the current document and its initial immutable version atomically with idempotent duplicate handling.
+- Canonical editing and history: strict save/checkpoint/proposal/restore contracts (`src/schemas/workspace.ts`, `src/server/projects/workspace-operations.ts`, transport in `project-functions.ts`), write-revision concurrency, immutable versions, drift tracking, and detail/list projections (`workspace-records.ts`).
+- Generation integration: production adapters `src/services/spec-generation-client.ts`/`ac-generation-client.ts`; durable start/status/recovery/acceptance in `src/features/generation/generation-manager.ts`; SessionStorage is no longer proof of Spec/AC operation existence.
+- Overlay retirement: Spec/AC documents, versions, generation results and P08 freshness fields are no longer read from LocalStorage; deferred conversations, Design, Build and assistant state remain.
+- Details: `docs/backend/workspace-persistence.md`, `docs/backend/phases/P08.md`.
+
 ### Authorization Boundaries
 
 | Operation            | Authorization Check                              | Enforcement Layer |
@@ -256,8 +267,8 @@ Consistent optimistic concurrency using artifact revision identifiers:
 
 - Discovery: `computeDiscoveryRevision` content digest for source context; `projects.discovery_write_revision` + `expectedRevision` for writes (P05)
 - Tech Stack: `computeStackRevision` content digest for source/handoff context; `projects.tech_stack_write_revision` + `expectedRevision` for writes (P05)
-- PRD: `documentRevision`, `meaningfulRevision`, source discovery/stack/feature revisions
-- AC: workspace `revision`, source PRD revisions
+- PRD: `documentRevision`, `meaningfulRevision`, `writeRevision` (integer), source discovery/stack/feature revisions, immutable `prd_versions` identity (P08)
+- AC: semantic `revision`, `writeRevision` (integer), source PRD revisions, immutable `ac_versions` identity (P08)
 - Design: `versionId`, `sourceReferences`
 - Tasks: `planRevision`, `progressRevision`, source artifact revisions
 - Project-level: `updatedAt`, `expectedUpdatedAt`
@@ -281,14 +292,14 @@ Layout-only changes do not affect content revisions or downstream generation val
 
 ### Operation Classification (P06 implemented)
 
-| Category              | P06 operations                                                                                                                                                           | Streaming                                    | Durability                                                                                     |
+| Category              | Operations                                                                                                                                                               | Streaming                                    | Durability                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Short structured      | Discovery idea analysis (`discovery.analyze-idea`, account-scoped), adaptive/follow-up questions, single/recommend-all answers, Tech Stack recommendation/category retry | No (UI consumes final validated objects)     | Synchronous operation tracking; `tech-stack.recommend-stack` also supports durable worker mode |
-| Durable worker-backed | `tech-stack.recommend-stack` via `startDurableTechStackRecommendationOperation` + `pnpm worker`                                                                          | No                                           | pg-boss job + durable result/status/cancellation                                               |
-| Interactive streaming | Future PRD/AC/Design/Task/assistant operations (P08–P10)                                                                                                                 | Reusable boundary implemented; live verified | Must survive navigation in future phases                                                       |
+| Durable worker-backed | `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document` and `ac.generate-criteria` (P08)                                            | No                                           | pg-boss job + durable result/status/cancellation + canonical acceptance                        |
+| Interactive streaming | Future assistant operations (P08–P10, assistant remains transitional)                                                                                                    | Reusable boundary implemented; live verified | Must survive navigation in future phases                                                       |
 | Local deterministic   | Discovery baseline questions/sequence/reconciliation, Tech Stack compatibility, proposal review, export                                                                  | No                                           | N/A                                                                                            |
 
-P07 Feature Generation registers `tech-stack.generate-features` with worker mode, waits for the persisted result and advances planning only after a separate project transaction accepts the result. See [P07](phases/P07.md).
+P07 Feature Generation and P08 Spec/AC Generation register worker operations, wait for the persisted result, and accept it through a separate owner-scoped project transaction. See [P07](phases/P07.md) and [P08](phases/P08.md).
 
 ### Execution Lifecycle
 

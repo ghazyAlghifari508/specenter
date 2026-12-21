@@ -2,13 +2,13 @@
 
 Standalone Node.js worker for durable AI operations, built on the installed `pg-boss` v12 and shared server-only AI execution modules.
 
-## Current Status (P06)
+## Current Status (P08)
 
 - **Status:** Active executable worker foundation.
 - **Entry point:** `worker/index.ts` → `runWorkerMain()` in `src/server/ai/worker-entry.ts`.
 - **Queue:** `ai-operation-execute` (queue protocol in `src/server/ai/worker-protocol.ts`).
-- **Registered durable handler:** `tech-stack.recommend-stack`.
-- **Web application behavior:** `pnpm dev` never starts or registers this worker. Interactive Discovery and Tech Stack operations execute in the web process; only durable worker-backed operations require `pnpm worker`.
+- **Registered durable handlers:** `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document` and `ac.generate-criteria` (P08).
+- **Web application behavior:** `pnpm dev` never starts or registers this worker. Interactive Discovery and Tech Stack operations execute in the web process; durable worker-backed operations require `pnpm worker`. Restart any worker that predates the latest operation types.
 
 ## Commands
 
@@ -30,7 +30,7 @@ There is no separate worker bundle/build step in P06; the worker runs TypeScript
 4. The worker creates the single `ai-operation-execute` queue with bounded defaults:
    - `policy: standard`
    - `retryLimit: 0` (provider retries are coordinated by the shared operation attempt budget; pg-boss must not multiply provider requests)
-   - `expireInSeconds: 180`
+   - `expireInSeconds: 300` (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`, above the 240s Spec generation deadline); existing queues are updated on startup
    - `retentionSeconds: 604800`, `deleteAfterSeconds: 86400`
 5. `boss.work()` registers the queue handler with `localConcurrency = AI_WORKER_CONCURRENCY` (default `2`) and bounded polling (`pollingIntervalSeconds: 0.5`).
 
@@ -70,6 +70,8 @@ No worker handlers, polling loops, or queue registration run in the web process.
 8. Records every attempt and factual usage in PostgreSQL.
 9. Finalizes `succeeded`/`failed`/`cancelled` atomically; cancellation requested while running wins over success.
 
+For P07/P08 operation types, the same claim/cancellation/usage lifecycle dispatches to `executeFeatureGeneration`, `executeSpecDocumentGeneration` or `executeAcceptanceCriteriaGeneration` after revalidating their canonical sources (see `worker-handler.ts`).
+
 ## Cancellation
 
 - The authenticated transport (`cancelAiOperationFn` → `cancelAiOperationOperation`) marks queued operations `cancelled` immediately and running operations `cancellation_requested`.
@@ -100,6 +102,31 @@ P06 deliberately does not implement advanced recovery:
 - No distributed progress reporting or long-running workflow orchestration.
 - A provider request may have completed externally even if the worker process lost the response; local operation state is idempotent, but external provider execution is not exactly-once.
 - Advanced retry policies, crash recovery tooling, and production reliability hardening remain P11.
+
+## Spec and Acceptance Criteria Generation (P08)
+
+Run `pnpm worker` alongside `pnpm dev`. The existing `ai-operation-execute` queue
+handles `spec.generate-document` and `ac.generate-criteria` with `{ operationId }`
+as the job payload.
+
+- `spec.generate-document` executable input stores only server-computed
+  revisions: project, Discovery, Stack, Feature Canvas hierarchy/write, optional
+  Wireframe revision, planning handoff fingerprint, optional Spec write revision
+  and a bounded instruction. The worker reloads canonical planning context from
+  PostgreSQL, executes the real structured Spec prompt, validates editor
+  compatibility and re-checks sources before finalizing.
+- `ac.generate-criteria` executable input stores the canonical Spec document
+  id, document/meaningful/write revisions, feature hierarchy revision, optional
+  existing AC write revision and a bounded instruction. The worker reloads the
+  canonical Spec and validates references before/after execution.
+- A successful result is not an artifact: the client (or a recovered page)
+  accepts it through `acceptSpecGenerationFn`/`acceptAcGenerationFn`, which
+  persist the current document and initial version atomically.
+- The Spec operation uses a 240s deadline and 24k output tokens; AC uses 180s
+  and 14k tokens, each with up to three coordinated attempts. The 300s job
+  expiration covers them.
+
+Advanced recovery remains P11.
 
 ## Feature Generation (P07)
 

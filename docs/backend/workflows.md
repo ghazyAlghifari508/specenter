@@ -68,19 +68,19 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 
 ## Supported Generation Operations
 
-| Operation                              | Input                                    | Output                                                        | Streaming | Implementation Status                                                     |
-| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | --------- | ------------------------------------------------------------------------- |
-| Discovery analysis                     | Idea description                         | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped)                |
-| Discovery adaptive/follow-up questions | Idea/answers/question context            | Validated Discovery questions                                 | No        | Implemented P06                                                           |
-| Discovery single recommendation        | Question + context                       | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                                           |
-| Discovery recommend-all                | Sequence + answers                       | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                                   |
-| Tech stack recommendation              | Confirmed Discovery                      | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)                     |
-| Tech stack category retry              | Confirmed Discovery + category           | One validated `StackSelectionItem`                            | No        | Implemented P06                                                           |
-| Feature Generation                     | Canonical Discovery and saved Tech Stack | Validated Feature Generation handoff                          | No        | P07 durable worker operation, followed by authenticated result acceptance |
-| PRD generation / assistant             | Feature graph / instruction              | PRD document                                                  | Yes       | Deferred P08 (streaming boundary ready)                                   |
-| AC generation / assistant              | PRD document / instruction               | AC document                                                   | Yes       | Deferred P08                                                              |
-| Design generation / assistant          | PRD + AC / instruction                   | Screens                                                       | No/Yes    | Deferred P09                                                              |
-| Task generation / assistant            | AC + features / instruction              | Task plan                                                     | Yes       | Deferred P10                                                              |
+| Operation                              | Input                                    | Output                                                        | Streaming | Implementation Status                                                                       |
+| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| Discovery analysis                     | Idea description                         | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped)                                  |
+| Discovery adaptive/follow-up questions | Idea/answers/question context            | Validated Discovery questions                                 | No        | Implemented P06                                                                             |
+| Discovery single recommendation        | Question + context                       | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                                                             |
+| Discovery recommend-all                | Sequence + answers                       | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                                                     |
+| Tech stack recommendation              | Confirmed Discovery                      | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)                                       |
+| Tech stack category retry              | Confirmed Discovery + category           | One validated `StackSelectionItem`                            | No        | Implemented P06                                                                             |
+| Feature Generation                     | Canonical Discovery and saved Tech Stack | Validated Feature Generation handoff                          | No        | P07 durable worker operation, followed by authenticated result acceptance                   |
+| PRD generation / assistant             | Feature graph / instruction              | PRD document                                                  | Yes       | P08 durable `spec.generate-document` + canonical acceptance; assistant remains transitional |
+| AC generation / assistant              | PRD document / instruction               | AC document                                                   | Yes       | P08 durable `ac.generate-criteria` + canonical acceptance; assistant remains transitional   |
+| Design generation / assistant          | PRD + AC / instruction                   | Screens                                                       | No/Yes    | Deferred P09                                                                                |
+| Task generation / assistant            | AC + features / instruction              | Task plan                                                     | Yes       | Deferred P10                                                                                |
 
 ### Non-AI Deterministic Operations
 
@@ -149,28 +149,31 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 9. COMMIT; RETURN validated CanonicalProjectRecord
 ```
 
-### Artifact Publication (e.g., PRD generation result → committed)
+### Artifact Publication (P08 implemented: Spec/AC generation result → committed)
+
+```
+1. Authenticate + authorize (owner, active project, workspace permission)
+2. Load the successful durable operation (owner, project, type, succeeded)
+3. Parse the stored server result (never a browser document)
+4. BEGIN transaction; lock project + target artifact rows
+5. Re-verify canonical source revisions against the executable input
+6. Verify target eligibility (no overwrite of an existing artifact on the initial path)
+7. Upsert the current document (write revision + 1)
+8. INSERT the initial immutable version (generated, operation identity)
+9. Update previews, downstream freshness, planning handoff/stage where applicable
+10. COMMIT; duplicate acceptance returns current state
+```
+
+### Version Restoration (P08 implemented)
 
 ```
 1. Authenticate + authorize (owner)
-2. Read source revision (feature canvas revision)
-3. Validate AI output against schema
-4. BEGIN transaction
-5. INSERT prd_document (if first) OR UPDATE (with revision check)
-6. INSERT prd_version (snapshot)
-7. UPDATE project: planning stage if needed, preview
-8. COMMIT
-```
-
-### Version Restoration
-
-```
-1. Authenticate + authorize (owner)
-2. Read target version snapshot
-3. BEGIN transaction
-4. UPDATE current document with restored content (new revision)
-5. INSERT new version entry (source='restored')
-6. COMMIT
+2. BEGIN transaction; lock project + document; verify expected write revision
+3. Load the immutable historical snapshot by id AND document membership
+4. Archive the current revision when it is not already archived
+5. UPDATE the current document with the snapshot (new write revision)
+6. INSERT a new version entry (source='restored', restored_from_version_id)
+7. Recompute downstream drift; COMMIT
 ```
 
 ### Assistant-Generated Mutation

@@ -2,20 +2,23 @@
 
 ## Current State
 
-| Field                  | Value                                                                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Current branch         | `fullstack`                                                                                                                   |
-| Baseline commit        | `5617043`                                                                                                                     |
-| P04 starting HEAD      | `1a64116`                                                                                                                     |
-| P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                                                              |
-| P05 starting HEAD      | `a1bc96a`                                                                                                                     |
-| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                                                   |
-| P06 starting HEAD      | `71e2f60`                                                                                                                     |
-| Latest completed phase | P06 (user confirmed the manual verification checklist; user-reported)                                                         |
-| Current phase          | P07 (implementation complete; manual verification pending)                                                                    |
-| Next phase             | P07 — Feature Generation & Feature Canvas                                                                                     |
-| Outstanding blockers   | None technical                                                                                                                |
-| Pending decisions      | See `decisions.md` (UD01–UD09; UD04 deletion retention, UD02 usage unit, UD06 legacy migration, UD08 provisioning unresolved) |
+| Field                  | Value                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| Current branch         | `fullstack`                                                                                   |
+| Baseline commit        | `5617043`                                                                                     |
+| P04 starting HEAD      | `1a64116`                                                                                     |
+| P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                              |
+| P05 starting HEAD      | `a1bc96a`                                                                                     |
+| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                   |
+| P06 starting HEAD      | `71e2f60`                                                                                     |
+| P07 starting HEAD      | `2f49694`                                                                                     |
+| P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                            |
+| P08 starting HEAD      | `8a7b870`                                                                                     |
+| Latest completed phase | P07 (user confirmed the manual verification checklist; user-reported)                         |
+| Current phase          | P08 (implementation and automated verification complete; manual browser verification pending) |
+| Next phase             | P09 — Design                                                                                  |
+| Outstanding blockers   | None technical                                                                                |
+| Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                     |
 
 ## Phase History
 
@@ -28,7 +31,8 @@
 | P04   | ✅ Complete (implementation)                                                 | `fullstack` | `2bdc825` + user push `a1bc96a` |
 | P05   | ✅ Complete (implementation; user-reported manual verified)                  | `fullstack` | `71e2f60`                       |
 | P06   | ✅ Complete (manual UI checklist confirmed by user)                          | `fullstack` | (see commits)                   |
-| P07   | Implementation and automated verification complete; manual checklist pending | `fullstack` | `400e3e2`                       |
+| P07   | ✅ Complete (implementation; user-reported manual verified)                  | `fullstack` | `400e3e2` + `306968c`           |
+| P08   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P08 commits)                   |
 
 ## Branch Summary
 
@@ -96,6 +100,20 @@ Implemented the real AI execution, operation tracking, usage measurement, and du
 - Reusable SSE streaming transport helper (`streaming-transport.ts`) with cancellation/safe error events; no P06 UI streaming consumer and no generic prompt proxy. Live verification observed incremental provider chunks through the helper.
 - Documentation: `docs/backend/ai-execution.md`, `worker/README.md`, `docs/backend/phases/P06.md`, and updates to architecture/data-model/workflows/decisions/database/migration-matrix/planning-persistence/progress.
 
+## P08 Summary
+
+Implemented real Spec and Acceptance Criteria generation with durable execution, canonical PostgreSQL persistence and immutable version history, server-authoritative acceptance, revision-safe editing, and canonical Spec-to-AC freshness, while preserving the existing workspace UI:
+
+- Canonical storage (`src/db/schema/workspace.ts`; migrations `drizzle/0007_wet_puma.sql`, `0008_big_psynapse.sql`): `prd_documents`, `prd_versions`, `ac_documents`, `ac_versions` with project ownership FKs, unique current-document-per-project, per-document version sequences, partial unique generation-acceptance identities, integer write revisions and non-negative checks.
+- Real durable generation (`spec.generate-document`, `ac.generate-criteria`): server-only source resolution and trusted prompts (`src/server/ai/spec-generation.ts`, `ac-generation.ts`), registration/recovery (`spec-operations.ts`, `ac-operations.ts`), reuse of the existing `ai-operation-execute` queue/worker and `{ operationId }` payloads, bounded structured output with repair, and operation-specific limits (Spec 240s/24k/3 attempts, AC 180s/14k/3 attempts; queue expiration raised to 300s).
+- Spec output: bounded model outline (`SpecModelDocumentSchema`) converted deterministically to editor JSON, validated against the actual installed Tiptap extensions with safety and bounds (`src/features/prd/domain/document-validation.ts`), stable requirement identity, and validated section mappings.
+- AC output: bounded logical criteria (`AcModelOutputSchema`), server-assigned criterion identity/display ids/order, scenario and rule semantics, feature/requirement reference resolution and rejection of unknown references, honest coverage and partial-generation semantics.
+- Server-authoritative acceptance: only stored successful owner-scoped operations initialize Spec/AC in one transaction with their initial version (`src/server/projects/spec-store.ts`, `ac-store.ts`); duplicate acceptance preserves later edits and uses no additional provider usage.
+- Canonical editing/history: narrow save/checkpoint/proposal/restore contracts (`src/schemas/workspace.ts`, `src/server/projects/workspace-operations.ts`, transport in `project-functions.ts`), write-revision concurrency, immutable snapshots, comparison from snapshots, restoration with provenance, and per-requirement drift digests.
+- Runtime integration: production adapters (`src/services/spec-generation-client.ts`, `ac-generation-client.ts`), durable start/status/poll/recovery/acceptance in `src/features/generation/generation-manager.ts`, account-scoped state, and SessionStorage no longer proving Spec/AC operation existence.
+- Overlay retirement: Spec/AC documents, versions, generation results and P08 freshness fields removed from active LocalStorage authority while deferred conversations, Design, Build and assistant state remain; legacy raw data is preserved and not uploaded (UD06).
+- Documentation: `docs/backend/workspace-persistence.md`, `docs/backend/phases/P08.md`, and updates to architecture/data-model/workflows/decisions/database/ai-execution/migration-matrix/progress and `worker/README.md`.
+
 ## Completed Migration Responsibilities
 
 - P03: M01 Auth, M02 Session, M04 Account, M20 Onboarding (see `migration-matrix.md`).
@@ -136,6 +154,21 @@ Implemented the real AI execution, operation tracking, usage measurement, and du
 - Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
 - Manual P06 UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P06.md`).
 
+## Verification Results (P08 current)
+
+- Typecheck (`pnpm typecheck`): PASS.
+- Lint (`pnpm lint`): PASS (0 errors; existing repository warnings only).
+- Format (`pnpm format:check`): all P08 files formatted. Repository-wide check still reports the pre-existing unformatted user-owned prompt files (`docs/prompts/p1.md`–`p4.md`) and `drizzle/meta/0001_snapshot.json` (known baseline; not modified by P08).
+- Full unit suite (`pnpm test`, live tests gated off): 1,228 passed, 1 pre-existing unrelated fail (`tests/unit/billing-ui.test.tsx` F19), 4 skipped (3 P06 opt-in live suites + P08 opt-in live suite).
+- P08 focused deterministic tests: `p08-workspace-validation.test.ts` (12) and `p08-workspace-integration.test.ts` (real PostgreSQL + pg-boss + deterministic provider doubles) PASS.
+- P08 opt-in live 9Router verification (`RUN_P08_LIVE_TEST=1 pnpm exec vitest run tests/unit/p08-live-generation.test.ts`): PASS. One real Spec generation and one real AC generation were requested, executed by the real worker against model `specenter`, accepted, and persisted. Provider usage records were present for both operations; exact attempt counts were not retained after test cleanup.
+- Migration generation/review/apply/rerun: PASS (`drizzle/0007_wet_puma.sql`, `drizzle/0008_big_psynapse.sql`; 8 migrations recorded; a second `pnpm db:migrate` applied nothing). `pnpm db:check` PASS; `node scripts/verify-db.mjs` PASS (`10 passed, 0 failed`).
+- Existing data preservation: PASS by before/after evidence. Before migration: 2 users, 2 accounts, 6 projects, 20 execution operations, 26 attempts, 26 usage records, 7 migrations. After migration and rerun: identical counts plus four empty P08 tables and 8 migrations.
+- Production build (`pnpm build`): PASS.
+- Standalone worker startup (`pnpm worker`): PASS (queue `ai-operation-execute`, concurrency 2, no web-process dependency). Graceful stop is covered by worker integration/entry tests (`startAiWorker(...).stop()`), since Windows console signal delivery is platform-dependent.
+- Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
+- Manual P08 UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P08.md`).
+
 ## Remaining Limitations
 
 - P07 uses the configured provider and pg-boss queue for Feature Generation. The original prototype helper is retained for isolated fixtures.
@@ -143,52 +176,60 @@ Implemented the real AI execution, operation tracking, usage measurement, and du
 - P06 commercial entitlement/quota enforcement is not implemented (UD02/UD03 unresolved); interim operational safeguards are not subscription limits. No token-to-credit conversion exists.
 - Streaming transport helper and execution boundary are implemented/live-verified, but no P06 product UI consumes streaming yet; P08–P10 will add operation-specific authenticated streaming routes.
 - Platform-dependent console signal delivery limited direct `pnpm worker` SIGTERM observation on Windows; graceful shutdown logic is covered by worker-handle integration and signal lifecycle unit tests.
-- The user confirmed the P06 manual UI checklist. P07 browser verification remains pending.
-- Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) remain browser-local and do not sync across devices; P07–P10 own persistence and full server-side artifact validation. Later transitions validate lifecycle/P05 source-chain prerequisites only.
-- Legacy P04 overlay content containing P05 artifacts is preserved raw but not authoritative and not automatically imported to PostgreSQL (no approved policy; UD06 unresolved).
+- The user confirmed the P06 manual UI checklist and the P07 manual verification. P08 browser verification remains pending.
+- Deferred workspace artifacts still browser-local: assistant conversations/proposals (Spec/AC/Design/Build), Design artifacts and Build workspace state. They do not sync across devices; the later Assistant migration and P09/P10 own them. Spec and AC documents, versions and P08 freshness are canonical.
+- P08 does not migrate real Workspace Assistant generation, full assistant conversation persistence or proposal tables; existing proposal application uses canonical document mutation boundaries with deferred conversation state.
+- P08 version retention is not implemented (UD05 unresolved): no pruning and no commercial history limits exist.
+- Legacy browser-local Spec/AC documents and versions are preserved raw but are not uploaded to PostgreSQL and are not presented as canonical Spec/AC (UD06, P14). Legacy conversations are salvaged for read compatibility.
 - Existing advanced P04 rows without P05 artifacts are preserved honestly; no fabrication or silent regression. Legacy workspace rows can continue deferred workspace saves; `features`/`tech-stack` rows without prerequisites reject later transitions until canonical flow is completed.
 - Account deletion unavailable until project/billing ownership policies exist (D29); UD04 retention unresolved (provisional soft delete).
 - Plan entitlements (UD03) unresolved; no server-side project-limit enforcement until P12.
-- UD02 usage accounting unit, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id (`specenter`) and gateway wiring are implemented in P06, while plan-based model tiers/entitlements remain unresolved (UD03).
+- UD02 usage accounting unit, UD05 version retention, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id (`specenter`) and gateway wiring are implemented in P06, while plan-based model tiers/entitlements remain unresolved (UD03).
 - Playwright E2E specs still seed legacy mock-session storage; not updated/run (excluded).
-- P05 and P06 manual verification are user-reported confirmed. The P07 manual checklist is in [P07](phases/P07.md).
+- P05 and P06 manual verification are user-reported confirmed, P07 was user-confirmed. The P08 manual checklist is in [P08](phases/P08.md).
 
 ## Manual Verification Requirements
 
 - P05 checklist: see `docs/backend/phases/P05.md` (user-reported confirmed; not repeated here).
-- P06 checklist: see `docs/backend/phases/P06.md` → “Manual Verification Checklist (P06)” (pending). Summary: start `pnpm dev` and `pnpm worker`; create disposable project; verify real idea analysis, adaptive/follow-up questions, single/recommend-all recommendations, cancellation, Discovery completion, real Tech Stack recommendation/category retry, deterministic compatibility, refresh persistence, worker-backed durable operation/status/result/usage, graceful worker stop, and existing Feature Canvas transition. Do not repeat P03/P04/P05 setup checks.
+- P06 checklist: see `docs/backend/phases/P06.md` → “Manual Verification Checklist (P06)” (user-reported confirmed).
+- P07 checklist: see `docs/backend/phases/P07.md` (user-reported confirmed).
+- P08 checklist: see `docs/backend/phases/P08.md` → “Manual verification”. Summary: start `pnpm dev` and a fresh `pnpm worker` (restart any worker that predates P08); use a disposable or P07-complete project; generate Spec and check queued/running behavior and durable recovery after refresh; edit Spec and refresh; exercise version creation/comparison/restoration; generate AC from the current Spec; verify traceability; edit AC and refresh; compare/restore AC versions; modify the Spec meaningfully and check AC review behavior; open the same project in another browser with the same account; test Cancel and retry. Do not repeat P03–P07 setup checks.
 
 ## Unresolved User Decisions
 
 - UD02 (usage accounting unit): UNRESOLVED; P06 scope.
 - UD03 (plan entitlements): UNRESOLVED; P12 server enforcement.
 - UD04 (project deletion retention): UNRESOLVED; provisional soft delete implemented; P05 artifacts live on retained project row.
-- UD06 (legacy prototype/P04 overlay migration): UNRESOLVED; legacy `specenter.mock-projects.*` and P04 overlay content preserved untouched/not auto-imported.
+- UD06 (legacy prototype/P04 overlay migration): UNRESOLVED; legacy `specenter.mock-projects.*`, P04 overlay content and legacy Spec/AC workspace documents preserved untouched/not auto-imported.
 - UD08 (admin role provisioning): UNRESOLVED; secure boundary only.
-- UD01, UD05, UD09 unchanged.
+- UD05 (version retention): UNRESOLVED; no pruning or commercial version limits implemented in P08.
+- UD01, UD09 unchanged.
 
 ## Key Artifacts
 
-| Document                   | Path                                   |
-| -------------------------- | -------------------------------------- |
-| Repository Audit           | `docs/backend/repository-audit.md`     |
-| Migration Matrix           | `docs/backend/migration-matrix.md`     |
-| Architecture Baseline      | `docs/backend/architecture.md`         |
-| Data Model                 | `docs/backend/data-model.md`           |
-| Workflows                  | `docs/backend/workflows.md`            |
-| Decisions                  | `docs/backend/decisions.md`            |
-| Roadmap                    | `docs/backend/roadmap.md`              |
-| Database                   | `docs/backend/database.md`             |
-| Authentication             | `docs/backend/authentication.md`       |
-| Projects (P04)             | `docs/backend/projects.md`             |
-| Planning Persistence (P05) | `docs/backend/planning-persistence.md` |
-| AI Execution (P06)         | `docs/backend/ai-execution.md`         |
-| Worker                     | `worker/README.md`                     |
-| P06 Handoff                | `docs/backend/phases/P06.md`           |
-| Progress                   | `docs/backend/progress.md`             |
-| P00 Handoff                | `docs/backend/phases/P00.md`           |
-| P01 Handoff                | `docs/backend/phases/P01.md`           |
-| P02 Handoff                | `docs/backend/phases/P02.md`           |
-| P03 Handoff                | `docs/backend/phases/P03.md`           |
-| P04 Handoff                | `docs/backend/phases/P04.md`           |
-| P05 Handoff                | `docs/backend/phases/P05.md`           |
+| Document                   | Path                                    |
+| -------------------------- | --------------------------------------- |
+| Repository Audit           | `docs/backend/repository-audit.md`      |
+| Migration Matrix           | `docs/backend/migration-matrix.md`      |
+| Architecture Baseline      | `docs/backend/architecture.md`          |
+| Data Model                 | `docs/backend/data-model.md`            |
+| Workflows                  | `docs/backend/workflows.md`             |
+| Decisions                  | `docs/backend/decisions.md`             |
+| Roadmap                    | `docs/backend/roadmap.md`               |
+| Database                   | `docs/backend/database.md`              |
+| Authentication             | `docs/backend/authentication.md`        |
+| Projects (P04)             | `docs/backend/projects.md`              |
+| Planning Persistence (P05) | `docs/backend/planning-persistence.md`  |
+| AI Execution (P06)         | `docs/backend/ai-execution.md`          |
+| Spec/AC Persistence (P08)  | `docs/backend/workspace-persistence.md` |
+| Worker                     | `worker/README.md`                      |
+| P06 Handoff                | `docs/backend/phases/P06.md`            |
+| P07 Handoff                | `docs/backend/phases/P07.md`            |
+| P08 Handoff                | `docs/backend/phases/P08.md`            |
+| Progress                   | `docs/backend/progress.md`              |
+| P00 Handoff                | `docs/backend/phases/P00.md`            |
+| P01 Handoff                | `docs/backend/phases/P01.md`            |
+| P02 Handoff                | `docs/backend/phases/P02.md`            |
+| P03 Handoff                | `docs/backend/phases/P03.md`            |
+| P04 Handoff                | `docs/backend/phases/P04.md`            |
+| P05 Handoff                | `docs/backend/phases/P05.md`            |
