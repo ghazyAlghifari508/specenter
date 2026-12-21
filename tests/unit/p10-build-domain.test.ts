@@ -7,6 +7,7 @@ import {
 import type { BuildModelPlan } from '@/features/tasks/domain/generation/model-plan'
 import { AcceptanceCriterionSchema } from '@/schemas/ac'
 import type { ImplementationTask } from '@/schemas/task'
+import { buildSourceNeedsReview } from '@/features/tasks/domain/content-revision'
 
 const NOW = '2026-12-21T10:00:00.000Z'
 
@@ -381,5 +382,36 @@ describe('P10 canonical Build task validation', () => {
         source(),
       ).join(' '),
     ).toMatch(/not in the Spec/)
+  })
+})
+
+describe('P10 Build source freshness', () => {
+  const captured = {
+    specificationMeaningfulRevision: 'meaningful-1',
+    acceptanceCriteriaRevision: 'ac-1',
+    featureHierarchyRevision: 'features-1',
+    techStackRevision: 'stack-1',
+    designVersionId: 'designver-1',
+  }
+  const current = {
+    prdMeaningfulRevision: 'meaningful-1',
+    acRevision: 'ac-1',
+    featureRevision: 'features-1',
+    stackRevision: 'stack-1',
+    designVersionId: 'designver-1',
+  }
+
+  it('ignores a presentational-only Spec change', () => {
+    expect(buildSourceNeedsReview(captured, current)).toBe(false)
+  })
+
+  it.each([
+    ['meaningful Spec', { prdMeaningfulRevision: 'meaningful-2' }],
+    ['AC', { acRevision: 'ac-2' }],
+    ['feature hierarchy', { featureRevision: 'features-2' }],
+    ['Tech Stack', { stackRevision: 'stack-2' }],
+    ['applicable Design content', { designVersionId: 'designver-2' }],
+  ])('detects a %s change', (_label, change) => {
+    expect(buildSourceNeedsReview(captured, { ...current, ...change })).toBe(true)
   })
 })

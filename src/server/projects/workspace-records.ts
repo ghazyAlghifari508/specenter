@@ -57,7 +57,10 @@ import {
   type TaskWorkspaceState,
 } from '@/schemas/task'
 import { computeStackRevision } from '@/schemas/tech-stack'
-import { computeBuildSourceFingerprint } from '@/features/tasks/domain/content-revision'
+import {
+  computeBuildSourceFingerprint,
+  buildSourceNeedsReview,
+} from '@/features/tasks/domain/content-revision'
 import { resolveDesignApplicability } from '@/features/projects/domain/artifact-availability'
 import { applyDesignLayoutToScreens } from '@/features/design/domain/artifact-layout'
 import { computeDesignDirectionRevision } from '@/features/design/domain/content-revision'
@@ -627,13 +630,22 @@ export function deriveBuildNeedsReview(input: {
   if (!input.artifact) return null
   const references = parseStoredBuildSourceReferences(input.artifact.sourceReferences)
   const currentSource = deriveCurrentBuildSource(input)
-  const captured = sourceFromBuildReferences(references)
-  const mismatch =
-    captured.prdRevision !== currentSource.prdRevision ||
-    captured.acRevision !== currentSource.acRevision ||
-    captured.featureRevision !== currentSource.featureRevision ||
-    captured.stackRevision !== currentSource.stackRevision ||
-    (captured.designRevision ?? null) !== (currentSource.designRevision ?? null)
+  const mismatch = buildSourceNeedsReview(
+    {
+      specificationMeaningfulRevision: references.specificationMeaningfulRevision,
+      acceptanceCriteriaRevision: references.acceptanceCriteriaRevision,
+      featureHierarchyRevision: references.featureHierarchyRevision,
+      techStackRevision: references.techStackRevision,
+      ...(references.designVersionId ? { designVersionId: references.designVersionId } : {}),
+    },
+    {
+      prdMeaningfulRevision: input.specDocument?.meaningfulRevision ?? '',
+      acRevision: input.acDocument?.revision ?? '',
+      featureRevision: input.project.featureCanvasState?.hierarchyRevision ?? '',
+      stackRevision: currentSource.stackRevision,
+      ...(currentSource.designRevision ? { designVersionId: currentSource.designRevision } : {}),
+    },
+  )
   const acknowledged =
     input.artifact.reviewAcknowledgedRevision === computeBuildSourceFingerprint(currentSource)
   return { needsReview: mismatch && !acknowledged, currentSource }

@@ -144,3 +144,36 @@ export function computeBuildSourceFingerprint(source: TaskWorkspaceSource): stri
     }),
   )
 }
+
+/**
+ * Whether a Build plan's captured sources are meaningfully out of date.
+ *
+ * The Spec comparison uses the meaningful requirement revision: a
+ * presentational-only Spec change is not a planning change. AC revision,
+ * feature hierarchy revision, stack revision and the applicable Design content
+ * version are already semantic.
+ */
+export function buildSourceNeedsReview(
+  captured: {
+    specificationMeaningfulRevision: string
+    acceptanceCriteriaRevision: string
+    featureHierarchyRevision: string
+    techStackRevision: string
+    designVersionId?: string
+  },
+  current: {
+    prdMeaningfulRevision: string
+    acRevision: string
+    featureRevision: string
+    stackRevision: string
+    designVersionId?: string
+  },
+): boolean {
+  return (
+    captured.specificationMeaningfulRevision !== current.prdMeaningfulRevision ||
+    captured.acceptanceCriteriaRevision !== current.acRevision ||
+    captured.featureHierarchyRevision !== current.featureRevision ||
+    captured.techStackRevision !== current.stackRevision ||
+    (captured.designVersionId ?? null) !== (current.designVersionId ?? null)
+  )
+}

@@ -266,10 +266,10 @@ the review state. Upstream changes never delete or regenerate Build content,
 progress or layout.
 
 Layout-only Design changes and canvas viewport changes do not invalidate Build.
-Presentational Spec changes use the existing meaningful-revision semantics
-where the source comparison uses document revisions (a Spec write revision
-change alone does not alter the captured document revision unless content
-changed).
+A presentational-only Spec change does not mark Build for review: the captured
+Spec is compared by its meaningful requirement revision, while the exact
+document revision stays in provenance. AC, feature hierarchy, Tech Stack and
+applicable Design content comparisons are already semantic.
 
 ## Assistant compatibility
 
