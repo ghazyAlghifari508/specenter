@@ -40,13 +40,13 @@ const HELP_FAQ_ITEMS = [
     id: 'out-of-ai-credits',
     question: 'What happens when I run out of AI credits?',
     answer:
-      'You can still read and export your existing plans. AI generation and revisions resume when credits are available. Pro and Max subscribers can purchase additional credits.',
+      'You can still read and export your existing plans. AI generation and revisions resume when credits are available. Extra credit purchases for Pro and Max are coming soon.',
   },
   {
     id: 'ai-agent-implementation',
     question: 'Which plans include AI Agent implementation?',
     answer:
-      'Implement with AI Agent is available on Pro and Max. Free and Starter users can still export their plans as Markdown.',
+      'AI Agent implementation is planned for Pro and Max and is not available yet. Free and Starter users can still export their plans as Markdown.',
   },
   {
     id: 'edit-generated-documents',

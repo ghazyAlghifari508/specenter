@@ -77,6 +77,9 @@ export function computeUsageNumbers(usage: UsageBalance): UsageNumbers | null {
 
 export function canUseExtraUsage(billing: AccountBillingRecord): boolean {
   return (
+    // Legacy records predate the explicit flag; only an explicit
+    // `unavailable` (canonical backend while top-ups are unapproved) disables it.
+    billing.extraUsagePurchasing !== 'unavailable' &&
     billing.usage.status === 'available' &&
     hasActivePaidEntitlement(billing.subscription) &&
     isExtraUsagePlanEligible(billing.subscription.planId)
@@ -250,11 +253,15 @@ export type UsageLimitRecovery =
   | { kind: 'paid'; monthlyResetAt: string | null }
   | { kind: 'free' }
   | { kind: 'expired' }
+  | { kind: 'unconfigured' }
   | { kind: 'unavailable' }
 
 export function resolveUsageLimitRecovery(billing: AccountBillingRecord): UsageLimitRecovery {
   if (billing.usage.status === 'unavailable') {
     return { kind: 'unavailable' }
+  }
+  if (billing.usage.status === 'unconfigured') {
+    return { kind: 'unconfigured' }
   }
   if (billing.subscription.status === 'expired') {
     return { kind: 'expired' }

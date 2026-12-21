@@ -9,7 +9,7 @@ import type {
 import { formatBillingDate } from '@/features/billing/domain/subscription-policy'
 import { useBillingHistoryQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { cn } from '@/lib/cn'
 import { BillingHistoryError } from './billing-recovery'
 
@@ -56,7 +56,7 @@ function InvoiceCell({ transaction }: { transaction: BillingTransaction }) {
 
 export function BillingHistorySummary({
   billing,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
 }: {
   billing: AccountBillingRecord
   billingService?: BillingService

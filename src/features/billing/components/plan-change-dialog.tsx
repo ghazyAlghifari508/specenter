@@ -17,7 +17,7 @@ import {
 import { formatBillingDate } from '@/features/billing/domain/subscription-policy'
 import { useSchedulePlanChangeMutation } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { BillingMutationError } from './billing-recovery'
 
 function allowanceLabel(planId: BillingPlanId): string {
@@ -32,7 +32,7 @@ export function PlanChangeDialog({
   billing,
   targetPlanId,
   billingInterval,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
   onClose,
 }: {
   mode: 'upgrade' | 'downgrade'

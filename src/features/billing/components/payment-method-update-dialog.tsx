@@ -11,7 +11,7 @@ import { useToast } from '@/components/ui/toast'
 import type { PaymentMethod } from '@/features/billing/domain/billing-schema'
 import { useUpdatePaymentMethodMutation } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { PaymentMethodUpdateError } from './billing-recovery'
 
 function methodLabel(method: PaymentMethod): string {
@@ -29,7 +29,7 @@ function methodLabel(method: PaymentMethod): string {
 export function PaymentMethodUpdateDialog({
   accountId,
   currentMethod,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
   onClose,
 }: {
   accountId: string

@@ -25,7 +25,7 @@ import {
 import { getPlanAction, type PlanAction } from '@/features/billing/domain/subscription-policy'
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { BillingLoadError } from './billing-recovery'
 import { PlanChangeDialog } from './plan-change-dialog'
@@ -39,7 +39,7 @@ import { PlanChangeDialog } from './plan-change-dialog'
 export function PricingModal({
   open,
   onOpenChange,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
   title = 'Choose your plan',
   description,
 }: {
@@ -216,7 +216,13 @@ function PricingModalContent({
                 const action = resolveAction(billing, planId)
                 const scheduled =
                   billing.subscription.scheduledPlanId === planId && action === 'unavailable'
-                const disabled = action === 'current' || action === 'unavailable'
+                const planAvailability = billing.checkoutAvailability?.plans[planId]
+                const checkoutUnavailable =
+                  planId !== 'free' &&
+                  planAvailability !== undefined &&
+                  !(interval === 'yearly' ? planAvailability.yearly : planAvailability.monthly)
+                const disabled =
+                  action === 'current' || action === 'unavailable' || checkoutUnavailable
 
                 return (
                   <Button
@@ -225,9 +231,11 @@ function PricingModalContent({
                     className="w-full justify-center"
                     disabled={disabled}
                     title={
-                      action === 'unavailable'
-                        ? 'Manage your current subscription before changing plans.'
-                        : undefined
+                      checkoutUnavailable
+                        ? 'Checkout is not configured for this plan yet.'
+                        : action === 'unavailable'
+                          ? 'Manage your current subscription before changing plans.'
+                          : undefined
                     }
                     onClick={() => handleChoose(planId, action)}
                   >

@@ -35,7 +35,9 @@ export function UsageLimitDialog({
         ? 'Upgrade your plan to continue with AI generation and revisions. Your existing artifacts remain readable and exportable.'
         : recovery.kind === 'expired'
           ? 'Renew your plan to restore AI usage. Your existing artifacts remain readable and exportable.'
-          : "Couldn't load usage. Try again to check whether AI generation and revisions are available."
+          : recovery.kind === 'unconfigured'
+            ? 'Commercial AI usage is not configured for this account yet. Your existing artifacts remain readable and exportable.'
+            : "Couldn't load usage. Try again to check whether AI generation and revisions are available."
 
   const primaryAction =
     recovery.kind === 'paid'

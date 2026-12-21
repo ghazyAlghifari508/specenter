@@ -15,7 +15,7 @@ import {
 import { formatBillingDate } from '@/features/billing/domain/subscription-policy'
 import { useBillingHistoryQuery, useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { cn } from '@/lib/cn'
 import { BillingHistoryError } from './billing-recovery'
@@ -104,7 +104,7 @@ function StatusAction({ transaction }: { transaction: BillingTransaction }) {
 
 export function BillingHistoryPage({
   page,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
 }: {
   page: number
   billingService?: BillingService

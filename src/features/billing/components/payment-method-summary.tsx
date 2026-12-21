@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { PaymentMethod } from '@/features/billing/domain/billing-schema'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { PaymentMethodUpdateDialog } from './payment-method-update-dialog'
 
@@ -15,7 +15,7 @@ const BRAND_LABEL: Record<PaymentMethod['brand'], string> = {
 
 export function PaymentMethodSummary({
   method,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
 }: {
   method: PaymentMethod
   billingService?: BillingService

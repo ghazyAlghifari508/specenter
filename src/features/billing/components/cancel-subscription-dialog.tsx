@@ -12,13 +12,13 @@ import type { AccountBillingRecord } from '@/features/billing/domain/billing-sch
 import { formatBillingDate } from '@/features/billing/domain/subscription-policy'
 import { useCancelSubscriptionMutation } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { cn } from '@/lib/cn'
 import { BillingMutationError } from './billing-recovery'
 
 export function CancelSubscriptionDialog({
   billing,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
   onClose,
 }: {
   billing: AccountBillingRecord

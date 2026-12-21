@@ -27,7 +27,7 @@ export const BillingSubscriptionSchema = z.object({
 })
 export type BillingSubscription = z.infer<typeof BillingSubscriptionSchema>
 
-export const UsageStatusSchema = z.enum(['available', 'unavailable', 'inactive'])
+export const UsageStatusSchema = z.enum(['available', 'unavailable', 'inactive', 'unconfigured'])
 export type UsageStatus = z.infer<typeof UsageStatusSchema>
 
 export const UsageBalanceSchema = z
@@ -125,7 +125,8 @@ export const CheckoutQuoteSchema = z
     billingInterval: z.enum(['monthly', 'yearly']).nullable(),
     extraUsageQuantity: z.number().int().positive().nullable(),
     createdAt: z.string(),
-    simulated: z.literal(true),
+    /** True only for the isolated local prototype provider. */
+    simulated: z.boolean(),
   })
   .superRefine((quote, context) => {
     const currency = quote.subtotal.currency
@@ -185,7 +186,8 @@ export const MockPaymentSchema = z.object({
   transactionId: z.string().min(1),
   invoiceId: z.string().min(1).nullable(),
   revision: z.number().int().min(0),
-  simulated: z.literal(true),
+  /** True only for the isolated local prototype provider. */
+  simulated: z.boolean(),
 })
 export type MockPayment = z.infer<typeof MockPaymentSchema>
 
@@ -199,9 +201,16 @@ export const DemoInvoiceSchema = z.object({
   description: z.string().min(1),
   amount: MoneySchema.nullable(),
   createdAt: z.string(),
-  simulated: z.literal(true),
+  /** True only for the isolated local prototype provider. */
+  simulated: z.boolean(),
 })
 export type DemoInvoice = z.infer<typeof DemoInvoiceSchema>
+
+export const BillingCheckoutAvailabilitySchema = z.object({
+  available: z.boolean(),
+  plans: z.record(BillingPlanIdSchema, z.object({ monthly: z.boolean(), yearly: z.boolean() })),
+})
+export type BillingCheckoutAvailability = z.infer<typeof BillingCheckoutAvailabilitySchema>
 
 export const AccountBillingRecordSchema = z.object({
   version: z.literal(1),
@@ -209,6 +218,16 @@ export const AccountBillingRecordSchema = z.object({
   subscription: BillingSubscriptionSchema,
   usage: UsageBalanceSchema,
   paymentMethod: PaymentMethodSchema.nullable(),
+  /**
+   * Whether extra-usage purchases are currently offered. The canonical
+   * backend reports `unavailable` while top-up purchasing is unapproved.
+   */
+  extraUsagePurchasing: z.enum(['available', 'unavailable']).default('available'),
+  /**
+   * Canonical checkout availability. Absent for the isolated prototype
+   * provider (which remains fully interactive in its own tests).
+   */
+  checkoutAvailability: BillingCheckoutAvailabilitySchema.optional(),
   transactions: z.array(BillingTransactionSchema).default([]),
   quotes: z.array(CheckoutQuoteSchema).default([]),
   payments: z.array(MockPaymentSchema).default([]),

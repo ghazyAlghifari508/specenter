@@ -2,7 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import { formatMoney } from '@/features/billing/domain/billing-catalog'
-import { readCheckoutIntent } from '@/features/billing/domain/checkout-intent'
+import { readCheckoutIntent, refreshCheckoutIntent, writeCheckoutIntent } from '@/features/billing/domain/checkout-intent'
 import { findInvoice, findPayment, findQuote } from '@/features/billing/domain/payment-selectors'
 import { formatBillingDate } from '@/features/billing/domain/subscription-policy'
 import {
@@ -12,7 +12,7 @@ import {
   useFulfillPaymentMutation,
 } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { BillingTopbar } from './billing-topbar'
 
@@ -112,11 +112,15 @@ function PaymentPageContent({
 
   async function handleRetry() {
     setPageError(null)
-    const intent = readCheckoutIntent(accountId)
-    if (!intent || !payment || intent.id !== payment.intentId) {
+    const storedIntent = readCheckoutIntent(accountId)
+    if (!storedIntent || !payment || storedIntent.id !== payment.intentId) {
       setPageError('The original checkout selection is no longer available. Return to billing.')
       return
     }
+    // A deliberate retry after a terminal outcome gets a fresh idempotency
+    // identity; the previous order stays as immutable history.
+    const intent = refreshCheckoutIntent(storedIntent)
+    writeCheckoutIntent(intent)
     try {
       const result = await createPayment.mutateAsync(intent)
       void navigate({
@@ -124,7 +128,7 @@ function PaymentPageContent({
         params: { paymentId: result.payment.id },
       })
     } catch {
-      setPageError('Couldn\u2019t start a new simulated payment. No charge was made.')
+      setPageError("Couldn't start a new payment. No charge was made.")
     }
   }
 
@@ -205,7 +209,7 @@ function PaymentPageContent({
         }
       >
         <p>
-          We&apos;re waiting for payment confirmation from the simulated provider.
+          We&apos;re waiting for payment confirmation from the payment provider.
           {payment.purpose === 'extra-usage'
             ? ' Your extra usage will be added once confirmed.'
             : ' Your subscription will activate once confirmed.'}
@@ -219,9 +223,9 @@ function PaymentPageContent({
     return (
       <StatusCard title="Payment received" actions={backBilling}>
         <p>
-          Your simulated payment was confirmed, but activation requires review because the
-          subscription changed in the meantime. The payment record and quote were preserved; no
-          additional entitlement was granted.
+          Your payment was confirmed, but activation requires review because the subscription
+          changed in the meantime. The payment record and quote were preserved; no additional
+          entitlement was granted.
         </p>
       </StatusCard>
     )
@@ -244,7 +248,7 @@ function PaymentPageContent({
       >
         <p>
           {isExtra
-            ? 'Your simulated payment was confirmed. Your extra usage is being added.'
+            ? 'Your payment was confirmed. Your extra usage is being added.'
             : 'Payment was received. Your subscription is being activated.'}
         </p>
         {activationError ? <p className="text-danger-text">{activationError}</p> : null}
@@ -314,7 +318,9 @@ function PaymentPageContent({
         </div>
       </dl>
       <p className="text-[11px] leading-4 text-foreground-muted">
-        Simulated payment. No real charge was made.
+        {payment.simulated
+          ? 'Simulated payment. No real charge was made.'
+          : 'Payment status is verified with the payment provider.'}
       </p>
     </StatusCard>
   )
@@ -322,7 +328,7 @@ function PaymentPageContent({
 
 export function PaymentPage({
   paymentId,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
 }: {
   paymentId: string
   billingService?: BillingService

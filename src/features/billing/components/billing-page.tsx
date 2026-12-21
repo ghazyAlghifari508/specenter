@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Separator } from '@/components/ui/separator'
 import { useSessionStore } from '@/stores/session'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useBillingQuery } from '../hooks/use-billing'
 import { BillingHistorySummary } from './billing-history-summary'
 import { BillingLoadingSkeleton, BillingLoadError } from './billing-recovery'
@@ -111,7 +111,7 @@ function BillingScreen({
 }
 
 export function BillingPage({
-  billingService = mockBillingService,
+  billingService = serverBillingService,
   returnTo,
   openPricing = false,
 }: {

@@ -13,7 +13,7 @@ import { formatBillingDate } from '@/features/billing/domain/subscription-policy
 import { canUseExtraUsage, computeUsageNumbers } from '@/features/billing/domain/usage-policy'
 import { useResumeSubscriptionMutation } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { cn } from '@/lib/cn'
 import { BillingMutationError } from './billing-recovery'
 import { CancelSubscriptionDialog } from './cancel-subscription-dialog'
@@ -57,7 +57,7 @@ function subscriptionLine(billing: AccountBillingRecord): {
 
 export function CurrentPlanCard({
   billing,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
   onRetryUsage,
 }: {
   billing: AccountBillingRecord
@@ -235,6 +235,14 @@ export function CurrentPlanCard({
           <Button variant="secondary" size="sm" className="!h-[35px]" onClick={onRetryUsage}>
             Try again
           </Button>
+        </div>
+      ) : billing.usage.status === 'unconfigured' ? (
+        <div className="flex flex-col gap-1 rounded-[8px] border border-border bg-surface-subtle px-4 py-3">
+          <p className="text-[13px] font-medium text-foreground">AI usage is not configured yet.</p>
+          <p className="text-[12px] leading-4 text-foreground-secondary">
+            AI-assisted planning remains available while commercial usage policy is pending
+            approval. No allowance or charge is applied, and this is not unlimited usage.
+          </p>
         </div>
       ) : isExpired ? (
         <p className="text-[13px] leading-[18px] text-foreground-secondary">

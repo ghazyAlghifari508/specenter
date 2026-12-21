@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AccountBillingRecord, BillingPlanId } from '@/features/billing/domain/billing-schema'
 import type { CheckoutIntent } from '@/features/billing/domain/checkout-intent'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 
 export const billingQueryKeys = {
   all: ['billing'] as const,
@@ -12,7 +12,7 @@ export const billingQueryKeys = {
 
 export function useBillingQuery(
   accountId: string | null | undefined,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   return useQuery<AccountBillingRecord, Error>({
     queryKey: billingQueryKeys.detail(accountId ?? 'anonymous'),
@@ -31,7 +31,7 @@ export function useBillingQuery(
 
 export function useBillingHistoryQuery(
   accountId: string | null | undefined,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   return useQuery<AccountBillingRecord['transactions'], Error>({
     queryKey: billingQueryKeys.history(accountId ?? 'anonymous'),
@@ -58,7 +58,7 @@ function useBillingMutationCache(accountId: string) {
 
 export function useCancelSubscriptionMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
@@ -70,7 +70,7 @@ export function useCancelSubscriptionMutation(
 
 export function useResumeSubscriptionMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
@@ -82,7 +82,7 @@ export function useResumeSubscriptionMutation(
 
 export function useCreateCheckoutPaymentMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
@@ -94,7 +94,7 @@ export function useCreateCheckoutPaymentMutation(
 
 export function useCheckPaymentStatusMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
@@ -105,7 +105,7 @@ export function useCheckPaymentStatusMutation(
 
 export function useFulfillPaymentMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
@@ -116,7 +116,7 @@ export function useFulfillPaymentMutation(
 
 export function useUpdatePaymentMethodMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({
@@ -127,7 +127,7 @@ export function useUpdatePaymentMethodMutation(
 
 export function useSchedulePlanChangeMutation(
   accountId: string,
-  billingService: BillingService = mockBillingService,
+  billingService: BillingService = serverBillingService,
 ) {
   const applyRecord = useBillingMutationCache(accountId)
   return useMutation({

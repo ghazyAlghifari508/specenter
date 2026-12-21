@@ -55,6 +55,18 @@ export interface CreateCheckoutPaymentResult {
   billing: AccountBillingRecord
   payment: MockPayment
   quote: CheckoutQuote
+  /**
+   * Real Snap checkout configuration when the canonical backend created the
+   * transaction; null/absent for the isolated prototype provider.
+   */
+  snap?: SnapCheckoutConfig | null
+}
+
+export interface SnapCheckoutConfig {
+  token: string
+  redirectUrl: string | null
+  clientKey: string
+  isProduction: boolean
 }
 
 export interface CheckPaymentStatusRequest {
@@ -138,6 +150,9 @@ export type BillingPaymentFailure =
   | 'method-update-failed'
   | 'conflict'
   | 'storage'
+  | 'unconfigured-pricing'
+  | 'provider-unavailable'
+  | 'ambiguous'
 
 export class BillingPaymentError extends Error {
   readonly reason: BillingPaymentFailure

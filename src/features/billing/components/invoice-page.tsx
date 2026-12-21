@@ -11,13 +11,13 @@ import { formatBillingDate } from '@/features/billing/domain/subscription-policy
 import { downloadDemoInvoiceHtml } from '@/features/billing/export/demo-invoice-document'
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { BillingTopbar } from './billing-topbar'
 
 export function InvoicePage({
   invoiceId,
-  billingService = mockBillingService,
+  billingService = serverBillingService,
 }: {
   invoiceId: string
   billingService?: BillingService

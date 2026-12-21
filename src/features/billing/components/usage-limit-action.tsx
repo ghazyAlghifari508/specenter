@@ -2,6 +2,8 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useBillingQuery } from '@/features/billing/hooks/use-billing'
+import type { BillingService } from '@/services/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { UsageLimitDialog } from './usage-limit-dialog'
 import { PricingModal } from './pricing-modal'
@@ -13,12 +15,14 @@ import { PricingModal } from './pricing-modal'
 export function UsageLimitAction({
   label = 'View usage options',
   className,
+  billingService = serverBillingService,
 }: {
   label?: string
   className?: string
+  billingService?: BillingService
 }) {
   const user = useSessionStore((state) => state.user)
-  const query = useBillingQuery(user?.id)
+  const query = useBillingQuery(user?.id, billingService)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const [open, setOpen] = useState(false)

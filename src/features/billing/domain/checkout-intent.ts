@@ -218,3 +218,18 @@ export function clearCheckoutIntent(): void {
   const storage = getCheckoutStorage()
   storage?.removeItem(CHECKOUT_INTENT_STORAGE_KEY)
 }
+
+/**
+ * A fresh identity for an explicit retry after a terminal payment outcome.
+ *
+ * Idempotency is preserved within one checkout attempt (double clicks reuse the
+ * same intent id), but a deliberate retry after failure/expiry must not revive
+ * the same terminal payment order.
+ */
+export function refreshCheckoutIntent(intent: CheckoutIntent, now = new Date()): CheckoutIntent {
+  return {
+    ...intent,
+    id: `checkout-${intent.accountId}-${intent.purpose}-${now.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: now.toISOString(),
+  }
+}

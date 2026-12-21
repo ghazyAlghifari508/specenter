@@ -7,12 +7,14 @@ import { getDemoMonthlyAllowance, formatMoney } from '@/features/billing/domain/
 import { buildCheckoutQuote } from '@/features/billing/domain/checkout-quote'
 import { readCheckoutIntent, type CheckoutIntent } from '@/features/billing/domain/checkout-intent'
 import type { CheckoutQuote } from '@/features/billing/domain/billing-schema'
+import { loadSnapScript, payWithSnap } from '@/features/billing/lib/snap-checkout'
 import {
   useBillingQuery,
   useCreateCheckoutPaymentMutation,
 } from '@/features/billing/hooks/use-billing'
 import type { BillingService } from '@/services/billing'
-import { mockBillingService } from '@/services/mock/billing'
+import { BillingPaymentError } from '@/services/billing'
+import { serverBillingService } from '@/services/billing-client'
 import { useSessionStore } from '@/stores/session'
 import { BillingTopbar } from './billing-topbar'
 
@@ -93,18 +95,65 @@ function CheckoutContent({
   const navigate = useNavigate()
   const createPayment = useCreateCheckoutPaymentMutation(user?.id ?? 'anonymous', billingService)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
 
   async function handleSubmit() {
     setErrorMessage(null)
+    setNoticeMessage(null)
+    let result
     try {
-      const result = await createPayment.mutateAsync(intent)
+      result = await createPayment.mutateAsync(intent)
+    } catch (error) {
+      const reason = error instanceof BillingPaymentError ? error.reason : 'unknown'
+      setErrorMessage(
+        reason === 'unconfigured-pricing'
+          ? 'Checkout is not configured for this plan yet. No payment was taken.'
+          : reason === 'provider-unavailable'
+            ? 'The payment provider is temporarily unavailable. No payment was taken.'
+            : reason === 'ambiguous'
+              ? 'The payment provider did not confirm the request. Check your payment status before retrying; no subscription was activated.'
+              : reason === 'ineligible'
+                ? 'This purchase is not available for your account right now. No payment was taken.'
+                : "Couldn't start checkout. No payment was taken.",
+      )
+      return
+    }
+
+    const snap = result.snap
+    if (!snap || !snap.token) {
       void navigate({
         to: '/settings/billing/payments/$paymentId',
         params: { paymentId: result.payment.id },
       })
-    } catch {
-      setErrorMessage("Couldn't start the simulated payment. No charge was made.")
+      return
     }
+
+    try {
+      await loadSnapScript({ clientKey: snap.clientKey, isProduction: snap.isProduction })
+    } catch {
+      setErrorMessage(
+        "Couldn't open the payment window. No payment was taken; check your payment status before retrying.",
+      )
+      return
+    }
+
+    const goToPayment = () => {
+      void navigate({
+        to: '/settings/billing/payments/$paymentId',
+        params: { paymentId: result.payment.id },
+      })
+    }
+
+    payWithSnap(snap.token, {
+      onSuccess: goToPayment,
+      onPending: goToPayment,
+      onError: () => {
+        setErrorMessage('The payment provider reported an error. No subscription was activated.')
+      },
+      onClose: () => {
+        setNoticeMessage('Checkout closed before payment completed. You can try again.')
+      },
+    })
   }
 
   return (
@@ -124,7 +173,7 @@ function CheckoutContent({
           <div className="flex flex-col gap-0.5">
             <p className="text-[13px] font-medium text-foreground">Hosted checkout</p>
             <p className="text-[12px] leading-[18px] text-foreground-secondary">
-              Simulated payment provider session
+              Payment is processed by the payment provider
             </p>
           </div>
           <span className="rounded-[5px] bg-accent px-2 py-1 text-[11px] font-semibold text-accent-foreground">
@@ -141,8 +190,8 @@ function CheckoutContent({
         </div>
 
         <p className="rounded-[8px] border border-border bg-surface-subtle px-3.5 py-3 text-[12px] leading-[18px] text-foreground-secondary">
-          This is a prototype checkout. No real payment will be taken, no card details are
-          collected, and no payment-provider account is created.
+          Specenter never stores card details. Your subscription activates only after the payment
+          provider confirms a successful payment.
         </p>
       </section>
 
@@ -176,6 +225,11 @@ function CheckoutContent({
             {errorMessage}
           </p>
         ) : null}
+        {noticeMessage ? (
+          <p role="status" className="text-[12px] leading-[18px] text-foreground-secondary">
+            {noticeMessage}
+          </p>
+        ) : null}
 
         <Button
           className="w-full"
@@ -185,10 +239,10 @@ function CheckoutContent({
             void handleSubmit()
           }}
         >
-          {createPayment.isPending ? 'Starting simulated payment...' : purposeActionLabel(intent)}
+          {createPayment.isPending ? 'Starting checkout...' : purposeActionLabel(intent)}
         </Button>
         <p className="text-[11px] leading-4 text-foreground-muted">
-          Simulated checkout using approved plan prices. No real charge is made.
+          Amounts are resolved by the server at checkout. No card details are stored by Specenter.
         </p>
       </section>
     </div>
@@ -196,7 +250,7 @@ function CheckoutContent({
 }
 
 export function CheckoutPage({
-  billingService = mockBillingService,
+  billingService = serverBillingService,
 }: {
   billingService?: BillingService
 }) {
