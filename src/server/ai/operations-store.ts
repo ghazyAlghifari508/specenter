@@ -1,11 +1,12 @@
 import '@tanstack/react-start/server-only'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDatabase, type SpecenterDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import type { AiAttemptStatus, AiUsageStatus } from '@/db/schema/ai'
 import { createServerLogger } from '@/server/logger'
 import type { AiFailureReason, AiOperationExecutionMode, AiOperationType } from '@/schemas/ai'
 import { AiOperationError } from './errors'
+import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
 import type { NormalizedUsage } from './usage'
 
@@ -44,6 +45,33 @@ export interface RegisterOperationInput {
   sourceRevisions: Record<string, string>
   /** Validated worker input required to execute durable operations. */
   executableInput?: unknown
+}
+
+/**
+ * Authoritative execution-authority condition for execution-sensitive
+ * mutations. A caller without authority may only touch operations that were
+ * never claimed under ownership (legacy/interactive rows with a null owner);
+ * it can never mutate a fenced claim.
+ */
+function executionAuthorityCondition(authority?: ExecutionAuthority) {
+  return authority
+    ? and(
+        eq(schema.executionOperations.executionOwner, authority.owner),
+        eq(schema.executionOperations.executionGeneration, authority.generation),
+      )
+    : isNull(schema.executionOperations.executionOwner)
+}
+
+export interface ClaimExecutionOptions {
+  /** Unique execution owner identity. Omitted only for legacy unfenced claims. */
+  owner?: string
+  /** Lease length in milliseconds from the database claim time. */
+  leaseMs?: number
+}
+
+function claimLeaseExpiry(options?: ClaimExecutionOptions): Date | null {
+  if (!options?.owner || options.leaseMs === undefined) return null
+  return new Date(Date.now() + options.leaseMs)
 }
 
 export type RegisterOperationResult =
@@ -130,14 +158,26 @@ export async function registerOperation(
   return registerOperationWithDb(getDatabase(), input)
 }
 
-/** Atomically transitions `queued -> running`. Returns null when already claimed. */
-export async function claimQueuedOperation(operationId: string): Promise<AiOperationRow | null> {
+/**
+ * Atomically transitions `queued -> running` and establishes execution
+ * ownership. The claim advances the fencing generation; a stale claimant can
+ * never present the current generation. Returns null when already claimed.
+ */
+export async function claimQueuedOperation(
+  operationId: string,
+  options?: ClaimExecutionOptions,
+): Promise<AiOperationRow | null> {
   const now = new Date()
   const [row] = await getDatabase()
     .update(schema.executionOperations)
     .set({
       status: 'running',
       startedAt: sql`coalesce(${schema.executionOperations.startedAt}, ${now})`,
+      executionOwner: options?.owner ?? null,
+      executionGeneration: sql`${schema.executionOperations.executionGeneration} + 1`,
+      leaseExpiresAt: claimLeaseExpiry(options),
+      lastHeartbeatAt: options?.owner ? now : null,
+      interruptionReason: null,
     })
     .where(
       and(
@@ -152,8 +192,35 @@ export async function claimQueuedOperation(operationId: string): Promise<AiOpera
 /** Interactive operations register as queued and immediately claim execution. */
 export async function startInteractiveOperation(
   operationId: string,
+  options?: ClaimExecutionOptions,
 ): Promise<AiOperationRow | null> {
-  return claimQueuedOperation(operationId)
+  return claimQueuedOperation(operationId, options)
+}
+
+/**
+ * Renews the execution lease only while the caller still owns the claim. Uses
+ * database time for the authoritative expiry where practical.
+ */
+export async function renewExecutionLease(input: {
+  operationId: string
+  authority: ExecutionAuthority
+  leaseMs: number
+}): Promise<boolean> {
+  const [row] = await getDatabase()
+    .update(schema.executionOperations)
+    .set({
+      leaseExpiresAt: sql`now() + (${input.leaseMs} * interval '1 millisecond')`,
+      lastHeartbeatAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(schema.executionOperations.id, input.operationId),
+        inArray(schema.executionOperations.status, ['running', 'cancellation_requested']),
+        executionAuthorityCondition(input.authority),
+      ),
+    )
+    .returning({ id: schema.executionOperations.id })
+  return Boolean(row)
 }
 
 export async function getOperationById(operationId: string): Promise<AiOperationRow | null> {
@@ -178,6 +245,32 @@ export async function setOperationWorkerJobId(
         eq(schema.executionOperations.id, operationId),
         eq(schema.executionOperations.executionMode, 'worker'),
         inArray(schema.executionOperations.status, ['queued', 'running']),
+      ),
+    )
+    .returning()
+  return row ?? null
+}
+
+/**
+ * Atomically consumes one bounded dispatch attempt for a queued operation.
+ * Concurrent reconcilers cannot exceed the configured dispatch budget because
+ * the increment and the budget check are one conditional statement.
+ */
+export async function recordDispatchAttempt(input: {
+  operationId: string
+  maxAttempts: number
+}): Promise<AiOperationRow | null> {
+  const [row] = await getDatabase()
+    .update(schema.executionOperations)
+    .set({
+      dispatchAttempts: sql`${schema.executionOperations.dispatchAttempts} + 1`,
+      lastDispatchAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(schema.executionOperations.id, input.operationId),
+        eq(schema.executionOperations.status, 'queued'),
+        lt(schema.executionOperations.dispatchAttempts, input.maxAttempts),
       ),
     )
     .returning()
@@ -235,6 +328,7 @@ export async function listOperationsForAccount(
 export async function beginOperationAttempt(input: {
   operationId: string
   modelId: string
+  authority?: ExecutionAuthority
 }): Promise<AttemptDescriptor> {
   const db = getDatabase()
   return db.transaction(async (tx) => {
@@ -246,6 +340,7 @@ export async function beginOperationAttempt(input: {
         and(
           eq(schema.executionOperations.id, input.operationId),
           eq(schema.executionOperations.status, 'running'),
+          executionAuthorityCondition(input.authority),
         ),
       )
       .returning({
@@ -255,7 +350,11 @@ export async function beginOperationAttempt(input: {
 
     if (!operation) {
       const [current] = await tx
-        .select({ status: schema.executionOperations.status })
+        .select({
+          status: schema.executionOperations.status,
+          owner: schema.executionOperations.executionOwner,
+          generation: schema.executionOperations.executionGeneration,
+        })
         .from(schema.executionOperations)
         .where(eq(schema.executionOperations.id, input.operationId))
         .limit(1)
@@ -263,6 +362,17 @@ export async function beginOperationAttempt(input: {
         throw new AiOperationError('cancelled', 'The AI request was cancelled.', {
           retryable: false,
         })
+      }
+      if (
+        input.authority &&
+        (current?.owner !== input.authority.owner ||
+          current?.generation !== input.authority.generation)
+      ) {
+        throw new AiOperationError(
+          'conflict',
+          'This AI execution is no longer owned by the caller.',
+          { retryable: false },
+        )
       }
       throw new AiOperationError('conflict', 'This AI operation is not running.', {
         retryable: false,
@@ -349,7 +459,7 @@ export async function finishOperationAttempt(
       )
       .returning()
 
-    const attempt =
+    const stored =
       updated ??
       (
         await tx
@@ -360,10 +470,43 @@ export async function finishOperationAttempt(
       )[0] ??
       null
 
-    if (!attempt) {
+    if (!stored) {
       throw new AiOperationError('unavailable', 'The AI execution attempt no longer exists.', {
         retryable: false,
       })
+    }
+
+    // Late usage evidence from a stale worker: the attempt outcome is already
+    // terminal (e.g. reconciled after ownership loss), but its measurement was
+    // unknown. Fill only unknown/missing measurements; never overwrite a known
+    // outcome, status or reported measurement.
+    let attempt = stored
+    if (
+      !updated &&
+      stored.status !== 'running' &&
+      (stored.usageStatus === 'missing' || stored.usageStatus === 'unknown') &&
+      (input.usage.usageStatus === 'reported' || input.usage.usageStatus === 'partial')
+    ) {
+      const [enriched] = await tx
+        .update(schema.executionOperationAttempts)
+        .set({
+          inputTokens: input.usage.inputTokens,
+          outputTokens: input.usage.outputTokens,
+          totalTokens: input.usage.totalTokens,
+          cachedInputTokens: input.usage.cachedInputTokens,
+          reasoningTokens: input.usage.reasoningTokens,
+          usageStatus: input.usage.usageStatus,
+        })
+        .where(
+          and(
+            eq(schema.executionOperationAttempts.id, stored.id),
+            eq(schema.executionOperationAttempts.operationId, input.operationId),
+            sql`${schema.executionOperationAttempts.status} <> 'running'`,
+            inArray(schema.executionOperationAttempts.usageStatus, ['missing', 'unknown']),
+          ),
+        )
+        .returning()
+      if (enriched) attempt = enriched
     }
 
     const [operation] = await tx
@@ -382,7 +525,7 @@ export async function finishOperationAttempt(
       })
     }
 
-    await tx
+    const [usageRow] = await tx
       .insert(schema.usageRecords)
       .values({
         operationId: input.operationId,
@@ -404,6 +547,28 @@ export async function finishOperationAttempt(
         recordedAt: attempt.completedAt ?? now,
       })
       .onConflictDoNothing({ target: schema.usageRecords.attemptId })
+      .returning({ id: schema.usageRecords.id })
+
+    if (!usageRow && attempt !== stored) {
+      // Preserve late evidence without touching current operation ownership or
+      // any already-reported measurement.
+      await tx
+        .update(schema.usageRecords)
+        .set({
+          inputTokens: attempt.inputTokens,
+          outputTokens: attempt.outputTokens,
+          totalTokens: attempt.totalTokens,
+          cachedInputTokens: attempt.cachedInputTokens,
+          reasoningTokens: attempt.reasoningTokens,
+          usageStatus: attempt.usageStatus,
+        })
+        .where(
+          and(
+            eq(schema.usageRecords.attemptId, attempt.id),
+            inArray(schema.usageRecords.usageStatus, ['missing', 'unknown']),
+          ),
+        )
+    }
 
     log.info(
       {
@@ -423,12 +588,14 @@ export async function finishOperationAttempt(
 }
 
 /**
- * Finalizes success only when the operation is still `running`. Once
- * cancellation has been requested, success cannot win the terminal transition.
+ * Finalizes success only when the operation is still `running` under the same
+ * execution ownership. Once cancellation has been requested or recovery has
+ * advanced the generation, success cannot win the terminal transition.
  */
 export async function finalizeOperationSuccess(
   operationId: string,
   result: unknown,
+  authority?: ExecutionAuthority,
 ): Promise<AiOperationRow | null> {
   const now = new Date()
   const [row] = await getDatabase()
@@ -439,11 +606,15 @@ export async function finalizeOperationSuccess(
       result,
       errorCode: null,
       errorMessage: null,
+      executionOwner: null,
+      leaseExpiresAt: null,
+      interruptionReason: null,
     })
     .where(
       and(
         eq(schema.executionOperations.id, operationId),
         eq(schema.executionOperations.status, 'running'),
+        executionAuthorityCondition(authority),
       ),
     )
     .returning()
@@ -455,28 +626,53 @@ export async function finalizeOperationSuccess(
  * - `queued` or `running` -> `failed`
  * - `cancellation_requested` -> `cancelled` (cancellation wins)
  * - terminal states are never overwritten (duplicate terminal completion safe)
+ *
+ * When the operation was claimed under execution ownership, the caller must
+ * present the matching authority. A stale worker cannot fail a recovered or
+ * re-claimed operation.
  */
 export async function finalizeOperationFailure(
   operationId: string,
   failure: { code: AiFailureReason; message: string },
+  authority?: ExecutionAuthority,
 ): Promise<AiOperationRow | null> {
   const db = getDatabase()
   return db.transaction(async (tx) => {
     const [locked] = await tx
-      .select({ status: schema.executionOperations.status })
+      .select({
+        status: schema.executionOperations.status,
+        owner: schema.executionOperations.executionOwner,
+        generation: schema.executionOperations.executionGeneration,
+      })
       .from(schema.executionOperations)
       .where(eq(schema.executionOperations.id, operationId))
       .limit(1)
       .for('update')
     if (!locked) return null
+    if (locked.owner !== null) {
+      if (
+        !authority ||
+        locked.owner !== authority.owner ||
+        locked.generation !== authority.generation
+      ) {
+        return null
+      }
+    } else if (authority) {
+      return null
+    }
 
     const now = new Date()
+    const terminalPatch = {
+      completedAt: now,
+      executionOwner: null,
+      leaseExpiresAt: null,
+    }
     if (locked.status === 'cancellation_requested') {
       const [cancelled] = await tx
         .update(schema.executionOperations)
         .set({
+          ...terminalPatch,
           status: 'cancelled',
-          completedAt: now,
           cancelledAt: now,
           errorCode: 'cancelled',
           errorMessage: null,
@@ -496,8 +692,8 @@ export async function finalizeOperationFailure(
     const [failed] = await tx
       .update(schema.executionOperations)
       .set({
+        ...terminalPatch,
         status: 'failed',
-        completedAt: now,
         errorCode: failure.code,
         errorMessage: failure.message,
       })
@@ -515,6 +711,7 @@ export async function finalizeOperationFailure(
 /** Cancels queued/cancellation-requested operations. */
 export async function finalizeOperationCancelled(
   operationId: string,
+  authority?: ExecutionAuthority,
 ): Promise<AiOperationRow | null> {
   const now = new Date()
   const [row] = await getDatabase()
@@ -525,11 +722,14 @@ export async function finalizeOperationCancelled(
       cancelledAt: now,
       errorCode: 'cancelled',
       errorMessage: null,
+      executionOwner: null,
+      leaseExpiresAt: null,
     })
     .where(
       and(
         eq(schema.executionOperations.id, operationId),
         inArray(schema.executionOperations.status, ['queued', 'cancellation_requested']),
+        executionAuthorityCondition(authority),
       ),
     )
     .returning()
@@ -622,9 +822,9 @@ export async function isOperationCancellationRequested(operationId: string): Pro
   return row?.status === 'cancellation_requested' || row?.status === 'cancelled'
 }
 
-export function createPersistentExecutionHooks(): ExecutionHooks {
+export function createPersistentExecutionHooks(authority?: ExecutionAuthority): ExecutionHooks {
   return {
-    beginAttempt: (input) => beginOperationAttempt(input),
+    beginAttempt: (input) => beginOperationAttempt({ ...input, authority }),
     finishAttempt: async (input) => {
       if (!input.attempt.attemptId) {
         throw new Error('Attempt id is required for persistent execution')

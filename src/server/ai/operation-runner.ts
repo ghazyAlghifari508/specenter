@@ -13,7 +13,9 @@ import {
 import { assertAiOperationAccess } from './access-policy'
 import { trackActiveOperation } from './cancellation'
 import { safeFailureMessage, toAiFailure, classifyProviderError } from './errors'
+import { createExecutionOwnerId, type ExecutionAuthority } from './execution-authority'
 import type { ExecutionHooks } from './execution'
+import { AI_OPERATION_LIMITS } from './operation-definitions'
 import {
   createPersistentExecutionHooks,
   finalizeOperationFailure,
@@ -25,6 +27,7 @@ import {
   startInteractiveOperation,
   type AiOperationRow,
 } from './operations-store'
+import { DEFAULT_AI_RELIABILITY_CONFIG } from './reliability-config'
 
 /**
  * Maps persisted operation rows into the client-safe public operation record.
@@ -216,7 +219,14 @@ export async function runInteractiveOperation<T>(
     return failureFromStoredOperation(existing)
   }
 
-  const claimed = await startInteractiveOperation(options.operationId)
+  const interactiveOwner = createExecutionOwnerId('interactive')
+  const interactiveLeaseMs =
+    AI_OPERATION_LIMITS[options.operationType].timeoutMs +
+    DEFAULT_AI_RELIABILITY_CONFIG.interactiveLeaseGraceMs
+  const claimed = await startInteractiveOperation(options.operationId, {
+    owner: interactiveOwner,
+    leaseMs: interactiveLeaseMs,
+  })
   if (!claimed) {
     const current = await getOperationById(options.operationId)
     if (!current) {
@@ -229,6 +239,10 @@ export async function runInteractiveOperation<T>(
     }
     return failureFromStoredOperation(current)
   }
+  const authority: ExecutionAuthority = {
+    owner: interactiveOwner,
+    generation: claimed.executionGeneration,
+  }
 
   const controller = new AbortController()
   const abortFromCaller = () => {
@@ -240,7 +254,7 @@ export async function runInteractiveOperation<T>(
     options.signal?.addEventListener('abort', abortFromCaller, { once: true })
   }
   const untrack = trackActiveOperation(options.operationId, controller)
-  const hooks = createPersistentExecutionHooks()
+  const hooks = createPersistentExecutionHooks(authority)
 
   try {
     const value = await options.execute({
@@ -250,10 +264,14 @@ export async function runInteractiveOperation<T>(
     })
 
     if (await isOperationCancellationRequested(options.operationId)) {
-      await finalizeOperationFailure(options.operationId, {
-        code: 'cancelled',
-        message: safeFailureMessage('cancelled'),
-      })
+      await finalizeOperationFailure(
+        options.operationId,
+        {
+          code: 'cancelled',
+          message: safeFailureMessage('cancelled'),
+        },
+        authority,
+      )
       return {
         ok: false,
         reason: 'cancelled',
@@ -262,10 +280,14 @@ export async function runInteractiveOperation<T>(
       }
     }
 
-    const finalized = await finalizeOperationSuccess(options.operationId, {
-      operationType: options.operationType,
-      result: value,
-    })
+    const finalized = await finalizeOperationSuccess(
+      options.operationId,
+      {
+        operationType: options.operationType,
+        result: value,
+      },
+      authority,
+    )
     if (finalized) {
       return { ok: true, operationId: options.operationId, result: value }
     }
@@ -286,10 +308,14 @@ export async function runInteractiveOperation<T>(
       }
     }
     if (current.status === 'cancellation_requested' || current.status === 'cancelled') {
-      await finalizeOperationFailure(options.operationId, {
-        code: 'cancelled',
-        message: safeFailureMessage('cancelled'),
-      })
+      await finalizeOperationFailure(
+        options.operationId,
+        {
+          code: 'cancelled',
+          message: safeFailureMessage('cancelled'),
+        },
+        authority,
+      )
       return {
         ok: false,
         reason: 'cancelled',
@@ -307,10 +333,14 @@ export async function runInteractiveOperation<T>(
     const normalized = classifyProviderError(error)
     const failureReason = normalized.reason
     try {
-      await finalizeOperationFailure(options.operationId, {
-        code: failureReason,
-        message: safeFailureMessage(failureReason),
-      })
+      await finalizeOperationFailure(
+        options.operationId,
+        {
+          code: failureReason,
+          message: safeFailureMessage(failureReason),
+        },
+        authority,
+      )
     } catch {
       // A persistence failure here cannot be hidden; return unavailable below.
       return {

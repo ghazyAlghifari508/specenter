@@ -78,6 +78,23 @@ export const executionOperations = pgTable(
     attemptCount: integer('attempt_count').notNull().default(0),
     /** pg-boss job id for worker-backed operations. */
     workerJobId: text('worker_job_id'),
+    /**
+     * P11 execution ownership. The owner identity and generation (fencing
+     * token) are established atomically by the claim and must match for every
+     * execution-sensitive mutation.
+     */
+    executionOwner: text('execution_owner'),
+    executionGeneration: integer('execution_generation').notNull().default(0),
+    /** Database-clock lease expiry; renewed by the owning worker heartbeat. */
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
+    /** Bounded dispatch intent metadata; the operation row is the intent. */
+    dispatchAttempts: integer('dispatch_attempts').notNull().default(0),
+    lastDispatchAt: timestamp('last_dispatch_at', { withTimezone: true }),
+    /** Bounded recovery metadata for orphaned nonterminal operations. */
+    recoveryAttempts: integer('recovery_attempts').notNull().default(0),
+    lastRecoveryAt: timestamp('last_recovery_at', { withTimezone: true }),
+    interruptionReason: text('interruption_reason'),
     /** Validated operation input required to dispatch durable worker jobs. */
     executableInput: jsonb('executable_input').$type<unknown>(),
     /** Validated result for durable/worker operations and idempotent retrieval. */
@@ -108,9 +125,25 @@ export const executionOperations = pgTable(
       'execution_operations_cancelled_at_coherent',
       sql`${table.cancelledAt} is null or ${table.status} = 'cancelled'`,
     ),
+    check(
+      'execution_operations_reliability_counters_valid',
+      sql`${table.executionGeneration} >= 0 and ${table.dispatchAttempts} >= 0 and ${table.recoveryAttempts} >= 0`,
+    ),
+    check(
+      'execution_operations_execution_ownership_coherent',
+      sql`(${table.executionOwner} is null) = (${table.leaseExpiresAt} is null) and (${table.status} not in ('succeeded', 'failed', 'cancelled') or ${table.executionOwner} is null)`,
+    ),
     index('ix_execution_operations_account_created').on(table.accountId, table.createdAt),
     index('ix_execution_operations_project_id').on(table.projectId),
     index('ix_execution_operations_status').on(table.status),
+    // Bounded recovery scans read only nonterminal rows, oldest first. Neither
+    // index is on a heartbeat-mutated column, so lease renewal does not bloat them.
+    index('ix_execution_operations_recovery_candidates')
+      .on(table.startedAt)
+      .where(sql`${table.status} in ('running', 'cancellation_requested')`),
+    index('ix_execution_operations_dispatch_candidates')
+      .on(table.createdAt)
+      .where(sql`${table.status} = 'queued'`),
   ],
 )
 
