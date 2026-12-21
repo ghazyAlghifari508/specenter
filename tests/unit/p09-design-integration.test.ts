@@ -424,6 +424,27 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
         actor.request,
       ),
     ).toEqual({ ok: false, reason: 'invalid' })
+    // Non-finite coordinates and unsupported zoom are rejected.
+    expect(
+      await saveDesignLayout(
+        {
+          projectId,
+          screens: [{ id: screenId, position: { x: Number.NaN, y: 0 } }],
+          expectedLayoutRevision: 2,
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
+    expect(
+      await saveDesignLayout(
+        {
+          projectId,
+          canvasState: { viewport: { zoom: 99, pan: { x: 0, y: 0 } } },
+          expectedLayoutRevision: 2,
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
 
     // Content save preserves the newer layout.
     const secondContent = await saveDesignContent(
@@ -668,6 +689,156 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     expect(outcome.status).toBe('failed')
     const row = await getOperationById(operationId)
     expect(row?.status).toBe('cancelled')
+    const current = await getProject({ projectId: fixture.projectId }, actor.request)
+    if (!current.ok) throw new Error(current.reason)
+    expect(current.project.designGenerationResult).toBeUndefined()
+  }, 120_000)
+
+  it('repairs an invalid screen manifest with unknown references', async () => {
+    const fixture = await createP09DesignProject(actor, 'manifest-repair')
+    const project = fixture.project
+    let manifestCalls = 0
+    provider.mockImplementation(async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        manifestCalls += 1
+        return response({
+          screens: [
+            {
+              key: 'repair-screen',
+              name: 'Repair screen',
+              purpose: 'Exercise bounded manifest repair.',
+              screenType: 'application',
+              featureIds: manifestCalls === 1 ? ['invented_feature'] : [fixture.featureId],
+              acceptanceCriterionIds: [fixture.criterionId],
+              wireframePageRefs: [],
+              device: 'desktop',
+              interactions: [],
+            },
+          ],
+        })
+      }
+      if (request.system === DESIGN_SCREEN_SYSTEM_PROMPT) {
+        return response({
+          html: designHtml('Repair screen', '<p>Repaired manifest content.</p>'),
+        })
+      }
+      throw new Error('Unexpected prompt in manifest repair test')
+    })
+    const operationId = globalThis.crypto.randomUUID()
+    const started = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId: fixture.projectId,
+        operationId,
+        expectedProjectRevision: project.revision ?? 0,
+        expectedSpecDocumentRevision: project.prdWorkspaceState!.document.documentRevision,
+        expectedSpecMeaningfulRevision: project.prdWorkspaceState!.document.meaningfulRevision,
+        expectedSpecWriteRevision: project.prdWriteRevision!,
+        expectedAcRevision: project.acWorkspaceState!.revision,
+        expectedAcWriteRevision: project.acWriteRevision!,
+      },
+      overrides,
+      fakeEnqueue,
+    )
+    expect(started).toEqual({ ok: true, operationId })
+    await runJob(operationId)
+    expect(manifestCalls).toBe(2)
+    const accepted = await acceptDesignGeneration(
+      { projectId: fixture.projectId, operationId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(accepted.project.designGenerationResult?.screens).toHaveLength(1)
+    expect(accepted.project.designGenerationResult?.screens[0]?.featureIds).toEqual([
+      fixture.featureId,
+    ])
+  }, 180_000)
+
+  it('fails honestly when a canonical source changes during execution', async () => {
+    const fixture = await createP09DesignProject(actor, 'source-change')
+    const project = fixture.project
+    let releaseScreen: () => void = () => {}
+    const screenBlocked = new Promise<void>((resolve) => {
+      releaseScreen = resolve
+    })
+    let screenStartedResolve: () => void = () => {}
+    const screenStarted = new Promise<void>((resolve) => {
+      screenStartedResolve = resolve
+    })
+    provider.mockImplementation(async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        return response({
+          screens: [
+            {
+              key: 'source-screen',
+              name: 'Source screen',
+              purpose: 'Exercise source revalidation.',
+              screenType: 'application',
+              featureIds: [fixture.featureId],
+              acceptanceCriterionIds: [fixture.criterionId],
+              wireframePageRefs: [],
+              device: 'desktop',
+              interactions: [],
+            },
+          ],
+        })
+      }
+      if (request.system === DESIGN_SCREEN_SYSTEM_PROMPT) {
+        screenStartedResolve()
+        await screenBlocked
+        return response({ html: designHtml('Source screen', '<p>Source screen content.</p>') })
+      }
+      throw new Error('Unexpected prompt in source change test')
+    })
+    const operationId = globalThis.crypto.randomUUID()
+    const started = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId: fixture.projectId,
+        operationId,
+        expectedProjectRevision: project.revision ?? 0,
+        expectedSpecDocumentRevision: project.prdWorkspaceState!.document.documentRevision,
+        expectedSpecMeaningfulRevision: project.prdWorkspaceState!.document.meaningfulRevision,
+        expectedSpecWriteRevision: project.prdWriteRevision!,
+        expectedAcRevision: project.acWorkspaceState!.revision,
+        expectedAcWriteRevision: project.acWriteRevision!,
+      },
+      overrides,
+      fakeEnqueue,
+    )
+    expect(started).toEqual({ ok: true, operationId })
+    const job = runDurableAiOperationJob({ operationId }, { overrides })
+    await screenStarted
+    const document = project.prdWorkspaceState!.document
+    const paragraphIndex = document.content.content!.findIndex((node) => node.type === 'paragraph')
+    const changed = await saveSpecDocument(
+      {
+        projectId: fixture.projectId,
+        document: {
+          content: {
+            ...document.content,
+            content: document.content.content!.map((node, index) =>
+              index === paragraphIndex
+                ? {
+                    ...node,
+                    content: [{ type: 'text' as const, text: 'A changed source requirement.' }],
+                  }
+                : node,
+            ),
+          },
+          sectionMappings: document.sectionMappings,
+        },
+        expectedWriteRevision: project.prdWriteRevision!,
+      },
+      actor.request,
+    )
+    if (!changed.ok) throw new Error(changed.reason)
+    releaseScreen()
+    const outcome = await job
+    expect(outcome.status).toBe('failed')
+    const row = await getOperationById(operationId)
+    expect(row?.status).toBe('failed')
+    expect(row?.errorCode).toBe('stale')
     const current = await getProject({ projectId: fixture.projectId }, actor.request)
     if (!current.ok) throw new Error(current.reason)
     expect(current.project.designGenerationResult).toBeUndefined()
