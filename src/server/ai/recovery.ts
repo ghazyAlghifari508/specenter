@@ -15,6 +15,8 @@ import {
   reconcileAbandonedAttempts,
 } from './recovery-store'
 import { loadAiReliabilityConfig, type AiReliabilityConfig } from './reliability-config'
+import { reconcileOpenCommercialReservations } from '@/server/billing/usage-accounting'
+import { reconcilePendingPaymentActivations } from '@/server/billing/activation'
 
 const log = createServerLogger({ name: 'ai-recovery' })
 
@@ -277,6 +279,18 @@ export async function runRecoveryCycle(
   const report = emptyReport()
   await reconcileDispatch(options, config, report)
   await reconcileExecution(options, config, report)
+  try {
+    await reconcileOpenCommercialReservations(config.recoveryBatchSize, options.scope?.accountIds)
+  } catch (error) {
+    report.errors += 1
+    log.error({ error: summarizeAiError(error) }, 'Commercial reservation reconciliation failed')
+  }
+  try {
+    await reconcilePendingPaymentActivations(config.recoveryBatchSize)
+  } catch (error) {
+    report.errors += 1
+    log.error({ error: summarizeAiError(error) }, 'Payment activation reconciliation failed')
+  }
   log.info({ ...report }, 'AI recovery cycle completed')
   return report
 }

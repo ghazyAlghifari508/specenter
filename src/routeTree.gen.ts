@@ -49,6 +49,7 @@ import { Route as AdminTransactionsTransactionIdRouteImport } from './routes/adm
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users.$userId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiMidtransNotificationRouteImport } from './routes/api/midtrans/notification'
 import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
 import { Route as UserDashboardAppArchivedRouteImport } from './routes/_user/_dashboard/app/archived'
 import { Route as UserProjectsProjectIdIndexRouteImport } from './routes/_user/projects/$projectId/index'
@@ -271,6 +272,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMidtransNotificationRoute = ApiMidtransNotificationRouteImport.update({
+  id: '/api/midtrans/notification',
+  path: '/api/midtrans/notification',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UserDashboardAppIndexRoute = UserDashboardAppIndexRouteImport.update({
   id: '/app/',
   path: '/app/',
@@ -428,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/help/': typeof PublicHelpIndexRoute
   '/settings/': typeof UserSettingsIndexRoute
   '/admin/ai-operations/': typeof AdminAiOperationsIndexRoute
@@ -481,6 +488,7 @@ export interface FileRoutesByTo {
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/help': typeof PublicHelpIndexRoute
   '/settings': typeof UserSettingsIndexRoute
   '/admin/ai-operations': typeof AdminAiOperationsIndexRoute
@@ -545,6 +553,7 @@ export interface FileRoutesById {
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/_public/help/': typeof PublicHelpIndexRoute
   '/_user/settings/': typeof UserSettingsIndexRoute
   '/admin/ai-operations/': typeof AdminAiOperationsIndexRoute
@@ -607,6 +616,7 @@ export interface FileRouteTypes {
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
     | '/api/auth/$'
+    | '/api/midtrans/notification'
     | '/help/'
     | '/settings/'
     | '/admin/ai-operations/'
@@ -660,6 +670,7 @@ export interface FileRouteTypes {
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
     | '/api/auth/$'
+    | '/api/midtrans/notification'
     | '/help'
     | '/settings'
     | '/admin/ai-operations'
@@ -723,6 +734,7 @@ export interface FileRouteTypes {
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
     | '/api/auth/$'
+    | '/api/midtrans/notification'
     | '/_public/help/'
     | '/_user/settings/'
     | '/admin/ai-operations/'
@@ -760,6 +772,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   RegisterRoute: typeof RegisterRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiMidtransNotificationRoute: typeof ApiMidtransNotificationRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1042,6 +1055,13 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/$'
       fullPath: '/api/auth/$'
       preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/midtrans/notification': {
+      id: '/api/midtrans/notification'
+      path: '/api/midtrans/notification'
+      fullPath: '/api/midtrans/notification'
+      preLoaderRoute: typeof ApiMidtransNotificationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_user/_dashboard/app/': {
@@ -1408,6 +1428,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   RegisterRoute: RegisterRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiMidtransNotificationRoute: ApiMidtransNotificationRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
