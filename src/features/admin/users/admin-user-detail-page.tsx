@@ -227,6 +227,7 @@ export function AdminUserDetailPage({
                   }
                 />
                 <InfoRow label="Registered" value={formatAdminDate(user.registeredAt)} />
+                <InfoRow label="Projects" value={String(user.projectCount)} />
                 <InfoRow
                   label="Account status"
                   value={

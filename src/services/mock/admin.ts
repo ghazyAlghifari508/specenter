@@ -159,12 +159,48 @@ function validateInput<T>(schema: z.ZodType<T>, input: unknown): T {
 }
 
 const SYSTEM_SERVICES: AdminSystemHealthService[] = [
-  { id: 'application-api', name: 'Application API', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
-  { id: 'database', name: 'Database', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
-  { id: 'background-workers', name: 'Background workers', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
-  { id: 'ai-provider', name: 'AI provider', status: 'degraded', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
-  { id: 'payment-integration', name: 'Payment integration', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
-  { id: 'cli-synchronization', name: 'CLI synchronization', status: 'operational', detail: 'Prototype fixture', observedAt: '2026-11-30T12:00:00.000Z' },
+  {
+    id: 'application-api',
+    name: 'Application API',
+    status: 'operational',
+    detail: 'Prototype fixture',
+    observedAt: '2026-11-30T12:00:00.000Z',
+  },
+  {
+    id: 'database',
+    name: 'Database',
+    status: 'operational',
+    detail: 'Prototype fixture',
+    observedAt: '2026-11-30T12:00:00.000Z',
+  },
+  {
+    id: 'background-workers',
+    name: 'Background workers',
+    status: 'operational',
+    detail: 'Prototype fixture',
+    observedAt: '2026-11-30T12:00:00.000Z',
+  },
+  {
+    id: 'ai-provider',
+    name: 'AI provider',
+    status: 'degraded',
+    detail: 'Prototype fixture',
+    observedAt: '2026-11-30T12:00:00.000Z',
+  },
+  {
+    id: 'payment-integration',
+    name: 'Payment integration',
+    status: 'operational',
+    detail: 'Prototype fixture',
+    observedAt: '2026-11-30T12:00:00.000Z',
+  },
+  {
+    id: 'cli-synchronization',
+    name: 'CLI synchronization',
+    status: 'operational',
+    detail: 'Prototype fixture',
+    observedAt: '2026-11-30T12:00:00.000Z',
+  },
 ]
 
 const BACKGROUND_JOBS = { queued: 4, running: 2, failed: 5 } as const
@@ -256,6 +292,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
       subscriptionStatus: user.subscriptionStatus,
       registeredAt: user.registeredAt,
       monthlyUsagePercent: user.monthlyUsagePercent,
+      projectCount: 0,
       accountStatus: resolveAccountStatus(resolveRestriction(state, user.id)),
     }
   }
@@ -460,6 +497,7 @@ export function createMockAdminService(options: MockAdminServiceOptions = {}): A
       transaction,
       accountStatus: resolveAccountStatus(resolveRestriction(state, transaction.accountId)),
       mismatch: transaction.status === 'paid' && transaction.fulfillmentStatus !== 'applied',
+      events: [],
     }
   }
 

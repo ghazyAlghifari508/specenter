@@ -32,6 +32,7 @@ vi.mock('@/services/auth-functions', () => ({
   saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),
   commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
   fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+  fetchAccountRestrictionFn: () => Promise.resolve(null),
 }))
 
 vi.mock('@/services/project-client', async () => {

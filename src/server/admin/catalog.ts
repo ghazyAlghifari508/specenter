@@ -1,8 +1,5 @@
 import '@tanstack/react-start/server-only'
-import type {
-  AdminPackageSummary,
-  AdminPlanSummary,
-} from '@/features/admin/domain/admin-schema'
+import type { AdminPackageSummary, AdminPlanSummary } from '@/features/admin/domain/admin-schema'
 import { PLAN_CATALOG, PLAN_IDS } from '@/features/pricing/pricing-content'
 import { loadBillingPricingCatalog } from '@/server/billing/pricing-catalog'
 import { requireAdminActor } from './authorization'

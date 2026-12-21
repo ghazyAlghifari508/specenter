@@ -35,10 +35,7 @@ import {
 const HAS_DATABASE = !!process.env.DATABASE_URL
 const createdActors: P13Actor[] = []
 
-async function newActor(
-  label: string,
-  options: { isAdmin?: boolean } = {},
-): Promise<P13Actor> {
+async function newActor(label: string, options: { isAdmin?: boolean } = {}): Promise<P13Actor> {
   const actor = await createP13Actor(label, options)
   createdActors.push(actor)
   return actor
@@ -338,19 +335,17 @@ describe.runIf(HAS_DATABASE)('P13 restriction enforcement', () => {
     const admin = await newActor('enf-queue-admin', { isAdmin: true })
     const target = await newActor('enf-queue-target')
     const operationId = crypto.randomUUID()
-    await getDatabase()
-      .insert(schema.executionOperations)
-      .values({
-        id: operationId,
-        accountId: target.accountId,
-        projectId: null,
-        operationType: 'tech-stack.recommend-stack',
-        executionMode: 'worker',
-        status: 'queued',
-        modelId: 'restriction-fixture',
-        requestFingerprint: operationId,
-        executableInput: {},
-      })
+    await getDatabase().insert(schema.executionOperations).values({
+      id: operationId,
+      accountId: target.accountId,
+      projectId: null,
+      operationType: 'tech-stack.recommend-stack',
+      executionMode: 'worker',
+      status: 'queued',
+      modelId: 'restriction-fixture',
+      requestFingerprint: operationId,
+      executableInput: {},
+    })
     await suspendAccountOperation(
       { accountId: target.accountId, durationDays: 1, reason: 'Queued execution check' },
       admin.request,

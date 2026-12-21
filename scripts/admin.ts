@@ -60,14 +60,15 @@ if (command === 'list') {
   if (!email || !reason) {
     usage()
   } else {
-    const { grantAdministrator, revokeAdministrator } = await import(
-      '../src/server/admin/provisioning.ts'
-    )
+    const { grantAdministrator, revokeAdministrator } =
+      await import('../src/server/admin/provisioning.ts')
     const result =
       command === 'grant'
         ? await grantAdministrator({ email, reason })
         : await revokeAdministrator({ email, reason })
-    console.log(`Result: ${result.status}${result.accountId ? ` (account ${result.accountId})` : ''}`)
+    console.log(
+      `Result: ${result.status}${result.accountId ? ` (account ${result.accountId})` : ''}`,
+    )
     if (
       result.status === 'invalid-input' ||
       result.status === 'not-found' ||

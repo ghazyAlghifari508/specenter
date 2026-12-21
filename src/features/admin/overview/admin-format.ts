@@ -33,9 +33,7 @@ export function formatAdminMoney(money: Money, minimumFractionDigits = 0): strin
   const minorDigits = minorUnitDigits(money.currency)
   const divisor = 10 ** minorDigits
   const digits =
-    money.amountMinor % divisor === 0
-      ? Math.min(minimumFractionDigits, minorDigits)
-      : minorDigits
+    money.amountMinor % divisor === 0 ? Math.min(minimumFractionDigits, minorDigits) : minorDigits
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: money.currency,

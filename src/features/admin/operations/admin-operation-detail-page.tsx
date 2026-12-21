@@ -226,7 +226,9 @@ export function AdminOperationDetailPage({
       </section>
 
       <section className="flex flex-col gap-4 rounded-[12px] border border-border bg-surface p-5">
-        <h2 className="text-[15px] leading-[20px] font-medium text-foreground">Execution evidence</h2>
+        <h2 className="text-[15px] leading-[20px] font-medium text-foreground">
+          Execution evidence
+        </h2>
         <dl className="flex flex-col gap-3">
           <DetailRow label="Execution mode" value={recovery.executionMode} />
           <DetailRow label="Provider attempts" value={String(recovery.attemptCount)} />

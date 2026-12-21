@@ -68,16 +68,12 @@ export async function listAdminAuditEntriesOperation(
       filter.sort === 'oldest'
         ? asc(schema.adminAuditEvents.createdAt)
         : desc(schema.adminAuditEvents.createdAt),
-      filter.sort === 'oldest'
-        ? asc(schema.adminAuditEvents.id)
-        : desc(schema.adminAuditEvents.id),
+      filter.sort === 'oldest' ? asc(schema.adminAuditEvents.id) : desc(schema.adminAuditEvents.id),
     )
     .limit(pageSize)
     .offset(offset)
 
-  const actorIds = rows
-    .map((row) => row.actorAccountId)
-    .filter((id): id is string => id !== null)
+  const actorIds = rows.map((row) => row.actorAccountId).filter((id): id is string => id !== null)
   const directory = await loadAccountDirectory(actorIds)
 
   const entries: AdminAuditEntry[] = rows.map((row) => {

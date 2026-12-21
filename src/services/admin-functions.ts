@@ -47,7 +47,10 @@ function invalid(): AdminTransportResult<never> {
 
 function restrictionOutcome(status: string): never {
   if (status === 'conflict') {
-    throw new AdminMutationError('conflict', 'An active restriction already exists for this account.')
+    throw new AdminMutationError(
+      'conflict',
+      'An active restriction already exists for this account.',
+    )
   }
   if (status === 'last-administrator') {
     throw new AdminMutationError(
@@ -64,13 +67,23 @@ function restrictionOutcome(status: string): never {
   throw new AdminMutationError('not-found', 'Account not found.')
 }
 
-const OverviewInputSchema = z.object({ period: z.enum(['this-month', 'last-month', 'last-3-months']) }).strict()
+const OverviewInputSchema = z
+  .object({ period: z.enum(['this-month', 'last-month', 'last-3-months']) })
+  .strict()
 const ListUsersInputSchema = z
-  .object({ filter: AdminUserFilterSchema, page: z.number().int().positive(), pageSize: z.number().int().positive().max(100) })
+  .object({
+    filter: AdminUserFilterSchema,
+    page: z.number().int().positive(),
+    pageSize: z.number().int().positive().max(100),
+  })
   .strict()
 const AccountIdInputSchema = z.object({ userId: z.string().uuid() }).strict()
 const ListSubscriptionsInputSchema = z
-  .object({ filter: AdminSubscriptionFilterSchema, page: z.number().int().positive(), pageSize: z.number().int().positive().max(100) })
+  .object({
+    filter: AdminSubscriptionFilterSchema,
+    page: z.number().int().positive(),
+    pageSize: z.number().int().positive().max(100),
+  })
   .strict()
 const SubscriptionIdInputSchema = z.object({ subscriptionId: z.string().uuid() }).strict()
 const RestrictionAccountInputSchema = z.object({ accountId: z.string().uuid() }).strict()
@@ -78,18 +91,33 @@ const SuspendInputSchema = z.object({ input: SuspendAccountInputSchema }).strict
 const BanInputSchema = z.object({ input: BanAccountInputSchema }).strict()
 const RestoreInputSchema = z.object({ input: RestoreAccountInputSchema }).strict()
 const ListTransactionsInputSchema = z
-  .object({ filter: AdminTransactionFilterSchema, page: z.number().int().positive(), pageSize: z.number().int().positive().max(100) })
+  .object({
+    filter: AdminTransactionFilterSchema,
+    page: z.number().int().positive(),
+    pageSize: z.number().int().positive().max(100),
+  })
   .strict()
 const TransactionIdInputSchema = z.object({ transactionId: z.string().uuid() }).strict()
 const ListOperationsInputSchema = z
-  .object({ filter: AdminOperationFilterSchema, cursor: z.string().max(200).nullable(), pageSize: z.number().int().positive().max(100) })
+  .object({
+    filter: AdminOperationFilterSchema,
+    cursor: z.string().max(200).nullable(),
+    pageSize: z.number().int().positive().max(100),
+  })
   .strict()
 const OperationIdInputSchema = z.object({ operationId: z.string().uuid() }).strict()
 const HealthInputSchema = z
-  .object({ cursor: z.string().max(200).nullable(), pageSize: z.number().int().positive().max(100) })
+  .object({
+    cursor: z.string().max(200).nullable(),
+    pageSize: z.number().int().positive().max(100),
+  })
   .strict()
 const ListAuditInputSchema = z
-  .object({ filter: AdminAuditFilterSchema, cursor: z.string().max(200).nullable(), pageSize: z.number().int().positive().max(100) })
+  .object({
+    filter: AdminAuditFilterSchema,
+    cursor: z.string().max(200).nullable(),
+    pageSize: z.number().int().positive().max(100),
+  })
   .strict()
 
 export const getAdminOverviewFn = createServerFn({ method: 'POST' })
@@ -113,12 +141,11 @@ export const listAdminUsersFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<AdminTransportResult<AdminUserPage>> => {
     const parsed = ListUsersInputSchema.safeParse(data)
     if (!parsed.success) return invalid()
-    const [{ listAdminUsersOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
-        import('@/server/admin/users'),
-        import('@/server/admin/transport'),
-        import('@tanstack/react-start/server'),
-      ])
+    const [{ listAdminUsersOperation }, { runAdminTransport }, { getRequest }] = await Promise.all([
+      import('@/server/admin/users'),
+      import('@/server/admin/transport'),
+      import('@tanstack/react-start/server'),
+    ])
     return runAdminTransport(() => listAdminUsersOperation(parsed.data, getRequest()))
   })
 
@@ -127,12 +154,11 @@ export const getAdminUserFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<AdminTransportResult<AdminUserDetail>> => {
     const parsed = AccountIdInputSchema.safeParse(data)
     if (!parsed.success) return invalid()
-    const [{ getAdminUserOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
-        import('@/server/admin/users'),
-        import('@/server/admin/transport'),
-        import('@tanstack/react-start/server'),
-      ])
+    const [{ getAdminUserOperation }, { runAdminTransport }, { getRequest }] = await Promise.all([
+      import('@/server/admin/users'),
+      import('@/server/admin/transport'),
+      import('@tanstack/react-start/server'),
+    ])
     return runAdminTransport(() => getAdminUserOperation(parsed.data, getRequest()))
   })
 
@@ -155,12 +181,11 @@ export const suspendAccountFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<AdminTransportResult<{ accountId: string }>> => {
     const parsed = SuspendInputSchema.safeParse(data)
     if (!parsed.success) return invalid()
-    const [{ suspendAccountOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
-        import('@/server/admin/restrictions'),
-        import('@/server/admin/transport'),
-        import('@tanstack/react-start/server'),
-      ])
+    const [{ suspendAccountOperation }, { runAdminTransport }, { getRequest }] = await Promise.all([
+      import('@/server/admin/restrictions'),
+      import('@/server/admin/transport'),
+      import('@tanstack/react-start/server'),
+    ])
     return runAdminTransport(async () => {
       const result = await suspendAccountOperation(parsed.data.input, getRequest())
       if (result.status !== 'applied' && result.status !== 'idempotent') {
@@ -194,12 +219,11 @@ export const restoreAccountFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<AdminTransportResult<{ accountId: string }>> => {
     const parsed = RestoreInputSchema.safeParse(data)
     if (!parsed.success) return invalid()
-    const [{ restoreAccountOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
-        import('@/server/admin/restrictions'),
-        import('@/server/admin/transport'),
-        import('@tanstack/react-start/server'),
-      ])
+    const [{ restoreAccountOperation }, { runAdminTransport }, { getRequest }] = await Promise.all([
+      import('@/server/admin/restrictions'),
+      import('@/server/admin/transport'),
+      import('@tanstack/react-start/server'),
+    ])
     return runAdminTransport(async () => {
       const result = await restoreAccountOperation(parsed.data.input, getRequest())
       if (result.status !== 'applied' && result.status !== 'idempotent') {
@@ -284,23 +308,23 @@ export const retryActivationFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<AdminTransportResult<AdminTransactionDetail>> => {
     const parsed = TransactionIdInputSchema.safeParse(data)
     if (!parsed.success) return invalid()
-    const [{ retryActivationOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
+    const [{ retryActivationOperation }, { runAdminTransport }, { getRequest }] = await Promise.all(
+      [
         import('@/server/admin/transactions'),
         import('@/server/admin/transport'),
         import('@tanstack/react-start/server'),
-      ])
+      ],
+    )
     return runAdminTransport(() => retryActivationOperation(parsed.data, getRequest()))
   })
 
 export const listAdminPlansFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<AdminTransportResult<AdminPlanSummary[]>> => {
-    const [{ listAdminPlansOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
-        import('@/server/admin/catalog'),
-        import('@/server/admin/transport'),
-        import('@tanstack/react-start/server'),
-      ])
+    const [{ listAdminPlansOperation }, { runAdminTransport }, { getRequest }] = await Promise.all([
+      import('@/server/admin/catalog'),
+      import('@/server/admin/transport'),
+      import('@tanstack/react-start/server'),
+    ])
     return runAdminTransport(() => listAdminPlansOperation(getRequest()))
   },
 )
@@ -378,12 +402,13 @@ export const getSystemHealthFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<AdminTransportResult<AdminSystemHealthSnapshot>> => {
     const parsed = HealthInputSchema.safeParse(data)
     if (!parsed.success) return invalid()
-    const [{ getSystemHealthOperation }, { runAdminTransport }, { getRequest }] =
-      await Promise.all([
+    const [{ getSystemHealthOperation }, { runAdminTransport }, { getRequest }] = await Promise.all(
+      [
         import('@/server/admin/health'),
         import('@/server/admin/transport'),
         import('@tanstack/react-start/server'),
-      ])
+      ],
+    )
     return runAdminTransport(() => getSystemHealthOperation(parsed.data, getRequest()))
   })
 

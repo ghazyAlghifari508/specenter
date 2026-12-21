@@ -46,6 +46,7 @@ vi.mock('@/services/auth-functions', () => ({
   saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),
   commitOnboardingFn: () => Promise.resolve({ ok: false, reason: 'session' }),
   fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+  fetchAccountRestrictionFn: () => Promise.resolve(null),
 }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

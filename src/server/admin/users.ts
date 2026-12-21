@@ -146,6 +146,7 @@ interface UserListRow {
   email: string
   registeredAt: Date
   subscriptionUpdatedAt: Date | null
+  projectCount: number
 }
 
 function whereConditions(filter: AdminUserFilter) {
@@ -224,6 +225,7 @@ export async function listAdminUsersOperation(
       email: schema.user.email,
       registeredAt: schema.accounts.createdAt,
       subscriptionUpdatedAt: schema.subscriptions.updatedAt,
+      projectCount: sql<number>`(select count(*)::int from projects p where p.owner_id = ${schema.accounts.id} and p.deleted_at is null)`,
     })
     .from(schema.accounts)
     .innerJoin(schema.user, eq(schema.user.id, schema.accounts.userId))
@@ -250,12 +252,11 @@ export async function listAdminUsersOperation(
       displayName: row.fullName.trim().length > 0 ? row.fullName : row.email,
       email: row.email,
       signInProvider: directory.get(row.accountId)?.provider ?? null,
-      planId: subscription
-        ? subscription.effectivePlanId
-        : ('free' as AdminUserSummary['planId']),
+      planId: subscription ? subscription.effectivePlanId : ('free' as AdminUserSummary['planId']),
       subscriptionStatus: subscription ? subscription.status : 'free',
       registeredAt: row.registeredAt.toISOString(),
       monthlyUsagePercent: commercialUsagePercent(usage.get(row.accountId)),
+      projectCount: row.projectCount,
       accountStatus: accountStatusFromRestriction(restriction),
     }
   })
@@ -340,7 +341,10 @@ function eventTypeForAuditAction(actionType: string): AdminAccountEvent['type'] 
 }
 
 /** Real account history: canonical facts plus recorded administrative actions. */
-export async function buildAccountEvents(accountId: string, registeredAt: Date): Promise<AdminAccountEvent[]> {
+export async function buildAccountEvents(
+  accountId: string,
+  registeredAt: Date,
+): Promise<AdminAccountEvent[]> {
   const db = getDatabase()
   const [restrictions, orders, subscription, audits] = await Promise.all([
     db
@@ -400,12 +404,7 @@ export async function buildAccountEvents(accountId: string, registeredAt: Date):
     events.push({
       id: `restriction-${row.id}`,
       accountId,
-      type:
-        row.kind === 'banned'
-          ? 'banned'
-          : row.status === 'restored'
-            ? 'restored'
-            : 'suspended',
+      type: row.kind === 'banned' ? 'banned' : row.status === 'restored' ? 'restored' : 'suspended',
       summary: row.reason,
       reason: row.closeReason,
       actor: row.createdByAccountId ? 'administrator' : 'system',
@@ -430,11 +429,13 @@ export async function buildAccountEvents(accountId: string, registeredAt: Date):
       id: `payment-${order.id}`,
       accountId,
       type: 'renewed',
-      summary: `Payment verified for ${PLAN_CATALOG[
-        order.planId === 'starter' || order.planId === 'pro' || order.planId === 'max'
-          ? order.planId
-          : 'free'
-      ].name} plan`,
+      summary: `Payment verified for ${
+        PLAN_CATALOG[
+          order.planId === 'starter' || order.planId === 'pro' || order.planId === 'max'
+            ? order.planId
+            : 'free'
+        ].name
+      } plan`,
       reason: null,
       actor: 'system',
       occurredAt: order.paidAt.toISOString(),
@@ -446,11 +447,15 @@ export async function buildAccountEvents(accountId: string, registeredAt: Date):
       id: `subscription-${accountId}`,
       accountId,
       type: 'subscribed',
-      summary: `${PLAN_CATALOG[
-        subscription.planId === 'starter' || subscription.planId === 'pro' || subscription.planId === 'max'
-          ? subscription.planId
-          : 'free'
-      ].name} subscription started`,
+      summary: `${
+        PLAN_CATALOG[
+          subscription.planId === 'starter' ||
+          subscription.planId === 'pro' ||
+          subscription.planId === 'max'
+            ? subscription.planId
+            : 'free'
+        ].name
+      } subscription started`,
       reason: null,
       actor: 'system',
       occurredAt: subscription.periodStart.toISOString(),
@@ -493,6 +498,7 @@ export async function getAdminUserOperation(
       email: schema.user.email,
       registeredAt: schema.accounts.createdAt,
       subscriptionUpdatedAt: schema.subscriptions.updatedAt,
+      projectCount: sql<number>`(select count(*)::int from projects p where p.owner_id = ${schema.accounts.id} and p.deleted_at is null)`,
     })
     .from(schema.accounts)
     .innerJoin(schema.user, eq(schema.user.id, schema.accounts.userId))
@@ -538,6 +544,7 @@ export async function getAdminUserOperation(
     subscriptionStatus: subscription ? subscription.status : 'free',
     registeredAt: row.registeredAt.toISOString(),
     monthlyUsagePercent: commercialUsagePercent(usage.get(row.accountId)),
+    projectCount: row.projectCount,
     accountStatus: accountStatusFromRestriction(restriction),
   }
 
@@ -561,7 +568,11 @@ export async function getAdminUserOperation(
 export async function getAdminAccountStatusOperation(
   input: { accountId: unknown },
   request?: Request,
-): Promise<{ accountId: string; status: AdminAccountStatus; restriction: AdminRestriction | null }> {
+): Promise<{
+  accountId: string
+  status: AdminAccountStatus
+  restriction: AdminRestriction | null
+}> {
   await requireAdminActor(request)
   const accountId = typeof input.accountId === 'string' ? input.accountId : ''
   const [account] = await getDatabase()
@@ -576,19 +587,4 @@ export async function getAdminAccountStatusOperation(
     status: restriction ? (restriction.kind === 'banned' ? 'banned' : 'suspended') : 'active',
     restriction,
   }
-}
-
-export async function listAllAccountIdsForFilter(
-  filter: AdminUserFilter,
-): Promise<string[]> {
-  const db = getDatabase()
-  const rows = await db
-    .select({ accountId: schema.accounts.id })
-    .from(schema.accounts)
-    .innerJoin(schema.user, eq(schema.user.id, schema.accounts.userId))
-    .leftJoin(schema.subscriptions, eq(schema.subscriptions.accountId, schema.accounts.id))
-    .where(and(...whereConditions(filter)))
-    .orderBy(...orderByFor(filter.sort))
-    .limit(1000)
-  return rows.map((row) => row.accountId)
 }

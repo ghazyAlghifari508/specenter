@@ -498,6 +498,7 @@ export interface QueuedDispatchReconciliation {
  */
 export async function reconcileQueuedOperationDispatch(
   operationId: string,
+  options: { enqueue?: DurableEnqueue; lookupJob?: DurableJobLookup } = {},
 ): Promise<QueuedDispatchReconciliation> {
   const operation = await getOperationById(operationId).catch(() => null)
   if (!operation) return { status: 'not-found', operationId }
@@ -507,8 +508,8 @@ export async function reconcileQueuedOperationDispatch(
   }
   const result = await enqueueRegisteredOperation(
     operationId,
-    enqueueAiOperation,
-    defaultDurableJobLookup,
+    options.enqueue ?? enqueueAiOperation,
+    options.lookupJob ?? defaultDurableJobLookup,
     DEFAULT_AI_RELIABILITY_CONFIG.maxDispatchAttempts,
   )
   return result.ok

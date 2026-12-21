@@ -178,8 +178,8 @@ export function AdminSubscriptionDetailPage({
           </div>
           {usagePercent === null ? (
             <p className="text-[12px] leading-[16px] text-foreground-secondary">
-              No approved commercial allowance exists. Provider token usage is recorded
-              separately and is never converted into an invented percentage.
+              No approved commercial allowance exists. Provider token usage is recorded separately
+              and is never converted into an invented percentage.
             </p>
           ) : (
             <div
@@ -190,7 +190,10 @@ export function AdminSubscriptionDetailPage({
               aria-valuenow={usagePercent}
               className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary"
             >
-              <div className="h-full rounded-full bg-accent" style={{ width: `${usagePercent}%` }} />
+              <div
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${usagePercent}%` }}
+              />
             </div>
           )}
         </div>

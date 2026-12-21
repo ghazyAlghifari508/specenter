@@ -253,9 +253,7 @@ export function createServerAdminService(): AdminService {
     },
 
     async getOperation(request): Promise<AdminOperationDetail> {
-      return unwrapRead(
-        await getAdminOperationFn({ data: { operationId: request.operationId } }),
-      )
+      return unwrapRead(await getAdminOperationFn({ data: { operationId: request.operationId } }))
     },
 
     async retryOperation(request): Promise<AdminOperationDetail> {

@@ -90,7 +90,9 @@ async function paidTotalsInRange(start: Date, end: Date): Promise<PaidTotals> {
   return { totals, count: entries }
 }
 
-function resolveMoney(totals: Map<string, number>): { amountMinor: number; currency: string } | null {
+function resolveMoney(
+  totals: Map<string, number>,
+): { amountMinor: number; currency: string } | null {
   if (totals.size > 1) return null
   const entry = totals.entries().next()
   if (entry.done) {
@@ -173,7 +175,8 @@ async function recentTransactionSummaries(limit = 5): Promise<AdminTransactionSu
     .limit(limit)
   const directory = await loadAccountDirectory(rows.map((row) => row.accountId))
   return rows.map((row) => {
-    const planId = row.planId === 'starter' || row.planId === 'pro' || row.planId === 'max' ? row.planId : 'free'
+    const planId =
+      row.planId === 'starter' || row.planId === 'pro' || row.planId === 'max' ? row.planId : 'free'
     return {
       id: row.id,
       displayId: `TRX-${row.id.slice(0, 8).toUpperCase()}`,

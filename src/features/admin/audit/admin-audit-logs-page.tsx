@@ -57,7 +57,9 @@ export interface AdminAuditLogsPageProps {
   adminService?: AdminAuditReader
 }
 
-export function AdminAuditLogsPage({ adminService = defaultAdminService }: AdminAuditLogsPageProps) {
+export function AdminAuditLogsPage({
+  adminService = defaultAdminService,
+}: AdminAuditLogsPageProps) {
   const adminAccountId = useSessionStore((state) => state.user?.id ?? null)
   const [filter, setFilter] = useState<AdminAuditFilter>(createDefaultAdminAuditFilter())
   const [cursor, setCursor] = useState<string | null>(null)

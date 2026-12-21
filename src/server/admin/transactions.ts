@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { and, eq, gte, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, ilike, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import {
@@ -50,9 +50,7 @@ function planName(value: string): string {
   return planId ? PLAN_CATALOG[planId].name : 'Unknown'
 }
 
-function transactionStatusOf(
-  status: PaymentOrderRow['status'],
-): AdminTransactionRecord['status'] {
+function transactionStatusOf(status: PaymentOrderRow['status']): AdminTransactionRecord['status'] {
   switch (status) {
     case 'paid':
       return 'paid'
@@ -69,7 +67,9 @@ function transactionStatusOf(
   }
 }
 
-function fulfillmentOf(status: PaymentOrderRow['activationStatus']): AdminTransactionRecord['fulfillmentStatus'] {
+function fulfillmentOf(
+  status: PaymentOrderRow['activationStatus'],
+): AdminTransactionRecord['fulfillmentStatus'] {
   switch (status) {
     case 'applied':
       return 'applied'
@@ -138,9 +138,21 @@ async function loadOrder(orderId: string): Promise<PaymentOrderRow | null> {
 }
 
 async function detailFor(order: PaymentOrderRow): Promise<AdminTransactionDetail> {
-  const [directory, accountStatus] = await Promise.all([
+  const [directory, accountStatus, events] = await Promise.all([
     loadAccountDirectory([order.accountId]),
     accountStatusOf(order.accountId),
+    getDatabase()
+      .select({
+        id: schema.paymentEvents.id,
+        providerStatus: schema.paymentEvents.providerStatus,
+        internalStatus: schema.paymentEvents.internalStatus,
+        outcome: schema.paymentEvents.outcome,
+        receivedAt: schema.paymentEvents.receivedAt,
+      })
+      .from(schema.paymentEvents)
+      .where(eq(schema.paymentEvents.paymentOrderId, order.id))
+      .orderBy(desc(schema.paymentEvents.receivedAt), desc(schema.paymentEvents.id))
+      .limit(20),
   ])
   const userDisplayName = directory.get(order.accountId)?.fullName ?? 'Unknown account'
   const record = toRecord(order, userDisplayName)
@@ -153,6 +165,13 @@ async function detailFor(order: PaymentOrderRow): Promise<AdminTransactionDetail
     mismatch:
       (snapshotAmount !== null && snapshotAmount !== order.amount) ||
       (snapshotCurrency !== null && snapshotCurrency !== order.currency),
+    events: events.map((event) => ({
+      id: event.id,
+      providerStatus: event.providerStatus,
+      internalStatus: event.internalStatus,
+      outcome: event.outcome,
+      receivedAt: event.receivedAt.toISOString(),
+    })),
   }
 }
 
@@ -309,7 +328,10 @@ export async function verifyPaymentStatusOperation(
       outcome: result.ok ? 'succeeded' : 'requires-review',
     })
   })
-  log.info({ orderId: order.id, adminAccountId: admin.accountId }, 'Administrative payment verification')
+  log.info(
+    { orderId: order.id, adminAccountId: admin.accountId },
+    'Administrative payment verification',
+  )
   return detailFor(refreshed)
 }
 

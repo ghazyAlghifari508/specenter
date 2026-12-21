@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/loading'
 import { useToast } from '@/components/ui/toast'
 import { useSessionStore } from '@/stores/session'
 import type { FulfillmentStatus } from '@/features/billing/domain/billing-schema'
-import { formatAdminMoney } from '@/features/admin/overview/admin-format'
+import { formatAdminDateTime, formatAdminMoney } from '@/features/admin/overview/admin-format'
 import { adminTransactionStatusLabel } from '@/features/admin/overview/overview-selectors'
 import {
   useAdminTransactionDetailQuery,
@@ -151,8 +151,8 @@ export function AdminTransactionDetailPage({
             Payment record mismatch
           </p>
           <p className="mt-1 text-[12px] leading-[18px] text-foreground-secondary">
-            The verified amount differs from the immutable purchase snapshot. Reconciliation
-            updates provider state only; it never rewrites the snapshot.
+            The verified amount differs from the immutable purchase snapshot. Reconciliation updates
+            provider state only; it never rewrites the snapshot.
           </p>
         </div>
       ) : null}
@@ -187,6 +187,33 @@ export function AdminTransactionDetailPage({
             value={ACTIVATION_LABELS[transaction.fulfillmentStatus]}
           />
         </dl>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-[12px] border border-border bg-surface p-5">
+        <h2 className="text-[15px] leading-[20px] font-medium text-foreground">
+          Provider evidence
+        </h2>
+        {query.data.events.length === 0 ? (
+          <p className="text-[13px] leading-[19px] text-foreground-secondary">
+            No provider events recorded for this payment.
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border-subtle">
+            {query.data.events.map((event) => (
+              <li
+                key={event.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px] leading-[19px]"
+              >
+                <span className="text-foreground">
+                  {event.providerStatus} → {event.internalStatus}
+                </span>
+                <span className="text-foreground-secondary">
+                  {event.outcome} · {formatAdminDateTime(event.receivedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <p className="text-[12px] leading-[16px] text-foreground-muted">

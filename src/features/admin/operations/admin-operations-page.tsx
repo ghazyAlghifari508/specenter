@@ -41,13 +41,17 @@ const TYPE_OPTIONS = [
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },
+  { value: 'queued', label: 'Queued' },
+  { value: 'running', label: 'Running' },
   { value: 'succeeded', label: 'Completed' },
   { value: 'failed', label: 'Failed' },
+  { value: 'cancellation-requested', label: 'Cancellation requested' },
+  { value: 'cancelled', label: 'Cancelled' },
 ] as const
 
 const PROVIDER_OPTIONS = [
   { value: '', label: 'All providers' },
-  { value: 'Configured provider', label: 'Configured provider' },
+  { value: '9router', label: '9Router' },
 ] as const
 
 const SORT_OPTIONS = [

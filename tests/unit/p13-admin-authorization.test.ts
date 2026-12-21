@@ -10,10 +10,7 @@ import { and, eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
-import {
-  AdminAuthorizationError,
-  requireAdminActor,
-} from '@/server/admin/authorization'
+import { AdminAuthorizationError, requireAdminActor } from '@/server/admin/authorization'
 import {
   grantAdministrator,
   listAdministrators,
@@ -32,10 +29,7 @@ import {
 const HAS_DATABASE = !!process.env.DATABASE_URL
 const createdActors: P13Actor[] = []
 
-async function newActor(
-  label: string,
-  options: { isAdmin?: boolean } = {},
-): Promise<P13Actor> {
+async function newActor(label: string, options: { isAdmin?: boolean } = {}): Promise<P13Actor> {
   const actor = await createP13Actor(label, options)
   createdActors.push(actor)
   return actor
@@ -148,9 +142,9 @@ describe.runIf(HAS_DATABASE)('P13 administrator provisioning', () => {
     expect(
       (await grantAdministrator({ email: 'not-an-email', reason: 'Valid reason' })).status,
     ).toBe('invalid-input')
-    expect(
-      (await grantAdministrator({ email: 'nobody@example.test', reason: 'x' })).status,
-    ).toBe('invalid-input')
+    expect((await grantAdministrator({ email: 'nobody@example.test', reason: 'x' })).status).toBe(
+      'invalid-input',
+    )
     expect(
       (await grantAdministrator({ email: 'nobody@example.test', reason: 'No such account' }))
         .status,

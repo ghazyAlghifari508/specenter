@@ -157,20 +157,6 @@ async function click(element: Element | null) {
   await flushUi()
 }
 
-function setNativeValue(element: HTMLInputElement | null, value: string) {
-  if (!element) throw new Error('Expected an input')
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-  setter?.call(element, value)
-  element.dispatchEvent(new Event('input', { bubbles: true }))
-}
-
-async function typeInto(element: HTMLInputElement | null, value: string) {
-  await act(async () => {
-    setNativeValue(element, value)
-  })
-  await flushUi()
-}
-
 beforeEach(() => {
   vi.restoreAllMocks()
   useSessionStore.getState().resetForTests()

@@ -36,12 +36,7 @@ import { listAdminPackagesOperation, listAdminPlansOperation } from '@/server/ad
 import { listAdminAuditEntriesOperation } from '@/server/admin/audit'
 import { suspendAccountOperation } from '@/server/admin/restrictions'
 import { createDefaultAdminAuditFilter } from '@/features/admin/domain/admin-schema'
-import {
-  cleanupP13Actors,
-  createP13Actor,
-  hoursFromNow,
-  type P13Actor,
-} from './p13-fixtures'
+import { cleanupP13Actors, createP13Actor, hoursFromNow, type P13Actor } from './p13-fixtures'
 import {
   makeIntegrationDiscoveryDraft,
   makeIntegrationProjectId,
@@ -185,7 +180,11 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     await createProject(target, 'rm-users-project')
 
     const searched = await listAdminUsersOperation(
-      { filter: { search: target.email, planId: null, accountStatus: null, sort: 'newest' }, page: 1, pageSize: 25 },
+      {
+        filter: { search: target.email, planId: null, accountStatus: null, sort: 'newest' },
+        page: 1,
+        pageSize: 25,
+      },
       admin.request,
     )
     expect(searched.rows).toHaveLength(1)
@@ -193,17 +192,29 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     expect(searched.rows[0]?.email).toBe(target.email)
 
     const oversized = await listAdminUsersOperation(
-      { filter: { search: '', planId: null, accountStatus: null, sort: 'newest' }, page: 1, pageSize: 1000 },
+      {
+        filter: { search: '', planId: null, accountStatus: null, sort: 'newest' },
+        page: 1,
+        pageSize: 1000,
+      },
       admin.request,
     )
     expect(oversized.pageSize).toBe(100)
 
     const first = await listAdminUsersOperation(
-      { filter: { search: '', planId: null, accountStatus: null, sort: 'newest' }, page: 1, pageSize: 1 },
+      {
+        filter: { search: '', planId: null, accountStatus: null, sort: 'newest' },
+        page: 1,
+        pageSize: 1,
+      },
       admin.request,
     )
     const second = await listAdminUsersOperation(
-      { filter: { search: '', planId: null, accountStatus: null, sort: 'newest' }, page: 2, pageSize: 1 },
+      {
+        filter: { search: '', planId: null, accountStatus: null, sort: 'newest' },
+        page: 2,
+        pageSize: 1,
+      },
       admin.request,
     )
     expect(first.firstIndex).toBe(1)
@@ -212,7 +223,11 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     expect(second.lastIndex).toBe(2)
 
     const ordered = await listAdminUsersOperation(
-      { filter: { search: '', planId: null, accountStatus: null, sort: 'newest' }, page: 1, pageSize: 100 },
+      {
+        filter: { search: '', planId: null, accountStatus: null, sort: 'newest' },
+        page: 1,
+        pageSize: 100,
+      },
       admin.request,
     )
     for (let index = 1; index < ordered.rows.length; index += 1) {
@@ -228,7 +243,11 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     }
 
     const clamped = await listAdminUsersOperation(
-      { filter: { search: '', planId: null, accountStatus: null, sort: 'newest' }, page: 9999, pageSize: 25 },
+      {
+        filter: { search: '', planId: null, accountStatus: null, sort: 'newest' },
+        page: 9999,
+        pageSize: 25,
+      },
       admin.request,
     )
     expect(clamped.page).toBe(clamped.totalPages)
@@ -261,7 +280,13 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
 
     const page = await listAdminSubscriptionsOperation(
       {
-        filter: { search: target.email, planId: null, status: null, expiration: 'any', sort: 'recently-updated' },
+        filter: {
+          search: target.email,
+          planId: null,
+          status: null,
+          expiration: 'any',
+          sort: 'recently-updated',
+        },
         page: 1,
         pageSize: 25,
       },
@@ -282,8 +307,16 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
   it('monitors canonical payments and never turns a pending order into revenue', async () => {
     const admin = await newActor('rm-pay-admin', { isAdmin: true })
     const target = await newActor('rm-pay-target')
-    const paidId = await seedPayment({ accountId: target.accountId, amount: 150_000, status: 'paid' })
-    const pendingId = await seedPayment({ accountId: target.accountId, amount: 90_000, status: 'pending' })
+    const paidId = await seedPayment({
+      accountId: target.accountId,
+      amount: 150_000,
+      status: 'paid',
+    })
+    const pendingId = await seedPayment({
+      accountId: target.accountId,
+      amount: 90_000,
+      status: 'pending',
+    })
     const mismatchId = await seedPayment({
       accountId: target.accountId,
       amount: 40_000,
@@ -303,7 +336,10 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     expect(byId.get(paidId)?.status).toBe('paid')
     expect(byId.get(pendingId)?.status).toBe('pending')
 
-    const mismatch = await getAdminTransactionOperation({ transactionId: mismatchId }, admin.request)
+    const mismatch = await getAdminTransactionOperation(
+      { transactionId: mismatchId },
+      admin.request,
+    )
     expect(mismatch.mismatch).toBe(true)
 
     // Provider reconciliation without configuration keeps canonical state.
@@ -316,7 +352,11 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     const admin = await newActor('rm-ops-admin', { isAdmin: true })
     const target = await newActor('rm-ops-target')
     const projectId = await createProject(target, 'rm-ops-project')
-    const failedId = await seedOperation({ accountId: target.accountId, status: 'failed', projectId })
+    const failedId = await seedOperation({
+      accountId: target.accountId,
+      status: 'failed',
+      projectId,
+    })
 
     const page = await listAdminOperationsOperation(
       {
@@ -370,23 +410,47 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
 
   it('reports health from actual evidence, not fixtures', async () => {
     const admin = await newActor('rm-health-admin', { isAdmin: true })
-    const snapshot = await getSystemHealthOperation(
-      { cursor: null, pageSize: 25 },
-      admin.request,
-    )
-    const byId = new Map(snapshot.services.map((service) => [service.id, service]))
-    expect(byId.get('database')?.status).toBe('operational')
-    expect(byId.get('cli-synchronization')?.status).toBe('not-implemented')
-    expect(['unknown', 'not-configured']).toContain(byId.get('ai-provider')?.status)
-    expect(['unknown', 'not-configured']).toContain(byId.get('payment-integration')?.status)
-    expect(byId.get('application-api')?.status).toBe('operational')
-    for (const service of snapshot.services) {
-      expect(service.detail.length).toBeGreaterThan(0)
-      expect(service.observedAt.length).toBeGreaterThan(0)
+    const workerId = `p13-test-worker-${crypto.randomUUID()}`
+    await getDatabase().insert(schema.workerHealth).values({
+      workerId,
+      state: 'ready',
+      startedAt: new Date(),
+      lastHeartbeatAt: new Date(),
+    })
+    try {
+      const snapshot = await getSystemHealthOperation(
+        { cursor: null, pageSize: 25 },
+        admin.request,
+      )
+      const byId = new Map(snapshot.services.map((service) => [service.id, service]))
+      expect(byId.get('database')?.status).toBe('operational')
+      expect(byId.get('background-workers')?.status).toBe('operational')
+      expect(byId.get('cli-synchronization')?.status).toBe('not-implemented')
+      expect(['unknown', 'not-configured']).toContain(byId.get('ai-provider')?.status)
+      expect(['unknown', 'not-configured']).toContain(byId.get('payment-integration')?.status)
+      expect(byId.get('application-api')?.status).toBe('operational')
+      for (const service of snapshot.services) {
+        expect(service.detail.length).toBeGreaterThan(0)
+        expect(service.observedAt.length).toBeGreaterThan(0)
+      }
+      expect(snapshot.backgroundJobs.queued).toBeGreaterThanOrEqual(0)
+      expect(snapshot.incidents.rows).toEqual([])
+      expect(snapshot.cliSyncIssues).toEqual([])
+
+      // Stale heartbeats are never proof of a live worker.
+      await getDatabase()
+        .update(schema.workerHealth)
+        .set({ lastHeartbeatAt: hoursFromNow(-1) })
+        .where(eq(schema.workerHealth.workerId, workerId))
+      const stale = await getSystemHealthOperation({ cursor: null, pageSize: 25 }, admin.request)
+      const staleWorkers = stale.services.find((service) => service.id === 'background-workers')
+      expect(staleWorkers?.status).toBe('unknown')
+      expect(staleWorkers?.detail).toContain('stale')
+    } finally {
+      await getDatabase()
+        .delete(schema.workerHealth)
+        .where(eq(schema.workerHealth.workerId, workerId))
     }
-    expect(snapshot.backgroundJobs.queued).toBeGreaterThanOrEqual(0)
-    expect(snapshot.incidents.rows).toEqual([])
-    expect(snapshot.cliSyncIssues).toEqual([])
   })
 
   it('exposes the authoritative catalog read-only and no packages', async () => {
@@ -445,7 +509,11 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
     const ordinary = await newActor('rm-ordinary')
     await expect(
       listAdminUsersOperation(
-        { filter: { search: '', planId: null, accountStatus: null, sort: 'newest' }, page: 1, pageSize: 25 },
+        {
+          filter: { search: '', planId: null, accountStatus: null, sort: 'newest' },
+          page: 1,
+          pageSize: 25,
+        },
         ordinary.request,
       ),
     ).rejects.toMatchObject({ reason: 'forbidden' })

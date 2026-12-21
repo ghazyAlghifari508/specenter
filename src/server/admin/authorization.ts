@@ -56,10 +56,7 @@ export async function requireAdminActor(request?: Request): Promise<AdminActor> 
   })
 
   if (account.deletedAt || !account.isAdmin) {
-    log.warn(
-      { reason: 'forbidden', accountId: account.id },
-      'Administrative authorization failed',
-    )
+    log.warn({ reason: 'forbidden', accountId: account.id }, 'Administrative authorization failed')
     throw new AdminAuthorizationError('forbidden', 'Administrative access denied')
   }
 

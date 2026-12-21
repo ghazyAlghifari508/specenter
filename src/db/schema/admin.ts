@@ -43,10 +43,7 @@ export const accountRestrictions = pgTable(
       .notNull()
       .references(() => accounts.id, { onDelete: 'restrict' }),
     kind: text('kind').$type<AccountRestrictionKind>().notNull(),
-    status: text('status')
-      .$type<AccountRestrictionStatus>()
-      .notNull()
-      .default('active'),
+    status: text('status').$type<AccountRestrictionStatus>().notNull().default('active'),
     reason: text('reason').notNull(),
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
     /** Suspension end. Bans are indefinite and keep this null. */
@@ -72,15 +69,15 @@ export const accountRestrictions = pgTable(
       .where(sql`status = 'active'`),
     index('ix_account_restrictions_account_created').on(table.accountId, table.createdAt),
     index('ix_account_restrictions_status_ends').on(table.status, table.endsAt),
-    check(
-      'account_restrictions_kind_valid',
-      sql`${table.kind} in ('suspended', 'banned')`,
-    ),
+    check('account_restrictions_kind_valid', sql`${table.kind} in ('suspended', 'banned')`),
     check(
       'account_restrictions_status_valid',
       sql`${table.status} in ('active', 'restored', 'expired', 'superseded')`,
     ),
-    check('account_restrictions_reason_present', sql`char_length(${table.reason}) between 3 and 200`),
+    check(
+      'account_restrictions_reason_present',
+      sql`char_length(${table.reason}) between 3 and 200`,
+    ),
     check(
       'account_restrictions_expiry_valid',
       sql`(${table.kind} = 'banned' and ${table.endsAt} is null) or (${table.kind} = 'suspended' and ${table.endsAt} is not null and ${table.endsAt} > ${table.startsAt})`,

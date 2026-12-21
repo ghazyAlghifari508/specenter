@@ -56,7 +56,10 @@ function dbStatusOf(value: AdminAiOperationStatus): OperationRow['status'] {
 
 function durationSecondsOf(operation: OperationRow): number {
   if (operation.startedAt && operation.completedAt) {
-    return Math.max(0, Math.round((operation.completedAt.getTime() - operation.startedAt.getTime()) / 1000))
+    return Math.max(
+      0,
+      Math.round((operation.completedAt.getTime() - operation.startedAt.getTime()) / 1000),
+    )
   }
   return 0
 }
@@ -89,9 +92,7 @@ function conditionsFor(filter: AdminOperationFilter): SQL[] {
   if (filter.operation) {
     const allowed = (AI_OPERATION_TYPE_VALUES as readonly string[]).includes(filter.operation)
     conditions.push(
-      allowed
-        ? sql`${schema.executionOperations.operationType} = ${filter.operation}`
-        : sql`false`,
+      allowed ? sql`${schema.executionOperations.operationType} = ${filter.operation}` : sql`false`,
     )
   }
   if (filter.status) {
@@ -116,7 +117,9 @@ async function accountStatusOf(accountId: string): Promise<AdminAccountStatus> {
   return restriction.kind === 'banned' ? 'banned' : 'suspended'
 }
 
-async function usageAccountingOf(operationId: string): Promise<AdminAiOperationRecord['usageAccounting']> {
+async function usageAccountingOf(
+  operationId: string,
+): Promise<AdminAiOperationRecord['usageAccounting']> {
   const [entry] = await getDatabase()
     .select({ entryType: schema.usageLedger.entryType })
     .from(schema.usageLedger)
@@ -355,13 +358,10 @@ export async function getAdminOperationOperation(
       executionOwned: operation.executionOwner !== null,
       executionGeneration: operation.executionGeneration,
       leaseExpiresAt: operation.leaseExpiresAt ? operation.leaseExpiresAt.toISOString() : null,
-      lastHeartbeatAt: operation.lastHeartbeatAt
-        ? operation.lastHeartbeatAt.toISOString()
-        : null,
+      lastHeartbeatAt: operation.lastHeartbeatAt ? operation.lastHeartbeatAt.toISOString() : null,
     },
     cancellation: {
-      requested:
-        operation.status === 'cancellation_requested' || operation.status === 'cancelled',
+      requested: operation.status === 'cancellation_requested' || operation.status === 'cancelled',
       cancelledAt: operation.cancelledAt ? operation.cancelledAt.toISOString() : null,
     },
     acceptance,
@@ -445,7 +445,10 @@ export async function retryAdminOperationOperation(
       outcome: outcome.status === 'reconciled' ? 'succeeded' : 'requires-review',
     })
   })
-  log.info({ operationId: operation.id, outcome: outcome.status }, 'Administrative operation reconciliation')
+  log.info(
+    { operationId: operation.id, outcome: outcome.status },
+    'Administrative operation reconciliation',
+  )
   return getAdminOperationOperation({ operationId: operation.id }, request)
 }
 

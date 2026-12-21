@@ -44,6 +44,7 @@ const adminAccess = vi.hoisted(() => ({
 vi.mock('@/services/auth-functions', () => ({
   // Mirrors the server-authoritative access decision for the seeded identity.
   fetchAdminAccessFn: () => Promise.resolve(adminAccess.value),
+  fetchAccountRestrictionFn: () => Promise.resolve(null),
   fetchSessionSnapshot: () => Promise.resolve(null),
   fetchAccountProfile: () => Promise.resolve({ ok: false, reason: 'session' }),
   saveAccountProfileFn: () => Promise.resolve({ ok: false, reason: 'session' }),

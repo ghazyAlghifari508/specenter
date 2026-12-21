@@ -123,8 +123,7 @@ export async function getSystemHealthOperation(
     {
       id: 'ai-provider',
       name: 'AI provider',
-      status:
-        env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_BASE_URL ? 'unknown' : 'not-configured',
+      status: env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_BASE_URL ? 'unknown' : 'not-configured',
       detail:
         env.NINE_ROUTER_API_KEY && env.NINE_ROUTER_BASE_URL
           ? 'Credentials are configured; no active probe was performed, so provider availability is unknown.'
@@ -134,8 +133,7 @@ export async function getSystemHealthOperation(
     {
       id: 'payment-integration',
       name: 'Payment integration',
-      status:
-        env.MIDTRANS_SERVER_KEY && env.MIDTRANS_CLIENT_KEY ? 'unknown' : 'not-configured',
+      status: env.MIDTRANS_SERVER_KEY && env.MIDTRANS_CLIENT_KEY ? 'unknown' : 'not-configured',
       detail:
         env.MIDTRANS_SERVER_KEY && env.MIDTRANS_CLIENT_KEY
           ? 'Midtrans credentials are configured; no transaction was created and external notification delivery cannot be verified here.'

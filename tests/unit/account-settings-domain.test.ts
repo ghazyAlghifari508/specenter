@@ -44,6 +44,7 @@ vi.mock('@/services/auth-functions', () => ({
   saveAccountProfileFn: serverFunctions.saveAccountProfileFn,
   commitOnboardingFn: serverFunctions.commitOnboardingFn,
   fetchAdminAccessFn: () => Promise.resolve('unauthenticated'),
+  fetchAccountRestrictionFn: () => Promise.resolve(null),
 }))
 
 const GOOGLE_USER = {

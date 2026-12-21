@@ -99,9 +99,7 @@ export function AdminPlansPage({
       header: 'Monthly allowance',
       cell: (plan) =>
         `${
-          plan.monthlyAllowance === null
-            ? 'Not configured'
-            : `${plan.monthlyAllowance} / mo`
+          plan.monthlyAllowance === null ? 'Not configured' : `${plan.monthlyAllowance} / mo`
         } — Extra usage: ${plan.extraUsageEnabled ? 'Enabled' : 'Disabled'}`,
     },
     {

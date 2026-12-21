@@ -171,10 +171,7 @@ export function AdminSystemHealthPage({
         <h2 className="text-[15px] leading-[20px] font-medium text-foreground">Services</h2>
         <ul className="flex flex-col divide-y divide-border-subtle">
           {snapshot.services.map((service) => (
-            <li
-              key={service.id}
-              className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0"
-            >
+            <li key={service.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[13px] leading-[19px] text-foreground">{service.name}</span>
                 <span
@@ -211,7 +208,12 @@ export function AdminSystemHealthPage({
             CLI synchronization issues
           </h2>
           <span className="text-[12px] leading-[16px] text-foreground-secondary">
-            {unresolved.length} unresolved
+            {snapshot.services.some(
+              (service) =>
+                service.id === 'cli-synchronization' && service.status === 'not-implemented',
+            )
+              ? 'Not implemented'
+              : `${unresolved.length} unresolved`}
           </span>
         </div>
         {unresolved.length === 0 ? (

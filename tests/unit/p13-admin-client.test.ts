@@ -52,6 +52,7 @@ const detail: AdminUserDetail = {
     subscriptionStatus: 'free',
     registeredAt: new Date().toISOString(),
     monthlyUsagePercent: null,
+    projectCount: 0,
     accountStatus: 'active',
   },
   restriction: null,

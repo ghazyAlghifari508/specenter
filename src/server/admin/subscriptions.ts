@@ -56,7 +56,9 @@ function conditionsFor(filter: AdminSubscriptionFilter) {
   if (filter.planId) conditions.push(sql`${effectivePlanExpression()} = ${filter.planId}`)
   if (filter.status) conditions.push(sql`${effectiveStatusExpression()} = ${filter.status}`)
   if (filter.expiration === 'expired') {
-    conditions.push(sql`${schema.subscriptions.periodEnd} is not null and ${schema.subscriptions.periodEnd} <= now()`)
+    conditions.push(
+      sql`${schema.subscriptions.periodEnd} is not null and ${schema.subscriptions.periodEnd} <= now()`,
+    )
   } else if (filter.expiration === 'next-30-days') {
     conditions.push(sql`${schema.subscriptions.status} in ('active', 'ending')
       and ${schema.subscriptions.periodEnd} > now()
@@ -80,7 +82,10 @@ function orderByFor(sort: AdminSubscriptionFilter['sort']) {
       schema.accounts.id,
     ]
   }
-  return [sql`coalesce(${schema.subscriptions.updatedAt}, ${schema.accounts.createdAt}) desc`, schema.accounts.id]
+  return [
+    sql`coalesce(${schema.subscriptions.updatedAt}, ${schema.accounts.createdAt}) desc`,
+    schema.accounts.id,
+  ]
 }
 
 export async function listAdminSubscriptionsOperation(

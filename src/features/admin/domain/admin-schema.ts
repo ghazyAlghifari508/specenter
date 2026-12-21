@@ -342,6 +342,8 @@ export const AdminUserSummarySchema = z.object({
   subscriptionStatus: SubscriptionLifecycleSchema,
   registeredAt: z.string().min(1),
   monthlyUsagePercent: z.number().int().min(0).max(100).nullable(),
+  /** Non-deleted projects owned by the account. */
+  projectCount: z.number().int().nonnegative(),
   accountStatus: AdminAccountStatusSchema,
 })
 export type AdminUserSummary = z.infer<typeof AdminUserSummarySchema>
@@ -610,6 +612,16 @@ export const AdminTransactionDetailSchema = z.object({
   transaction: AdminTransactionRecordSchema,
   accountStatus: AdminAccountStatusSchema,
   mismatch: z.boolean(),
+  /** Safe provider event evidence (no payloads, signatures or instruments). */
+  events: z.array(
+    z.object({
+      id: z.string().min(1),
+      providerStatus: z.string().min(1),
+      internalStatus: z.string().min(1),
+      outcome: z.enum(['applied', 'ignored', 'rejected', 'requires-review']),
+      receivedAt: z.string().min(1),
+    }),
+  ),
 })
 export type AdminTransactionDetail = z.infer<typeof AdminTransactionDetailSchema>
 
