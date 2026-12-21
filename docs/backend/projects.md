@@ -205,14 +205,11 @@ at `workspace`. There is no generic patch operation.
 
 Limitations (honest transitional semantics):
 
-- Feature Canvas, Wireframe, PRD, AC, Design, Build, and Assistant state remain
-  browser-local and do not synchronize across devices/accounts. P07–P10
-  replace them with real persistence. Discovery and Tech Stack now synchronize
-  through PostgreSQL (P05).
+- Feature Canvas/Wireframe (P07), Spec/AC (P08) and Design content, direction, layout and history (P09) are canonical PostgreSQL and synchronize across devices. Build workspace state, Assistant conversations/proposals and Design proposal metadata remain browser-local. P10 replaces the remaining Build responsibilities. Discovery and Tech Stack are canonical since P05.
 - Remaining planning transitions validate the typed state change, lifecycle, and
-  P05 source-chain prerequisites server-side, not the browser-local P07–P10
-  artifact evidence that triggered them. Those are temporary prototype semantics
-  owned by P07–P10.
+  P05 source-chain prerequisites server-side, not the browser-local Build/
+  Assistant artifact evidence that triggered them. Those are temporary
+  prototype semantics owned by later phases.
 - Existing P04 advanced rows without P05 artifacts are preserved and displayed
   honestly (missing confirmed context/handoff is not fabricated; legacy
   workspace rows keep their deferred overlay and workspace saves).

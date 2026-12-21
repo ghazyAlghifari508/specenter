@@ -297,9 +297,10 @@ client-built confirmed context):
     requires the persisted P05 chain.
   - `workspace-saved` keeps its existing narrow behavior (active project,
     optional `expectedUpdatedAt`), without advancing planning stage.
-  - Deferred Feature Canvas/Wireframe/PRD/AC/Design/Build artifact evidence is
-    still browser-local; these transitions do not validate that browser-local
-    artifact content server-side.
+  - Deferred Build workspace/Assistant artifact evidence (and Design proposal
+    metadata) is still browser-local; these transitions do not validate that
+    browser-local content server-side. Feature Canvas/Wireframe, Spec/AC and
+    Design are canonical.
 
 ## Client integration and autosave sequencing
 
