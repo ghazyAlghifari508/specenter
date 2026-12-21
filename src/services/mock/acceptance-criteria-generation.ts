@@ -20,6 +20,7 @@ import type {
 } from '@/schemas/prd'
 import {
   AcGenerationError,
+  type AcGenerationServiceResult,
   type AcceptanceCriteriaGenerationService,
   type GenerateAcceptanceCriteriaRequest,
 } from '@/services/acceptance-criteria-generation'
@@ -85,7 +86,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
   return {
     async generateAcceptanceCriteria(
       request: GenerateAcceptanceCriteriaRequest,
-    ): Promise<AcceptanceCriteriaGenerationResult> {
+    ): Promise<AcGenerationServiceResult> {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new AcGenerationError(
           'offline',
@@ -395,7 +396,7 @@ export function createMockAcceptanceCriteriaGenerationService(): AcceptanceCrite
       if (request.signal?.aborted) {
         throw new AcGenerationError('cancelled', 'AC generation cancelled.')
       }
-      return result
+      return { mode: 'result', result }
     },
   }
 }

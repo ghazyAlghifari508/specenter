@@ -1,9 +1,7 @@
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
 import {
   applyCompletePrdAndGenerateAc,
-  applySaveAcWorkspace,
   applySaveDesignGenerationResult,
-  applySavePrdWorkspace,
   applySaveProjectAssistantState,
   applySaveTaskGenerationResult,
   applySaveTaskWorkspace,
@@ -23,20 +21,31 @@ import {
   extractArtifactOverlay,
   mergeProjectWithOverlay,
   removeProjectArtifactOverlayEverywhere,
+  writeDeferredConversations,
   writeProjectArtifactOverlay,
 } from '@/services/project-artifacts'
 import {
+  acceptAcGenerationFn,
+  acceptSpecGenerationFn,
+  applyAcProposalFn,
+  applySpecProposalFn,
   archiveProjectFn,
   completeDiscoveryFn,
   completeTechStackAndGenerateFeaturesFn,
+  createAcVersionFn,
   createDraftProjectFn,
+  createSpecVersionFn,
   deleteProjectFn,
   getProjectFn,
   listProjectsFn,
   mutatePlanningArtifactFn,
   renameProjectFn,
+  restoreAcVersionFn,
   restoreProjectFn,
+  restoreSpecVersionFn,
+  saveAcDocumentFn,
   saveDiscoveryDraftFn,
+  saveSpecDocumentFn,
   saveTechStackDraftFn,
   transitionProjectWorkspaceFn,
 } from '@/services/project-functions'
@@ -368,14 +377,61 @@ export const serverProjectService: ProjectService = {
   },
 
   async savePrdWorkspace(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySavePrdWorkspace(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'prd-workspace-saved' }),
+    const expectedWriteRevision = requireExpectedWriteRevision(request.expectedWriteRevision)
+    const state = request.prdWorkspaceState
+    const mutation = request.mutation ?? { kind: 'document' }
+    const documentInput = {
+      content: state.document.content,
+      sectionMappings: state.document.sectionMappings,
+      ...(state.document.acknowledgedContextRevision !== undefined
+        ? { acknowledgedContextRevision: state.document.acknowledgedContextRevision }
+        : {}),
+    }
+    const result =
+      mutation.kind === 'restore'
+        ? await restoreSpecVersionFn({
+            data: {
+              projectId: request.projectId,
+              versionId: mutation.versionId,
+              expectedWriteRevision,
+            },
+          })
+        : mutation.kind === 'proposal'
+          ? await applySpecProposalFn({
+              data: {
+                projectId: request.projectId,
+                expectedWriteRevision,
+                baseDocumentRevision: mutation.baseRevision,
+                document: documentInput,
+                ...(mutation.title ? { title: mutation.title } : {}),
+              },
+            })
+          : mutation.kind === 'checkpoint'
+            ? await createSpecVersionFn({
+                data: {
+                  projectId: request.projectId,
+                  expectedWriteRevision,
+                  source: mutation.source,
+                  ...(mutation.title ? { title: mutation.title } : {}),
+                },
+              })
+            : await saveSpecDocumentFn({
+                data: {
+                  projectId: request.projectId,
+                  expectedWriteRevision,
+                  document: documentInput,
+                },
+              })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save your Spec. Please try again.")
+    }
+    writeDeferredConversations(request.ownerId, request.projectId, {
+      prd: {
+        conversations: state.conversations,
+        activeConversationId: state.activeConversationId,
       },
-    )
+    })
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async completePrdAndGenerateAc(request) {
@@ -390,14 +446,98 @@ export const serverProjectService: ProjectService = {
   },
 
   async saveAcWorkspace(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveAcWorkspace(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'workspace-saved' }),
+    const expectedWriteRevision = requireExpectedWriteRevision(request.expectedWriteRevision)
+    const state = request.acWorkspaceState
+    const mutation = request.mutation ?? { kind: 'document' }
+    const result =
+      mutation.kind === 'restore'
+        ? await restoreAcVersionFn({
+            data: {
+              projectId: request.projectId,
+              versionId: mutation.versionId,
+              expectedWriteRevision,
+            },
+          })
+        : mutation.kind === 'proposal'
+          ? await applyAcProposalFn({
+              data: {
+                projectId: request.projectId,
+                expectedWriteRevision,
+                baseRevision: mutation.baseRevision,
+                criteria: state.criteria,
+                ...(state.document !== undefined ? { document: state.document } : {}),
+                ...(mutation.title ? { title: mutation.title } : {}),
+              },
+            })
+          : mutation.kind === 'checkpoint'
+            ? await createAcVersionFn({
+                data: {
+                  projectId: request.projectId,
+                  expectedWriteRevision,
+                  source: mutation.source,
+                  ...(mutation.title ? { title: mutation.title } : {}),
+                },
+              })
+            : await saveAcDocumentFn({
+                data: {
+                  projectId: request.projectId,
+                  expectedWriteRevision,
+                  criteria: state.criteria,
+                  ...(state.document !== undefined ? { document: state.document } : {}),
+                  ...(request.acknowledgeReview ? { acknowledgeReview: true } : {}),
+                },
+              })
+    if (!result.ok) {
+      throw mapMutationFailure(
+        result.reason,
+        "Couldn't save acceptance criteria. Please try again.",
+      )
+    }
+    writeDeferredConversations(request.ownerId, request.projectId, {
+      ac: {
+        conversations: state.conversations,
+        activeConversationId: state.activeConversationId,
       },
-    )
+    })
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async acceptSpecGeneration(request) {
+    const result = await acceptSpecGenerationFn({
+      data: {
+        projectId: request.projectId,
+        operationId: request.operationId,
+        ...(request.expectedProjectRevision !== undefined
+          ? { expectedProjectRevision: request.expectedProjectRevision }
+          : {}),
+        ...(request.expectedPrdWriteRevision !== undefined
+          ? { expectedPrdWriteRevision: request.expectedPrdWriteRevision }
+          : {}),
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the generated Spec. Try again.")
+    }
+    return applyProjectArtifactOverlay(result.project)
+  },
+
+  async acceptAcGeneration(request) {
+    const result = await acceptAcGenerationFn({
+      data: {
+        projectId: request.projectId,
+        operationId: request.operationId,
+        ...(request.expectedAcWriteRevision !== undefined
+          ? { expectedAcWriteRevision: request.expectedAcWriteRevision }
+          : {}),
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(
+        result.reason,
+        "Couldn't save generated acceptance criteria. Try again.",
+      )
+    }
+    return applyProjectArtifactOverlay(result.project)
   },
 
   async saveTaskGenerationResult(request) {
@@ -459,7 +599,7 @@ export const serverProjectService: ProjectService = {
   },
 
   async saveProjectAssistantState(request) {
-    return runTransitionalWorkspaceMutation(
+    const updated = await runTransitionalWorkspaceMutation(
       request,
       (existing, nowIso) => applySaveProjectAssistantState(existing, request, nowIso),
       {
@@ -470,5 +610,25 @@ export const serverProjectService: ProjectService = {
         }),
       },
     )
+    const workspaceUpdate = request.workspaceUpdate
+    if (workspaceUpdate?.target === 'prd') {
+      writeDeferredConversations(request.ownerId, request.projectId, {
+        prd: {
+          conversations: workspaceUpdate.state.conversations,
+          activeConversationId: workspaceUpdate.state.activeConversationId,
+        },
+      })
+      return applyProjectArtifactOverlay(updated)
+    }
+    if (workspaceUpdate?.target === 'ac') {
+      writeDeferredConversations(request.ownerId, request.projectId, {
+        ac: {
+          conversations: workspaceUpdate.state.conversations,
+          activeConversationId: workspaceUpdate.state.activeConversationId,
+        },
+      })
+      return applyProjectArtifactOverlay(updated)
+    }
+    return updated
   },
 }

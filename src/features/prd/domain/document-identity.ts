@@ -265,3 +265,51 @@ export function reconcileSectionMappings(
     }
   })
 }
+
+/**
+ * Deterministic digest per requirement section: the heading text plus every
+ * following block until the next heading. Used to identify exactly which
+ * requirements changed when a Spec is edited, without storing the old document.
+ */
+export function computeRequirementDigests(doc: PrdJsonNode): Record<string, string> {
+  const digests: Record<string, string> = {}
+  const content = doc.content ?? []
+  let currentId: string | null = null
+  let currentPayload: PrdJsonNode[] = []
+  const flush = () => {
+    if (currentId) {
+      digests[currentId] = fnv1aDigest(JSON.stringify(currentPayload), 'req')
+    }
+    currentPayload = []
+  }
+  for (const node of content) {
+    if (node.type === 'heading') {
+      flush()
+      currentId =
+        typeof node.attrs?.blockId === 'string' && node.attrs.blockId.length > 0
+          ? node.attrs.blockId
+          : null
+      currentPayload = [node]
+      continue
+    }
+    if (currentId) currentPayload.push(node)
+  }
+  flush()
+  return digests
+}
+
+/**
+ * Requirement ids whose content changed or disappeared between two digest
+ * maps. Newly added requirements are not "affected" existing requirements;
+ * callers may include them separately when they need to.
+ */
+export function diffRequirementDigests(
+  previous: Readonly<Record<string, string>>,
+  next: Readonly<Record<string, string>>,
+): string[] {
+  const changed: string[] = []
+  for (const [id, digest] of Object.entries(previous)) {
+    if (next[id] !== digest) changed.push(id)
+  }
+  return changed
+}

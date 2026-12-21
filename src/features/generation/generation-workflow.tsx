@@ -1,11 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import type { ProjectService } from '@/services/projects'
-import { serverProjectService } from '@/services/project-client'
-import { mockPrdGenerationService } from '@/services/mock/prd-generation'
-import { mockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
-import { mockDesignGenerationService } from '@/services/mock/design-generation'
-import { mockTaskGenerationService } from '@/services/mock/task-generation'
 import type { PrdGenerationService, PrdGenerationOutcome } from '@/services/prd-generation'
 import type {
   AcceptanceCriteriaGenerationService,
@@ -65,48 +60,60 @@ export function GenerationWorkflowBoundary({
   const queryClient = useQueryClient()
   const user = useSessionStore((store) => store.user)
   const ownerId = user?.id ?? 'user_demo'
-  const projectService = overrides?.projectService ?? serverProjectService
-  const prdGenerationService = overrides?.prdGenerationService ?? mockPrdGenerationService
-  const acGenerationService =
-    overrides?.acGenerationService ?? mockAcceptanceCriteriaGenerationService
-  const designGenerationService = overrides?.designGenerationService ?? mockDesignGenerationService
-  const taskGenerationService = overrides?.taskGenerationService ?? mockTaskGenerationService
 
   useEffect(() => {
+    // Only explicit overrides are forwarded; omitted services inherit the
+    // outer boundary's selection or resolve to the production defaults.
     const config: GenerationProjectConfig = {
       ownerId,
       projectId,
-      projectService,
       queryClient,
-      prdGenerationService,
-      acGenerationService,
-      designGenerationService,
-      taskGenerationService,
-      planTier: overrides?.planTier,
-      prdDelayMs: overrides?.prdDelayMs,
-      acDelayMs: overrides?.acDelayMs,
-      designGenerationDelayMs: overrides?.designGenerationDelayMs,
-      taskGenerationDelayMs: overrides?.taskGenerationDelayMs,
-      simulatePrdOutcome: overrides?.simulatePrdOutcome,
-      simulateAcOutcome: overrides?.simulateAcOutcome,
+      ...(overrides?.projectService ? { projectService: overrides.projectService } : {}),
+      ...(overrides?.prdGenerationService
+        ? { prdGenerationService: overrides.prdGenerationService }
+        : {}),
+      ...(overrides?.acGenerationService
+        ? { acGenerationService: overrides.acGenerationService }
+        : {}),
+      ...(overrides?.designGenerationService
+        ? { designGenerationService: overrides.designGenerationService }
+        : {}),
+      ...(overrides?.taskGenerationService
+        ? { taskGenerationService: overrides.taskGenerationService }
+        : {}),
+      ...(overrides?.planTier !== undefined ? { planTier: overrides.planTier } : {}),
+      ...(overrides?.prdDelayMs !== undefined ? { prdDelayMs: overrides.prdDelayMs } : {}),
+      ...(overrides?.acDelayMs !== undefined ? { acDelayMs: overrides.acDelayMs } : {}),
+      ...(overrides?.designGenerationDelayMs !== undefined
+        ? { designGenerationDelayMs: overrides.designGenerationDelayMs }
+        : {}),
+      ...(overrides?.taskGenerationDelayMs !== undefined
+        ? { taskGenerationDelayMs: overrides.taskGenerationDelayMs }
+        : {}),
+      ...(overrides?.simulatePrdOutcome !== undefined
+        ? { simulatePrdOutcome: overrides.simulatePrdOutcome }
+        : {}),
+      ...(overrides?.simulateAcOutcome !== undefined
+        ? { simulateAcOutcome: overrides.simulateAcOutcome }
+        : {}),
     }
     configureGenerationProject(projectId, config)
   }, [
-    acGenerationService,
-    designGenerationService,
     overrides?.acDelayMs,
+    overrides?.acGenerationService,
     overrides?.designGenerationDelayMs,
+    overrides?.designGenerationService,
     overrides?.planTier,
     overrides?.prdDelayMs,
+    overrides?.prdGenerationService,
+    overrides?.projectService,
     overrides?.simulateAcOutcome,
     overrides?.simulatePrdOutcome,
     overrides?.taskGenerationDelayMs,
+    overrides?.taskGenerationService,
     ownerId,
-    prdGenerationService,
     projectId,
-    projectService,
     queryClient,
-    taskGenerationService,
   ])
 
   return <>{children}</>

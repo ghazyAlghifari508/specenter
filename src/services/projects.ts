@@ -175,8 +175,18 @@ export interface SavePrdWorkspaceRequest {
   ownerId: string
   projectId: string
   prdWorkspaceState: ProjectPrdWorkspaceState
+  /** Canonical Spec write revision precondition (required by the real server path). */
+  expectedWriteRevision?: number
+  /** Bounded mutation intent; the document mutation defaults to an autosave. */
+  mutation?: WorkspaceMutationIntent
   delayMs?: number
 }
+
+export type WorkspaceMutationIntent =
+  | { kind: 'document' }
+  | { kind: 'checkpoint'; source: 'manual' | 'ai-assisted'; title?: string }
+  | { kind: 'proposal'; baseRevision: string; title?: string }
+  | { kind: 'restore'; versionId: string }
 
 export interface CompletePrdAndGenerateAcRequest {
   ownerId: string
@@ -191,7 +201,26 @@ export interface SaveAcWorkspaceRequest {
   projectId: string
   acWorkspaceState: AcWorkspaceState
   acknowledgeReview?: boolean
+  /** Canonical AC write revision precondition (required by the real server path). */
+  expectedWriteRevision?: number
+  /** Bounded mutation intent; the criteria mutation defaults to an autosave. */
+  mutation?: WorkspaceMutationIntent
   delayMs?: number
+}
+
+export interface AcceptSpecGenerationRequest {
+  ownerId: string
+  projectId: string
+  operationId: string
+  expectedProjectRevision?: number
+  expectedPrdWriteRevision?: number
+}
+
+export interface AcceptAcGenerationRequest {
+  ownerId: string
+  projectId: string
+  operationId: string
+  expectedAcWriteRevision?: number
 }
 export interface SaveTaskGenerationResultRequest {
   ownerId: string
@@ -260,6 +289,8 @@ export interface ProjectService {
   savePrdWorkspace: (request: SavePrdWorkspaceRequest) => Promise<ProjectRecord>
   completePrdAndGenerateAc: (request: CompletePrdAndGenerateAcRequest) => Promise<ProjectRecord>
   saveAcWorkspace: (request: SaveAcWorkspaceRequest) => Promise<ProjectRecord>
+  acceptSpecGeneration: (request: AcceptSpecGenerationRequest) => Promise<ProjectRecord>
+  acceptAcGeneration: (request: AcceptAcGenerationRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>
   updateDesignLayout: (request: UpdateDesignLayoutRequest) => Promise<ProjectRecord>

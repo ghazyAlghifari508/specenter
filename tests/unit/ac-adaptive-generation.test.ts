@@ -19,6 +19,7 @@ import {
   staticPortfolioFixture,
   type PrdFixture,
 } from './prd-generation.fixtures'
+import { unwrapAcResult } from './workspace-generation-test-helpers'
 
 const NOW = '2026-12-08T00:00:00.000Z'
 
@@ -47,13 +48,13 @@ function projectWithPrd(fixture: PrdFixture, handoff: InitialPrdHandoff): Projec
 
 async function generate(fixture: PrdFixture) {
   const project = projectWithPrd(fixture, build(fixture).handoff)
-  const result = await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
+  const outcome = await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
     operationId: `ac_${fixture.project.id}`,
     project,
     document: project.prdWorkspaceState!.document,
     delayMs: 0,
   })
-  return { project, result }
+  return { project, result: unwrapAcResult(outcome) }
 }
 
 function flattenText(result: AcceptanceCriteriaGenerationResult): string {
@@ -212,13 +213,13 @@ describe('adaptive rich-content acceptance criteria generation', () => {
       sectionMappings: [],
     }
 
-    const result = await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria(
-      {
+    const result = unwrapAcResult(
+      await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
         operationId: 'ac_sparse',
         project,
         document,
         delayMs: 0,
-      },
+      }),
     )
 
     expect(result.criteria.length).toBeGreaterThan(0)

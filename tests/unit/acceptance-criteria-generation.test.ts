@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unwrapAcResult } from './workspace-generation-test-helpers'
 import type { PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
 import { createMockAcceptanceCriteriaGenerationService } from '@/services/mock/acceptance-criteria-generation'
@@ -85,8 +86,8 @@ describe('mock acceptance criteria generation', () => {
       delayMs: 0,
     }
 
-    const result = await service.generateAcceptanceCriteria(request)
-    const repeated = await service.generateAcceptanceCriteria(request)
+    const result = unwrapAcResult(await service.generateAcceptanceCriteria(request))
+    const repeated = unwrapAcResult(await service.generateAcceptanceCriteria(request))
 
     expect(result.criteria).toHaveLength(2)
     expect(result.criteria).toEqual(repeated.criteria)
@@ -120,12 +121,14 @@ describe('mock acceptance criteria generation', () => {
       content: { ...source.content, content },
     }
 
-    const result = await service.generateAcceptanceCriteria({
-      operationId: 'ac-test-fallback',
-      project: requestContext.project,
-      document,
-      delayMs: 0,
-    })
+    const result = unwrapAcResult(
+      await service.generateAcceptanceCriteria({
+        operationId: 'ac-test-fallback',
+        project: requestContext.project,
+        document,
+        delayMs: 0,
+      }),
+    )
 
     expect(result.criteria.length).toBeGreaterThan(0)
     for (const criterion of result.criteria) {

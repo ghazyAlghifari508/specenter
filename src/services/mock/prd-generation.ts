@@ -1,8 +1,8 @@
-import type { InitialPrdHandoff } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { buildAdaptivePrd } from '@/features/prd/domain/generation/build-prd'
 import {
   type GenerateInitialPrdRequest,
   PrdGenerationError,
+  type PrdGenerationResult,
   type PrdGenerationService,
 } from '@/services/prd-generation'
 
@@ -43,7 +43,7 @@ function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
  */
 export function createMockPrdGenerationService(): PrdGenerationService {
   return {
-    async generateInitialPrd(request: GenerateInitialPrdRequest): Promise<InitialPrdHandoff> {
+    async generateInitialPrd(request: GenerateInitialPrdRequest): Promise<PrdGenerationResult> {
       const delayMs = request.delayMs ?? 900
 
       if (request.simulateOutcome && request.simulateOutcome !== 'ready') {
@@ -107,7 +107,7 @@ export function createMockPrdGenerationService(): PrdGenerationService {
         throw new PrdGenerationError('cancelled', 'Spec generation cancelled.')
       }
 
-      return built.handoff
+      return { mode: 'handoff', handoff: built.handoff }
     },
   }
 }

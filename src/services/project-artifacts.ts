@@ -1,49 +1,72 @@
 import { z } from 'zod'
+import { AcConversationSchema, type AcConversation } from '@/schemas/ac'
+import {
+  PrdConversationSchema,
+  type PrdConversation,
+  type ProjectPrdWorkspaceState,
+} from '@/schemas/prd'
 import { ProjectRecordSchema, type ProjectRecord } from '@/schemas/project'
 
 /**
  * Transitional prototype persistence for deferred workspace artifacts.
  *
  * PostgreSQL is authoritative for project identity, ownership, metadata,
- * lifecycle, revision, and the P05 Discovery/Tech Stack artifacts
- * (`discoveryDraft`, `confirmedDiscovery`, `techStackDraft`,
- * `featureGenerationHandoff`). Those P05 fields are retired from active overlay
- * authority: legacy v1 envelopes may still contain them on disk, but decoding
- * ignores them, merging never lets them override canonical server state, and
- * later deferred writes preserve the legacy raw keys instead of deleting
- * un-migrated user work.
+ * lifecycle, P05 Discovery/Tech Stack artifacts, P07 planning artifacts and
+ * P08 canonical Spec/Acceptance Criteria documents and versions. This overlay
+ * now carries only genuinely deferred responsibilities:
+ *
+ * - assistant conversations and proposals for Spec/AC (until the Workspace
+ *   Assistant migrates),
+ * - deferred Build/Task and Design artifacts,
+ * - deferred Build downstream status and task graph preview.
  *
  * Invariants:
- * - The active overlay schema cannot carry canonical metadata or P05 artifact
- *   fields, so local data can never override server state.
+ * - The active overlay schema cannot carry canonical metadata, Spec/AC
+ *   documents, versions or generation results, so local data can never
+ *   override canonical server state.
+ * - Legacy v1 entries are decoded per field; retired canonical fields are
+ *   ignored for authority but preserved raw on disk (UD06).
  * - It is never read to decide whether a project exists; callers must first
  *   load an authorized canonical project from the server.
  * - Malformed owner/project/field entries are skipped independently so one
  *   corrupt deferred artifact cannot discard unrelated valid entries.
  * - It does not read, migrate, or delete the legacy `specenter.mock-projects.*`
  *   prototype libraries.
- * - It is account-scoped, so switching accounts cannot expose another
- *   account's local artifacts.
  */
 export const TRANSITIONAL_PROJECT_ARTIFACTS_STORAGE_KEY = 'specenter.project-artifacts.v1'
+
+const DeferredPrdConversationsSchema = z.object({
+  conversations: z.array(PrdConversationSchema),
+  activeConversationId: z.string(),
+})
+
+const DeferredAcConversationsSchema = z.object({
+  conversations: z.array(AcConversationSchema),
+  activeConversationId: z.string(),
+})
+
+const BuildDownstreamStatusSchema = z.object({
+  tasksNeedsReview: z.boolean().optional(),
+  lastTasksSyncedAcRevision: z.string().optional(),
+})
 
 const ProjectArtifactOverlaySchema = ProjectRecordSchema.pick({
   featureCanvasState: true,
   wireframeState: true,
   initialPrdHandoff: true,
-  prdWorkspaceState: true,
-  acWorkspaceState: true,
-  acceptanceCriteriaGenerationResult: true,
   taskGenerationResult: true,
   taskWorkspaceState: true,
   projectAssistantState: true,
   designGenerationResult: true,
   designDirection: true,
-  downstreamArtifactStatus: true,
-  mainPreview: true,
-  acceptancePreview: true,
   taskGraphPreview: true,
+  mainPreview: true,
 })
+  .extend({
+    prdConversations: DeferredPrdConversationsSchema.optional(),
+    acConversations: DeferredAcConversationsSchema.optional(),
+    buildDownstreamStatus: BuildDownstreamStatusSchema.optional(),
+  })
   .partial()
   .strict()
 
@@ -51,7 +74,7 @@ export type ProjectArtifactOverlay = z.infer<typeof ProjectArtifactOverlaySchema
 
 type ArtifactFieldKey = keyof ProjectArtifactOverlay
 
-const PREVIEW_FIELD_KEYS = ['mainPreview', 'acceptancePreview', 'taskGraphPreview'] as const
+const PREVIEW_FIELD_KEYS = ['taskGraphPreview', 'mainPreview'] as const
 
 const LEGACY_PLANNING_FIELD_KEYS = [
   'featureCanvasState',
@@ -59,16 +82,24 @@ const LEGACY_PLANNING_FIELD_KEYS = [
   'initialPrdHandoff',
 ] as const
 
-const DEFERRED_ARTIFACT_FIELD_KEYS = [
+/** Canonical Spec/AC authority retired from this overlay in P08. */
+const RETIRED_P08_FIELD_KEYS = [
   'prdWorkspaceState',
   'acWorkspaceState',
   'acceptanceCriteriaGenerationResult',
+  'downstreamArtifactStatus',
+  'acceptancePreview',
+] as const
+
+const DEFERRED_ARTIFACT_FIELD_KEYS = [
+  'prdConversations',
+  'acConversations',
   'taskGenerationResult',
   'taskWorkspaceState',
   'projectAssistantState',
   'designGenerationResult',
   'designDirection',
-  'downstreamArtifactStatus',
+  'buildDownstreamStatus',
 ] as const satisfies readonly ArtifactFieldKey[]
 
 const ARTIFACT_FIELD_KEYS: readonly ArtifactFieldKey[] = [
@@ -147,8 +178,9 @@ function writeRawEnvelope(owners: Record<string, unknown>): void {
 
 /**
  * Decodes one legacy or current project entry into the active deferred-only
- * overlay. Retired P05 fields are ignored; invalid fields are dropped
- * individually so valid sibling deferred artifacts survive.
+ * overlay. Retired canonical fields are ignored for authority; legacy
+ * conversations are salvaged into the deferred conversation fields so the
+ * assistant transcript is not lost.
  */
 function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
   if (!isRecord(raw)) {
@@ -160,6 +192,27 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
       candidate[key] = raw[key]
     }
   }
+  if (candidate.prdConversations === undefined) {
+    const salvaged = salvageConversations(raw.prdWorkspaceState, PrdConversationSchema)
+    if (salvaged) candidate.prdConversations = salvaged
+  }
+  if (candidate.acConversations === undefined) {
+    const salvaged = salvageConversations(raw.acWorkspaceState, AcConversationSchema)
+    if (salvaged) candidate.acConversations = salvaged
+  }
+  if (candidate.buildDownstreamStatus === undefined && isRecord(raw.downstreamArtifactStatus)) {
+    // Compatibility projection: Build-owned fields stay deferred; P08-owned
+    // freshness fields are canonical and are never read back from LocalStorage.
+    const legacy = raw.downstreamArtifactStatus
+    const salvaged: Record<string, unknown> = {}
+    if (typeof legacy.tasksNeedsReview === 'boolean') {
+      salvaged.tasksNeedsReview = legacy.tasksNeedsReview
+    }
+    if (typeof legacy.lastTasksSyncedAcRevision === 'string') {
+      salvaged.lastTasksSyncedAcRevision = legacy.lastTasksSyncedAcRevision
+    }
+    if (Object.keys(salvaged).length > 0) candidate.buildDownstreamStatus = salvaged
+  }
   if (Object.keys(candidate).length === 0) {
     return null
   }
@@ -170,8 +223,8 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
   }
 
   const salvaged: Record<string, unknown> = {}
-  for (const key of [...ARTIFACT_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS]) {
-    const value = raw[key]
+  for (const key of Object.keys(ProjectArtifactOverlaySchema.shape) as ArtifactFieldKey[]) {
+    const value = candidate[key]
     if (value === undefined) continue
     const parsedField = ProjectArtifactOverlaySchema.shape[key].safeParse(value)
     if (parsedField.success && parsedField.data !== undefined) {
@@ -183,6 +236,22 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
     return null
   }
   return salvagedParse.data
+}
+
+function salvageConversations<T>(
+  legacyWorkspace: unknown,
+  conversationSchema: z.ZodType<T>,
+): { conversations: T[]; activeConversationId: string } | null {
+  if (!isRecord(legacyWorkspace)) return null
+  const parsed = z.array(conversationSchema).safeParse(legacyWorkspace.conversations)
+  if (!parsed.success || parsed.data.length === 0) return null
+  return {
+    conversations: parsed.data,
+    activeConversationId:
+      typeof legacyWorkspace.activeConversationId === 'string'
+        ? legacyWorkspace.activeConversationId
+        : '',
+  }
 }
 
 function readOwnerProjects(
@@ -228,7 +297,7 @@ export function writeProjectArtifactOverlay(
   const existingEntry = existingOwnerProjects[projectId]
   const nextEntry: Record<string, unknown> = isRecord(existingEntry) ? { ...existingEntry } : {}
 
-  // Replace only active deferred fields. Legacy retired P05 fields and any
+  // Replace only active deferred fields. Retired canonical fields and any
   // unrecognized raw keys remain untouched on disk rather than being deleted.
   for (const key of ARTIFACT_FIELD_KEYS) {
     delete nextEntry[key]
@@ -243,6 +312,27 @@ export function writeProjectArtifactOverlay(
       ...existingOwnerProjects,
       [projectId]: nextEntry,
     },
+  })
+}
+
+/**
+ * Writes only the deferred conversation fields for one project, preserving
+ * every other deferred artifact. Canonical documents/versions are never
+ * written here.
+ */
+export function writeDeferredConversations(
+  canonicalOwnerId: string,
+  projectId: string,
+  conversations: {
+    prd?: { conversations: PrdConversation[]; activeConversationId: string }
+    ac?: { conversations: AcConversation[]; activeConversationId: string }
+  },
+): void {
+  const existing = readProjectArtifactOverlay(canonicalOwnerId, projectId) ?? {}
+  writeProjectArtifactOverlay(canonicalOwnerId, projectId, {
+    ...existing,
+    ...(conversations.prd ? { prdConversations: conversations.prd } : {}),
+    ...(conversations.ac ? { acConversations: conversations.ac } : {}),
   })
 }
 
@@ -322,6 +412,52 @@ export function removeProjectArtifactOverlayEverywhere(projectId: string): void 
   }
 }
 
+function defaultPrdConversation(projectId: string): PrdConversation {
+  const nowIso = new Date().toISOString()
+  return {
+    id: `conv_${projectId}_default`,
+    projectId,
+    title: 'Spec Assistant',
+    messages: [],
+    proposals: [],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  }
+}
+
+function defaultAcConversation(projectId: string): AcConversation {
+  const nowIso = new Date().toISOString()
+  return {
+    id: `conv_ac_${projectId}`,
+    projectId,
+    title: 'Acceptance criteria assistant',
+    messages: [],
+    proposals: [],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  }
+}
+
+/** Compatibility projection: canonical document + deferred conversation state. */
+export function composePrdWorkspaceConversations(
+  workspace: ProjectPrdWorkspaceState,
+  deferred: { conversations: PrdConversation[]; activeConversationId: string } | undefined,
+): ProjectPrdWorkspaceState {
+  const conversations =
+    deferred && deferred.conversations.length > 0
+      ? deferred.conversations
+      : [defaultPrdConversation(workspace.document.projectId)]
+  const active = deferred?.activeConversationId
+  return {
+    ...workspace,
+    conversations,
+    activeConversationId:
+      active && conversations.some((conversation) => conversation.id === active)
+        ? active
+        : (conversations[0]?.id ?? `conv_${workspace.document.projectId}_default`),
+  }
+}
+
 export function mergeProjectWithOverlay(
   canonicalProject: ProjectRecord,
   overlay: ProjectArtifactOverlay | null,
@@ -338,13 +474,56 @@ export function mergeProjectWithOverlay(
     (key) => activeOverlay[key] !== undefined,
   )
 
-  // Start from the canonical project and copy only deferred fields, so P05
-  // fields and canonical metadata always win over browser-local data.
+  // Start from the canonical project and copy only deferred fields, so
+  // canonical artifacts and metadata always win over browser-local data.
   const merged: Record<string, unknown> = { ...canonicalProject }
   for (const key of DEFERRED_ARTIFACT_FIELD_KEYS) {
+    if (key === 'prdConversations' || key === 'acConversations') continue
+    if (key === 'buildDownstreamStatus') continue
     const value = activeOverlay[key]
     if (value !== undefined) {
       merged[key] = value
+    }
+  }
+  if (canonicalProject.prdWorkspaceState) {
+    merged.prdWorkspaceState = composePrdWorkspaceConversations(
+      canonicalProject.prdWorkspaceState,
+      activeOverlay.prdConversations,
+    )
+  }
+  if (canonicalProject.acWorkspaceState) {
+    const workspace = canonicalProject.acWorkspaceState
+    const deferred = activeOverlay.acConversations
+    const conversations =
+      deferred && deferred.conversations.length > 0
+        ? deferred.conversations
+        : [defaultAcConversation(workspace.projectId)]
+    merged.acWorkspaceState = {
+      ...workspace,
+      conversations,
+      activeConversationId:
+        deferred?.activeConversationId &&
+        conversations.some((conversation) => conversation.id === deferred.activeConversationId)
+          ? deferred.activeConversationId
+          : (conversations[0]?.id ?? `conv_ac_${workspace.projectId}`),
+    }
+  }
+  const canonical = canonicalProject.downstreamArtifactStatus
+  const deferred = activeOverlay.buildDownstreamStatus
+  if (canonical || deferred) {
+    const lastTasksSyncedAcRevision =
+      deferred?.lastTasksSyncedAcRevision ?? canonical?.lastTasksSyncedAcRevision
+    merged.downstreamArtifactStatus = {
+      acNeedsReview: canonical?.acNeedsReview ?? false,
+      tasksNeedsReview: deferred?.tasksNeedsReview ?? canonical?.tasksNeedsReview ?? false,
+      affectedRequirementIds: canonical?.affectedRequirementIds ?? [],
+      ...(canonical?.lastAcSyncedPrdRevision
+        ? { lastAcSyncedPrdRevision: canonical.lastAcSyncedPrdRevision }
+        : {}),
+      ...(canonical?.acknowledgedPrdRevision
+        ? { acknowledgedPrdRevision: canonical.acknowledgedPrdRevision }
+        : {}),
+      ...(lastTasksSyncedAcRevision !== undefined ? { lastTasksSyncedAcRevision } : {}),
     }
   }
   if (canonicalProject.planningStage === 'workspace' && !canonicalProject.featureCanvasState) {
@@ -362,12 +541,8 @@ export function mergeProjectWithOverlay(
         merged.mainPreview = activeOverlay.mainPreview
       }
     } else if (canonicalProject.planningStage === 'workspace') {
-      if (activeOverlay.mainPreview?.kind === 'prd') {
-        merged.mainPreview = activeOverlay.mainPreview
-      }
-      if (activeOverlay.acceptancePreview !== undefined) {
-        merged.acceptancePreview = activeOverlay.acceptancePreview
-      }
+      // Canonical Spec/AC previews always win; only the deferred Build graph
+      // preview may come from the overlay.
       if (activeOverlay.taskGraphPreview !== undefined) {
         merged.taskGraphPreview = activeOverlay.taskGraphPreview
       }
@@ -395,5 +570,7 @@ export function applyProjectArtifactOverlays(projects: ProjectRecord[]): Project
 }
 
 export function isRetiredPlanningOverlayField(key: string): boolean {
-  return [...RETIRED_P05_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS].some((field) => field === key)
+  return [...RETIRED_P05_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS, ...RETIRED_P08_FIELD_KEYS].some(
+    (field) => field === key,
+  )
 }

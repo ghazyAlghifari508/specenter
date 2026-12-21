@@ -161,7 +161,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         projectId,
       })
       expect(opened?.discoveryDraft?.ideaText).toBe(initialDraft.ideaText)
-      expect(opened?.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
+      expect(opened?.downstreamArtifactStatus?.acNeedsReview).toBe(false)
       expect(
         Object.hasOwn(
           readProjectArtifactOverlay(actor.accountId, projectId) ?? {},
@@ -193,7 +193,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       )
       expect(saved.discoveryDraft?.currentQuestionIndex).toBe(2)
       expect(saved.mainPreview.documentLabel).toBe('Discovery Brief')
-      expect(saved.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
+      expect(saved.downstreamArtifactStatus?.acNeedsReview).toBe(false)
 
       // Independent fresh read proves PostgreSQL persistence, not an in-memory object.
       const db = getDatabase()
@@ -224,7 +224,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         'Booking, waitlists, and scheduling scope.',
       )
       expect(completed.mainPreview.overviewHeading).toBe('Confirmed discovery scope')
-      expect(completed.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
+      expect(completed.downstreamArtifactStatus?.acNeedsReview).toBe(false)
 
       const [completedRow] = await db
         .select()
@@ -260,7 +260,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       expect(savedStack.planningStage).toBe('tech-stack')
       expect(savedStack.techStackDraft?.selections.length).toBeGreaterThan(0)
       expect(savedStack.mainPreview.documentLabel).toBe('Tech Stack Brief')
-      expect(savedStack.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
+      expect(savedStack.downstreamArtifactStatus?.acNeedsReview).toBe(false)
 
       const [stackRow] = await db
         .select()
@@ -300,7 +300,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       )
       expect(featureReady.featureGenerationHandoff?.stackRevision).toBe(acceptedStack.stackRevision)
       expect(featureReady.mainPreview.documentLabel).toBe('Feature Canvas')
-      expect(featureReady.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
+      expect(featureReady.downstreamArtifactStatus?.acNeedsReview).toBe(false)
 
       const [featureRow] = await db
         .select()
@@ -319,24 +319,26 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       expect(refreshed?.confirmedDiscovery?.projectId).toBe(projectId)
       expect(refreshed?.techStackDraft?.stackRevision).toBe(acceptedStack.stackRevision)
       expect(refreshed?.featureGenerationHandoff?.operationId).toBe(handoff.operationId)
-      expect(refreshed?.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
+      expect(refreshed?.downstreamArtifactStatus?.acNeedsReview).toBe(false)
 
       // Active deferred overlay never receives retired P05 fields, while raw
       // legacy P05 data on disk remains untouched.
       writeProjectArtifactOverlay(actor.accountId, projectId, {
-        downstreamArtifactStatus: {
-          acNeedsReview: false,
+        buildDownstreamStatus: {
           tasksNeedsReview: true,
-          affectedRequirementIds: ['REQ-COMPAT'],
         },
       })
       const activeOverlay = readProjectArtifactOverlay(actor.accountId, projectId)
       expect(activeOverlay).not.toBeNull()
+      expect(activeOverlay?.buildDownstreamStatus?.tasksNeedsReview).toBe(true)
       for (const retiredKey of [
         'discoveryDraft',
         'confirmedDiscovery',
         'techStackDraft',
         'featureGenerationHandoff',
+        'downstreamArtifactStatus',
+        'prdWorkspaceState',
+        'acWorkspaceState',
       ]) {
         expect(Object.hasOwn(activeOverlay ?? {}, retiredKey)).toBe(false)
       }

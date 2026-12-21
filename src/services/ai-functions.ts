@@ -141,3 +141,43 @@ export const recoverFeatureGenerationFn = createServerFn({ method: 'POST' })
     ])
     return recoverFeatureGenerationOperation(data, getRequest())
   })
+
+export const startSpecGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<StartDurableTechStackRecommendationResult> => {
+    const [{ startSpecGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/spec-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return startSpecGenerationOperation(data, getRequest())
+  })
+
+export const recoverSpecGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ recoverSpecGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/spec-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recoverSpecGenerationOperation(data, getRequest())
+  })
+
+export const startAcGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<StartDurableTechStackRecommendationResult> => {
+    const [{ startAcGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/ac-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return startAcGenerationOperation(data, getRequest())
+  })
+
+export const recoverAcGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ recoverAcGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/ac-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recoverAcGenerationOperation(data, getRequest())
+  })

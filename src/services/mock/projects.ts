@@ -7,7 +7,11 @@ import {
   type ProjectRecord,
 } from '@/schemas/project'
 import { computeContentRevision } from '@/features/prd/domain/document-identity'
-import { buildFintrackSourcePrdContent } from '@/features/prd/domain/document-seed'
+import {
+  buildFintrackSourcePrdContent,
+  initializePrdWorkspaceFromProject,
+} from '@/features/prd/domain/document-seed'
+import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
 import {
   applyCompleteDiscovery,
@@ -29,6 +33,8 @@ import {
   applyUpdateWireframeCanvas,
 } from '@/features/projects/domain/workspace-mutations'
 import type {
+  AcceptAcGenerationRequest,
+  AcceptSpecGenerationRequest,
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
   CompletePrdAndGenerateAcRequest,
@@ -833,6 +839,46 @@ export function createMockProjectService(): ProjectService {
         request.projectId,
         'Project no longer exists.',
         (existing, nowIso) => applySaveProjectAssistantState(existing, request, nowIso),
+      )
+    },
+
+    // Prototype-only acceptance for isolated fixtures. The durable production
+    // path accepts stored operation results through PostgreSQL instead.
+    async acceptSpecGeneration(request: AcceptSpecGenerationRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing) => {
+          if (existing.prdWorkspaceState) return existing
+          const initialized = initializePrdWorkspaceFromProject(existing)
+          if (!initialized.ok) throw new Error(initialized.error)
+          return { ...existing, prdWorkspaceState: initialized.state }
+        },
+      )
+    },
+
+    async acceptAcGeneration(request: AcceptAcGenerationRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          if (existing.acWorkspaceState) return existing
+          const result = existing.acceptanceCriteriaGenerationResult
+          if (!result) throw new Error('No generated acceptance criteria to accept.')
+          return {
+            ...existing,
+            acWorkspaceState: createAcWorkspaceFromGeneration(
+              existing.id,
+              result,
+              nowIso,
+              existing.featureCanvasState?.nodes ?? [],
+            ),
+          }
+        },
       )
     },
   }

@@ -1,18 +1,24 @@
 import '@tanstack/react-start/server-only'
 import {
+  AcGenerationExecutableInputSchema,
   DurableTechStackRecommendationExecutableInputSchema,
   FeatureGenerationExecutableInputSchema,
+  SpecGenerationExecutableInputSchema,
   type AiOperationResultPayload,
 } from '@/schemas/ai'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { computeDiscoveryRevision, type TechStackBaseline } from '@/schemas/tech-stack'
 import { createServerLogger } from '@/server/logger'
+import { loadAcDocument, loadSpecDocument } from '@/server/projects/workspace-records'
 import { assertAiOperationAccess } from './access-policy'
 import { createOperationCancellationMonitor } from './cancellation'
 import {
   computePersistedStackRevision,
+  parseStoredFeatureCanvas,
   requireCanonicalConfirmedDiscovery,
   resolveAuthorizedAiProject,
+  resolveAuthorizedSpecProject,
+  resolveAuthorizedWorkspaceProject,
   type AuthorizedAiProjectContext,
 } from './context'
 import {
@@ -23,6 +29,8 @@ import {
 } from './errors'
 import { stableJson } from '@/lib/stable-json'
 import { executeFeatureGeneration, resolveFeatureGenerationSource } from './feature-generation'
+import { executeSpecDocumentGeneration, resolveSpecGenerationSource } from './spec-generation'
+import { executeAcceptanceCriteriaGeneration, resolveAcGenerationSource } from './ac-generation'
 import type { ExecutionHooks } from './execution'
 import { AI_OPERATION_QUEUE, AiOperationQueuePayloadSchema } from './worker-protocol'
 import {
@@ -172,6 +180,107 @@ async function prepareFeatureGeneration(operation: AiOperationRow) {
   return context
 }
 
+async function prepareSpecGeneration(operation: AiOperationRow) {
+  const input = SpecGenerationExecutableInputSchema.safeParse(operation.executableInput)
+  if (!input.success || input.data.projectId !== operation.projectId) {
+    throw new AiOperationError('invalid', 'The Spec generation executable input is invalid.', {
+      retryable: false,
+    })
+  }
+  await assertAiOperationAccess(
+    {
+      accountId: operation.accountId,
+      operationType: operation.operationType,
+      projectId: input.data.projectId,
+    },
+    { checkCapacity: false },
+  )
+  const context = await resolveAuthorizedSpecProject(operation.accountId, input.data.projectId)
+  const source = resolveSpecGenerationSource(context)
+  const document = await loadSpecDocument(input.data.projectId)
+  const expected = input.data
+  if (
+    stableJson({
+      projectId: source.revision.projectId,
+      expectedProjectRevision: source.revision.expectedProjectRevision,
+      expectedDiscoveryRevision: source.revision.expectedDiscoveryRevision,
+      expectedStackRevision: source.revision.expectedStackRevision,
+      expectedHierarchyRevision: source.revision.expectedHierarchyRevision,
+      expectedCanvasWriteRevision: source.revision.expectedCanvasWriteRevision,
+      expectedWireframeRevision: source.revision.expectedWireframeRevision,
+      expectedHandoffFingerprint: source.revision.expectedHandoffFingerprint,
+    }) !==
+      stableJson({
+        projectId: expected.projectId,
+        expectedProjectRevision: expected.expectedProjectRevision,
+        expectedDiscoveryRevision: expected.expectedDiscoveryRevision,
+        expectedStackRevision: expected.expectedStackRevision,
+        expectedHierarchyRevision: expected.expectedHierarchyRevision,
+        expectedCanvasWriteRevision: expected.expectedCanvasWriteRevision,
+        expectedWireframeRevision: expected.expectedWireframeRevision,
+        expectedHandoffFingerprint: expected.expectedHandoffFingerprint,
+      }) ||
+    (document
+      ? expected.expectedPrdWriteRevision !== document.writeRevision
+      : expected.expectedPrdWriteRevision !== undefined)
+  ) {
+    throw new AiOperationError('stale', 'Spec generation sources changed.', { retryable: false })
+  }
+  return { context, instruction: expected.instruction }
+}
+
+async function prepareAcGeneration(operation: AiOperationRow) {
+  const input = AcGenerationExecutableInputSchema.safeParse(operation.executableInput)
+  if (!input.success || input.data.projectId !== operation.projectId) {
+    throw new AiOperationError('invalid', 'The AC generation executable input is invalid.', {
+      retryable: false,
+    })
+  }
+  await assertAiOperationAccess(
+    {
+      accountId: operation.accountId,
+      operationType: operation.operationType,
+      projectId: input.data.projectId,
+    },
+    { checkCapacity: false },
+  )
+  const context = await resolveAuthorizedWorkspaceProject(operation.accountId, input.data.projectId)
+  const spec = await loadSpecDocument(input.data.projectId)
+  if (
+    !spec ||
+    spec.id !== input.data.expectedPrdDocumentId ||
+    spec.documentRevision !== input.data.expectedPrdRevision ||
+    spec.meaningfulRevision !== input.data.expectedMeaningfulPrdRevision ||
+    spec.writeRevision !== input.data.expectedPrdWriteRevision
+  ) {
+    throw new AiOperationError('stale', 'The Spec changed before AC generation executed.', {
+      retryable: false,
+    })
+  }
+  const canvas = parseStoredFeatureCanvas(context.row)
+  if (!canvas || canvas.hierarchyRevision !== input.data.expectedFeatureRevision) {
+    throw new AiOperationError(
+      'stale',
+      'The feature scope changed before AC generation executed.',
+      {
+        retryable: false,
+      },
+    )
+  }
+  const ac = await loadAcDocument(input.data.projectId)
+  if (
+    ac
+      ? input.data.expectedAcWriteRevision !== ac.writeRevision
+      : input.data.expectedAcWriteRevision !== undefined
+  ) {
+    throw new AiOperationError('stale', 'Acceptance criteria changed before generation executed.', {
+      retryable: false,
+    })
+  }
+  const source = resolveAcGenerationSource(context, spec, canvas)
+  return { context, source, instruction: input.data.instruction }
+}
+
 type PreparedExecution = (
   hooks: ExecutionHooks,
   signal: AbortSignal,
@@ -202,6 +311,55 @@ async function prepareExecution(
       })
       await prepareFeatureGeneration(operation)
       return { operationType: 'tech-stack.generate-features', result }
+    }
+  }
+  if (operation.operationType === 'spec.generate-document') {
+    const prepared = await prepareSpecGeneration(operation)
+    const runtime = resolveAiRuntime(overrides)
+    if (runtime.modelId !== operation.modelId || runtime.provider !== operation.provider) {
+      throw new AiOperationError(
+        'configuration',
+        'The configured AI model does not match the queued operation.',
+        { retryable: false },
+      )
+    }
+    return async (hooks, signal) => {
+      const result = await executeSpecDocumentGeneration({
+        operationId: operation.id,
+        context: prepared.context,
+        runtime,
+        overrides,
+        hooks,
+        signal,
+        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+      })
+      await prepareSpecGeneration(operation)
+      return { operationType: 'spec.generate-document', result }
+    }
+  }
+  if (operation.operationType === 'ac.generate-criteria') {
+    const prepared = await prepareAcGeneration(operation)
+    const runtime = resolveAiRuntime(overrides)
+    if (runtime.modelId !== operation.modelId || runtime.provider !== operation.provider) {
+      throw new AiOperationError(
+        'configuration',
+        'The configured AI model does not match the queued operation.',
+        { retryable: false },
+      )
+    }
+    return async (hooks, signal) => {
+      const result = await executeAcceptanceCriteriaGeneration({
+        operationId: operation.id,
+        context: prepared.context,
+        source: prepared.source,
+        runtime,
+        overrides,
+        hooks,
+        signal,
+        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+      })
+      await prepareAcGeneration(operation)
+      return { operationType: 'ac.generate-criteria', result }
     }
   }
   const prepared = await prepareDurableTechStackExecution({ operation, overrides })
@@ -263,7 +421,9 @@ export async function runDurableAiOperationJob(
   }
   if (
     operation.operationType !== 'tech-stack.recommend-stack' &&
-    operation.operationType !== 'tech-stack.generate-features'
+    operation.operationType !== 'tech-stack.generate-features' &&
+    operation.operationType !== 'spec.generate-document' &&
+    operation.operationType !== 'ac.generate-criteria'
   ) {
     await finalizeOperationFailure(operationId, {
       code: 'unavailable',

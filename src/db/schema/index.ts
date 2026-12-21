@@ -22,3 +22,4 @@ export {
   executionOperations,
   usageRecords,
 } from './ai'
+export { acDocuments, acVersions, prdDocuments, prdVersions } from './workspace'

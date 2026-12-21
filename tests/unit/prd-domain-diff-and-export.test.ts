@@ -153,7 +153,7 @@ describe('F14 PRD Domain, Diff Engine & Markdown Export', () => {
         normalized.content![0]!,
         {
           type: 'paragraph',
-          attrs: { blockId: normalized.content![1]!.attrs!.blockId },
+          attrs: { blockId: normalized.content![1]!.attrs!.blockId ?? 'sec_duplicate' },
           content: [{ type: 'text', text: 'First paragraph.', marks: [{ type: 'bold' }] }],
         },
       ],

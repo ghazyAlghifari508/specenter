@@ -70,6 +70,22 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 3,
     backoffBaseMs: 250,
   },
+  // Full Spec documents are long. The overall deadline bounds wall clock while
+  // the output budget must fit headings + requirement prose + tables. The queue
+  // expiration (AI_OPERATION_QUEUE_EXPIRATION_SECONDS) exceeds this deadline.
+  'spec.generate-document': {
+    timeoutMs: 240_000,
+    maxOutputTokens: 24_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  // A criteria set for many capabilities, with rule details and rich blocks.
+  'ac.generate-criteria': {
+    timeoutMs: 180_000,
+    maxOutputTokens: 14_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
 }
 
 export function resolveExecutionLimits(

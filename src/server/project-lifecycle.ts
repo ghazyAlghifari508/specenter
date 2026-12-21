@@ -19,6 +19,7 @@ import {
 } from '@/server/auth/request-account'
 import { createServerLogger } from '@/server/logger'
 import { toProjectRecord } from '@/server/projects/records'
+import { listWorkspaceProjects, loadWorkspaceProject } from '@/server/projects/workspace-records'
 import {
   completeDiscoveryRow,
   completeTechStackAndGenerateFeaturesRow,
@@ -32,7 +33,6 @@ import {
   createProjectRow,
   deleteProjectRow,
   findProjectRow,
-  listProjectRows,
   renameProjectRow,
   restoreProjectRow,
   type ProjectMutationResult,
@@ -86,15 +86,14 @@ function failureFromPlanningMutation(
 export async function listProjects(request?: Request): Promise<ListProjectsResult> {
   try {
     const account = await requireAuthenticatedAccount(request)
-    const rows = await listProjectRows(account.accountId)
-    const projects: CanonicalProjectRecord[] = rows.map((row) => toProjectRecord(row))
+    const projects: CanonicalProjectRecord[] = await listWorkspaceProjects(account.accountId)
     return { ok: true, projects }
   } catch (error) {
     return failureFromError(error)
   }
 }
 
-/** Retrieves one owned, non-deleted project. Missing and foreign ids are indistinguishable. */
+/** Retrieves one owned, non-deleted project with its canonical workspace artifacts. */
 export async function getProject(input: unknown, request?: Request): Promise<GetProjectResult> {
   const parsed = GetProjectInputSchema.safeParse(input)
   if (!parsed.success) {
@@ -107,7 +106,7 @@ export async function getProject(input: unknown, request?: Request): Promise<Get
     if (!row) {
       return { ok: false, reason: 'not-found' }
     }
-    return { ok: true, project: toProjectRecord(row) }
+    return { ok: true, project: await loadWorkspaceProject(row) }
   } catch (error) {
     return failureFromError(error)
   }

@@ -54,6 +54,11 @@ export async function startAiWorker(
 
   await boss.start()
   await boss.createQueue(AI_OPERATION_QUEUE, AI_OPERATION_QUEUE_OPTIONS)
+  // Existing installations may still carry the shorter P06 expiration; keep
+  // the queue aligned with the longest operation deadline.
+  await boss.updateQueue(AI_OPERATION_QUEUE, {
+    expireInSeconds: AI_OPERATION_QUEUE_OPTIONS.expireInSeconds,
+  })
   await boss.work<AiOperationQueuePayload, void>(
     AI_OPERATION_QUEUE,
     {

@@ -7,17 +7,19 @@ import { AiOperationIdSchema } from '@/schemas/ai'
 export const AI_OPERATION_QUEUE = 'ai-operation-execute'
 
 /**
- * Queue defaults chosen for the P06 worker foundation:
+ * Queue defaults chosen for the durable worker foundation:
  * - retryLimit 0: retries are coordinated inside the operation attempt budget,
  *   so pg-boss never multiplies provider attempts.
- * - expireInSeconds 180: above the 60s Tech Stack operation deadline plus claim
- *   overhead.
+ * - expireInSeconds 300: above the longest operation deadline (240s Spec
+ *   generation) plus claim/finalization overhead.
  * - retention/deleteAfter keep completed job metadata for a bounded period.
  */
+export const AI_OPERATION_QUEUE_EXPIRATION_SECONDS = 300
+
 export const AI_OPERATION_QUEUE_OPTIONS: Omit<Queue, 'name'> = {
   policy: 'standard',
   retryLimit: 0,
-  expireInSeconds: 180,
+  expireInSeconds: AI_OPERATION_QUEUE_EXPIRATION_SECONDS,
   retentionSeconds: 7 * 24 * 60 * 60,
   deleteAfterSeconds: 24 * 60 * 60,
 }

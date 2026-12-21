@@ -6,6 +6,8 @@ import {
   DiscoveryQuestionSchema,
 } from './discovery'
 import { ProjectIdSchema } from './project'
+import { AcceptanceCriteriaGenerationResultSchema } from './prd'
+import { PrdJsonNodeSchema, PrdSectionMappingSchema } from './prd'
 import {
   FeatureGenerationHandoffSchema,
   StackSelectionItemSchema,
@@ -30,6 +32,8 @@ export const AI_OPERATION_TYPE_VALUES = [
   'tech-stack.recommend-stack',
   'tech-stack.retry-category',
   'tech-stack.generate-features',
+  'spec.generate-document',
+  'ac.generate-criteria',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
 export type AiOperationType = z.infer<typeof AiOperationTypeSchema>
@@ -98,11 +102,39 @@ export type RecommendAllDiscoveryAnswersResultPayload = z.infer<
   typeof RecommendAllDiscoveryAnswersResultSchema
 >
 
+/**
+ * Durable Spec generation result. The server constructs document identity,
+ * revisions and provenance from this validated editor content; the client can
+ * never supply the canonical document row.
+ */
+export const SpecGenerationResultPayloadSchema = z.object({
+  projectId: ProjectIdSchema,
+  title: z.string().min(1).max(200),
+  summary: z.string().min(1).max(2_000),
+  content: PrdJsonNodeSchema,
+  sectionMappings: z.array(PrdSectionMappingSchema),
+  documentRevision: z.string().min(1),
+  meaningfulRevision: z.string().min(1),
+  sourceDiscoveryRevision: z.string(),
+  sourceStackRevision: z.string(),
+  sourceFeatureRevision: z.string(),
+  generatedAt: z.string(),
+})
+export type SpecGenerationResultPayload = z.infer<typeof SpecGenerationResultPayloadSchema>
+
 /** Discriminated validated result payload persisted per operation type. */
 export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationType', [
   z.object({
     operationType: z.literal('tech-stack.generate-features'),
     result: FeatureGenerationHandoffSchema,
+  }),
+  z.object({
+    operationType: z.literal('spec.generate-document'),
+    result: SpecGenerationResultPayloadSchema,
+  }),
+  z.object({
+    operationType: z.literal('ac.generate-criteria'),
+    result: AcceptanceCriteriaGenerationResultSchema,
   }),
   z.object({
     operationType: z.literal('discovery.analyze-idea'),
@@ -288,6 +320,72 @@ export const StartFeatureGenerationInputSchema = z.strictObject({
   operationId: AiOperationIdSchema,
   expectedStackWriteRevision: z.number().int().min(0),
 })
+
+/**
+ * Trusted Spec generation worker input. Every value is server-computed from
+ * canonical PostgreSQL state; no prompt, provider setting, project snapshot or
+ * client document is stored here.
+ */
+export const SpecGenerationExecutableInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  expectedProjectRevision: z.number().int().min(0),
+  expectedDiscoveryRevision: z.string().min(1),
+  expectedStackRevision: z.string().min(1),
+  expectedHierarchyRevision: z.string().min(1),
+  expectedCanvasWriteRevision: z.number().int().min(0),
+  expectedWireframeRevision: z.string().min(1).nullable(),
+  expectedHandoffFingerprint: z.string().min(1),
+  /** Present only when an existing Spec document is being regenerated. */
+  expectedPrdWriteRevision: z.number().int().min(0).optional(),
+  /** Bounded, validated user instruction captured at registration. */
+  instruction: z.string().trim().min(1).max(2_000).optional(),
+})
+export type SpecGenerationExecutableInput = z.infer<typeof SpecGenerationExecutableInputSchema>
+
+/** Trusted AC generation worker input, bound to the canonical accepted Spec. */
+export const AcGenerationExecutableInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  expectedPrdDocumentId: z.string().min(1),
+  expectedPrdRevision: z.string().min(1),
+  expectedMeaningfulPrdRevision: z.string().min(1),
+  expectedPrdWriteRevision: z.number().int().min(0),
+  expectedFeatureRevision: z.string().min(1),
+  /** Present only when an existing AC artifact is being regenerated. */
+  expectedAcWriteRevision: z.number().int().min(0).optional(),
+  /** Bounded, validated user instruction captured at registration. */
+  instruction: z.string().trim().min(1).max(2_000).optional(),
+})
+export type AcGenerationExecutableInput = z.infer<typeof AcGenerationExecutableInputSchema>
+
+export const StartSpecGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema,
+  expectedProjectRevision: z.number().int().min(0),
+  expectedHierarchyRevision: z.string().min(1),
+  /** Present only when regenerating an existing Spec document. */
+  expectedPrdWriteRevision: z.number().int().min(0).optional(),
+  instruction: z.string().trim().min(1).max(2_000).optional(),
+})
+export type StartSpecGenerationInput = z.infer<typeof StartSpecGenerationInputSchema>
+
+export const StartAcGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema,
+  expectedPrdRevision: z.string().min(1),
+  expectedMeaningfulPrdRevision: z.string().min(1),
+  expectedPrdWriteRevision: z.number().int().min(0),
+  instruction: z.string().trim().min(1).max(2_000).optional(),
+})
+export type StartAcGenerationInput = z.infer<typeof StartAcGenerationInputSchema>
+
+export const RecoverWorkspaceGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+})
+export type RecoverWorkspaceGenerationInput = z.infer<typeof RecoverWorkspaceGenerationInputSchema>
+
+export type RecoverWorkspaceGenerationResult =
+  | { ok: true; operationId: string | null }
+  | AiOperationFailure
 
 export const GetAiOperationStatusInputSchema = z
   .object({

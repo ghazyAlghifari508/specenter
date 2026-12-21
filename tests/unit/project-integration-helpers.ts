@@ -74,6 +74,18 @@ export async function cleanupProjectIntegrationActors(
   const db = getDatabase()
   const accountIds = actors.map((actor) => actor.accountId)
   const userIds = actors.map((actor) => actor.userId)
+  const ownedProjects = await db
+    .select({ id: schema.projects.id })
+    .from(schema.projects)
+    .where(inArray(schema.projects.ownerId, accountIds))
+  const projectIds = ownedProjects.map((project) => project.id)
+  if (projectIds.length > 0) {
+    // P08 workspace artifacts reference projects and generation operations.
+    await db.delete(schema.acVersions).where(inArray(schema.acVersions.projectId, projectIds))
+    await db.delete(schema.acDocuments).where(inArray(schema.acDocuments.projectId, projectIds))
+    await db.delete(schema.prdVersions).where(inArray(schema.prdVersions.projectId, projectIds))
+    await db.delete(schema.prdDocuments).where(inArray(schema.prdDocuments.projectId, projectIds))
+  }
   const operations = db
     .select({ id: schema.executionOperations.id })
     .from(schema.executionOperations)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unwrapPrdResult } from './workspace-generation-test-helpers'
 import { buildAdaptivePrd } from '@/features/prd/domain/generation/build-prd'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
 import type { PrdJsonNode } from '@/schemas/prd'
@@ -247,11 +248,13 @@ describe('adaptive PRD document structure', () => {
 
   it('serves the same adaptive document through the generation service', async () => {
     const fixture = padelBookingFixture()
-    const handoff = await createMockPrdGenerationService().generateInitialPrd({
-      project: fixture.project,
-      canvasState: fixture.canvas,
-      delayMs: 0,
-    })
+    const handoff = unwrapPrdResult(
+      await createMockPrdGenerationService().generateInitialPrd({
+        project: fixture.project,
+        canvasState: fixture.canvas,
+        delayMs: 0,
+      }),
+    )
     expect(handoff.sections.map((section) => section.heading)).toEqual(generate(fixture).headings)
     expect(handoff.status).toBe('ready')
   })

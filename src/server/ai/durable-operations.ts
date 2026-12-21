@@ -134,7 +134,7 @@ export async function startDurableTechStackRecommendationForAccount(
       expectedStackRevision: executableInput.expectedStackRevision,
     })
 
-    return await registerAndEnqueue({
+    return await registerAndEnqueueDurableOperation({
       operationId,
       accountId,
       projectId: input.projectId,
@@ -162,7 +162,7 @@ export async function startDurableTechStackRecommendationForAccount(
   }
 }
 
-async function registerAndEnqueue(input: {
+export async function registerAndEnqueueDurableOperation(input: {
   operationId: string
   accountId: string
   projectId: string
@@ -267,7 +267,7 @@ export async function startFeatureGenerationForAccount(
       requestFingerprint,
     )
     const existing = await getOperationById(operationId)
-    return await registerAndEnqueue({
+    return await registerAndEnqueueDurableOperation({
       operationId: existing ? operationId : (sameSource?.id ?? operationId),
       accountId,
       projectId,
@@ -297,15 +297,33 @@ async function findRecoverableFeatureGeneration(
   projectId: string,
   fingerprint: string,
 ) {
+  return findRecoverableDurableOperation({
+    accountId,
+    projectId,
+    operationType: 'tech-stack.generate-features',
+    fingerprint,
+  })
+}
+
+/**
+ * Most recent operation for the exact owner/project/type/fingerprint that is
+ * still usable for status retrieval or result acceptance.
+ */
+export async function findRecoverableDurableOperation(input: {
+  accountId: string
+  projectId: string
+  operationType: AiOperationType
+  fingerprint: string
+}): Promise<{ id: string } | null> {
   const [operation] = await getDatabase()
     .select({ id: executionOperations.id })
     .from(executionOperations)
     .where(
       and(
-        eq(executionOperations.accountId, accountId),
-        eq(executionOperations.projectId, projectId),
-        eq(executionOperations.operationType, 'tech-stack.generate-features'),
-        eq(executionOperations.requestFingerprint, fingerprint),
+        eq(executionOperations.accountId, input.accountId),
+        eq(executionOperations.projectId, input.projectId),
+        eq(executionOperations.operationType, input.operationType),
+        eq(executionOperations.requestFingerprint, input.fingerprint),
         inArray(executionOperations.status, [
           'queued',
           'running',

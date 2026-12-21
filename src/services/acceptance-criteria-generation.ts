@@ -1,5 +1,6 @@
 import type { AcceptanceCriteriaGenerationResult, PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
+import type { DurableGenerationHandle } from './prd-generation'
 
 export type AcGenerationOutcome = 'ready' | 'failed' | 'insufficient-usage' | 'offline'
 
@@ -31,8 +32,12 @@ export interface GenerateAcceptanceCriteriaRequest {
   onProgress?: (partialResult: AcceptanceCriteriaGenerationResult) => void
 }
 
+export type AcGenerationServiceResult =
+  | { mode: 'result'; result: AcceptanceCriteriaGenerationResult }
+  | DurableGenerationHandle
+
 export interface AcceptanceCriteriaGenerationService {
   generateAcceptanceCriteria: (
     request: GenerateAcceptanceCriteriaRequest,
-  ) => Promise<AcceptanceCriteriaGenerationResult>
+  ) => Promise<AcGenerationServiceResult>
 }

@@ -46,6 +46,7 @@ import {
   createEmptyWorkspace,
   normalizeAcWorkspace,
   restoreAcVersion,
+  serializeAcBlocks,
 } from './domain/criteria'
 import {
   applyAcProposal,
@@ -59,7 +60,8 @@ import { type AcAssistantService, type SelectedAcContext } from '@/services/ac-a
 import type { AcceptanceCriteriaGenerationService } from '@/services/acceptance-criteria-generation'
 import { mockAcAssistantService } from '@/services/mock/ac-assistant'
 import { serverProjectService } from '@/services/project-client'
-import type { ProjectService } from '@/services/projects'
+import type { ProjectService, WorkspaceMutationIntent } from '@/services/projects'
+import { recoverGenerationOperations } from '@/features/generation/generation-manager'
 import type { DesignGenerationService } from '@/services/design-generation'
 import type { TaskGenerationService } from '@/services/task-generation'
 import type {
@@ -142,6 +144,12 @@ function formatCriterionField(
         .map((condition) => `${condition.phase}: ${condition.text}`)
         .join('; ') || 'No additional conditions'
     )
+  }
+  if (field === 'details') {
+    const blocks = criterion.details ?? []
+    return blocks.length > 0
+      ? serializeAcBlocks(blocks).join(' ').trim().slice(0, 400)
+      : 'No details'
   }
   const value = criterion[field]
   if (Array.isArray(value)) return value.join(', ')
@@ -415,6 +423,19 @@ function AcWorkspaceSession({
   )
   const saveSeqRef = useRef(0)
   const restoreInFlightRef = useRef(false)
+  const acWriteRevisionRef = useRef(project.acWriteRevision)
+  useEffect(() => {
+    if (saveState === 'saved') {
+      acWriteRevisionRef.current = project.acWriteRevision
+    }
+  }, [project.acWriteRevision, saveState])
+  // Owner-scoped durable recovery of any in-flight or unaccepted AC operation.
+  const recoveredRef = useRef(false)
+  useEffect(() => {
+    if (recoveredRef.current) return
+    recoveredRef.current = true
+    void recoverGenerationOperations(project)
+  }, [project])
 
   const assistant = useProjectAssistant()
   const { activateArtifact, consumePendingReview, pendingReview } = assistant
@@ -466,21 +487,39 @@ function AcWorkspaceSession({
   }, [])
 
   const persistNow = useCallback(
-    async (state: AcWorkspaceState, acknowledgeReview = false): Promise<boolean> => {
+    async (
+      state: AcWorkspaceState,
+      acknowledgeReview = false,
+      mutation: WorkspaceMutationIntent = { kind: 'document' },
+    ): Promise<boolean> => {
       if (!isOnline) {
         setSaveState('offline')
         return false
       }
       const seq = saveSeqRef.current + 1
       saveSeqRef.current = seq
+      const localRevisionAtCall = workspaceRef.current.revision
       setSaveState('saving')
       try {
-        await saveMutation.mutateAsync({
+        const updated = await saveMutation.mutateAsync({
           projectId: project.id,
           acWorkspaceState: state,
           acknowledgeReview,
+          expectedWriteRevision: acWriteRevisionRef.current,
+          mutation,
         })
-        if (saveSeqRef.current === seq) {
+        acWriteRevisionRef.current = updated.acWriteRevision
+        if (saveSeqRef.current === seq && workspaceRef.current.revision === localRevisionAtCall) {
+          const canonical = updated.acWorkspaceState
+          if (canonical) {
+            const merged: AcWorkspaceState = {
+              ...canonical,
+              conversations: state.conversations,
+              activeConversationId: state.activeConversationId,
+            }
+            workspaceRef.current = merged
+            setWorkspaceState(merged)
+          }
           setSaveState('saved')
         }
         return true
@@ -759,12 +798,22 @@ function AcWorkspaceSession({
       setNotice("Couldn't apply changes. The artifact was not modified.")
       return
     }
-    updateState(() => result)
-    setReviewProposalId(null)
-    setApplyFailureProposalId(null)
-    setSelectedContext(null)
-    setNotice('Proposed changes applied.')
-    setSaveState(isOnline ? 'saving' : 'offline')
+    void persistNow(result, false, {
+      kind: 'proposal',
+      baseRevision: proposal.baseRevision,
+    }).then((saved) => {
+      if (saved) {
+        setReviewProposalId(null)
+        setApplyFailureProposalId(null)
+        setSelectedContext(null)
+        setNotice('Proposed changes applied.')
+        return
+      }
+      updateState((state) => markProposalFailed(state, proposalId))
+      setApplyFailureProposalId(proposalId)
+      setReviewProposalId(null)
+      setNotice("Couldn't apply changes. The artifact was not modified.")
+    })
   }
 
   function handleDiscardProposal() {
@@ -794,13 +843,16 @@ function AcWorkspaceSession({
     setIsRestoringVersion(true)
     setRestoreError(null)
     try {
+      // The canonical server restores by version id; the locally restored
+      // state keeps the prototype project service (isolated tests) coherent.
       const restored = invalidateStaleProposals(
         normalizeAcWorkspace(restoreAcVersion(workspaceRef.current, version), project.id),
       )
-      const saved = await persistNow(restored)
+      const saved = await persistNow(restored, false, {
+        kind: 'restore',
+        versionId: version.id,
+      })
       if (saved) {
-        workspaceRef.current = restored
-        setWorkspaceState(restored)
         setRestoreVersionId(null)
         setHistoryVersionId(null)
         setCompareVersionId(null)

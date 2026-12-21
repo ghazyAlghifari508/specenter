@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unwrapAcResult } from './workspace-generation-test-helpers'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
 import type { InitialPrdHandoff } from '@/features/feature-canvas/domain/hierarchy-schema'
@@ -93,12 +94,14 @@ async function generateTasksFor(
           criteria: manualCriteria,
           generatedAt: NOW,
         }
-      : await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
-          operationId: 'ac_op_decomposition',
-          project,
-          document,
-          delayMs: 0,
-        })
+      : unwrapAcResult(
+          await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
+            operationId: 'ac_op_decomposition',
+            project,
+            document,
+            delayMs: 0,
+          }),
+        )
 
   const workspace = createAcWorkspaceFromGeneration(
     project.id,

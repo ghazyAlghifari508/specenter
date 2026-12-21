@@ -18,6 +18,7 @@ import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
 import type { ProjectRecord } from '@/schemas/project'
 import { PlanningStageGuard } from '@/features/planning-reference/planning-reference-page'
+import { GenerationWorkflowBoundary } from '@/features/generation/generation-workflow'
 import { ToastProvider } from '@/components/ui/toast'
 import { createMockPrdGenerationService } from '@/services/mock/prd-generation'
 import {
@@ -216,11 +217,16 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
         const { projectId } = featuresRoute.useParams()
         if (options.withPlanningBoundary) {
           return (
-            <PlanningStageGuard
+            <GenerationWorkflowBoundary
               projectId={projectId}
-              stage="features"
-              projectService={options.projectService}
-            />
+              overrides={{ prdGenerationService: options.prdService }}
+            >
+              <PlanningStageGuard
+                projectId={projectId}
+                stage="features"
+                projectService={options.projectService}
+              />
+            </GenerationWorkflowBoundary>
           )
         }
         return (
@@ -565,6 +571,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const projectService = createMockProjectService()
     const { router } = await renderFeatureCanvasRoute({
       projectService,
+      prdService: createMockPrdGenerationService(),
       prdDelayMs: 400,
     })
     await clickElement(findButtonByText(container, 'Generate Spec'))

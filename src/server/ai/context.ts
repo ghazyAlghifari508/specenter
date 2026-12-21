@@ -11,6 +11,11 @@ import {
   type ProjectTechStackDraft,
 } from '@/schemas/tech-stack'
 import {
+  InitialPrdHandoffSchema,
+  ProjectFeatureCanvasStateSchema,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
+import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
+import {
   parseStoredConfirmedDiscovery,
   parseStoredDiscoveryDraft,
   parseStoredTechStackDraft,
@@ -48,6 +53,26 @@ export async function resolveAuthorizedAiProject(
   accountId: string,
   projectId: string,
 ): Promise<AuthorizedAiProjectContext> {
+  return loadAuthorizedAiProject(accountId, projectId, { allowWorkspace: false })
+}
+
+/**
+ * Spec generation runs before the workspace transition (stage `features`) and
+ * recovery may run after it. Workspace document editing is a separate
+ * permission from the initial-planning lock, which stays enforced elsewhere.
+ */
+export async function resolveAuthorizedSpecProject(
+  accountId: string,
+  projectId: string,
+): Promise<AuthorizedAiProjectContext> {
+  return loadAuthorizedAiProject(accountId, projectId, { allowWorkspace: true })
+}
+
+async function loadAuthorizedAiProject(
+  accountId: string,
+  projectId: string,
+  options: { allowWorkspace: boolean },
+): Promise<AuthorizedAiProjectContext> {
   const [row] = await getDatabase()
     .select()
     .from(schema.projects)
@@ -70,7 +95,7 @@ export async function resolveAuthorizedAiProject(
       retryable: false,
     })
   }
-  if (row.planningStage === 'workspace') {
+  if (row.planningStage === 'workspace' && !options.allowWorkspace) {
     throw new AiOperationError('planning-locked', 'Planning is locked for this project.', {
       retryable: false,
     })
@@ -101,6 +126,63 @@ export function requireDiscoveryPlanningStage(context: AuthorizedAiProjectContex
       { retryable: false },
     )
   }
+}
+
+/**
+ * Owner-scoped authorization for workspace-stage artifact operations.
+ *
+ * This is deliberately separate from `resolveAuthorizedAiProject`, whose
+ * planning lock protects *initial planning* mutations. Editing or generating
+ * workspace documents is a different permission: it requires a project that
+ * already completed planning. The initial-planning lock is not weakened.
+ */
+export async function resolveAuthorizedWorkspaceProject(
+  accountId: string,
+  projectId: string,
+): Promise<AuthorizedAiProjectContext> {
+  const context = await loadAuthorizedAiProject(accountId, projectId, { allowWorkspace: true })
+  if (context.row.planningStage !== 'workspace') {
+    throw new AiOperationError('invalid', 'The project has not completed initial planning yet.', {
+      retryable: false,
+    })
+  }
+  return context
+}
+
+/** Runtime-parses a stored Feature Canvas; corrupted data is `unavailable`. */
+export function parseStoredFeatureCanvas(row: ProjectRow) {
+  if (row.featureCanvasState === null || row.featureCanvasState === undefined) return null
+  const parsed = ProjectFeatureCanvasStateSchema.safeParse(row.featureCanvasState)
+  if (!parsed.success || parsed.data.projectId !== row.id) {
+    throw new AiOperationError('unavailable', 'Stored Feature Canvas is invalid.', {
+      retryable: false,
+    })
+  }
+  return parsed.data
+}
+
+/** Runtime-parses a stored Wireframe; corrupted data is `unavailable`. */
+export function parseStoredWireframe(row: ProjectRow) {
+  if (row.wireframeState === null || row.wireframeState === undefined) return null
+  const parsed = ProjectWireframeStateSchema.safeParse(row.wireframeState)
+  if (!parsed.success || parsed.data.projectId !== row.id) {
+    throw new AiOperationError('unavailable', 'Stored Wireframe is invalid.', {
+      retryable: false,
+    })
+  }
+  return parsed.data
+}
+
+/** Runtime-parses the stored Initial PRD Handoff; corrupted data is `unavailable`. */
+export function parseStoredInitialPrdHandoff(row: ProjectRow) {
+  if (row.initialPrdHandoff === null || row.initialPrdHandoff === undefined) return null
+  const parsed = InitialPrdHandoffSchema.safeParse(row.initialPrdHandoff)
+  if (!parsed.success || parsed.data.projectId !== row.id) {
+    throw new AiOperationError('unavailable', 'Stored Initial PRD Handoff is invalid.', {
+      retryable: false,
+    })
+  }
+  return parsed.data
 }
 
 export function requireCanonicalConfirmedDiscovery(

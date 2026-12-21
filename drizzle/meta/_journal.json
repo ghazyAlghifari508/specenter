@@ -50,6 +50,20 @@
       "when": 1797830882575,
       "tag": "0006_p07_planning_artifacts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797837116873,
+      "tag": "0007_wet_puma",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797839119648,
+      "tag": "0008_big_psynapse",
+      "breakpoints": true
     }
   ]
 }

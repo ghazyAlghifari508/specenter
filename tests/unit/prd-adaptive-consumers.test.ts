@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unwrapAcResult } from './workspace-generation-test-helpers'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
 import { validateTaskGenerationResult } from '@/features/ac/domain/task-seed'
 import type {
@@ -121,13 +122,13 @@ describe('adaptive PRD downstream compatibility', () => {
     const built = generate(fixture)
     const project = projectWithPrd(fixture, built.handoff)
 
-    const result = await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria(
-      {
+    const result = unwrapAcResult(
+      await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
         operationId: 'ac_op_fixture',
         project,
         document: project.prdWorkspaceState!.document,
         delayMs: 0,
-      },
+      }),
     )
 
     expect(result.criteria.length).toBeGreaterThan(0)
@@ -283,13 +284,14 @@ describe('adaptive PRD downstream compatibility', () => {
       const document = project.prdWorkspaceState!.document
 
       // AC generation runs against the real PRD document (no prebuilt fixture).
-      const criteriaResult =
+      const criteriaResult = unwrapAcResult(
         await createMockAcceptanceCriteriaGenerationService().generateAcceptanceCriteria({
           operationId: `ac_op_${fixture.project.id}`,
           project,
           document,
           delayMs: 0,
-        })
+        }),
+      )
 
       expect(criteriaResult.projectId).toBe(project.id)
       expect(criteriaResult.criteria.length).toBeGreaterThan(0)

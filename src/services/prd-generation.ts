@@ -37,6 +37,22 @@ export interface GenerateInitialPrdRequest {
   onProgress?: (handoff: InitialPrdHandoff) => void
 }
 
+/**
+ * A durable generation handle: the server owns the operation, and the caller
+ * must retrieve its state and accept its stored result. No document content is
+ * fabricated on the client.
+ */
+export interface DurableGenerationHandle {
+  mode: 'durable'
+  operationId: string
+  projectId: string
+  target: 'prd' | 'ac'
+}
+
+export type PrdGenerationResult =
+  | { mode: 'handoff'; handoff: InitialPrdHandoff }
+  | DurableGenerationHandle
+
 export interface PrdGenerationService {
-  generateInitialPrd: (request: GenerateInitialPrdRequest) => Promise<InitialPrdHandoff>
+  generateInitialPrd: (request: GenerateInitialPrdRequest) => Promise<PrdGenerationResult>
 }

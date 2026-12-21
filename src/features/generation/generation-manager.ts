@@ -13,7 +13,6 @@ import {
   hasCommittedTasks,
   resolveDesignApplicability,
 } from '@/features/projects/domain/artifact-availability'
-import { hasCommittedPrd } from '@/features/projects/domain/project-lifecycle'
 import { projectQueryKeys } from '@/features/projects/hooks/use-projects'
 import {
   createProjectAssistantConversation,
@@ -54,11 +53,30 @@ import type { TaskGenerationResult } from '@/schemas/task'
 import type {
   AcceptanceCriteriaGenerationService,
   AcGenerationOutcome,
+  AcGenerationServiceResult,
 } from '@/services/acceptance-criteria-generation'
 import type { DesignGenerationService } from '@/services/design-generation'
-import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
+import type {
+  DurableGenerationHandle,
+  PrdGenerationOutcome,
+  PrdGenerationResult,
+  PrdGenerationService,
+} from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
+import {
+  cancelAiOperationFn,
+  getAiOperationStatusFn,
+  recoverAcGenerationFn,
+  recoverSpecGenerationFn,
+} from '@/services/ai-functions'
+import type { AiOperationPublicRecord } from '@/schemas/ai'
+import { waitForDurableOperation } from '@/services/workspace-generation'
+import { serverProjectService } from '@/services/project-client'
+import { serverSpecGenerationService } from '@/services/spec-generation-client'
+import { serverAcGenerationService } from '@/services/ac-generation-client'
+import { mockDesignGenerationService } from '@/services/mock/design-generation'
+import { mockTaskGenerationService } from '@/services/mock/task-generation'
 
 export type GenerationTarget = ProjectAssistantArtifactTarget
 
@@ -106,12 +124,13 @@ export type GenerationOperationsSnapshot = Partial<
 export interface GenerationProjectConfig {
   ownerId: string
   projectId: string
-  projectService: ProjectService
   queryClient: QueryClient | null
-  prdGenerationService: PrdGenerationService
-  acGenerationService: AcceptanceCriteriaGenerationService
-  designGenerationService: DesignGenerationService
-  taskGenerationService: TaskGenerationService
+  /** Explicit runtime services; omitted fields inherit the existing config or the production defaults. */
+  projectService?: ProjectService
+  prdGenerationService?: PrdGenerationService
+  acGenerationService?: AcceptanceCriteriaGenerationService
+  designGenerationService?: DesignGenerationService
+  taskGenerationService?: TaskGenerationService
   planTier?: string
   prdDelayMs?: number
   acDelayMs?: number
@@ -119,6 +138,15 @@ export interface GenerationProjectConfig {
   taskGenerationDelayMs?: number
   simulatePrdOutcome?: PrdGenerationOutcome
   simulateAcOutcome?: AcGenerationOutcome
+}
+
+/** Runtime configuration after defaults and inherited overrides are resolved. */
+export interface ResolvedGenerationProjectConfig extends GenerationProjectConfig {
+  projectService: ProjectService
+  prdGenerationService: PrdGenerationService
+  acGenerationService: AcceptanceCriteriaGenerationService
+  designGenerationService: DesignGenerationService
+  taskGenerationService: TaskGenerationService
 }
 
 type GenerationReporter = (progress: GenerationProgress) => void
@@ -136,6 +164,17 @@ interface InternalOperation {
   conversationContext?: GenerationConversationContext
   startConversation?: GenerationConversationStart
   completedAssistant?: boolean
+  /** Durable server operation id, set once the server owns the operation. */
+  serverOperationId?: string
+}
+
+function isDurableHandle(value: unknown): value is DurableGenerationHandle {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { mode?: unknown }).mode === 'durable' &&
+    typeof (value as { operationId?: unknown }).operationId === 'string'
+  )
 }
 
 class GenerationSourceChangedError extends Error {
@@ -164,7 +203,7 @@ interface ProjectGenerationState {
 
 const EMPTY_OPERATIONS: GenerationOperationsSnapshot = {}
 const STATES = new Map<string, ProjectGenerationState>()
-const CONFIGS = new Map<string, GenerationProjectConfig>()
+const CONFIGS = new Map<string, ResolvedGenerationProjectConfig>()
 const STORAGE_PREFIX = 'specenter:generation:'
 
 function nowIso(): string {
@@ -246,11 +285,22 @@ function storageAvailable(): boolean {
   return typeof window !== 'undefined' && typeof window.sessionStorage !== 'undefined'
 }
 
+/** SessionStorage recovery is scoped by authenticated account and project. */
+function generationStorageKey(projectId: string): string {
+  const ownerId = CONFIGS.get(projectId)?.ownerId ?? 'anonymous'
+  return `${STORAGE_PREFIX}${ownerId}:${projectId}`
+}
+
+/**
+ * Only deferred (non-durable) targets use SessionStorage. Spec and AC
+ * operations are recovered from the authoritative server operation record.
+ */
 function persistActiveOperations(projectId: string, state: ProjectGenerationState): void {
   if (!storageAvailable()) return
   try {
     const active = Object.values(state.internals)
       .filter((item): item is InternalOperation => Boolean(item))
+      .filter((item) => item.snapshot.target === 'design' || item.snapshot.target === 'tasks')
       .filter((item) => isActiveStatus(item.snapshot.status))
       .map((item) => ({
         target: item.snapshot.target,
@@ -258,7 +308,7 @@ function persistActiveOperations(projectId: string, state: ProjectGenerationStat
         status: item.snapshot.status,
         startedAt: item.snapshot.startedAt,
       }))
-    const key = `${STORAGE_PREFIX}${projectId}`
+    const key = generationStorageKey(projectId)
     if (active.length === 0) {
       window.sessionStorage.removeItem(key)
     } else {
@@ -271,7 +321,7 @@ function persistActiveOperations(projectId: string, state: ProjectGenerationStat
 
 function recoverInterruptedOperations(projectId: string): void {
   if (!storageAvailable()) return
-  const key = `${STORAGE_PREFIX}${projectId}`
+  const key = generationStorageKey(projectId)
   try {
     const raw = window.sessionStorage.getItem(key)
     if (!raw) return
@@ -284,10 +334,7 @@ function recoverInterruptedOperations(projectId: string): void {
     if (!Array.isArray(parsed)) return
     const state = getState(projectId)
     for (const entry of parsed) {
-      if (
-        typeof entry.target !== 'string' ||
-        !['prd', 'ac', 'design', 'tasks'].includes(entry.target)
-      ) {
+      if (typeof entry.target !== 'string' || !['design', 'tasks'].includes(entry.target)) {
         continue
       }
       const target = entry.target as GenerationTarget
@@ -319,20 +366,57 @@ export function configureGenerationProject(
   config: GenerationProjectConfig,
 ): void {
   const existingConfig = CONFIGS.get(projectId)
-  if (existingConfig && existingConfig.queryClient !== config.queryClient) {
-    // A new query client means a fresh application (or test) session.
+  const sameIdentity =
+    existingConfig !== undefined &&
+    existingConfig.ownerId === config.ownerId &&
+    existingConfig.queryClient === config.queryClient
+  const inherited = sameIdentity ? existingConfig : undefined
+  // Nested boundaries pass only their explicit overrides; omitted services
+  // inherit the outer boundary's selection instead of silently reverting to
+  // production defaults. A fresh project/session resolves the real defaults.
+  const resolved: ResolvedGenerationProjectConfig = {
+    ownerId: config.ownerId,
+    projectId: config.projectId,
+    queryClient: config.queryClient,
+    projectService: config.projectService ?? inherited?.projectService ?? serverProjectService,
+    prdGenerationService:
+      config.prdGenerationService ?? inherited?.prdGenerationService ?? serverSpecGenerationService,
+    acGenerationService:
+      config.acGenerationService ?? inherited?.acGenerationService ?? serverAcGenerationService,
+    designGenerationService:
+      config.designGenerationService ??
+      inherited?.designGenerationService ??
+      mockDesignGenerationService,
+    taskGenerationService:
+      config.taskGenerationService ?? inherited?.taskGenerationService ?? mockTaskGenerationService,
+    planTier: config.planTier ?? inherited?.planTier,
+    prdDelayMs: config.prdDelayMs ?? inherited?.prdDelayMs,
+    acDelayMs: config.acDelayMs ?? inherited?.acDelayMs,
+    designGenerationDelayMs: config.designGenerationDelayMs ?? inherited?.designGenerationDelayMs,
+    taskGenerationDelayMs: config.taskGenerationDelayMs ?? inherited?.taskGenerationDelayMs,
+    simulatePrdOutcome: config.simulatePrdOutcome ?? inherited?.simulatePrdOutcome,
+    simulateAcOutcome: config.simulateAcOutcome ?? inherited?.simulateAcOutcome,
+  }
+
+  if (existingConfig && !sameIdentity) {
+    // A new owner or a fresh application session: abort and discard this
+    // project's in-memory generation state so another account can never
+    // observe or apply it.
     const state = getState(projectId)
     for (const internal of Object.values(state.internals)) {
       internal?.controller?.abort()
     }
     state.internals = {}
     state.operations = {}
+    CONFIGS.set(projectId, resolved)
     recoverInterruptedOperations(projectId)
     emit(projectId)
-  } else if (!existingConfig) {
+    return
+  }
+  CONFIGS.set(projectId, resolved)
+  if (!existingConfig) {
     recoverInterruptedOperations(projectId)
   }
-  CONFIGS.set(projectId, config)
 }
 
 export function subscribeGenerationProject(projectId: string, listener: () => void): () => void {
@@ -357,14 +441,14 @@ export function hasRecoverableGeneration(
   return Boolean(operation)
 }
 
-function getCachedProject(config: GenerationProjectConfig): ProjectRecord | null {
+function getCachedProject(config: ResolvedGenerationProjectConfig): ProjectRecord | null {
   const cached = config.queryClient?.getQueryData<ProjectRecord>(
     projectQueryKeys.detail(config.ownerId, config.projectId),
   )
   return cached?.id === config.projectId ? cached : null
 }
 
-function applyProjectUpdate(config: GenerationProjectConfig, updated: ProjectRecord): void {
+function applyProjectUpdate(config: ResolvedGenerationProjectConfig, updated: ProjectRecord): void {
   if (!config.queryClient) return
   config.queryClient.setQueryData<ProjectRecord>(
     projectQueryKeys.detail(config.ownerId, updated.id),
@@ -373,7 +457,7 @@ function applyProjectUpdate(config: GenerationProjectConfig, updated: ProjectRec
 }
 
 async function resolveLatestProject(
-  config: GenerationProjectConfig,
+  config: ResolvedGenerationProjectConfig,
 ): Promise<ProjectRecord | null> {
   const cached = getCachedProject(config)
   if (cached) return cached
@@ -461,7 +545,7 @@ function sameGenerationEvent(
 }
 
 function appendAssistantEvents(
-  config: GenerationProjectConfig,
+  config: ResolvedGenerationProjectConfig,
   events: readonly GenerationConversationEvent[],
 ): Promise<void> {
   if (events.length === 0) return Promise.resolve()
@@ -698,6 +782,9 @@ async function executeOperation(
       if (!internal.retry) throw new Error('Generation request is unavailable.')
       result = await internal.retry(operationId, controller.signal, reportProgress)
     }
+    if (isDurableHandle(result)) {
+      internal.serverOperationId = result.operationId
+    }
 
     if (controller.signal.aborted) {
       return
@@ -760,6 +847,8 @@ async function executeOperation(
       ])
     }
   } catch (caught) {
+    // eslint-disable-next-line no-console -- temporary diagnosis
+    console.error('[generation-manager] operation failed', caught)
     if (controller.signal.aborted) {
       if (state.internals[target]?.snapshot.operationId === operationId) {
         updateOperation(projectId, target, {
@@ -885,6 +974,13 @@ export function cancelGeneration(projectId: string, target: GenerationTarget): v
   if (!internal) return
   if (!isActiveStatus(internal.snapshot.status)) return
   internal.controller?.abort()
+  if (internal.serverOperationId) {
+    // Explicit user cancellation of durable work; a mere navigation abort
+    // never reaches this path.
+    void cancelAiOperationFn({ data: { operationId: internal.serverOperationId } }).catch(
+      () => undefined,
+    )
+  }
   updateOperation(projectId, target, {
     status: 'cancelled',
     failureKind: undefined,
@@ -898,6 +994,165 @@ export function dismissGeneration(projectId: string, target: GenerationTarget): 
   if (!internal) return
   if (isActiveStatus(internal.snapshot.status)) return
   clearOperation(projectId, target)
+}
+
+const RECOVERY_IN_FLIGHT = new Set<string>()
+
+function durableAcceptFor(
+  target: 'prd' | 'ac',
+  projectId: string,
+  config: ResolvedGenerationProjectConfig,
+): (result: unknown) => Promise<ProjectRecord> {
+  return async (result) => {
+    if (!isDurableHandle(result)) throw new Error('Generation result is unavailable.')
+    if (target === 'prd') {
+      const latest = await resolveLatestProject(config)
+      if (latest?.prdWorkspaceState) return latest
+      const accepted = await config.projectService.acceptSpecGeneration({
+        ownerId: config.ownerId,
+        projectId,
+        operationId: result.operationId,
+      })
+      applyProjectUpdate(config, accepted)
+      return accepted
+    }
+    const latest = await resolveLatestProject(config)
+    if (latest?.acWorkspaceState) return latest
+    const accepted = await config.projectService.acceptAcGeneration({
+      ownerId: config.ownerId,
+      projectId,
+      operationId: result.operationId,
+    })
+    applyProjectUpdate(config, accepted)
+    return accepted
+  }
+}
+
+function durableRetryFor(
+  operationId: string,
+  projectId: string,
+  target: 'prd' | 'ac',
+): NonNullable<InternalOperation['retry']> {
+  return async (_operationId, signal) => {
+    const state = await waitForDurableOperation({ operationId, signal })
+    if (state.kind === 'failed') {
+      throw new Error(
+        state.operation.errorMessage ??
+          (state.operation.status === 'cancelled'
+            ? 'Generation cancelled.'
+            : 'Generation failed. Please try again.'),
+      )
+    }
+    return { mode: 'durable', operationId, projectId, target }
+  }
+}
+
+function adoptRecoveredOperation(
+  project: ProjectRecord,
+  target: 'prd' | 'ac',
+  operation: AiOperationPublicRecord,
+): void {
+  const config = CONFIGS.get(project.id)
+  if (!config) return
+  const state = getState(project.id)
+  if (state.internals[target]) return
+  const conversationContext =
+    target === 'prd'
+      ? project.featureCanvasState
+        ? createSpecGenerationContext(project, project.featureCanvasState)
+        : null
+      : project.prdWorkspaceState
+        ? createAcGenerationContext(project, project.prdWorkspaceState)
+        : null
+  if (!conversationContext) return
+  const sourceRevision =
+    target === 'prd'
+      ? (project.featureCanvasState?.hierarchyRevision ?? '')
+      : (project.prdWorkspaceState?.document.documentRevision ?? '')
+  const timestamp = nowIso()
+  const snapshot: GenerationTargetOperation = {
+    projectId: project.id,
+    target,
+    operationId: operation.id,
+    status: 'preparing',
+    sourceRevision,
+    startedAt: operation.createdAt,
+    updatedAt: timestamp,
+  }
+  const internal: InternalOperation = {
+    snapshot,
+    serverOperationId: operation.id,
+    conversationContext,
+    startConversation: buildGenerationStartMessages(conversationContext),
+    saveResult: durableAcceptFor(target, project.id, config),
+  }
+  if (operation.status === 'succeeded') {
+    internal.pendingResult = {
+      mode: 'durable',
+      operationId: operation.id,
+      projectId: project.id,
+      target,
+    } satisfies DurableGenerationHandle
+  } else if (
+    operation.status === 'queued' ||
+    operation.status === 'running' ||
+    operation.status === 'cancellation_requested'
+  ) {
+    internal.retry = durableRetryFor(operation.id, project.id, target)
+  } else {
+    snapshot.status = operation.status === 'cancelled' ? 'cancelled' : 'failed'
+    snapshot.failureKind = 'generation'
+    snapshot.error =
+      operation.errorMessage ??
+      (operation.status === 'cancelled' ? 'Generation cancelled.' : 'Generation failed.')
+    state.internals[target] = internal
+    state.operations = buildOperationsSnapshot(state)
+    emit(project.id)
+    return
+  }
+  state.internals[target] = internal
+  state.operations = buildOperationsSnapshot(state)
+  emit(project.id)
+  void executeOperation(project.id, target, operation.id)
+}
+
+async function recoverTarget(project: ProjectRecord, target: 'prd' | 'ac'): Promise<void> {
+  const config = CONFIGS.get(project.id)
+  if (!config) return
+  if (target === 'prd' && project.prdWorkspaceState) return
+  if (target === 'ac' && project.acWorkspaceState) return
+  const state = getState(project.id)
+  if (state.internals[target]) return
+  const recovered =
+    target === 'prd'
+      ? await recoverSpecGenerationFn({ data: { projectId: project.id } }).catch(() => null)
+      : await recoverAcGenerationFn({ data: { projectId: project.id } }).catch(() => null)
+  if (!recovered || !recovered.ok || !recovered.operationId) return
+  const status = await getAiOperationStatusFn({
+    data: { operationId: recovered.operationId },
+  }).catch(() => null)
+  if (!status || !status.ok) return
+  adoptRecoveredOperation(project, target, status.operation)
+}
+
+/**
+ * Owner-scoped durable recovery after refresh or navigation. Reads the
+ * authoritative server operation record; SessionStorage is never proof that a
+ * Spec/AC operation exists or succeeded, and a running operation is never
+ * marked interrupted. Stops polling when the consumer unmounts without
+ * cancelling durable server work.
+ */
+export async function recoverGenerationOperations(project: ProjectRecord): Promise<void> {
+  const config = CONFIGS.get(project.id)
+  if (!config) return
+  const key = `${config.ownerId}:${project.id}`
+  if (RECOVERY_IN_FLIGHT.has(key)) return
+  RECOVERY_IN_FLIGHT.add(key)
+  try {
+    await Promise.all([recoverTarget(project, 'prd'), recoverTarget(project, 'ac')])
+  } finally {
+    RECOVERY_IN_FLIGHT.delete(key)
+  }
 }
 
 export function resetAllGenerationState(): void {
@@ -941,7 +1196,7 @@ export function startSpecGeneration(
 ): StartGenerationResult {
   const config = CONFIGS.get(projectId)
   if (!config) return { ok: false, error: 'Generation is not ready for this project yet.' }
-  if (hasCommittedPrd(args.project)) {
+  if (args.project.prdWorkspaceState) {
     return { ok: false, error: 'This project already has a Spec.' }
   }
   const { project, canvasState } = args
@@ -955,8 +1210,10 @@ export function startSpecGeneration(
     startConversation,
     sourceRevision,
     retry: async (_operationId, signal, reportProgress) => {
-      const handoff = await config.prdGenerationService.generateInitialPrd({
-        project,
+      // The project revision may have advanced with the just-persisted canvas.
+      const latest = (await resolveLatestProject(config)) ?? project
+      const outcome: PrdGenerationResult = await config.prdGenerationService.generateInitialPrd({
+        project: latest,
         canvasState,
         instruction: startConversation.instruction,
         planTier: config.planTier,
@@ -965,15 +1222,35 @@ export function startSpecGeneration(
         simulateOutcome: config.simulatePrdOutcome,
         onProgress: (partial) => reportProgress({ prd: { handoff: partial } }),
       })
+      if (outcome.mode === 'durable') {
+        // Durable operations expose honest server state, never fabricated
+        // token-by-token progress.
+        return outcome
+      }
+      const handoff = outcome.handoff
       if (handoff.projectId !== project.id || handoff.hierarchyRevision !== sourceRevision) {
         throw new GenerationSourceChangedError(
           'The project scope changed during Spec generation. Your latest scope was preserved.',
         )
       }
-      return handoff
+      return outcome
     },
     saveResult: async (result) => {
-      const handoff = result as InitialPrdHandoff
+      if (isDurableHandle(result)) {
+        const latest = await resolveLatestProject(config)
+        if (latest?.prdWorkspaceState) return latest
+        const accepted = await config.projectService.acceptSpecGeneration({
+          ownerId: config.ownerId,
+          projectId,
+          operationId: result.operationId,
+        })
+        applyProjectUpdate(config, accepted)
+        return accepted
+      }
+      if (!isHandoffResult(result)) {
+        throw new Error('Generation result is unavailable.')
+      }
+      const handoff = result.handoff
       const latest = await resolveLatestProject(config)
       if (
         latest?.featureCanvasState &&
@@ -983,7 +1260,7 @@ export function startSpecGeneration(
           'The project scope changed during Spec generation. Your latest scope was preserved.',
         )
       }
-      if (latest && hasCommittedPrd(latest)) {
+      if (latest?.prdWorkspaceState) {
         return latest
       }
       const updated = await config.projectService.completeFeaturesAndGeneratePrd({
@@ -997,6 +1274,15 @@ export function startSpecGeneration(
       return updated
     },
   })
+}
+
+function isHandoffResult(value: unknown): value is { mode: 'handoff'; handoff: InitialPrdHandoff } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { mode?: unknown }).mode === 'handoff' &&
+    (value as { handoff?: unknown }).handoff !== undefined
+  )
 }
 
 export interface StartAcGenerationArgs {
@@ -1024,17 +1310,22 @@ export function startAcGeneration(
     retry: async (operationId, signal, reportProgress) => {
       const project = await resolveLatestProject(config)
       if (!project) throw new Error('Project no longer exists.')
-      const result = await config.acGenerationService.generateAcceptanceCriteria({
-        operationId,
-        project,
-        document,
-        instruction: startConversation.instruction,
-        planTier: config.planTier,
-        signal,
-        delayMs: config.acDelayMs,
-        simulateOutcome: config.simulateAcOutcome,
-        onProgress: (partial) => reportProgress({ ac: { result: partial } }),
-      })
+      const outcome: AcGenerationServiceResult =
+        await config.acGenerationService.generateAcceptanceCriteria({
+          operationId,
+          project,
+          document,
+          instruction: startConversation.instruction,
+          planTier: config.planTier,
+          signal,
+          delayMs: config.acDelayMs,
+          simulateOutcome: config.simulateAcOutcome,
+          onProgress: (partial) => reportProgress({ ac: { result: partial } }),
+        })
+      if (outcome.mode === 'durable') {
+        return outcome
+      }
+      const result = outcome.result
       if (
         result.projectId !== project.id ||
         result.sourcePrdRevision !== document.documentRevision ||
@@ -1044,9 +1335,23 @@ export function startAcGeneration(
           'The Spec or project changed during generation. Your Spec was preserved.',
         )
       }
-      return result
+      return outcome
     },
     saveResult: async (result) => {
+      if (isDurableHandle(result)) {
+        const latest = await resolveLatestProject(config)
+        if (latest?.acWorkspaceState) return latest
+        const accepted = await config.projectService.acceptAcGeneration({
+          ownerId: config.ownerId,
+          projectId,
+          operationId: result.operationId,
+        })
+        applyProjectUpdate(config, accepted)
+        return accepted
+      }
+      if (!isAcResult(result)) {
+        throw new Error('Generation result is unavailable.')
+      }
       const latest = await resolveLatestProject(config)
       if (latest && hasCommittedAcceptanceCriteria(latest)) {
         return latest
@@ -1063,12 +1368,23 @@ export function startAcGeneration(
         ownerId: config.ownerId,
         projectId,
         prdWorkspaceState,
-        acGenerationResult: result as AcceptanceCriteriaGenerationResult,
+        acGenerationResult: result.result,
       })
       applyProjectUpdate(config, updated)
       return updated
     },
   })
+}
+
+function isAcResult(
+  value: unknown,
+): value is { mode: 'result'; result: AcceptanceCriteriaGenerationResult } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { mode?: unknown }).mode === 'result' &&
+    (value as { result?: unknown }).result !== undefined
+  )
 }
 
 export interface StartDesignGenerationArgs {

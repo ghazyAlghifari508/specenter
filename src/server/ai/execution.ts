@@ -3,9 +3,12 @@ import { NoObjectGeneratedError, Output, generateText, streamText, type Language
 import type { z } from 'zod'
 import type { AiAttemptStatus } from '@/db/schema/ai'
 import type { AiOperationType } from '@/schemas/ai'
+import { createServerLogger } from '@/server/logger'
 import { AiOperationError, classifyProviderError } from './errors'
 import { resolveExecutionLimits, type AiExecutionLimits } from './operation-definitions'
 import { extractUsageFromError, normalizeProviderUsage, type NormalizedUsage } from './usage'
+
+const log = createServerLogger({ name: 'ai-execution' })
 
 export type DomainValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] }
 
@@ -569,6 +572,17 @@ export async function executeStructured<T, V>(
       let validationErrors: string[] | null = parsed.success
         ? null
         : toValidationErrors(parsed.error.issues)
+      if (!parsed.success) {
+        // Safe diagnostics: issue paths/messages only, never generated content.
+        log.debug(
+          {
+            operationId: options.operationId,
+            operationType: options.operationType,
+            issues: validationErrors,
+          },
+          'Structured output failed schema validation',
+        )
+      }
       let value: unknown = null
       if (parsed.success) {
         if (options.validate) {
@@ -577,6 +591,14 @@ export async function executeStructured<T, V>(
             value = domainResult.value
           } else {
             validationErrors = domainResult.errors.slice(0, 12)
+            log.debug(
+              {
+                operationId: options.operationId,
+                operationType: options.operationType,
+                issues: validationErrors,
+              },
+              'Structured output failed domain validation',
+            )
           }
         } else {
           value = parsed.data

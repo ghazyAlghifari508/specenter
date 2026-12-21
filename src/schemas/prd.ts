@@ -7,28 +7,51 @@ import {
 } from './ac'
 import { z } from 'zod'
 
+/**
+ * JSON-serializable attribute values. Editor attributes cross the server
+ * function boundary, so arbitrary non-serializable values are not allowed.
+ */
+export type PrdJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | PrdJsonValue[]
+  | { [key: string]: PrdJsonValue }
+
 export interface PrdJsonMark {
   type: string
-  attrs?: Record<string, unknown>
+  attrs?: Record<string, PrdJsonValue>
 }
 
 export interface PrdJsonNode {
   type: string
-  attrs?: Record<string, unknown>
+  attrs?: Record<string, PrdJsonValue>
   content?: PrdJsonNode[]
   marks?: PrdJsonMark[]
   text?: string
 }
 
+const PrdJsonValueSchema: z.ZodType<PrdJsonValue> = z.lazy(() =>
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(PrdJsonValueSchema),
+    z.record(z.string(), PrdJsonValueSchema),
+  ]),
+)
+
 export const PrdJsonMarkSchema: z.ZodType<PrdJsonMark> = z.object({
   type: z.string().min(1),
-  attrs: z.record(z.string(), z.unknown()).optional(),
+  attrs: z.record(z.string(), PrdJsonValueSchema).optional(),
 })
 
 export const PrdJsonNodeSchema: z.ZodType<PrdJsonNode> = z.lazy(() =>
   z.object({
     type: z.string().min(1),
-    attrs: z.record(z.string(), z.unknown()).optional(),
+    attrs: z.record(z.string(), PrdJsonValueSchema).optional(),
     content: z.array(PrdJsonNodeSchema).optional(),
     marks: z.array(PrdJsonMarkSchema).optional(),
     text: z.string().optional(),

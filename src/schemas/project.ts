@@ -104,6 +104,10 @@ export const ProjectRecordSchema = z.object({
   initialPrdHandoff: InitialPrdHandoffSchema.nullable().optional(),
   prdWorkspaceState: ProjectPrdWorkspaceStateSchema.nullable().optional(),
   acWorkspaceState: AcWorkspaceStateSchema.nullable().optional(),
+  /** Monotonic write revision of the canonical Spec document (P08). */
+  prdWriteRevision: z.number().int().min(0).optional(),
+  /** Monotonic write revision of the canonical AC artifact (P08). */
+  acWriteRevision: z.number().int().min(0).optional(),
   acceptanceCriteriaGenerationResult:
     AcceptanceCriteriaGenerationResultSchema.nullable().optional(),
   taskGenerationResult: TaskGenerationResultSchema.nullable().optional(),
@@ -148,10 +152,15 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   featureCanvasState: true,
   wireframeState: true,
   initialPrdHandoff: true,
+  prdWorkspaceState: true,
+  acWorkspaceState: true,
+  downstreamArtifactStatus: true,
 }).extend({
   revision: z.number().int().min(0),
   discoveryWriteRevision: z.number().int().min(0),
   techStackWriteRevision: z.number().int().min(0),
+  prdWriteRevision: z.number().int().min(0).optional(),
+  acWriteRevision: z.number().int().min(0).optional(),
 })
 export type CanonicalProjectRecord = z.infer<typeof CanonicalProjectRecordSchema>
 

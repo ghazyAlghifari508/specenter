@@ -108,3 +108,103 @@ export const mutatePlanningArtifactFn = createServerFn({ method: 'POST' })
     const { mutatePlanningArtifact } = await import('@/server/projects/planning-artifacts')
     return mutatePlanningArtifact(data)
   })
+
+// ── P08 canonical Spec and AC workspace persistence ─────────────────────
+
+export const saveSpecDocumentFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveSpecDocument } = await import('@/server/projects/workspace-operations')
+    return saveSpecDocument(data)
+  })
+
+export const createSpecVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { createSpecVersion } = await import('@/server/projects/workspace-operations')
+    return createSpecVersion(data)
+  })
+
+export const applySpecProposalFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { applySpecProposal } = await import('@/server/projects/workspace-operations')
+    return applySpecProposal(data)
+  })
+
+export const restoreSpecVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { restoreSpecVersion } = await import('@/server/projects/workspace-operations')
+    return restoreSpecVersion(data)
+  })
+
+export const listSpecVersionsFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { listSpecVersionsOperation } = await import('@/server/projects/workspace-operations')
+    return listSpecVersionsOperation(data)
+  })
+
+export const getSpecVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { getSpecVersionOperation } = await import('@/server/projects/workspace-operations')
+    return getSpecVersionOperation(data)
+  })
+
+export const saveAcDocumentFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { saveAcDocument } = await import('@/server/projects/workspace-operations')
+    return saveAcDocument(data)
+  })
+
+export const createAcVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { createAcVersion } = await import('@/server/projects/workspace-operations')
+    return createAcVersion(data)
+  })
+
+export const applyAcProposalFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { applyAcProposal } = await import('@/server/projects/workspace-operations')
+    return applyAcProposal(data)
+  })
+
+export const restoreAcVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { restoreAcVersion } = await import('@/server/projects/workspace-operations')
+    return restoreAcVersion(data)
+  })
+
+export const listAcVersionsFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { listAcVersionsOperation } = await import('@/server/projects/workspace-operations')
+    return listAcVersionsOperation(data)
+  })
+
+export const getAcVersionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { getAcVersionOperation } = await import('@/server/projects/workspace-operations')
+    return getAcVersionOperation(data)
+  })
+
+export const acceptSpecGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { acceptSpecGeneration } = await import('@/server/projects/workspace-operations')
+    return acceptSpecGeneration(data)
+  })
+
+export const acceptAcGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { acceptAcGeneration } = await import('@/server/projects/workspace-operations')
+    return acceptAcGeneration(data)
+  })

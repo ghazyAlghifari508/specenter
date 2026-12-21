@@ -37,14 +37,16 @@ import {
   useProjectQuery,
   useSavePrdWorkspaceMutation,
 } from '@/features/projects/hooks/use-projects'
-import { hasCommittedPrd } from '@/features/projects/domain/project-lifecycle'
 import {
   artifactIsOpenable,
   GenerationWorkflowBoundary,
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
+import {
+  recoverGenerationOperations,
+  type GenerationTargetOperation,
+} from '@/features/generation/generation-manager'
 import { SpecGenerationView } from '@/features/generation/components/generation-progress'
-import type { GenerationTargetOperation } from '@/features/generation/generation-manager'
 import type {
   PrdConversation,
   PrdVersion,
@@ -60,7 +62,7 @@ import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
 import { serverProjectService } from '@/services/project-client'
 import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-assistant'
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
-import type { ProjectService } from '@/services/projects'
+import type { ProjectService, WorkspaceMutationIntent } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import { useToast } from '@/components/ui/toast'
 import { useWorkspaceImplementationActions } from '@/features/project-handoff/hooks/use-workspace-implementation'
@@ -170,7 +172,6 @@ function PrdWorkspaceSession({
   const generation = useGenerationWorkflow(project.id)
   const { activateArtifact, consumePendingReview, pendingReview, assistantOpen, setAssistantOpen } =
     assistant
-  const featureTraceability = project.initialPrdHandoff?.featureTraceability
   useEffect(() => {
     void activateArtifact('prd')
   }, [activateArtifact])
@@ -262,36 +263,64 @@ function PrdWorkspaceSession({
     }
   }, [])
 
-  // Persist workspace state with strict revision + sequence protection against out-of-order writes
+  // Persist workspace state with strict revision + sequence protection against out-of-order writes.
+  // Saves are serialized; each request carries the write revision returned by the
+  // previous accepted save, and the server rejects stale snapshots.
+  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true))
+  const prdWriteRevisionRef = useRef(project.prdWriteRevision)
+  useEffect(() => {
+    if (saveState === 'saved') {
+      prdWriteRevisionRef.current = project.prdWriteRevision
+    }
+  }, [project.prdWriteRevision, saveState])
   const persistStateNow = useCallback(
-    async (finalState: ProjectPrdWorkspaceState): Promise<boolean> => {
-      if (!isOnline) {
-        return false
-      }
-
-      const seq = saveSeqRef.current + 1
-      saveSeqRef.current = seq
-      const persistingRevision = finalState.document.documentRevision
-      setSaveState('saving')
-
-      try {
-        await saveMutation.mutateAsync({
-          projectId: project.id,
-          prdWorkspaceState: finalState,
-        })
-        if (
-          saveSeqRef.current === seq &&
-          workspaceRef.current.document.documentRevision === persistingRevision
-        ) {
-          setSaveState('saved')
+    (
+      finalState: ProjectPrdWorkspaceState,
+      mutation: WorkspaceMutationIntent = { kind: 'document' },
+    ): Promise<boolean> => {
+      const run = async (): Promise<boolean> => {
+        if (!isOnline) {
+          return false
         }
-        return true
-      } catch {
-        if (saveSeqRef.current === seq) {
-          setSaveState('error')
+        const seq = saveSeqRef.current + 1
+        saveSeqRef.current = seq
+        const localRevisionAtCall = workspaceRef.current.document.documentRevision
+        setSaveState('saving')
+        try {
+          const updated = await saveMutation.mutateAsync({
+            projectId: project.id,
+            prdWorkspaceState: finalState,
+            expectedWriteRevision: prdWriteRevisionRef.current,
+            mutation,
+          })
+          prdWriteRevisionRef.current = updated.prdWriteRevision
+          if (
+            saveSeqRef.current === seq &&
+            workspaceRef.current.document.documentRevision === localRevisionAtCall
+          ) {
+            const canonical = updated.prdWorkspaceState
+            if (canonical) {
+              const merged: ProjectPrdWorkspaceState = {
+                ...canonical,
+                conversations: finalState.conversations,
+                activeConversationId: finalState.activeConversationId,
+              }
+              workspaceRef.current = merged
+              setWorkspaceState(merged)
+            }
+            setSaveState('saved')
+          }
+          return true
+        } catch {
+          if (saveSeqRef.current === seq) {
+            setSaveState('error')
+          }
+          return false
         }
-        return false
       }
+      const next = saveChainRef.current.then(run, run)
+      saveChainRef.current = next.catch(() => false)
+      return next
     },
     [isOnline, project.id, saveMutation],
   )
@@ -426,13 +455,14 @@ function PrdWorkspaceSession({
       }
 
       try {
-        await saveMutation.mutateAsync({
-          projectId: project.id,
-          prdWorkspaceState: candidateState,
+        const saved = await persistStateNow(candidateState, {
+          kind: 'proposal',
+          baseRevision: proposal.baseRevision,
+          title: aiVersion.title,
         })
-        workspaceRef.current = candidateState
-        setWorkspaceState(candidateState)
-        setSaveState('saved')
+        if (!saved) {
+          throw new Error('The proposed changes could not be saved.')
+        }
         setReviewProposalId(null)
       } catch {
         // Persistence failed -> preserve previous document cleanly and mark apply-failed!
@@ -497,27 +527,30 @@ function PrdWorkspaceSession({
     }
 
     restoreInFlightRef.current = true
-    saveSeqRef.current += 1
     setIsRestoringVersion(true)
     setRestoreError(null)
     try {
-      const nextState = restorePrdVersion(workspaceRef.current, targetVersion, featureTraceability)
+      // The canonical server restores by version id; the locally restored
+      // state keeps the prototype project service (isolated tests) coherent.
+      const nextState = restorePrdVersion(workspaceRef.current, targetVersion)
       if (!nextState) {
         setRestoreError("Couldn't restore this version. Please try again.")
         return
       }
-
-      await saveMutation.mutateAsync({
-        projectId: project.id,
-        prdWorkspaceState: nextState,
+      const saved = await persistStateNow(nextState, {
+        kind: 'restore',
+        versionId: targetVersion.id,
       })
-      workspaceRef.current = nextState
-      setWorkspaceState(nextState)
-      setSaveState('saved')
+      if (!saved) {
+        setRestoreError("Couldn't restore this version. Please try again.")
+        return
+      }
       setRestoreTargetVersionId(null)
       setCompareVersionId(null)
       setPreviewVersionId(null)
-      setActiveSectionId(extractTocHeadings(nextState.document.content)[0]?.sectionId ?? null)
+      setActiveSectionId(
+        extractTocHeadings(workspaceRef.current.document.content)[0]?.sectionId ?? null,
+      )
       toast.add({ title: 'Version restored.', timeout: 5000 })
     } catch {
       setRestoreError("Couldn't restore this version. Please try again.")
@@ -525,7 +558,7 @@ function PrdWorkspaceSession({
       restoreInFlightRef.current = false
       setIsRestoringVersion(false)
     }
-  }, [project.id, featureTraceability, restoreTargetVersionId, saveMutation, toast])
+  }, [project.id, restoreTargetVersionId, persistStateNow, toast])
 
   // Acceptance Criteria Generation Transition (Sections 67-71): persist the
   // current Spec first, then open the AC workspace immediately while the
@@ -1071,14 +1104,28 @@ function PrdWorkspacePageContent({
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const generation = useGenerationWorkflow(projectId)
   const project = projectQuery.data ?? null
+  const isCanonicalWorkspace = projectService === serverProjectService
+
+  // Owner-scoped durable recovery of any in-flight or unaccepted Spec operation.
+  // Runs before deciding whether the workspace can render, because a pending
+  // operation is what keeps the Spec workspace openable.
+  const recoveredProjectRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!project || recoveredProjectRef.current === project.id) return
+    recoveredProjectRef.current = project.id
+    void recoverGenerationOperations(project)
+  }, [project])
 
   const initResult = useMemo(() => {
     if (!project) return null
+    // Canonical Spec content comes from PostgreSQL; the P07 prototype handoff
+    // document is never used as a silent Spec fallback.
+    if (isCanonicalWorkspace && !project.prdWorkspaceState) return null
     return initializePrdWorkspaceFromProject(project)
-  }, [project])
+  }, [project, isCanonicalWorkspace])
 
   const specOperation = generation.operationFor('prd')
-  if (project && !hasCommittedPrd(project) && specOperation) {
+  if (project && !project.prdWorkspaceState && specOperation) {
     return <SpecPendingWorkspace project={project} operation={specOperation} />
   }
 
@@ -1128,7 +1175,11 @@ function PrdWorkspacePageContent({
     return (
       <PrdLoadFailureCard
         projectName={project.name}
-        message={initResult ? initResult.error : "Couldn't initialize Spec document."}
+        message={
+          initResult
+            ? initResult.error
+            : 'No Spec document is saved yet. Generate the Spec from the Feature Canvas to open this workspace.'
+        }
         onRetry={() => void projectQuery.refetch()}
         featureCanvasProjectId={project.id}
       />

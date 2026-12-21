@@ -89,9 +89,14 @@ export { resolveAiRuntime, type AiExecutionOverrides, type ResolvedAiRuntime } f
 export {
   computePersistedStackRevision,
   discoverySourceRevisions,
+  parseStoredFeatureCanvas,
+  parseStoredInitialPrdHandoff,
+  parseStoredWireframe,
   requireCanonicalConfirmedDiscovery,
   requireDiscoveryPlanningStage,
   resolveAuthorizedAiProject,
+  resolveAuthorizedSpecProject,
+  resolveAuthorizedWorkspaceProject,
   sha256Fingerprint,
   techStackSourceRevisions,
   verifyDiscoverySourceFresh,
@@ -120,7 +125,20 @@ export { normalizeProviderUsage, hasReportedTokenUsage, type NormalizedUsage } f
 export {
   startDurableTechStackRecommendationForAccount,
   startDurableTechStackRecommendationOperation,
+  findRecoverableDurableOperation,
+  registerAndEnqueueDurableOperation,
+  type DurableEnqueue,
 } from './durable-operations'
+export {
+  startSpecGenerationForAccount,
+  startSpecGenerationOperation,
+  recoverSpecGenerationOperation,
+} from './spec-operations'
+export {
+  startAcGenerationForAccount,
+  startAcGenerationOperation,
+  recoverAcGenerationOperation,
+} from './ac-operations'
 export { cancelAiOperationOperation, getAiOperationStatusOperation } from './operation-control'
 export {
   AI_OPERATION_QUEUE,
