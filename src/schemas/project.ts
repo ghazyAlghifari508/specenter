@@ -162,6 +162,7 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   acWorkspaceState: true,
   designGenerationResult: true,
   designDirection: true,
+  taskWorkspaceState: true,
   downstreamArtifactStatus: true,
 }).extend({
   revision: z.number().int().min(0),

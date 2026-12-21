@@ -147,6 +147,20 @@ export const TaskConversationSchema = z.object({
 })
 export type TaskConversation = z.infer<typeof TaskConversationSchema>
 
+export const TaskWorkspaceSourceSchema = z.object({
+  prdRevision: z.string(),
+  acRevision: z.string(),
+  featureRevision: z.string(),
+  stackRevision: z.string(),
+  // R38.36 Design version the plan was generated against. Set only at
+  // generation (never synced forward) so a later Design change stays
+  // detectable; absent for non-UI and legacy plans.
+  designRevision: z.string().optional(),
+  generationOperationId: z.string().nullable().optional(),
+  generatedAt: z.string().nullable().optional(),
+})
+export type TaskWorkspaceSource = z.infer<typeof TaskWorkspaceSourceSchema>
+
 export const TaskVersionSourceSchema = z.enum(['generated', 'manual', 'ai-assisted', 'restored'])
 export type TaskVersionSource = z.infer<typeof TaskVersionSourceSchema>
 
@@ -158,6 +172,12 @@ export const TaskVersionSchema = z.object({
   planRevision: z.string().min(1),
   tasks: z.array(ImplementationTaskSchema),
   positions: z.record(z.string(), TaskNodePositionSchema),
+  // P10 canonical history fields. Optional so legacy browser versions remain
+  // decodable; canonical versions always carry them.
+  phases: z.array(TaskPhaseSchema).optional(),
+  workspaceSource: TaskWorkspaceSourceSchema.optional(),
+  restoredFromVersionId: z.string().optional(),
+  sequence: z.number().int().positive().optional(),
 })
 export type TaskVersion = z.infer<typeof TaskVersionSchema>
 
@@ -247,20 +267,6 @@ export const TaskCliStateSchema = z.object({
 })
 export type TaskCliState = z.infer<typeof TaskCliStateSchema>
 
-export const TaskWorkspaceSourceSchema = z.object({
-  prdRevision: z.string(),
-  acRevision: z.string(),
-  featureRevision: z.string(),
-  stackRevision: z.string(),
-  // R38.36 Design version the plan was generated against. Set only at
-  // generation (never synced forward) so a later Design change stays
-  // detectable; absent for non-UI and legacy plans.
-  designRevision: z.string().optional(),
-  generationOperationId: z.string().nullable().optional(),
-  generatedAt: z.string().nullable().optional(),
-})
-export type TaskWorkspaceSource = z.infer<typeof TaskWorkspaceSourceSchema>
-
 export const TaskWorkspaceStateSchema = z.object({
   projectId: z.string().min(1),
   artifactId: z.string().min(1),
@@ -288,10 +294,56 @@ export const TaskWorkspaceStateSchema = z.object({
   cli: TaskCliStateSchema,
   processedEventIds: z.array(z.string()),
   updatedAt: z.string(),
+  // P10 canonical concurrency preconditions. Optional for legacy browser
+  // workspaces; canonical server artifacts always include them.
+  planWriteRevision: z.number().int().min(0).optional(),
+  progressWriteRevision: z.number().int().min(0).optional(),
+  layoutRevision: z.number().int().min(0).optional(),
 })
 export type TaskWorkspaceState = z.infer<typeof TaskWorkspaceStateSchema>
 
+/**
+ * Exact canonical source provenance captured when a Build plan is generated.
+ * A composed project record is never authoritative; acceptance re-verifies
+ * every revision against PostgreSQL.
+ */
+export const ProjectBuildSourceReferencesSchema = z.object({
+  specificationDocumentId: z.string().min(1),
+  specificationDocumentRevision: z.string().min(1),
+  specificationMeaningfulRevision: z.string().min(1),
+  specificationWriteRevision: z.number().int().min(0),
+  acceptanceCriteriaDocumentId: z.string().min(1),
+  acceptanceCriteriaRevision: z.string().min(1),
+  acceptanceCriteriaWriteRevision: z.number().int().min(0),
+  acceptanceCriteriaSourcePrdRevision: z.string().optional(),
+  acceptanceCriteriaSourceMeaningfulPrdRevision: z.string().optional(),
+  featureHierarchyRevision: z.string().min(1),
+  techStackRevision: z.string(),
+  designArtifactId: z.string().optional(),
+  designVersionId: z.string().optional(),
+  designContentRevision: z.string().optional(),
+  designDirectionRevision: z.string().optional(),
+})
+export type ProjectBuildSourceReferences = z.infer<typeof ProjectBuildSourceReferencesSchema>
+
+/**
+ * Deferred browser-local Build metadata. Canonical plan content, progress,
+ * layout and history live in PostgreSQL; only unaccepted assistant proposals,
+ * conversations and the prototype CLI simulation remain in the overlay.
+ */
+export const TaskWorkspaceDeferredStateSchema = z.object({
+  conversations: z.array(TaskConversationSchema).default([]),
+  activeConversationId: z.string().nullable().default(null),
+  proposals: z.array(TaskPlanProposalSchema).default([]),
+  cli: TaskCliStateSchema.optional(),
+  processedEventIds: z.array(z.string()).default([]),
+})
+export type TaskWorkspaceDeferredState = z.infer<typeof TaskWorkspaceDeferredStateSchema>
+
 export const TASK_ARTIFACT_ID_PREFIX = 'tasks:'
+
+/** Bounded user instruction accepted for Build generation. */
+export const BUILD_MAX_INSTRUCTION_LENGTH = 2_000
 
 export function createTaskArtifactId(projectId: string): string {
   return `${TASK_ARTIFACT_ID_PREFIX}${projectId}`
