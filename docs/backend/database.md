@@ -309,3 +309,13 @@ Operational notes:
 | `tests/unit/project-workspace-compatibility-integration.test.tsx` | P05 service → server → PostgreSQL → deferred overlay compatibility flow                                |
 | `tests/unit/project-service-adapter.test.tsx`                     | P05 server adapter, write-revision preconditions, overlay compatibility, cache guard                   |
 | `drizzle.config.ts`                                               | Drizzle Kit configuration                                                                              |
+
+## P13 Administrative Tables
+
+Migration `drizzle/0013_strong_killraven.sql` (applied; rerun is a no-op):
+
+- `account_restrictions`: one active restriction per account (partial unique index), kind/status checks, expiry coherence, ownership FKs (`restrict`), revision.
+- `admin_audit_events`: append-only administrative evidence with actor FK, action/target identity, safe JSONB state summaries, outcome, idempotency and correlation identity; unique `(action_type, idempotency_key)` where present; target/actor/date indexes.
+- `worker_health`: one row per worker instance with readiness state and bounded heartbeat timestamps.
+
+No existing table is altered, and no account, subscription, payment, usage or execution record is duplicated. Details: [administration.md](administration.md).

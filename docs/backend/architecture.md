@@ -436,3 +436,14 @@ P00 documented "Free has 3 projects". Current source code confirms **Free = 1 pr
 | Pino             | Dormant                     | P14                                   |
 | Sentry           | Partially active (dev only) | P14                                   |
 | Caddy            | Planned                     | P14                                   |
+
+## P13 Administrative Architecture
+
+- **Authorization:** `src/server/admin/authorization.ts` is the only administrative authorization boundary. It derives the administrator from the session and PostgreSQL on every request; browser identity fields in the legacy `AdminService` contracts are not forwarded.
+- **Transport:** `src/services/admin-functions.ts` exposes narrow `createServerFn` endpoints with strict input schemas. Expected failures return `AdminTransportResult` unions from `src/schemas/admin.ts`; `src/services/admin-client.ts` implements `AdminService` over them. No generic endpoint accepts table names, SQL, arbitrary patches or arbitrary operation types.
+- **Read models:** `src/server/admin/*` projects canonical tables (`accounts`, Better Auth identity, `projects`, `subscriptions`, `payment_orders`, `execution_operations`, `usage_records`, `usage_periods`, `admin_audit_events`, `account_restrictions`, `worker_health`). No production `AdminDataset` is constructed.
+- **Mutations:** restrictions and audit commit in one transaction; provider reconciliation runs outside a transaction and persists its outcome afterwards; AI redrive reuses the P11 idempotent dispatch path.
+- **Server-only boundary:** every admin store imports `@tanstack/react-start/server-only`; the client imports only schemas, functions and the client service.
+- **Presentation:** the existing admin shell, pages, tables, dialogs and filters are preserved; only data sources and unavailable-action states changed.
+
+Full reference: [administration.md](administration.md).

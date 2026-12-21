@@ -303,3 +303,10 @@ and projects canonical data into the existing presentation model:
 - P13 can consume safe server-only read models: billing summary, payment
   history, effective entitlements, payment events, usage periods/ledger,
   provider usage aggregation and the P11 operational summary.
+
+## Administrative monitoring and reconciliation (P13)
+
+- Subscription monitoring reads canonical `subscriptions` through the effective-state resolver; an ended period displays as expired/Free even when the stored status is stale. Commercial usage is shown as `unconfigured` rather than as an invented percentage.
+- Payment monitoring reads `payment_orders`/`payment_events` safe fields. "Verify payment status" reuses `syncPaymentOrderFromProvider` (rate-limited, terminal-aware, provider-authoritative); administrators cannot submit a status. "Retry activation" reuses the P12 activation transaction and refuses `requires-review` transitions.
+- Grant, extend, plan-change, revoke and usage correction remain unavailable: UD01/UD03/UD09, proration, refund and correction policy are unapproved. Manually granted subscriptions, pending Snap orders and verified-but-unactivated payments are never counted as revenue.
+- A manual grant can never create a paid transaction, and a retry can never create another charge, allowance or extension.

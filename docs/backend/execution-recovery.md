@@ -290,3 +290,10 @@ Successful heartbeats are not logged. No metrics stack was added.
 - No metrics/tracing/alerting stack, dead-letter workflow or admin redrive UI
   (P13/P14).
 - Pre-migration ambiguous rows are finalized, not replayed.
+
+## Administrative monitoring and redrive (P13)
+
+- The admin operation list/detail reuse the P11 execution records: status, attempts, provider usage quality, dispatch/recovery counters, interruption reason, lease/heartbeat presence, cancellation and canonical acceptance provenance. No prompts, results or fencing tokens are projected.
+- Redrive is dispatch reconciliation only: a queued operation with zero provider attempts and an eligible account/project may re-enter the idempotent enqueue path. Terminal operations are never reset, attempt counters are never reset, and ambiguous provider execution is refused. It never creates a new generation or calls the provider.
+- Booking a usage review writes administrative audit evidence; it does not modify usage.
+- Worker readiness for administration comes from bounded `worker_health` heartbeats written by the standalone worker. Stale evidence is reported as unknown, never as a live worker. The recovery coordinator remains a single P11 implementation.

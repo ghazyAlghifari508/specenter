@@ -202,3 +202,17 @@ retries verified paid orders whose activation did not commit. Under the shipped
 (disabled) policy these steps are no-ops. The worker never holds a database lock
 during provider execution and never creates a second billing queue. See
 `docs/backend/billing.md`.
+
+## Worker health evidence (P13)
+
+The standalone worker writes one `worker_health` row per instance:
+
+- on start (state `starting`), after queue/recovery initialization (`ready`),
+  and on shutdown (`draining`, then `stopped`);
+- on a bounded 30-second heartbeat that refreshes `last_heartbeat_at`.
+
+The administrative health page treats heartbeats older than 90 seconds as
+unknown liveness, never as an active worker. Multiple worker instances are
+independent rows. Writes are best effort: a database failure is logged and does
+not crash the worker. Rows are retained as operational history; no automatic
+deletion policy is introduced.

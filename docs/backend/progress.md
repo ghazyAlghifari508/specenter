@@ -14,9 +14,9 @@
 | P07 starting HEAD      | `2f49694`                                                                                  |
 | P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                         |
 | P08 starting HEAD      | `8a7b870`                                                                                  |
-| Latest completed phase | P12 (implementation and automated verification; manual verification deferred to after P14) |
-| Current phase          | P12 (implementation complete; commercial configuration and manual verification pending)    |
-| Next phase             | P13 — Admin & Operational Backend                                                           |
+| Latest completed phase | P13 (implementation and automated verification; manual verification deferred to after P14) |
+| Current phase          | P13 (implementation complete; commercial configuration and manual verification pending)    |
+| Next phase             | P14 — Production Hardening & Release                                                       |
 | Outstanding blockers   | None technical                                                                             |
 | Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                  |
 
@@ -363,3 +363,14 @@ Implemented the billing vertical slice on top of the P02–P11 foundation
 | P03 Handoff                | `docs/backend/phases/P03.md`            |
 | P04 Handoff                | `docs/backend/phases/P04.md`            |
 | P05 Handoff                | `docs/backend/phases/P05.md`            |
+
+## P13 Summary
+
+- Administrator authorization is server-authoritative (`requireAdminActor`): session → canonical account → persisted `is_admin` → effective restriction, re-read per request.
+- Provisioning: operator-only `pnpm admin grant|revoke|list` with audit evidence, idempotency and final-usable-administrator protection. UD08 organizational policy remains unresolved.
+- Account restrictions persist in `account_restrictions` with server-time expiry, preserved history and atomic audit; they are enforced by `requireAuthenticatedAccount`, the AI access policy and the worker pre-claim check while payment notifications stay unblocked.
+- Canonical read models replace fixture data for overview, users, subscriptions, transactions, AI operations, health, catalog and audit. The production default is `adminService` from `src/services/admin-client.ts`.
+- Supported actions: suspend/ban/restore, payment status reconciliation, activation retry, safe queued-operation dispatch reconciliation and usage review. Subscription administration, usage correction and catalog/package edits remain unavailable pending commercial policy.
+- M17/M18 production authority retired; `specenter.mock-admin.v1` preserved untouched.
+- Migration `0013_strong_killraven`: `account_restrictions`, `admin_audit_events`, `worker_health`.
+- Details: [administration.md](administration.md), [phases/P13.md](phases/P13.md).

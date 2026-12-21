@@ -748,3 +748,26 @@ accounts 1--N usage_periods 1--N usage_ledger N--1 execution_operations
 Indexes: account/created indexes on payment orders and the ledger, payment
 status, provider order id (unique), account idempotency (unique), event key
 (unique), usage period start (unique) and end, partial open-reservation index.
+
+## P13 Administrative Entities (IMPLEMENTED)
+
+Migration `0013_strong_killraven`.
+
+### Entity: `account_restrictions`
+
+Purpose: persists administrative suspension/ban decisions and their lifecycle.
+Key fields: `id`, `account_id` (FK accounts), `kind` (`suspended`/`banned`), `status` (`active`/`restored`/`expired`/`superseded`), `reason`, `starts_at`, `ends_at`, `created_by_account_id`, `created_at`, `closed_at`, `closed_by_account_id`, `close_reason`, `revision`.
+Constraints: one active row per account (partial unique), kind/status checks, reason length, ban has no end / suspension has a future end, closed-state coherence, revision ≥ 0.
+
+### Entity: `admin_audit_events`
+
+Purpose: durable append-only administrative evidence.
+Key fields: `id`, `actor_account_id`, `actor_type`, `action_type`, `target_type`, `target_id`, `reason`, `previous_state`, `resulting_state`, `outcome`, `idempotency_key`, `correlation_id`, `created_at`.
+Constraints: actor type/outcome checks, administrator actor coherence, unique action+idempotency key when present, actor/action/target/date indexes.
+
+### Entity: `worker_health`
+
+Purpose: persisted worker readiness evidence for administrative health.
+Key fields: `worker_id` (PK), `state`, `started_at`, `last_heartbeat_at`, `last_recovery_at`, `last_recovery_outcome`, `stopped_at`, `updated_at`.
+
+These tables reference canonical entities and never duplicate accounts, subscriptions, payments, usage or execution records.

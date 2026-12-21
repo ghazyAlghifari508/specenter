@@ -99,3 +99,10 @@ The following capabilities are explicitly excluded from all roadmap phases:
 - **Pay-as-you-go credits** — unresolved (UD01)
 - **Separate Wireframe route** — integrated into Feature Canvas
 - **Separate List view for tasks** — replaced by Phases view
+
+P13 implementation and automated verification are complete on `fullstack`.
+Administrator authorization and provisioning, canonical administrative read
+models, persistent account restrictions, durable audit history and mock
+administration retirement are implemented. Commercial configuration and manual
+verification remain deferred. See [administration.md](administration.md) and
+[phases/P13.md](phases/P13.md).

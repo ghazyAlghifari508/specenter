@@ -342,3 +342,34 @@ Invalid signature -> 401; invalid payload -> 400; provider unavailable -> 503
 | Worker crash after claim    | Lease expires; requeue only if no provider attempt started, otherwise `interrupted`                           | Automatic (bounded) or explicit user retry |
 | Ambiguous provider outcome  | Never automatically replayed; operation finalized as `interrupted` with unknown usage preserved               | Explicit new generation                    |
 | Abandoned attempt           | Reconciled to failed with `unknown` usage; late reported usage may enrich it idempotently                     | Automatic                                  |
+
+## Administrative Workflows (P13)
+
+### Administrative restriction mutation
+
+```text
+Admin session -> requireAdminActor (DB flag + restriction)
+ -> advisory privileged lock -> lock target account
+ -> reject self / final usable admin
+ -> materialize expired active row if any
+ -> insert or restore account_restrictions (+ revision)
+ -> insert admin_audit_events (same transaction) -> commit
+```
+
+### Administrative dispatch reconciliation
+
+```text
+Admin session -> requireAdminActor -> load operation
+ -> reject terminal / running / attempted / restricted
+ -> idempotent enqueue of the existing operation row (P11 dispatch intent)
+ -> record audit outcome (no provider call, no counter reset)
+```
+
+### Administrative payment verification
+
+```text
+Admin session -> requireAdminActor -> load canonical order
+ -> P12 provider status sync (rate-limited; no transaction across the call)
+ -> P12 payment state machine / activation
+ -> persist reconciliation audit outcome
+```

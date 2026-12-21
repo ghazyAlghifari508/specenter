@@ -135,6 +135,71 @@ Blocked by unresolved commercial configuration: scenarios 12 and 13 (and the
 real-money parts of 5–6 until IDR prices are approved). Production launch
 readiness is separate from P12 implementation completion.
 
+## P13 (PENDING)
+
+All scenarios are pending. Use disposable test-owned accounts; do not restrict
+your own primary account. Nothing here has been executed in a browser.
+
+1. Administrator provisioning: create a disposable account, run
+   `pnpm admin grant --email <test-account> --reason "<test reason>"`, and
+   confirm `pnpm admin list` shows it as usable while a repeat grant reports
+   `already-administrator`.
+2. Administrator login and dashboard: sign in as that administrator, open
+   `/admin`, and confirm the overview metrics match the database (accounts,
+   active paid subscribers, verified paid revenue, new users) with no invented
+   growth or engagement numbers.
+3. Ordinary account rejection: sign in as the disposable non-administrator and
+   open `/admin`; confirm access is denied and no administrative data renders.
+4. Canonical user list and detail: search the test account, open it, and confirm
+   identity, effective plan, restriction status and real account history (no
+   fabricated sign-in events).
+5. Account suspension: suspend the ordinary account for one day with a reason;
+   confirm the status and end time appear and that a second equivalent request
+   is idempotent.
+6. Account ban and restoration: ban with the `BAN` confirmation, verify the
+   banned screen, then restore with a reason and confirm access returns while
+   the original action remains in history.
+7. Restriction in an existing session: with the ordinary account already signed
+   in, suspend it from the admin session; confirm the next protected action and
+   a page refresh are blocked without signing out and back in.
+8. Subscription monitoring: open subscriptions and a detail; confirm effective
+   status (expired periods show Free), unconfigured usage, and no fake rows.
+9. Subscription administration actions: confirm grant/extend/plan-change/revoke
+   and usage correction are unavailable with their policy explanation, and that
+   no success is simulated.
+10. Payment monitoring: open transactions and a detail; confirm amount,
+    currency, canonical status, activation state and refund/reversal visibility.
+11. Payment reconciliation: use "Verify payment status" on a test-owned order
+    and confirm it queries the provider through the canonical path without
+    letting you submit a status; repeat within 15 s and confirm no extra provider
+    request.
+12. AI operation monitoring: open AI operations and a detail; confirm attempts,
+    usage quality, recovery/cancellation evidence, and that terminal operations
+    cannot be redriven.
+13. Safe operational actions: for a queued, unattempted test operation, run the
+    dispatch reconciliation and confirm no attempt counter is reset and no
+    provider call is duplicated; review usage and confirm audit evidence.
+14. Worker health: with `pnpm worker` running, confirm the health page reports a
+    fresh ready worker; stop it and confirm the evidence becomes stale/unknown
+    rather than claiming a live worker. Provider and payment services should
+    read Unknown/Not configured, and CLI synchronization Not implemented.
+15. Audit history: confirm the P13 actions appear with the correct actor,
+    target, outcome, and that filtering by action/administrator/date and paging
+    work without loading the whole history.
+16. Administrator privilege revocation: while the administrator session is
+    open, run `pnpm admin revoke` (with another usable admin present); confirm
+    the next authoritative request is denied.
+17. Account switching: switch between administrator and ordinary sessions and
+    confirm no cached administrative data leaks to the ordinary account.
+18. Refresh persistence: refresh and reopen in another browser with the same
+    administrator account; confirm restrictions, audit history and dashboard
+    state are canonical.
+19. Light and dark theme compatibility: check the admin pages in both themes.
+
+Blocked by unresolved commercial policy: the real-money parts of scenarios 8–11
+and any subscription grant/change/revoke or usage-correction scenario. Manual
+verification remains deferred until after P14.
+
 ## Extension template for P12–P14
 
 Append new scenarios under a new phase heading. Keep the phase, scenario,

@@ -98,10 +98,12 @@ It lives outside `src/server/` because import protection denies `src/server/**` 
 
 ## Administrative authorization
 
-- Access is decided on the server from `accounts.is_admin` (`loadAdminAccess` → `allowed | denied | unauthenticated`).
+- Access is decided on the server from `accounts.is_admin` and the effective account restriction (`requireAdminActor` → `allowed | denied | unauthenticated` for the UI boundary).
+- Every administrative server function re-reads the persisted flag and restriction; a stale session snapshot, role label or browser-supplied identity grants nothing.
 - `VITE_MOCK_ADMIN_ACCOUNT_IDS` is no longer used.
 - New accounts default to `is_admin = false`.
-- **Provisioning is unresolved (UD08).** There is no approved mechanism yet for granting a real account admin rights (no allow-list, no first-user elevation). Until the user decides, no account is administrative unless the flag is set directly in the database.
+- Provisioning uses the operator-only CLI `pnpm admin grant|revoke|list` (see [administration.md](administration.md)). It never creates a default administrator, and revocation refuses to remove the final usable administrator.
+- **Organizational policy is still unresolved (UD08).** The technical mechanism exists; who should be an administrator remains a product decision.
 
 ## Authentication error handling
 
