@@ -31,16 +31,18 @@ export function RecommendationFailureCard({
 }
 
 export function FeatureGenerationFailureCard({
+  message,
   onBackToTechStack,
   onTryAgain,
 }: {
+  message?: string
   onBackToTechStack: () => void
   onTryAgain: () => void
 }) {
   return (
     <GenerationErrorView
       title="Couldn't generate scope"
-      description="You can return to your tech stack or try again."
+      description={message ?? 'You can return to your tech stack or try again.'}
       backLabel="Back to tech stack"
       onBack={onBackToTechStack}
       onRetry={onTryAgain}

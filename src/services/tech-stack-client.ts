@@ -139,6 +139,17 @@ export const serverTechStackService: TechStackService = {
         ) {
           return { ok: true, operationId, result: operation.result.result }
         }
+        if (
+          operation.status === 'failed' &&
+          operation.errorCode === 'unavailable' &&
+          operation.attemptCount === 0
+        ) {
+          return {
+            ok: false,
+            reason: 'unavailable',
+            message: 'The scope worker could not start this job. Check the worker and try again.',
+          }
+        }
         return {
           ok: false,
           reason: operation.errorCode ?? 'unavailable',

@@ -123,6 +123,7 @@ function TechStackWorkspaceSession({
   const [usageErrorVisible, setUsageErrorVisible] = useState(false)
   const [networkErrorVisible, setNetworkErrorVisible] = useState(false)
   const [validationMessage, setValidationMessage] = useState<string | null>(null)
+  const [featureGenerationError, setFeatureGenerationError] = useState<string>()
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
   const [featureStatus, setFeatureStatus] = useState<
@@ -785,6 +786,7 @@ function TechStackWorkspaceSession({
 
     setFeatureStatus(null)
     activeFeatureOperationId.current = null
+    setFeatureGenerationError(undefined)
     setPhase('generating-features')
     startDelayedGenerationVisibility()
     setUsageErrorVisible(false)
@@ -875,6 +877,9 @@ function TechStackWorkspaceSession({
           setPhase('workspace')
           return
         }
+      }
+      if (error instanceof TechStackOperationError && techStackService === serverTechStackService) {
+        setFeatureGenerationError(error.message)
       }
       setPhase('feature-gen-failed')
     } finally {
@@ -1045,6 +1050,7 @@ function TechStackWorkspaceSession({
 
       {phase === 'feature-gen-failed' ? (
         <FeatureGenerationFailureCard
+          message={featureGenerationError}
           onBackToTechStack={() => setPhase('workspace')}
           onTryAgain={() => {
             void handleGenerateFeatures()
