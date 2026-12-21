@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only'
-import { PgBoss } from 'pg-boss'
+import { PgBoss, type JobWithMetadata } from 'pg-boss'
 import { loadDatabaseConfig } from '@/db/config'
 import { createServerLogger } from '@/server/logger'
 import { summarizeAiError } from './errors'
@@ -48,14 +48,54 @@ export async function getAiOperationQueueProducer(): Promise<PgBoss> {
   return producerPromise
 }
 
-/** Enqueues the minimal `{ operationId }` job payload. */
+/**
+ * Minimal queue port used by dispatch and recovery code. Implemented with
+ * supported pg-boss APIs only; it never touches pg-boss-managed tables.
+ */
+export interface AiOperationQueuePort {
+  getJob(operationId: string): Promise<JobWithMetadata<AiOperationQueuePayload> | null>
+  send(operationId: string): Promise<string | null>
+  deleteJob(jobId: string): Promise<void>
+}
+
+/**
+ * The pg-boss job id is the operation id. Enqueue therefore becomes
+ * idempotent through pg-boss's own `ON CONFLICT DO NOTHING` insert: a duplicate
+ * dispatch returns null and can never create a second active job for the same
+ * operation. A job that already exists in any state is discoverable with
+ * `getJobById` and reconciled explicitly.
+ */
+export function createAiOperationQueuePort(
+  boss: PgBoss,
+  queueName: string = AI_OPERATION_QUEUE,
+): AiOperationQueuePort {
+  return {
+    getJob: (operationId) => boss.getJobById<AiOperationQueuePayload>(queueName, operationId),
+    send: (operationId) =>
+      boss.send(
+        queueName,
+        { operationId },
+        {
+          id: operationId,
+          retryLimit: AI_OPERATION_QUEUE_OPTIONS.retryLimit,
+          expireInSeconds: AI_OPERATION_QUEUE_OPTIONS.expireInSeconds,
+        },
+      ),
+    deleteJob: async (jobId) => {
+      await boss.deleteJob(queueName, jobId)
+    },
+  }
+}
+
+/** Producer-backed queue port for web-process dispatch. */
+export async function getWebAiOperationQueuePort(): Promise<AiOperationQueuePort> {
+  return createAiOperationQueuePort(await getAiOperationQueueProducer())
+}
+
+/** Enqueues the minimal `{ operationId }` job payload idempotently. */
 export async function enqueueAiOperation(operationId: string): Promise<string | null> {
-  const boss = await getAiOperationQueueProducer()
-  const payload: AiOperationQueuePayload = { operationId }
-  return boss.send(AI_OPERATION_QUEUE, payload, {
-    retryLimit: AI_OPERATION_QUEUE_OPTIONS.retryLimit,
-    expireInSeconds: AI_OPERATION_QUEUE_OPTIONS.expireInSeconds,
-  })
+  const port = await getWebAiOperationQueuePort()
+  return port.send(operationId)
 }
 
 /** Stops the send-only producer (used by tests/shutdown paths). */

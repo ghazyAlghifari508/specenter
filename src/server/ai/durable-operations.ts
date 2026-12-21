@@ -32,11 +32,13 @@ import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } f
 import {
   finalizeOperationFailure,
   getOperationById,
+  recordDispatchAttempt,
   registerOperation,
   setOperationWorkerJobId,
   type AiOperationRow,
 } from './operations-store'
 import { enqueueAiOperation } from './queue'
+import { DEFAULT_AI_RELIABILITY_CONFIG } from './reliability-config'
 import { resolveAiRuntime, type AiExecutionOverrides } from './runtime'
 import { authenticateAiInput } from './transport-helpers'
 
@@ -99,6 +101,20 @@ function resolveCanonicalDiscoveryInput(
 }
 
 export type DurableEnqueue = (operationId: string) => Promise<string | null>
+
+/**
+ * Resolves an already-existing pg-boss job for an operation. Dispatch is
+ * idempotent by operation id, so a null send result is reconciled instead of
+ * being treated as proof that no usable job exists.
+ */
+export type DurableJobLookup = (operationId: string) => Promise<{ id: string } | null>
+
+async function defaultDurableJobLookup(operationId: string): Promise<{ id: string } | null> {
+  const { getWebAiOperationQueuePort } = await import('./queue')
+  const port = await getWebAiOperationQueuePort()
+  const job = await port.getJob(operationId)
+  return job ? { id: job.id } : null
+}
 
 export async function startDurableTechStackRecommendationForAccount(
   accountId: string,
@@ -172,6 +188,8 @@ export async function registerAndEnqueueDurableOperation(input: {
   executableInput: NonNullable<AiOperationRow['executableInput']>
   sourceRevisions: NonNullable<AiOperationRow['sourceRevisions']>
   enqueue: DurableEnqueue
+  lookupJob?: DurableJobLookup
+  maxDispatchAttempts?: number
 }): Promise<StartDurableTechStackRecommendationResult> {
   const {
     operationId,
@@ -183,6 +201,8 @@ export async function registerAndEnqueueDurableOperation(input: {
     executableInput,
     sourceRevisions,
     enqueue,
+    lookupJob = defaultDurableJobLookup,
+    maxDispatchAttempts = DEFAULT_AI_RELIABILITY_CONFIG.maxDispatchAttempts,
   } = input
   const existingBefore = await getOperationById(operationId).catch(() => null)
   const reuseAllowed = canReuseExistingOperation(existingBefore, {
@@ -222,6 +242,16 @@ export async function registerAndEnqueueDurableOperation(input: {
     }
   }
 
+  log.info(
+    {
+      operationId,
+      operationType,
+      executionMode: 'worker',
+      registration: registration.status,
+    },
+    'Durable AI operation registered',
+  )
+
   if (registration.status === 'existing') {
     const existing = registration.operation
     if (existing.status === 'failed' || existing.status === 'cancelled') {
@@ -229,12 +259,12 @@ export async function registerAndEnqueueDurableOperation(input: {
     }
     if (existing.status === 'queued' && existing.workerJobId === null) {
       // Recovery for an operation registered before an interrupted enqueue.
-      return enqueueRegisteredOperation(existing.id, enqueue)
+      return enqueueRegisteredOperation(existing.id, enqueue, lookupJob, maxDispatchAttempts)
     }
     return { ok: true, operationId: existing.id }
   }
 
-  return enqueueRegisteredOperation(operationId, enqueue)
+  return enqueueRegisteredOperation(operationId, enqueue, lookupJob, maxDispatchAttempts)
 }
 
 export async function startFeatureGenerationOperation(
@@ -365,7 +395,46 @@ export async function recoverFeatureGenerationOperation(input: unknown, request?
 async function enqueueRegisteredOperation(
   operationId: string,
   enqueue: DurableEnqueue,
+  lookupJob: DurableJobLookup,
+  maxDispatchAttempts: number,
 ): Promise<StartDurableTechStackRecommendationResult> {
+  const existingJob = await lookupJob(operationId).catch(() => null)
+  if (existingJob) {
+    await persistWorkerJobId(operationId, existingJob.id)
+    return { ok: true, operationId }
+  }
+
+  const dispatch = await recordDispatchAttempt({
+    operationId,
+    maxAttempts: maxDispatchAttempts,
+  }).catch(() => null)
+  if (!dispatch) {
+    const current = await getOperationById(operationId).catch(() => null)
+    if (
+      current &&
+      (current.status === 'running' ||
+        current.status === 'cancellation_requested' ||
+        current.status === 'succeeded')
+    ) {
+      // Another dispatcher or worker already owns this operation.
+      return { ok: true, operationId }
+    }
+    if (current?.status === 'queued') {
+      // Bounded dispatch budget exhausted: terminalize honestly instead of
+      // leaving an operation queued forever.
+      await finalizeOperationFailure(operationId, {
+        code: 'unavailable',
+        message: safeFailureMessage('unavailable'),
+      }).catch(() => null)
+    }
+    return {
+      ok: false,
+      reason: 'unavailable',
+      message: safeFailureMessage('unavailable'),
+      operationId,
+    }
+  }
+
   let jobId: string | null = null
   try {
     jobId = await enqueue(operationId)
@@ -376,12 +445,17 @@ async function enqueueRegisteredOperation(
     )
   }
   if (!jobId) {
-    // Explicit compensation: never leave a queued operation reported as
-    // successfully scheduled when pg-boss rejected or lost the enqueue.
-    await finalizeOperationFailure(operationId, {
-      code: 'unavailable',
-      message: safeFailureMessage('unavailable'),
-    }).catch(() => null)
+    // Idempotent dispatch: the job may already exist even though this send
+    // reported no new row.
+    jobId = (await lookupJob(operationId).catch(() => null))?.id ?? null
+  }
+  if (!jobId) {
+    // The operation row remains the durable dispatch intent; bounded
+    // reconciliation retries it instead of falsely reporting success.
+    log.error(
+      { operationId, dispatchAttempts: dispatch.dispatchAttempts },
+      'Durable AI operation dispatch failed; left queued for bounded reconciliation',
+    )
     return {
       ok: false,
       reason: 'unavailable',
@@ -389,20 +463,24 @@ async function enqueueRegisteredOperation(
       operationId,
     }
   }
+  await persistWorkerJobId(operationId, jobId)
+  return { ok: true, operationId }
+}
+
+async function persistWorkerJobId(operationId: string, jobId: string): Promise<void> {
   try {
     const updated = await setOperationWorkerJobId(operationId, jobId)
     if (!updated) {
       log.warn({ operationId, jobId }, 'Enqueued AI operation job id was not persisted')
     }
   } catch (error) {
-    // The job is already enqueued and the operation row is queued; record the
-    // correlation gap safely rather than claiming cross-store atomicity.
+    // The job is already enqueued and the operation row is nonterminal; record
+    // the correlation gap safely rather than claiming cross-store atomicity.
     log.error(
       { operationId, jobId, error: summarizeAiError(error) },
       'Failed to persist AI operation job id',
     )
   }
-  return { ok: true, operationId }
 }
 
 export async function startDurableTechStackRecommendationOperation(

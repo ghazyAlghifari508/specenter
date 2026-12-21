@@ -86,6 +86,7 @@ export const AI_FAILURE_REASON_VALUES = [
   'invalid-output',
   'concurrency-limit',
   'unavailable',
+  'interrupted',
 ] as const
 export const AiFailureReasonSchema = z.enum(AI_FAILURE_REASON_VALUES)
 export type AiFailureReason = z.infer<typeof AiFailureReasonSchema>

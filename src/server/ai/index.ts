@@ -159,6 +159,28 @@ export {
   type AiOperationQueuePayload,
 } from './worker-protocol'
 export {
+  createAiOperationQueuePort,
+  getWebAiOperationQueuePort,
+  type AiOperationQueuePort,
+} from './queue'
+export {
+  createExecutionOwnerId,
+  executionAuthorityFor,
+  type ExecutionAuthority,
+} from './execution-authority'
+export {
+  DEFAULT_AI_RELIABILITY_CONFIG,
+  loadAiReliabilityConfig,
+  type AiReliabilityConfig,
+} from './reliability-config'
+export {
+  runRecoveryCycle,
+  startRecoveryCoordinator,
+  type RecoveryCoordinatorHandle,
+  type RecoveryCycleReport,
+} from './recovery'
+export { getAiOperationalSummary, type AiOperationalSummary } from './recovery-store'
+export {
   createAiStreamResponse,
   encodeSseEvent,
   type AiStreamRunContext,

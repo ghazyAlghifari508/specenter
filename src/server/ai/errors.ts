@@ -192,6 +192,7 @@ const SAFE_MESSAGE_BY_REASON: Record<AiFailureReason, string> = {
   'invalid-output': 'The AI model returned an invalid response. Please try again.',
   'concurrency-limit': 'Too many AI requests are running for this account. Wait for one to finish.',
   unavailable: 'AI generation is temporarily unavailable. Please try again.',
+  interrupted: 'Generation was interrupted before it completed. Retry to generate again.',
 }
 
 export function safeFailureMessage(reason: AiFailureReason): string {
