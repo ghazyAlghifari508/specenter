@@ -235,28 +235,48 @@ Layout:   lock project → Build artifact; check layout revision; validate
 8. COMMIT
 ```
 
-### Usage Reservation
+### Usage Reservation (P12, only when a commercial policy is enabled)
 
 ```
-1. Check entitlement (plan, status)
-2. Check balance (monthly + extra >= requested)
-3. BEGIN transaction
-4. UPDATE usage_balance (reserve amount)
-5. INSERT execution_operation (status='pending')
-6. COMMIT
+1. Registration transaction:
+   a. INSERT execution_operation (idempotent by operation id)
+   b. Resolve effective subscription (canonical state, server time)
+   c. Ensure usage_period (account + period start, idempotent)
+   d. INSERT usage_ledger (operation_id unique, entry_type='reserved')
+   e. UPDATE usage_periods
+      SET reserved = reserved + cost
+      WHERE allowance - reserved - consumed >= cost   -- single conditional UPDATE
+   f. COMMIT (operation and reservation together)
+2. Provider execution (no database lock held)
+3. Terminal settlement:
+   a. Guarded UPDATE usage_ledger reserved -> settled|released (by policy)
+   b. UPDATE usage_periods (reserved - amount, consumed + amount if settled)
+   c. COMMIT
+4. Recovery cycle reconciles terminal operations with open reservations
 ```
 
-### Payment Webhook
+Under the shipped policy (disabled) no reservation is created and the interim
+authenticated planning access applies unchanged.
+
+### Payment Webhook (P12)
 
 ```
-1. Verify signature (Midtrans webhook)
-2. Idempotency check (provider reference)
-3. BEGIN transaction
-4. UPDATE transaction status
-5. UPDATE subscription (plan, period, status)
-6. INSERT invoice
-7. COMMIT
+1. Bound body size, safe JSON parse, strict provider schema
+2. Verify sha512(order_id + status_code + gross_amount + server_key)
+   with a timing-safe comparison
+3. Fetch official provider status (authority; notification is a trigger)
+4. BEGIN transaction
+5. Lock subscriptions row, then payment_orders row (consistent order)
+6. INSERT payment_events (deterministic event_key, on conflict -> duplicate)
+7. Validate provider order identity, amount and currency against the order
+8. Map documented provider status -> internal payment state (no regression)
+9. If verified paid: activate subscription atomically
+   (idempotent per activation_status; unresolved transitions -> requires-review)
+10. Update event outcome, COMMIT (respond 200 only after commit)
 ```
+
+Invalid signature -> 401; invalid payload -> 400; provider unavailable -> 503
+(provider retries). No raw payload is stored or logged.
 
 ## Revision Semantics
 

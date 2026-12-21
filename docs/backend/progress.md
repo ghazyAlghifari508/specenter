@@ -14,9 +14,9 @@
 | P07 starting HEAD      | `2f49694`                                                                                  |
 | P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                         |
 | P08 starting HEAD      | `8a7b870`                                                                                  |
-| Latest completed phase | P10 (implementation and automated verification; manual verification deferred to after P14) |
-| Current phase          | P11 (implementation and automated verification complete; manual verification deferred)     |
-| Next phase             | P12 — Subscription, Usage & Midtrans                                                       |
+| Latest completed phase | P12 (implementation and automated verification; manual verification deferred to after P14) |
+| Current phase          | P12 (implementation complete; commercial configuration and manual verification pending)    |
+| Next phase             | P13 — Admin & Operational Backend                                                           |
 | Outstanding blockers   | None technical                                                                             |
 | Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                  |
 
@@ -36,6 +36,7 @@
 | P09   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P09 commits)                   |
 | P10   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P10 commits)                   |
 | P11   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P11 commits)                   |
+| P12   | Implementation and automated verification complete; commercial configuration pending; manual checklist pending | `fullstack` | (P12 commits)                   |
 
 ## Branch Summary
 
@@ -154,6 +155,35 @@ Implemented durable execution reliability around the existing P06–P10 architec
 - Worker lifecycle: readiness distinct from liveness, draining, `offWork`, graceful stop with provider abort at the deadline, nonterminal handoff to recovery, single resource close.
 - Generation manager: queued versus running presentation, bounded status backoff, interrupted presentation, and correct retry responsibility (acceptance/status/new generation).
 - Documentation: `docs/backend/execution-recovery.md`, `docs/backend/phases/P11.md`, `docs/backend/manual-verification.md`, and updates to ai-execution/architecture/data-model/database/workflows/decisions/migration-matrix/roadmap/progress and `worker/README.md`.
+
+## P12 Summary
+
+Implemented the billing vertical slice on top of the P02–P11 foundation
+(details in [billing.md](billing.md) and [phases/P12.md](phases/P12.md)):
+
+- Canonical PostgreSQL billing schema (migration `drizzle/0012_sudden_chat.sql`):
+  `subscriptions`, `payment_orders`, `payment_events`, `usage_periods`,
+  `usage_ledger`, with ownership FKs, unique idempotency constraints, checks and
+  indexes.
+- Authoritative pricing/entitlement catalog: plan identity, project limits and
+  features from the shared pricing catalog; payable Midtrans amounts are
+  explicitly configured IDR integers (no exchange rate) and unconfigured
+  amounts make checkout unavailable.
+- Effective subscription resolution by server time (expired periods are not
+  entitled), idempotent Free initialization, and atomic project-limit
+  enforcement under an account-scoped advisory lock.
+- Commercial usage policy boundary (explicitly disabled until UD01/UD02/UD03/
+  UD09 approval), usage periods, atomic reservation at operation registration,
+  idempotent settlement/release and recovery-cycle reconciliation; provider
+  token usage remains separate.
+- Real Midtrans Snap sandbox checkout, immutable purchase snapshots,
+  idempotent payment orders, signed notification endpoint with provider status
+  verification, explicit payment state machine, deduplicated events, and
+  atomic verified subscription activation with unresolved transitions marked
+  for review.
+- Billing UI reads canonical server data (dashboard, checkout, payment status,
+  history) while production defaults to the canonical service; prototype
+  billing remains only as isolated test fixtures. Billing F19 root cause fixed.
 
 ## Completed Migration Responsibilities
 

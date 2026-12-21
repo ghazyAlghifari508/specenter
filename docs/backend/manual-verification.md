@@ -81,6 +81,60 @@ project you care about; recovery may finalize interrupted operations.
     resources once, and leaves any in-flight operation recoverable rather than
     falsely succeeded.
 
+## P12 (PENDING)
+
+All scenarios are pending. Do not execute them now. Billing sandbox checks
+require the already configured Midtrans sandbox credentials; none of these
+checks has been performed in a browser.
+
+1. Public pricing consistency: open `/pricing` and confirm Free/Starter/Pro/Max
+   names, project limits (1/3/Unlimited/Unlimited) and feature availability
+   match the authenticated billing modal, including the "Coming soon" labels
+   for AI Agent implementation and extra credit purchases.
+2. Default Free entitlement: sign in as an account with no billing history and
+   confirm Plan & billing shows Free with no paid entitlements.
+3. Project limit behavior: on a Free account, create one project, then confirm
+   a second creation is blocked with an actionable project-limit message;
+   archive the project and confirm it still counts; restore it.
+4. Billing dashboard retrieval: open Plan & billing and confirm plan, period,
+   usage (or the honest "not configured" state), and history come from the
+   server with no prototype localStorage dependence.
+5. Midtrans Snap opening: with configured IDR checkout amounts, choose a paid
+   plan, confirm the order summary amount is server-resolved, and open Snap.
+6. Sandbox checkout completion: complete a sandbox payment in the Snap UI and
+   confirm the app does not show a paid plan until the server verifies it.
+7. Pending payment behavior: start a payment, leave it pending, and confirm
+   the payment page reports pending and offers a bounded status refresh.
+8. Checkout cancellation: close Snap without paying and confirm no
+   subscription change and no fake success message.
+9. Actual external notification delivery: confirm Midtrans can reach
+   `/api/midtrans/notification` from outside the machine (requires a public
+   URL/tunnel; localhost may not be reachable). This is not verified
+   automatically.
+10. Verified subscription activation: after a sandbox settlement, confirm the
+    account shows the paid plan with a coherent period and that a duplicate
+    notification does not extend it twice.
+11. Payment history: confirm the payment appears once with its amount,
+    currency, status and date; refunds/reversals are recorded without
+    inventing a subscription revocation.
+12. Usage allowance behavior under an approved policy: BLOCKED until an
+    approved commercial usage policy exists (UD01/UD02/UD03).
+13. Usage reservation and settlement: BLOCKED until an approved commercial
+    usage policy exists.
+14. Subscription expiration: let a sandbox-paid period end (or use a seeded
+    expired period) and confirm the effective plan returns to Free while the
+    expired plan remains visible, and project creation respects the Free limit.
+15. Relevant account-isolation scenarios: open billing in a second browser as
+    another account and confirm no billing data from the first account is
+    shown; a foreign payment order id is reported as not found.
+16. Refresh and cross-browser billing persistence: refresh and reopen in
+    another browser with the same account; confirm the same canonical billing
+    state is shown.
+
+Blocked by unresolved commercial configuration: scenarios 12 and 13 (and the
+real-money parts of 5–6 until IDR prices are approved). Production launch
+readiness is separate from P12 implementation completion.
+
 ## Extension template for P12–P14
 
 Append new scenarios under a new phase heading. Keep the phase, scenario,

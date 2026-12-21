@@ -630,3 +630,121 @@ Only created if CLI/agent integration is confirmed as an active product capabili
 | created_at       | timestamptz | NOT NULL |                         |
 
 Only created if admin audit logging is confirmed as a requirement.
+
+---
+
+## P12 Billing Entities (IMPLEMENTED)
+
+Migration `drizzle/0012_sudden_chat.sql`. All monetary amounts are integers in
+the smallest currency unit with an ISO currency code (no floating point).
+Ownership is `accounts.id` (never a Better Auth identity).
+
+### Entity: `subscriptions`
+
+One row per account (unique `account_id`). Default Free row initialized
+idempotently.
+
+| Field                  | Type        | Nullable | Description                                     |
+| ---------------------- | ----------- | -------- | ----------------------------------------------- |
+| id                     | uuid        | NOT NULL | Primary key                                     |
+| account_id             | uuid        | NOT NULL | FK accounts.id (restrict), unique               |
+| plan_id                | text        | NOT NULL | free, starter, pro, max                         |
+| status                 | text        | NOT NULL | free, active, ending, expired                   |
+| billing_interval       | text        | NULLABLE | monthly, yearly                                 |
+| period_start           | timestamptz | NULLABLE | Paired with period_end                          |
+| period_end             | timestamptz | NULLABLE | Required for paid statuses                      |
+| cancel_at_period_end   | boolean     | NOT NULL | Non-renewal flag                                |
+| scheduled_plan_id      | text        | NULLABLE | Displayed only; execution requires UD09         |
+| source_payment_order_id | uuid       | NULLABLE | Provenance of the current paid period           |
+| revision               | integer     | NOT NULL | Optimistic concurrency (>= 0)                    |
+| created_at/updated_at  | timestamptz | NOT NULL |                                                 |
+
+Checks: valid plan/status/interval, coherent period pair, paid statuses have a
+period end, Free has none, non-negative revision.
+
+### Entity: `payment_orders`
+
+Internal payment order with an immutable purchase snapshot.
+
+| Field                              | Type        | Nullable | Description                                     |
+| ---------------------------------- | ----------- | -------- | ----------------------------------------------- |
+| id                                 | uuid        | NOT NULL | Primary key                                     |
+| account_id                         | uuid        | NOT NULL | FK accounts.id (restrict)                       |
+| plan_id / billing_interval / purpose | text       | NOT NULL | subscribe/upgrade/renew                         |
+| amount / currency                  | integer/text | NOT NULL | Immutable snapshot of the payable amount        |
+| provider / provider_order_id       | text        | NOT NULL | Midtrans; unique provider order id               |
+| status                             | text        | NOT NULL | created, pending, paid, failed, expired, refunded, partially_refunded, disputed |
+| snap_token / snap_redirect_url     | text        | NULLABLE | Checkout metadata (never logged)                |
+| expires_at                         | timestamptz | NULLABLE |                                                 |
+| idempotency_key                    | text        | NOT NULL | Unique per account                             |
+| purchase_snapshot                  | jsonb       | NOT NULL | Plan, price, currency, policy version           |
+| activation_status                  | text        | NOT NULL | not-required, pending, applied, requires-review |
+| activation_note                    | text        | NULLABLE | Unresolved transition reason                    |
+| provider_status / provider_verified_at | text/timestamptz | NULLABLE | Last verified provider state        |
+| checkout_error                     | text        | NULLABLE | Safe internal code                              |
+| paid_at                            | timestamptz | NULLABLE | Coherent with terminal states                   |
+| created_at/updated_at              | timestamptz | NOT NULL |                                                 |
+
+Checks: valid plan/interval/purpose/status/activation status, amount > 0,
+currency length, `paid_at` only for paid-family states.
+
+### Entity: `payment_events`
+
+Verified provider evidence processing record.
+
+| Field            | Type        | Nullable | Description                                   |
+| ---------------- | ----------- | -------- | --------------------------------------------- |
+| id               | uuid        | NOT NULL | Primary key                                   |
+| payment_order_id | uuid        | NOT NULL | FK payment_orders.id (restrict)                |
+| event_key        | text        | NOT NULL | Unique deterministic deduplication identity   |
+| provider_status  | text        | NOT NULL | Provider transaction status                   |
+| internal_status  | text        | NOT NULL | Internal state after processing               |
+| outcome          | text        | NOT NULL | applied, ignored, rejected, requires-review    |
+| metadata         | jsonb       | NOT NULL | Safe provider metadata only                   |
+| received_at/processed_at | timestamptz | NOT NULL/NULLABLE |                                     |
+
+### Entity: `usage_periods`
+
+Commercial usage period per account. `allowance` NULL means unconfigured
+(never unlimited).
+
+| Field                       | Type        | Nullable | Description                        |
+| --------------------------- | ----------- | -------- | ---------------------------------- |
+| id                          | uuid        | NOT NULL | Primary key                        |
+| account_id                  | uuid        | NOT NULL | FK accounts.id (restrict)          |
+| period_start / period_end   | timestamptz | NOT NULL | Unique (account_id, period_start) |
+| policy_version              | text        | NOT NULL | Interpreted with the ledger        |
+| allowance                   | integer     | NULLABLE | Approved allowance or NULL         |
+| reserved / consumed / revision | integer  | NOT NULL | Non-negative counters              |
+| created_at/updated_at       | timestamptz | NOT NULL |                                    |
+
+Checks: `period_end > period_start`, non-negative allowance/totals.
+
+### Entity: `usage_ledger`
+
+One commercial accounting row per logical AI operation.
+
+| Field            | Type        | Nullable | Description                                  |
+| ---------------- | ----------- | -------- | -------------------------------------------- |
+| id               | uuid        | NOT NULL | Primary key                                  |
+| account_id       | uuid        | NOT NULL | FK accounts.id (restrict)                    |
+| usage_period_id  | uuid        | NOT NULL | FK usage_periods.id (restrict)               |
+| operation_id     | uuid        | NOT NULL | FK execution_operations.id (restrict), unique |
+| entry_type       | text        | NOT NULL | reserved, settled, released                  |
+| unit_amount      | integer     | NOT NULL | Commercial units (>= 0)                      |
+| policy_version   | text        | NOT NULL | Historical interpretation                    |
+| outcome          | text        | NULLABLE | success, failure, cancelled, interrupted, unknown |
+| settled_at       | timestamptz | NULLABLE |                                              |
+| created_at/updated_at | timestamptz | NOT NULL |                                          |
+
+### Relationships and indexes
+
+```text
+accounts 1--1 subscriptions
+accounts 1--N payment_orders 1--N payment_events
+accounts 1--N usage_periods 1--N usage_ledger N--1 execution_operations
+```
+
+Indexes: account/created indexes on payment orders and the ledger, payment
+status, provider order id (unique), account idempotency (unique), event key
+(unique), usage period start (unique) and end, partial open-reservation index.

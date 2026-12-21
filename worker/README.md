@@ -193,3 +193,12 @@ existing 480-second job expiration. Provider repair shares the three-attempt
 budget. A queued operation stays pending until a worker processes it.
 Restart an older local worker after updating code so it recognizes the new
 operation. Recovery is shared P11 infrastructure (see the P11 Recovery Model above).
+
+## Billing settlement and reconciliation (P12)
+
+When a commercial usage policy is enabled, the worker's existing recovery
+cycle also reconciles open commercial reservations for terminal operations and
+retries verified paid orders whose activation did not commit. Under the shipped
+(disabled) policy these steps are no-ops. The worker never holds a database lock
+during provider execution and never creates a second billing queue. See
+`docs/backend/billing.md`.

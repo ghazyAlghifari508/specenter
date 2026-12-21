@@ -262,6 +262,33 @@ Unit tests for database configuration (`tests/unit/database-config.test.ts`) do 
 | Migration generates empty output    | No schema changes detected                 | Normal when schema is unchanged        |
 | Tests fail with DB connection error | Test running without DATABASE_URL          | Only `database-config.test.ts` is unit |
 
+
+## P12 Billing Tables
+
+Migration `0012_sudden_chat` adds five tables (full field reference in
+[data-model.md](data-model.md#p12-billing-entities-implemented)):
+
+| Table            | Purpose                                                        |
+| ---------------- | -------------------------------------------------------------- |
+| `subscriptions`  | One effective subscription per application account (Free default) |
+| `payment_orders` | Immutable purchase snapshot + Midtrans order identity/state    |
+| `payment_events` | Verified provider evidence and deterministic deduplication      |
+| `usage_periods`  | Commercial usage period, allowance, reserved/consumed totals    |
+| `usage_ledger`   | One reservation/settlement row per logical AI operation         |
+
+Operational notes:
+
+- All billing rows are owned by `accounts.id`; deletion is restricted while
+  account-retention policy (UD04) is unresolved.
+- Amounts are integer minor units with a currency code; no floating point.
+- Uniqueness is the correctness boundary: `(account_id, idempotency_key)` and
+  `provider_order_id` for payments, `event_key` for events,
+  `(account_id, period_start)` for periods, `operation_id` for the ledger.
+- The application never writes pg-boss-managed schema; billing reconciliation
+  uses the application tables only.
+- Existing data is preserved: the migration only creates new tables, indexes
+  and constraints.
+
 ## Source Files
 
 | File                                                              | Responsibility                                                                                         |

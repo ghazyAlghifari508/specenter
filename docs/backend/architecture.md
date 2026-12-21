@@ -21,7 +21,7 @@
 | Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE                      |
 | Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE                      |
 | Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE                      |
-| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (mock)               |
+| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (server billing; mock test-only) |
 | Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock)               |
 | Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE                      |
 | Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock)               |
@@ -105,7 +105,7 @@
 | **Build**               | Task decomposition, dependencies, kanban, canvas                | Task plans, tasks, phases                  | P10                  |
 | **Workspace Assistant** | Composer, proposals, conversation history                       | Conversations, proposals                   | P08–P10              |
 | **AI Execution**        | Operation registration, provider dispatch, output validation    | Execution records, operation metadata      | P06                  |
-| **Billing & Usage**     | Subscriptions, usage accounting, plan enforcement               | Subscriptions, usage records, transactions | P12                  |
+| **Billing & Usage**     | Subscriptions, usage accounting, plan enforcement               | Subscriptions, payment orders, usage periods/ledger | P12                  |
 | **Admin**               | User management, operational oversight                          | (Derived from authoritative data)          | P13                  |
 
 ## Authentication and Authorization
@@ -389,7 +389,7 @@ Unknown usage stays null/`missing`/`unknown`; usage is idempotent per attempt (`
 ### Entitlement Enforcement (Foundational, P06)
 
 - `evaluateAiOperationAccess()` (`src/server/ai/access-policy.ts`) checks the active authenticated account, project ownership/deletion, an authoritative entitlement hook (currently no server subscription source → null), and an interim 3-active-operation operational safeguard.
-- P06 does not trust browser-local billing state, does not invent paid-plan quotas, and does not claim commercial quota enforcement. Authoritative commercial policy/allowance enforcement attaches at this boundary in P12 (UD03/UD02 unresolved).
+- P12 attaches the authoritative entitlement resolver at this boundary (`resolveAccountEntitlements` from canonical PostgreSQL billing). No mock browser billing is trusted and no paid-plan quota is fabricated; commercial usage enforcement stays disabled until UD01/UD02/UD03/UD09 are approved. See [billing.md](billing.md).
 - A reserved future entitlement hook exists; no P06 feature is gated by fabricated commercial limits.
 
 ### Note on P00 Discrepancy
@@ -432,7 +432,7 @@ P00 documented "Free has 3 projects". Current source code confirms **Free = 1 pr
 | Better Auth      | Active (OAuth + sessions)   | P03                                   |
 | 9Router / AI SDK | Dormant                     | P06                                   |
 | pg-boss          | Dormant                     | P06 (worker foundations) / P11 (full) |
-| Midtrans         | Dormant                     | P12                                   |
+| Midtrans         | Active (sandbox; real checkout + verified notifications) | P12                    |
 | Pino             | Dormant                     | P14                                   |
 | Sentry           | Partially active (dev only) | P14                                   |
 | Caddy            | Planned                     | P14                                   |

@@ -32,10 +32,16 @@ P00 (Audit)
          │               │                                              ├─ P08 (PRD/AC) ── P09 (Design) ── P10 (Build)
          │               │                                              └─ P11 (Durable execution reliability) ✅
          │               │
-         │               └─ P12 (Billing/Midtrans)
+         │               └─ P12 (Billing/Midtrans) ✅
          │                    └─ P13 (Admin)
          └─ P14 (Hardening)
 ```
+
+P12 implementation and automated verification are complete on `fullstack`.
+Commercial configuration (IDR checkout amounts, usage allowances) remains
+pending approval, and manual verification is deferred until after P14 by
+explicit user decision. See [billing.md](billing.md) and
+[phases/P12.md](phases/P12.md).
 
 P11 implementation and automated verification are complete on `fullstack`.
 Manual verification is deferred until after P14 by explicit user decision. See

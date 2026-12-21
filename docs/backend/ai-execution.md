@@ -328,3 +328,21 @@ P07 verification and provider/worker contracts are documented in [P07](phases/P0
 
 See `docs/backend/phases/P06.md` for exact commands, counts, live provider
 evidence, worker verification, and remaining manual checklist.
+
+## Commercial usage (P12)
+
+Provider measurement stays authoritative and unchanged. Commercial accounting
+is a separate, policy-gated layer:
+
+- The shipped commercial policy is disabled, so no reservation is created and
+  the interim authenticated planning access applies.
+- When an approved policy is enabled, registration and reservation commit in
+  one transaction (`usage_ledger` unique per logical operation, conditional
+  allowance update). Settlement/release is idempotent from the P11 terminal
+  outcome and reconciled in the recovery cycle.
+- Unknown provider usage is preserved and never converted to zero or to a
+  commercial charge automatically.
+- A commercial limit never replaces the P11 active-operation concurrency
+  safeguard; they are distinct limits.
+
+See [billing.md](billing.md) for the policy boundary and recovery details.
