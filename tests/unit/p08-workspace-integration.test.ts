@@ -426,16 +426,15 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       'Manually revised criterion title',
     )
     // Duplicate acceptance after manual editing preserves the edit.
-    expect(
-      await acceptAcGeneration({ projectId, operationId: acOperationId }, actor.request),
-    ).toMatchObject({
-      ok: true,
-      project: {
-        acWorkspaceState: {
-          criteria: [{ title: 'Manually revised criterion title' }],
-        },
-      },
-    })
+    const repeatedAc = await acceptAcGeneration(
+      { projectId, operationId: acOperationId },
+      actor.request,
+    )
+    expect(repeatedAc).toMatchObject({ ok: true })
+    if (!repeatedAc.ok) throw new Error(repeatedAc.reason)
+    expect(repeatedAc.project.acWorkspaceState?.criteria[0]?.title).toBe(
+      'Manually revised criterion title',
+    )
     expect(
       await saveAcDocument(
         { projectId, criteria: editedCriteria, expectedWriteRevision: 1 },

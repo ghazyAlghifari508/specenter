@@ -1111,10 +1111,11 @@ function PrdWorkspacePageContent({
   // operation is what keeps the Spec workspace openable.
   const recoveredProjectRef = useRef<string | null>(null)
   useEffect(() => {
+    if (!isCanonicalWorkspace) return
     if (!project || recoveredProjectRef.current === project.id) return
     recoveredProjectRef.current = project.id
     void recoverGenerationOperations(project)
-  }, [project])
+  }, [project, isCanonicalWorkspace])
 
   const initResult = useMemo(() => {
     if (!project) return null

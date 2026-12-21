@@ -430,12 +430,13 @@ function AcWorkspaceSession({
     }
   }, [project.acWriteRevision, saveState])
   // Owner-scoped durable recovery of any in-flight or unaccepted AC operation.
+  const isCanonicalWorkspace = projectService === serverProjectService
   const recoveredRef = useRef(false)
   useEffect(() => {
-    if (recoveredRef.current) return
+    if (!isCanonicalWorkspace || recoveredRef.current) return
     recoveredRef.current = true
     void recoverGenerationOperations(project)
-  }, [project])
+  }, [project, isCanonicalWorkspace])
 
   const assistant = useProjectAssistant()
   const { activateArtifact, consumePendingReview, pendingReview } = assistant
