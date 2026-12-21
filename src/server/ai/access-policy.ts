@@ -2,22 +2,20 @@ import '@tanstack/react-start/server-only'
 import { and, eq, isNull } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
-import type { AiFailureReason, AiOperationType } from '@/schemas/ai'
+import { AI_OPERATION_TYPE_VALUES, type AiFailureReason, type AiOperationType } from '@/schemas/ai'
+import { resolveAccountEntitlements } from '@/server/billing/entitlements'
 import { AiOperationError } from './errors'
 import { AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT, AI_OPERATION_LIMITS } from './operation-definitions'
 import { countActiveOperationsForAccount } from './operations-store'
 
 /**
- * Entitlement boundary for AI operations (P06 foundation).
+ * Entitlement boundary for AI operations.
  *
- * Interim policy (documented, not a commercial quota):
- * - Every authenticated, non-deleted application account may use the ordinary
- *   planning AI operations (Discovery analysis/questions/recommendations and
- *   Tech Stack recommendations).
- * - Browser-local mock subscription state is never consulted and no paid-plan
- *   entitlement is invented (UD03 unresolved; final commercial policy is P12).
- * - P12 can attach authoritative entitlement data here without changing the
- *   provider gateway or usage measurement model.
+ * Confirmed plan entitlements are resolved from canonical PostgreSQL billing
+ * state. No approved plan-based restriction on the existing planning AI
+ * operations exists, so they remain available to every authenticated account;
+ * the implementation-agent entitlement is resolved but the feature does not
+ * exist yet, so it never unlocks anything here.
  *
  * Operational safeguards (server-authoritative, not subscription limits):
  * - bounded per-account concurrent operations
@@ -26,19 +24,32 @@ import { countActiveOperationsForAccount } from './operations-store'
  */
 
 export interface AuthoritativeEntitlement {
-  /** Reserved for P12: authoritative subscription/entitlement evaluation. */
+  planId: string
+  projectLimit: number | null
+  implementationAgent: boolean
+  commercialPolicy: 'configured' | 'unconfigured'
+  /** Operations the plan may use. Planning operations are not restricted. */
   allowedOperations: ReadonlyArray<AiOperationType>
 }
 
 /**
- * Returns authoritative entitlement data when one exists. P06 has no server
- * subscription source (P12 owns subscriptions), so this returns null and the
- * documented interim policy applies. Never reads mock browser billing state.
+ * Resolves the account's authoritative entitlement from canonical billing
+ * state. Never reads mock browser billing state.
  */
 export async function loadAuthoritativeEntitlement(
-  _accountId: string,
+  accountId: string,
 ): Promise<AuthoritativeEntitlement | null> {
-  return null
+  const entitlements = await resolveAccountEntitlements(accountId)
+  return {
+    planId: entitlements.subscription.effectivePlanId,
+    projectLimit: entitlements.projectLimit,
+    implementationAgent: entitlements.features.implementationAgent,
+    commercialPolicy: entitlements.commercialPolicy,
+    // No approved per-plan AI operation restriction exists; the confirmed
+    // implementation-agent entitlement is excluded because that operation
+    // is not implemented.
+    allowedOperations: AI_OPERATION_TYPE_VALUES,
+  }
 }
 
 export interface EvaluateAiAccessInput {
@@ -57,7 +68,10 @@ export type AiAccessDecision =
   | { allowed: true }
   | {
       allowed: false
-      reason: Extract<AiFailureReason, 'session' | 'not-found' | 'concurrency-limit'>
+      reason: Extract<
+        AiFailureReason,
+        'session' | 'not-found' | 'concurrency-limit' | 'unavailable'
+      >
     }
 
 export async function evaluateAiOperationAccess(
@@ -97,10 +111,7 @@ export async function evaluateAiOperationAccess(
 
   const entitlement = await loadAuthoritativeEntitlement(input.accountId)
   if (entitlement && !entitlement.allowedOperations.includes(input.operationType)) {
-    // P12 commercial enforcement attaches here; no commercial limit is
-    // fabricated during P06. Returning unavailable would claim an enforced
-    // commercial restriction that does not exist yet.
-    return { allowed: true }
+    return { allowed: false, reason: 'unavailable' }
   }
 
   if (options.checkCapacity !== false) {
@@ -129,6 +140,13 @@ export async function assertAiOperationAccess(
     }
     if (decision.reason === 'session') {
       throw new AiOperationError('session', 'Not authenticated.', { retryable: false })
+    }
+    if (decision.reason === 'unavailable') {
+      throw new AiOperationError(
+        'unavailable',
+        'This AI operation is not available for your current plan.',
+        { retryable: false },
+      )
     }
     throw new AiOperationError('not-found', 'The requested project was not found.', {
       retryable: false,

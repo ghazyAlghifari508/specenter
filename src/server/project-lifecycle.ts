@@ -18,6 +18,7 @@ import {
   requireAuthenticatedAccount,
 } from '@/server/auth/request-account'
 import { createServerLogger } from '@/server/logger'
+import { ProjectLimitError } from '@/server/billing/entitlements'
 import { toProjectRecord } from '@/server/projects/records'
 import { listWorkspaceProjects, loadWorkspaceProject } from '@/server/projects/workspace-records'
 import {
@@ -50,6 +51,9 @@ const log = createServerLogger({ name: 'project-lifecycle' })
 function failureFromError(error: unknown): ProjectOperationFailure {
   if (error instanceof AuthenticatedAccountError) {
     return { ok: false, reason: 'session' }
+  }
+  if (error instanceof ProjectLimitError) {
+    return { ok: false, reason: 'project-limit' }
   }
   log.error({ err: error }, 'Project operation failed')
   return { ok: false, reason: 'unavailable' }

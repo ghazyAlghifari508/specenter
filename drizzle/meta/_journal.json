@@ -85,6 +85,13 @@
       "when": 1797863242730,
       "tag": "0011_material_night_nurse",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797879304868,
+      "tag": "0012_sudden_chat",
+      "breakpoints": true
     }
   ]
 }

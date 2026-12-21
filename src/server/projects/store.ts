@@ -5,6 +5,11 @@ import * as schema from '@/db/schema'
 import { stableJson } from '@/lib/stable-json'
 import type { DiscoveryDraft } from '@/schemas/discovery'
 import type { ProjectWorkspaceTransition } from '@/schemas/project'
+import {
+  PROJECT_COUNTING_POLICY,
+  assertProjectCreationWithinLimit,
+  lockAccountBillingScope,
+} from '@/server/billing/entitlements'
 
 export type ProjectRow = typeof schema.projects.$inferSelect
 
@@ -55,9 +60,14 @@ function matchesIdempotentCreation(row: ProjectRow, input: CreateProjectRowInput
 
 /**
  * Inserts a canonical draft project with its initial Discovery draft in one
- * atomic statement. A caller-supplied project id is idempotent only for the
+ * atomic transaction. A caller-supplied project id is idempotent only for the
  * same owner and identical creation payload; any other collision is a conflict
  * and never overwrites, resurrects, or reveals the existing row.
+ *
+ * The account-scoped advisory lock serializes counting and insertion, so
+ * concurrent creations can never exceed the effective plan's project limit.
+ * An idempotent retry of an already committed creation returns the existing
+ * row without consuming another slot.
  */
 export async function createProjectRow(
   input: CreateProjectRowInput,
@@ -65,47 +75,68 @@ export async function createProjectRow(
   const db = getDatabase()
   const now = new Date()
 
-  const inserted = await db
-    .insert(schema.projects)
-    .values({
-      id: input.projectId,
-      ownerId: input.ownerId,
-      name: input.name,
-      description: input.description,
-      lifecycle: 'active',
-      planningStage: 'discovery',
-      isDraft: true,
-      discoveryDraft: input.discoveryDraft,
-      revision: 0,
-      createdAt: now,
-      updatedAt: now,
-      archivedAt: null,
-      deletedAt: null,
-    })
-    .onConflictDoNothing({ target: schema.projects.id })
-    .returning()
+  return db.transaction(async (tx) => {
+    await lockAccountBillingScope(tx, input.ownerId)
 
-  const created = inserted[0]
-  if (created) {
-    return { status: 'created', row: created }
-  }
+    const [existing] = await tx
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, input.projectId))
+      .limit(1)
+    if (existing) {
+      if (existing.ownerId !== input.ownerId || existing.deletedAt !== null) {
+        return { status: 'conflict' }
+      }
+      if (!matchesIdempotentCreation(existing, input)) {
+        return { status: 'conflict' }
+      }
+      return { status: 'existing', row: existing }
+    }
 
-  const [existing] = await db
-    .select()
-    .from(schema.projects)
-    .where(eq(schema.projects.id, input.projectId))
-    .limit(1)
+    await assertProjectCreationWithinLimit(tx, input.ownerId, now)
 
-  if (!existing) {
-    throw new Error('Project creation conflict could not be resolved')
-  }
-  if (existing.ownerId !== input.ownerId || existing.deletedAt !== null) {
-    return { status: 'conflict' }
-  }
-  if (!matchesIdempotentCreation(existing, input)) {
-    return { status: 'conflict' }
-  }
-  return { status: 'existing', row: existing }
+    const inserted = await tx
+      .insert(schema.projects)
+      .values({
+        id: input.projectId,
+        ownerId: input.ownerId,
+        name: input.name,
+        description: input.description,
+        lifecycle: 'active',
+        planningStage: 'discovery',
+        isDraft: true,
+        discoveryDraft: input.discoveryDraft,
+        revision: 0,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        deletedAt: null,
+      })
+      .onConflictDoNothing({ target: schema.projects.id })
+      .returning()
+
+    const created = inserted[0]
+    if (created) {
+      return { status: 'created', row: created }
+    }
+
+    const [raced] = await tx
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, input.projectId))
+      .limit(1)
+
+    if (!raced) {
+      throw new Error('Project creation conflict could not be resolved')
+    }
+    if (raced.ownerId !== input.ownerId || raced.deletedAt !== null) {
+      return { status: 'conflict' }
+    }
+    if (!matchesIdempotentCreation(raced, input)) {
+      return { status: 'conflict' }
+    }
+    return { status: 'existing', row: raced }
+  })
 }
 
 /** Non-deleted projects owned by the account, active and archived. */
@@ -230,38 +261,47 @@ export async function restoreProjectRow(input: {
   expectedRevision: number
 }): Promise<ProjectMutationResult> {
   const db = getDatabase()
-  const updated = await db
-    .update(schema.projects)
-    .set({
-      lifecycle: 'active',
-      archivedAt: null,
-      revision: REVISION_INCREMENT,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(schema.projects.id, input.projectId),
-        eq(schema.projects.ownerId, input.ownerId),
-        isNull(schema.projects.deletedAt),
-        eq(schema.projects.lifecycle, 'archived'),
-        eq(schema.projects.revision, input.expectedRevision),
-      ),
-    )
-    .returning()
+  return db.transaction(async (tx) => {
+    await lockAccountBillingScope(tx, input.ownerId)
+    // Restoring only increases counted usage when archived projects are not
+    // already counted by the active policy.
+    if (!PROJECT_COUNTING_POLICY.countsArchivedProjects) {
+      await assertProjectCreationWithinLimit(tx, input.ownerId)
+    }
 
-  const row = updated[0]
-  if (row) {
-    return { status: 'updated', row }
-  }
+    const updated = await tx
+      .update(schema.projects)
+      .set({
+        lifecycle: 'active',
+        archivedAt: null,
+        revision: REVISION_INCREMENT,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(schema.projects.id, input.projectId),
+          eq(schema.projects.ownerId, input.ownerId),
+          isNull(schema.projects.deletedAt),
+          eq(schema.projects.lifecycle, 'archived'),
+          eq(schema.projects.revision, input.expectedRevision),
+        ),
+      )
+      .returning()
 
-  const current = await findProjectRow(input.ownerId, input.projectId)
-  if (!current) {
-    return { status: 'failed', reason: 'not-found' }
-  }
-  if (current.lifecycle !== 'archived') {
-    return { status: 'failed', reason: 'invalid-transition' }
-  }
-  return { status: 'failed', reason: 'stale' }
+    const row = updated[0]
+    if (row) {
+      return { status: 'updated', row }
+    }
+
+    const current = await findProjectRow(input.ownerId, input.projectId)
+    if (!current) {
+      return { status: 'failed', reason: 'not-found' }
+    }
+    if (current.lifecycle !== 'archived') {
+      return { status: 'failed', reason: 'invalid-transition' }
+    }
+    return { status: 'failed', reason: 'stale' }
+  })
 }
 
 /**

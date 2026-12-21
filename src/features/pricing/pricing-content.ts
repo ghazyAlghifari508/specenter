@@ -1,4 +1,6 @@
-export type PlanId = 'free' | 'starter' | 'pro' | 'max'
+/** Single source of the plan universe shared by pricing, billing and the server. */
+export const PLAN_IDS = ['free', 'starter', 'pro', 'max'] as const
+export type PlanId = (typeof PLAN_IDS)[number]
 export type BillingPeriod = 'monthly' | 'yearly'
 
 /**
@@ -38,7 +40,7 @@ export interface PlanCatalogEntry {
   landingPreviewFeatures: readonly string[]
 }
 
-export const PLAN_ORDER: readonly PlanId[] = ['free', 'starter', 'pro', 'max']
+export const PLAN_ORDER: readonly PlanId[] = PLAN_IDS
 
 export function isPlanId(value: unknown): value is PlanId {
   return typeof value === 'string' && PLAN_ORDER.includes(value as PlanId)
@@ -115,7 +117,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     features: [
       'Everything in Starter',
       'Unlimited projects',
-      'Implement with AI Agent',
+      'Implement with AI Agent (coming soon)',
       'Version history',
       'Extra AI usage purchases',
     ],
@@ -140,7 +142,7 @@ export const PLAN_CATALOG: Record<PlanId, PlanCatalogEntry> = {
     features: [
       'Everything in Pro',
       'Unlimited projects',
-      'Implement with AI Agent',
+      'Implement with AI Agent (coming soon)',
       'Higher monthly AI allowance',
       'Extra AI usage purchases',
     ],
@@ -209,8 +211,16 @@ export const PLAN_FINDER_SCENARIOS: Record<PlanId, PlanFinderScenario> = {
 export const PLAN_FINDER_BENEFITS: Record<PlanId, readonly [string, string, string]> = {
   free: ['1 project', 'Core planning artifacts', 'Markdown export'],
   starter: ['Up to 3 projects', 'AI-assisted revisions', 'Preview changes before applying'],
-  pro: ['Unlimited projects', 'Implement with AI Agent', 'Extra credit purchases'],
-  max: ['Unlimited projects', 'Implement with AI Agent', 'Extra credit purchases'],
+  pro: [
+    'Unlimited projects',
+    'Implement with AI Agent (coming soon)',
+    'Extra credit purchases (coming soon)',
+  ],
+  max: [
+    'Unlimited projects',
+    'Implement with AI Agent (coming soon)',
+    'Extra credit purchases (coming soon)',
+  ],
 }
 
 export interface PlanPriceView {
@@ -364,12 +374,16 @@ export const COMPARISON_ROWS: readonly ComparisonRow[] = [
   {
     id: 'ai-agent-implementation',
     label: 'Implement with AI Agent',
-    cell: entitlementCell('aiAgentIncluded'),
+    cell: (planId) =>
+      PLAN_CATALOG[planId].aiAgentIncluded ? { kind: 'text', text: 'Coming soon' } : EXCLUDED_CELL,
   },
   {
     id: 'extra-credit-purchases',
     label: 'Extra credit purchases',
-    cell: entitlementCell('extraUsageEligible'),
+    cell: (planId) =>
+      PLAN_CATALOG[planId].extraUsageEligible
+        ? { kind: 'text', text: 'Coming soon' }
+        : EXCLUDED_CELL,
   },
 ]
 
@@ -396,7 +410,7 @@ export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
     id: 'ai-agent-implementation',
     question: 'Which plans include AI Agent implementation?',
     answer:
-      'Implement with AI Agent is available on Pro and Max. Free and Starter users can still export their planning documents as Markdown and use them manually with their preferred coding tools.',
+      'AI Agent implementation is planned for Pro and Max and is not available yet. Free and Starter users can still export their planning documents as Markdown and use them manually with their preferred coding tools.',
   },
   {
     id: 'ai-credits',
@@ -414,7 +428,7 @@ export const PRICING_FAQ_ITEMS: readonly PricingFaqItem[] = [
     id: 'purchase-extra-credits',
     question: 'Can I purchase additional AI credits?',
     answer:
-      'Yes, on Pro and Max. Extra credits are a one-time purchase and are consumed after your monthly allowance runs out. There are no automatic top-ups or additional recurring charges.',
+      'Extra credits are planned for Pro and Max as a one-time purchase and are not available yet. There are no automatic top-ups or additional recurring charges.',
   },
   {
     id: 'yearly-billing',

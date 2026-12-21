@@ -10,6 +10,7 @@ import {
   type ProjectWorkspaceTransition,
 } from '@/schemas/project'
 import type { ProjectDesignArtifact } from '@/schemas/design'
+import { PROJECT_LIMIT_FAILURE_MESSAGE } from '@/schemas/billing'
 import type { ProjectFailureReason, ProjectService } from '@/services/projects'
 import {
   applyProjectArtifactOverlay,
@@ -115,6 +116,8 @@ function mapMutationFailure(reason: ProjectFailureReason, fallback: string): Err
     case 'invalid':
     case 'unavailable':
       return new Error(fallback)
+    case 'project-limit':
+      return new Error(PROJECT_LIMIT_FAILURE_MESSAGE)
   }
 }
 

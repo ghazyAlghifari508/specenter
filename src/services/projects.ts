@@ -33,6 +33,7 @@ export type ProjectFailureReason =
   | 'invalid-transition'
   | 'stale'
   | 'conflict'
+  | 'project-limit'
   | 'unavailable'
 
 export type ProjectOperationFailure = { ok: false; reason: ProjectFailureReason }
