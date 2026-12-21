@@ -11,6 +11,7 @@ import { MissingDraftRecoveryCard } from '@/features/discovery/components/discov
 import {
   useProjectQuery,
   useSaveFeatureCanvasMutation,
+  useCompleteTechStackMutation,
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectRecord } from '@/schemas/project'
 import { normalizeTaskViewId } from '@/schemas/task'
@@ -44,7 +45,6 @@ import type {
   FeatureHierarchyNode,
   FeaturePriority,
   ProjectFeatureCanvasState,
-  ScopeExclusion,
 } from './domain/hierarchy-schema'
 import { computeHierarchyRevision, FEATURE_CANVAS_LAYOUT_VERSION } from './domain/hierarchy-schema'
 import {
@@ -56,12 +56,13 @@ import {
 } from './domain/hierarchy-commands'
 import {
   buildInitialCanvasStateFromHandoff,
+  filterExcludedCandidateNodes,
   computeDeterministicHierarchyPositions,
   computeHierarchyCounts,
   getScopeExclusions,
   getVisibleHierarchyProjection,
 } from './domain/hierarchy-selectors'
-import { getDescendantIds, validateHierarchy } from './domain/hierarchy-validation'
+import { validateHierarchy } from './domain/hierarchy-validation'
 import { runAutoLayoutInWorker } from './layout/layout-worker'
 import { useFeatureCanvasStore } from './store/feature-canvas-store'
 export interface FeatureCanvasPageProps {
@@ -79,52 +80,6 @@ export interface FeatureCanvasPageProps {
   planTier?: 'free' | 'pro' | 'max' | string
 }
 
-/**
- * Drops freshly generated candidate nodes that reintroduce an excluded
- * capability (R39.3 §20): matches by branch identity, branch kind+title, or a
- * manually recorded exclusion title, including the matched node's subtree.
- */
-function filterExcludedCandidateNodes(
-  nodes: readonly FeatureHierarchyNode[],
-  exclusions: readonly ScopeExclusion[],
-): FeatureHierarchyNode[] {
-  if (exclusions.length === 0) {
-    return [...nodes]
-  }
-  const branchIds = new Set(exclusions.flatMap((item) => item.branchNodes.map((n) => n.id)))
-  const branchKeys = new Set(
-    exclusions.flatMap((item) =>
-      item.branchNodes.map((n) => `${n.kind}:${n.title.trim().toLowerCase()}`),
-    ),
-  )
-  const manualTitles = new Set(
-    exclusions
-      .filter((item) => item.branchNodes.length === 0)
-      .map((item) => item.title.trim().toLowerCase()),
-  )
-  const directRemoved = new Set(
-    nodes
-      .filter(
-        (node) =>
-          node.kind !== 'project' &&
-          (branchIds.has(node.id) ||
-            branchKeys.has(`${node.kind}:${node.title.trim().toLowerCase()}`) ||
-            manualTitles.has(node.title.trim().toLowerCase())),
-      )
-      .map((node) => node.id),
-  )
-  if (directRemoved.size === 0) {
-    return [...nodes]
-  }
-  const removed = new Set<string>()
-  for (const id of directRemoved) {
-    removed.add(id)
-    for (const descendantId of getDescendantIds(nodes, id)) {
-      removed.add(descendantId)
-    }
-  }
-  return nodes.filter((node) => !removed.has(node.id))
-}
 function mergeUpdatedRequirements(
   current: ProjectFeatureCanvasState,
   project: ProjectRecord,
@@ -237,6 +192,7 @@ function FeatureCanvasPageContent({
 
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const saveMutation = useSaveFeatureCanvasMutation(ownerId, projectService)
+  const completeStackMutation = useCompleteTechStackMutation(ownerId, projectService)
 
   const storeProjectId = useFeatureCanvasStore((s) => s.projectId)
   const canvasState = useFeatureCanvasStore((s) => s.canvasState)
@@ -287,6 +243,7 @@ function FeatureCanvasPageContent({
     ownerId,
     projectService,
     referenceMode,
+    initialize: projectService !== serverProjectService || scopeView === 'wireframe',
   })
 
   // Hydrate Feature Canvas store once per project load cleanly (persisting existing edits!)
@@ -427,6 +384,8 @@ function FeatureCanvasPageContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasState?.hasInitialLayout, canvasState?.collapsedIds?.join(','), runAutoLayout])
 
+  const pendingFeatureSave = useRef<Promise<boolean> | null>(null)
+
   // Debounced autosave
   const persistCanvasNow = useCallback(
     async (stateToPersist: ProjectFeatureCanvasState): Promise<boolean> => {
@@ -441,18 +400,42 @@ function FeatureCanvasPageContent({
         markSaveError('Offline — changes buffered locally.')
         return false
       }
-      markSaving()
-      try {
-        const saved = await saveMutation.mutateAsync({
-          projectId: project.id,
-          featureCanvasState: stateToPersist,
-        })
-        markSaved(saved.updatedAt)
-        return true
-      } catch (err) {
-        markSaveError(err instanceof Error ? err.message : "Couldn't save")
-        return false
+      if (pendingFeatureSave.current) {
+        const previousSaved = await pendingFeatureSave.current
+        if (!previousSaved) return false
+        if (useFeatureCanvasStore.getState().saveStatus === 'saved') return true
+        if (useFeatureCanvasStore.getState().projectId !== project.id) return false
       }
+      const store = useFeatureCanvasStore.getState()
+      const requestState = store.canvasState ?? stateToPersist
+      markSaving()
+      const task = (async () => {
+        try {
+          const saved = await saveMutation.mutateAsync({
+            projectId: project.id,
+            featureCanvasState: requestState,
+            expectedWriteRevision: requestState.writeRevision ?? 0,
+          })
+          const current = useFeatureCanvasStore.getState()
+          if (current.projectId === project.id && current.canvasState) {
+            useFeatureCanvasStore.setState({
+              canvasState: {
+                ...current.canvasState,
+                writeRevision: saved.featureCanvasState?.writeRevision,
+              },
+            })
+            if (current.canvasState === requestState) markSaved(saved.updatedAt)
+          }
+          return true
+        } catch (err) {
+          markSaveError(err instanceof Error ? err.message : "Couldn't save")
+          return false
+        } finally {
+          pendingFeatureSave.current = null
+        }
+      })()
+      pendingFeatureSave.current = task
+      return task
     },
     [isOnline, markSaveError, markSaved, markSaving, project, referenceMode, saveMutation],
   )
@@ -681,12 +664,26 @@ function FeatureCanvasPageContent({
     }, GENERATION_STATE_VISIBILITY_DELAY_MS)
 
     try {
+      const useDurableService = techStackService === serverTechStackService
+      let generationProject = project
+      if (useDurableService) {
+        const store = useFeatureCanvasStore.getState()
+        if (store.saveStatus !== 'saved' && !(await persistCanvasNow(current))) return
+        if (controller.signal.aborted) return
+        const persisted = await projectService.getProject({ ownerId, projectId: project.id })
+        if (!persisted || persisted.featureCanvasState?.hierarchyRevision !== expectedRevision) {
+          throw new Error('Reload the Features Map before regenerating its saved scope.')
+        }
+        if (controller.signal.aborted) return
+        generationProject = persisted
+      }
       const handoff = await techStackService.generateFeatures({
         projectId: project.id,
         projectName: project.name,
         confirmedDiscovery,
         draft: techStackDraft,
-        operationId: `recovery_${project.id}_${Date.now()}`,
+        operationId: globalThis.crypto.randomUUID(),
+        expectedStackWriteRevision: generationProject.techStackWriteRevision,
         signal: controller.signal,
       })
 
@@ -697,6 +694,24 @@ function FeatureCanvasPageContent({
       const latest = useFeatureCanvasStore.getState().canvasState
       if (!latest || latest.hierarchyRevision !== expectedRevision) {
         setInlineToast('The hierarchy changed during regeneration. Your latest changes were kept.')
+        return
+      }
+
+      if (useDurableService) {
+        const accepted = await completeStackMutation.mutateAsync({
+          projectId: project.id,
+          techStackDraft,
+          featureGenerationHandoff: handoff,
+          expectedRevision: generationProject.revision,
+          expectedWriteRevision: generationProject.techStackWriteRevision,
+        })
+        if (
+          !controller.signal.aborted &&
+          featureGenerationTokenRef.current === token &&
+          accepted.featureCanvasState
+        ) {
+          initializeProjectCanvas(project.id, accepted.featureCanvasState)
+        }
         return
       }
 
@@ -754,7 +769,17 @@ function FeatureCanvasPageContent({
         setIsFeatureGenerationVisible(false)
       }
     }
-  }, [applyCanvasState, persistCanvasNow, project, referenceMode, techStackService])
+  }, [
+    applyCanvasState,
+    completeStackMutation,
+    initializeProjectCanvas,
+    ownerId,
+    persistCanvasNow,
+    project,
+    projectService,
+    referenceMode,
+    techStackService,
+  ])
 
   const executePrdGeneration = useCallback(async () => {
     if (referenceMode) {
@@ -778,6 +803,16 @@ function FeatureCanvasPageContent({
         setInlineToast("Couldn't save your scope before generating the Spec.")
         return
       }
+    }
+    if (
+      projectService === serverProjectService &&
+      wireframe.state &&
+      wireframe.state.sourceRevision !== canvasState.hierarchyRevision
+    ) {
+      setInlineToast(
+        'The saved Wireframe refers to an earlier Features Map. Review Wireframe before generating the Spec.',
+      )
+      return
     }
     if (wireframe.state && wireframe.saveStatus !== 'saved') {
       const saved = await wireframe.persistNow()
@@ -807,6 +842,7 @@ function FeatureCanvasPageContent({
     navigate,
     persistCanvasNow,
     project,
+    projectService,
     referenceMode,
     saveStatus,
     validation.valid,
@@ -1123,7 +1159,21 @@ function FeatureCanvasPageContent({
         scopeView={scopeView}
         banner={activeBanner}
         inspectorAside={activeInspector}
-        onScopeViewChange={setScopeView}
+        onScopeViewChange={(nextView) => {
+          if (
+            nextView !== 'wireframe' ||
+            projectService !== serverProjectService ||
+            referenceMode ||
+            !canvasState ||
+            saveStatus === 'saved'
+          ) {
+            setScopeView(nextView)
+            return
+          }
+          void persistCanvasNow(canvasState).then((saved) => {
+            if (saved) setScopeView(nextView)
+          })
+        }}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
         isGeneratingPrd={generation.isActive('prd')}
@@ -1178,6 +1228,18 @@ function FeatureCanvasPageContent({
           </div>
         ) : null}
 
+        {scopeView === 'wireframe' &&
+        projectService === serverProjectService &&
+        wireframe.state &&
+        canvasState &&
+        wireframe.state.sourceRevision !== canvasState.hierarchyRevision ? (
+          <p
+            role="status"
+            className="absolute top-3 left-3 z-10 rounded-md bg-surface p-2 text-sm text-foreground-secondary"
+          >
+            This Wireframe refers to an earlier Features Map.
+          </p>
+        ) : null}
         {scopeView === 'wireframe' ? (
           <WireframeWorkspaceView
             workspace={wireframe}

@@ -21,6 +21,7 @@ import {
 } from '@/services/project-artifacts'
 import {
   cleanupProjectIntegrationActors,
+  storeSuccessfulFeatureOperation,
   createProjectIntegrationActor,
   makeCompletableIntegrationDiscoveryDraft,
   makeIntegrationDiscoveryDraft,
@@ -277,9 +278,10 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         projectName: savedStack.name,
         confirmedDiscovery: confirmed,
         draft: acceptedStack,
-        operationId: `gen_${projectId}_compat`,
+        operationId: globalThis.crypto.randomUUID(),
         delayMs: 0,
       })
+      await storeSuccessfulFeatureOperation(handoff)
       const featureReady = await serverProjectService.completeTechStackAndGenerateFeatures({
         ownerId: actor.userId,
         projectId,
@@ -297,7 +299,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         acceptedStack.discoveryRevision,
       )
       expect(featureReady.featureGenerationHandoff?.stackRevision).toBe(acceptedStack.stackRevision)
-      expect(featureReady.mainPreview.documentLabel).toBe('Feature Seed')
+      expect(featureReady.mainPreview.documentLabel).toBe('Feature Canvas')
       expect(featureReady.downstreamArtifactStatus?.affectedRequirementIds).toEqual(['REQ-COMPAT'])
 
       const [featureRow] = await db

@@ -9,7 +9,7 @@ import {
   type ProjectFeatureCanvasState,
   type ScopeExclusion,
 } from './hierarchy-schema'
-import { validateHierarchy } from './hierarchy-validation'
+import { getDescendantIds, validateHierarchy } from './hierarchy-validation'
 import { computeHierarchyLayoutPositions } from '../layout/elk-layout'
 
 export interface HierarchyCounts {
@@ -333,5 +333,81 @@ export function buildInitialCanvasStateFromHandoff(
     partialGeneration: null,
     scopeExclusions: [],
     updatedAt: new Date().toISOString(),
+  }
+}
+
+/**
+ * Drops freshly generated candidate nodes that reintroduce an excluded
+ * capability (R39.3 §20): matches by branch identity, branch kind+title, or a
+ * manually recorded exclusion title, including the matched node's subtree.
+ */
+export function filterExcludedCandidateNodes(
+  nodes: readonly FeatureHierarchyNode[],
+  exclusions: readonly ScopeExclusion[],
+): FeatureHierarchyNode[] {
+  if (exclusions.length === 0) {
+    return [...nodes]
+  }
+  const branchIds = new Set(exclusions.flatMap((item) => item.branchNodes.map((n) => n.id)))
+  const branchKeys = new Set(
+    exclusions.flatMap((item) =>
+      item.branchNodes.map((n) => `${n.kind}:${n.title.trim().toLowerCase()}`),
+    ),
+  )
+  const manualTitles = new Set(
+    exclusions
+      .filter((item) => item.branchNodes.length === 0)
+      .map((item) => item.title.trim().toLowerCase()),
+  )
+  const directRemoved = new Set(
+    nodes
+      .filter(
+        (node) =>
+          node.kind !== 'project' &&
+          (branchIds.has(node.id) ||
+            branchKeys.has(`${node.kind}:${node.title.trim().toLowerCase()}`) ||
+            manualTitles.has(node.title.trim().toLowerCase())),
+      )
+      .map((node) => node.id),
+  )
+  if (directRemoved.size === 0) {
+    return [...nodes]
+  }
+  const removed = new Set<string>()
+  for (const id of directRemoved) {
+    removed.add(id)
+    for (const descendantId of getDescendantIds(nodes, id)) {
+      removed.add(descendantId)
+    }
+  }
+  return nodes.filter((node) => !removed.has(node.id))
+}
+
+export function canRecoverFeatureCanvas(state: ProjectFeatureCanvasState | null): boolean {
+  return Boolean(
+    state &&
+    state.nodes.some(({ kind }) => kind === 'project') &&
+    !state.nodes.some(({ kind }) => kind === 'module'),
+  )
+}
+
+export function rebuildEmptyFeatureCanvas(
+  next: ProjectFeatureCanvasState,
+  previous: ProjectFeatureCanvasState,
+): ProjectFeatureCanvasState {
+  const previousRoot = previous.nodes.find((node) => node.kind === 'project')
+  const generatedRoot = next.nodes.find((node) => node.kind === 'project')
+  if (!previousRoot || !generatedRoot) return next
+  const exclusions = previous.scopeExclusions
+  const nodes = filterExcludedCandidateNodes(next.nodes, exclusions).map((node) => {
+    if (node.kind === 'project') return previousRoot
+    return node.parentId === generatedRoot.id ? { ...node, parentId: previousRoot.id } : node
+  })
+  return {
+    ...next,
+    nodes,
+    positions: computeDeterministicHierarchyPositions(nodes),
+    scopeExclusions: exclusions,
+    hierarchyRevision: computeHierarchyRevision(nodes, exclusions),
   }
 }

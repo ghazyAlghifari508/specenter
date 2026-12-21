@@ -1,4 +1,5 @@
 import { ChevronDown, Maximize2, Minus, Plus } from 'lucide-react'
+import { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from '../domain/hierarchy-schema'
 import { cn } from '@/lib/cn'
 import {
   DropdownMenu,
@@ -9,8 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 export const ZOOM_PRESETS = [0.25, 0.5, 0.75, 1, 1.5, 2] as const
-export const MIN_CANVAS_ZOOM = 0.25
-export const MAX_CANVAS_ZOOM = 2
+export { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM }
 
 export interface CanvasZoomControlsProps {
   zoom: number

@@ -1,5 +1,9 @@
 import '@tanstack/react-start/server-only'
-import { DurableTechStackRecommendationExecutableInputSchema } from '@/schemas/ai'
+import {
+  DurableTechStackRecommendationExecutableInputSchema,
+  FeatureGenerationExecutableInputSchema,
+  type AiOperationResultPayload,
+} from '@/schemas/ai'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { computeDiscoveryRevision, type TechStackBaseline } from '@/schemas/tech-stack'
 import { createServerLogger } from '@/server/logger'
@@ -17,6 +21,8 @@ import {
   safeFailureMessage,
   summarizeAiError,
 } from './errors'
+import { stableJson } from '@/lib/stable-json'
+import { executeFeatureGeneration, resolveFeatureGenerationSource } from './feature-generation'
 import type { ExecutionHooks } from './execution'
 import { AI_OPERATION_QUEUE, AiOperationQueuePayloadSchema } from './worker-protocol'
 import {
@@ -144,6 +150,67 @@ function executePreparedTechStackRecommendation(input: {
   })
 }
 
+async function prepareFeatureGeneration(operation: AiOperationRow) {
+  const input = FeatureGenerationExecutableInputSchema.safeParse(operation.executableInput)
+  if (!input.success || input.data.projectId !== operation.projectId) {
+    throw new AiOperationError('invalid', 'The Feature Generation executable input is invalid.', {
+      retryable: false,
+    })
+  }
+  await assertAiOperationAccess(
+    {
+      accountId: operation.accountId,
+      operationType: operation.operationType,
+      projectId: input.data.projectId,
+    },
+    { checkCapacity: false },
+  )
+  const context = await resolveAuthorizedAiProject(operation.accountId, input.data.projectId)
+  if (stableJson(resolveFeatureGenerationSource(context).revisions) !== stableJson(input.data)) {
+    throw new AiOperationError('stale', 'Feature Generation sources changed.', { retryable: false })
+  }
+  return context
+}
+
+type PreparedExecution = (
+  hooks: ExecutionHooks,
+  signal: AbortSignal,
+) => Promise<AiOperationResultPayload>
+
+async function prepareExecution(
+  operation: AiOperationRow,
+  overrides?: AiExecutionOverrides,
+): Promise<PreparedExecution> {
+  if (operation.operationType === 'tech-stack.generate-features') {
+    const context = await prepareFeatureGeneration(operation)
+    const runtime = resolveAiRuntime(overrides)
+    if (runtime.modelId !== operation.modelId || runtime.provider !== operation.provider) {
+      throw new AiOperationError(
+        'configuration',
+        'The configured AI model does not match the queued operation.',
+        { retryable: false },
+      )
+    }
+    return async (hooks, signal) => {
+      const result = await executeFeatureGeneration({
+        operationId: operation.id,
+        context,
+        runtime,
+        overrides,
+        hooks,
+        signal,
+      })
+      await prepareFeatureGeneration(operation)
+      return { operationType: 'tech-stack.generate-features', result }
+    }
+  }
+  const prepared = await prepareDurableTechStackExecution({ operation, overrides })
+  return async (hooks, signal) => ({
+    operationType: 'tech-stack.recommend-stack',
+    result: await executePreparedTechStackRecommendation({ prepared, overrides, hooks, signal }),
+  })
+}
+
 type FailedDurableJobOutcome = Extract<DurableOperationJobOutcome, { status: 'failed' }>
 
 async function failDurableOperation(
@@ -194,7 +261,10 @@ export async function runDurableAiOperationJob(
     log.warn({ operationId }, 'AI operation job references a non-worker operation')
     return { status: 'skipped', operationId, reason: 'unsupported-type' }
   }
-  if (operation.operationType !== 'tech-stack.recommend-stack') {
+  if (
+    operation.operationType !== 'tech-stack.recommend-stack' &&
+    operation.operationType !== 'tech-stack.generate-features'
+  ) {
     await finalizeOperationFailure(operationId, {
       code: 'unavailable',
       message: safeFailureMessage('unavailable'),
@@ -209,9 +279,9 @@ export async function runDurableAiOperationJob(
     return { status: 'skipped', operationId, reason: 'not-queued' }
   }
 
-  let prepared: PreparedDurableTechStackExecution
+  let execute: PreparedExecution
   try {
-    prepared = await prepareDurableTechStackExecution({ operation, overrides: options.overrides })
+    execute = await prepareExecution(operation, options.overrides)
   } catch (error) {
     log.warn(
       { operationId, error: summarizeAiError(error) },
@@ -240,12 +310,7 @@ export async function runDurableAiOperationJob(
   })
   const hooks = createPersistentExecutionHooks()
   try {
-    const result = await executePreparedTechStackRecommendation({
-      prepared: { ...prepared, operation: claimed },
-      overrides: options.overrides,
-      hooks,
-      signal: monitor.signal,
-    })
+    const result = await execute(hooks, monitor.signal)
 
     if (await isOperationCancellationRequested(operationId)) {
       await finalizeOperationFailure(operationId, {
@@ -260,10 +325,7 @@ export async function runDurableAiOperationJob(
       }
     }
 
-    const finalized = await finalizeOperationSuccess(operationId, {
-      operationType: claimed.operationType,
-      result,
-    })
+    const finalized = await finalizeOperationSuccess(operationId, result)
     const durationMs = Math.max(0, Date.now() - startedAt)
     if (finalized) {
       log.info(

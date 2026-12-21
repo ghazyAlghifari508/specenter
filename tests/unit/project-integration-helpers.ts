@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { testUtils } from 'better-auth/plugins'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { buildContextualDefaultQuestions } from '@/features/discovery/content/discovery-fixtures'
@@ -74,6 +74,17 @@ export async function cleanupProjectIntegrationActors(
   const db = getDatabase()
   const accountIds = actors.map((actor) => actor.accountId)
   const userIds = actors.map((actor) => actor.userId)
+  const operations = db
+    .select({ id: schema.executionOperations.id })
+    .from(schema.executionOperations)
+    .where(inArray(schema.executionOperations.accountId, accountIds))
+  await db.delete(schema.usageRecords).where(inArray(schema.usageRecords.accountId, accountIds))
+  await db
+    .delete(schema.executionOperationAttempts)
+    .where(inArray(schema.executionOperationAttempts.operationId, operations))
+  await db
+    .delete(schema.executionOperations)
+    .where(inArray(schema.executionOperations.accountId, accountIds))
   await db.delete(schema.projects).where(inArray(schema.projects.ownerId, accountIds))
   // Deleting the Better Auth user cascades sessions, OAuth links, accounts, and
   // onboarding preferences for only the test-owned users.
@@ -166,4 +177,36 @@ export function makeCompletableIntegrationDiscoveryDraft(
     updatedAt: new Date().toISOString(),
     ...overrides,
   }
+}
+
+/** Simulates an already completed worker operation for persistence-only integration suites. */
+export async function storeSuccessfulFeatureOperation(
+  handoff: import('@/schemas/tech-stack').FeatureGenerationHandoff,
+): Promise<void> {
+  const db = getDatabase()
+  const [project] = await db
+    .select()
+    .from(schema.projects)
+    .where(eq(schema.projects.id, handoff.projectId))
+  if (!project) throw new Error('Expected test project before seeding Feature Generation')
+  await db.insert(schema.executionOperations).values({
+    id: handoff.operationId,
+    accountId: project.ownerId,
+    projectId: project.id,
+    operationType: 'tech-stack.generate-features',
+    executionMode: 'worker',
+    status: 'succeeded',
+    modelId: 'integration-fixture',
+    requestFingerprint: handoff.operationId,
+    executableInput: {
+      projectId: project.id,
+      expectedDiscoveryRevision: handoff.discoveryRevision,
+      expectedDiscoveryWriteRevision: project.discoveryWriteRevision,
+      expectedStackRevision: handoff.stackRevision,
+      expectedStackWriteRevision: project.techStackWriteRevision,
+      expectedProjectRevision: project.revision,
+    },
+    result: { operationType: 'tech-stack.generate-features', result: handoff },
+    completedAt: new Date(),
+  })
 }

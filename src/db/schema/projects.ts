@@ -13,6 +13,11 @@ import {
 import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '../../schemas/discovery'
 import type { PlanningStage, ProjectLifecycle } from '../../schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '../../schemas/tech-stack'
+import type {
+  InitialPrdHandoff,
+  ProjectFeatureCanvasState,
+} from '../../features/feature-canvas/domain/hierarchy-schema'
+import type { ProjectWireframeState } from '../../features/wireframe/domain/wireframe-schema'
 import { accounts } from './account'
 
 /**
@@ -51,6 +56,9 @@ export const projects = pgTable(
     featureGenerationHandoff: jsonb(
       'feature_generation_handoff',
     ).$type<FeatureGenerationHandoff | null>(),
+    featureCanvasState: jsonb('feature_canvas_state').$type<ProjectFeatureCanvasState>(),
+    wireframeState: jsonb('wireframe_state').$type<ProjectWireframeState>(),
+    initialPrdHandoff: jsonb('initial_prd_handoff').$type<InitialPrdHandoff>(),
     /** Optimistic-concurrency revision for canonical project metadata writes. */
     revision: integer('revision').notNull().default(0),
     /** Monotonic write concurrency revision for the Discovery artifact. */

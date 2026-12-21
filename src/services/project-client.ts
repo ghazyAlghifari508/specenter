@@ -1,18 +1,14 @@
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
 import {
-  applyCompleteFeaturesAndGeneratePrd,
   applyCompletePrdAndGenerateAc,
   applySaveAcWorkspace,
   applySaveDesignGenerationResult,
-  applySaveFeatureCanvas,
   applySavePrdWorkspace,
   applySaveProjectAssistantState,
   applySaveTaskGenerationResult,
   applySaveTaskWorkspace,
-  applySaveWireframe,
   applyUpdateDesignContent,
   applyUpdateDesignLayout,
-  applyUpdateWireframeCanvas,
 } from '@/features/projects/domain/workspace-mutations'
 import {
   EMPTY_NAME_ERROR,
@@ -37,6 +33,7 @@ import {
   deleteProjectFn,
   getProjectFn,
   listProjectsFn,
+  mutatePlanningArtifactFn,
   renameProjectFn,
   restoreProjectFn,
   saveDiscoveryDraftFn,
@@ -112,6 +109,18 @@ async function loadCanonicalProjectForWorkspace(
     throw mapGetFailure(result.reason)
   }
   return result.project
+}
+
+async function persistPlanningArtifact(
+  request: { projectId: string },
+  expectedRevision: number,
+  mutation: unknown,
+): Promise<ProjectRecord> {
+  const result = await mutatePlanningArtifactFn({
+    data: { projectId: request.projectId, expectedRevision, mutation },
+  })
+  if (!result.ok) throw mapMutationFailure(result.reason, "Couldn't save planning changes.")
+  return applyProjectArtifactOverlay(result.project)
 }
 
 interface TransitionalWorkspaceOptions {
@@ -328,53 +337,34 @@ export const serverProjectService: ProjectService = {
   },
 
   async saveFeatureCanvas(request) {
-    return runTransitionalWorkspaceMutation(
+    return persistPlanningArtifact(
       request,
-      (existing, nowIso) => applySaveFeatureCanvas(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: (_existing, next) => ({
-          type: 'feature-canvas-saved',
-          name: next.name,
-        }),
-      },
+      requireExpectedWriteRevision(request.expectedWriteRevision),
+      { type: 'feature', state: request.featureCanvasState },
     )
   },
 
   async saveWireframe(request) {
-    return runTransitionalWorkspaceMutation(
+    return persistPlanningArtifact(
       request,
-      (existing, nowIso) => applySaveWireframe(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'planning-step-saved' }),
-      },
+      requireExpectedWriteRevision(request.expectedWriteRevision),
+      { type: 'wireframe', state: request.wireframeState },
     )
   },
 
   async updateWireframeCanvas(request) {
-    return runTransitionalWorkspaceMutation(
+    return persistPlanningArtifact(
       request,
-      (existing, nowIso) => applyUpdateWireframeCanvas(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({ type: 'planning-step-saved' }),
-      },
+      requireExpectedWriteRevision(request.expectedWriteRevision),
+      { type: 'wireframe-viewport', state: request.canvasState },
     )
   },
 
   async completeFeaturesAndGeneratePrd(request) {
-    return runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applyCompleteFeaturesAndGeneratePrd(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: (_existing, next) => ({
-          type: 'spec-handoff-committed',
-          name: next.name,
-        }),
-      },
-    )
+    return persistPlanningArtifact(request, requireExpectedRevision(request.expectedRevision), {
+      type: 'complete',
+      expectedHierarchyRevision: request.featureCanvasState.hierarchyRevision,
+    })
   },
 
   async savePrdWorkspace(request) {

@@ -83,12 +83,28 @@ function deriveMainPreview(
     return {
       kind: 'prd',
       documentLabel: ARTIFACT_DISPLAY_LABELS.prd.label,
-      overviewHeading: 'Product overview',
+      overviewHeading: row.initialPrdHandoff?.sections[0]?.heading ?? 'Product overview',
+      featureItems: row.initialPrdHandoff?.featureTraceability
+        .slice(0, 4)
+        .map((feature) => feature.title),
       guidanceText:
+        row.initialPrdHandoff?.summary ||
         confirmedDiscovery?.analysisSummary ||
         discoveryDraft?.analysisSummary ||
         row.description ||
         'Project workspace',
+    }
+  }
+
+  if (row.planningStage === 'features' && row.featureCanvasState) {
+    const modules = row.featureCanvasState.nodes.filter((node) => node.kind === 'module')
+    const count = row.featureCanvasState.nodes.filter((node) => node.kind === 'feature').length
+    return {
+      kind: 'features',
+      documentLabel: 'Feature Canvas',
+      overviewHeading: `${modules.length} modules - ${count} features`,
+      featureItems: modules.slice(0, 4).map(({ title }) => title),
+      guidanceText: `${count} top-level features organized across ${modules.length} modules.`,
     }
   }
 
@@ -189,5 +205,14 @@ export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
     confirmedDiscovery,
     techStackDraft,
     featureGenerationHandoff,
+    featureCanvasState:
+      row.planningStage === 'features' || row.planningStage === 'workspace'
+        ? row.featureCanvasState
+        : null,
+    wireframeState:
+      row.planningStage === 'features' || row.planningStage === 'workspace'
+        ? row.wireframeState
+        : null,
+    initialPrdHandoff: row.initialPrdHandoff,
   })
 }

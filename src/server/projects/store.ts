@@ -1,11 +1,10 @@
-import '@tanstack/react-start/server-only'
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm'
+﻿import '@tanstack/react-start/server-only'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { stableJson } from '@/lib/stable-json'
 import type { DiscoveryDraft } from '@/schemas/discovery'
 import type { ProjectWorkspaceTransition } from '@/schemas/project'
-import { hasCompletePlanningSourceChain } from './planning-source'
 
 export type ProjectRow = typeof schema.projects.$inferSelect
 
@@ -305,35 +304,6 @@ export async function deleteProjectRow(input: {
   return { status: 'failed', reason: 'stale' }
 }
 
-const PROJECT_PLANNING_LOCKED_TYPES: Record<ProjectWorkspaceTransition['type'], boolean> = {
-  'feature-canvas-saved': true,
-  'planning-step-saved': true,
-  'spec-handoff-committed': true,
-  'prd-workspace-saved': false,
-  'workspace-saved': false,
-}
-
-function workspaceTransitionUpdateSet(transition: ProjectWorkspaceTransition, now: Date) {
-  const base = { revision: sql`revision + 1`, updatedAt: now }
-  switch (transition.type) {
-    case 'feature-canvas-saved':
-      return { ...base, name: transition.name }
-    case 'planning-step-saved':
-      return base
-    case 'spec-handoff-committed':
-      return {
-        ...base,
-        name: transition.name,
-        planningStage: 'workspace' as const,
-        isDraft: true,
-      }
-    case 'prd-workspace-saved':
-      return { ...base, planningStage: 'workspace' as const }
-    case 'workspace-saved':
-      return base
-  }
-}
-
 /**
  * Applies one narrowly typed transitional metadata transition atomically.
  *
@@ -357,32 +327,18 @@ export async function applyWorkspaceTransitionRow(input: {
     eq(schema.projects.lifecycle, 'active'),
   ]
 
-  if (PROJECT_PLANNING_LOCKED_TYPES[transition.type]) {
-    conditions.push(ne(schema.projects.planningStage, 'workspace'))
-  }
-
-  const requiresSourceChain =
-    transition.type === 'feature-canvas-saved' ||
-    transition.type === 'planning-step-saved' ||
-    transition.type === 'spec-handoff-committed'
   let snapshotRevision: number | null = null
-  if (requiresSourceChain || transition.type === 'prd-workspace-saved') {
+  if (transition.type !== 'workspace-saved') {
     const current = await findProjectRow(input.ownerId, input.projectId)
-    if (!current) {
-      return { status: 'failed', reason: 'not-found' }
-    }
-    if (current.lifecycle === 'archived') {
-      return { status: 'failed', reason: 'archived' }
-    }
-    if (requiresSourceChain) {
-      if (current.planningStage === 'workspace') {
-        return { status: 'failed', reason: 'planning-locked' }
-      }
-      if (current.planningStage !== 'features' || !hasCompletePlanningSourceChain(current)) {
-        return { status: 'failed', reason: 'invalid-transition' }
+    if (!current) return { status: 'failed', reason: 'not-found' }
+    if (current.lifecycle === 'archived') return { status: 'failed', reason: 'archived' }
+    if (transition.type !== 'prd-workspace-saved') {
+      return {
+        status: 'failed',
+        reason: current.planningStage === 'workspace' ? 'planning-locked' : 'invalid-transition',
       }
     }
-    if (transition.type === 'prd-workspace-saved' && current.planningStage !== 'workspace') {
+    if (current.planningStage !== 'workspace') {
       return { status: 'failed', reason: 'invalid-transition' }
     }
     snapshotRevision = current.revision
@@ -401,7 +357,7 @@ export async function applyWorkspaceTransitionRow(input: {
 
   const updated = await db
     .update(schema.projects)
-    .set(workspaceTransitionUpdateSet(transition, now))
+    .set({ revision: sql`revision + 1`, updatedAt: now })
     .where(and(...conditions))
     .returning()
 
@@ -416,9 +372,6 @@ export async function applyWorkspaceTransitionRow(input: {
   }
   if (current.lifecycle === 'archived') {
     return { status: 'failed', reason: 'archived' }
-  }
-  if (PROJECT_PLANNING_LOCKED_TYPES[transition.type] && current.planningStage === 'workspace') {
-    return { status: 'failed', reason: 'planning-locked' }
   }
   if (expectedUpdatedAtDate) {
     return { status: 'failed', reason: 'stale' }

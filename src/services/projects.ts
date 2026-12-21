@@ -140,6 +140,7 @@ export interface CompleteTechStackRequest {
 export interface SaveFeatureCanvasRequest {
   ownerId: string
   projectId: string
+  expectedWriteRevision?: number
   featureCanvasState: ProjectFeatureCanvasState
   planningStage?: PlanningStage
   delayMs?: number
@@ -148,6 +149,7 @@ export interface SaveFeatureCanvasRequest {
 export interface SaveWireframeRequest {
   ownerId: string
   projectId: string
+  expectedWriteRevision?: number
   wireframeState: ProjectWireframeState
   delayMs?: number
 }
@@ -155,6 +157,7 @@ export interface SaveWireframeRequest {
 export interface UpdateWireframeCanvasRequest {
   ownerId: string
   projectId: string
+  expectedWriteRevision?: number
   canvasState: WireframeCanvasState
   delayMs?: number
 }
@@ -162,6 +165,7 @@ export interface UpdateWireframeCanvasRequest {
 export interface CompleteFeaturesGeneratePrdRequest {
   ownerId: string
   projectId: string
+  expectedRevision?: number
   featureCanvasState: ProjectFeatureCanvasState
   initialPrdHandoff: InitialPrdHandoff
   delayMs?: number

@@ -107,6 +107,7 @@ export const ProjectWireframeStateSchema = z.object({
   projectId: z.string().min(1),
   revision: z.string().min(1),
   layoutRevision: z.number().int().min(1),
+  writeRevision: z.number().int().nonnegative().optional(),
   sourceRevision: z.string().min(1),
   applicability: z.enum(['applicable', 'not-applicable']),
   notApplicableReason: z.string().default(''),

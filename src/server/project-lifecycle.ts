@@ -351,6 +351,11 @@ export async function completeTechStackAndGenerateFeatures(
   if (!parsed.success) {
     return { ok: false, reason: 'invalid' }
   }
+  const startedAt = Date.now()
+  const correlation = {
+    projectId: parsed.data.projectId,
+    operationId: parsed.data.featureGenerationHandoff.operationId,
+  }
   try {
     const account = await requireAuthenticatedAccount(request)
     const result = await completeTechStackAndGenerateFeaturesRow({
@@ -358,11 +363,25 @@ export async function completeTechStackAndGenerateFeatures(
       ownerId: account.accountId,
     })
     if (result.status === 'failed') {
+      log.info(
+        { ...correlation, reason: result.reason, durationMs: Date.now() - startedAt },
+        'Feature Generation acceptance rejected',
+      )
       return failureFromPlanningMutation(result)
     }
-    return { ok: true, project: toProjectRecord(result.row) }
+    const project = toProjectRecord(result.row)
+    log.info(
+      { ...correlation, status: result.status, durationMs: Date.now() - startedAt },
+      'Feature Generation accepted',
+    )
+    return { ok: true, project }
   } catch (error) {
-    return failureFromError(error)
+    if (error instanceof AuthenticatedAccountError) return { ok: false, reason: 'session' }
+    log.error(
+      { ...correlation, errorType: error instanceof Error ? error.name : 'unknown' },
+      'Feature Generation acceptance failed',
+    )
+    return { ok: false, reason: 'unavailable' }
   }
 }
 

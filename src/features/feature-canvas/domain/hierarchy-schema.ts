@@ -23,6 +23,9 @@ export const NodePositionSchema = z.object({
 })
 export type NodePosition = z.infer<typeof NodePositionSchema>
 
+export const MIN_CANVAS_ZOOM = 0.25
+export const MAX_CANVAS_ZOOM = 2
+
 export const ViewportStateSchema = z.object({
   x: z.number(),
   y: z.number(),
@@ -59,6 +62,8 @@ export const FEATURE_CANVAS_LAYOUT_VERSION = 2
 export const ProjectFeatureCanvasStateSchema = z.object({
   projectId: z.string().min(1),
   hierarchyRevision: z.string().min(1),
+  layoutRevision: z.number().int().nonnegative().optional(),
+  writeRevision: z.number().int().nonnegative().optional(),
   discoveryRevision: z.string().min(1),
   stackRevision: z.string().min(1),
   nodes: z.array(FeatureHierarchyNodeSchema),
@@ -97,6 +102,7 @@ export const InitialPrdHandoffSchema = z.object({
   hierarchyRevision: z.string().min(1),
   discoveryRevision: z.string().min(1),
   stackRevision: z.string().min(1),
+  wireframeRevision: z.string().min(1).nullable().optional(),
   status: z.literal('ready'),
   summary: z.string().min(1),
   sections: z.array(PrdSectionSeedSchema),

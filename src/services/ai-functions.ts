@@ -121,3 +121,23 @@ export const startDurableTechStackRecommendationFn = createServerFn({ method: 'P
     ])
     return startDurableTechStackRecommendationOperation(data, getRequest())
   })
+
+export const startFeatureGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<StartDurableTechStackRecommendationResult> => {
+    const [{ startFeatureGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/durable-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return startFeatureGenerationOperation(data, getRequest())
+  })
+
+export const recoverFeatureGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ recoverFeatureGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/durable-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recoverFeatureGenerationOperation(data, getRequest())
+  })

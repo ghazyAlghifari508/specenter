@@ -101,3 +101,10 @@ export const transitionProjectWorkspaceFn = createServerFn({ method: 'POST' })
     const { transitionProjectWorkspace } = await import('@/server/project-lifecycle')
     return transitionProjectWorkspace(data)
   })
+
+export const mutatePlanningArtifactFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const { mutatePlanningArtifact } = await import('@/server/projects/planning-artifacts')
+    return mutatePlanningArtifact(data)
+  })

@@ -20,6 +20,7 @@ const aiFns = vi.hoisted(() => ({
   getAiOperationStatusFn: vi.fn(),
   cancelAiOperationFn: vi.fn(),
   startDurableTechStackRecommendationFn: vi.fn(),
+  startFeatureGenerationFn: vi.fn(),
 }))
 
 vi.mock('@/services/ai-functions', () => aiFns)
@@ -128,7 +129,7 @@ describe('runtime AI service adapters', () => {
     ).rejects.toMatchObject({ code: 'failed' })
   })
 
-  it('keeps compatibility deterministic and Feature Generation on the explicit prototype path', async () => {
+  it('keeps compatibility deterministic and surfaces a durable Feature Generation failure', async () => {
     const baseline = buildRecommendedBaseline({
       projectName: confirmedDiscovery.projectName,
       confirmedDiscovery,
@@ -142,17 +143,30 @@ describe('runtime AI service adapters', () => {
     expect(compatibility).toEqual(evaluateStackCompatibility(draft))
     expect(aiFns.recommendTechStackAiFn).not.toHaveBeenCalled()
 
-    const handoff = await serverTechStackService.generateFeatures({
-      projectId: confirmedDiscovery.projectId,
-      projectName: confirmedDiscovery.projectName,
-      confirmedDiscovery,
-      draft,
-      operationId: 'gen_adapter_test',
-      delayMs: 5_000,
-      outcome: 'failed',
+    const operationId = globalThis.crypto.randomUUID()
+    aiFns.startFeatureGenerationFn.mockResolvedValueOnce({ ok: true, operationId })
+    aiFns.getAiOperationStatusFn.mockResolvedValueOnce({
+      ok: true,
+      operation: {
+        status: 'failed',
+        errorCode: 'provider',
+        errorMessage: 'Feature Generation is unavailable.',
+      },
     })
-    expect(handoff.status).toBe('ready')
-    expect(handoff.seedNodes.length).toBeGreaterThan(0)
+    await expect(
+      serverTechStackService.generateFeatures({
+        projectId: confirmedDiscovery.projectId,
+        projectName: confirmedDiscovery.projectName,
+        confirmedDiscovery,
+        draft,
+        operationId,
+        expectedStackWriteRevision: 3,
+      }),
+    ).rejects.toMatchObject({ message: 'Feature Generation is unavailable.' })
+    expect(aiFns.startFeatureGenerationFn).toHaveBeenCalledWith({
+      data: { projectId: confirmedDiscovery.projectId, operationId, expectedStackWriteRevision: 3 },
+    })
+    expect(aiFns.getAiOperationStatusFn).toHaveBeenCalledWith({ data: { operationId } })
     expect(aiFns.recommendTechStackAiFn).not.toHaveBeenCalled()
     expect(aiFns.retryTechStackCategoryAiFn).not.toHaveBeenCalled()
   })

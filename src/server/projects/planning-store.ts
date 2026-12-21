@@ -13,6 +13,16 @@ import {
   validateTechStackDraftForSave,
   validateTechStackForCompletion,
 } from '@/features/tech-stack/domain/stack-validation'
+import {
+  AiOperationResultPayloadSchema,
+  FeatureGenerationExecutableInputSchema,
+} from '@/schemas/ai'
+import {
+  buildInitialCanvasStateFromHandoff,
+  canRecoverFeatureCanvas,
+  rebuildEmptyFeatureCanvas,
+} from '@/features/feature-canvas/domain/hierarchy-selectors'
+import { toProjectRecord } from './records'
 import { stableJson } from '@/lib/stable-json'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import type {
@@ -24,8 +34,8 @@ import type {
 import {
   computeDiscoveryRevision,
   computeStackRevision,
-  type FeatureGenerationHandoff,
   type ProjectTechStackDraft,
+  type FeatureGenerationHandoff,
 } from '@/schemas/tech-stack'
 import {
   parseStoredConfirmedDiscovery,
@@ -46,7 +56,7 @@ function failed(reason: ProjectMutationFailureReason): PlanningMutationResult {
 /** Shared transaction surface needed to lock the parent project row. */
 type ProjectTransaction = Pick<SpecenterDatabase, 'select'>
 
-async function lockOwnedProjectRow(
+export async function lockOwnedProjectRow(
   tx: ProjectTransaction,
   ownerId: string,
   projectId: string,
@@ -374,25 +384,6 @@ export async function saveTechStackDraftRow(
   })
 }
 
-function handoffSemanticallyEqual(
-  left: FeatureGenerationHandoff,
-  right: FeatureGenerationHandoff,
-): boolean {
-  return (
-    left.operationId === right.operationId &&
-    left.projectId === right.projectId &&
-    left.projectName === right.projectName &&
-    left.discoveryRevision === right.discoveryRevision &&
-    left.stackRevision === right.stackRevision &&
-    left.status === right.status &&
-    stableJson(left.confirmedDiscovery) === stableJson(right.confirmedDiscovery) &&
-    stableJson(left.categories) === stableJson(right.categories) &&
-    stableJson(left.selections) === stableJson(right.selections) &&
-    stableJson(left.customTechnologies) === stableJson(right.customTechnologies) &&
-    stableJson(left.seedNodes) === stableJson(right.seedNodes)
-  )
-}
-
 export async function completeTechStackAndGenerateFeaturesRow(
   input: CompleteTechStackInput & { ownerId: string },
 ): Promise<PlanningMutationResult> {
@@ -411,22 +402,86 @@ export async function completeTechStackAndGenerateFeaturesRow(
     const existingHandoff = parseStoredFeatureGenerationHandoff(row)
     const now = new Date()
     const nowIso = now.toISOString()
+    const operationId = input.featureGenerationHandoff.operationId
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(operationId)) {
+      return failed('invalid')
+    }
+    if (!existingStack) return failed('invalid')
+    const candidate = validateFeatureGenerationHandoff({
+      handoff: input.featureGenerationHandoff,
+      projectId: row.id,
+      projectName: row.name,
+      confirmedDiscovery,
+      draft: existingStack,
+      stackRevision: computeStackRevision(existingStack),
+    })
+    if (!candidate.ok) return failed(candidate.reason)
+    const operations = schema.executionOperations
+    const [operation] = await tx
+      .select()
+      .from(operations)
+      .where(
+        and(
+          eq(operations.id, operationId),
+          eq(operations.accountId, input.ownerId),
+          eq(operations.projectId, row.id),
+          eq(operations.operationType, 'tech-stack.generate-features'),
+          eq(operations.executionMode, 'worker'),
+          eq(operations.status, 'succeeded'),
+        ),
+      )
+      .for('share')
+    if (!operation) return failed('invalid')
+    const stored = AiOperationResultPayloadSchema.safeParse(operation.result)
+    if (
+      !stored.success ||
+      stored.data.operationType !== 'tech-stack.generate-features' ||
+      stored.data.result.operationId !== operationId
+    )
+      return failed('invalid')
+    if (
+      existingHandoff?.operationId === operationId &&
+      row.featureCanvasState &&
+      row.planningStage === 'features'
+    ) {
+      if (
+        stableJson(stored.data.result.seedNodes) !==
+        stableJson(input.featureGenerationHandoff.seedNodes)
+      )
+        return failed('conflict')
+      return { status: 'unchanged', row }
+    }
+    const recoveringCanvas =
+      row.planningStage === 'features' && canRecoverFeatureCanvas(row.featureCanvasState)
+    if (row.planningStage !== 'tech-stack' && !recoveringCanvas) return failed('invalid-transition')
+    const source = FeatureGenerationExecutableInputSchema.safeParse(operation.executableInput)
+    if (
+      !source.success ||
+      source.data.projectId !== row.id ||
+      source.data.expectedDiscoveryRevision !== computeDiscoveryRevision(confirmedDiscovery) ||
+      source.data.expectedDiscoveryWriteRevision !== row.discoveryWriteRevision ||
+      source.data.expectedStackWriteRevision !== row.techStackWriteRevision ||
+      source.data.expectedProjectRevision !== row.revision ||
+      source.data.expectedCanvasWriteRevision !==
+        (recoveringCanvas ? (row.featureCanvasState?.writeRevision ?? 0) : undefined) ||
+      source.data.expectedStackRevision !== computeStackRevision(existingStack)
+    ) {
+      return failed('stale')
+    }
 
-    // Validate the candidate stack/handoff independently so an identical
-    // operation retry can be recognized even after the write revision advanced.
     const stackValidation = validateTechStackForCompletion({
       projectId: row.id,
-      draft: input.techStackDraft,
+      draft: existingStack,
       confirmedDiscovery,
     })
     if (!stackValidation.ok) return failed(stackValidation.reason)
     const savedDraft: ProjectTechStackDraft = {
-      ...input.techStackDraft,
+      ...existingStack,
       compatibility: stackValidation.compatibility,
       updatedAt: nowIso,
     }
     const handoffValidation = validateFeatureGenerationHandoff({
-      handoff: input.featureGenerationHandoff,
+      handoff: stored.data.result,
       projectId: row.id,
       projectName: row.name,
       confirmedDiscovery,
@@ -436,36 +491,15 @@ export async function completeTechStackAndGenerateFeaturesRow(
     if (!handoffValidation.ok) return failed(handoffValidation.reason)
 
     const canonicalHandoff = buildCanonicalFeatureHandoff({
-      operationId: input.featureGenerationHandoff.operationId,
+      operationId,
       projectId: row.id,
       projectName: row.name,
       confirmedDiscovery,
       draft: savedDraft,
       stackRevision: stackValidation.stackRevision,
-      seedNodes: input.featureGenerationHandoff.seedNodes,
-      generatedAt: nowIso,
+      seedNodes: stored.data.result.seedNodes,
+      generatedAt: stored.data.result.generatedAt,
     })
-
-    if (
-      existingHandoff &&
-      existingHandoff.operationId === input.featureGenerationHandoff.operationId
-    ) {
-      const acceptedStackMatches =
-        existingStack !== null &&
-        existingStack.projectId === row.id &&
-        existingStack.discoveryRevision === computeDiscoveryRevision(confirmedDiscovery) &&
-        stableJson(existingStack.categories) === stableJson(savedDraft.categories) &&
-        stableJson(existingStack.selections) === stableJson(savedDraft.selections) &&
-        stableJson(existingStack.customTechnologies) === stableJson(savedDraft.customTechnologies)
-      if (
-        row.planningStage === 'features' &&
-        acceptedStackMatches &&
-        handoffSemanticallyEqual(existingHandoff, canonicalHandoff)
-      ) {
-        return { status: 'unchanged', row }
-      }
-      return failed('conflict')
-    }
 
     const stale = writeRevisionFailure(
       row,
@@ -475,22 +509,31 @@ export async function completeTechStackAndGenerateFeaturesRow(
     )
     if (stale) return failed(stale)
 
-    if (row.planningStage !== 'tech-stack' && row.planningStage !== 'features') {
-      return failed('invalid-transition')
-    }
-
-    const metadataChanged = row.planningStage !== 'features' || row.isDraft !== true
-
+    const featureCanvasState = buildInitialCanvasStateFromHandoff({
+      ...toProjectRecord(row),
+      featureGenerationHandoff: canonicalHandoff,
+    })
+    if (!featureCanvasState) return failed('invalid')
+    const nextCanvas =
+      recoveringCanvas && row.featureCanvasState
+        ? rebuildEmptyFeatureCanvas(featureCanvasState, row.featureCanvasState)
+        : featureCanvasState
+    if (!nextCanvas.nodes.some(({ kind }) => kind === 'module')) return failed('invalid')
     const updated = await tx
       .update(schema.projects)
       .set({
         techStackDraft: savedDraft,
         featureGenerationHandoff: canonicalHandoff,
+        featureCanvasState: {
+          ...nextCanvas,
+          layoutRevision: (row.featureCanvasState?.layoutRevision ?? 0) + 1,
+          writeRevision: (row.featureCanvasState?.writeRevision ?? 0) + 1,
+        },
         techStackWriteRevision: TECH_STACK_WRITE_INCREMENT,
         planningStage: 'features',
         isDraft: true,
         updatedAt: now,
-        ...(metadataChanged ? { revision: REVISION_INCREMENT } : {}),
+        revision: REVISION_INCREMENT,
       })
       .where(
         and(

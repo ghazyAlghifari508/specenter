@@ -145,6 +145,9 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   confirmedDiscovery: true,
   techStackDraft: true,
   featureGenerationHandoff: true,
+  featureCanvasState: true,
+  wireframeState: true,
+  initialPrdHandoff: true,
 }).extend({
   revision: z.number().int().min(0),
   discoveryWriteRevision: z.number().int().min(0),

@@ -6,7 +6,11 @@ import {
   DiscoveryQuestionSchema,
 } from './discovery'
 import { ProjectIdSchema } from './project'
-import { StackSelectionItemSchema, TechStackBaselineSchema } from './tech-stack'
+import {
+  FeatureGenerationHandoffSchema,
+  StackSelectionItemSchema,
+  TechStackBaselineSchema,
+} from './tech-stack'
 
 /**
  * Shared P06 AI operation contracts.
@@ -25,6 +29,7 @@ export const AI_OPERATION_TYPE_VALUES = [
   'discovery.recommend-all-answers',
   'tech-stack.recommend-stack',
   'tech-stack.retry-category',
+  'tech-stack.generate-features',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
 export type AiOperationType = z.infer<typeof AiOperationTypeSchema>
@@ -95,6 +100,10 @@ export type RecommendAllDiscoveryAnswersResultPayload = z.infer<
 
 /** Discriminated validated result payload persisted per operation type. */
 export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationType', [
+  z.object({
+    operationType: z.literal('tech-stack.generate-features'),
+    result: FeatureGenerationHandoffSchema,
+  }),
   z.object({
     operationType: z.literal('discovery.analyze-idea'),
     result: AnalyzeIdeaResultSchema,
@@ -266,6 +275,19 @@ export const DurableTechStackRecommendationExecutableInputSchema = z
 export type DurableTechStackRecommendationExecutableInput = z.infer<
   typeof DurableTechStackRecommendationExecutableInputSchema
 >
+
+export const FeatureGenerationExecutableInputSchema =
+  DurableTechStackRecommendationExecutableInputSchema.extend({
+    expectedDiscoveryWriteRevision: z.number().int().min(0),
+    expectedCanvasWriteRevision: z.number().int().min(0).optional(),
+    expectedStackRevision: z.string().min(1),
+  })
+
+export const StartFeatureGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema,
+  expectedStackWriteRevision: z.number().int().min(0),
+})
 
 export const GetAiOperationStatusInputSchema = z
   .object({

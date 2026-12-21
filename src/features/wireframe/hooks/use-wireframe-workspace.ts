@@ -48,6 +48,7 @@ export interface WireframeWorkspaceInput {
   ownerId: string
   projectService: ProjectService
   referenceMode: boolean
+  initialize?: boolean
 }
 
 export interface WireframeWorkspace {
@@ -96,7 +97,7 @@ const CONTENT_SAVE_DEBOUNCE_MS = 550
 const CANVAS_SAVE_DEBOUNCE_MS = 350
 
 export function useWireframeWorkspace(input: WireframeWorkspaceInput): WireframeWorkspace {
-  const { project, canvasState, ownerId, projectService, referenceMode } = input
+  const { project, canvasState, ownerId, projectService, referenceMode, initialize = true } = input
   const projectId = project?.id ?? null
   const saveMutation = useSaveWireframeMutation(ownerId, projectService)
   const canvasMutation = useUpdateWireframeCanvasMutation(ownerId, projectService)
@@ -122,7 +123,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const canvasDirtyRef = useRef(false)
   const lastPersistedCanvasRef = useRef<string | null>(null)
   const saveChainRef = useRef<Promise<void>>(Promise.resolve())
-  const canvasChainRef = useRef<Promise<void>>(Promise.resolve())
+  const savedRevisionRef = useRef<number | undefined>(undefined)
   const scheduleCanvasSaveRef = useRef<() => void>(() => undefined)
   const saveMutationRef = useRef(saveMutation)
   const canvasMutationRef = useRef(canvasMutation)
@@ -174,13 +175,22 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
           applySaveStatus('saving', null)
         }
         try {
-          await saveMutationRef.current.mutateAsync({
+          const saved = await saveMutationRef.current.mutateAsync({
             projectId: currentProjectId,
             wireframeState: targetState,
+            expectedWriteRevision: savedRevisionRef.current ?? 0,
           })
+          if (!mountedRef.current || projectRef.current?.id !== currentProjectId) return false
+          savedRevisionRef.current = saved.wireframeState?.writeRevision
           hasPersistedRef.current = true
           if (stateRef.current === targetState) {
-            lastPersistedCanvasRef.current = JSON.stringify(targetState.canvasState)
+            if (saved.wireframeState) {
+              stateRef.current = saved.wireframeState
+              setState(saved.wireframeState)
+            }
+            lastPersistedCanvasRef.current = JSON.stringify(
+              (saved.wireframeState ?? targetState).canvasState,
+            )
             canvasDirtyRef.current = false
             applySaveStatus('saved', null)
           } else if (saveStatusRef.current === 'saving') {
@@ -216,10 +226,13 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     }
     const run = async (): Promise<boolean> => {
       try {
-        await canvasMutationRef.current.mutateAsync({
+        const saved = await canvasMutationRef.current.mutateAsync({
           projectId: currentProjectId,
           canvasState: currentState.canvasState,
+          expectedWriteRevision: savedRevisionRef.current ?? 0,
         })
+        if (!mountedRef.current || projectRef.current?.id !== currentProjectId) return false
+        savedRevisionRef.current = saved.wireframeState?.writeRevision
         lastPersistedCanvasRef.current = canvasJson
         const latestCanvas = stateRef.current?.canvasState
         if (latestCanvas && JSON.stringify(latestCanvas) === canvasJson) {
@@ -236,8 +249,8 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
         return false
       }
     }
-    const task = canvasChainRef.current.catch(() => undefined).then(run)
-    canvasChainRef.current = task.then(() => undefined)
+    const task = saveChainRef.current.catch(() => undefined).then(run)
+    saveChainRef.current = task.then(() => undefined)
     return task
   }, [applySaveStatus, referenceMode])
 
@@ -258,7 +271,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     if (!projectId) return
     if (initializedProjectRef.current === projectId) return
     const currentProject = projectRef.current
-    if (!currentProject) return
+    if (!currentProject || (!initialize && !currentProject.wireframeState)) return
     // Wait for a Scope-derived canvas that is still hydrating from the
     // feature generation handoff before deriving screens from it.
     if (
@@ -269,6 +282,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
       return
     }
     initializedProjectRef.current = projectId
+    savedRevisionRef.current = currentProject.wireframeState?.writeRevision
     const resolution: ProjectWireframeResolution = resolveProjectWireframe({
       project: currentProject,
       canvasState: canvasStateRef.current,
@@ -285,7 +299,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     } else {
       applySaveStatus(resolution.needsPersistence ? 'dirty' : 'saved', null)
     }
-  }, [applySaveStatus, canvasState, projectId, referenceMode])
+  }, [applySaveStatus, canvasState, initialize, projectId, referenceMode])
 
   // Keep selection valid as pages/sections are removed.
   useEffect(() => {

@@ -63,6 +63,8 @@ export interface GenerateFeaturesRequest {
   confirmedDiscovery: ConfirmedDiscoveryContext
   draft: ProjectTechStackDraft
   operationId: string
+  expectedStackWriteRevision?: number
+  onStatus?: (status: 'queued' | 'running' | 'cancellation_requested', operationId: string) => void
   signal?: AbortSignal
   delayMs?: number
   outcome?: FeatureGenerationOutcome

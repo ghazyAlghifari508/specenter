@@ -58,6 +58,12 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 3,
     backoffBaseMs: 250,
   },
+  'tech-stack.generate-features': {
+    timeoutMs: 140_000,
+    maxOutputTokens: 12_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
   'tech-stack.retry-category': {
     timeoutMs: 45_000,
     maxOutputTokens: 2_500,

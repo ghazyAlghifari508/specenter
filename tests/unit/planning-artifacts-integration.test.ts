@@ -41,9 +41,11 @@ import {
   type FeatureGenerationHandoff,
   type ProjectTechStackDraft,
 } from '@/schemas/tech-stack'
+import { mutatePlanningArtifact } from '@/server/projects/planning-artifacts'
 import { mockTechStackService } from '@/services/mock/tech-stack'
 import {
   cleanupProjectIntegrationActors,
+  storeSuccessfulFeatureOperation,
   createProjectIntegrationActor,
   makeCompletableIntegrationDiscoveryDraft,
   makeIntegrationProjectId,
@@ -65,12 +67,6 @@ function expectFailure(result: { ok: boolean; reason?: string }, reason: string)
   if (!result.ok) {
     expect(result.reason).toBe(reason)
   }
-}
-
-let operationCounter = 0
-function nextOperationId(prefix: string): string {
-  operationCounter += 1
-  return `${prefix}_${operationCounter}_${Date.now()}`
 }
 
 describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () => {
@@ -157,16 +153,17 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
     projectId: string,
     projectName: string,
     draft: ProjectTechStackDraft,
-    operationId = nextOperationId('gen'),
   ): Promise<FeatureGenerationHandoff> {
-    return mockTechStackService.generateFeatures({
+    const handoff = await mockTechStackService.generateFeatures({
       projectId,
       projectName,
       confirmedDiscovery: confirmed,
       draft,
-      operationId,
+      operationId: globalThis.crypto.randomUUID(),
       delayMs: 0,
     })
+    await storeSuccessfulFeatureOperation(handoff)
+    return handoff
   }
 
   async function advanceToFeatures(actor: ProjectIntegrationActor, label: string) {
@@ -488,7 +485,6 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
       project.id,
       savedStack.project.name,
       acceptedStack,
-      `gen_primary_${project.id}`,
     )
     const completedStack = await completeTechStackAndGenerateFeatures(
       {
@@ -506,7 +502,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
     expect(completedStack.project.techStackWriteRevision).toBe(2)
     expect(completedStack.project.featureGenerationHandoff?.operationId).toBe(handoff.operationId)
     expect(completedStack.project.featureGenerationHandoff?.seedNodes.length).toBeGreaterThan(0)
-    expect(completedStack.project.mainPreview.documentLabel).toBe('Feature Seed')
+    expect(completedStack.project.mainPreview.documentLabel).toBe('Feature Canvas')
 
     // Idempotent duplicate completion retry with original stale revisions returns
     // the committed state without creating a second handoff or advancing stage.
@@ -1392,7 +1388,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
     expect(
       finished.project.featureGenerationHandoff?.customTechnologies.custom_own_auth?.name,
     ).toBe('OwnAuth')
-    expect(finished.project.mainPreview.documentLabel).toBe('Feature Seed')
+    expect(finished.project.mainPreview.documentLabel).toBe('Feature Canvas')
   })
 
   it('keeps failures atomic: discovery, stack, handoff, revision, lifecycle, and invalid-source conflicts leave no partial state', async () => {
@@ -2135,32 +2131,26 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
     )
     expectOk(restored)
 
-    // Workspace lock blocks obsolete planning saves; later transitional operations validate prerequisites.
-    const featureStep = await transitionProjectWorkspace(
+    // Canonical planning cannot advance through legacy metadata-only transitions.
+    for (const transition of [
+      { type: 'feature-canvas-saved', name: 'Race Feature Project' },
+      { type: 'planning-step-saved' },
+      { type: 'prd-workspace-saved' },
+      { type: 'spec-handoff-committed', name: 'Race Workspace' },
+    ]) {
+      expectFailure(
+        await transitionProjectWorkspace({ projectId: raceId, transition }, actorA.request),
+        'invalid-transition',
+      )
+    }
+    const workspaceTransition = await mutatePlanningArtifact(
       {
         projectId: raceId,
-        transition: { type: 'feature-canvas-saved', name: 'Race Feature Project' },
-      },
-      actorA.request,
-    )
-    expectOk(featureStep)
-    expect(featureStep.project.name).toBe('Race Feature Project')
-    const planningStep = await transitionProjectWorkspace(
-      { projectId: raceId, transition: { type: 'planning-step-saved' } },
-      actorA.request,
-    )
-    expectOk(planningStep)
-    expectFailure(
-      await transitionProjectWorkspace(
-        { projectId: raceId, transition: { type: 'prd-workspace-saved' } },
-        actorA.request,
-      ),
-      'invalid-transition',
-    )
-    const workspaceTransition = await transitionProjectWorkspace(
-      {
-        projectId: raceId,
-        transition: { type: 'spec-handoff-committed', name: 'Race Workspace' },
+        expectedRevision: restored.project.revision,
+        mutation: {
+          type: 'complete',
+          expectedHierarchyRevision: restored.project.featureCanvasState?.hierarchyRevision,
+        },
       },
       actorA.request,
     )

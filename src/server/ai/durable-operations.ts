@@ -1,6 +1,11 @@
 import '@tanstack/react-start/server-only'
+import type { z } from 'zod'
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import { getDatabase } from '@/db'
+import { executionOperations } from '@/db/schema'
 import {
   AiFailureReasonSchema,
+  StartFeatureGenerationInputSchema,
   DurableTechStackRecommendationExecutableInputSchema,
   StartDurableTechStackRecommendationInputSchema,
   type AiOperationFailure,
@@ -22,6 +27,7 @@ import {
   techStackSourceRevisions,
   type AuthorizedAiProjectContext,
 } from './context'
+import { resolveFeatureGenerationSource } from './feature-generation'
 import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } from './errors'
 import {
   finalizeOperationFailure,
@@ -55,13 +61,18 @@ function failureForOperation(row: AiOperationRow): AiOperationFailure {
 
 function canReuseExistingOperation(
   existing: AiOperationRow | null,
-  input: { accountId: string; projectId: string; requestFingerprint: string },
+  input: {
+    accountId: string
+    projectId: string
+    requestFingerprint: string
+    operationType: AiOperationType
+  },
 ): boolean {
   return Boolean(
     existing &&
     existing.accountId === input.accountId &&
     existing.projectId === input.projectId &&
-    existing.operationType === DURABLE_OPERATION_TYPE &&
+    existing.operationType === input.operationType &&
     existing.executionMode === 'worker' &&
     existing.requestFingerprint === input.requestFingerprint,
   )
@@ -123,56 +134,17 @@ export async function startDurableTechStackRecommendationForAccount(
       expectedStackRevision: executableInput.expectedStackRevision,
     })
 
-    const existingBefore = await getOperationById(operationId).catch(() => null)
-    const reuseAllowed = canReuseExistingOperation(existingBefore, {
-      accountId,
-      projectId: input.projectId,
-      requestFingerprint,
-    })
-    await assertAiOperationAccess(
-      {
-        accountId,
-        operationType: DURABLE_OPERATION_TYPE,
-        projectId: input.projectId,
-      },
-      { checkCapacity: !reuseAllowed },
-    )
-
-    const registration = await registerOperation({
+    return await registerAndEnqueue({
       operationId,
       accountId,
       projectId: input.projectId,
       operationType: DURABLE_OPERATION_TYPE,
-      executionMode: 'worker',
-      modelId: runtime.modelId,
-      provider: runtime.provider,
       requestFingerprint,
-      sourceRevisions: techStackSourceRevisions(context, confirmedDiscovery),
+      runtime,
       executableInput,
+      sourceRevisions: techStackSourceRevisions(context, confirmedDiscovery),
+      enqueue,
     })
-
-    if (registration.status === 'conflict') {
-      return {
-        ok: false,
-        reason: 'conflict',
-        message: 'This operation identifier was already used for a different request.',
-        operationId,
-      }
-    }
-
-    if (registration.status === 'existing') {
-      const existing = registration.operation
-      if (existing.status === 'failed' || existing.status === 'cancelled') {
-        return failureForOperation(existing)
-      }
-      if (existing.status === 'queued' && existing.workerJobId === null) {
-        // Recovery for an operation registered before an interrupted enqueue.
-        return enqueueRegisteredOperation(existing.id, enqueue)
-      }
-      return { ok: true, operationId: existing.id }
-    }
-
-    return enqueueRegisteredOperation(operationId, enqueue)
   } catch (error) {
     if (error instanceof AiOperationError) {
       return toAiFailure(error, operationId)
@@ -187,6 +159,188 @@ export async function startDurableTechStackRecommendationForAccount(
       message: safeFailureMessage('unavailable'),
       operationId,
     }
+  }
+}
+
+async function registerAndEnqueue(input: {
+  operationId: string
+  accountId: string
+  projectId: string
+  operationType: AiOperationType
+  requestFingerprint: string
+  runtime: ReturnType<typeof resolveAiRuntime>
+  executableInput: NonNullable<AiOperationRow['executableInput']>
+  sourceRevisions: NonNullable<AiOperationRow['sourceRevisions']>
+  enqueue: DurableEnqueue
+}): Promise<StartDurableTechStackRecommendationResult> {
+  const {
+    operationId,
+    accountId,
+    projectId,
+    operationType,
+    requestFingerprint,
+    runtime,
+    executableInput,
+    sourceRevisions,
+    enqueue,
+  } = input
+  const existingBefore = await getOperationById(operationId).catch(() => null)
+  const reuseAllowed = canReuseExistingOperation(existingBefore, {
+    accountId,
+    projectId,
+    requestFingerprint,
+    operationType,
+  })
+  await assertAiOperationAccess(
+    {
+      accountId,
+      operationType,
+      projectId,
+    },
+    { checkCapacity: !reuseAllowed },
+  )
+
+  const registration = await registerOperation({
+    operationId,
+    accountId,
+    projectId,
+    operationType,
+    executionMode: 'worker',
+    modelId: runtime.modelId,
+    provider: runtime.provider,
+    requestFingerprint,
+    sourceRevisions,
+    executableInput,
+  })
+
+  if (registration.status === 'conflict') {
+    return {
+      ok: false,
+      reason: 'conflict',
+      message: 'This operation identifier was already used for a different request.',
+      operationId,
+    }
+  }
+
+  if (registration.status === 'existing') {
+    const existing = registration.operation
+    if (existing.status === 'failed' || existing.status === 'cancelled') {
+      return failureForOperation(existing)
+    }
+    if (existing.status === 'queued' && existing.workerJobId === null) {
+      // Recovery for an operation registered before an interrupted enqueue.
+      return enqueueRegisteredOperation(existing.id, enqueue)
+    }
+    return { ok: true, operationId: existing.id }
+  }
+
+  return enqueueRegisteredOperation(operationId, enqueue)
+}
+
+export async function startFeatureGenerationOperation(
+  input: unknown,
+  request?: Request,
+): Promise<StartDurableTechStackRecommendationResult> {
+  const authenticated = await authenticateAiInput(input, request, StartFeatureGenerationInputSchema)
+  if (!authenticated.ok) return authenticated
+  return startFeatureGenerationForAccount(authenticated.accountId, authenticated.data)
+}
+
+export async function startFeatureGenerationForAccount(
+  accountId: string,
+  data: z.infer<typeof StartFeatureGenerationInputSchema>,
+  overrides?: AiExecutionOverrides,
+  enqueue: DurableEnqueue = enqueueAiOperation,
+): Promise<StartDurableTechStackRecommendationResult> {
+  const { operationId, projectId, expectedStackWriteRevision } = data
+  const operationType = 'tech-stack.generate-features'
+  try {
+    const context = await resolveAuthorizedAiProject(accountId, projectId)
+    const { revisions, confirmedDiscovery } = resolveFeatureGenerationSource(context)
+    if (revisions.expectedStackWriteRevision !== expectedStackWriteRevision) {
+      throw new AiOperationError('stale', 'The saved Tech Stack changed.', { retryable: false })
+    }
+    const requestFingerprint = sha256Fingerprint({ operationType, revisions })
+    const sameSource = await findRecoverableFeatureGeneration(
+      accountId,
+      projectId,
+      requestFingerprint,
+    )
+    const existing = await getOperationById(operationId)
+    return await registerAndEnqueue({
+      operationId: existing ? operationId : (sameSource?.id ?? operationId),
+      accountId,
+      projectId,
+      operationType,
+      requestFingerprint,
+      runtime: resolveAiRuntime(overrides),
+      executableInput: revisions,
+      sourceRevisions: {
+        ...techStackSourceRevisions(context, confirmedDiscovery),
+        discoveryWriteRevision: String(revisions.expectedDiscoveryWriteRevision),
+      },
+      enqueue,
+    })
+  } catch (error) {
+    if (!(error instanceof AiOperationError)) {
+      log.error(
+        { operationId, error: summarizeAiError(error) },
+        'Failed to start Feature Generation',
+      )
+    }
+    return toAiFailure(error, operationId)
+  }
+}
+
+async function findRecoverableFeatureGeneration(
+  accountId: string,
+  projectId: string,
+  fingerprint: string,
+) {
+  const [operation] = await getDatabase()
+    .select({ id: executionOperations.id })
+    .from(executionOperations)
+    .where(
+      and(
+        eq(executionOperations.accountId, accountId),
+        eq(executionOperations.projectId, projectId),
+        eq(executionOperations.operationType, 'tech-stack.generate-features'),
+        eq(executionOperations.requestFingerprint, fingerprint),
+        inArray(executionOperations.status, [
+          'queued',
+          'running',
+          'cancellation_requested',
+          'succeeded',
+        ]),
+      ),
+    )
+    .orderBy(desc(executionOperations.createdAt))
+    .limit(1)
+  return operation ?? null
+}
+
+export async function recoverFeatureGenerationOperation(input: unknown, request?: Request) {
+  const authenticated = await authenticateAiInput(
+    input,
+    request,
+    StartFeatureGenerationInputSchema.pick({ projectId: true }),
+  )
+  if (!authenticated.ok) return authenticated
+  const {
+    accountId,
+    data: { projectId },
+  } = authenticated
+  try {
+    const context = await resolveAuthorizedAiProject(accountId, projectId)
+    const { revisions } = resolveFeatureGenerationSource(context)
+    const fingerprint = sha256Fingerprint({
+      operationType: 'tech-stack.generate-features',
+      revisions,
+    })
+    const operation = await findRecoverableFeatureGeneration(accountId, projectId, fingerprint)
+    return { ok: true as const, operationId: operation?.id ?? null }
+  } catch (error) {
+    return toAiFailure(error)
   }
 }
 

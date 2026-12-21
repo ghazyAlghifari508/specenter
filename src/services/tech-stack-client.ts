@@ -6,8 +6,12 @@ import type {
   StackSelectionItem,
   TechStackBaseline,
 } from '@/schemas/tech-stack'
-import { recommendTechStackAiFn, retryTechStackCategoryAiFn } from '@/services/ai-functions'
-import { buildPrototypeFeatureHandoff } from '@/services/mock/tech-stack'
+import {
+  getAiOperationStatusFn,
+  recommendTechStackAiFn,
+  retryTechStackCategoryAiFn,
+  startFeatureGenerationFn,
+} from '@/services/ai-functions'
 import {
   TechStackOperationError,
   type CheckCompatibilityRequest,
@@ -61,7 +65,7 @@ async function invokeOperation<T>(
  * Runtime Tech Stack service:
  * - real authenticated AI recommendation and category retry
  * - deterministic local compatibility evaluation
- * - explicitly deferred prototype Feature Generation (P07 owns real generation)
+ * - durable Feature Generation via the AI worker
  */
 export const serverTechStackService: TechStackService = {
   recommendStack(request: RecommendStackRequest): Promise<TechStackBaseline> {
@@ -101,11 +105,51 @@ export const serverTechStackService: TechStackService = {
   },
 
   async generateFeatures(request: GenerateFeaturesRequest): Promise<FeatureGenerationHandoff> {
-    if (request.signal?.aborted) {
-      throw new TechStackOperationError('cancelled', 'Feature generation cancelled.')
-    }
-    // P07 owns real Feature Generation. This deterministic prototype path is
-    // explicit and does not read browser-selected outcome/delay parameters.
-    return buildPrototypeFeatureHandoff(request)
+    return invokeOperation("Couldn't generate features.", request.signal, async () => {
+      const { projectId, expectedStackWriteRevision, signal } = request
+      signal?.throwIfAborted()
+      const start = await startFeatureGenerationFn({
+        data: { projectId, operationId: request.operationId, expectedStackWriteRevision },
+      })
+      if (!start.ok) return start
+      const { operationId } = start
+
+      const stopAt = Date.now() + 5 * 60_000
+      while (Date.now() < stopAt) {
+        signal?.throwIfAborted()
+        const status = await getAiOperationStatusFn({
+          data: { operationId },
+          ...(signal ? { signal } : {}),
+        })
+        signal?.throwIfAborted()
+        if (!status.ok) return status
+        const operation = status.operation
+        if (
+          operation.status === 'queued' ||
+          operation.status === 'running' ||
+          operation.status === 'cancellation_requested'
+        ) {
+          request.onStatus?.(operation.status, operationId)
+          await new Promise<void>((resolve) => setTimeout(resolve, 1000))
+          continue
+        }
+        if (
+          operation.status === 'succeeded' &&
+          operation.result?.operationType === 'tech-stack.generate-features'
+        ) {
+          return { ok: true, operationId, result: operation.result.result }
+        }
+        return {
+          ok: false,
+          reason: operation.errorCode ?? 'unavailable',
+          message: operation.errorMessage ?? "Couldn't generate features.",
+        }
+      }
+      return {
+        ok: false,
+        reason: 'timeout',
+        message: 'Feature Generation is still pending. Check that the worker is running.',
+      }
+    })
   },
 }

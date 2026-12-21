@@ -991,6 +991,7 @@ export function startSpecGeneration(
         projectId,
         featureCanvasState: canvasState,
         initialPrdHandoff: handoff,
+        expectedRevision: latest?.revision,
       })
       applyProjectUpdate(config, updated)
       return updated

@@ -43,6 +43,13 @@
       "when": 1797796231441,
       "tag": "0005_ai_worker_inputs",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797830882575,
+      "tag": "0006_p07_planning_artifacts",
+      "breakpoints": true
     }
   ]
 }

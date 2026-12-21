@@ -53,10 +53,13 @@ type ArtifactFieldKey = keyof ProjectArtifactOverlay
 
 const PREVIEW_FIELD_KEYS = ['mainPreview', 'acceptancePreview', 'taskGraphPreview'] as const
 
-const DEFERRED_ARTIFACT_FIELD_KEYS = [
+const LEGACY_PLANNING_FIELD_KEYS = [
   'featureCanvasState',
   'wireframeState',
   'initialPrdHandoff',
+] as const
+
+const DEFERRED_ARTIFACT_FIELD_KEYS = [
   'prdWorkspaceState',
   'acWorkspaceState',
   'acceptanceCriteriaGenerationResult',
@@ -152,7 +155,7 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
     return null
   }
   const candidate: Record<string, unknown> = {}
-  for (const key of ARTIFACT_FIELD_KEYS) {
+  for (const key of [...ARTIFACT_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS]) {
     if (raw[key] !== undefined) {
       candidate[key] = raw[key]
     }
@@ -167,7 +170,7 @@ function decodeProjectEntry(raw: unknown): ProjectArtifactOverlay | null {
   }
 
   const salvaged: Record<string, unknown> = {}
-  for (const key of ARTIFACT_FIELD_KEYS) {
+  for (const key of [...ARTIFACT_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS]) {
     const value = raw[key]
     if (value === undefined) continue
     const parsedField = ProjectArtifactOverlaySchema.shape[key].safeParse(value)
@@ -230,7 +233,9 @@ export function writeProjectArtifactOverlay(
   for (const key of ARTIFACT_FIELD_KEYS) {
     delete nextEntry[key]
   }
-  Object.assign(nextEntry, validated)
+  for (const key of ARTIFACT_FIELD_KEYS) {
+    if (validated[key] !== undefined) nextEntry[key] = validated[key]
+  }
 
   writeRawEnvelope({
     ...envelope.owners,
@@ -342,8 +347,15 @@ export function mergeProjectWithOverlay(
       merged[key] = value
     }
   }
+  if (canonicalProject.planningStage === 'workspace' && !canonicalProject.featureCanvasState) {
+    for (const key of LEGACY_PLANNING_FIELD_KEYS) {
+      if (canonicalProject[key] == null && activeOverlay[key] !== undefined) {
+        merged[key] = activeOverlay[key]
+      }
+    }
+  }
   if (hasDeferredArtifact) {
-    if (canonicalProject.planningStage === 'features') {
+    if (canonicalProject.planningStage === 'features' && !canonicalProject.featureCanvasState) {
       // Legacy Discovery/Tech Stack previews are `brief`; only a deferred
       // Feature Canvas preview may supersede the canonical Feature Seed preview.
       if (activeOverlay.mainPreview?.kind === 'features') {
@@ -383,5 +395,5 @@ export function applyProjectArtifactOverlays(projects: ProjectRecord[]): Project
 }
 
 export function isRetiredPlanningOverlayField(key: string): boolean {
-  return (RETIRED_P05_FIELD_KEYS as readonly string[]).includes(key)
+  return [...RETIRED_P05_FIELD_KEYS, ...LEGACY_PLANNING_FIELD_KEYS].some((field) => field === key)
 }
