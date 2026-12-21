@@ -201,3 +201,23 @@ export const recoverDesignGenerationFn = createServerFn({ method: 'POST' })
     ])
     return recoverDesignGenerationOperation(data, getRequest())
   })
+
+export const startBuildGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<StartDurableTechStackRecommendationResult> => {
+    const [{ startBuildGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/build-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return startBuildGenerationOperation(data, getRequest())
+  })
+
+export const recoverBuildGenerationFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ recoverBuildGenerationOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/build-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return recoverBuildGenerationOperation(data, getRequest())
+  })

@@ -96,6 +96,14 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 2,
     backoffBaseMs: 250,
   },
+  // One bounded structured implementation-plan call with repair. The plan is a
+  // single cohesive artifact, so a multi-stage pipeline is not justified.
+  'build.generate-plan': {
+    timeoutMs: 300_000,
+    maxOutputTokens: 16_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
 }
 
 export function resolveExecutionLimits(

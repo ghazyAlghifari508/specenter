@@ -68,6 +68,7 @@ import {
   cancelAiOperationFn,
   getAiOperationStatusFn,
   recoverAcGenerationFn,
+  recoverBuildGenerationFn,
   recoverDesignGenerationFn,
   recoverSpecGenerationFn,
 } from '@/services/ai-functions'
@@ -76,8 +77,8 @@ import { waitForDurableOperation } from '@/services/workspace-generation'
 import { serverProjectService } from '@/services/project-client'
 import { serverSpecGenerationService } from '@/services/spec-generation-client'
 import { serverAcGenerationService } from '@/services/ac-generation-client'
-import { mockTaskGenerationService } from '@/services/mock/task-generation'
 import { serverDesignGenerationService } from '@/services/design-generation-client'
+import { serverTaskGenerationService } from '@/services/build-generation-client'
 
 export type GenerationTarget = ProjectAssistantArtifactTarget
 
@@ -293,15 +294,19 @@ function generationStorageKey(projectId: string): string {
 }
 
 /**
- * Only deferred (non-durable) targets use SessionStorage. Spec, AC and Design
- * operations are recovered from the authoritative server operation record.
+ * Only deferred (non-durable) targets use SessionStorage. Spec, AC, Design and
+ * Build operations are recovered from the authoritative server operation
+ * record, so no target is stored here any more; the mechanism remains for a
+ * future non-durable target and never proves that Build work exists.
  */
+const SESSION_DEFERRED_TARGETS: readonly GenerationTarget[] = []
+
 function persistActiveOperations(projectId: string, state: ProjectGenerationState): void {
   if (!storageAvailable()) return
   try {
     const active = Object.values(state.internals)
       .filter((item): item is InternalOperation => Boolean(item))
-      .filter((item) => item.snapshot.target === 'tasks')
+      .filter((item) => SESSION_DEFERRED_TARGETS.includes(item.snapshot.target))
       .filter((item) => isActiveStatus(item.snapshot.status))
       .map((item) => ({
         target: item.snapshot.target,
@@ -335,7 +340,10 @@ function recoverInterruptedOperations(projectId: string): void {
     if (!Array.isArray(parsed)) return
     const state = getState(projectId)
     for (const entry of parsed) {
-      if (typeof entry.target !== 'string' || !['tasks'].includes(entry.target)) {
+      if (
+        typeof entry.target !== 'string' ||
+        !SESSION_DEFERRED_TARGETS.includes(entry.target as GenerationTarget)
+      ) {
         continue
       }
       const target = entry.target as GenerationTarget
@@ -389,7 +397,9 @@ export function configureGenerationProject(
       inherited?.designGenerationService ??
       serverDesignGenerationService,
     taskGenerationService:
-      config.taskGenerationService ?? inherited?.taskGenerationService ?? mockTaskGenerationService,
+      config.taskGenerationService ??
+      inherited?.taskGenerationService ??
+      serverTaskGenerationService,
     planTier: config.planTier ?? inherited?.planTier,
     prdDelayMs: config.prdDelayMs ?? inherited?.prdDelayMs,
     acDelayMs: config.acDelayMs ?? inherited?.acDelayMs,
@@ -1000,7 +1010,7 @@ export function dismissGeneration(projectId: string, target: GenerationTarget): 
 const RECOVERY_IN_FLIGHT = new Set<string>()
 
 function durableAcceptFor(
-  target: 'prd' | 'ac' | 'design',
+  target: 'prd' | 'ac' | 'design' | 'tasks',
   projectId: string,
   config: ResolvedGenerationProjectConfig,
 ): (result: unknown) => Promise<ProjectRecord> {
@@ -1028,6 +1038,17 @@ function durableAcceptFor(
       applyProjectUpdate(config, accepted)
       return accepted
     }
+    if (target === 'tasks') {
+      const latest = await resolveLatestProject(config)
+      if (latest?.taskWorkspaceState) return latest
+      const accepted = await config.projectService.acceptBuildGeneration({
+        ownerId: config.ownerId,
+        projectId,
+        operationId: result.operationId,
+      })
+      applyProjectUpdate(config, accepted)
+      return accepted
+    }
     const latest = await resolveLatestProject(config)
     if (latest?.acWorkspaceState) return latest
     const accepted = await config.projectService.acceptAcGeneration({
@@ -1043,7 +1064,7 @@ function durableAcceptFor(
 function durableRetryFor(
   operationId: string,
   projectId: string,
-  target: 'prd' | 'ac' | 'design',
+  target: 'prd' | 'ac' | 'design' | 'tasks',
 ): NonNullable<InternalOperation['retry']> {
   return async (_operationId, signal) => {
     const state = await waitForDurableOperation({ operationId, signal })
@@ -1061,7 +1082,7 @@ function durableRetryFor(
 
 function adoptRecoveredOperation(
   project: ProjectRecord,
-  target: 'prd' | 'ac' | 'design',
+  target: 'prd' | 'ac' | 'design' | 'tasks',
   operation: AiOperationPublicRecord,
 ): void {
   const config = CONFIGS.get(project.id)
@@ -1077,22 +1098,32 @@ function adoptRecoveredOperation(
         ? project.prdWorkspaceState
           ? createAcGenerationContext(project, project.prdWorkspaceState)
           : null
-        : project.prdWorkspaceState && project.acWorkspaceState
-          ? createDesignGenerationContext(
-              project,
-              project.prdWorkspaceState.document,
-              project.acWorkspaceState,
-            )
-          : null
+        : target === 'design'
+          ? project.prdWorkspaceState && project.acWorkspaceState
+            ? createDesignGenerationContext(
+                project,
+                project.prdWorkspaceState.document,
+                project.acWorkspaceState,
+              )
+            : null
+          : project.prdWorkspaceState && project.acWorkspaceState
+            ? createBuildGenerationContext(
+                project,
+                project.prdWorkspaceState.document,
+                project.acWorkspaceState,
+              )
+            : null
   if (!conversationContext) return
   const sourceRevision =
     target === 'prd'
       ? (project.featureCanvasState?.hierarchyRevision ?? '')
       : target === 'ac'
         ? (project.prdWorkspaceState?.document.documentRevision ?? '')
-        : project.prdWorkspaceState && project.acWorkspaceState
-          ? `${project.prdWorkspaceState.document.documentRevision}|${project.acWorkspaceState.revision}`
-          : ''
+        : target === 'design'
+          ? project.prdWorkspaceState && project.acWorkspaceState
+            ? `${project.prdWorkspaceState.document.documentRevision}|${project.acWorkspaceState.revision}`
+            : ''
+          : (project.acWorkspaceState?.revision ?? '')
   const timestamp = nowIso()
   const snapshot: GenerationTargetOperation = {
     projectId: project.id,
@@ -1142,13 +1173,14 @@ function adoptRecoveredOperation(
 
 async function recoverTarget(
   project: ProjectRecord,
-  target: 'prd' | 'ac' | 'design',
+  target: 'prd' | 'ac' | 'design' | 'tasks',
 ): Promise<void> {
   const config = CONFIGS.get(project.id)
   if (!config) return
   if (target === 'prd' && project.prdWorkspaceState) return
   if (target === 'ac' && project.acWorkspaceState) return
   if (target === 'design' && project.designGenerationResult) return
+  if (target === 'tasks' && project.taskWorkspaceState) return
   const state = getState(project.id)
   if (state.internals[target]) return
   const recovered =
@@ -1156,7 +1188,9 @@ async function recoverTarget(
       ? await recoverSpecGenerationFn({ data: { projectId: project.id } }).catch(() => null)
       : target === 'ac'
         ? await recoverAcGenerationFn({ data: { projectId: project.id } }).catch(() => null)
-        : await recoverDesignGenerationFn({ data: { projectId: project.id } }).catch(() => null)
+        : target === 'design'
+          ? await recoverDesignGenerationFn({ data: { projectId: project.id } }).catch(() => null)
+          : await recoverBuildGenerationFn({ data: { projectId: project.id } }).catch(() => null)
   if (!recovered || !recovered.ok || !recovered.operationId) return
   const status = await getAiOperationStatusFn({
     data: { operationId: recovered.operationId },
@@ -1183,6 +1217,7 @@ export async function recoverGenerationOperations(project: ProjectRecord): Promi
       recoverTarget(project, 'prd'),
       recoverTarget(project, 'ac'),
       recoverTarget(project, 'design'),
+      recoverTarget(project, 'tasks'),
     ])
   } finally {
     RECOVERY_IN_FLIGHT.delete(key)
@@ -1618,6 +1653,11 @@ export function startTaskGeneration(
           reportProgress({ tasks: { stages: [...progress.stages] } })
         },
       })
+      if (isDurableHandle(result)) {
+        // Durable operations expose honest server state, never fabricated
+        // token-by-token progress.
+        return result
+      }
       if (
         result.projectId !== project.id ||
         result.sourceAcRevision !== workspace.revision ||
@@ -1630,6 +1670,12 @@ export function startTaskGeneration(
       return result
     },
     saveResult: async (result) => {
+      if (isDurableHandle(result)) {
+        return durableAcceptFor('tasks', projectId, config)(result)
+      }
+      // Isolated prototype/test-double path. The production Build adapter
+      // always returns a durable handle and the production project service
+      // rejects prototype artifact replacement.
       const latest = await resolveLatestProject(config)
       if (latest && hasCommittedTasks(latest)) {
         throw new GenerationArtifactExistsError(

@@ -18,6 +18,12 @@ import {
   StackSelectionItemSchema,
   TechStackBaselineSchema,
 } from './tech-stack'
+import {
+  BUILD_MAX_INSTRUCTION_LENGTH,
+  ImplementationTaskSchema,
+  ProjectBuildSourceReferencesSchema,
+  TaskPhaseSchema,
+} from './task'
 
 /**
  * Shared P06 AI operation contracts.
@@ -40,6 +46,7 @@ export const AI_OPERATION_TYPE_VALUES = [
   'spec.generate-document',
   'ac.generate-criteria',
   'design.generate-screens',
+  'build.generate-plan',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
 export type AiOperationType = z.infer<typeof AiOperationTypeSchema>
@@ -143,6 +150,23 @@ export const DesignGenerationResultPayloadSchema = z.object({
 })
 export type DesignGenerationResultPayload = z.infer<typeof DesignGenerationResultPayloadSchema>
 
+/**
+ * Durable Build generation result. The server constructs every canonical field
+ * (task/phase identities, display numbers, initial status, review state,
+ * timestamps and source provenance) from validated model planning content; the
+ * model never emits the persisted workspace.
+ */
+export const BuildGenerationResultPayloadSchema = z.object({
+  projectId: ProjectIdSchema,
+  summary: z.string().min(1).max(2_000),
+  phases: z.array(TaskPhaseSchema).min(1),
+  tasks: z.array(ImplementationTaskSchema).min(1),
+  nextDisplayNumber: z.number().int().min(1),
+  sourceReferences: ProjectBuildSourceReferencesSchema,
+  generatedAt: z.string(),
+})
+export type BuildGenerationResultPayload = z.infer<typeof BuildGenerationResultPayloadSchema>
+
 /** Discriminated validated result payload persisted per operation type. */
 export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationType', [
   z.object({
@@ -160,6 +184,10 @@ export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationTyp
   z.object({
     operationType: z.literal('design.generate-screens'),
     result: DesignGenerationResultPayloadSchema,
+  }),
+  z.object({
+    operationType: z.literal('build.generate-plan'),
+    result: BuildGenerationResultPayloadSchema,
   }),
   z.object({
     operationType: z.literal('discovery.analyze-idea'),
@@ -446,6 +474,48 @@ export const StartDesignGenerationInputSchema = z.strictObject({
   instruction: z.string().trim().min(1).max(DESIGN_MAX_INSTRUCTION_LENGTH).optional(),
 })
 export type StartDesignGenerationInput = z.infer<typeof StartDesignGenerationInputSchema>
+
+/**
+ * Trusted Build generation worker input. Every value is server-computed from
+ * canonical PostgreSQL state (committed Spec, AC, Feature Canvas, accepted
+ * Tech Stack and applicable Design) plus bounded preconditions; no project
+ * snapshot, prompt, provider setting or generated task is stored here.
+ */
+export const BuildGenerationExecutableInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  expectedProjectRevision: z.number().int().min(0),
+  expectedSpecDocumentId: z.string().min(1),
+  expectedSpecDocumentRevision: z.string().min(1),
+  expectedSpecMeaningfulRevision: z.string().min(1),
+  expectedSpecWriteRevision: z.number().int().min(0),
+  expectedAcDocumentId: z.string().min(1),
+  expectedAcRevision: z.string().min(1),
+  expectedAcWriteRevision: z.number().int().min(0),
+  expectedAcSourcePrdRevision: z.string(),
+  expectedAcSourceMeaningfulPrdRevision: z.string(),
+  expectedFeatureHierarchyRevision: z.string().min(1),
+  expectedStackRevision: z.string(),
+  expectedDesignArtifactId: z.string().min(1).optional(),
+  expectedDesignVersionId: z.string().min(1).optional(),
+  expectedDesignContentRevision: z.string().min(1).optional(),
+  expectedDesignDirectionRevision: z.string().min(1).optional(),
+  /** Bounded, validated user instruction captured at registration. */
+  instruction: z.string().trim().min(1).max(BUILD_MAX_INSTRUCTION_LENGTH).optional(),
+})
+export type BuildGenerationExecutableInput = z.infer<typeof BuildGenerationExecutableInputSchema>
+
+export const StartBuildGenerationInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema,
+  expectedProjectRevision: z.number().int().min(0),
+  expectedSpecDocumentRevision: z.string().min(1),
+  expectedSpecMeaningfulRevision: z.string().min(1),
+  expectedSpecWriteRevision: z.number().int().min(0),
+  expectedAcRevision: z.string().min(1),
+  expectedAcWriteRevision: z.number().int().min(0),
+  instruction: z.string().trim().min(1).max(BUILD_MAX_INSTRUCTION_LENGTH).optional(),
+})
+export type StartBuildGenerationInput = z.infer<typeof StartBuildGenerationInputSchema>
 
 export const RecoverWorkspaceGenerationInputSchema = z.strictObject({
   projectId: ProjectIdSchema,

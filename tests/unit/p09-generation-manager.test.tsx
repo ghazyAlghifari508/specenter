@@ -10,6 +10,7 @@ import {
   cancelAiOperationFn,
   getAiOperationStatusFn,
   recoverAcGenerationFn,
+  recoverBuildGenerationFn,
   recoverDesignGenerationFn,
   recoverSpecGenerationFn,
 } from '@/services/ai-functions'
@@ -23,6 +24,8 @@ vi.mock('@/services/ai-functions', () => ({
   recoverAcGenerationFn: vi.fn(),
   startDesignGenerationFn: vi.fn(),
   recoverDesignGenerationFn: vi.fn(),
+  startBuildGenerationFn: vi.fn(),
+  recoverBuildGenerationFn: vi.fn(),
 }))
 
 import {
@@ -206,6 +209,9 @@ describe('P09 generation manager durable Design recovery', () => {
       .mockResolvedValue({ ok: true, operationId: null })
     vi.mocked(recoverAcGenerationFn).mockReset().mockResolvedValue({ ok: true, operationId: null })
     vi.mocked(recoverDesignGenerationFn).mockReset()
+    vi.mocked(recoverBuildGenerationFn)
+      .mockReset()
+      .mockResolvedValue({ ok: true, operationId: null })
     vi.mocked(getAiOperationStatusFn).mockReset()
     vi.mocked(cancelAiOperationFn)
       .mockReset()

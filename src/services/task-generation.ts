@@ -1,6 +1,7 @@
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskGenerationResult } from '@/schemas/task'
+import type { DurableGenerationHandle } from './prd-generation'
 
 export type TaskGenerationOutcome = 'ready' | 'failed' | 'offline' | 'insufficient-usage'
 
@@ -50,5 +51,7 @@ export interface TaskGenerationRequest {
 }
 
 export interface TaskGenerationService {
-  generateTasks: (request: TaskGenerationRequest) => Promise<TaskGenerationResult>
+  generateTasks: (
+    request: TaskGenerationRequest,
+  ) => Promise<TaskGenerationResult | DurableGenerationHandle>
 }

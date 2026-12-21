@@ -1,6 +1,7 @@
 import '@tanstack/react-start/server-only'
 import {
   AcGenerationExecutableInputSchema,
+  BuildGenerationExecutableInputSchema,
   DesignGenerationExecutableInputSchema,
   DurableTechStackRecommendationExecutableInputSchema,
   FeatureGenerationExecutableInputSchema,
@@ -15,6 +16,7 @@ import {
   loadDesignArtifact,
   loadDesignDirection,
   loadSpecDocument,
+  loadTaskArtifact,
 } from '@/server/projects/workspace-records'
 import { assertAiOperationAccess } from './access-policy'
 import { createOperationCancellationMonitor } from './cancellation'
@@ -42,6 +44,11 @@ import {
   resolveCanonicalDesignDirection,
   resolveDesignGenerationSource,
 } from './design-generation'
+import {
+  buildExecutableInput as buildBuildExecutableInput,
+  executeBuildPlanGeneration,
+  resolveBuildGenerationSource,
+} from './build-generation'
 import type { ExecutionHooks } from './execution'
 import { AI_OPERATION_QUEUE, AiOperationQueuePayloadSchema } from './worker-protocol'
 import {
@@ -352,6 +359,60 @@ type PreparedExecution = (
   signal: AbortSignal,
 ) => Promise<AiOperationResultPayload>
 
+/**
+ * Pre-claim and post-execution validation for one durable Build generation:
+ * ownership/access, canonical Spec/AC/Feature/Stack/Design source chain,
+ * executable preconditions and absence of an existing Build artifact.
+ */
+async function prepareBuildGeneration(operation: AiOperationRow) {
+  const input = BuildGenerationExecutableInputSchema.safeParse(operation.executableInput)
+  if (!input.success || input.data.projectId !== operation.projectId) {
+    throw new AiOperationError('invalid', 'The Build generation executable input is invalid.', {
+      retryable: false,
+    })
+  }
+  await assertAiOperationAccess(
+    {
+      accountId: operation.accountId,
+      operationType: operation.operationType,
+      projectId: input.data.projectId,
+    },
+    { checkCapacity: false },
+  )
+  const context = await resolveAuthorizedWorkspaceProject(operation.accountId, input.data.projectId)
+  const spec = await loadSpecDocument(input.data.projectId)
+  const ac = await loadAcDocument(input.data.projectId)
+  if (!spec || !ac) {
+    throw new AiOperationError('stale', 'The Build sources changed.', { retryable: false })
+  }
+  const designArtifact = await loadDesignArtifact(input.data.projectId)
+  const designDirection = await loadDesignDirection(input.data.projectId)
+  const source = resolveBuildGenerationSource({
+    context,
+    spec,
+    ac,
+    designArtifact,
+    designDirection,
+  })
+  const artifact = await loadTaskArtifact(input.data.projectId)
+  if (artifact) {
+    throw new AiOperationError('conflict', 'This project already has a Build plan.', {
+      retryable: false,
+    })
+  }
+  const expected = buildBuildExecutableInput({
+    source,
+    context,
+    ...(input.data.instruction ? { instruction: input.data.instruction } : {}),
+  })
+  if (stableJson(expected) !== stableJson(input.data)) {
+    throw new AiOperationError('stale', 'Build generation sources changed.', {
+      retryable: false,
+    })
+  }
+  return { context, source, instruction: input.data.instruction }
+}
+
 async function prepareExecution(
   operation: AiOperationRow,
   overrides?: AiExecutionOverrides,
@@ -453,6 +514,31 @@ async function prepareExecution(
       return { operationType: 'design.generate-screens', result }
     }
   }
+  if (operation.operationType === 'build.generate-plan') {
+    const prepared = await prepareBuildGeneration(operation)
+    const runtime = resolveAiRuntime(overrides)
+    if (runtime.modelId !== operation.modelId || runtime.provider !== operation.provider) {
+      throw new AiOperationError(
+        'configuration',
+        'The configured AI model does not match the queued operation.',
+        { retryable: false },
+      )
+    }
+    return async (hooks, signal) => {
+      const result = await executeBuildPlanGeneration({
+        operationId: operation.id,
+        context: prepared.context,
+        source: prepared.source,
+        runtime,
+        overrides,
+        hooks,
+        signal,
+        ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+      })
+      await prepareBuildGeneration(operation)
+      return { operationType: 'build.generate-plan', result }
+    }
+  }
   const prepared = await prepareDurableTechStackExecution({ operation, overrides })
   return async (hooks, signal) => ({
     operationType: 'tech-stack.recommend-stack',
@@ -515,7 +601,8 @@ export async function runDurableAiOperationJob(
     operation.operationType !== 'tech-stack.generate-features' &&
     operation.operationType !== 'spec.generate-document' &&
     operation.operationType !== 'ac.generate-criteria' &&
-    operation.operationType !== 'design.generate-screens'
+    operation.operationType !== 'design.generate-screens' &&
+    operation.operationType !== 'build.generate-plan'
   ) {
     await finalizeOperationFailure(operationId, {
       code: 'unavailable',

@@ -7,8 +7,16 @@ import type { ProjectRecord } from '@/schemas/project'
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectService } from '@/services/projects'
 import type { TaskGenerationService } from '@/services/task-generation'
+import type { DurableGenerationHandle } from '@/services/prd-generation'
+import type { TaskGenerationResult } from '@/schemas/task'
 import { computeCoverage, validateAcWorkspace } from '../domain/criteria'
 import { detectWorkspaceDrift } from '../domain/drift'
+
+function isDurableTaskResult(
+  result: TaskGenerationResult | DurableGenerationHandle,
+): result is DurableGenerationHandle {
+  return 'mode' in result && result.mode === 'durable'
+}
 
 export interface TaskGenerationState {
   phase: 'generating' | 'error'
@@ -144,9 +152,27 @@ export function useTaskGeneration({
           signal: controller.signal,
           delayMs: taskGenerationDelayMs,
         })
+        if (requestId !== taskSeqRef.current || controller.signal.aborted) {
+          return
+        }
+        if (isDurableTaskResult(result)) {
+          // The server owns the operation; accept its stored result through the
+          // canonical acceptance boundary instead of a browser artifact write.
+          await projectService.acceptBuildGeneration({
+            ownerId,
+            projectId: project.id,
+            operationId: result.operationId,
+          })
+          if (requestId !== taskSeqRef.current || controller.signal.aborted) return
+          taskStartRef.current = false
+          await onNavigateToTasks()
+          if (requestId === taskSeqRef.current && !controller.signal.aborted) {
+            setTaskGeneration(null)
+            setIsTaskGenerationVisible(false)
+          }
+          return
+        }
         if (
-          requestId !== taskSeqRef.current ||
-          controller.signal.aborted ||
           result.projectId !== project.id ||
           result.sourceAcRevision !== getSnapshot().revision ||
           result.sourcePrdRevision !== revisions.sourcePrdRevision
