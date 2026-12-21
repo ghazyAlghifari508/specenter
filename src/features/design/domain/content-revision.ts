@@ -2,7 +2,9 @@ import type {
   DesignHistoryEntry,
   DesignProposal,
   DesignProposalStatus,
+  DesignScreen,
   ProjectDesignArtifact,
+  ProjectDesignDirection,
 } from '@/schemas/design'
 import { validateDesignHtml } from './content-editing'
 
@@ -10,6 +12,69 @@ function parseVersionNumber(versionId: string): number {
   const match = /_(\d+)$/.exec(versionId)
   const parsed = match ? Number.parseInt(match[1]!, 10) : Number.NaN
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+}
+
+/** FNV-1a 64-bit-style digest (two independent 32-bit lanes) for semantic ids. */
+function stableDigest(value: string): string {
+  let low = 0x811c9dc5
+  let high = 0x01000193
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    low = Math.imul(low ^ code, 0x01000193) >>> 0
+    high = Math.imul(high ^ (code + index), 0x85ebca6b) >>> 0
+  }
+  return `${low.toString(16).padStart(8, '0')}${high.toString(16).padStart(8, '0')}`
+}
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+/**
+ * Semantic identity of the canonical screen content. Layout fields (position,
+ * device) and timestamps are presentation and are excluded, so a frame move or
+ * device switch never changes the content revision.
+ */
+export function computeDesignContentRevision(screens: readonly DesignScreen[]): string {
+  return `dc_${stableDigest(
+    stableStringify(
+      [...screens]
+        .sort((left, right) => left.id.localeCompare(right.id))
+        .map((screen) => ({
+          id: screen.id,
+          name: screen.name,
+          description: screen.description ?? '',
+          featureIds: [...screen.featureIds],
+          acceptanceCriterionIds: [...screen.acceptanceCriterionIds],
+          screenType: screen.screenType,
+          viewport: screen.viewport,
+          html: screen.html ?? '',
+        })),
+    ),
+  )}`
+}
+
+/** Semantic identity of a Design Direction (id included: it names the preset). */
+export function computeDesignDirectionRevision(direction: ProjectDesignDirection): string {
+  return `dd_${stableDigest(
+    stableStringify({
+      id: direction.id,
+      source: direction.source,
+      designSystemPreset: direction.designSystemPreset,
+      websiteTemplate: direction.websiteTemplate,
+      typography: direction.typography,
+      colorPalette: direction.colorPalette,
+      tokens: direction.tokens,
+      guidelines: direction.guidelines,
+    }),
+  )}`
 }
 
 export function nextDesignVersionId(projectId: string, currentVersionId: string): string {

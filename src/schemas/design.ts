@@ -77,12 +77,74 @@ export const DesignScreenSchema = z.object({
 })
 export type DesignScreen = z.infer<typeof DesignScreenSchema>
 
+/**
+ * Exact canonical provenance of the Spec/AC/Feature/Wireframe/Direction state a
+ * Design artifact represents.
+ *
+ * `specificationVersionId` and `acceptanceCriteriaVersionId` are retained as
+ * required compatibility fields (the existing UI reads them). They are
+ * historical version identities when a checkpoint exists, and the current
+ * document/artifact revision digest otherwise. The additional optional fields
+ * capture the exact current content revisions so autosaved content can never be
+ * confused with the latest historical version.
+ */
 export const ProjectDesignSourceReferencesSchema = z.object({
   specificationVersionId: z.string().min(1),
   acceptanceCriteriaVersionId: z.string().min(1),
   designDirectionId: z.string().optional(),
+  /** Canonical Spec document identity (`prd_documents.id`). */
+  specificationDocumentId: z.string().optional(),
+  /** Exact Spec content revision at capture. */
+  specificationDocumentRevision: z.string().optional(),
+  specificationMeaningfulRevision: z.string().optional(),
+  /** Spec write revision at capture (concurrency precondition, not content). */
+  specificationWriteRevision: z.number().int().min(0).optional(),
+  /** Canonical AC artifact identity (`ac_documents.id`). */
+  acceptanceCriteriaDocumentId: z.string().optional(),
+  /** AC semantic revision at capture. */
+  acceptanceCriteriaRevision: z.string().optional(),
+  acceptanceCriteriaWriteRevision: z.number().int().min(0).optional(),
+  /** Spec revision the captured AC was generated from. */
+  acceptanceCriteriaSourcePrdRevision: z.string().optional(),
+  acceptanceCriteriaSourceMeaningfulPrdRevision: z.string().optional(),
+  /** Feature Canvas hierarchy revision at capture. */
+  featureHierarchyRevision: z.string().optional(),
+  /** Wireframe content revision at capture (null when no Wireframe exists). */
+  wireframeRevision: z.string().nullable().optional(),
+  /** Design Direction content revision at capture. */
+  designDirectionRevision: z.string().optional(),
 })
 export type ProjectDesignSourceReferences = z.infer<typeof ProjectDesignSourceReferencesSchema>
+
+/**
+ * Layout-only state for one frame. Position and preferred preview device are
+ * presentation, never part of a canonical content revision.
+ */
+export const DesignFrameLayoutSchema = z.object({
+  position: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
+  device: DesignDeviceSchema.optional(),
+})
+export type DesignFrameLayout = z.infer<typeof DesignFrameLayoutSchema>
+
+/** Independent layout document for a Design artifact (frames + canvas). */
+export const DesignLayoutStateSchema = z.object({
+  frames: z.record(z.string(), DesignFrameLayoutSchema).default({}),
+  canvasState: DesignCanvasStateSchema.optional(),
+})
+export type DesignLayoutState = z.infer<typeof DesignLayoutStateSchema>
+
+/** Bounded numeric limits shared by transport and persistence validation. */
+export const DESIGN_MAX_SCREENS = 24
+export const DESIGN_MAX_HTML_BYTES_PER_SCREEN = 160_000
+export const DESIGN_MAX_TOTAL_HTML_BYTES = 1_200_000
+export const DESIGN_MAX_SCREEN_NAME_LENGTH = 120
+export const DESIGN_MAX_SCREEN_DESCRIPTION_LENGTH = 2_000
+export const DESIGN_MAX_FEATURE_REFERENCES = 200
+export const DESIGN_MAX_CRITERION_REFERENCES = 200
+export const DESIGN_MAX_INSTRUCTION_LENGTH = 2_000
+export const DESIGN_MAX_MAPPINGS = 200
+export const DESIGN_MAX_POSITION_ABSOLUTE = 2_000_000
+export const DESIGN_MAX_HISTORY_PAGE = 100
 
 export const DesignProposalStatusSchema = z.enum([
   'ready',

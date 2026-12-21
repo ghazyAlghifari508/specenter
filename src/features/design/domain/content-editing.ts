@@ -748,3 +748,74 @@ export function describeDesignElementTarget(
     textEditable,
   }
 }
+
+export interface DesignHtmlStructureElement {
+  tag: string
+  attributes: { name: string; lowerName: string; value: string }[]
+  depth: number
+}
+
+export interface DesignHtmlStructure {
+  elements: DesignHtmlStructureElement[]
+  /** Total decoded text length across the document. */
+  textLength: number
+  /** Raw contents of every <style> element (for CSS validation). */
+  styleBlocks: string[]
+  maxDepth: number
+}
+
+/**
+ * Structural inspection for authoritative HTML safety validation. Reuses the
+ * tokenizer above so security checks are parser-based rather than regular
+ * expressions, and returns only inert structural data.
+ */
+export function inspectDesignHtmlStructure(
+  html: string,
+): { ok: true; structure: DesignHtmlStructure } | DesignPatchFailure {
+  if (!html.trim()) return { ok: false, error: 'HTML content is empty.' }
+  const parsed = parseDocument(html)
+  if (parsed.malformed) {
+    return { ok: false, error: 'The HTML structure is incomplete or malformed.' }
+  }
+  const elements: DesignHtmlStructureElement[] = []
+  let maxDepth = 0
+  for (const node of parsed.elements) {
+    let depth = 0
+    let cursor: ParsedElementNode | null = node.parent
+    while (cursor) {
+      depth += 1
+      cursor = cursor.parent
+    }
+    maxDepth = Math.max(maxDepth, depth)
+    elements.push({
+      tag: node.tag,
+      attributes: node.attrs.map((attr) => ({
+        name: attr.name,
+        lowerName: attr.lowerName,
+        value: attr.value,
+      })),
+      depth,
+    })
+  }
+  let textLength = 0
+  const styleBlocks: string[] = []
+  const walk = (node: ParsedElementNode, inBody: boolean): void => {
+    for (const child of node.children) {
+      if (child.type === 'text') {
+        if (inBody && node.tag !== 'style' && node.tag !== 'script') {
+          textLength += child.value.trim().length > 0 ? child.value.length : 0
+        }
+        if (node.tag === 'style') styleBlocks.push(child.value)
+      } else {
+        if (child.tag === 'style') {
+          const raw = html.slice(child.openEnd, child.closeStart ?? child.end)
+          if (raw.trim()) styleBlocks.push(raw)
+          continue
+        }
+        walk(child, inBody || child.tag === 'body')
+      }
+    }
+  }
+  walk(parsed.root, false)
+  return { ok: true, structure: { elements, textLength, styleBlocks, maxDepth } }
+}

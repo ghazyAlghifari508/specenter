@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import {
+  computeDesignContentRevision,
+  computeDesignDirectionRevision,
+} from '@/features/design/domain/content-revision'
+import { validateDesignScreenHtml } from '@/features/design/domain/html-safety'
+import { buildScreenHtml } from '@/features/design/domain/frame-document'
+import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
+
+const direction: ProjectDesignDirection = {
+  id: 'direction_proj_demo_default',
+  source: 'deterministic-default',
+  designSystemPreset: 'web-app-default',
+  websiteTemplate: null,
+  typography: { primary: 'Inter', fallback: 'system-ui, sans-serif' },
+  colorPalette: {
+    primary: '#4f46e5',
+    background: '#ffffff',
+    surface: '#f8fafc',
+    onSurface: '#0f172a',
+  },
+  tokens: { radius: '10px', spacing: '16px' },
+  guidelines: ['Keep the primary action visible.'],
+}
+
+function screen(id: string, overrides: Partial<DesignScreen> = {}): DesignScreen {
+  return {
+    id,
+    name: 'Dashboard',
+    featureIds: ['feat_a'],
+    acceptanceCriterionIds: ['ac_a'],
+    screenType: 'application',
+    viewport: { width: 1440, height: 900 },
+    html: '<!DOCTYPE html><html><head><title>Dashboard</title></head><body><main><h1>Dashboard</h1><p>Welcome back.</p></main></body></html>',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  }
+}
+
+describe('P09 Design semantic revisions', () => {
+  it('keeps direction revision stable and changes it with visual content', () => {
+    const first = computeDesignDirectionRevision(direction)
+    const second = computeDesignDirectionRevision({ ...direction, guidelines: ['Keep it.'] })
+    expect(first).toBe(computeDesignDirectionRevision({ ...direction }))
+    expect(first).not.toBe(second)
+  })
+
+  it('excludes layout and timestamps from the content revision', () => {
+    const base = screen('screen_a')
+    const moved = {
+      ...base,
+      position: { x: 120, y: 40 },
+      device: 'mobile' as const,
+      updatedAt: '2026-02-02T00:00:00.000Z',
+    }
+    expect(computeDesignContentRevision([moved])).toBe(computeDesignContentRevision([base]))
+    expect(
+      computeDesignContentRevision([{ ...base, html: base.html!.replace('Welcome', 'Hello') }]),
+    ).not.toBe(computeDesignContentRevision([base]))
+  })
+})
+
+describe('P09 Design HTML safety boundary', () => {
+  it('accepts a canonical deterministic frame document', () => {
+    const built = buildScreenHtml({
+      screen: screen('screen_built'),
+      direction,
+      featureTitles: ['Dashboard'],
+      criteriaTitles: ['Shows the dashboard'],
+      navigation: [],
+    })
+    expect(validateDesignScreenHtml(built)).toMatchObject({ ok: true })
+  })
+
+  it('accepts responsive CSS, inline SVG and data images', () => {
+    const html = `<!DOCTYPE html><html><head><style>
+      :root { --ink: #0f172a; }
+      .grid { display: grid; grid-template-columns: repeat(2, 1fr); }
+      @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+    </style></head><body>
+      <main class="grid"><h1 style="color: var(--ink)">Hello</h1>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor"/></svg>
+      <img src="data:image/png;base64,iVBORw0KGgo=" alt="Pixel"></main>
+    </body></html>`
+    expect(validateDesignScreenHtml(html)).toMatchObject({ ok: true })
+  })
+
+  it.each([
+    ['script element', '<script>alert(1)</script>'],
+    ['inline handler', '<button onclick="alert(1)">Go</button>'],
+    ['javascript link', '<a href="javascript:alert(1)">Go</a>'],
+    ['external image', '<img src="https://example.com/tracker.png" alt="">'],
+    ['iframe embed', '<iframe src="https://example.com"></iframe>'],
+    ['meta refresh', '<meta http-equiv="refresh" content="0;url=https://example.com">'],
+    ['css import', '<style>@import url("https://example.com/x.css");</style>'],
+    ['css external url', '<div style="background-image:url(https://example.com/x.png)">x</div>'],
+    ['form action', '<form action="https://example.com"><button type="button">Go</button></form>'],
+    ['submit button', '<button type="submit">Send</button>'],
+  ])('rejects %s', (_label, fragment) => {
+    const html = `<!DOCTYPE html><html><head><title>Test</title></head><body>${fragment}<p>Visible content</p></body></html>`
+    const result = validateDesignScreenHtml(html)
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects empty or meaningless documents', () => {
+    expect(validateDesignScreenHtml('').ok).toBe(false)
+    expect(
+      validateDesignScreenHtml(
+        '<!DOCTYPE html><html><head><title>Empty</title></head><body><div></div></body></html>',
+      ).ok,
+    ).toBe(false)
+  })
+
+  it('rejects excessive DOM nesting', () => {
+    let inner = '<p>Content</p>'
+    for (let index = 0; index < 60; index += 1) inner = `<div>${inner}</div>`
+    const html = `<!DOCTYPE html><html><head><title>Deep</title></head><body>${inner}</body></html>`
+    expect(validateDesignScreenHtml(html).ok).toBe(false)
+  })
+})

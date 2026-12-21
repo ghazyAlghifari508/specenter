@@ -23,3 +23,4 @@ export {
   usageRecords,
 } from './ai'
 export { acDocuments, acVersions, prdDocuments, prdVersions } from './workspace'
+export { designArtifacts, designDirections, designVersions } from './design'
