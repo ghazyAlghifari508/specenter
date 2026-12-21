@@ -35,6 +35,16 @@ export {
   usageLedger,
   usagePeriods,
 } from './billing'
+export {
+  ACCOUNT_RESTRICTION_KINDS,
+  ACCOUNT_RESTRICTION_STATUSES,
+  ADMIN_AUDIT_ACTOR_TYPES,
+  ADMIN_AUDIT_OUTCOMES,
+  WORKER_HEALTH_STATES,
+  accountRestrictions,
+  adminAuditEvents,
+  workerHealth,
+} from './admin'
 export { acDocuments, acVersions, prdDocuments, prdVersions } from './workspace'
 export { designArtifacts, designDirections, designVersions } from './design'
 export { taskArtifacts, taskVersions } from './build'

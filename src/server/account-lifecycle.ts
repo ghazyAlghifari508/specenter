@@ -191,20 +191,12 @@ export async function commitOnboarding(input: z.infer<typeof CommitOnboardingInp
 /**
  * Server-authoritative administrative access for the current request.
  *
- * The decision is a column of the application account, unreachable from the
- * client. The UI uses it only to decide what to render; it grants nothing on
- * its own, and no P03 operation is authorized by it.
+ * Delegates to the P13 administrator authorization boundary: session, canonical
+ * application account, current persisted `is_admin` flag and effective account
+ * restriction. The UI uses it only to decide what to render; it grants nothing
+ * on its own.
  */
 export async function loadAdminAccess(): Promise<'unauthenticated' | 'denied' | 'allowed'> {
-  const session = await getSessionFromRequest(getRequest())
-  if (!session) {
-    return 'unauthenticated'
-  }
-  const snapshot = await buildSessionSnapshot({
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
-    providerUsername: session.user.providerUsername ?? null,
-  })
-  return snapshot.user.isAdmin ? 'allowed' : 'denied'
+  const { loadAdministrativeAccess } = await import('@/server/admin/authorization')
+  return loadAdministrativeAccess()
 }
