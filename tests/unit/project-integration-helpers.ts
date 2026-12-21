@@ -36,6 +36,17 @@ function createIntegrationAuth() {
   })
 }
 
+export interface ProjectIntegrationActorOptions {
+  /**
+   * Effective plan seeded for the actor.
+   *
+   * Defaults to Pro (unlimited projects) so persistence/AI suites stay focused
+   * on their own contract instead of commercial limits. P12 billing suites
+   * request an explicit plan (Free by default for their actors).
+   */
+  planId?: 'free' | 'starter' | 'pro' | 'max'
+}
+
 /**
  * Creates an isolated Better Auth user + real signed session cookie. Session
  * resolution, account creation, ownership checks, and database writes all run
@@ -43,6 +54,7 @@ function createIntegrationAuth() {
  */
 export async function createProjectIntegrationActor(
   label: string,
+  options: ProjectIntegrationActorOptions = {},
 ): Promise<ProjectIntegrationActor> {
   const auth = createIntegrationAuth()
   const context = await auth.$context
@@ -59,6 +71,23 @@ export async function createProjectIntegrationActor(
   })
   const { requireAuthenticatedAccount } = await import('@/server/auth/request-account')
   const account = await requireAuthenticatedAccount(request)
+
+  const planId = options.planId ?? 'pro'
+  if (planId !== 'free') {
+    const now = new Date()
+    await getDatabase()
+      .insert(schema.subscriptions)
+      .values({
+        accountId: account.accountId,
+        planId,
+        status: 'active',
+        billingInterval: 'monthly',
+        periodStart: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+        periodEnd: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
+      })
+      .onConflictDoNothing({ target: schema.subscriptions.accountId })
+  }
+
   return {
     userId: user.id,
     email: user.email,
@@ -74,6 +103,18 @@ export async function cleanupProjectIntegrationActors(
   const db = getDatabase()
   const accountIds = actors.map((actor) => actor.accountId)
   const userIds = actors.map((actor) => actor.userId)
+  // Billing rows reference accounts and execution operations with restrict.
+  await db.delete(schema.usageLedger).where(inArray(schema.usageLedger.accountId, accountIds))
+  await db.delete(schema.usagePeriods).where(inArray(schema.usagePeriods.accountId, accountIds))
+  const orderIds = db
+    .select({ id: schema.paymentOrders.id })
+    .from(schema.paymentOrders)
+    .where(inArray(schema.paymentOrders.accountId, accountIds))
+  await db
+    .delete(schema.paymentEvents)
+    .where(inArray(schema.paymentEvents.paymentOrderId, orderIds))
+  await db.delete(schema.paymentOrders).where(inArray(schema.paymentOrders.accountId, accountIds))
+  await db.delete(schema.subscriptions).where(inArray(schema.subscriptions.accountId, accountIds))
   const ownedProjects = await db
     .select({ id: schema.projects.id })
     .from(schema.projects)

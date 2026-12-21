@@ -126,7 +126,7 @@ function createBillingRouter({
     component: () => (
       <div>
         <p>Project library</p>
-        <UsageLimitAction />
+        <UsageLimitAction billingService={billingService} />
       </div>
     ),
   })

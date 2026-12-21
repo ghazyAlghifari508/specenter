@@ -32,6 +32,13 @@ import { createMockTechStackService } from '@/services/mock/tech-stack'
 import type { TechStackService } from '@/services/tech-stack'
 import { useSessionStore } from '@/stores/session'
 
+// The billing transport is a server boundary; this UI suite renders it with
+// the isolated local prototype service (no network, no canonical authority).
+vi.mock('@/services/billing-client', async () => {
+  const { createMockBillingService } = await import('@/services/mock/billing')
+  return { serverBillingService: createMockBillingService({ requireSession: false }) }
+})
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const TEST_USER = {

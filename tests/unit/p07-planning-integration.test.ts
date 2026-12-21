@@ -21,7 +21,7 @@ import {
   listAttemptsForOperation,
   listUsageRecordsForOperation,
 } from '@/server/ai/operations-store'
-import { stopAiOperationQueueProducer } from '@/server/ai/queue'
+import { createAiOperationQueuePort, stopAiOperationQueueProducer } from '@/server/ai/queue'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
 import { startAiWorker, type AiWorkerRuntimeHandle } from '@/server/ai/worker-runtime'
 import {
@@ -80,6 +80,9 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
   let actor: ProjectIntegrationActor
   let other: ProjectIntegrationActor
   let worker: AiWorkerRuntimeHandle
+  let enqueueForTest: (operationId: string) => Promise<string | null> = () => {
+    throw new Error('Test queue is not initialized')
+  }
   const provider = vi.fn<StructuredGenerator>()
   const overrides = live
     ? undefined
@@ -88,12 +91,17 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
   beforeAll(async () => {
     actor = await createProjectIntegrationActor('p07-owner')
     other = await createProjectIntegrationActor('p07-other')
+    // Private queue namespace: parallel worker suites must never consume this
+    // suite's jobs (they would execute them under different runtime overrides).
     worker = await startAiWorker({
+      queueName: 'p07-planning-integration',
       overrides,
       concurrency: 1,
       pollingIntervalSeconds: 0.5,
       supervise: false,
     })
+    const queuePort = createAiOperationQueuePort(worker.boss, worker.queueName)
+    enqueueForTest = (operationId) => queuePort.send(operationId)
   })
 
   afterAll(async () => {
@@ -192,11 +200,25 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
     }
     const operationId = globalThis.crypto.randomUUID()
     const request = { projectId, expectedStackWriteRevision: expectedWriteRevision, operationId }
-    expect(await startFeatureGenerationForAccount(actor.accountId, request, overrides)).toEqual({
+    expect(
+      await startFeatureGenerationForAccount(
+        actor.accountId,
+        request,
+        overrides,
+        enqueueForTest,
+      ),
+    ).toEqual({
       ok: true,
       operationId,
     })
-    expect(await startFeatureGenerationForAccount(actor.accountId, request, overrides)).toEqual({
+    expect(
+      await startFeatureGenerationForAccount(
+        actor.accountId,
+        request,
+        overrides,
+        enqueueForTest,
+      ),
+    ).toEqual({
       ok: true,
       operationId,
     })

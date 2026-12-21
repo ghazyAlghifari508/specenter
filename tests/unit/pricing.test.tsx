@@ -342,8 +342,8 @@ describe('F05 Pricing Page, Comparison & Extra AI Usage', () => {
       expect(cellText('extra-credit-purchases', planId)).toBe('Not available')
     }
     for (const planId of ['pro', 'max']) {
-      expect(cellText('ai-agent-implementation', planId)).toBe('Available')
-      expect(cellText('extra-credit-purchases', planId)).toBe('Available')
+      expect(cellText('ai-agent-implementation', planId)).toBe('Coming soon')
+      expect(cellText('extra-credit-purchases', planId)).toBe('Coming soon')
       expect(cellText('version-history', planId)).toBe('Available')
     }
 
@@ -795,14 +795,14 @@ describe('R14 approved pricing data and billing cycles', () => {
     expect(PLAN_CATALOG.pro.features).toEqual([
       'Everything in Starter',
       'Unlimited projects',
-      'Implement with AI Agent',
+      'Implement with AI Agent (coming soon)',
       'Version history',
       'Extra AI usage purchases',
     ])
     expect(PLAN_CATALOG.max.features).toEqual([
       'Everything in Pro',
       'Unlimited projects',
-      'Implement with AI Agent',
+      'Implement with AI Agent (coming soon)',
       'Higher monthly AI allowance',
       'Extra AI usage purchases',
     ])
