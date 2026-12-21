@@ -23,10 +23,14 @@ import {
   getOperationById,
   isOperationCancellationRequested,
   parseStoredOperationResult,
-  registerOperation,
   startInteractiveOperation,
   type AiOperationRow,
 } from './operations-store'
+import {
+  registerOperationWithCommercialUsage,
+  trySettleCommercialUsage,
+} from '@/server/billing/operation-usage'
+import { ACTIVE_COMMERCIAL_USAGE_POLICY } from '@/server/billing/commercial-policy'
 import { DEFAULT_AI_RELIABILITY_CONFIG } from './reliability-config'
 
 /**
@@ -178,7 +182,7 @@ export async function runInteractiveOperation<T>(
 
   let registration
   try {
-    registration = await registerOperation({
+    registration = await registerOperationWithCommercialUsage({
       operationId: options.operationId,
       accountId: options.accountId,
       projectId: options.projectId,
@@ -359,5 +363,9 @@ export async function runInteractiveOperation<T>(
   } finally {
     options.signal?.removeEventListener('abort', abortFromCaller)
     untrack()
+    if (ACTIVE_COMMERCIAL_USAGE_POLICY.enabled) {
+      // Best-effort settlement; the recovery cycle reconciles any failure.
+      await trySettleCommercialUsage(options.operationId).catch(() => null)
+    }
   }
 }

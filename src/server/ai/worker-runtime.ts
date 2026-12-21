@@ -13,6 +13,8 @@ import {
 import { loadAiReliabilityConfig, type AiReliabilityConfig } from './reliability-config'
 import type { AiExecutionOverrides } from './runtime'
 import { runDurableAiOperationJob } from './worker-handler'
+import { ACTIVE_COMMERCIAL_USAGE_POLICY } from '@/server/billing/commercial-policy'
+import { trySettleCommercialUsage } from '@/server/billing/operation-usage'
 import {
   AI_OPERATION_QUEUE,
   AI_OPERATION_QUEUE_OPTIONS,
@@ -113,12 +115,21 @@ export async function startAiWorker(
       },
       async (jobs) => {
         for (const job of jobs) {
-          await runDurableAiOperationJob(job.data, {
+          const outcome = await runDurableAiOperationJob(job.data, {
             ...(options.overrides ? { overrides: options.overrides } : {}),
             signal: job.signal,
             leaseMs: reliability.executionLeaseMs,
             heartbeatMs: reliability.heartbeatIntervalMs,
           })
+          if (ACTIVE_COMMERCIAL_USAGE_POLICY.enabled && outcome.operationId) {
+            // Best-effort settlement; the recovery coordinator reconciles failures.
+            await trySettleCommercialUsage(outcome.operationId).catch((error: unknown) => {
+              log.warn(
+                { operationId: outcome.operationId, error: summarizeAiError(error) },
+                'Commercial settlement after worker job failed',
+              )
+            })
+          }
         }
       },
     )

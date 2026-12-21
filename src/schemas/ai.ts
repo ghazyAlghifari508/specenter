@@ -85,6 +85,7 @@ export const AI_FAILURE_REASON_VALUES = [
   'rate-limited',
   'invalid-output',
   'concurrency-limit',
+  'usage-limit',
   'unavailable',
   'interrupted',
 ] as const

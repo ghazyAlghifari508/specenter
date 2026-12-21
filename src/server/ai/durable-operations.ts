@@ -33,10 +33,10 @@ import {
   finalizeOperationFailure,
   getOperationById,
   recordDispatchAttempt,
-  registerOperation,
   setOperationWorkerJobId,
   type AiOperationRow,
 } from './operations-store'
+import { registerOperationWithCommercialUsage } from '@/server/billing/operation-usage'
 import { enqueueAiOperation } from './queue'
 import { DEFAULT_AI_RELIABILITY_CONFIG } from './reliability-config'
 import { resolveAiRuntime, type AiExecutionOverrides } from './runtime'
@@ -220,7 +220,7 @@ export async function registerAndEnqueueDurableOperation(input: {
     { checkCapacity: !reuseAllowed },
   )
 
-  const registration = await registerOperation({
+  const registration = await registerOperationWithCommercialUsage({
     operationId,
     accountId,
     projectId,

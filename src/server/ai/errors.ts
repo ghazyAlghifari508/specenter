@@ -191,6 +191,8 @@ const SAFE_MESSAGE_BY_REASON: Record<AiFailureReason, string> = {
   'rate-limited': 'The AI provider is busy. Please try again shortly.',
   'invalid-output': 'The AI model returned an invalid response. Please try again.',
   'concurrency-limit': 'Too many AI requests are running for this account. Wait for one to finish.',
+  'usage-limit':
+    'Your AI usage limit has been reached. Wait for your allowance to reset or upgrade your plan.',
   unavailable: 'AI generation is temporarily unavailable. Please try again.',
   interrupted: 'Generation was interrupted before it completed. Retry to generate again.',
 }
