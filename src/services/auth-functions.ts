@@ -117,3 +117,24 @@ export const fetchAdminAccessFn = createServerFn({ method: 'GET' }).handler(
     return loadAdminAccess()
   },
 )
+
+export interface AccountRestrictionStatusResult {
+  kind: 'suspended' | 'banned'
+  reason: string
+  endsAt: string | null
+}
+
+/**
+ * Effective restriction for the signed-in account, resolved on the server from
+ * the session and persisted administrative records. The browser never supplies
+ * the account identity.
+ */
+export const fetchAccountRestrictionFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<AccountRestrictionStatusResult | null> => {
+    const [{ readAccountRestrictionForRequest }, { getRequest }] = await Promise.all([
+      import('@/server/restrictions'),
+      import('@tanstack/react-start/server'),
+    ])
+    return readAccountRestrictionForRequest(getRequest())
+  },
+)

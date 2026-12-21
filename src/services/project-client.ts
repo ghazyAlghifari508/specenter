@@ -116,6 +116,8 @@ function mapMutationFailure(reason: ProjectFailureReason, fallback: string): Err
     case 'invalid':
     case 'unavailable':
       return new Error(fallback)
+    case 'restricted':
+      return new Error('Your account is restricted. Contact support for help.')
     case 'project-limit':
       return new Error(PROJECT_LIMIT_FAILURE_MESSAGE)
   }

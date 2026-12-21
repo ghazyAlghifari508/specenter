@@ -11,6 +11,7 @@ import {
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { computeDiscoveryRevision, type TechStackBaseline } from '@/schemas/tech-stack'
 import { createServerLogger } from '@/server/logger'
+import { resolveEffectiveAccountRestriction } from '@/server/restrictions'
 import {
   loadAcDocument,
   loadDesignArtifact,
@@ -704,6 +705,22 @@ export async function runDurableAiOperationJob(
       'Skipped AI operation job because the operation is not queued',
     )
     return { status: 'skipped', operationId, reason: 'not-queued' }
+  }
+
+  // Queued execution eligibility: a restriction applied after registration
+  // prevents the provider call. Attempt history and accepted artifacts are
+  // preserved; only the operation's terminal state is finalized.
+  const restriction = await resolveEffectiveAccountRestriction(operation.accountId)
+  if (restriction) {
+    await finalizeOperationFailure(operationId, {
+      code: 'restricted',
+      message: safeFailureMessage('restricted'),
+    }).catch(() => null)
+    log.warn(
+      { operationId, restrictionId: restriction.id },
+      'Skipped AI operation job for a restricted account',
+    )
+    return { status: 'failed', operationId, reason: 'restricted', durationMs: 0 }
   }
 
   let execute: PreparedExecution

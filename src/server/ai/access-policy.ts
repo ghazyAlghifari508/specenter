@@ -4,6 +4,7 @@ import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { AI_OPERATION_TYPE_VALUES, type AiFailureReason, type AiOperationType } from '@/schemas/ai'
 import { resolveAccountEntitlements } from '@/server/billing/entitlements'
+import { resolveEffectiveAccountRestriction } from '@/server/restrictions'
 import { AiOperationError } from './errors'
 import { AI_MAX_ACTIVE_OPERATIONS_PER_ACCOUNT, AI_OPERATION_LIMITS } from './operation-definitions'
 import { countActiveOperationsForAccount } from './operations-store'
@@ -70,7 +71,7 @@ export type AiAccessDecision =
       allowed: false
       reason: Extract<
         AiFailureReason,
-        'session' | 'not-found' | 'concurrency-limit' | 'unavailable'
+        'session' | 'restricted' | 'not-found' | 'concurrency-limit' | 'unavailable'
       >
     }
 
@@ -90,6 +91,13 @@ export async function evaluateAiOperationAccess(
     .limit(1)
   if (!account) {
     return { allowed: false, reason: 'session' }
+  }
+
+  // Restrictions apply to interactive operations, durable registration, queued
+  // execution and canonical acceptance through this shared policy.
+  const restriction = await resolveEffectiveAccountRestriction(input.accountId)
+  if (restriction) {
+    return { allowed: false, reason: 'restricted' }
   }
 
   if (input.projectId !== null) {
@@ -140,6 +148,13 @@ export async function assertAiOperationAccess(
     }
     if (decision.reason === 'session') {
       throw new AiOperationError('session', 'Not authenticated.', { retryable: false })
+    }
+    if (decision.reason === 'restricted') {
+      throw new AiOperationError(
+        'restricted',
+        'Your account is restricted. Contact support for help.',
+        { retryable: false },
+      )
     }
     if (decision.reason === 'unavailable') {
       throw new AiOperationError(

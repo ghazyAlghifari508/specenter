@@ -176,6 +176,7 @@ export function summarizeAiError(error: unknown): SafeAiErrorSummary {
 
 const SAFE_MESSAGE_BY_REASON: Record<AiFailureReason, string> = {
   session: 'Not authenticated.',
+  restricted: 'Your account is restricted. Contact support for help.',
   invalid: 'The AI request input is invalid.',
   'not-found': 'The requested resource was not found.',
   archived: 'Archived projects cannot use AI generation.',

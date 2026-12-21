@@ -70,6 +70,7 @@ export type AiOperationId = z.infer<typeof AiOperationIdSchema>
 
 export const AI_FAILURE_REASON_VALUES = [
   'session',
+  'restricted',
   'invalid',
   'not-found',
   'archived',

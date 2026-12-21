@@ -1,8 +1,11 @@
 import '@tanstack/react-start/server-only'
+import { getRequest } from '@tanstack/react-start/server'
 import { and, eq } from 'drizzle-orm'
 import { getDatabase, type SpecenterDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import type { AccountRestrictionKind } from '@/db/schema/admin'
+import { getSessionFromRequest } from '@/server/auth'
+import { ensureApplicationAccount } from '@/server/auth/account'
 
 /**
  * Central account-restriction resolver.
@@ -75,5 +78,38 @@ export async function resolveEffectiveAccountRestriction(
     reason: row.reason,
     startsAt: row.startsAt,
     endsAt: row.endsAt,
+  }
+}
+
+/** Client-safe restriction state for the signed-in account itself. */
+export interface AccountRestrictionStatus {
+  kind: AccountRestrictionKind
+  reason: string
+  endsAt: string | null
+}
+
+/**
+ * Effective restriction for the account behind the current session, used by
+ * the user-application gate. Returns null when unauthenticated, ineligible or
+ * unrestricted. Target identity always comes from the session.
+ */
+export async function readAccountRestrictionForRequest(
+  request?: Request,
+): Promise<AccountRestrictionStatus | null> {
+  const activeRequest = request ?? getRequest()
+  const session = await getSessionFromRequest(activeRequest)
+  if (!session) return null
+  const account = await ensureApplicationAccount({
+    id: session.user.id,
+    name: session.user.name,
+    email: session.user.email,
+  })
+  if (account.deletedAt) return null
+  const restriction = await resolveEffectiveAccountRestriction(account.id)
+  if (!restriction) return null
+  return {
+    kind: restriction.kind,
+    reason: restriction.reason,
+    endsAt: restriction.endsAt ? restriction.endsAt.toISOString() : null,
   }
 }

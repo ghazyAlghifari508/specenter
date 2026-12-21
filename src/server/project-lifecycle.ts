@@ -50,7 +50,7 @@ const log = createServerLogger({ name: 'project-lifecycle' })
 
 function failureFromError(error: unknown): ProjectOperationFailure {
   if (error instanceof AuthenticatedAccountError) {
-    return { ok: false, reason: 'session' }
+    return { ok: false, reason: error.reason === 'restricted' ? 'restricted' : 'session' }
   }
   if (error instanceof ProjectLimitError) {
     return { ok: false, reason: 'project-limit' }

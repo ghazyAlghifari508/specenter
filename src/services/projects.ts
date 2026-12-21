@@ -26,6 +26,7 @@ import type {
 
 export type ProjectFailureReason =
   | 'session'
+  | 'restricted'
   | 'invalid'
   | 'not-found'
   | 'archived'

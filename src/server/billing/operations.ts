@@ -27,7 +27,7 @@ const log = createServerLogger({ name: 'billing-operations' })
 
 function failureFromError(error: unknown): { ok: false; reason: BillingFailureReason } {
   if (error instanceof AuthenticatedAccountError) {
-    return { ok: false, reason: 'session' }
+    return { ok: false, reason: error.reason === 'restricted' ? 'restricted' : 'session' }
   }
   log.error({ err: error }, 'Billing operation failed')
   return { ok: false, reason: 'unavailable' }

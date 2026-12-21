@@ -148,6 +148,7 @@ export type CheckoutOrderView = z.infer<typeof CheckoutOrderViewSchema>
 
 export type BillingFailureReason =
   | 'session'
+  | 'restricted'
   | 'invalid'
   | 'not-found'
   | 'unavailable'

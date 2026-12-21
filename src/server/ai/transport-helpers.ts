@@ -31,10 +31,11 @@ export async function authenticateAiInput<T>(
     accountId = account.accountId
   } catch (error) {
     if (error instanceof AuthenticatedAccountError) {
+      const reason = error.reason === 'restricted' ? 'restricted' : 'session'
       return {
         ok: false,
-        reason: 'session',
-        message: safeFailureMessage('session'),
+        reason,
+        message: safeFailureMessage(reason),
       }
     }
     log.error({ error: summarizeAiError(error) }, 'AI authentication boundary failed')
