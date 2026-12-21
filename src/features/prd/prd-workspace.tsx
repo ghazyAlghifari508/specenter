@@ -558,7 +558,7 @@ function PrdWorkspaceSession({
       restoreInFlightRef.current = false
       setIsRestoringVersion(false)
     }
-  }, [project.id, restoreTargetVersionId, persistStateNow, toast])
+  }, [restoreTargetVersionId, persistStateNow, toast])
 
   // Acceptance Criteria Generation Transition (Sections 67-71): persist the
   // current Spec first, then open the AC workspace immediately while the
