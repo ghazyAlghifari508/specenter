@@ -31,8 +31,8 @@ Better Auth with Drizzle adapter manages the following tables. These are referen
 | 6   | `discovery_confirmed_contexts`  | Discovery          | P05 (IMPLEMENTED as project column) | `projects.confirmed_discovery` (`ConfirmedDiscoveryContextSchema`)       |
 | 7   | `tech_stack_drafts`             | Tech Stack         | P05 (IMPLEMENTED as project column) | `projects.tech_stack_draft` (`ProjectTechStackDraftSchema`)              |
 | 8   | `feature_generation_handoffs`   | Tech Stack         | P05 (IMPLEMENTED as project column) | `projects.feature_generation_handoff` (`FeatureGenerationHandoffSchema`) |
-| 9   | `feature_canvas_graphs`         | Feature Canvas     | P07                                 | ProjectFeatureCanvasStateSchema                                          |
-| 10  | `wireframe_states`              | Feature Canvas     | P07                                 | ProjectWireframeStateSchema                                              |
+| 9   | `projects.feature_canvas_state` | Feature Canvas     | P07                                 | ProjectFeatureCanvasStateSchema                                          |
+| 10  | `projects.wireframe_state`      | Feature Canvas     | P07                                 | ProjectWireframeStateSchema                                              |
 | 11  | `prd_documents`                 | PRD                | P08                                 | PrdDocumentSchema                                                        |
 | 12  | `prd_versions`                  | PRD                | P08                                 | PrdVersionSchema                                                         |
 | 13  | `prd_workspace_states`          | PRD                | P08                                 | ProjectPrdWorkspaceStateSchema                                           |
@@ -108,8 +108,6 @@ erDiagram
     projects ||--o| discovery_confirmed_contexts : contains
     projects ||--o| tech_stack_drafts : contains
     projects ||--o| feature_generation_handoffs : contains
-    projects ||--o| feature_canvas_graphs : contains
-    projects ||--o| wireframe_states : contains
     projects ||--o| prd_documents : contains
     projects ||--o| prd_workspace_states : contains
     projects ||--o| acceptance_criteria_documents : contains

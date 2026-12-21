@@ -11,23 +11,24 @@
 | P05 starting HEAD      | `a1bc96a`                                                                                                                     |
 | P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                                                   |
 | P06 starting HEAD      | `71e2f60`                                                                                                                     |
-| Latest completed phase | P06 (implementation, automated + live provider/worker verification; manual UI checklist pending)                              |
-| Current phase          | P06 (completion)                                                                                                              |
+| Latest completed phase | P06 (user confirmed the manual verification checklist; user-reported)                                                         |
+| Current phase          | P07 (implementation complete; manual verification pending)                                                                    |
 | Next phase             | P07 — Feature Generation & Feature Canvas                                                                                     |
 | Outstanding blockers   | None technical                                                                                                                |
 | Pending decisions      | See `decisions.md` (UD01–UD09; UD04 deletion retention, UD02 usage unit, UD06 legacy migration, UD08 provisioning unresolved) |
 
 ## Phase History
 
-| Phase | Status                                                      | Branch      | SHA                             |
-| ----- | ----------------------------------------------------------- | ----------- | ------------------------------- |
-| P00   | ✅ Complete                                                 | `fullstack` | `bc149fe`                       |
-| P01   | ✅ Complete                                                 | `fullstack` | `5617043`                       |
-| P02   | ✅ Complete                                                 | `fullstack` | (see commits)                   |
-| P03   | ✅ Complete (implementation)                                | `fullstack` | (see commits)                   |
-| P04   | ✅ Complete (implementation)                                | `fullstack` | `2bdc825` + user push `a1bc96a` |
-| P05   | ✅ Complete (implementation; user-reported manual verified) | `fullstack` | `71e2f60`                       |
-| P06   | ✅ Complete (implementation; manual UI checklist pending)   | `fullstack` | (see commits)                   |
+| Phase | Status                                                                       | Branch      | SHA                             |
+| ----- | ---------------------------------------------------------------------------- | ----------- | ------------------------------- |
+| P00   | ✅ Complete                                                                  | `fullstack` | `bc149fe`                       |
+| P01   | ✅ Complete                                                                  | `fullstack` | `5617043`                       |
+| P02   | ✅ Complete                                                                  | `fullstack` | (see commits)                   |
+| P03   | ✅ Complete (implementation)                                                 | `fullstack` | (see commits)                   |
+| P04   | ✅ Complete (implementation)                                                 | `fullstack` | `2bdc825` + user push `a1bc96a` |
+| P05   | ✅ Complete (implementation; user-reported manual verified)                  | `fullstack` | `71e2f60`                       |
+| P06   | ✅ Complete (manual UI checklist confirmed by user)                          | `fullstack` | (see commits)                   |
+| P07   | Implementation and automated verification complete; manual checklist pending | `fullstack` | `400e3e2`                       |
 
 ## Branch Summary
 
@@ -100,7 +101,7 @@ Implemented the real AI execution, operation tracking, usage measurement, and du
 - P03: M01 Auth, M02 Session, M04 Account, M20 Onboarding (see `migration-matrix.md`).
 - P04: M03 Projects CRUD/ownership/lifecycle persisted; M03 remainder then P05–P10.
 - P05: M03 Discovery/Tech Stack operations persisted; M05 Discovery persistence complete; M06 Tech Stack persistence complete.
-- P06: M05 Discovery AI generation complete (idea analysis, adaptive/follow-up questions, single/recommend-all answers); M06 Tech Stack recommendations + category retry complete and real provider/worker verified. M06 still owns prototype Feature Generation until P07; deterministic compatibility remains code-owned. M07–M22 remain owned by later phases.
+- P06: M05 Discovery AI generation complete (idea analysis, adaptive/follow-up questions, single/recommend-all answers); M06 Tech Stack recommendations + category retry complete and real provider/worker verified. P07 adds durable Feature Generation. Compatibility remains deterministic domain logic. M07–M22 remain owned by later phases.
 - Deferred P07–P10 workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) still use browser-local overlay `specenter.project-artifacts.v1`; later transitions validate only persisted P05/P06 source chain, not browser-local artifact evidence.
 
 ## Verification Results (P05 final)
@@ -137,12 +138,12 @@ Implemented the real AI execution, operation tracking, usage measurement, and du
 
 ## Remaining Limitations
 
-- Real Feature Generation remains prototype/deterministic until P07; P05 persists validated prototype handoff, and P06 provides real Discovery/Tech Stack recommendation generation only.
+- P07 uses the configured provider and pg-boss queue for Feature Generation. The original prototype helper is retained for isolated fixtures.
 - P06 worker recovery is foundational only: orphaned-operation reconciliation, redrive/dead-letter tooling, long-running workflow orchestration, and production reliability hardening remain P11. Provider execution is not exactly-once; local operation/usage finalization is idempotent.
 - P06 commercial entitlement/quota enforcement is not implemented (UD02/UD03 unresolved); interim operational safeguards are not subscription limits. No token-to-credit conversion exists.
 - Streaming transport helper and execution boundary are implemented/live-verified, but no P06 product UI consumes streaming yet; P08–P10 will add operation-specific authenticated streaming routes.
 - Platform-dependent console signal delivery limited direct `pnpm worker` SIGTERM observation on Windows; graceful shutdown logic is covered by worker-handle integration and signal lifecycle unit tests.
-- P06 manual UI checklist remains pending; automated browser QA/Playwright were not run per phase instructions.
+- The user confirmed the P06 manual UI checklist. P07 browser verification remains pending.
 - Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) remain browser-local and do not sync across devices; P07–P10 own persistence and full server-side artifact validation. Later transitions validate lifecycle/P05 source-chain prerequisites only.
 - Legacy P04 overlay content containing P05 artifacts is preserved raw but not authoritative and not automatically imported to PostgreSQL (no approved policy; UD06 unresolved).
 - Existing advanced P04 rows without P05 artifacts are preserved honestly; no fabrication or silent regression. Legacy workspace rows can continue deferred workspace saves; `features`/`tech-stack` rows without prerequisites reject later transitions until canonical flow is completed.
@@ -150,7 +151,7 @@ Implemented the real AI execution, operation tracking, usage measurement, and du
 - Plan entitlements (UD03) unresolved; no server-side project-limit enforcement until P12.
 - UD02 usage accounting unit, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id (`specenter`) and gateway wiring are implemented in P06, while plan-based model tiers/entitlements remain unresolved (UD03).
 - Playwright E2E specs still seed legacy mock-session storage; not updated/run (excluded).
-- Manual UI verification for P06 pending (automated browser QA not permitted in phase); P05 manual verification is user-reported confirmed.
+- P05 and P06 manual verification are user-reported confirmed. The P07 manual checklist is in [P07](phases/P07.md).
 
 ## Manual Verification Requirements
 

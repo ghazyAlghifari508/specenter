@@ -68,30 +68,30 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 
 ## Supported Generation Operations
 
-| Operation                              | Input                          | Output                                                        | Streaming | Implementation Status                                      |
-| -------------------------------------- | ------------------------------ | ------------------------------------------------------------- | --------- | ---------------------------------------------------------- |
-| Discovery analysis                     | Idea description               | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped) |
-| Discovery adaptive/follow-up questions | Idea/answers/question context  | Validated Discovery questions                                 | No        | Implemented P06                                            |
-| Discovery single recommendation        | Question + context             | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                            |
-| Discovery recommend-all                | Sequence + answers             | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                    |
-| Tech stack recommendation              | Confirmed Discovery            | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)      |
-| Tech stack category retry              | Confirmed Discovery + category | One validated `StackSelectionItem`                            | No        | Implemented P06                                            |
-| Feature canvas generation              | Stack selections               | Feature/subfeature graph                                      | No        | Prototype only (real AI deferred to P07)                   |
-| PRD generation / assistant             | Feature graph / instruction    | PRD document                                                  | Yes       | Deferred P08 (streaming boundary ready)                    |
-| AC generation / assistant              | PRD document / instruction     | AC document                                                   | Yes       | Deferred P08                                               |
-| Design generation / assistant          | PRD + AC / instruction         | Screens                                                       | No/Yes    | Deferred P09                                               |
-| Task generation / assistant            | AC + features / instruction    | Task plan                                                     | Yes       | Deferred P10                                               |
+| Operation                              | Input                                    | Output                                                        | Streaming | Implementation Status                                                     |
+| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | --------- | ------------------------------------------------------------------------- |
+| Discovery analysis                     | Idea description                         | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped)                |
+| Discovery adaptive/follow-up questions | Idea/answers/question context            | Validated Discovery questions                                 | No        | Implemented P06                                                           |
+| Discovery single recommendation        | Question + context                       | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                                           |
+| Discovery recommend-all                | Sequence + answers                       | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                                   |
+| Tech stack recommendation              | Confirmed Discovery                      | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)                     |
+| Tech stack category retry              | Confirmed Discovery + category           | One validated `StackSelectionItem`                            | No        | Implemented P06                                                           |
+| Feature Generation                     | Canonical Discovery and saved Tech Stack | Validated Feature Generation handoff                          | No        | P07 durable worker operation, followed by authenticated result acceptance |
+| PRD generation / assistant             | Feature graph / instruction              | PRD document                                                  | Yes       | Deferred P08 (streaming boundary ready)                                   |
+| AC generation / assistant              | PRD document / instruction               | AC document                                                   | Yes       | Deferred P08                                                              |
+| Design generation / assistant          | PRD + AC / instruction                   | Screens                                                       | No/Yes    | Deferred P09                                                              |
+| Task generation / assistant            | AC + features / instruction              | Task plan                                                     | Yes       | Deferred P10                                                              |
 
 ### Non-AI Deterministic Operations
 
-| Operation                                            | Description                                                     | Phase              |
-| ---------------------------------------------------- | --------------------------------------------------------------- | ------------------ |
-| Discovery baseline/questions/sequence reconciliation | System-owned questions and local sequence/answer reconciliation | P05–P06            |
-| Tech Stack compatibility evaluation                  | Deterministic conflict/unverified/compatible rules              | P05–P06            |
-| Prototype Feature Generation                         | Deterministic feature seed/handoff builder until P07            | P05 (retained P06) |
-| Proposal review                                      | Local diff/validation of proposed changes                       | P08–P10            |
-| Artifact export                                      | Format conversion and packaging                                 | P10                |
-| Project preview computation                          | Derived preview fields                                          | P04                |
+| Operation                                            | Description                                                               | Phase   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- | ------- |
+| Discovery baseline/questions/sequence reconciliation | System-owned questions and local sequence/answer reconciliation           | P05–P06 |
+| Tech Stack compatibility evaluation                  | Deterministic conflict/unverified/compatible rules                        | P05–P06 |
+| Wireframe initialization                             | Deterministic screen and section derivation from canonical Feature Canvas | P07     |
+| Proposal review                                      | Local diff/validation of proposed changes                                 | P08–P10 |
+| Artifact export                                      | Format conversion and packaging                                           | P10     |
+| Project preview computation                          | Derived preview fields                                                    | P04     |
 
 ## Transaction Boundaries
 

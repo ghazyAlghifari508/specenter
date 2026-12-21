@@ -244,3 +244,11 @@ pnpm db:check
 The integration tests create isolated test-owned Better Auth users/accounts and
 clean only those rows. They require `DATABASE_URL` and `BETTER_AUTH_SECRET` in
 the local environment.
+
+## Canonical planning artifacts
+
+P07 stores Feature Canvas, Wireframe and Initial PRD Handoff on the project row.
+Canonical reads merge only permitted deferred workspace data on the client.
+`mutatePlanningArtifact` derives the account from the request, locks the owned
+project, validates the mutation and checks the artifact write revision before
+returning the saved record. See [P07](phases/P07.md) for source and lock rules.

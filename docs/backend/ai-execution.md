@@ -1,8 +1,8 @@
 # Specenter — AI Execution (P06)
 
 Implemented in P06. This document describes the real server-only AI execution
-boundary for Discovery and Tech Stack recommendations. Feature Generation
-remains on its explicit prototype path until P07.
+boundary for Discovery and Tech Stack recommendations. P07 adds durable
+Feature Generation through the same gateway.
 
 ## Provider configuration
 
@@ -273,10 +273,12 @@ code and provider request id when present.
   Discovery failures no longer silently fall back to deterministic fixtures.
 - Mock services remain for isolated tests/prototypes. `serverTechStackService.checkCompatibility`
   is deterministic; `generateFeatures()` delegates to the explicitly named
-  `buildPrototypeFeatureHandoff()` path (P07 owns real Feature Generation) and
+  durable `tech-stack.generate-features` operation in P07 and
   ignores client-supplied fake outcomes/delays.
 
 ## Verification
+
+P07 verification and provider/worker contracts are documented in [P07](phases/P07.md).
 
 See `docs/backend/phases/P06.md` for exact commands, counts, live provider
 evidence, worker verification, and remaining manual checklist.

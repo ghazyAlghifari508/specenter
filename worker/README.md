@@ -100,3 +100,14 @@ P06 deliberately does not implement advanced recovery:
 - No distributed progress reporting or long-running workflow orchestration.
 - A provider request may have completed externally even if the worker process lost the response; local operation state is idempotent, but external provider execution is not exactly-once.
 - Advanced retry policies, crash recovery tooling, and production reliability hardening remain P11.
+
+## Feature Generation (P07)
+
+Run `pnpm worker` alongside `pnpm dev`. The existing
+`ai-operation-execute` queue handles `tech-stack.generate-features` with
+`{ operationId }` as its job payload. The worker reads validated source
+revisions and context from PostgreSQL. A 140-second operation budget fits the
+existing 180-second job expiration. Provider repair shares the three-attempt
+budget. A queued operation stays pending until a worker processes it.
+Restart an older local worker after updating code so it recognizes the new
+operation. Advanced recovery remains P11.

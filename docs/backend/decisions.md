@@ -148,3 +148,19 @@
 - **Wireframe as separate surface**: Integrated into Feature Canvas; not a separate workspace.
 - **CLI integration**: Not confirmed active (schema exists, mock exists, implement route redirects to tasks).
 - **Separate List view for tasks**: Replaced by Phases view.
+
+## P07 planning artifacts
+
+Feature Canvas, Wireframe and Initial PRD Handoff are project-owned JSONB columns.
+Acceptance and planning completion use the project row lock, extending D39?D42.
+Feature Canvas and Wireframe semantic digests are separate from layout and
+write revisions. P07 retires their browser-local write authority while
+preserving raw legacy data under D36/D43 and UD06.
+
+The P06 prototype Feature Generation path in D50 was superseded by
+`tech-stack.generate-features`. A successful worker result is canonical only
+after an owner-scoped project transaction accepts it. The metadata-only
+planning transition operations described in D44 can no longer advance a
+project. The existing deferred PRD save still requires `workspace`.
+
+UD02, UD03, UD04, UD05, UD06 and UD08 remain open.

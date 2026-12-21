@@ -158,6 +158,7 @@ src/db/
 - `drizzle/0004_last_santa_claus.sql` (P06): creates `execution_operations`, `execution_operation_attempts`, and `usage_records` with account/project/attempt FKs (`ON DELETE restrict`), status/mode/token/duration coherence checks, unique `(operation_id, attempt_number)`, unique usage per attempt, and query indexes. No future artifact/billing tables are added.
 - `drizzle/0005_ai_worker_inputs.sql` (P06 follow-up): adds nullable `execution_operations.executable_input jsonb` for validated worker execution revisions.
 - Journal/snapshots live in `drizzle/meta/`; bookkeeping is Drizzle's `__drizzle_migrations` table. pg-boss manages its own `pgboss` schema separately and is not recreated in Drizzle migrations.
+- `drizzle/0006_p07_planning_artifacts.sql` adds nullable `projects.feature_canvas_state`, `projects.wireframe_state`, and `projects.initial_prd_handoff` JSONB columns. The existing project owner foreign key governs all three.
 - Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03/P04 account/onboarding/project data is preserved by P06 (additive tables/column).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
@@ -169,7 +170,7 @@ Each implementation phase adds its entity schemas in the owning domain directory
 | P04   | `src/db/schema/projects.ts` | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)                                 |
 | P05   | `src/db/schema/projects.ts` | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables)                            |
 | P06   | `src/db/schema/ai.ts`       | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input) |
-| P07   | `src/db/schema/...`         | Feature Canvas and Wireframe                                                                                     |
+| P07   | `src/db/schema/projects.ts` | Feature Canvas, Wireframe and Initial PRD Handoff on `projects` (migration 0006)                                 |
 | P08   | `src/db/schema/...`         | PRD and AC                                                                                                       |
 | P09   | `src/db/schema/...`         | Design artifacts                                                                                                 |
 | P10   | `src/db/schema/...`         | Build/Task tables                                                                                                |

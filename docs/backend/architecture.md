@@ -286,9 +286,11 @@ Layout-only changes do not affect content revisions or downstream generation val
 | Short structured      | Discovery idea analysis (`discovery.analyze-idea`, account-scoped), adaptive/follow-up questions, single/recommend-all answers, Tech Stack recommendation/category retry | No (UI consumes final validated objects)     | Synchronous operation tracking; `tech-stack.recommend-stack` also supports durable worker mode |
 | Durable worker-backed | `tech-stack.recommend-stack` via `startDurableTechStackRecommendationOperation` + `pnpm worker`                                                                          | No                                           | pg-boss job + durable result/status/cancellation                                               |
 | Interactive streaming | Future PRD/AC/Design/Task/assistant operations (P08–P10)                                                                                                                 | Reusable boundary implemented; live verified | Must survive navigation in future phases                                                       |
-| Local deterministic   | Discovery baseline questions/sequence/reconciliation, Tech Stack compatibility, prototype Feature Generation (until P07), proposal review, export                        | No                                           | N/A                                                                                            |
+| Local deterministic   | Discovery baseline questions/sequence/reconciliation, Tech Stack compatibility, proposal review, export                                                                  | No                                           | N/A                                                                                            |
 
-### Execution Lifecycle (P06 implemented)
+P07 Feature Generation registers `tech-stack.generate-features` with worker mode, waits for the persisted result and advances planning only after a separate project transaction accepts the result. See [P07](phases/P07.md).
+
+### Execution Lifecycle
 
 ```
 Server function / worker job → authenticateAiInput / worker pre-claim validation
