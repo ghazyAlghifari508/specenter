@@ -94,6 +94,8 @@ export async function cleanupProjectIntegrationActors(
     await db.delete(schema.acDocuments).where(inArray(schema.acDocuments.projectId, projectIds))
     await db.delete(schema.prdVersions).where(inArray(schema.prdVersions.projectId, projectIds))
     await db.delete(schema.prdDocuments).where(inArray(schema.prdDocuments.projectId, projectIds))
+    await db.delete(schema.taskVersions).where(inArray(schema.taskVersions.projectId, projectIds))
+    await db.delete(schema.taskArtifacts).where(inArray(schema.taskArtifacts.projectId, projectIds))
   }
   const operations = db
     .select({ id: schema.executionOperations.id })
