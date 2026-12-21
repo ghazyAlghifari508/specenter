@@ -89,7 +89,11 @@ export async function waitForDurableOperation(
       }
       options.onPending?.(operation)
     }
-    await wait(interval, options.signal).catch(() => {
+    // Bounded exponential backoff after transient status failures; a single
+    // unsuccessful request never implies the operation failed.
+    const delay =
+      consecutiveErrors > 0 ? Math.min(interval * 2 ** consecutiveErrors, interval * 8) : interval
+    await wait(delay, options.signal).catch(() => {
       throw new DurableGenerationAbortedError()
     })
   }

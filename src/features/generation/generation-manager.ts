@@ -163,11 +163,15 @@ interface InternalOperation {
     reportProgress: GenerationReporter,
   ) => Promise<unknown>
   saveResult?: (result: unknown, operationId: string) => Promise<ProjectRecord>
+  /** Starts a fresh generation after a terminal durable failure. */
+  restart?: () => StartGenerationResult
   conversationContext?: GenerationConversationContext
   startConversation?: GenerationConversationStart
   completedAssistant?: boolean
   /** Durable server operation id, set once the server owns the operation. */
   serverOperationId?: string
+  /** The durable operation is queued, waiting for a worker (not yet executing). */
+  waitingForWorker?: boolean
 }
 
 function isDurableHandle(value: unknown): value is DurableGenerationHandle {
@@ -711,6 +715,7 @@ function mapFailureKind(code: unknown): GenerationFailureKind {
   if (code === 'insufficient-usage') return 'insufficient-usage'
   if (code === 'offline' || code === 'network-interrupted') return 'offline'
   if (code === 'not-applicable' || code === 'missing-prerequisites') return 'precondition'
+  if (code === 'interrupted') return 'interrupted'
   return 'generation'
 }
 
@@ -767,7 +772,7 @@ async function executeOperation(
 
   try {
     updateOperation(projectId, target, {
-      status: 'generating',
+      status: internal.waitingForWorker ? 'preparing' : 'generating',
       error: undefined,
       failureKind: undefined,
       canUpgrade: undefined,
@@ -917,6 +922,7 @@ function beginOperation(
       reportProgress: GenerationReporter,
     ) => Promise<unknown>
     saveResult: (result: unknown, operationId: string) => Promise<ProjectRecord>
+    restart?: () => StartGenerationResult
   },
 ): StartGenerationResult {
   const config = CONFIGS.get(projectId)
@@ -951,12 +957,23 @@ function beginOperation(
       args.startConversation ?? buildGenerationStartMessages(args.conversationContext),
     retry: async (opId, signal, reportProgress) => args.retry(opId, signal, reportProgress),
     saveResult: args.saveResult,
+    ...(args.restart ? { restart: args.restart } : {}),
   }
   setNewOperation(projectId, internal)
   void executeOperation(projectId, args.target, operationId)
   return { ok: true }
 }
 
+/**
+ * Retries the correct responsibility for the current operation state:
+ * - acceptance retry when a result was generated but not saved;
+ * - status retry when the durable operation is still queued/running or already
+ *   succeeded server-side;
+ * - a fresh generation when the durable operation reached a terminal failure.
+ *
+ * It never restarts a provider request merely because one status request
+ * failed.
+ */
 export async function retryGeneration(
   projectId: string,
   target: GenerationTarget,
@@ -968,15 +985,99 @@ export async function retryGeneration(
   if (internal.snapshot.status === 'completed') {
     return { ok: false, error: 'This artifact has already been generated.' }
   }
-  const operationId = internal.snapshot.operationId
-  updateOperation(projectId, target, {
-    status: 'preparing',
-    error: undefined,
-    failureKind: undefined,
-    canUpgrade: undefined,
-  })
-  void executeOperation(projectId, target, operationId)
-  return { ok: true }
+
+  const resume = (): StartGenerationResult => {
+    updateOperation(projectId, target, {
+      status: 'preparing',
+      error: undefined,
+      failureKind: undefined,
+      canUpgrade: undefined,
+    })
+    void executeOperation(projectId, target, internal.snapshot.operationId)
+    return { ok: true }
+  }
+
+  // The provider already produced a result; only saving it failed.
+  if (internal.pendingResult !== undefined) {
+    return resume()
+  }
+
+  if (internal.serverOperationId) {
+    const status = await getAiOperationStatusFn({
+      data: { operationId: internal.serverOperationId },
+    }).catch(() => null)
+    const operation = status && status.ok ? status.operation : null
+    if (
+      operation &&
+      (operation.status === 'queued' ||
+        operation.status === 'running' ||
+        operation.status === 'cancellation_requested')
+    ) {
+      return resume()
+    }
+    if (operation && operation.status === 'succeeded') {
+      // Acceptance retry: the stored result is authoritative, no new provider call.
+      internal.pendingResult = {
+        mode: 'durable',
+        operationId: operation.id,
+        projectId,
+        target,
+      } satisfies DurableGenerationHandle
+      return resume()
+    }
+    // Terminal failure/interruption or unavailable status: a new generation is
+    // the only correct action. Historical attempt counters are never reset.
+    const restart = internal.restart ?? buildRecoveredRestart(projectId, target)
+    if (restart) {
+      clearOperation(projectId, target)
+      return restart()
+    }
+    return {
+      ok: false,
+      error: 'Could not retrieve generation status. Open the workspace and start generation again.',
+    }
+  }
+
+  return resume()
+}
+
+/**
+ * Reconstructs a fresh generation for recovered operations that no longer have
+ * a live start closure. Uses only the current canonical project state.
+ */
+function buildRecoveredRestart(
+  projectId: string,
+  target: GenerationTarget,
+): (() => StartGenerationResult) | undefined {
+  const config = CONFIGS.get(projectId)
+  const project = config ? getCachedProject(config) : null
+  if (!project) return undefined
+  if (target === 'prd') {
+    const canvasState = project.featureCanvasState
+    if (!canvasState) return undefined
+    return () => startSpecGeneration(projectId, { project, canvasState })
+  }
+  const prdWorkspaceState = project.prdWorkspaceState
+  if (!prdWorkspaceState) return undefined
+  if (target === 'ac') {
+    return () => startAcGeneration(projectId, { project, prdWorkspaceState })
+  }
+  const acWorkspaceState = project.acWorkspaceState
+  if (!acWorkspaceState) return undefined
+  if (target === 'design') {
+    return () =>
+      startDesignGeneration(projectId, {
+        project,
+        document: prdWorkspaceState.document,
+        acWorkspace: acWorkspaceState,
+      })
+  }
+  return () =>
+    startTaskGeneration(projectId, {
+      project,
+      workspace: acWorkspaceState,
+      document: prdWorkspaceState.document,
+    })
 }
 
 export function cancelGeneration(projectId: string, target: GenerationTarget): void {
@@ -1067,14 +1168,30 @@ function durableRetryFor(
   target: 'prd' | 'ac' | 'design' | 'tasks',
 ): NonNullable<InternalOperation['retry']> {
   return async (_operationId, signal) => {
-    const state = await waitForDurableOperation({ operationId, signal })
+    const state = await waitForDurableOperation({
+      operationId,
+      signal,
+      onPending: (operation) => {
+        const current = getState(projectId).internals[target]
+        if (!current || current.snapshot.operationId !== operationId) return
+        const waiting = operation.status !== 'running'
+        current.waitingForWorker = waiting
+        updateOperation(projectId, target, {
+          status: waiting ? 'preparing' : 'generating',
+        })
+      },
+    })
     if (state.kind === 'failed') {
-      throw new Error(
+      const error = new Error(
         state.operation.errorMessage ??
           (state.operation.status === 'cancelled'
             ? 'Generation cancelled.'
             : 'Generation failed. Please try again.'),
-      )
+      ) as Error & { code?: string }
+      if (state.operation.errorCode) {
+        error.code = state.operation.errorCode
+      }
+      throw error
     }
     return { mode: 'durable', operationId, projectId, target }
   }
@@ -1153,13 +1270,18 @@ function adoptRecoveredOperation(
     operation.status === 'running' ||
     operation.status === 'cancellation_requested'
   ) {
+    internal.waitingForWorker = operation.status === 'queued'
     internal.retry = durableRetryFor(operation.id, project.id, target)
   } else {
     snapshot.status = operation.status === 'cancelled' ? 'cancelled' : 'failed'
-    snapshot.failureKind = 'generation'
+    snapshot.failureKind = mapFailureKind(operation.errorCode)
     snapshot.error =
       operation.errorMessage ??
       (operation.status === 'cancelled' ? 'Generation cancelled.' : 'Generation failed.')
+    const restart = buildRecoveredRestart(project.id, target)
+    if (restart) {
+      internal.restart = restart
+    }
     state.internals[target] = internal
     state.operations = buildOperationsSnapshot(state)
     emit(project.id)
@@ -1278,6 +1400,7 @@ export function startSpecGeneration(
     conversationContext,
     startConversation,
     sourceRevision,
+    restart: () => startSpecGeneration(projectId, { project, canvasState }),
     retry: async (_operationId, signal, reportProgress) => {
       // The project revision may have advanced with the just-persisted canvas.
       const latest = (await resolveLatestProject(config)) ?? project
@@ -1376,6 +1499,7 @@ export function startAcGeneration(
     conversationContext,
     startConversation,
     sourceRevision,
+    restart: () => startAcGeneration(projectId, { project: initialProject, prdWorkspaceState }),
     retry: async (operationId, signal, reportProgress) => {
       const project = await resolveLatestProject(config)
       if (!project) throw new Error('Project no longer exists.')
@@ -1491,6 +1615,7 @@ export function startDesignGeneration(
     startConversation,
     sourceRevision,
     progress: { design: { frames: skeletonFrames } },
+    restart: () => startDesignGeneration(projectId, { project, document, acWorkspace }),
     retry: async (operationId, signal, reportProgress) => {
       let frames = skeletonFrames
       const result = await config.designGenerationService.generateDesign({
@@ -1640,6 +1765,7 @@ export function startTaskGeneration(
     startConversation,
     sourceRevision: revisions.sourceAcRevision,
     progress: { tasks: {} },
+    restart: () => startTaskGeneration(projectId, { project, workspace, document }),
     retry: async (operationId, signal, reportProgress) => {
       const result = await config.taskGenerationService.generateTasks({
         project,

@@ -36,6 +36,7 @@ import {
   summarizeAiError,
 } from './errors'
 import { stableJson } from '@/lib/stable-json'
+import { createExecutionOwnerId, type ExecutionAuthority } from './execution-authority'
 import { executeFeatureGeneration, resolveFeatureGenerationSource } from './feature-generation'
 import { executeSpecDocumentGeneration, resolveSpecGenerationSource } from './spec-generation'
 import { executeAcceptanceCriteriaGeneration, resolveAcGenerationSource } from './ac-generation'
@@ -58,8 +59,10 @@ import {
   finalizeOperationSuccess,
   getOperationById,
   isOperationCancellationRequested,
+  renewExecutionLease,
   type AiOperationRow,
 } from './operations-store'
+import { DEFAULT_AI_RELIABILITY_CONFIG } from './reliability-config'
 import { resolveAiRuntime, type AiExecutionOverrides, type ResolvedAiRuntime } from './runtime'
 import { executeTechStackRecommendationCore } from './tech-stack-operations'
 
@@ -67,6 +70,14 @@ const log = createServerLogger({ name: 'ai-worker' })
 
 export interface DurableJobRunOptions {
   overrides?: AiExecutionOverrides
+  /** Outer abort signal (pg-boss job signal / worker shutdown). */
+  signal?: AbortSignal
+  /** Execution owner identity; defaults to a unique worker identity. */
+  executionOwner?: string
+  /** Execution lease length; defaults to the P11 reliability default. */
+  leaseMs?: number
+  /** Lease heartbeat interval; defaults to the P11 reliability default. */
+  heartbeatMs?: number
 }
 
 export type DurableOperationJobOutcome =
@@ -551,14 +562,19 @@ type FailedDurableJobOutcome = Extract<DurableOperationJobOutcome, { status: 'fa
 async function failDurableOperation(
   operationId: string,
   error: unknown,
+  authority?: ExecutionAuthority,
 ): Promise<FailedDurableJobOutcome> {
   const normalized = classifyProviderError(error)
   const reason = normalized.reason
   try {
-    await finalizeOperationFailure(operationId, {
-      code: reason,
-      message: safeFailureMessage(reason),
-    })
+    await finalizeOperationFailure(
+      operationId,
+      {
+        code: reason,
+        message: safeFailureMessage(reason),
+      },
+      authority,
+    )
   } catch (finalizeError) {
     log.error(
       { operationId, error: summarizeAiError(finalizeError) },
@@ -569,12 +585,84 @@ async function failDurableOperation(
   return { status: 'failed', operationId, reason, durationMs: 0 }
 }
 
+interface LeaseHeartbeatHandle {
+  stop(): void
+}
+
+/**
+ * Renews the execution lease while the provider request is active. A failed
+ * renewal means ownership was lost (another generation owns the operation), so
+ * the in-flight provider request is aborted. Transient database errors are
+ * retried until the lease itself expires.
+ */
+function startLeaseHeartbeat(input: {
+  operationId: string
+  authority: ExecutionAuthority
+  leaseMs: number
+  heartbeatMs: number
+  onOwnershipLost: (error: AiOperationError) => void
+}): LeaseHeartbeatHandle {
+  let stopped = false
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let inFlight = false
+
+  const schedule = () => {
+    if (stopped) return
+    timer = setTimeout(() => {
+      timer = null
+      void tick()
+    }, input.heartbeatMs)
+  }
+
+  const tick = async () => {
+    if (stopped || inFlight) return
+    inFlight = true
+    try {
+      const renewed = await renewExecutionLease({
+        operationId: input.operationId,
+        authority: input.authority,
+        leaseMs: input.leaseMs,
+      })
+      if (!renewed && !stopped) {
+        input.onOwnershipLost(
+          new AiOperationError('conflict', 'This AI execution is no longer owned by the worker.', {
+            retryable: false,
+          }),
+        )
+        return
+      }
+    } catch (error) {
+      // Keep retrying: a transient database failure does not prove ownership
+      // loss, and the lease expiry remains the authoritative boundary.
+      log.warn(
+        { operationId: input.operationId, error: summarizeAiError(error) },
+        'AI execution lease renewal failed',
+      )
+    } finally {
+      inFlight = false
+      schedule()
+    }
+  }
+
+  schedule()
+  return {
+    stop() {
+      stopped = true
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
+    },
+  }
+}
+
 /**
  * Executes one durable AI operation job:
  * load -> validate executable state/eligibility/context/revisions -> atomically
- * claim -> deliver cancellation -> execute shared structured boundary ->
- * persist result/usage -> finalize terminal state. Duplicate delivery and
- * pre-cancelled operations are skipped without re-running the provider call.
+ * claim with execution ownership -> deliver cancellation -> execute shared
+ * structured boundary under a renewed lease -> persist result/usage -> finalize
+ * terminal state with fencing. Duplicate delivery and pre-cancelled operations
+ * are skipped without re-running the provider call.
  */
 export async function runDurableAiOperationJob(
   rawPayload: unknown,
@@ -629,7 +717,10 @@ export async function runDurableAiOperationJob(
     return failDurableOperation(operationId, error)
   }
 
-  const claimed = await claimQueuedOperation(operationId)
+  const leaseMs = options.leaseMs ?? DEFAULT_AI_RELIABILITY_CONFIG.executionLeaseMs
+  const heartbeatMs = options.heartbeatMs ?? DEFAULT_AI_RELIABILITY_CONFIG.heartbeatIntervalMs
+  const owner = options.executionOwner ?? createExecutionOwnerId('worker')
+  const claimed = await claimQueuedOperation(operationId, { owner, leaseMs })
   if (!claimed) {
     log.info(
       { operationId },
@@ -637,8 +728,13 @@ export async function runDurableAiOperationJob(
     )
     return { status: 'skipped', operationId, reason: 'not-queued' }
   }
+  const authority: ExecutionAuthority = {
+    owner,
+    generation: claimed.executionGeneration,
+  }
 
   const startedAt = Date.now()
+  const ownershipAbort = new AbortController()
   const monitor = createOperationCancellationMonitor(operationId, {
     onError: (error) => {
       log.warn(
@@ -647,15 +743,35 @@ export async function runDurableAiOperationJob(
       )
     },
   })
-  const hooks = createPersistentExecutionHooks()
+  const heartbeat = startLeaseHeartbeat({
+    operationId,
+    authority,
+    leaseMs,
+    heartbeatMs,
+    onOwnershipLost: (error) => {
+      log.warn(
+        { operationId, executionGeneration: authority.generation },
+        'AI execution ownership lost; aborting provider request',
+      )
+      if (!ownershipAbort.signal.aborted) ownershipAbort.abort(error)
+    },
+  })
+  const executionSignal = options.signal
+    ? AbortSignal.any([monitor.signal, ownershipAbort.signal, options.signal])
+    : AbortSignal.any([monitor.signal, ownershipAbort.signal])
+  const hooks = createPersistentExecutionHooks(authority)
   try {
-    const result = await execute(hooks, monitor.signal)
+    const result = await execute(hooks, executionSignal)
 
     if (await isOperationCancellationRequested(operationId)) {
-      await finalizeOperationFailure(operationId, {
-        code: 'cancelled',
-        message: safeFailureMessage('cancelled'),
-      })
+      await finalizeOperationFailure(
+        operationId,
+        {
+          code: 'cancelled',
+          message: safeFailureMessage('cancelled'),
+        },
+        authority,
+      )
       return {
         status: 'failed',
         operationId,
@@ -664,7 +780,7 @@ export async function runDurableAiOperationJob(
       }
     }
 
-    const finalized = await finalizeOperationSuccess(operationId, result)
+    const finalized = await finalizeOperationSuccess(operationId, result, authority)
     const durationMs = Math.max(0, Date.now() - startedAt)
     if (finalized) {
       log.info(
@@ -683,10 +799,14 @@ export async function runDurableAiOperationJob(
 
     const current = await getOperationById(operationId)
     if (current?.status === 'cancelled' || current?.status === 'cancellation_requested') {
-      await finalizeOperationFailure(operationId, {
-        code: 'cancelled',
-        message: safeFailureMessage('cancelled'),
-      })
+      await finalizeOperationFailure(
+        operationId,
+        {
+          code: 'cancelled',
+          message: safeFailureMessage('cancelled'),
+        },
+        authority,
+      )
       return { status: 'failed', operationId, reason: 'cancelled', durationMs }
     }
     if (current?.status === 'succeeded') {
@@ -699,7 +819,21 @@ export async function runDurableAiOperationJob(
     return { status: 'failed', operationId, reason: 'conflict', durationMs }
   } catch (error) {
     const durationMs = Math.max(0, Date.now() - startedAt)
-    const outcome = await failDurableOperation(operationId, error)
+    if (ownershipAbort.signal.aborted) {
+      return { status: 'failed', operationId, reason: 'ownership-lost', durationMs }
+    }
+    if (options.signal?.aborted) {
+      // Worker shutdown interrupted an active provider attempt. Leave the
+      // operation nonterminal with its attempt evidence; the recovery
+      // coordinator decides between safe redispatch and an honest
+      // interrupted outcome instead of pretending the provider stopped.
+      log.warn(
+        { operationId, durationMs, executionGeneration: authority.generation },
+        'AI worker shutdown interrupted an active execution',
+      )
+      return { status: 'failed', operationId, reason: 'interrupted', durationMs }
+    }
+    const outcome = await failDurableOperation(operationId, error, authority)
     log.warn(
       {
         operationId,
@@ -713,6 +847,7 @@ export async function runDurableAiOperationJob(
     )
     return { ...outcome, durationMs }
   } finally {
+    heartbeat.stop()
     monitor.stop()
   }
 }
