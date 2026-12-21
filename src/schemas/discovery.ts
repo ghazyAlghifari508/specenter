@@ -297,6 +297,33 @@ export const ConfirmedDiscoveryContextSchema = z.object({
 })
 export type ConfirmedDiscoveryContext = z.infer<typeof ConfirmedDiscoveryContextSchema>
 
+/**
+ * A required question cannot offer an optional decline. Older adaptive fixtures
+ * derived `allowNothingElse` from the absence of an explicit `required` value,
+ * so drafts were persisted with required questions that also allowed
+ * "nothing else". Correcting the stored flag is a no-op for coherent
+ * questions, so it is safe to apply at every read boundary that must agree
+ * with the canonical draft.
+ */
+export function repairQuestionDeclineCoherence(question: DiscoveryQuestion): DiscoveryQuestion {
+  if (!question.required || !question.allowNothingElse) {
+    return question
+  }
+  return { ...question, allowNothingElse: false }
+}
+
+export function repairDraftDeclineCoherence(draft: DiscoveryDraft): DiscoveryDraft {
+  let changed = false
+  const questions = draft.questions.map((question) => {
+    const repaired = repairQuestionDeclineCoherence(question)
+    if (repaired !== question) {
+      changed = true
+    }
+    return repaired
+  })
+  return changed ? { ...draft, questions } : draft
+}
+
 export function createEmptyAnswer(questionId: string): DiscoveryAnswer {
   return {
     questionId,

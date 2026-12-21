@@ -605,7 +605,10 @@ function makeAdaptiveQuestion(options: {
     allowOther: options.allowOther ?? false,
     allowAddFeature: false,
     allowNotSureYet: true,
-    allowNothingElse: !options.required,
+    // A required question cannot offer an optional decline. Deriving this from
+    // `options.required` directly turned the default (`undefined`) into `true`,
+    // producing required questions that also allowed "nothing else".
+    allowNothingElse: options.required === false,
     placeholder: options.placeholder,
     options: options.options ?? [],
   }

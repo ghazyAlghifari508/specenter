@@ -29,6 +29,7 @@ import {
   DiscoveryCategoryKeySchema,
   DiscoveryQuestionSchema,
   isAnswerProvided,
+  repairQuestionDeclineCoherence,
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
@@ -96,21 +97,54 @@ interface DiscoveryQuestionPartition {
   sequence: DiscoveryQuestion[]
 }
 
+/**
+ * Validates the transient adaptive-question snapshot against the canonical
+ * persisted Discovery draft.
+ *
+ * The client sends the sequence it is currently showing, which includes the
+ * questions already persisted for this project. Those persisted definitions
+ * are canonical: an existing draft may legitimately carry older question
+ * definitions that stricter current generation rules would reject. Applying
+ * generation-time rules to already-persisted questions made every
+ * follow-up/recommendation request fail on such drafts, so persisted
+ * questions keep their stored definition and only genuinely new questions are
+ * held to the generation rules.
+ */
 function partitionQuestionsAgainstBaseline(
   questions: readonly DiscoveryQuestion[],
   baselineQuestions: readonly DiscoveryQuestion[],
+  persistedQuestions: readonly DiscoveryQuestion[] = [],
 ): DomainValidationResult<DiscoveryQuestionPartition> {
   const baselineIds = new Set(baselineQuestions.map((question) => question.id))
-  const adaptiveCandidates = questions.filter((question) => !baselineIds.has(question.id))
-  const validated = validateQuestionList(adaptiveCandidates, { min: 0, max: 100 })
-  if (!validated.ok) {
-    return validated
+  const persistedById = new Map(persistedQuestions.map((question) => [question.id, question]))
+  const adaptiveCandidates = questions
+    .filter((question) => !baselineIds.has(question.id))
+    .map(repairQuestionDeclineCoherence)
+  const persistedCandidates: DiscoveryQuestion[] = []
+  const newCandidates: DiscoveryQuestion[] = []
+  for (const question of adaptiveCandidates) {
+    const persisted = persistedById.get(question.id)
+    if (persisted) {
+      if (stableJson(persisted) !== stableJson(question)) {
+        return invalidResult([
+          `Existing adaptive question "${question.id}" does not match the persisted Discovery draft.`,
+        ])
+      }
+      persistedCandidates.push(persisted)
+      continue
+    }
+    newCandidates.push(question)
   }
+  const validatedNew = validateQuestionList(newCandidates, { min: 0, max: 100 })
+  if (!validatedNew.ok) {
+    return validatedNew
+  }
+  const adaptive = [...persistedCandidates, ...validatedNew.value]
   const sequence = buildDiscoverySequence({
     baselineQuestions,
-    adaptiveQuestions: validated.value,
+    adaptiveQuestions: adaptive,
   })
-  return { ok: true, value: { adaptive: validated.value, sequence } }
+  return { ok: true, value: { adaptive, sequence } }
 }
 
 function validateSequenceAnswers(
@@ -139,6 +173,18 @@ function resolveValidatedTargetQuestion(
     return { ok: true, value: baselineMatch }
   }
 
+  const matchingExisting = adaptiveQuestions.find((question) => question.id === inputQuestion.id)
+  if (matchingExisting) {
+    if (
+      stableJson(matchingExisting) !== stableJson(repairQuestionDeclineCoherence(inputQuestion))
+    ) {
+      return invalidResult(['The target question does not match the sequence question definition.'])
+    }
+    // Existing adaptive questions keep their canonical persisted definition;
+    // generation-time question rules apply only to newly introduced questions.
+    return { ok: true, value: matchingExisting }
+  }
+
   const forbiddenIds = new Set(baselineQuestions.map((question) => question.id))
   const validated = validateQuestionList([inputQuestion], {
     min: 1,
@@ -151,10 +197,6 @@ function resolveValidatedTargetQuestion(
   const target = validated.value[0]
   if (!target) {
     return invalidResult(['The target question is missing.'])
-  }
-  const matchingExisting = adaptiveQuestions.find((question) => question.id === target.id)
-  if (matchingExisting && stableJson(matchingExisting) !== stableJson(target)) {
-    return invalidResult(['The target question does not match the sequence question definition.'])
   }
   return { ok: true, value: target }
 }
@@ -369,8 +411,14 @@ export async function executeGenerateAdaptiveQuestionsForAccount(
       }
     }
 
+    // Existing questions come from the persisted draft; repair the legacy
+    // required/allowNothingElse incoherence before applying generation rules so
+    // an already-persisted draft keeps working.
+    const suppliedExistingQuestions = (input.existingQuestions ?? []).map(
+      repairQuestionDeclineCoherence,
+    )
     const existingResult = input.existingQuestions
-      ? validateQuestionList(input.existingQuestions, { min: 0, max: 40 })
+      ? validateQuestionList(suppliedExistingQuestions, { min: 0, max: 40 })
       : ({ ok: true, value: [] as DiscoveryQuestion[] } as const)
     if (!existingResult.ok) {
       return {
@@ -510,7 +558,11 @@ export async function executeGenerateFollowUpQuestionsForAccount(
       ideaText: input.ideaText,
       answers: input.answers,
     })
-    const partition = partitionQuestionsAgainstBaseline(input.questions, baselineQuestions)
+    const partition = partitionQuestionsAgainstBaseline(
+      input.questions,
+      baselineQuestions,
+      context.discoveryDraft?.questions ?? [],
+    )
     if (!partition.ok) {
       return {
         ok: false,
@@ -621,7 +673,11 @@ export async function executeRecommendDiscoveryAnswerForAccount(
     })
     let adaptiveQuestions: DiscoveryQuestion[] = []
     if (input.questions) {
-      const partition = partitionQuestionsAgainstBaseline(input.questions, baselineQuestions)
+      const partition = partitionQuestionsAgainstBaseline(
+        input.questions,
+        baselineQuestions,
+        context.discoveryDraft?.questions ?? [],
+      )
       if (!partition.ok) {
         return {
           ok: false,
@@ -762,7 +818,11 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
         operationId,
       }
     }
-    const partition = partitionQuestionsAgainstBaseline(input.questions, baselineQuestions)
+    const partition = partitionQuestionsAgainstBaseline(
+      input.questions,
+      baselineQuestions,
+      context.discoveryDraft?.questions ?? [],
+    )
     if (!partition.ok) {
       return {
         ok: false,

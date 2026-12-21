@@ -653,6 +653,97 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(getCapabilityCard().textContent).toContain('Export custom reports')
   })
 
+  it('keeps generated adaptive questions and answers when a baseline answer is edited', async () => {
+    const projectService = createMockProjectService()
+    const ideaText = 'A personal finance app for university students to track expenses and budgets.'
+    const analysis = classifyIdea(ideaText)
+    const defaultQuestions = buildContextualDefaultQuestions({ ideaText, answers: {} })
+    const adaptiveQuestion = {
+      id: 'AQ-ai-generated',
+      code: 'AQ-ai-generated',
+      sectionTitle: 'Project details',
+      prompt: 'Should budgets roll over between months?',
+      helperText: '',
+      type: 'single-choice' as const,
+      presentation: 'rows' as const,
+      required: true,
+      allowOther: false,
+      allowAddFeature: false,
+      allowNotSureYet: false,
+      allowNothingElse: false,
+      options: [
+        { id: 'rollover', label: 'Roll unused budget over' },
+        { id: 'reset', label: 'Reset each month' },
+      ],
+    }
+    const answers: Record<string, DiscoveryAnswer> = {
+      ...Object.fromEntries(
+        [...defaultQuestions, adaptiveQuestion].map((question) => [
+          question.id,
+          createEmptyAnswer(question.id),
+        ]),
+      ),
+      BL01: {
+        ...createEmptyAnswer('BL01'),
+        selectedIds: [defaultQuestions[0]!.options[0]!.id],
+      },
+      BL02: { ...createEmptyAnswer('BL02'), selectedIds: ['manual-process'] },
+      BL03: { ...createEmptyAnswer('BL03'), selectedIds: ['save-time'] },
+      BL04: {
+        ...createEmptyAnswer('BL04'),
+        selectedIds: [defaultQuestions[3]!.options[0]!.id],
+        otherSelected: true,
+        otherText: 'Export custom reports',
+      },
+      BL05: { ...createEmptyAnswer('BL05'), selectedIds: ['ease-of-use'] },
+      BL06: { ...createEmptyAnswer('BL06'), selectedIds: ['no-additional-requirements'] },
+      [adaptiveQuestion.id]: {
+        ...createEmptyAnswer(adaptiveQuestion.id),
+        selectedIds: ['rollover'],
+      },
+    }
+    const created = await projectService.createDraftProject({
+      ownerId: TEST_USER.id,
+      name: analysis.inferredName,
+      description: ideaText,
+      discoveryDraft: {
+        ideaText,
+        categoryKey: analysis.categoryKey,
+        inferredName: analysis.inferredName,
+        analysisSummary: analysis.analysisSummary,
+        currentQuestionIndex: 0,
+        currentSection: 'details',
+        viewMode: 'review',
+        questions: [adaptiveQuestion],
+        answers,
+        updatedAt: new Date().toISOString(),
+      },
+    })
+    const { container } = await mountDiscovery({ projectId: created.id, projectService })
+    expect(container.textContent).toContain('Discovery answers')
+    expect(container.textContent).toContain('Should budgets roll over between months?')
+
+    const editButtonSelector =
+      'button[aria-label="Edit Which capabilities are essential for your first release?"]'
+    await clickElement(container.querySelector(editButtonSelector))
+    await clickButtonContaining(container, 'Spending reports')
+    await clickElement(
+      Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Save',
+      ) ?? null,
+    )
+    await flushUi()
+
+    const saved = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    const savedQuestions = saved?.discoveryDraft?.questions ?? []
+    expect(savedQuestions.map((question) => question.id)).toEqual([adaptiveQuestion.id])
+    expect(saved?.discoveryDraft?.answers[adaptiveQuestion.id]?.selectedIds).toEqual(['rollover'])
+    expect(container.textContent).toContain('Should budgets roll over between months?')
+  })
+
   it('requires users to resolve a material scope conflict before completing Discovery', async () => {
     const projectService = createMockProjectService()
     const ideaText =

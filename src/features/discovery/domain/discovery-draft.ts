@@ -2,6 +2,7 @@ import {
   createEmptyAnswer,
   DEFAULT_DISCOVERY_QUESTIONS,
   isAnswerProvided,
+  repairQuestionDeclineCoherence,
   resolveAnswerLabels,
   type ConfirmedDiscoveryContext,
   type DiscoveryDraft,
@@ -243,7 +244,9 @@ export function normalizeDiscoveryDraft(draft: DiscoveryDraft): DiscoveryDraft {
   return {
     ...draft,
     currentSection: draft.currentSection ?? 'basics',
-    questions: draft.questions.filter((question) => !DEFAULT_QUESTION_BY_ID.has(question.id)),
+    questions: draft.questions
+      .filter((question) => !DEFAULT_QUESTION_BY_ID.has(question.id))
+      .map(repairQuestionDeclineCoherence),
     answers,
   }
 }

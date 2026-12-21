@@ -456,36 +456,23 @@ function DiscoveryWorkspaceSession({
       previousAnswers: answersAfterEdit,
       nextQuestions: nextDefaultQuestions,
     })
-    const editsBaselineQuestion = previousDefaultQuestions.some(
-      (question) => question.id === questionId,
-    )
-    let nextAdaptiveQuestions = current.questions
-    let adaptiveAnswers: Record<string, DiscoveryAnswer> = {}
-    let adaptiveResetIds: string[] = []
-    if (editsBaselineQuestion) {
-      const baselineAnswers = { ...answersAfterEdit, ...baselineReconciliation.answers }
-      const adaptiveBase = buildAdaptiveQuestionFixtures({
-        ideaText: current.ideaText,
-        answers: baselineAnswers,
-      })
-      const followUps = buildAdaptiveFollowUpQuestionFixtures({
-        questions: adaptiveBase,
-        answers: baselineAnswers,
-      })
-      nextAdaptiveQuestions = [...adaptiveBase, ...followUps]
-      const adaptiveReconciliation = reconcileDiscoveryAnswers({
-        previousQuestions: current.questions,
-        previousAnswers: baselineAnswers,
-        nextQuestions: nextAdaptiveQuestions,
-      })
-      adaptiveAnswers = adaptiveReconciliation.answers
-      adaptiveResetIds = adaptiveReconciliation.resetQuestionIds
-    }
+    // Project-specific adaptive questions are produced by the AI boundary and
+    // persisted with their own identity. A baseline edit must not replace them
+    // with deterministic fixtures: that silently discarded generated questions
+    // and their answers. Existing adaptive questions are kept as-is and only
+    // reconciled against the edited baseline answers.
+    const nextAdaptiveQuestions = current.questions
+    const adaptiveReconciliation = reconcileDiscoveryAnswers({
+      previousQuestions: current.questions,
+      previousAnswers: answersAfterEdit,
+      nextQuestions: nextAdaptiveQuestions,
+    })
     const nextAnswers = {
       ...answersAfterEdit,
       ...baselineReconciliation.answers,
-      ...adaptiveAnswers,
+      ...adaptiveReconciliation.answers,
     }
+    const adaptiveResetIds = adaptiveReconciliation.resetQuestionIds
     const previousSequence = buildDiscoverySequence({
       baselineQuestions: previousDefaultQuestions,
       adaptiveQuestions: current.questions,

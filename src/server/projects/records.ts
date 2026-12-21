@@ -1,6 +1,10 @@
 import '@tanstack/react-start/server-only'
 import { ARTIFACT_DISPLAY_LABELS } from '@/lib/artifact-display'
-import { ConfirmedDiscoveryContextSchema, DiscoveryDraftSchema } from '@/schemas/discovery'
+import {
+  ConfirmedDiscoveryContextSchema,
+  DiscoveryDraftSchema,
+  repairDraftDeclineCoherence,
+} from '@/schemas/discovery'
 import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '@/schemas/discovery'
 import {
   CanonicalProjectRecordSchema,
@@ -23,7 +27,10 @@ export function parseStoredDiscoveryDraft(row: ProjectRow): DiscoveryDraft | nul
   if (!parsed.success) {
     throw new Error('Stored project discovery draft is invalid')
   }
-  return parsed.data
+  // Legacy drafts can carry required questions that also allowed "nothing
+  // else". Readers must agree with the repaired client view so a persisted
+  // question keeps one canonical definition.
+  return repairDraftDeclineCoherence(parsed.data)
 }
 
 export function parseStoredConfirmedDiscovery(row: ProjectRow): ConfirmedDiscoveryContext | null {

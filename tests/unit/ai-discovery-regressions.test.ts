@@ -14,6 +14,7 @@ import {
 import type { StructuredGenerator } from '@/server/ai/execution'
 import {
   executeGenerateAdaptiveQuestionsForAccount,
+  executeGenerateFollowUpQuestionsForAccount,
   executeRecommendAllDiscoveryAnswersForAccount,
   executeRecommendDiscoveryAnswerForAccount,
 } from '@/server/ai/discovery-operations'
@@ -505,6 +506,65 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         overridesWith(changedGenerator),
       )
       expect(changed).toMatchObject({ ok: false, reason: 'invalid-output' })
+    })
+
+    it('accepts a persisted draft whose legacy required question also allowed nothing else', async () => {
+      const legacyQuestion = adaptiveQuestion('AQ-legacy-decline', 'single-choice', {
+        allowNothingElse: true,
+        options: [
+          { id: 'legacy-option-a', label: 'Legacy option A' },
+          { id: 'legacy-option-b', label: 'Legacy option B' },
+        ],
+      })
+      const legacyAnswer = validAnswerForQuestion(legacyQuestion)
+      const seeded = await seedDiscoveryProject('legacy-decline', [legacyQuestion], {
+        [legacyQuestion.id]: legacyAnswer,
+      })
+      const baselineQuestions = buildContextualDefaultQuestions({
+        ideaText: IDEA_TEXT,
+        answers: seeded.draft.answers,
+      })
+      const followUp = adaptiveQuestion('AQ-follow-up-new')
+      const followUpGenerator = vi.fn<StructuredGenerator>(async () =>
+        structuredResponse({ questions: [followUp] }),
+      )
+
+      const followUps = await executeGenerateFollowUpQuestionsForAccount(
+        actor.accountId,
+        {
+          projectId: seeded.project.id,
+          ideaText: IDEA_TEXT,
+          questions: [...baselineQuestions, legacyQuestion],
+          answers: seeded.draft.answers,
+          expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
+        },
+        overridesWith(followUpGenerator),
+      )
+      expect(followUps.ok).toBe(true)
+      if (followUps.ok) {
+        expect(followUps.result.map((question) => question.id)).toEqual([followUp.id])
+      }
+
+      const adaptiveGenerator = vi.fn<StructuredGenerator>(async () =>
+        structuredResponse({ questions: [adaptiveQuestion('AQ-new-question')] }),
+      )
+      const adaptive = await executeGenerateAdaptiveQuestionsForAccount(
+        actor.accountId,
+        {
+          projectId: seeded.project.id,
+          ideaText: IDEA_TEXT,
+          categoryKey: 'finance-fintrack',
+          projectName: seeded.project.name,
+          baselineAnswers: baselineOnlyAnswers(IDEA_TEXT, seeded.draft.answers),
+          existingQuestions: [legacyQuestion],
+          expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
+        },
+        overridesWith(adaptiveGenerator),
+      )
+      expect(adaptive.ok).toBe(true)
+      if (adaptive.ok) {
+        expect(adaptive.result[0]).toMatchObject({ id: legacyQuestion.id })
+      }
     })
   },
 )

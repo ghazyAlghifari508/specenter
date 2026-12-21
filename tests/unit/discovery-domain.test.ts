@@ -569,4 +569,41 @@ describe('Discovery question definitions and draft context', () => {
     )
     expect(confirmed.items[0]?.displayValue).toBe('Independent makers need a sales channel.')
   })
+
+  it('never marks a required adaptive question as declinable and repairs legacy drafts', () => {
+    const adaptive = buildAdaptiveQuestionFixtures({
+      ideaText: 'A personal finance app for daily expenses and monthly budgets.',
+      answers: {},
+    })
+    expect(adaptive.length).toBeGreaterThan(0)
+    expect(adaptive.some((question) => question.required && question.allowNothingElse)).toBe(false)
+
+    const requiredFixture = adaptive.find((question) => question.required)
+    if (!requiredFixture) {
+      throw new Error('Expected at least one required adaptive fixture question')
+    }
+    // Legacy drafts were persisted before the flag derivation was corrected.
+    const legacyQuestion = { ...requiredFixture, allowNothingElse: true }
+    const legacyDraft = DiscoveryDraftSchema.parse({
+      ideaText: 'A personal finance app',
+      categoryKey: 'finance-fintrack',
+      inferredName: 'Fintrack',
+      analysisSummary: 'Finance planning',
+      currentQuestionIndex: 0,
+      viewMode: 'questions',
+      questions: [legacyQuestion],
+      answers: { [legacyQuestion.id]: answer(legacyQuestion.id, { freeText: 'Retained' }) },
+      updatedAt: NOW,
+    })
+
+    const repaired = normalizeDiscoveryDraft(legacyDraft)
+    expect(repaired.questions).toHaveLength(1)
+    expect(repaired.questions[0]).toMatchObject({
+      id: legacyQuestion.id,
+      prompt: legacyQuestion.prompt,
+      required: true,
+      allowNothingElse: false,
+    })
+    expect(repaired.answers[legacyQuestion.id]?.freeText).toBe('Retained')
+  })
 })
