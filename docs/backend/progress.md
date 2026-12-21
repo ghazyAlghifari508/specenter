@@ -160,7 +160,7 @@ Implemented real Spec and Acceptance Criteria generation with durable execution,
 - Lint (`pnpm lint`): PASS (0 errors; existing repository warnings only).
 - Format (`pnpm format:check`): all P08 files formatted. Repository-wide check still reports the pre-existing unformatted user-owned prompt files (`docs/prompts/p1.md`–`p4.md`) and `drizzle/meta/0001_snapshot.json` (known baseline; not modified by P08).
 - Full unit suite (`pnpm test`, live tests gated off): 1,228 passed, 1 pre-existing unrelated fail (`tests/unit/billing-ui.test.tsx` F19), 4 skipped (3 P06 opt-in live suites + P08 opt-in live suite).
-- P08 focused deterministic tests: `p08-workspace-validation.test.ts` (12) and `p08-workspace-integration.test.ts` (real PostgreSQL + pg-boss + deterministic provider doubles) PASS.
+- P08 focused deterministic tests: `p08-workspace-validation.test.ts` (12), `p08-generation-manager.test.tsx` (durable recovery, no false interrupted state, unaccepted-result acceptance, cancellation, account isolation) and `p08-workspace-integration.test.ts` (real PostgreSQL + real worker handler + deterministic provider doubles) PASS.
 - P08 opt-in live 9Router verification (`RUN_P08_LIVE_TEST=1 pnpm exec vitest run tests/unit/p08-live-generation.test.ts`): PASS. One real Spec generation and one real AC generation were requested, executed by the real worker against model `specenter`, accepted, and persisted. Provider usage records were present for both operations; exact attempt counts were not retained after test cleanup.
 - Migration generation/review/apply/rerun: PASS (`drizzle/0007_wet_puma.sql`, `drizzle/0008_big_psynapse.sql`; 8 migrations recorded; a second `pnpm db:migrate` applied nothing). `pnpm db:check` PASS; `node scripts/verify-db.mjs` PASS (`10 passed, 0 failed`).
 - Existing data preservation: PASS by before/after evidence. Before migration: 2 users, 2 accounts, 6 projects, 20 execution operations, 26 attempts, 26 usage records, 7 migrations. After migration and rerun: identical counts plus four empty P08 tables and 8 migrations.
@@ -186,6 +186,7 @@ Implemented real Spec and Acceptance Criteria generation with durable execution,
 - Plan entitlements (UD03) unresolved; no server-side project-limit enforcement until P12.
 - UD02 usage accounting unit, UD05 version retention, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id (`specenter`) and gateway wiring are implemented in P06, while plan-based model tiers/entitlements remain unresolved (UD03).
 - Playwright E2E specs still seed legacy mock-session storage; not updated/run (excluded).
+- Worker-backed integration suites share one pg-boss queue and database across parallel test files; a job can occasionally be claimed by another suite's worker. The P08 deterministic suite delivers jobs to the worker handler directly, and the live suite runs alone. Transient failures observed this way were reproduced as passing in isolation.
 - P05 and P06 manual verification are user-reported confirmed, P07 was user-confirmed. The P08 manual checklist is in [P08](phases/P08.md).
 
 ## Manual Verification Requirements
