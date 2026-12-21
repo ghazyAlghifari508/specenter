@@ -40,7 +40,7 @@ idea → discovery → tech-stack → features → workspace
 - **Delete (provisional, UD04 unresolved)**: records `deletedAt` (reversible soft delete), increments revision, excludes the project from ordinary lists/reads, rejects all ordinary mutations, and prevents recreation with the same id. No physical purge, retention worker, or trash/recovery UI exists.
 - **P05 Discovery & Tech Stack persistence**: `saveDiscoveryDraft`, `completeDiscovery`, `saveTechStackDraft`, and `completeTechStackAndGenerateFeatures` are authenticated PostgreSQL operations with atomic stage transitions (`src/server/project-lifecycle.ts`, `src/server/projects/planning-store.ts`). Discovery draft saves preserve all question types/answer metadata and never regress planning stage; completion constructs and persists the canonical confirmed context and advances `discovery → tech-stack` (or preserves valid `features` state when requirements are equivalent). Tech Stack saves validate canonical confirmed Discovery/stack references/compatibility revision; completion persists the validated Feature Generation handoff and advances `tech-stack → features` atomically. Both carry `expectedRevision` + artifact `expectedWriteRevision` and serialize on the parent project row.
 - **Planning transitions during deferred workspace persistence**: remaining narrow typed transitions are `feature-canvas-saved`, `planning-step-saved`, `spec-handoff-committed`, `prd-workspace-saved`, `workspace-saved`. The four obsolete P05 transition-only types are removed. `feature-canvas-saved`, `planning-step-saved`, and `spec-handoff-committed` require active `features` stage and a complete consistent P05 source chain (confirmed Discovery + Tech Stack draft + handoff); `prd-workspace-saved` requires the project already at `workspace` (so no transition can bypass P05 to enter later stages). Deferred artifact content remains browser-local and is not fully server-validated.
-- Deferred workspace artifacts (Feature Canvas, Wireframe, PRD, AC, Design, Build, assistant state) remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until P07–P10 migrate them. Retired P05 fields are ignored by active reads/writes and canonical PostgreSQL values always win. Cross-device synchronization is available for Discovery/Tech Stack only.
+- Deferred workspace artifacts (Build and assistant state, plus Design Assistant proposal metadata) remain in the account/project-scoped transitional overlay `specenter.project-artifacts.v1` until later phases migrate them. Feature Canvas/Wireframe (P07), Spec/AC (P08) and Design content/direction/layout/history (P09) are canonical PostgreSQL. Retired overlay fields are ignored by active reads/writes and canonical PostgreSQL values always win. Cross-device synchronization is available for everything canonical.
 
 ## Artifact Dependencies
 
@@ -68,19 +68,19 @@ Derived from `resolveArtifactAvailability` — checks committed artifact existen
 
 ## Supported Generation Operations
 
-| Operation                              | Input                                    | Output                                                        | Streaming | Implementation Status                                                                       |
-| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| Discovery analysis                     | Idea description                         | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped)                                  |
-| Discovery adaptive/follow-up questions | Idea/answers/question context            | Validated Discovery questions                                 | No        | Implemented P06                                                                             |
-| Discovery single recommendation        | Question + context                       | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                                                             |
-| Discovery recommend-all                | Sequence + answers                       | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                                                     |
-| Tech stack recommendation              | Confirmed Discovery                      | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)                                       |
-| Tech stack category retry              | Confirmed Discovery + category           | One validated `StackSelectionItem`                            | No        | Implemented P06                                                                             |
-| Feature Generation                     | Canonical Discovery and saved Tech Stack | Validated Feature Generation handoff                          | No        | P07 durable worker operation, followed by authenticated result acceptance                   |
-| PRD generation / assistant             | Feature graph / instruction              | PRD document                                                  | Yes       | P08 durable `spec.generate-document` + canonical acceptance; assistant remains transitional |
-| AC generation / assistant              | PRD document / instruction               | AC document                                                   | Yes       | P08 durable `ac.generate-criteria` + canonical acceptance; assistant remains transitional   |
-| Design generation / assistant          | PRD + AC / instruction                   | Screens                                                       | No/Yes    | Deferred P09                                                                                |
-| Task generation / assistant            | AC + features / instruction              | Task plan                                                     | Yes       | Deferred P10                                                                                |
+| Operation                              | Input                                    | Output                                                        | Streaming | Implementation Status                                                                        |
+| -------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------- |
+| Discovery analysis                     | Idea description                         | Validated category/name/summary (adaptive questions separate) | No        | Implemented P06 (`discovery.analyze-idea`, account-scoped)                                   |
+| Discovery adaptive/follow-up questions | Idea/answers/question context            | Validated Discovery questions                                 | No        | Implemented P06                                                                              |
+| Discovery single recommendation        | Question + context                       | Validated `DiscoveryAnswer` recommendation                    | No        | Implemented P06                                                                              |
+| Discovery recommend-all                | Sequence + answers                       | Validated batch + optional follow-up recommendations          | No        | Implemented P06 (shared attempt budget)                                                      |
+| Tech stack recommendation              | Confirmed Discovery                      | Validated `TechStackBaseline`                                 | No        | Implemented P06 (interactive and durable worker mode)                                        |
+| Tech stack category retry              | Confirmed Discovery + category           | One validated `StackSelectionItem`                            | No        | Implemented P06                                                                              |
+| Feature Generation                     | Canonical Discovery and saved Tech Stack | Validated Feature Generation handoff                          | No        | P07 durable worker operation, followed by authenticated result acceptance                    |
+| PRD generation / assistant             | Feature graph / instruction              | PRD document                                                  | Yes       | P08 durable `spec.generate-document` + canonical acceptance; assistant remains transitional  |
+| AC generation / assistant              | PRD document / instruction               | AC document                                                   | Yes       | P08 durable `ac.generate-criteria` + canonical acceptance; assistant remains transitional    |
+| Design generation / assistant          | PRD + AC / instruction                   | Screens                                                       | No        | P09 durable `design.generate-screens` + canonical acceptance; assistant remains transitional |
+| Task generation / assistant            | AC + features / instruction              | Task plan                                                     | Yes       | Deferred P10                                                                                 |
 
 ### Non-AI Deterministic Operations
 
@@ -149,22 +149,34 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 9. COMMIT; RETURN validated CanonicalProjectRecord
 ```
 
-### Artifact Publication (P08 implemented: Spec/AC generation result → committed)
+### Artifact Publication (P08/P09 implemented: generation result → committed)
 
 ```
 1. Authenticate + authorize (owner, active project, workspace permission)
 2. Load the successful durable operation (owner, project, type, succeeded)
 3. Parse the stored server result (never a browser document)
-4. BEGIN transaction; lock project + target artifact rows
+4. BEGIN transaction; lock project + source artifacts + target artifact rows
+   (project → Spec → AC → Design Direction → Design artifact)
 5. Re-verify canonical source revisions against the executable input
 6. Verify target eligibility (no overwrite of an existing artifact on the initial path)
-7. Upsert the current document (write revision + 1)
+7. Upsert the current document/artifact (write revision + 1)
 8. INSERT the initial immutable version (generated, operation identity)
 9. Update previews, downstream freshness, planning handoff/stage where applicable
 10. COMMIT; duplicate acceptance returns current state
 ```
 
-### Version Restoration (P08 implemented)
+### Design Content and Layout Mutations (P09 implemented)
+
+```
+Content: lock project → artifact; check baseVersionId + write revision;
+         validate merged HTML; archive superseded version; advance
+         versionId/write revision; bump project revision.
+Layout:  lock project → artifact; check layout revision; validate frame
+         membership/coordinates/device/zoom/selection; advance only
+         layout revision; no history, no AI usage, no project revision.
+```
+
+### Version Restoration (P08/P09 implemented)
 
 ```
 1. Authenticate + authorize (owner)
@@ -173,7 +185,8 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 4. Archive the current revision when it is not already archived
 5. UPDATE the current document with the snapshot (new write revision)
 6. INSERT a new version entry (source='restored', restored_from_version_id)
-7. Recompute downstream drift; COMMIT
+7. Design: restore historical direction/provenance and reconcile layout by screen id
+8. Recompute downstream drift; COMMIT
 ```
 
 ### Assistant-Generated Mutation
@@ -220,6 +233,7 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 - PRD workspace state is saved periodically during editing.
 - Only `meaningfulRevision` advances on explicit commit/save; autosave updates `documentRevision`.
 - AC workspace state saves on edit with `revision` check.
+- Design content saves with `baseVersionId` + `expectedWriteRevision`; Design layout saves with `expectedLayoutRevision` on a debounced interaction boundary (never per pointer move). Layout never advances content.
 - Task workspace saves with `expectedUpdatedAt` staleness check.
 
 ### Regeneration Behavior

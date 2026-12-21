@@ -2,12 +2,12 @@
 
 Standalone Node.js worker for durable AI operations, built on the installed `pg-boss` v12 and shared server-only AI execution modules.
 
-## Current Status (P08)
+## Current Status (P09)
 
 - **Status:** Active executable worker foundation.
 - **Entry point:** `worker/index.ts` → `runWorkerMain()` in `src/server/ai/worker-entry.ts`.
 - **Queue:** `ai-operation-execute` (queue protocol in `src/server/ai/worker-protocol.ts`).
-- **Registered durable handlers:** `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document` and `ac.generate-criteria` (P08).
+- **Registered durable handlers:** `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document`, `ac.generate-criteria` (P08) and `design.generate-screens` (P09).
 - **Web application behavior:** `pnpm dev` never starts or registers this worker. Interactive Discovery and Tech Stack operations execute in the web process; durable worker-backed operations require `pnpm worker`. Restart any worker that predates the latest operation types.
 
 ## Commands
@@ -30,7 +30,7 @@ There is no separate worker bundle/build step in P06; the worker runs TypeScript
 4. The worker creates the single `ai-operation-execute` queue with bounded defaults:
    - `policy: standard`
    - `retryLimit: 0` (provider retries are coordinated by the shared operation attempt budget; pg-boss must not multiply provider requests)
-   - `expireInSeconds: 300` (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`, above the 240s Spec generation deadline); existing queues are updated on startup
+   - `expireInSeconds: 480` (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`, above the 420s Design generation deadline); existing queues are updated on startup
    - `retentionSeconds: 604800`, `deleteAfterSeconds: 86400`
 5. `boss.work()` registers the queue handler with `localConcurrency = AI_WORKER_CONCURRENCY` (default `2`) and bounded polling (`pollingIntervalSeconds: 0.5`).
 
@@ -45,7 +45,7 @@ No worker handlers, polling loops, or queue registration run in the web process.
   - `expectedStackWriteRevision`
   - `expectedProjectRevision`
   - `expectedStackRevision`
-- No provider key, session cookie, raw prompt, arbitrary instructions, or full project record is placed in the job payload or executable input. The worker resolves canonical project context from PostgreSQL.
+- No provider key, session cookie, raw prompt, arbitrary instructions, or full project record is placed in the job payload or executable input. The worker resolves canonical project context from PostgreSQL. P07–P09 operations use their own strict executable-input schemas documented in [workspace-persistence](../docs/backend/workspace-persistence.md) and [design-persistence](../docs/backend/design-persistence.md).
 
 ## Dispatch and Consistency
 
@@ -123,8 +123,36 @@ as the job payload.
   accepts it through `acceptSpecGenerationFn`/`acceptAcGenerationFn`, which
   persist the current document and initial version atomically.
 - The Spec operation uses a 240s deadline and 24k output tokens; AC uses 180s
-  and 14k tokens, each with up to three coordinated attempts. The 300s job
+  and 14k tokens, each with up to three coordinated attempts. The 480s job
   expiration covers them.
+
+Advanced recovery remains P11.
+
+## Design Generation (P09)
+
+Run `pnpm worker` alongside `pnpm dev`. The existing `ai-operation-execute`
+queue handles `design.generate-screens` with `{ operationId }` as the job
+payload.
+
+- Executable input stores only server-computed revisions: project, Spec
+  document id/document/meaningful/write, AC document id/revision/write and source
+  Spec revisions, Feature Canvas hierarchy, Wireframe revision, Design Direction
+  id/revision, optional Design write revision and a bounded instruction.
+- The worker reloads canonical Spec, AC, Feature Canvas, Wireframe and Direction
+  from PostgreSQL, then runs a bounded pipeline: one validated screen manifest
+  call followed by per-screen HTML calls with concurrency 2. Every call shares
+  the 420s operation deadline, the persisted cancellation signal, the operation's
+  attempt/usage hooks and a 14-call global budget. One failed screen aborts the
+  siblings and fails the operation; partial output is never accepted.
+- Generated, manually edited, proposed and restored HTML all pass the same
+  parser-based safety validation before persistence.
+- A successful result is not an artifact: `acceptDesignGenerationFn` accepts it
+  atomically with the initial layout and generated version. Content and layout
+  are then edited through separate revision-checked operations.
+- Verification: deterministic worker-handler coverage in
+  `tests/unit/p09-design-integration.test.ts` (including running cancellation)
+  and one opt-in live operation via `RUN_P09_LIVE_TEST=1 pnpm exec vitest run
+  tests/unit/p09-live-generation.test.ts`.
 
 Advanced recovery remains P11.
 
@@ -134,7 +162,7 @@ Run `pnpm worker` alongside `pnpm dev`. The existing
 `ai-operation-execute` queue handles `tech-stack.generate-features` with
 `{ operationId }` as its job payload. The worker reads validated source
 revisions and context from PostgreSQL. A 140-second operation budget fits the
-existing 180-second job expiration. Provider repair shares the three-attempt
+existing 480-second job expiration. Provider repair shares the three-attempt
 budget. A queued operation stays pending until a worker processes it.
 Restart an older local worker after updating code so it recognizes the new
 operation. Advanced recovery remains P11.

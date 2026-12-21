@@ -68,7 +68,7 @@
 
 - **Relational Store:** PostgreSQL via Drizzle ORM + node-postgres
 - **Queue:** pg-boss (deferred)
-- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), Discovery/Tech Stack artifacts (P05), AI execution/usage records (P06), Feature Canvas/Wireframe/Initial PRD Handoff (P07), and canonical Spec and Acceptance Criteria documents with immutable version history (P08). Deferred workspace artifacts that remain browser-local are limited to assistant conversations/proposals, Design, Build and their transitional previews under `specenter.project-artifacts.v1`; retired P05/P07/P08 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
+- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), Discovery/Tech Stack artifacts (P05), AI execution/usage records (P06), Feature Canvas/Wireframe/Initial PRD Handoff (P07), canonical Spec and Acceptance Criteria documents with immutable version history (P08), and canonical Design Direction, Design content, independent layout state and immutable Design versions (P09). Deferred workspace artifacts that remain browser-local are limited to assistant conversations/proposals, Build, and their transitional previews under `specenter.project-artifacts.v1`; retired P05/P07/P08/P09 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
 
 ## Logical Domain Boundaries
 
@@ -187,6 +187,17 @@ Rules:
 - Overlay retirement: Spec/AC documents, versions, generation results and P08 freshness fields are no longer read from LocalStorage; deferred conversations, Design, Build and assistant state remain.
 - Details: `docs/backend/workspace-persistence.md`, `docs/backend/phases/P08.md`.
 
+### Implemented P09 Surface
+
+- Canonical Design storage (`src/db/schema/design.ts`; migration `drizzle/0009_shocking_martin_li.sql`): `design_directions` (current validated direction, semantic revision, write revision), `design_artifacts` (current content version, content revision, independent content/layout write revisions, direction snapshot, source provenance, content screens, layout JSONB) and `design_versions` (immutable historical content snapshots with direction and exact source references, partial-unique generation acceptance identity).
+- Real durable Design generation: operation type `design.generate-screens` (`src/server/ai/design-generation.ts`, `design-operations.ts`; dispatch in `worker-handler.ts`). Canonical Spec, AC, Feature Canvas, applicable Wireframe and Design Direction are resolved server-side with AC/Spec freshness rules; the browser never supplies source content.
+- Trusted prompt and bounded multi-call pipeline: a validated screen manifest followed by per-screen HTML generation with concurrency 2, a shared operation deadline, a global provider-call budget and shared attempt/usage accounting. No prototype HTML fallback.
+- HTML safety boundary: parser-based allowlist, CSS and URL validation, DOM/size bounds (`src/features/design/domain/html-safety.ts`), applied to generated, manually edited, proposed and restored HTML alongside the existing sandboxed iframe isolation and trusted editing bridge.
+- Server-authoritative acceptance and canonical editing: `src/server/projects/design-store.ts` accepts only successful stored operations in one transaction (project → Spec → AC → Direction → artifact lock order), creates the artifact, initial layout and initial version together, and provides independent content/layout mutations, checkpoints, proposal application, restoration and version retrieval.
+- Runtime integration: production adapter `src/services/design-generation-client.ts`; durable start/status/recovery/acceptance in `generation-manager.ts`; SessionStorage no longer proves Design operation existence.
+- Overlay retirement: Design content, direction, layout, history and generation provenance are no longer LocalStorage authority; deferred Design Assistant proposal metadata remains.
+- Details: `docs/backend/design-persistence.md`, `docs/backend/phases/P09.md`.
+
 ### Authorization Boundaries
 
 | Operation            | Authorization Check                              | Enforcement Layer |
@@ -269,7 +280,7 @@ Consistent optimistic concurrency using artifact revision identifiers:
 - Tech Stack: `computeStackRevision` content digest for source/handoff context; `projects.tech_stack_write_revision` + `expectedRevision` for writes (P05)
 - PRD: `documentRevision`, `meaningfulRevision`, `writeRevision` (integer), source discovery/stack/feature revisions, immutable `prd_versions` identity (P08)
 - AC: semantic `revision`, `writeRevision` (integer), source PRD revisions, immutable `ac_versions` identity (P08)
-- Design: `versionId`, `sourceReferences`
+- Design: `versionId`, `contentRevision`, `writeRevision` (content), `layoutRevision` (layout), `designDirection` revision, `sourceReferences`, immutable `design_versions` identity (P09)
 - Tasks: `planRevision`, `progressRevision`, source artifact revisions
 - Project-level: `updatedAt`, `expectedUpdatedAt`
 
@@ -277,10 +288,10 @@ Consistent optimistic concurrency using artifact revision identifiers:
 
 Design distinguishes:
 
-- `updateDesignContent`: Changes screen HTML, advances `versionId`, requires `baseVersionId`
-- `updateDesignLayout`: Changes position/device/viewport only, no content revision
+- `saveDesignContentRow`: Changes screen HTML, advances `versionId` and `writeRevision`, requires `baseVersionId` + `expectedWriteRevision`
+- `saveDesignLayoutRow`: Changes frame position/device and canvas viewport/selection only, advances only `layoutRevision`
 
-Layout-only changes do not affect content revisions or downstream generation validity.
+Layout-only changes do not affect content revisions or downstream generation validity, create no history or usage, and do not bump the project metadata revision.
 
 ### Conflict Response
 
@@ -295,11 +306,11 @@ Layout-only changes do not affect content revisions or downstream generation val
 | Category              | Operations                                                                                                                                                               | Streaming                                    | Durability                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Short structured      | Discovery idea analysis (`discovery.analyze-idea`, account-scoped), adaptive/follow-up questions, single/recommend-all answers, Tech Stack recommendation/category retry | No (UI consumes final validated objects)     | Synchronous operation tracking; `tech-stack.recommend-stack` also supports durable worker mode |
-| Durable worker-backed | `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document` and `ac.generate-criteria` (P08)                                            | No                                           | pg-boss job + durable result/status/cancellation + canonical acceptance                        |
+| Durable worker-backed | `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document` and `ac.generate-criteria` (P08), `design.generate-screens` (P09)           | No                                           | pg-boss job + durable result/status/cancellation + canonical acceptance                        |
 | Interactive streaming | Future assistant operations (P08–P10, assistant remains transitional)                                                                                                    | Reusable boundary implemented; live verified | Must survive navigation in future phases                                                       |
 | Local deterministic   | Discovery baseline questions/sequence/reconciliation, Tech Stack compatibility, proposal review, export                                                                  | No                                           | N/A                                                                                            |
 
-P07 Feature Generation and P08 Spec/AC Generation register worker operations, wait for the persisted result, and accept it through a separate owner-scoped project transaction. See [P07](phases/P07.md) and [P08](phases/P08.md).
+P07 Feature Generation and P08 Spec/AC Generation register worker operations, wait for the persisted result, and accept it through a separate owner-scoped project transaction. P09 Design Generation does the same with a bounded multi-call pipeline. See [P07](phases/P07.md), [P08](phases/P08.md) and [P09](phases/P09.md).
 
 ### Execution Lifecycle
 
@@ -374,7 +385,7 @@ P00 documented "Free has 3 projects". Current source code confirms **Free = 1 pr
 ### Trust Boundaries
 
 - Server-only credentials (DB, AI, payment) never reach client bundles.
-- Generated HTML is untrusted: Design documents render in `sandbox=""` iframes.
+- Generated HTML is untrusted: Design documents render in `sandbox=""` iframes and pass parser-based allowlist/CSS/bounds validation before persistence (`src/features/design/domain/html-safety.ts`).
 - Editing uses `allow-scripts` only, never `allow-same-origin`.
 - Every iframe `postMessage` validated with Zod schemas: source window, session, project, artifact, version, screen must match.
 - External/model-generated JSON validated with schema parsing.

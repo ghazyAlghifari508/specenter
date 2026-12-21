@@ -1,0 +1,344 @@
+# Specenter — Design Generation and Workspace Persistence (P09)
+
+P09 replaces the prototype Design pipeline with real 9Router generation through
+the existing durable worker, canonical PostgreSQL Design content, independent
+layout persistence, immutable version history, server-authoritative acceptance
+and a parser-based HTML safety boundary. Design Assistant generation remains
+transitional; Build remains P10.
+
+## Canonical storage
+
+Schema: `src/db/schema/design.ts` (registered in `src/db/schema/index.ts`).
+Migration: `drizzle/0009_shocking_martin_li.sql`.
+
+| Table               | Responsibility                                                                                                                                                                                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `design_directions` | One current Design Direction per project: `direction` (validated `ProjectDesignDirection`), semantic `revision`, integer `write_revision`. Used by the next generation; a direction change never rewrites accepted screen HTML.                                                                         |
+| `design_artifacts`  | One current Design artifact per project: `version_id` (content version identity), `content_revision`, `write_revision` (content concurrency), `layout_revision` (independent layout concurrency), `design_direction` snapshot, `source_references`, content `screens`, layout JSONB and timestamps.     |
+| `design_versions`   | Immutable historical content snapshots: per-artifact `sequence`, `version_id`, `content_revision`, `screens`, historical `design_direction`, exact `source_references`, `source` (`generated`, `manual`, `ai-assisted`, `restored`), `title`, `operation_id`, `restored_from_version_id`, `created_at`. |
+
+Design rulings:
+
+- Content and layout are separate columns with separate write revisions. A
+  frame move (`design_artifacts.layout`, `layout_revision`) never rewrites screen
+  HTML, advances `version_id`, creates history, or bumps `write_revision`.
+- Current state and history are separate rows. Autosave never writes versions;
+  version insertion never rewrites the current artifact implicitly.
+- `design_proposals` and `design_history` were **not** created as separate
+  tables. Assistant proposals remain deferred browser-overlay metadata until the
+  Workspace Assistant migrates; history is `design_versions`. This is a logical
+  responsibility decision, not full Assistant persistence.
+- Every row belongs to exactly one project (`project_id -> projects.id`,
+  `ON DELETE restrict` while UD04/UD05/UD06 are unresolved).
+  `design_versions.artifact_id` prevents cross-artifact attachment.
+- `ux_design_versions_operation_id` (partial unique) guarantees one accepted
+  generated version per durable operation.
+
+## Projection
+
+`src/server/projects/workspace-records.ts` composes canonical Design into the
+existing project contract:
+
+- `designGenerationResult` (`ProjectDesignArtifact`): current screens with layout
+  merged, current direction, canvas state, and immutable history projected as
+  `DesignHistoryEntry[]`.
+- `designDirection`: the current `design_directions` row, or the artifact's
+  snapshot when no direction row exists.
+- `designWriteRevision`, `designLayoutRevision`.
+- `designNeedsReview`: derived by `deriveDesignNeedsReview` when captured Spec,
+  AC, feature hierarchy, Wireframe or Direction revisions no longer match.
+
+Library list responses never load Design HTML or versions. Only workspace detail
+loads them.
+
+## Revision model
+
+| Concept            | Field                                                       | Meaning                                                        |
+| ------------------ | ----------------------------------------------------------- | -------------------------------------------------------------- |
+| Content identity   | `design_artifacts.content_revision`                         | `computeDesignContentRevision(screens)` (layout excluded)      |
+| Content version    | `design_artifacts.version_id`                               | Advances on every content mutation                             |
+| Content write      | `design_artifacts.write_revision`                           | Monotonic integer; every content mutation requires the value   |
+| Layout write       | `design_artifacts.layout_revision`                          | Monotonic integer; independent of content                      |
+| Direction identity | `design_directions.revision`                                | `computeDesignDirectionRevision(direction)`                    |
+| Version identity   | `design_versions.id` + `sequence`                           | Immutable snapshot identity and deterministic ordering         |
+| Source provenance  | `source_references` (`ProjectDesignSourceReferencesSchema`) | Exact Spec/AC/Feature/Wireframe/Direction revisions at capture |
+
+`ProjectDesignSourceReferencesSchema` keeps the required compatibility fields
+`specificationVersionId`/`acceptanceCriteriaVersionId` (they carry the current
+document/artifact revision digests, matching the prototype semantics) and adds
+the exact canonical document ids, content/meaningful revisions, write revisions,
+AC source Spec revisions, feature hierarchy revision, Wireframe revision and
+Direction revision. The latest historical version id is never substituted for
+current content revision.
+
+## Design Direction
+
+- Resolution remains the existing pure `resolveDesignDirection`
+  (`src/features/design/domain/design-generation.ts`): a recorded selection
+  wins, otherwise a domain/platform-aware deterministic default. No wizard or
+  new workflow step is introduced, and there is no selection UI.
+- Provenance is honest: `deterministic-default` is never relabelled as
+  AI-generated.
+- `validateDesignDirection` (`src/features/design/domain/direction-validation.ts`)
+  treats the direction as untrusted data: bounded preset/template identifiers,
+  hex-or-named colors, safe font-family characters, bounded token names/values
+  and rejects executable CSS (`url(`, `@`, `expression(`, braces, `javascript:`).
+- Canonical persistence overrides legacy local direction. Each historical Design
+  version preserves the direction used by that version.
+- A meaningful direction change is detectable through its revision. It never
+  overwrites accepted screen HTML automatically.
+
+## Durable Design generation
+
+- Operation type: `design.generate-screens` (`src/schemas/ai.ts`).
+- Registration: `startDesignGenerationForAccount` /
+  `startDesignGenerationOperation` (`src/server/ai/design-operations.ts`), using
+  `registerAndEnqueueDurableOperation` (`src/server/ai/durable-operations.ts`)
+  and the existing `ai-operation-execute` queue with `{ operationId }` payloads.
+- Authorization: `resolveAuthorizedWorkspaceProject`
+  (`src/server/ai/context.ts`) enforces authenticated ownership, active
+  lifecycle, non-deletion and the completed-planning stage.
+- Canonical sources: committed Spec (`prd_documents`), committed AC
+  (`ac_documents`), Feature Canvas (`projects.feature_canvas_state`), optional
+  Wireframe (`projects.wireframe_state`) and the persisted Design Direction.
+  Browser-supplied project, Spec, AC, Wireframe or Design snapshots are never
+  accepted as authority.
+- AC freshness: if the AC's `sourceMeaningfulPrdRevision` differs from the
+  current Spec meaningful revision and the user has not acknowledged that exact
+  revision (`acknowledgedPrdRevision`), generation is rejected as `stale`.
+  Acknowledgment is not synchronization and is preserved in provenance.
+- Wireframe: a Wireframe that refers to an earlier Features Map is rejected as
+  stale; no Wireframe frames are fabricated.
+- Applicability: `resolveDesignApplicability` keeps the existing behavior for
+  UI-bearing and non-UI projects (`invalid` for non-UI generation). The route and
+  Build bypass semantics are unchanged.
+- Executable input: `DesignGenerationExecutableInputSchema` stores only
+  server-computed project/Spec/AC/Feature/Wireframe/Direction revisions plus an
+  optional bounded instruction. It contains no prompt, provider setting, project
+  copy or generated HTML.
+- Worker dispatch: `prepareDesignGeneration` in
+  `src/server/ai/worker-handler.ts` validates the executable input,
+  ownership/access, canonical sources, target eligibility and direction before
+  claiming; it revalidates after execution so a changed source fails the
+  operation instead of persisting stale output.
+- Trusted prompt: `DESIGN_GENERATION_SYSTEM_PROMPT` and
+  `DESIGN_SCREEN_SYSTEM_PROMPT` in `src/server/ai/design-generation.ts`; project
+  material is serialized inside `<project_data>` as untrusted data.
+
+### Screen planning and multi-call strategy
+
+1. One bounded manifest call (`DesignScreenManifestSchema`,
+   `src/features/design/domain/generation/model-screens.ts`) plans screens with a
+   logical key, name, purpose, type, feature/criterion references, Wireframe
+   references, device, interactions and optional shared visual notes.
+2. The server validates the manifest against canonical feature node ids,
+   criterion ids and existing Wireframe page/section names, assigns stable
+   authoritative ids (`assignDesignScreenId`), and derives viewports from
+   `DESIGN_DEVICE_VIEWPORTS`.
+3. One HTML call per screen (`DesignScreenHtmlSchema`) runs with concurrency 2.
+   Each call receives the shared context, the screen plan, the sibling screen
+   names as navigation labels and the Design Direction.
+4. All calls share one durable parent operation, its attempt/usage hooks, its
+   cancellation signal, a shared deadline and a global provider-call budget.
+   One failed screen aborts sibling calls and the operation fails; partial output
+   is never accepted.
+
+### Limits and repair
+
+`AI_OPERATION_LIMITS['design.generate-screens']` and
+`src/server/ai/design-generation.ts` define mutually compatible bounds:
+
+| Limit                                  | Value                                           |
+| -------------------------------------- | ----------------------------------------------- |
+| Shared operation deadline              | 420 s                                           |
+| Per-call timeout                       | remaining operation time, capped at 150 s       |
+| Manifest output tokens / attempts      | 6,000 / 2                                       |
+| Screen output tokens / attempts        | 12,000 / 2                                      |
+| Maximum generated screens              | 8                                               |
+| Maximum provider calls (global)        | 14                                              |
+| Screen concurrency                     | 2                                               |
+| Queue expiration                       | 480 s (`AI_OPERATION_QUEUE_EXPIRATION_SECONDS`) |
+| Per-screen HTML / total artifact bytes | 160,000 / 1,200,000 (`src/schemas/design.ts`)   |
+
+Repair uses the existing coordinated `executeStructured` budget with validation
+feedback (schema issues and up to 12 HTML-safety issues). No prototype screens,
+deterministic HTML or mock artifact are substituted after a provider failure.
+
+### Output model
+
+The model supplies only logical plan content and HTML. The server constructs
+screen ids, project/artifact identity, viewport, timestamps, initial layout,
+source references and provenance. The validated result payload is
+`DesignGenerationResultPayloadSchema`; it is stored on the operation and is not
+an artifact until accepted.
+
+## HTML and CSS security boundary
+
+Authoritative validation: `validateDesignScreenHtml` /
+`validateDesignScreenSet` (`src/features/design/domain/html-safety.ts`) on top of
+the existing Design tokenizer (`inspectDesignHtmlStructure` in
+`src/features/design/domain/content-editing.ts`). It is parser-based, never
+regular-expression-only.
+
+- Allowed content: a bounded HTML element allowlist plus inert inline SVG
+  primitives; ordinary inert attributes (`class`, `id`, `style`, `role`,
+  `aria-*`, `data-*`, form-field presentation attributes, SVG geometry).
+- Prohibited: any tag outside the allowlist (including `script`, `iframe`,
+  `object`, `embed`, `base`, `link`), `on*` handlers, `srcdoc`, `formaction`,
+  `target`, `ping`, `download`, `http-equiv`, external `src`/`href`,
+  `javascript:`/`data:text/html` URLs, meta refresh, external CSS `url()`,
+  `@import`, `expression()`, `behavior`, `-moz-binding`, `@font-face`,
+  `image-set()`.
+- Images: only bounded `data:image/{png,jpeg,gif,webp};base64` resources.
+- Links: fragment-only (`#...`); forms have no action/method and submit-type
+  buttons are rejected.
+- Bounds: 160 KB per screen, 1.2 MB per artifact, 2,500 elements, depth 40,
+  60,000 text characters, 80,000 CSS characters, 64 attributes per element,
+  2,000 characters per attribute value.
+- Empty or visually meaningless documents are rejected after parsing; valid
+  documents are never silently truncated.
+
+Runtime isolation is preserved: display frames use `sandbox=""`; the editing
+surface uses `allow-scripts` only (never `allow-same-origin`). The editing copy is
+prepared by `prepareDesignEditingHtml`, which strips active/external content,
+injects a restrictive CSP and one trusted nonce bridge. Parent messages are
+validated by `parseDesignEditMessage`/`isTrustedDesignEditMessage` (schema,
+source window/frame, session, project, artifact, version, screen).
+
+The same boundary covers generated screens, manual content edits, Assistant
+proposal application and historical restoration.
+
+## Server-authoritative acceptance
+
+`acceptDesignGenerationRow` (`src/server/projects/design-store.ts`) runs one
+owner-scoped transaction:
+
+1. Lock the owned project row; require active lifecycle and `workspace` stage.
+2. Load the operation by id, owner, project, type `design.generate-screens`,
+   worker mode and `succeeded`.
+3. Parse the stored result (`AiOperationResultPayloadSchema`) and project id.
+4. Lock in the established order **project → Spec → AC → Direction → Design
+   artifact**.
+5. Reject if an artifact exists without an accepted version for this operation
+   (no regenerate-all workflow exists). A duplicate acceptance returns current
+   state, preserving later manual edits/layout/restoration.
+6. Verify every executable-input source revision against current canonical
+   state (Spec id/document/meaningful/write, AC id/revision/write/source Spec
+   revisions, Feature hierarchy, Wireframe, Direction id/revision) and the
+   result's source references.
+7. Validate screen ids, feature/criterion references and HTML safety.
+8. Insert the current artifact (write revision 1, layout revision 1,
+   deterministic initial layout) and the initial immutable generated version
+   atomically.
+9. Advance the project metadata revision and commit.
+
+Acceptance retries reuse the stored successful result: no additional provider
+call or usage record is created. A persistence failure rolls back the whole
+transaction.
+
+## Content and layout persistence
+
+Transport: `src/schemas/workspace.ts` → `src/services/project-functions.ts` →
+`src/server/projects/workspace-operations.ts` → `design-store.ts`.
+
+- `saveDesignContentRow`: requires `baseVersionId` and `expectedWriteRevision`;
+  accepts only `{ id, html }` patches for existing screens; validates the merged
+  screen set; archives the superseded content when needed; advances
+  `version_id`/`write_revision`; never touches layout. It bumps project metadata
+  revision so in-flight generation is invalidated by a real content change.
+- `saveDesignLayoutRow`: accepts only frame `position`/`device` patches and
+  canvas viewport/selection; requires `expectedLayoutRevision`; validates screen
+  membership, finite bounded coordinates, supported devices, zoom range and
+  selected screen. It advances only `layout_revision`, creates no history,
+  performs no AI call, records no usage and does not bump project revision.
+- `createDesignVersionRow`, `applyDesignProposalRow`,
+  `restoreDesignVersionRow`, `saveDesignDirectionRow`.
+- Client coordination (`src/services/project-client.ts`): layout patches are
+  narrow and idempotent, so a stale layout write reloads the current layout
+  revision and retries (bounded); content writes surface stale conflicts instead
+  of overwriting newer content. The canvas debounces viewport persistence by
+  600 ms and persists only final positions/devices, never pointer movement.
+- Inline text editing and element deletion continue through the existing
+  trusted bridge and `content-editing.ts`; the resulting HTML is persisted
+  through the canonical content mutation. User text is inserted with HTML
+  escaping (`patchDesignElementText`), never as executable markup.
+- Refresh/navigation/logout/login/another browser with the same account restore
+  canonical content and layout from PostgreSQL; no Design authority remains in
+  LocalStorage.
+
+## Version history and restoration
+
+- The initial generated version is created at acceptance, keyed by
+  `operation_id`. Manual/AI-assisted checkpoints and proposal applications insert
+  immutable versions. Ordinary autosave and layout updates do not.
+- Retrieval is owner-scoped: composed history in the workspace detail plus
+  `listDesignVersionsFn`/`getDesignVersionFn` on demand. Deterministic sequence
+  ordering. The library list never loads versions.
+- Historical rows preserve screen content, stable ids, direction and exact source
+  references. Current saves never mutate them.
+- Existing comparison UI for Design is not present in the product; versions are
+  listed and can be previewed/restored. This is documented rather than inventing
+  a new comparison interface.
+- Restoration (`restoreDesignVersionRow`) verifies owner, active lifecycle,
+  version membership and expected write revision; validates restored HTML;
+  restores content, direction and provenance; reconciles layout by stable screen
+  id (unchanged screens keep newer layout, new screens get deterministic
+  placement, removed screens drop); archives the superseded current revision
+  when necessary; inserts a `restored` version with `restored_from_version_id`;
+  advances only the content revision. Historical rows are never mutated.
+- Retention: UD05 remains unresolved. No pruning, version cap or paid-plan
+  history restriction is introduced.
+
+## Assistant compatibility
+
+- Design proposals remain deferred overlay metadata (`designProposals`).
+  `mergeProjectWithOverlay` attaches them to the canonical artifact for display.
+- Applying a proposal persists proposal metadata locally but applies its screen
+  HTML through `applyDesignProposalRow` with base version, target screen, HTML
+  validation and expected write revision. Frame-scoped proposals cannot
+  overwrite unrelated frames.
+- Conversation/proposal writes cannot rewrite canonical Design content, layout,
+  source references or history. No provider usage is fabricated for mock
+  Assistant behavior.
+- Real Design Assistant chat generation, new AI frame/element editing
+  operations and full Assistant conversation persistence remain out of scope
+  (M13 not migrated).
+
+## Source consistency
+
+`deriveDesignNeedsReview` reports mismatch; it never deletes or regenerates
+Design. Meaningful Spec changes, AC changes, Feature scope changes, Wireframe
+changes and Direction changes are detectable. Formatting-only Spec changes use
+the existing meaningful revision semantics. Layout-only Feature/Wireframe/Design
+changes do not invalidate Design. Restoring history restores its historical
+references and does not relabel it synchronized with newer sources.
+
+## P10 source contract
+
+Build generation can consume from the canonical project detail:
+
+- Design artifact id: `design_artifacts.id` (`designGenerationResult.id`).
+- Content version: `designGenerationResult.versionId` (`version_id`).
+- Content write revision: `designWriteRevision`.
+- Layout write revision: `designLayoutRevision`.
+- Screen identities: `designGenerationResult.screens[].id`.
+- Feature mappings: `screens[].featureIds`.
+- AC mappings: `screens[].acceptanceCriterionIds`.
+- Source provenance: `screens[].sourceReferences` / artifact
+  `sourceReferences` (Spec document id/revisions, AC id/revisions, feature
+  hierarchy, Wireframe, Direction).
+- Freshness: `designNeedsReview`.
+- Non-UI applicability: `resolveDesignApplicability(project) === 'not-applicable'`.
+
+Build must still verify these revisions in its own acceptance transaction; a
+composed client record is never authoritative.
+
+## Legacy compatibility
+
+The active overlay (`specenter.project-artifacts.v1`) no longer holds Design
+content, direction, layout or history authority. Retired keys
+(`designGenerationResult`, `designDirection`) remain raw on disk (UD06) and are
+never read back as authority. Deferred Design proposals are preserved (and
+salvaged from legacy artifacts), as are Spec/AC conversations, Build state and
+Assistant state. Malformed entries are isolated per field. Canonical Design
+always wins; there is no fallback to legacy Design after a server failure.

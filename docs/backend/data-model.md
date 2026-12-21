@@ -4,7 +4,7 @@
 
 This document defines the logical persistence model for Specenter's production backend. It covers entity definitions, data dictionary, ER diagrams, ownership, constraints, indexing rationale, versioning strategy, deletion behavior, and sensitivity classification.
 
-> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`), the P04 canonical `projects` entity, P05 Discovery/Tech Stack artifacts stored on `projects`, P06 AI execution/usage tables, P07 Feature Canvas/Wireframe/Initial PRD Handoff columns, and P08 canonical Spec/AC documents plus immutable versions (`prd_documents`, `prd_versions`, `ac_documents`, `ac_versions`) are implemented today (migrations `0000`–`0008`). Discovery drafts, confirmed Discovery, Tech Stack drafts, and Feature Generation handoffs are project-owned JSONB columns on `projects` (not separate tables). Spec and AC workspace _documents and versions_ are separate tables; their conversation/proposal state remains deferred. Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P08" for the actual schema.
+> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`), the P04 canonical `projects` entity, P05 Discovery/Tech Stack artifacts stored on `projects`, P06 AI execution/usage tables, P07 Feature Canvas/Wireframe/Initial PRD Handoff columns, P08 canonical Spec/AC documents plus immutable versions (`prd_documents`, `prd_versions`, `ac_documents`, `ac_versions`), and P09 canonical Design Direction, artifacts and immutable versions (`design_directions`, `design_artifacts`, `design_versions`) are implemented today (migrations `0000`–`0009`). Discovery drafts, confirmed Discovery, Tech Stack drafts, and Feature Generation handoffs are project-owned JSONB columns on `projects` (not separate tables). Spec, AC and Design workspace _documents and versions_ are separate tables; their conversation/proposal state remains deferred. Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P09" for the actual schema.
 
 ## Entity Inventory
 
@@ -21,62 +21,62 @@ Better Auth with Drizzle adapter manages the following tables. These are referen
 
 ### Application-Owned Tables (Required Foundation)
 
-| #   | Entity                          | Domain             | Phase                               | Evidence                                                                 |
-| --- | ------------------------------- | ------------------ | ----------------------------------- | ------------------------------------------------------------------------ |
-| 1   | `accounts`                      | Auth & Account     | P03                                 | Account profile service, onboarding schema                               |
-| 2   | `onboarding_preferences`        | Auth & Account     | P03                                 | Onboarding preferences schema                                            |
-| 3   | `projects`                      | Project Management | P04 (IMPLEMENTED; extended P05)     | ProjectRecord schema, ProjectService, P05 artifact columns               |
-| 4   | `project_drafts`                | Project Management | Not a separate table                | Discovery draft is `projects.discovery_draft` (canonical, P05)           |
-| 5   | `discovery_drafts`              | Discovery          | P05 (IMPLEMENTED as project column) | `projects.discovery_draft` (`DiscoveryDraftSchema`)                      |
-| 6   | `discovery_confirmed_contexts`  | Discovery          | P05 (IMPLEMENTED as project column) | `projects.confirmed_discovery` (`ConfirmedDiscoveryContextSchema`)       |
-| 7   | `tech_stack_drafts`             | Tech Stack         | P05 (IMPLEMENTED as project column) | `projects.tech_stack_draft` (`ProjectTechStackDraftSchema`)              |
-| 8   | `feature_generation_handoffs`   | Tech Stack         | P05 (IMPLEMENTED as project column) | `projects.feature_generation_handoff` (`FeatureGenerationHandoffSchema`) |
-| 9   | `projects.feature_canvas_state` | Feature Canvas     | P07                                 | ProjectFeatureCanvasStateSchema                                          |
-| 10  | `projects.wireframe_state`      | Feature Canvas     | P07                                 | ProjectWireframeStateSchema                                              |
-| 11  | `prd_documents`                 | PRD                | P08                                 | PrdDocumentSchema                                                        |
-| 12  | `prd_versions`                  | PRD                | P08                                 | PrdVersionSchema                                                         |
-| 13  | `prd_workspace_states`          | PRD                | P08                                 | ProjectPrdWorkspaceStateSchema                                           |
-| 14  | `acceptance_criteria_documents` | AC                 | P08                                 | AcGeneratedDocumentSchema                                                |
-| 15  | `ac_versions`                   | AC                 | P08                                 | AcVersionSchema                                                          |
-| 16  | `ac_workspace_states`           | AC                 | P08                                 | AcWorkspaceStateSchema                                                   |
-| 17  | `design_artifacts`              | Design             | P09                                 | ProjectDesignArtifactSchema                                              |
-| 18  | `design_proposals`              | Design             | P09                                 | DesignProposalSchema                                                     |
-| 19  | `design_history`                | Design             | P09                                 | DesignHistoryEntrySchema                                                 |
-| 20  | `task_plans`                    | Build              | P10                                 | TaskGenerationResultSchema                                               |
-| 21  | `tasks`                         | Build              | P10                                 | ImplementationTaskSchema                                                 |
-| 22  | `task_versions`                 | Build              | P10                                 | TaskVersionSchema                                                        |
-| 23  | `task_workspace_states`         | Build              | P10                                 | TaskWorkspaceStateSchema                                                 |
-| 24  | `assistant_conversations`       | Assistant          | P08–P10                             | ProjectAssistantConversationSchema                                       |
-| 25  | `assistant_proposals`           | Assistant          | P08–P10                             | Proposal schemas (PRD/AC/Design/Tasks)                                   |
-| 26  | `execution_operations`          | AI Execution       | P06                                 | AI operation tracking requirements                                       |
-| 27  | `subscriptions`                 | Billing            | P12                                 | BillingSubscriptionSchema                                                |
-| 28  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full)       | UsageBalanceSchema                                                       |
-| 29  | `usage_records`                 | Billing            | P06 (foundation)                    | Usage accounting requirements                                            |
-| 30  | `transactions`                  | Billing            | P12                                 | BillingTransactionSchema                                                 |
-| 31  | `payment_methods`               | Billing            | P12                                 | PaymentMethodSchema                                                      |
-| 32  | `invoices`                      | Billing            | P12                                 | DemoInvoiceSchema                                                        |
-| 33  | `plan_definitions`              | Billing            | P12                                 | PLAN_CATALOG                                                             |
-| 34  | `extra_usage_packages`          | Billing            | P12                                 | EXTRA_USAGE_PACKAGES                                                     |
+| #   | Entity                          | Domain             | Phase                                  | Evidence                                                                 |
+| --- | ------------------------------- | ------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
+| 1   | `accounts`                      | Auth & Account     | P03                                    | Account profile service, onboarding schema                               |
+| 2   | `onboarding_preferences`        | Auth & Account     | P03                                    | Onboarding preferences schema                                            |
+| 3   | `projects`                      | Project Management | P04 (IMPLEMENTED; extended P05)        | ProjectRecord schema, ProjectService, P05 artifact columns               |
+| 4   | `project_drafts`                | Project Management | Not a separate table                   | Discovery draft is `projects.discovery_draft` (canonical, P05)           |
+| 5   | `discovery_drafts`              | Discovery          | P05 (IMPLEMENTED as project column)    | `projects.discovery_draft` (`DiscoveryDraftSchema`)                      |
+| 6   | `discovery_confirmed_contexts`  | Discovery          | P05 (IMPLEMENTED as project column)    | `projects.confirmed_discovery` (`ConfirmedDiscoveryContextSchema`)       |
+| 7   | `tech_stack_drafts`             | Tech Stack         | P05 (IMPLEMENTED as project column)    | `projects.tech_stack_draft` (`ProjectTechStackDraftSchema`)              |
+| 8   | `feature_generation_handoffs`   | Tech Stack         | P05 (IMPLEMENTED as project column)    | `projects.feature_generation_handoff` (`FeatureGenerationHandoffSchema`) |
+| 9   | `projects.feature_canvas_state` | Feature Canvas     | P07                                    | ProjectFeatureCanvasStateSchema                                          |
+| 10  | `projects.wireframe_state`      | Feature Canvas     | P07                                    | ProjectWireframeStateSchema                                              |
+| 11  | `prd_documents`                 | PRD                | P08                                    | PrdDocumentSchema                                                        |
+| 12  | `prd_versions`                  | PRD                | P08                                    | PrdVersionSchema                                                         |
+| 13  | `prd_workspace_states`          | PRD                | P08                                    | ProjectPrdWorkspaceStateSchema                                           |
+| 14  | `acceptance_criteria_documents` | AC                 | P08                                    | AcGeneratedDocumentSchema                                                |
+| 15  | `ac_versions`                   | AC                 | P08                                    | AcVersionSchema                                                          |
+| 16  | `ac_workspace_states`           | AC                 | P08                                    | AcWorkspaceStateSchema                                                   |
+| 17  | `design_artifacts`              | Design             | P09 (IMPLEMENTED)                      | ProjectDesignArtifactSchema                                              |
+| 18  | `design_proposals`              | Design             | Deferred (Assistant)                   | DesignProposalSchema (browser overlay)                                   |
+| 19  | `design_history`                | Design             | P09 (IMPLEMENTED as `design_versions`) | DesignHistoryEntrySchema                                                 |
+| 20  | `task_plans`                    | Build              | P10                                    | TaskGenerationResultSchema                                               |
+| 21  | `tasks`                         | Build              | P10                                    | ImplementationTaskSchema                                                 |
+| 22  | `task_versions`                 | Build              | P10                                    | TaskVersionSchema                                                        |
+| 23  | `task_workspace_states`         | Build              | P10                                    | TaskWorkspaceStateSchema                                                 |
+| 24  | `assistant_conversations`       | Assistant          | P08–P10                                | ProjectAssistantConversationSchema                                       |
+| 25  | `assistant_proposals`           | Assistant          | P08–P10                                | Proposal schemas (PRD/AC/Design/Tasks)                                   |
+| 26  | `execution_operations`          | AI Execution       | P06                                    | AI operation tracking requirements                                       |
+| 27  | `subscriptions`                 | Billing            | P12                                    | BillingSubscriptionSchema                                                |
+| 28  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full)          | UsageBalanceSchema                                                       |
+| 29  | `usage_records`                 | Billing            | P06 (foundation)                       | Usage accounting requirements                                            |
+| 30  | `transactions`                  | Billing            | P12                                    | BillingTransactionSchema                                                 |
+| 31  | `payment_methods`               | Billing            | P12                                    | PaymentMethodSchema                                                      |
+| 32  | `invoices`                      | Billing            | P12                                    | DemoInvoiceSchema                                                        |
+| 33  | `plan_definitions`              | Billing            | P12                                    | PLAN_CATALOG                                                             |
+| 34  | `extra_usage_packages`          | Billing            | P12                                    | EXTRA_USAGE_PACKAGES                                                     |
 
 ### JSONB Artifact Responsibilities (Conceptual Model)
 
 Rather than fully normalizing every nested object, cohesive artifacts that are read/written as units are stored as JSONB. **P05 implements Discovery/Tech Stack persistence as project-owned JSONB columns on `projects`** (`src/db/schema/projects.ts`, migration `0003_light_cerise.sql`): `discovery_draft`, `confirmed_discovery`, `tech_stack_draft`, and `feature_generation_handoff`. Every other row below remains conceptual and requires its owning phase to create the actual storage (future phases are not required to use every column listed here):
 
-| Owning Entity | JSONB Column                                       | Schema                                   | Rationale                                       |
-| ------------- | -------------------------------------------------- | ---------------------------------------- | ----------------------------------------------- |
-| `projects`    | `discovery_draft` (IMPLEMENTED P04, canonical P05) | DiscoveryDraftSchema                     | Canonical Discovery draft, validated at runtime |
-| `projects`    | `confirmed_discovery` (IMPLEMENTED P05)            | ConfirmedDiscoveryContextSchema          | Confirmed context, server-constructed           |
-| `projects`    | `tech_stack_draft` (IMPLEMENTED P05)               | ProjectTechStackDraftSchema              | Editable draft with selections/compatibility    |
-| `projects`    | `feature_generation_handoff` (IMPLEMENTED P05)     | FeatureGenerationHandoffSchema           | Validated Feature Generation handoff            |
-| `projects`    | `wireframe_state`                                  | ProjectWireframeStateSchema              | Complex structured artifact                     |
-| `projects`    | `acceptance_criteria_generation_result`            | AcceptanceCriteriaGenerationResultSchema | Generated result                                |
-| `projects`    | `task_generation_result`                           | TaskGenerationResultSchema               | Generated result                                |
-| `projects`    | `design_direction`                                 | ProjectDesignDirectionSchema             | Optional preference                             |
-| `projects`    | `downstream_artifact_status`                       | DownstreamArtifactStatusSchema           | Derived status flags                            |
-| `projects`    | `main_preview`                                     | ProjectMainPreviewSchema                 | Derived preview                                 |
-| `projects`    | `acceptance_preview`                               | ProjectAcceptanceCriterionPreviewSchema  | Derived preview                                 |
-| `projects`    | `task_graph_preview`                               | ProjectTaskGraphPreviewSchema            | Derived preview                                 |
-| `projects`    | `project_assistant_state`                          | ProjectAssistantStateSchema              | Assistant conversation state                    |
+| Owning Entity | JSONB Column                                       | Schema                                   | Rationale                                                                 |
+| ------------- | -------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------- |
+| `projects`    | `discovery_draft` (IMPLEMENTED P04, canonical P05) | DiscoveryDraftSchema                     | Canonical Discovery draft, validated at runtime                           |
+| `projects`    | `confirmed_discovery` (IMPLEMENTED P05)            | ConfirmedDiscoveryContextSchema          | Confirmed context, server-constructed                                     |
+| `projects`    | `tech_stack_draft` (IMPLEMENTED P05)               | ProjectTechStackDraftSchema              | Editable draft with selections/compatibility                              |
+| `projects`    | `feature_generation_handoff` (IMPLEMENTED P05)     | FeatureGenerationHandoffSchema           | Validated Feature Generation handoff                                      |
+| `projects`    | `wireframe_state`                                  | ProjectWireframeStateSchema              | Complex structured artifact                                               |
+| `projects`    | `acceptance_criteria_generation_result`            | AcceptanceCriteriaGenerationResultSchema | Generated result                                                          |
+| `projects`    | `task_generation_result`                           | TaskGenerationResultSchema               | Generated result                                                          |
+| `projects`    | `design_direction`                                 | ProjectDesignDirectionSchema             | Optional preference (retired: canonical in `design_directions` since P09) |
+| `projects`    | `downstream_artifact_status`                       | DownstreamArtifactStatusSchema           | Derived status flags                                                      |
+| `projects`    | `main_preview`                                     | ProjectMainPreviewSchema                 | Derived preview                                                           |
+| `projects`    | `acceptance_preview`                               | ProjectAcceptanceCriterionPreviewSchema  | Derived preview                                                           |
+| `projects`    | `task_graph_preview`                               | ProjectTaskGraphPreviewSchema            | Derived preview                                                           |
+| `projects`    | `project_assistant_state`                          | ProjectAssistantStateSchema              | Assistant conversation state                                              |
 
 ### Conditional Entities
 
@@ -316,26 +316,38 @@ while retention is unresolved.
 **Sensitivity:** user content — not in telemetry.
 **Phase:** P08
 
-### Entity: `design_artifacts`
+### Entities: `design_directions`, `design_artifacts`, `design_versions` (IMPLEMENTED in P09)
 
-| Field             | Type          | Nullable | Default           | Description                                                     |
-| ----------------- | ------------- | -------- | ----------------- | --------------------------------------------------------------- |
-| id                | `uuid`        | NOT NULL | gen_random_uuid() | Primary key                                                     |
-| project_id        | `uuid`        | NOT NULL | —                 | FK to projects.id                                               |
-| version_id        | `text`        | NOT NULL | —                 | Current version identifier                                      |
-| title             | `text`        | NOT NULL | —                 | Artifact title                                                  |
-| screens           | `jsonb`       | NOT NULL | '[]'              | DesignScreen array (id, name, html, featureRefs, criterionRefs) |
-| source_references | `jsonb`       | NOT NULL | —                 | Source PRD/AC revision references                               |
-| canvas_state      | `jsonb`       | NULLABLE | NULL              | Viewport/selection state (presentation only)                    |
-| created_at        | `timestamptz` | NOT NULL | now()             |                                                                 |
-| updated_at        | `timestamptz` | NOT NULL | now()             |                                                                 |
+Schema `src/db/schema/design.ts`, migration `0009_shocking_martin_li.sql`.
 
-**Foreign key:** `project_id` → `projects(id)` ON DELETE CASCADE
-**Indexes:** `ix_design_artifacts_project_id` UNIQUE on `project_id`
-**Revision strategy:** `versionId` advances on content change; layout changes do not advance version
-**Security:** HTML stored here is generated/untrusted — never rendered in application DOM
-**Sensitivity:** User content
-**Phase:** P09
+`design_directions` holds one current Design Direction per project: `direction`
+(validated `ProjectDesignDirection`), semantic `revision`, integer
+`write_revision`, timestamps. Unique `project_id`; non-negative write revision.
+
+`design_artifacts` holds one current Design artifact per project: `version_id`
+(content version identity), `content_revision`, `write_revision` (content),
+`layout_revision` (independent layout), `design_direction` snapshot,
+`source_references` (`ProjectDesignSourceReferences`), content `screens`
+(`DesignScreen[]` without layout fields) and `layout` (frame positions, devices,
+canvas viewport/selection). Unique `project_id`; non-negative content/layout
+revisions.
+
+`design_versions` holds immutable historical content snapshots: `artifact_id`,
+`sequence`, `version_id`, `content_revision`, `screens`, `design_direction`,
+`source_references`, `source` (`generated`, `manual`, `ai-assisted`,
+`restored`), `title`, `operation_id` (partial unique generation acceptance),
+`restored_from_version_id`, `created_at`. Unique `(artifact_id, sequence)`;
+sequence `>= 1`.
+
+**Ownership:** through `project_id` (`ON DELETE restrict` while UD04/UD05/UD06
+are unresolved); no cross-project artifact or version attachment.
+**Revision strategy:** content and layout have separate monotonic write
+revisions; `version_id` advances only on content changes.
+**Security:** stored HTML is untrusted and validated before persistence; it is
+never rendered in the application DOM.
+**Sensitivity:** user content.
+**Phase:** P09. Deferred Design proposal metadata remains in the browser
+overlay.
 
 ### Entity: `execution_operations` (IMPLEMENTED in P06)
 
@@ -516,17 +528,17 @@ Factual per-attempt usage measurement separated from commercial policy (D25/UD02
 
 ## Versioning Strategy
 
-| Artifact        | Strategy                                                                                                           | Staleness Detection                                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PRD             | `documentRevision` (content), `meaningfulRevision` (semantic), `writeRevision` (integer), immutable `prd_versions` | Source revisions checked on generation and acceptance; write revision on every mutation                                                                      |
-| AC              | Semantic `revision`, `writeRevision` (integer), immutable `ac_versions`                                            | Source Spec document/meaningful revisions checked on generation and acceptance                                                                               |
-| Design          | `versionId` advances on content change; layout changes independent                                                 | `sourceReferences` checked on generation                                                                                                                     |
-| Tasks           | `planRevision` + `progressRevision`                                                                                | Source artifact revisions checked                                                                                                                            |
-| Account profile | `revision` (integer) + `expectedUpdatedAt`                                                                         | Both checked on mutation                                                                                                                                     |
-| Subscription    | `revision` (integer)                                                                                               | Expected revision on mutation                                                                                                                                |
-| Discovery       | `computeDiscoveryRevision` content digest + `discovery_write_revision` integer                                     | Content revision for source context; write revision + `expectedRevision` for stale writes (P05)                                                              |
-| Tech Stack      | `computeStackRevision` content digest + `tech_stack_write_revision` integer                                        | Content revision for source/handoff context; write revision + `expectedRevision` for stale writes (P05)                                                      |
-| Project         | `revision` (integer)                                                                                               | `expectedRevision` required for rename/archive/restore/delete (P04) and P05 planning operations; task workspace save keeps its own `expectedUpdatedAt` check |
+| Artifact        | Strategy                                                                                                                                   | Staleness Detection                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PRD             | `documentRevision` (content), `meaningfulRevision` (semantic), `writeRevision` (integer), immutable `prd_versions`                         | Source revisions checked on generation and acceptance; write revision on every mutation                                                                      |
+| AC              | Semantic `revision`, `writeRevision` (integer), immutable `ac_versions`                                                                    | Source Spec document/meaningful revisions checked on generation and acceptance                                                                               |
+| Design          | `versionId` + `contentRevision` + `writeRevision` (content), independent `layoutRevision`, direction revision, immutable `design_versions` | Source references checked on generation, acceptance and derived review state                                                                                 |
+| Tasks           | `planRevision` + `progressRevision`                                                                                                        | Source artifact revisions checked                                                                                                                            |
+| Account profile | `revision` (integer) + `expectedUpdatedAt`                                                                                                 | Both checked on mutation                                                                                                                                     |
+| Subscription    | `revision` (integer)                                                                                                                       | Expected revision on mutation                                                                                                                                |
+| Discovery       | `computeDiscoveryRevision` content digest + `discovery_write_revision` integer                                                             | Content revision for source context; write revision + `expectedRevision` for stale writes (P05)                                                              |
+| Tech Stack      | `computeStackRevision` content digest + `tech_stack_write_revision` integer                                                                | Content revision for source/handoff context; write revision + `expectedRevision` for stale writes (P05)                                                      |
+| Project         | `revision` (integer)                                                                                                                       | `expectedRevision` required for rename/archive/restore/delete (P04) and P05 planning operations; task workspace save keeps its own `expectedUpdatedAt` check |
 
 ## Deletion Behavior
 

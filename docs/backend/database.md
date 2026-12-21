@@ -142,12 +142,13 @@ src/db/
   config.ts         — DATABASE_URL validation
   pool.ts           — pg Pool singleton, lifecycle, error handling
   schema/
-    index.ts        — Schema registry (P03 auth/account + P04/P05 projects + P06 AI execution + P08 workspace documents)
+    index.ts        — Schema registry (P03 auth/account + P04/P05 projects + P06 AI execution + P08/P09 workspace documents)
     auth.ts         — Better Auth tables (user, session, account, verification)
     account.ts      — Application account + onboarding preferences
     projects.ts     — Canonical project entity (P04) + P05 Discovery/Tech Stack + P07 planning artifact columns
     ai.ts           — P06 AI execution operations, per-provider attempts, factual usage measurements
     workspace.ts    — P08 canonical Spec/AC documents and immutable version history
+    design.ts       — P09 canonical Design Direction, artifact (content + layout) and immutable versions
 ```
 
 ## Application Migrations (P03–P06)
@@ -162,7 +163,8 @@ src/db/
 - `drizzle/0006_p07_planning_artifacts.sql` adds nullable `projects.feature_canvas_state`, `projects.wireframe_state`, and `projects.initial_prd_handoff` JSONB columns. The existing project owner foreign key governs all three.
 - `drizzle/0007_wet_puma.sql` (P08) creates `prd_documents`, `prd_versions`, `ac_documents`, and `ac_versions` with project ownership FKs (`ON DELETE restrict`), unique current-document-per-project indexes, unique version sequences, partial unique generation-acceptance identities, and non-negative revision checks.
 - `drizzle/0008_big_psynapse.sql` (P08 follow-up) adds derived preview columns (`prd_documents.main_preview`, `ac_documents.acceptance_preview`) and `ac_documents.source_requirement_digests`.
-- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P07 account/onboarding/project/AI data is preserved (additive tables/columns).
+- `drizzle/0009_shocking_martin_li.sql` (P09) creates `design_directions`, `design_artifacts` and `design_versions` with project ownership FKs (`ON DELETE restrict`), unique project identity, unique version sequence, partial unique generation-acceptance identity, and non-negative content/layout/write revision checks.
+- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P08 account/onboarding/project/AI/workspace data is preserved (additive tables/columns).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
 
@@ -175,7 +177,7 @@ Each implementation phase adds its entity schemas in the owning domain directory
 | P06   | `src/db/schema/ai.ts`        | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input) |
 | P07   | `src/db/schema/projects.ts`  | Feature Canvas, Wireframe and Initial PRD Handoff on `projects` (migration 0006)                                 |
 | P08   | `src/db/schema/workspace.ts` | `prd_documents`, `prd_versions`, `ac_documents`, `ac_versions` (migrations 0007–0008)                            |
-| P09   | `src/db/schema/...`          | Design artifacts                                                                                                 |
+| P09   | `src/db/schema/design.ts`    | `design_directions`, `design_artifacts`, `design_versions` (migration 0009)                                      |
 | P10   | `src/db/schema/...`          | Build/Task tables                                                                                                |
 | P12   | `src/db/schema/...`          | Billing and subscription                                                                                         |
 | P13   | `src/db/schema/...`          | Admin support tables                                                                                             |

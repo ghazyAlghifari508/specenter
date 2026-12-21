@@ -3,8 +3,9 @@
 P08 replaces the prototype Spec/Acceptance Criteria pipeline with real 9Router
 generation through the existing durable worker, canonical PostgreSQL documents
 and immutable version history, server-authoritative acceptance, revision-safe
-editing, and canonical Spec-to-AC freshness. Design and Build remain deferred to
-P09/P10. The Workspace Assistant remains transitional.
+editing, and canonical Spec-to-AC freshness. Design was implemented in P09
+([design-persistence.md](design-persistence.md)); Build remains deferred to
+P10. The Workspace Assistant remains transitional.
 
 ## Canonical storage
 
@@ -276,7 +277,7 @@ now carries only deferred responsibilities:
 - `prdConversations`, `acConversations`
 - `taskGenerationResult`, `taskWorkspaceState`
 - `projectAssistantState`
-- `designGenerationResult`, `designDirection`
+- `designProposals` (deferred Design Assistant proposal metadata only)
 - `buildDownstreamStatus`
 - `taskGraphPreview`, and `mainPreview` only for the pre-workspace Feature Seed case
 
@@ -294,9 +295,9 @@ active runtime consumer; `applyWorkspaceTransitionRow` rejects it (and the other
 non-workspace metadata transitions) without advancing a project, so it cannot
 bypass canonical Spec prerequisites.
 
-## Downstream source contract for P09
+## Downstream source contract for P09 (implemented)
 
-P09 must capture from canonical state:
+P09 captured from canonical state:
 
 - Spec document id: `prd_documents.id` (domain `prdWorkspaceState.document.id`)
 - Spec version identity: `prd_versions.id`/`sequence`
@@ -309,5 +310,7 @@ P09 must capture from canonical state:
 - Freshness/review: `downstreamArtifactStatus.acNeedsReview`,
   `affectedRequirementIds`, `acknowledgedPrdRevision`
 
-P09 must reject stale sources rather than reading whatever is current at render
-time. It must not persist Design through the browser overlay.
+The implemented Design provenance and acceptance contracts are documented in
+[design-persistence.md](design-persistence.md). P09 rejects stale sources rather
+than reading whatever is current at render time and does not persist Design
+through the browser overlay.
