@@ -166,23 +166,25 @@ src/db/
 - `drizzle/0008_big_psynapse.sql` (P08 follow-up) adds derived preview columns (`prd_documents.main_preview`, `ac_documents.acceptance_preview`) and `ac_documents.source_requirement_digests`.
 - `drizzle/0009_shocking_martin_li.sql` (P09) creates `design_directions`, `design_artifacts` and `design_versions` with project ownership FKs (`ON DELETE restrict`), unique project identity, unique version sequence, partial unique generation-acceptance identity, and non-negative content/layout/write revision checks.
 - `drizzle/0010_familiar_meggan.sql` (P10) creates `task_artifacts` and `task_versions` with project ownership FKs (`ON DELETE restrict`), unique project identity, unique version sequence, partial unique generation-acceptance and proposal-checkpoint identities, and non-negative plan/progress/layout revision checks.
-- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P09 account/onboarding/project/AI/workspace data is preserved (additive tables/columns).
+- `drizzle/0011_material_night_nurse.sql` (P11) adds execution ownership, fencing generation, lease/heartbeat timestamps, bounded dispatch/recovery metadata, interruption reason and their check constraints to `execution_operations`, plus partial indexes for queued dispatch and nonterminal recovery scans. It is additive: every existing operation remains readable, and legacy rows simply have no lease metadata.
+- Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P10 account/onboarding/project/AI/workspace data is preserved (additive tables/columns).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
 
-| Phase | Schema Module                | Entity Tables                                                                                                    |
-| ----- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| P03   | `src/db/schema/auth.ts`      | Better Auth-managed (via adapter)                                                                                |
-| P03   | `src/db/schema/account.ts`   | `accounts`, `onboarding_preferences`                                                                             |
-| P04   | `src/db/schema/projects.ts`  | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)                                 |
-| P05   | `src/db/schema/projects.ts`  | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables)                            |
-| P06   | `src/db/schema/ai.ts`        | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input) |
-| P07   | `src/db/schema/projects.ts`  | Feature Canvas, Wireframe and Initial PRD Handoff on `projects` (migration 0006)                                 |
-| P08   | `src/db/schema/workspace.ts` | `prd_documents`, `prd_versions`, `ac_documents`, `ac_versions` (migrations 0007–0008)                            |
-| P09   | `src/db/schema/design.ts`    | `design_directions`, `design_artifacts`, `design_versions` (migration 0009)                                      |
-| P10   | `src/db/schema/build.ts`     | `task_artifacts`, `task_versions` (migration 0010)                                                               |
-| P12   | `src/db/schema/...`          | Billing and subscription                                                                                         |
-| P13   | `src/db/schema/...`          | Admin support tables                                                                                             |
+| Phase | Schema Module                | Entity Tables                                                                                                      |
+| ----- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| P03   | `src/db/schema/auth.ts`      | Better Auth-managed (via adapter)                                                                                  |
+| P03   | `src/db/schema/account.ts`   | `accounts`, `onboarding_preferences`                                                                               |
+| P04   | `src/db/schema/projects.ts`  | `projects` (initial `discovery_draft` JSONB; no separate `project_drafts` table)                                   |
+| P05   | `src/db/schema/projects.ts`  | Discovery/Tech Stack artifact columns + write revisions on `projects` (no new tables)                              |
+| P06   | `src/db/schema/ai.ts`        | `execution_operations`, `execution_operation_attempts`, `usage_records` (migration 0004 + 0005 executable_input)   |
+| P07   | `src/db/schema/projects.ts`  | Feature Canvas, Wireframe and Initial PRD Handoff on `projects` (migration 0006)                                   |
+| P08   | `src/db/schema/workspace.ts` | `prd_documents`, `prd_versions`, `ac_documents`, `ac_versions` (migrations 0007–0008)                              |
+| P09   | `src/db/schema/design.ts`    | `design_directions`, `design_artifacts`, `design_versions` (migration 0009)                                        |
+| P10   | `src/db/schema/build.ts`     | `task_artifacts`, `task_versions` (migration 0010)                                                                 |
+| P11   | `src/db/schema/ai.ts`        | Execution ownership/lease/dispatch/recovery columns and partial indexes on `execution_operations` (migration 0011) |
+| P12   | `src/db/schema/...`          | Billing and subscription                                                                                           |
+| P13   | `src/db/schema/...`          | Admin support tables                                                                                               |
 
 ## Available Database Commands
 

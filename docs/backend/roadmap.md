@@ -2,27 +2,27 @@
 
 ## Validated Phase Sequence
 
-| Phase   | Objective                                                                                                                                     | Prerequisites | Migration Matrix Entries             | Exclusions                                                               |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------ | ------------------------------------------------------------------------ |
-| **P00** | Repository audit, branch setup, migration inventory, architecture readiness                                                                   | —             | —                                    | No backend implementation                                                |
-| **P01** | Backend architecture, data modeling, entity relationships, persistence strategy                                                               | P00           | —                                    | No SQL, no DB setup                                                      |
-| **P02** | PostgreSQL connectivity, Drizzle schema, migrations, repository foundations                                                                   | P01           | —                                    | No business logic tables yet; **foundation entities only**               |
-| **P03** | Better Auth, Google/GitHub OAuth, real sessions, onboarding, account persistence                                                              | P02           | M01, M02, M04, M20                   | No project CRUD                                                          |
-| **P04** | Project CRUD, ownership, lifecycle, persistence, query integration                                                                            | P02, P03      | M03                                  | No AI features                                                           |
-| **P05** | Discovery & Tech Stack persistence, editing, completion, lifecycle transitions                                                                | P03, P04      | M05 (persistence), M06 (persistence) | AI generation deferred to P06                                            |
-| **P06** | 9Router integration, structured outputs, streaming, model config, usage accounting, entitlement enforcement, **essential worker foundations** | P02, P03, P04 | M05 (AI), M06 (AI)                   | Durable recommendation worker and shared execution foundation            |
-| **P07** | Durable Feature Generation, Feature Canvas and Wireframe persistence, canonical Spec handoff                                                  | P05, P06      | —                                    | No PRD generation yet                                                    |
-| **P08** | Real PRD & AC generation, document persistence, autosave, revision management, version history                                                | P06, P07      | M07, M08, M11, M12                   | No design generation                                                     |
-| **P09** | Real Design generation, Design artifact, editing, generation                                                                                  | P06, P08      | M09, M13                             | No task generation; **no Sitemap**                                       |
-| **P10** | Real Build generation, canvas, Kanban, dependencies, tracking, handoff/export                                                                 | P06, P08, P09 | M10, M14, M22                        | No Assistant generation; CLI integration only under an approved contract |
-| **P11** | Durable job orchestration, retry, idempotency, progress, cancellation, recovery                                                               | P06           | —                                    | Remaining recovery/ops after P06 worker foundations                      |
-| **P12** | Midtrans, subscription lifecycle, plan enforcement, usage reconciliation, transactions                                                        | P02, P03, P06 | M15, M16, M19                        | No admin operations                                                      |
-| **P13** | Real admin backend: authorized queries, operations, real data                                                                                 | P03, P04, P12 | M17, M18                             | No production hardening                                                  |
-| **P14** | Security verification, regression checks, deployment prep, monitoring, backup/restore                                                         | All           | M21                                  | Production release                                                       |
+| Phase   | Objective                                                                                                                                                                  | Prerequisites | Migration Matrix Entries             | Exclusions                                                               |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------ | ------------------------------------------------------------------------ |
+| **P00** | Repository audit, branch setup, migration inventory, architecture readiness                                                                                                | —             | —                                    | No backend implementation                                                |
+| **P01** | Backend architecture, data modeling, entity relationships, persistence strategy                                                                                            | P00           | —                                    | No SQL, no DB setup                                                      |
+| **P02** | PostgreSQL connectivity, Drizzle schema, migrations, repository foundations                                                                                                | P01           | —                                    | No business logic tables yet; **foundation entities only**               |
+| **P03** | Better Auth, Google/GitHub OAuth, real sessions, onboarding, account persistence                                                                                           | P02           | M01, M02, M04, M20                   | No project CRUD                                                          |
+| **P04** | Project CRUD, ownership, lifecycle, persistence, query integration                                                                                                         | P02, P03      | M03                                  | No AI features                                                           |
+| **P05** | Discovery & Tech Stack persistence, editing, completion, lifecycle transitions                                                                                             | P03, P04      | M05 (persistence), M06 (persistence) | AI generation deferred to P06                                            |
+| **P06** | 9Router integration, structured outputs, streaming, model config, usage accounting, entitlement enforcement, **essential worker foundations**                              | P02, P03, P04 | M05 (AI), M06 (AI)                   | Durable recommendation worker and shared execution foundation            |
+| **P07** | Durable Feature Generation, Feature Canvas and Wireframe persistence, canonical Spec handoff                                                                               | P05, P06      | —                                    | No PRD generation yet                                                    |
+| **P08** | Real PRD & AC generation, document persistence, autosave, revision management, version history                                                                             | P06, P07      | M07, M08, M11, M12                   | No design generation                                                     |
+| **P09** | Real Design generation, Design artifact, editing, generation                                                                                                               | P06, P08      | M09, M13                             | No task generation; **no Sitemap**                                       |
+| **P10** | Real Build generation, canvas, Kanban, dependencies, tracking, handoff/export                                                                                              | P06, P08, P09 | M10, M14, M22                        | No Assistant generation; CLI integration only under an approved contract |
+| **P11** | Durable execution reliability: ownership/fencing, lease heartbeat, dispatch reconciliation, orphan recovery, interruption policy, worker lifecycle, operational read model | P06           | —                                    | No new queue system, no admin redrive UI, no commercial policy           |
+| **P12** | Midtrans, subscription lifecycle, plan enforcement, usage reconciliation, transactions                                                                                     | P02, P03, P06 | M15, M16, M19                        | No admin operations                                                      |
+| **P13** | Real admin backend: authorized queries, operations, real data                                                                                                              | P03, P04, P12 | M17, M18                             | No production hardening                                                  |
+| **P14** | Security verification, regression checks, deployment prep, monitoring, backup/restore                                                                                      | All           | M21                                  | Production release                                                       |
 
 ## Dependency Map
 
-```
+```text
 P00 (Audit)
  └─ P01 (Data Modeling)
      └─ P02 (PostgreSQL)
@@ -30,12 +30,16 @@ P00 (Audit)
          │               ├─ P04 (Projects) ── P05 (Discovery/Stack) ── P06 (AI Gateway + Worker)
          │               │                                              ├─ P07 (Features)
          │               │                                              ├─ P08 (PRD/AC) ── P09 (Design) ── P10 (Build)
-         │               │                                              └─ P11 (Durable Jobs recovery)
+         │               │                                              └─ P11 (Durable execution reliability) ✅
          │               │
          │               └─ P12 (Billing/Midtrans)
          │                    └─ P13 (Admin)
          └─ P14 (Hardening)
 ```
+
+P11 implementation and automated verification are complete on `fullstack`.
+Manual verification is deferred until after P14 by explicit user decision. See
+[execution-recovery.md](execution-recovery.md) and [phases/P11.md](phases/P11.md).
 
 ## P01 Changes to Roadmap
 

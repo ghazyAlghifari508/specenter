@@ -209,6 +209,16 @@ Rules:
 - Overlay retirement: Build plan, progress, layout, history, generation result and freshness are no longer LocalStorage authority; deferred Build conversations/proposals/CLI simulation remain.
 - Details: `docs/backend/build-persistence.md`, `docs/backend/phases/P10.md`.
 
+### Implemented P11 Surface
+
+- Execution ownership and fencing (`src/server/ai/operations-store.ts`, schema in `src/db/schema/ai.ts`, migration `drizzle/0011_material_night_nurse.sql`): atomic claim with owner identity, fencing generation, database-timed lease and heartbeat timestamp. Attempt creation, lease renewal, success, failure and terminal cancellation require the current authority.
+- Idempotent durable dispatch (`src/server/ai/queue.ts`, `durable-operations.ts`): the pg-boss job id is the operation id; the operation row is the dispatch intent with bounded dispatch attempts. No cross-store transaction is claimed.
+- Orphan detection and reconciliation (`src/server/ai/recovery-store.ts`, `recovery.ts`): bounded indexed scans, row-locked recovery transitions, safe requeue only before any provider attempt, conservative interruption after ambiguous provider execution, cancellation-orphan finalization, abandoned-attempt reconciliation with unknown usage, and a server-only operational read model.
+- Recovery coordinator lifecycle (`src/server/ai/recovery.ts`, `worker-runtime.ts`, `worker-entry.ts`): started by the standalone worker, initial cycle plus periodic cycles, in-process non-overlap, database-level cross-process correctness, bounded backoff, clean shutdown.
+- Worker lifecycle: readiness distinct from process liveness, draining state, `offWork` before graceful stop, provider abort on shutdown deadline, nonterminal handoff to recovery, idempotent stop.
+- Configuration (`src/server/ai/reliability-config.ts`): validated lease/heartbeat/recovery/dispatch/shutdown defaults with optional environment overrides.
+- Details: `docs/backend/execution-recovery.md`, `docs/backend/phases/P11.md`.
+
 ### Authorization Boundaries
 
 | Operation            | Authorization Check                              | Enforcement Layer |
@@ -329,17 +339,18 @@ P07 Feature Generation and P08 Spec/AC Generation register worker operations, wa
 Server function / worker job → authenticateAiInput / worker pre-claim validation
   → canonical project + source revision context
   → register/load execution_operations row (idempotent by operationId + fingerprint)
-  → atomic claim (queued → running) + active-operation/cancellation tracking
+  → atomic claim (queued → running) + execution ownership (owner, fencing generation, lease)
   → executeStructured with one bounded attempt budget, cancellation signal, hooks
   → schema + domain validation + canonical freshness re-check
-  → finalize atomic terminal state (succeeded/failed/cancelled) + per-attempt usage
+  → fenced atomic terminal state (succeeded/failed/cancelled) + per-attempt usage
   → client applies validated result only through existing P05 save/complete operations
+  → recovery coordinator resolves orphaned nonterminal operations without the browser
 ```
 
 No AI operation writes `projects.discovery_draft`, `confirmed_discovery`,
 `tech_stack_draft`, or `feature_generation_handoff` directly.
 
-### Worker foundations (P06 implemented)
+### Worker foundations (P06) and reliability (P11)
 
 - Dedicated standalone worker process (`pnpm worker`) using pg-boss v12 with its own `pgboss` schema; never started by `pnpm dev`.
 - Queue `ai-operation-execute` with minimal `{ operationId }` payload, `retryLimit: 0`, bounded expiration, concurrency 2.
@@ -347,8 +358,8 @@ No AI operation writes `projects.discovery_draft`, `confirmed_discovery`,
 - Durable result/status retrieval and owner-scoped cancellation (`getAiOperationStatusFn`, `cancelAiOperationFn`).
 - Atomic attempt budget/usage accounting shared by interactive and worker paths; AI SDK retries disabled.
 - Cancellation monitor observes persisted cancellation requests while running; active provider request aborted best-effort.
-- Graceful SIGINT/SIGTERM shutdown drains/stops pg-boss, then closes the application pool once.
-- P11 remains responsible for advanced recovery (orphan reconciliation, redrive, long-running workflows, production reliability).
+- Graceful SIGINT/SIGTERM shutdown drains/stops pg-boss, then closes the application pool once. P11 adds draining readiness, `offWork` before the graceful stop, and leaves interrupted operations to recovery.
+- P11 adds execution ownership with fencing, lease heartbeat, bounded dispatch reconciliation, orphan recovery, interrupted-operation finalization and an in-worker recovery coordinator. See [execution-recovery.md](execution-recovery.md).
 
 ## Usage and Entitlement Architecture
 

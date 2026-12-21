@@ -265,6 +265,39 @@ retrieval is owner-scoped via `getOperationForAccount`; foreign ids are
   fingerprints (reusing an id for another account/project/type/fingerprint is a
   conflict), and bounded attempts.
 
+## P11 execution ownership and recovery
+
+P06–P10 established the operation, attempt, usage and worker foundation. P11
+adds reliability around it without replacing it (details:
+[execution-recovery.md](execution-recovery.md)).
+
+- `execution_operations` now carries `execution_owner`,
+  `execution_generation` (fencing token), `lease_expires_at`,
+  `last_heartbeat_at`, `dispatch_attempts`, `last_dispatch_at`,
+  `recovery_attempts`, `last_recovery_at` and `interruption_reason`
+  (migration `drizzle/0011_material_night_nurse.sql`).
+- Claims are atomic and establish ownership plus a database-timed lease.
+  Workers renew the lease by heartbeat; every execution-sensitive mutation is
+  fenced by owner and generation.
+- The pg-boss job id equals the operation id, making dispatch idempotent. The
+  operation row is the dispatch intent; bounded reconciliation re-sends missing
+  or terminal jobs and never redispatches terminal/cancelled operations.
+- The standalone worker runs a recovery coordinator that detects orphaned
+  operations, requeues only executions that never started a provider attempt,
+  finalizes ambiguous executions as `interrupted`, and reconciles abandoned
+  attempts with unknown (never zero) usage.
+- A new safe failure reason, `interrupted`, distinguishes an execution
+  interrupted by infrastructure loss from an ordinary provider failure.
+- Reliability configuration (`AI_EXECUTION_LEASE_MS`,
+  `AI_EXECUTION_HEARTBEAT_MS`, `AI_RECOVERY_INTERVAL_MS`,
+  `AI_RECOVERY_BATCH_SIZE`, `AI_DISPATCH_GRACE_MS`,
+  `AI_DISPATCH_MAX_ATTEMPTS`, `AI_RECOVERY_MAX_ATTEMPTS`,
+  `AI_RECOVERY_ERROR_BACKOFF_MS`, `AI_WORKER_SHUTDOWN_TIMEOUT_MS`,
+  `AI_INTERACTIVE_LEASE_GRACE_MS`, `AI_LEGACY_INTERRUPTION_GRACE_MS`) is
+  optional and validated in `src/server/ai/reliability-config.ts`.
+- No exactly-once provider execution is claimed. Provider-side cancellation
+  remains best-effort and external execution may be ambiguous after a crash.
+
 ## Errors and logging
 
 Safe failure reasons (`src/schemas/ai.ts`, mapping in `src/server/ai/errors.ts`):

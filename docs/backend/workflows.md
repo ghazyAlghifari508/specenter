@@ -130,9 +130,9 @@ Project-limit enforcement (UD03/plan entitlements) is deferred to P12 because no
 
 - Interactive operations register `execution_operations` (`queued`) with owner/project/type/mode/model/fingerprint/source revisions, then atomically claim `queued → running`. Each provider attempt inserts an `execution_operation_attempts` row (unique attempt number) and records `usage_records` idempotently per attempt in the same transaction.
 - Terminal transitions are atomic conditional updates: success only from `running`; failure from `queued`/`running`; cancellation request moves `queued → cancelled` and `running → cancellation_requested`; cancellation_requested finalizes to `cancelled`. Terminal rows are never overwritten.
-- Durable operations (`tech-stack.recommend-stack`) store validated `executable_input` revisions on the operation row and enqueue a minimal `{ operationId }` pg-boss job. There is no cross-store transaction claim: enqueue failure finalizes the operation as `failed` (`unavailable`); `worker_job_id` persistence is best-effort after enqueue.
-- Worker validates executable input/ownership/context/revisions before claiming, then executes the shared boundary, records attempts/usage, re-checks freshness, and finalizes. Duplicate job delivery skips once non-queued.
-- AI operations never write canonical project artifacts directly; accepted results are persisted through P05 `saveDiscoveryDraft`/`completeDiscovery`/`saveTechStackDraft`/`completeTechStackAndGenerateFeatures`.
+- Durable operations store validated `executable_input` revisions on the operation row and enqueue a minimal `{ operationId }` pg-boss job. There is no cross-store transaction claim: the operation row is the dispatch intent, the pg-boss job id equals the operation id, and bounded reconciliation retries a missing or terminal job. `worker_job_id` persistence is best-effort after enqueue.
+- Worker validates executable input/ownership/context/revisions before claiming, then executes the shared boundary under a renewed lease, records attempts/usage, re-checks freshness, and finalizes with fencing. Duplicate job delivery skips once non-queued.
+- AI operations never write canonical project artifacts directly; accepted results are persisted through the artifact-specific canonical acceptance stores (P05 for planning, P08–P10 for Spec/AC/Design/Build).
 
 ### Tech Stack Completion (P05 implemented)
 
@@ -299,21 +299,26 @@ Layout:   lock project → Build artifact; check layout revision; validate
 2. Tab B saves with old `documentRevision` → rejected as `outdated`
 3. Tab B must reload to get latest revision
 
-## Cancellation (P06 implemented)
+## Cancellation (P06 implemented, hardened in P11)
 
 - Interactive transports forward `AbortSignal` to provider calls; in-process active controllers abort on authenticated cancellation requests.
 - Persistent cancellation: `queued` → `cancelled`; running → `cancellation_requested` (worker monitors every 500ms and aborts the provider signal) → `cancelled`. Cancellation wins over success; success cannot commit after cancellation requested the state transition.
 - Cancelled/failed/timed-out attempts record unknown/missing usage honestly; no success toast or partially saved artifact is produced. Provider cancellation is best-effort; upstream billing/computation may not stop immediately.
+- P11: a cancellation-requested operation whose worker disappears is finalized as cancelled by recovery after lease expiry; fenced finalization prevents an old worker from overwriting the terminal cancellation.
 
-## Failure Recovery
+## Failure Recovery (P11 implemented)
 
-| Failure                     | Behavior                                                                                                      | Recovery                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Provider error (retryable)  | Bounded operation attempts (AI SDK/pg-boss retries disabled); record every attempt/usage; fail when exhausted | Manual retry/user notification; advanced recovery P11 |
-| Provider error (fatal)      | Mark operation as failed with safe error code                                                                 | User notification                                     |
-| Output validation failure   | Bounded repair attempts; discard output atomically if exhausted (`invalid-output`)                            | User retry/re-generation                              |
-| Source revision mismatch    | Reject result with `stale`, leave persisted artifacts unchanged                                               | User reloads/refreshes                                |
-| Stale artifact write        | Reject save, return `stale`; local input preserved                                                            | User reloads / retries same snapshot                  |
-| Database connection failure | Return safe unavailable failure                                                                               | Automatic reconnect (pg pool)                         |
-| Idempotency violation       | Matching retry returns existing/result; conflicting account/project/type/fingerprint returns `conflict`       | Safe to retry same request                            |
-| Duplicate worker delivery   | Non-queued operation skipped without provider call                                                            | Safe at-least-once delivery                           |
+| Failure                     | Behavior                                                                                                      | Recovery                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Provider error (retryable)  | Bounded operation attempts (AI SDK/pg-boss retries disabled); record every attempt/usage; fail when exhausted | Manual retry/user notification             |
+| Provider error (fatal)      | Mark operation as failed with safe error code                                                                 | User notification                          |
+| Output validation failure   | Bounded repair attempts; discard output atomically if exhausted (`invalid-output`)                            | User retry/re-generation                   |
+| Source revision mismatch    | Reject result with `stale`, leave persisted artifacts unchanged                                               | User reloads/refreshes                     |
+| Stale artifact write        | Reject save, return `stale`; local input preserved                                                            | User reloads / retries same snapshot       |
+| Database connection failure | Return safe unavailable failure                                                                               | Automatic reconnect (pg pool)              |
+| Idempotency violation       | Matching retry returns existing/result; conflicting account/project/type/fingerprint returns `conflict`       | Safe to retry same request                 |
+| Duplicate worker delivery   | Non-queued operation skipped without provider call                                                            | Safe at-least-once delivery                |
+| Missing/terminal queue job  | Bounded dispatch reconciliation re-sends or terminalizes after the dispatch budget                            | Worker recovery coordinator                |
+| Worker crash after claim    | Lease expires; requeue only if no provider attempt started, otherwise `interrupted`                           | Automatic (bounded) or explicit user retry |
+| Ambiguous provider outcome  | Never automatically replayed; operation finalized as `interrupted` with unknown usage preserved               | Explicit new generation                    |
+| Abandoned attempt           | Reconciled to failed with `unknown` usage; late reported usage may enrich it idempotently                     | Automatic                                  |

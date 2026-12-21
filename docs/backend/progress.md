@@ -2,23 +2,23 @@
 
 ## Current State
 
-| Field                  | Value                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------- |
-| Current branch         | `fullstack`                                                                                   |
-| Baseline commit        | `5617043`                                                                                     |
-| P04 starting HEAD      | `1a64116`                                                                                     |
-| P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                              |
-| P05 starting HEAD      | `a1bc96a`                                                                                     |
-| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                   |
-| P06 starting HEAD      | `71e2f60`                                                                                     |
-| P07 starting HEAD      | `2f49694`                                                                                     |
-| P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                            |
-| P08 starting HEAD      | `8a7b870`                                                                                     |
-| Latest completed phase | P09 (manual verification explicitly confirmed by the user)                                    |
-| Current phase          | P10 (implementation and automated verification complete; manual browser verification pending) |
-| Next phase             | P11 — Durable recovery and production reliability                                             |
-| Outstanding blockers   | None technical                                                                                |
-| Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                     |
+| Field                  | Value                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| Current branch         | `fullstack`                                                                                |
+| Baseline commit        | `5617043`                                                                                  |
+| P04 starting HEAD      | `1a64116`                                                                                  |
+| P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                           |
+| P05 starting HEAD      | `a1bc96a`                                                                                  |
+| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                |
+| P06 starting HEAD      | `71e2f60`                                                                                  |
+| P07 starting HEAD      | `2f49694`                                                                                  |
+| P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                         |
+| P08 starting HEAD      | `8a7b870`                                                                                  |
+| Latest completed phase | P10 (implementation and automated verification; manual verification deferred to after P14) |
+| Current phase          | P11 (implementation and automated verification complete; manual verification deferred)     |
+| Next phase             | P12 — Subscription, Usage & Midtrans                                                       |
+| Outstanding blockers   | None technical                                                                             |
+| Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                  |
 
 ## Phase History
 
@@ -35,6 +35,7 @@
 | P08   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P08 commits)                   |
 | P09   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P09 commits)                   |
 | P10   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P10 commits)                   |
+| P11   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P11 commits)                   |
 
 ## Branch Summary
 
@@ -143,6 +144,17 @@ Implemented real AI Build plan generation with durable execution, canonical Post
 - Overlay retirement: Build content, progress, layout and history authority removed from LocalStorage while deferred Build conversations/proposals and the prototype CLI simulation are preserved under a strict deferred-only projection; legacy raw data is untouched (UD06).
 - Documentation: `docs/backend/build-persistence.md`, `docs/backend/phases/P10.md`, and updates to architecture/data-model/workflows/decisions/database/workspace-persistence/design-persistence/migration-matrix/roadmap/progress and `worker/README.md`.
 
+## P11 Summary
+
+Implemented durable execution reliability around the existing P06–P10 architecture without replacing it:
+
+- Execution ownership on `execution_operations` (`execution_owner`, fencing `execution_generation`, `lease_expires_at`, `last_heartbeat_at`, `dispatch_attempts`, `recovery_attempts`, `interruption_reason`; migration `drizzle/0011_material_night_nurse.sql`), with SQL-enforced fencing for attempt creation, lease renewal, success, failure and terminal cancellation.
+- Idempotent dispatch: the pg-boss job id equals the operation id; the operation row is the dispatch intent; bounded reconciliation replaces missing/terminal jobs and terminalizes after the dispatch budget.
+- Recovery coordinator inside the standalone worker: bounded indexed orphan detection, row-locked recovery transitions, safe requeue only before any provider attempt, conservative `interrupted` outcome after ambiguous provider execution, cancellation-orphan finalization, abandoned-attempt reconciliation with unknown usage, and a server-only operational read model.
+- Worker lifecycle: readiness distinct from liveness, draining, `offWork`, graceful stop with provider abort at the deadline, nonterminal handoff to recovery, single resource close.
+- Generation manager: queued versus running presentation, bounded status backoff, interrupted presentation, and correct retry responsibility (acceptance/status/new generation).
+- Documentation: `docs/backend/execution-recovery.md`, `docs/backend/phases/P11.md`, `docs/backend/manual-verification.md`, and updates to ai-execution/architecture/data-model/database/workflows/decisions/migration-matrix/roadmap/progress and `worker/README.md`.
+
 ## Completed Migration Responsibilities
 
 - P03: M01 Auth, M02 Session, M04 Account, M20 Onboarding (see `migration-matrix.md`).
@@ -228,14 +240,28 @@ Implemented real AI Build plan generation with durable execution, canonical Post
 - Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
 - Manual P10 UI checklist: PENDING MANUAL VERIFICATION (see `docs/backend/phases/P10.md`).
 
+## Verification Results (P11 current)
+
+- Typecheck (`pnpm typecheck`): PASS.
+- Lint (`pnpm lint`): PASS (0 errors; existing repository warnings only).
+- Format: all P11-owned files formatted. Repository-wide check still reports the pre-existing user-owned prompt files and `drizzle/meta/0001_snapshot.json`.
+- P11 focused suites: `p11-execution-authority` (11), `p11-dispatch-reconciliation` (10, real pg-boss with an isolated queue namespace), `p11-worker-failures` (8), `p11-generation-manager` (4), `p11-reliability-config` (5) = 38. Repeated runs of the dispatch suite were stable after using database time for dispatch eligibility.
+- Full unit suite run 1 (`pnpm test`): 1,319 passed, 7 failed, 6 skipped (1,332). Run 2: 1,320 passed, 6 failed, 6 skipped. Failures were the known Billing F19 baseline plus load-sensitive 10 s timeouts in `ai-discovery-analysis`, `feature-canvas-ui-and-prd` and `prd-document-rendering`; those files pass in isolation (documented parallel-load interference, same pattern reported by P10). No P11 test failed.
+- Migration generation/review/apply/rerun: PASS (`drizzle/0011_material_night_nurse.sql`; applied; second `pnpm db:migrate` applied nothing). `pnpm db:check` PASS; `node scripts/verify-db.mjs` PASS (`10 passed, 0 failed`).
+- Production build (`pnpm build`): PASS. Client bundle scan found no queue, worker, recovery or database internals.
+- Worker startup/readiness/shutdown: PASS at process level (ready log, initial recovery cycle, SIGTERM → draining → stopped, one database close). Windows console signal delivery remains platform-dependent.
+- Live 9Router through the real worker: PASS. Three provider operations (interactive Tech Stack recommendation, category retry, durable worker recommendation) each completed in one attempt with reported usage; the durable operation succeeded through the real pg-boss worker.
+- Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded).
+- Manual UI checklist: DEFERRED by user decision until after P14 (see `docs/backend/manual-verification.md`).
+
 ## Remaining Limitations
 
 - P07 uses the configured provider and pg-boss queue for Feature Generation. The original prototype helper is retained for isolated fixtures.
-- P06 worker recovery is foundational only: orphaned-operation reconciliation, redrive/dead-letter tooling, long-running workflow orchestration, and production reliability hardening remain P11. Provider execution is not exactly-once; local operation/usage finalization is idempotent.
+- Durable worker recovery is implemented in P11: execution ownership/fencing, lease heartbeat, dispatch reconciliation, orphan detection, interruption policy and an in-worker recovery coordinator. Dead-letter/redrive tooling, admin recovery UI and production hardening remain P13/P14. Provider execution is not exactly-once; local operation/usage finalization is idempotent.
 - P06 commercial entitlement/quota enforcement is not implemented (UD02/UD03 unresolved); interim operational safeguards are not subscription limits. No token-to-credit conversion exists.
 - Streaming transport helper and execution boundary are implemented/live-verified, but no P06 product UI consumes streaming yet; P08–P10 will add operation-specific authenticated streaming routes.
 - Platform-dependent console signal delivery limited direct `pnpm worker` SIGTERM observation on Windows; graceful shutdown logic is covered by worker-handle integration and signal lifecycle unit tests.
-- The user confirmed the P06 manual UI checklist and the P07, P08 and P09 manual verification. P10 browser verification remains pending.
+- The user confirmed the P06 manual UI checklist and the P07, P08 and P09 manual verification. P10 and P11 browser verification remain pending as part of the deferred backlog (after P14).
 - Deferred workspace artifacts still browser-local: assistant conversations/proposals (Spec/AC/Build), Design proposal metadata, and the prototype CLI simulation. They do not sync across devices; the Workspace Assistant migration owns them. Spec, AC, Design and Build documents, versions, layout, progress and freshness are canonical.
 - P10 Build Generation is real and durable, but the Build workspace still needs manual browser assessment (visual/interaction quality); automated browser QA was not run.
 - Build task editing, dependency editing and Board drag-and-drop have no product UI yet; the canonical server mutations are covered by automated integration tests instead. No new UI was invented.
@@ -250,7 +276,7 @@ Implemented real AI Build plan generation with durable execution, canonical Post
 - Plan entitlements (UD03) unresolved; no server-side project-limit enforcement until P12.
 - UD02 usage accounting unit, UD05 version retention, UD06 prototype migration, UD08 admin provisioning remain unresolved; UD07 default model id (`specenter`) and gateway wiring are implemented in P06, while plan-based model tiers/entitlements remain unresolved (UD03).
 - Playwright E2E specs still seed legacy mock-session storage; not updated/run (excluded).
-- Worker-backed integration suites share one pg-boss queue and database across parallel test files; a job can occasionally be claimed by another suite's worker. The P08 deterministic suite delivers jobs to the worker handler directly, and the live suite runs alone. Transient failures observed this way were reproduced as passing in isolation.
+- Worker-backed integration suites were isolated in P11: `ai-worker-integration` runs on a private pg-boss queue namespace with its own enqueue port, and P11 recovery suites scope scans to their test account. Other legacy suites may still share the default queue; they remain at-least-once and are documented as such.
 - P05, P06 and P07 manual verification are user-reported confirmed; P08 was user-confirmed. The P09 manual checklist is in [P09](phases/P09.md).
 
 ## Manual Verification Requirements
@@ -291,12 +317,15 @@ Implemented real AI Build plan generation with durable execution, canonical Post
 | Spec/AC Persistence (P08)  | `docs/backend/workspace-persistence.md` |
 | Design Persistence (P09)   | `docs/backend/design-persistence.md`    |
 | Build Persistence (P10)    | `docs/backend/build-persistence.md`     |
+| Execution Recovery (P11)   | `docs/backend/execution-recovery.md`    |
+| Manual Verification        | `docs/backend/manual-verification.md`   |
 | Worker                     | `worker/README.md`                      |
 | P06 Handoff                | `docs/backend/phases/P06.md`            |
 | P07 Handoff                | `docs/backend/phases/P07.md`            |
 | P08 Handoff                | `docs/backend/phases/P08.md`            |
 | P09 Handoff                | `docs/backend/phases/P09.md`            |
 | P10 Handoff                | `docs/backend/phases/P10.md`            |
+| P11 Handoff                | `docs/backend/phases/P11.md`            |
 | Progress                   | `docs/backend/progress.md`              |
 | P00 Handoff                | `docs/backend/phases/P00.md`            |
 | P01 Handoff                | `docs/backend/phases/P01.md`            |

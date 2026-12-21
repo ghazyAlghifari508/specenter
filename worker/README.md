@@ -2,13 +2,14 @@
 
 Standalone Node.js worker for durable AI operations, built on the installed `pg-boss` v12 and shared server-only AI execution modules.
 
-## Current Status (P10)
+## Current Status (P11)
 
-- **Status:** Active executable worker foundation.
+- **Status:** Active executable worker with execution ownership, bounded recovery and dispatch reconciliation.
 - **Entry point:** `worker/index.ts` → `runWorkerMain()` in `src/server/ai/worker-entry.ts`.
 - **Queue:** `ai-operation-execute` (queue protocol in `src/server/ai/worker-protocol.ts`).
 - **Registered durable handlers:** `tech-stack.recommend-stack`, `tech-stack.generate-features` (P07), `spec.generate-document`, `ac.generate-criteria` (P08), `design.generate-screens` (P09) and `build.generate-plan` (P10).
 - **Web application behavior:** `pnpm dev` never starts or registers this worker. Interactive Discovery and Tech Stack operations execute in the web process; durable worker-backed operations require `pnpm worker`. Restart any worker that predates the latest operation types.
+- **Recovery:** the standalone worker process starts the P11 recovery coordinator (`src/server/ai/recovery.ts`). The low-level `startAiWorker` runtime defaults recovery off so parallel test suites never recover each other's operations.
 
 ## Commands
 
@@ -50,11 +51,12 @@ No worker handlers, polling loops, or queue registration run in the web process.
 ## Dispatch and Consistency
 
 - `startDurableTechStackRecommendationOperation` authenticates the account, validates canonical confirmed Discovery, resolves the trusted server model configuration, registers a `worker` operation with its executable input, then enqueues the minimal job.
+- The pg-boss job id is the operation id, so enqueue is idempotent through pg-boss's own insert conflict handling. The operation row is the durable dispatch intent.
 - pg-boss does not share the application Drizzle transaction here. There is no cross-store atomicity claim:
-  - If enqueue fails or returns no job id, the operation is explicitly finalized as `failed` (`unavailable`) instead of being reported as queued.
-  - If persisting `worker_job_id` fails after a successful enqueue, the job remains valid and queued; the correlation gap is logged safely without concealing the enqueue or pretending atomicity.
-  - A queued operation without `worker_job_id` can be re-enqueued by an idempotent start retry with the same `operationId` and matching request fingerprint.
-- Duplicate job delivery is safe: `claimQueuedOperation` atomically transitions `queued -> running`; a second delivery finds the operation non-queued and skips provider execution.
+  - If enqueue fails or returns no job id, the operation stays queued as a dispatch intent and the recovery coordinator retries within a bounded dispatch budget. The immediate caller receives an honest failure instead of a false "queued" success.
+  - If persisting `worker_job_id` fails after a successful enqueue, the job remains discoverable by operation id; the correlation gap is logged safely.
+  - A queued operation whose job is missing or terminal is reconciled by `runRecoveryCycle`.
+- Duplicate job delivery is safe: `claimQueuedOperation` atomically transitions `queued -> running` and establishes execution ownership; a second delivery finds the operation non-queued and skips provider execution.
 
 ## Worker Execution Flow
 
@@ -81,7 +83,8 @@ For P07/P08 operation types, the same claim/cancellation/usage lifecycle dispatc
 
 ## Shutdown
 
-- `SIGINT`/`SIGTERM` call `boss.stop({ graceful: true, timeout: 30000, close: true })`, then `closeDatabase()` once. The pg-boss pool is pg-boss-owned; the application Drizzle pool is closed separately and never double-closed.
+- `SIGINT`/`SIGTERM` mark the worker draining, stop recovery scheduling, stop fetching new jobs, then call `boss.stop({ graceful: true, timeout, close: true })`, followed by `closeDatabase()` once. The timeout comes from `AI_WORKER_SHUTDOWN_TIMEOUT_MS` (default 30 s). The pg-boss pool is pg-boss-owned; the application Drizzle pool is closed separately and never double-closed.
+- Provider requests still active when the shutdown deadline expires receive the pg-boss job abort signal. The operation is left nonterminal with honest attempt state; the recovery coordinator resolves it later.
 - Startup failure logs a safe classified summary, closes the application database pool, and sets a non-zero exit code.
 - `pnpm worker` was verified to start cleanly. Graceful stop is covered by `startAiWorker(...).stop()` integration tests and the signal lifecycle unit test; Windows console signal delivery is platform-dependent.
 
@@ -89,19 +92,18 @@ For P07/P08 operation types, the same claim/cancellation/usage lifecycle dispatc
 
 - Unit/integration tests (real PostgreSQL + pg-boss, deterministic provider doubles):
   - `tests/unit/ai-worker-integration.test.ts` — registration/enqueue/worker pickup/result/usage/status authorization, queued cancellation, running cancellation, duplicate delivery, stale pre-claim rejection, bounded retry/usage accounting, idempotent graceful stop.
+  - `tests/unit/p11-execution-authority.test.ts` — claim races, lease renewal, fencing of stale workers, expired-lease recovery, ambiguous interruption, late usage evidence, cancellation-requested orphans, legacy rows, concurrent recovery.
+  - `tests/unit/p11-dispatch-reconciliation.test.ts` — real pg-boss dispatch reconciliation, duplicate dispatch, terminal-job replacement, terminal-operation protection, concurrent reconciliation, dispatch budget, batch bounds, coordinator lifecycle.
+  - `tests/unit/p11-worker-failures.test.ts` — interruption before/after provider execution, timeout, bounded retry and repair, zero/missing usage preservation, persisted-result non-replay, shutdown interruption.
   - `tests/unit/ai-worker-entry.test.ts` — SIGTERM shutdown ordering and startup-failure cleanup.
 - Opt-in real provider worker verification:
   - `RUN_AI_LIVE_TESTS=1 pnpm exec vitest run tests/unit/ai-live-provider.test.ts` starts the real worker (no provider doubles), runs a durable Tech Stack recommendation through the configured 9Router model, and verifies result/usage/status. Credentials are never printed.
 
-## Known P11 Recovery Limitations
+## P11 Recovery Model
 
-P06 deliberately does not implement advanced recovery:
+Advanced recovery is now implemented: execution ownership with fencing, lease heartbeat, bounded orphan detection, queue reconciliation, dispatch retry budgets, interrupted-operation finalization, abandoned-attempt reconciliation, and an in-worker recovery coordinator. See [execution-recovery](../docs/backend/execution-recovery.md).
 
-- No orphaned-operation reconciliation for a worker crash between claim and finalization.
-- No automatic re-drive/dead-letter recovery workflow.
-- No distributed progress reporting or long-running workflow orchestration.
-- A provider request may have completed externally even if the worker process lost the response; local operation state is idempotent, but external provider execution is not exactly-once.
-- Advanced retry policies, crash recovery tooling, and production reliability hardening remain P11.
+External provider execution is still not exactly-once: a crash after 9Router received a request may leave the external outcome and usage ambiguous. Ambiguous executions are finalized as interrupted and are never automatically replayed. Provider-side cancellation remains best-effort.
 
 ## Spec and Acceptance Criteria Generation (P08)
 
@@ -126,7 +128,7 @@ as the job payload.
   and 14k tokens, each with up to three coordinated attempts. The 480s job
   expiration covers them.
 
-Advanced recovery remains P11.
+Recovery is shared P11 infrastructure (see the P11 Recovery Model above).
 
 ## Design Generation (P09)
 
@@ -154,7 +156,7 @@ payload.
   and one opt-in live operation via `RUN_P09_LIVE_TEST=1 pnpm exec vitest run
   tests/unit/p09-live-generation.test.ts`.
 
-Advanced recovery remains P11.
+Recovery is shared P11 infrastructure (see the P11 Recovery Model above).
 
 ## Build Generation (P10)
 
@@ -179,7 +181,7 @@ queue handles `build.generate-plan` with `{ operationId }` as the job payload.
   `tests/unit/p10-build-integration.test.ts` and one opt-in live operation via
   `RUN_P10_LIVE_TEST=1 pnpm exec vitest run tests/unit/p10-live-generation.test.ts`.
 
-Advanced recovery remains P11.
+Recovery is shared P11 infrastructure (see the P11 Recovery Model above).
 
 ## Feature Generation (P07)
 
@@ -190,4 +192,4 @@ revisions and context from PostgreSQL. A 140-second operation budget fits the
 existing 480-second job expiration. Provider repair shares the three-attempt
 budget. A queued operation stays pending until a worker processes it.
 Restart an older local worker after updating code so it recognizes the new
-operation. Advanced recovery remains P11.
+operation. Recovery is shared P11 infrastructure (see the P11 Recovery Model above).

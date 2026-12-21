@@ -113,6 +113,12 @@ P04 project CRUD/ownership/lifecycle contracts are unchanged; P05 extended the s
 - M14 is not migrated: real Task/Workspace Assistant generation remains deferred even though existing proposals can be applied canonically.
 - M22 is not migrated: no approved real CLI transport exists; simulated CLI events remain isolated deferred metadata and cannot mutate canonical progress with trusted external provenance.
 
+## Migration Entry Changes (P11)
+
+- P11 does not migrate a new M-entry. It hardens the durable execution infrastructure that P06–P10 migrated artifacts depend on: execution ownership/fencing, lease heartbeat, dispatch reconciliation, orphan recovery, interruption policy and worker lifecycle.
+- M11–M14 real Workspace Assistant responsibilities remain deferred, and M22 real CLI integration remains deferred. P11 does not claim that the prototype layer has been removed.
+- `execution_operations` gains P11 reliability metadata (migration `0011`); no artifact, billing or admin table is added.
+
 ## Migration Entry Changes (P03)
 
 ### P03 Migrated: M01 Auth, M02 Session, M04 Account, M20 Onboarding

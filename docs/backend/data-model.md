@@ -382,30 +382,39 @@ remain in the browser overlay.
 
 ### Entity: `execution_operations` (IMPLEMENTED in P06)
 
-| Field               | Type          | Nullable | Default           | Description                                                                       |
-| ------------------- | ------------- | -------- | ----------------- | --------------------------------------------------------------------------------- |
-| id                  | `uuid`        | NOT NULL | gen_random_uuid() | Primary key; stable operation id                                                  |
-| account_id          | `uuid`        | NOT NULL | —                 | FK to `accounts.id` (application owner)                                           |
-| project_id          | `text`        | NULLABLE | NULL              | Optional FK to `projects.id`; null for account-scoped idea analysis               |
-| operation_type      | `text`        | NOT NULL | —                 | One of `AI_OPERATION_TYPE_VALUES`                                                 |
-| execution_mode      | `text`        | NOT NULL | —                 | `interactive` or `worker`                                                         |
-| status              | `text`        | NOT NULL | `queued`          | `queued`, `running`, `succeeded`, `failed`, `cancellation_requested`, `cancelled` |
-| model_id            | `text`        | NOT NULL | —                 | Server-resolved model id                                                          |
-| provider            | `text`        | NOT NULL | `9router`         | Provider identifier                                                               |
-| request_fingerprint | `text`        | NOT NULL | —                 | Deterministic request/input hash for idempotency conflicts                        |
-| source_revisions    | `jsonb`       | NOT NULL | `{}`              | Trusted source revision digests captured at start                                 |
-| attempt_count       | `integer`     | NOT NULL | 0                 | Number of provider attempts started                                               |
-| worker_job_id       | `text`        | NULLABLE | NULL              | pg-boss job correlation id                                                        |
-| executable_input    | `jsonb`       | NULLABLE | NULL              | Validated worker input (server-computed revisions only; added in 0005)            |
-| result              | `jsonb`       | NULLABLE | NULL              | Validated result payload `{ operationType, result }`                              |
-| error_code          | `text`        | NULLABLE | NULL              | Safe failure classification                                                       |
-| error_message       | `text`        | NULLABLE | NULL              | Safe error message                                                                |
-| created_at          | `timestamptz` | NOT NULL | now()             | Server timestamp                                                                  |
-| started_at          | `timestamptz` | NULLABLE | NULL              | First claim timestamp                                                             |
-| completed_at        | `timestamptz` | NULLABLE | NULL              | Terminal timestamp (coherence check with status)                                  |
-| cancelled_at        | `timestamptz` | NULLABLE | NULL              | Present only when `status = 'cancelled'`                                          |
+| Field                | Type          | Nullable | Default           | Description                                                                        |
+| -------------------- | ------------- | -------- | ----------------- | ---------------------------------------------------------------------------------- |
+| id                   | `uuid`        | NOT NULL | gen_random_uuid() | Primary key; stable operation id                                                   |
+| account_id           | `uuid`        | NOT NULL | —                 | FK to `accounts.id` (application owner)                                            |
+| project_id           | `text`        | NULLABLE | NULL              | Optional FK to `projects.id`; null for account-scoped idea analysis                |
+| operation_type       | `text`        | NOT NULL | —                 | One of `AI_OPERATION_TYPE_VALUES`                                                  |
+| execution_mode       | `text`        | NOT NULL | —                 | `interactive` or `worker`                                                          |
+| status               | `text`        | NOT NULL | `queued`          | `queued`, `running`, `succeeded`, `failed`, `cancellation_requested`, `cancelled`  |
+| model_id             | `text`        | NOT NULL | —                 | Server-resolved model id                                                           |
+| provider             | `text`        | NOT NULL | `9router`         | Provider identifier                                                                |
+| request_fingerprint  | `text`        | NOT NULL | —                 | Deterministic request/input hash for idempotency conflicts                         |
+| source_revisions     | `jsonb`       | NOT NULL | `{}`              | Trusted source revision digests captured at start                                  |
+| attempt_count        | `integer`     | NOT NULL | 0                 | Number of provider attempts started                                                |
+| worker_job_id        | `text`        | NULLABLE | NULL              | pg-boss job correlation id (the job id equals the operation id for new dispatches) |
+| execution_owner      | `text`        | NULLABLE | NULL              | P11 execution owner identity                                                       |
+| execution_generation | `integer`     | NOT NULL | 0                 | P11 fencing token advanced on every claim/recovery                                 |
+| lease_expires_at     | `timestamptz` | NULLABLE | NULL              | P11 database-timed execution lease expiry                                          |
+| last_heartbeat_at    | `timestamptz` | NULLABLE | NULL              | P11 last successful lease renewal                                                  |
+| dispatch_attempts    | `integer`     | NOT NULL | 0                 | P11 bounded dispatch attempts                                                      |
+| last_dispatch_at     | `timestamptz` | NULLABLE | NULL              | P11 last dispatch attempt                                                          |
+| recovery_attempts    | `integer`     | NOT NULL | 0                 | P11 bounded recovery attempts                                                      |
+| last_recovery_at     | `timestamptz` | NULLABLE | NULL              | P11 last recovery transition                                                       |
+| interruption_reason  | `text`        | NULLABLE | NULL              | P11 recovery reason (e.g. `ambiguous-provider-execution`)                          |
+| executable_input     | `jsonb`       | NULLABLE | NULL              | Validated worker input (server-computed revisions only; added in 0005)             |
+| result               | `jsonb`       | NULLABLE | NULL              | Validated result payload `{ operationType, result }`                               |
+| error_code           | `text`        | NULLABLE | NULL              | Safe failure classification                                                        |
+| error_message        | `text`        | NULLABLE | NULL              | Safe error message                                                                 |
+| created_at           | `timestamptz` | NOT NULL | now()             | Server timestamp                                                                   |
+| started_at           | `timestamptz` | NULLABLE | NULL              | First claim timestamp                                                              |
+| completed_at         | `timestamptz` | NULLABLE | NULL              | Terminal timestamp (coherence check with status)                                   |
+| cancelled_at         | `timestamptz` | NULLABLE | NULL              | Present only when `status = 'cancelled'`                                           |
 
-**Constraints:** status/mode/attempt_count checks; completion coherence check (terminal statuses require `completed_at`, active statuses forbid it); cancelled timestamp coherence. Indexes: `ix_execution_operations_account_created`, `ix_execution_operations_project_id`, `ix_execution_operations_status`. Foreign keys use `ON DELETE restrict` while UD04 retention is unresolved.
+**Constraints:** status/mode/attempt_count checks; completion coherence check (terminal statuses require `completed_at`, active statuses forbid it); cancelled timestamp coherence; P11 non-negative generation/dispatch/recovery counters; ownership coherence (`(execution_owner is null) = (lease_expires_at is null)`, and terminal rows have no owner). Indexes: `ix_execution_operations_account_created`, `ix_execution_operations_project_id`, `ix_execution_operations_status`, partial `ix_execution_operations_recovery_candidates` on `started_at` for running/cancellation-requested rows, partial `ix_execution_operations_dispatch_candidates` on `created_at` for queued rows. Foreign keys use `ON DELETE restrict` while UD04 retention is unresolved.
 
 ### Entity: `execution_operation_attempts` (IMPLEMENTED in P06)
 
