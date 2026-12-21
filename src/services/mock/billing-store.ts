@@ -114,6 +114,7 @@ export function billingRecordFromLegacySubscription(
       consumedOperationIds: [],
     },
     paymentMethod: null,
+    extraUsagePurchasing: 'available',
     transactions: [],
     quotes: [],
     payments: [],
