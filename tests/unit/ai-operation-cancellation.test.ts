@@ -25,6 +25,15 @@ vi.mock('@/server/ai/operations-store', () => {
     sourceRevisions: {},
     attemptCount: 0,
     workerJobId: null,
+    executionOwner: 'interactive:test-owner',
+    executionGeneration: 1,
+    leaseExpiresAt: new Date(1_000),
+    lastHeartbeatAt: new Date(0),
+    dispatchAttempts: 0,
+    lastDispatchAt: null,
+    recoveryAttempts: 0,
+    lastRecoveryAt: null,
+    interruptionReason: null,
     executableInput: null,
     result: null,
     errorCode: null,
@@ -71,10 +80,14 @@ describe('interactive operation caller cancellation', () => {
     })
 
     expect(outcome).toMatchObject({ ok: false, reason: 'unavailable' })
-    expect(finalizeOperationSuccess).toHaveBeenCalledWith(operationId, {
-      operationType: 'discovery.analyze-idea',
-      result,
-    })
+    expect(finalizeOperationSuccess).toHaveBeenCalledWith(
+      operationId,
+      {
+        operationType: 'discovery.analyze-idea',
+        result,
+      },
+      { owner: expect.stringMatching(/^interactive:/), generation: 1 },
+    )
   })
 
   it('forwards an external abort signal and records one cancelled outcome', async () => {

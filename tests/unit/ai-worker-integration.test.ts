@@ -23,6 +23,7 @@ import {
   listUsageRecordsForOperation,
 } from '@/server/ai/operations-store'
 import { stopAiOperationQueueProducer } from '@/server/ai/queue'
+import { createAiOperationQueuePort } from '@/server/ai/queue'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
 import { startAiWorker, type AiWorkerRuntimeHandle } from '@/server/ai/worker-runtime'
 import { completeDiscovery, createDraftProject } from '@/server/project-lifecycle'
@@ -72,6 +73,7 @@ function structuredResponse(output: unknown) {
 describe.runIf(HAS_INTEGRATION_ENV)('P06 pg-boss durable AI worker (PostgreSQL)', () => {
   const actors: ProjectIntegrationActor[] = []
   const structuredGenerator = vi.fn<StructuredGenerator>()
+  const queueName = `ai-operation-execute-p06-${globalThis.crypto.randomUUID().slice(0, 8)}`
   let owner: ProjectIntegrationActor
   let other: ProjectIntegrationActor
   let worker: AiWorkerRuntimeHandle | null = null
@@ -79,6 +81,12 @@ describe.runIf(HAS_INTEGRATION_ENV)('P06 pg-boss durable AI worker (PostgreSQL)'
   const workerOverrides = {
     structuredGenerator,
     limits: { timeoutMs: 2_000, maxOutputTokens: 500, maxAttempts: 1, backoffBaseMs: 0 },
+  }
+
+  /** Sends into this suite's private queue so no other suite can consume the job. */
+  async function enqueueIsolated(operationId: string): Promise<string | null> {
+    if (!worker) throw new Error('Worker is not running')
+    return createAiOperationQueuePort(worker.boss, queueName).send(operationId)
   }
 
   beforeAll(async () => {
@@ -91,6 +99,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P06 pg-boss durable AI worker (PostgreSQL)'
       pollingIntervalSeconds: 0.5,
       supervise: false,
       stopTimeoutMs: 5_000,
+      queueName,
     })
   })
 
@@ -164,6 +173,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P06 pg-boss durable AI worker (PostgreSQL)'
       owner.accountId,
       { projectId: project.id, confirmedDiscovery: confirmed },
       { structuredGenerator, limits: workerOverrides.limits },
+      enqueueIsolated,
     )
     expect(started.ok).toBe(true)
     if (!started.ok) return
@@ -262,6 +272,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P06 pg-boss durable AI worker (PostgreSQL)'
       owner.accountId,
       { projectId: project.id, confirmedDiscovery: confirmed },
       { structuredGenerator, limits: workerOverrides.limits },
+      enqueueIsolated,
     )
     expect(started.ok).toBe(true)
     if (!started.ok) return
@@ -378,6 +389,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P06 pg-boss durable AI worker (PostgreSQL)'
   it('stops the worker gracefully and idempotently', async () => {
     if (!worker) throw new Error('Worker was not started')
     const handle = worker
+    await handle.boss.deleteQueue(queueName).catch(() => undefined)
     await handle.stop()
     await expect(handle.stop()).resolves.toBeUndefined()
     worker = null
