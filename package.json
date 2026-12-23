@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "node scripts/build.mjs",
     "start": "node .output/server/index.mjs",
     "worker": "tsx worker/index.ts",
     "admin": "tsx scripts/admin.ts",
