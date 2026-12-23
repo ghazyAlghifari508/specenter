@@ -14,6 +14,10 @@ Rules for this backlog:
   regression scenario requires them during final end-to-end verification.
 - This is not a blocker for P11 → P12 handoff.
 
+Suggested execution order (dependency-first): environment and startup → authentication and account → planning workflow → workspace persistence → AI reliability → billing → administration → public functionality → production-specific checks. The phase sections below keep their original intent; the P14 section adds only new scenarios.
+
+Status vocabulary: `PENDING`, `PASSED` (only when actually executed), `FAILED` (only when actually executed), `BLOCKED BY COMMERCIAL CONFIGURATION`, `BLOCKED BY EXTERNAL DEPLOYMENT CONFIGURATION`, `PREVIOUSLY VERIFIED` (user-reported earlier), `NOT APPLICABLE`.
+
 ## Carried forward from P10 (PENDING)
 
 1. Start `pnpm dev` and a fresh `pnpm worker`. Restart any worker that predates
@@ -199,6 +203,196 @@ your own primary account. Nothing here has been executed in a browser.
 Blocked by unresolved commercial policy: the real-money parts of scenarios 8–11
 and any subscription grant/change/revoke or usage-correction scenario. Manual
 verification remains deferred until after P14.
+
+## P14 (PENDING)
+
+All scenarios are pending; none was executed in a browser during P14 implementation. Automated checks already covered startup, health endpoints, headers over HTTP and the backup/restore drill; these scenarios verify them in a real browser/production configuration.
+
+### P14-ENV-01 — Production web startup
+
+- Feature: Production web runtime (Nitro output)
+- Preconditions: `.output/` built from the final tree; production-like environment.
+- Action: start the web process and open `/`.
+- Expected: the landing page renders without a hydration error or 500.
+- Evidence: server log shows startup; page content visible.
+- Status: PENDING
+- Configuration dependency: `APP_URL`, `BETTER_AUTH_URL`, `DATABASE_URL`, `BETTER_AUTH_SECRET`.
+
+### P14-ENV-02 — Worker startup, readiness and shutdown
+
+- Feature: Supervised worker
+- Preconditions: web running; disposable queued work if desired.
+- Action: start `pnpm worker` (or the compose worker), watch logs, then send Ctrl+C.
+- Expected: queue subscription, initial recovery cycle, `ready` heartbeat; on stop it drains, stops fetching, closes resources once and exits within the shutdown timeout.
+- Evidence: worker logs; `/admin/system-health` shows a fresh ready worker while running and stale/unknown after stopping.
+- Status: PENDING
+- Configuration dependency: `DATABASE_URL`; optional `AI_*` reliability values.
+
+### P14-ENV-03 — Readiness and configuration diagnostics
+
+- Feature: Health endpoints
+- Preconditions: web running.
+- Action: open `/api/health` and `/api/ready`; then temporarily unset a required production value in a disposable environment.
+- Expected: liveness always `{"status":"ok"}` while the process is up; readiness 200 `ready` when valid and 503 `unavailable` when invalid; no secret or stack trace appears.
+- Evidence: HTTP status and body.
+- Status: PENDING
+- Configuration dependency: required core values.
+
+### P14-AUTH-01 — Google OAuth production callback
+
+- Feature: Authentication
+- Preconditions: production domain with HTTPS; provider console redirect URI
+  `https://<domain>/api/auth/callback/google`.
+- Action: sign in with Google.
+- Expected: redirect succeeds, session cookie is HttpOnly/Secure, user lands in the app.
+- Evidence: provider console, browser cookie panel (name only), app session.
+- Status: BLOCKED BY EXTERNAL DEPLOYMENT CONFIGURATION
+- Configuration dependency: `GOOGLE_CLIENT_ID/SECRET`, `APP_URL`, `BETTER_AUTH_URL`.
+
+### P14-AUTH-02 — GitHub OAuth production callback
+
+- Same as P14-AUTH-01 with `/api/auth/callback/github` and GitHub credentials.
+- Status: BLOCKED BY EXTERNAL DEPLOYMENT CONFIGURATION
+
+### P14-AUTH-03 — Session persistence, switching and logout
+
+- Feature: Account lifecycle
+- Preconditions: at least two test accounts.
+- Action: sign in, refresh, reopen in another tab, switch account, sign out.
+- Expected: canonical account data only; no admin data leaks between accounts; logout clears the session.
+- Evidence: UI state and network responses.
+- Status: PENDING
+
+### P14-CONTACT-01 — Contact without configured delivery
+
+- Feature: Public contact form
+- Preconditions: `CONTACT_DELIVERY_WEBHOOK_URL` unset.
+- Action: fill valid fields and send.
+- Expected: an honest failure message ("Message delivery isn't available right now..."), no "Message sent" state, values preserved.
+- Evidence: UI message; server log shows no PII.
+- Status: PENDING
+- Configuration dependency: contact delivery.
+
+### P14-CONTACT-02 — Contact with configured delivery
+
+- Feature: Public contact form
+- Preconditions: an operator test webhook is configured; `pnpm dev` restarted.
+- Action: send a valid message.
+- Expected: "Message sent" appears only after the adapter accepted it; the webhook receives one bounded JSON payload with the documented fields.
+- Evidence: webhook receipt; UI success.
+- Status: PENDING
+- Configuration dependency: `CONTACT_DELIVERY_WEBHOOK_URL`, optional token.
+
+### P14-CONTACT-03 — Contact abuse protection
+
+- Feature: Public contact form
+- Preconditions: delivery configured.
+- Action: submit the same message twice, then more than five messages within ten minutes.
+- Expected: the duplicate is idempotent (no second delivery); further submissions show the rate-limit message.
+- Evidence: webhook receipt count; UI messages.
+- Status: PENDING
+
+### P14-SEC-01 — Security headers and CSP in a browser
+
+- Feature: Security headers
+- Preconditions: production-like server.
+- Action: open the app, DevTools Network/Console, visit public, workspace, Design preview, editing mode and a Snap checkout.
+- Expected: CSP, nosniff, frame denial, referrer and permissions policies present; no CSP violations for legitimate features; design preview still sandboxed.
+- Evidence: response headers and console.
+- Status: PENDING
+
+### P14-SEC-02 — Cross-account spot check in the browser
+
+- Feature: Ownership boundaries
+- Preconditions: two test accounts, one project owned by A.
+- Action: as B, try the project URL, an artifact version id, an operation id and a payment order id from A.
+- Expected: not found/denied with no existence disclosure; no data renders.
+- Evidence: UI and network results.
+- Status: PENDING
+
+### P14-BACKUP-01 — Operator backup
+
+- Feature: Backup procedure
+- Preconditions: production-like `DATABASE_URL`; `PG_BIN` if needed.
+- Action: run `pnpm db:backup -- --out <dir>`.
+- Expected: a non-empty timestamped dump appears; no credential is printed.
+- Evidence: file path and size.
+- Status: PENDING
+
+### P14-BACKUP-02 — Operator restore into a separate database
+
+- Feature: Restoration
+- Preconditions: the P14-BACKUP-01 artifact; a separate disposable database.
+- Action: run `pnpm db:restore -- --file <dump> --target <disposable-url> --yes`.
+- Expected: restore succeeds; schema/data verify; the configured database is never targeted (the script refuses).
+- Evidence: restore output and verification queries.
+- Status: PENDING
+- Note: never restore over your existing database.
+
+### P14-OPS-01 — Worker health evidence
+
+- Feature: Administrative health
+- Preconditions: administrator account; worker running.
+- Action: open `/admin/system-health`; stop the worker; wait past the freshness bound.
+- Expected: fresh `ready` while running; stale/unknown after stopping (never "offline because idle").
+- Evidence: page state.
+- Status: PENDING
+
+### P14-OPS-02 — Bounded Sentry test event
+
+- Feature: Monitoring
+- Preconditions: a configured, operator-owned Sentry project.
+- Action: trigger one explicitly identified test error and confirm receipt.
+- Expected: exactly one event with no private project content, tokens or payment payloads.
+- Evidence: Sentry event id.
+- Status: BLOCKED BY EXTERNAL DEPLOYMENT CONFIGURATION
+
+### P14-DEPLOY-01 — HTTPS, domain and reverse proxy
+
+- Feature: Caddy/TLS
+- Preconditions: approved domain pointing at the host.
+- Action: open `https://<domain>`; check HTTP redirects to HTTPS; check `/api/health` and `/api/ready`.
+- Expected: valid certificate, redirect, healthy endpoints, HSTS present over HTTPS.
+- Evidence: certificate details and headers.
+- Status: BLOCKED BY EXTERNAL DEPLOYMENT CONFIGURATION
+- Configuration dependency: `APP_DOMAIN`.
+
+### P14-DEPLOY-02 — Reverse proxy behavior
+
+- Feature: Caddy
+- Preconditions: deployed stack.
+- Action: run a long AI streaming operation behind the proxy; send an oversized request body.
+- Expected: streaming is not buffered; oversized bodies are rejected; worker and PostgreSQL are not reachable publicly.
+- Evidence: proxy/access logs and response behavior.
+- Status: BLOCKED BY EXTERNAL DEPLOYMENT CONFIGURATION
+
+### P14-BILL-01 — Commercial checkout honesty
+
+- Feature: Billing
+- Preconditions: unapproved prices (current state).
+- Action: open pricing/checkout for each paid plan.
+- Expected: checkout is unavailable with an honest explanation; no charge is created; Free entitlement still works.
+- Evidence: UI and payment order table (no new order).
+- Status: BLOCKED BY COMMERCIAL CONFIGURATION
+- Configuration dependency: `MIDTRANS_PRICE_*`, UD01/UD02/UD03/UD09.
+
+### P14-RELEASE-01 — Final critical workflow regression
+
+- Feature: Whole product
+- Preconditions: all earlier pending scenarios reviewed; disposable project.
+- Action: create a project, complete Discovery, Tech Stack, Feature Canvas, Wireframe, Spec, AC, Design and Build; refresh; open in a second browser; export.
+- Expected: no artifact loss or phantom state; honest deferred assistant behavior; export matches canonical content.
+- Evidence: notes per step.
+- Status: PENDING
+
+### P14-RELEASE-02 — Deferred capability honesty
+
+- Feature: Workspace assistant / CLI
+- Preconditions: any project with a workspace.
+- Action: open the assistant panel and the CLI/implementation surface.
+- Expected: the panel identifies local preview behavior, does not claim provider AI, and CLI progress cannot mutate canonical Build progress.
+- Evidence: screenshots/text.
+- Status: PENDING
 
 ## Extension template for P12–P14
 

@@ -4,27 +4,27 @@
 
 ### CONFIRMED ACTIVE Capabilities
 
-| Capability                                                             | Entry Point                                                     | Evidence Classification               |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------- |
-| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                           | CONFIRMED ACTIVE                      |
-| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`               | CONFIRMED ACTIVE (P03: Better Auth)   |
-| Onboarding                                                             | `src/routes/onboarding.tsx`                                     | CONFIRMED ACTIVE (P03: server-backed) |
-| Account settings                                                       | `src/routes/_user/settings/`                                    | CONFIRMED ACTIVE (mock)               |
-| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/`    | CONFIRMED ACTIVE                      |
-| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`            | CONFIRMED ACTIVE                      |
-| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`           | CONFIRMED ACTIVE                      |
-| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`             | CONFIRMED ACTIVE                      |
-| Wireframe (embedded in Features workspace)                             | `src/features/wireframe/` (consumed by feature-canvas-page.tsx) | CONFIRMED ACTIVE                      |
-| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`                  | CONFIRMED ACTIVE                      |
-| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                   | CONFIRMED ACTIVE                      |
-| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`               | CONFIRMED ACTIVE                      |
-| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE                      |
-| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE                      |
-| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE                      |
+| Capability                                                             | Entry Point                                                     | Evidence Classification                           |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------- |
+| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                           | CONFIRMED ACTIVE                                  |
+| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`               | CONFIRMED ACTIVE (P03: Better Auth)               |
+| Onboarding                                                             | `src/routes/onboarding.tsx`                                     | CONFIRMED ACTIVE (P03: server-backed)             |
+| Account settings                                                       | `src/routes/_user/settings/`                                    | CONFIRMED ACTIVE (mock)                           |
+| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/`    | CONFIRMED ACTIVE                                  |
+| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`            | CONFIRMED ACTIVE                                  |
+| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`           | CONFIRMED ACTIVE                                  |
+| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`             | CONFIRMED ACTIVE                                  |
+| Wireframe (embedded in Features workspace)                             | `src/features/wireframe/` (consumed by feature-canvas-page.tsx) | CONFIRMED ACTIVE                                  |
+| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`                  | CONFIRMED ACTIVE                                  |
+| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                   | CONFIRMED ACTIVE                                  |
+| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`               | CONFIRMED ACTIVE                                  |
+| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE                                  |
+| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE                                  |
+| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE                                  |
 | Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (server billing; mock test-only) |
-| Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock)               |
-| Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE                      |
-| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock)               |
+| Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock)                           |
+| Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE                                  |
+| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock)                           |
 
 ### CONDITIONAL Capabilities
 
@@ -93,20 +93,20 @@
 
 ### Domain Responsibilities
 
-| Domain                  | Responsibility                                                  | Owned Data                                 | Implementation Phase |
-| ----------------------- | --------------------------------------------------------------- | ------------------------------------------ | -------------------- |
-| **Auth & Account**      | Authentication, session management, account profile, onboarding | Users, sessions, accounts, OAuth links     | P03                  |
-| **Project Management**  | Project CRUD, lifecycle, ownership, planning stages             | Projects                                   | P04                  |
-| **Discovery**           | Adaptive Q&A, idea analysis, confirmed context                  | Discovery drafts, confirmed context        | P05                  |
-| **Tech Stack**          | Stack recommendation, selection, compatibility                  | Tech stack drafts, selections              | P05                  |
-| **Feature Canvas**      | Feature/subfeature hierarchy, graph layout, wireframe           | Feature graph, wireframe state             | P07                  |
-| **PRD & AC**            | Document editing, version history, generation                   | PRD documents, AC documents, versions      | P08                  |
-| **Design**              | Screen-based design, HTML artifact, editing                     | Design artifacts, screens, proposals       | P09                  |
-| **Build**               | Task decomposition, dependencies, kanban, canvas                | Task plans, tasks, phases                  | P10                  |
-| **Workspace Assistant** | Composer, proposals, conversation history                       | Conversations, proposals                   | P08–P10              |
-| **AI Execution**        | Operation registration, provider dispatch, output validation    | Execution records, operation metadata      | P06                  |
+| Domain                  | Responsibility                                                  | Owned Data                                          | Implementation Phase |
+| ----------------------- | --------------------------------------------------------------- | --------------------------------------------------- | -------------------- |
+| **Auth & Account**      | Authentication, session management, account profile, onboarding | Users, sessions, accounts, OAuth links              | P03                  |
+| **Project Management**  | Project CRUD, lifecycle, ownership, planning stages             | Projects                                            | P04                  |
+| **Discovery**           | Adaptive Q&A, idea analysis, confirmed context                  | Discovery drafts, confirmed context                 | P05                  |
+| **Tech Stack**          | Stack recommendation, selection, compatibility                  | Tech stack drafts, selections                       | P05                  |
+| **Feature Canvas**      | Feature/subfeature hierarchy, graph layout, wireframe           | Feature graph, wireframe state                      | P07                  |
+| **PRD & AC**            | Document editing, version history, generation                   | PRD documents, AC documents, versions               | P08                  |
+| **Design**              | Screen-based design, HTML artifact, editing                     | Design artifacts, screens, proposals                | P09                  |
+| **Build**               | Task decomposition, dependencies, kanban, canvas                | Task plans, tasks, phases                           | P10                  |
+| **Workspace Assistant** | Composer, proposals, conversation history                       | Conversations, proposals                            | P08–P10              |
+| **AI Execution**        | Operation registration, provider dispatch, output validation    | Execution records, operation metadata               | P06                  |
 | **Billing & Usage**     | Subscriptions, usage accounting, plan enforcement               | Subscriptions, payment orders, usage periods/ledger | P12                  |
-| **Admin**               | User management, operational oversight                          | (Derived from authoritative data)          | P13                  |
+| **Admin**               | User management, operational oversight                          | (Derived from authoritative data)                   | P13                  |
 
 ## Authentication and Authorization
 
@@ -425,17 +425,17 @@ P00 documented "Free has 3 projects". Current source code confirms **Free = 1 pr
 
 ## Confirmed Infrastructure Requirements
 
-| Component        | Status                      | Phase                                 |
-| ---------------- | --------------------------- | ------------------------------------- |
-| PostgreSQL       | Dormant                     | P02                                   |
-| Drizzle ORM      | Dormant                     | P02                                   |
-| Better Auth      | Active (OAuth + sessions)   | P03                                   |
-| 9Router / AI SDK | Dormant                     | P06                                   |
-| pg-boss          | Dormant                     | P06 (worker foundations) / P11 (full) |
-| Midtrans         | Active (sandbox; real checkout + verified notifications) | P12                    |
-| Pino             | Dormant                     | P14                                   |
-| Sentry           | Partially active (dev only) | P14                                   |
-| Caddy            | Planned                     | P14                                   |
+| Component        | Status                                                   | Phase                                 |
+| ---------------- | -------------------------------------------------------- | ------------------------------------- |
+| PostgreSQL       | Dormant                                                  | P02                                   |
+| Drizzle ORM      | Dormant                                                  | P02                                   |
+| Better Auth      | Active (OAuth + sessions)                                | P03                                   |
+| 9Router / AI SDK | Dormant                                                  | P06                                   |
+| pg-boss          | Dormant                                                  | P06 (worker foundations) / P11 (full) |
+| Midtrans         | Active (sandbox; real checkout + verified notifications) | P12                                   |
+| Pino             | Dormant                                                  | P14                                   |
+| Sentry           | Partially active (dev only)                              | P14                                   |
+| Caddy            | Planned                                                  | P14                                   |
 
 ## P13 Administrative Architecture
 
@@ -447,3 +447,11 @@ P00 documented "Free has 3 projects". Current source code confirms **Free = 1 pr
 - **Presentation:** the existing admin shell, pages, tables, dialogs and filters are preserved; only data sources and unavailable-action states changed.
 
 Full reference: [administration.md](administration.md).
+
+## P14 Production Server Entry
+
+- `src/server.ts` wraps the TanStack Start handler with two cross-cutting responsibilities: minimal public liveness/readiness endpoints (`/api/health`, `/api/ready`) and baseline security headers (CSP with documented exceptions, nosniff, frame denial, referrer and permissions policies, HTTPS-only HSTS).
+- Readiness validates the classified production configuration (`src/server/config/production.ts`) and performs a bounded database probe through the shared pool. Detailed health stays behind administrative authorization.
+- Contact delivery is a server-only boundary (`src/server/contact/`) exposed through `src/services/contact-functions.ts`; the client imports only the contract and the transport adapter. Vite import protection enforces the boundary.
+- Production tooling: `scripts/build.mjs` (deterministic production JSX transform), `scripts/migrate.mjs` (controlled migration entry), `scripts/backup-db.mjs`, `scripts/restore-db.mjs` and `scripts/p14-backup-drill.mjs`.
+- Deployment assets: `infrastructure/Dockerfile`, `compose.yml` and `Caddyfile`; operational documentation in [deployment.md](deployment.md), [security.md](security.md), [operations.md](operations.md), [backup-restore.md](backup-restore.md) and [release-readiness.md](release-readiness.md).

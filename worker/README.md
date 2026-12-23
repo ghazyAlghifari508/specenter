@@ -216,3 +216,21 @@ unknown liveness, never as an active worker. Multiple worker instances are
 independent rows. Writes are best effort: a database failure is logged and does
 not crash the worker. Rows are retained as operational history; no automatic
 deletion policy is introduced.
+
+## Production supervision (P14)
+
+- Run the worker as its own supervised process (`docker compose` service
+  `worker`, command `pnpm worker`, `init: true`, restart `unless-stopped`).
+  Never start it inside the web process.
+- Stop grace period is 45 s in compose, above `AI_WORKER_SHUTDOWN_TIMEOUT_MS`
+  (default 30 s), so draining and handoff finish before SIGKILL.
+- The compose `migrate` service applies the database chain once before web and
+  worker start; the worker never migrates on its own startup.
+- Logs go to stdout as structured Pino JSON and are collected by the container
+  runtime. No HTTP port is exposed.
+- Health evidence is the persisted `worker_health` heartbeat, not a guessed
+  process state. An idle worker with a fresh heartbeat is ready.
+- Windows console signal delivery differs from Linux containers; graceful
+  shutdown logic is covered by worker integration and signal lifecycle tests.
+  See [deployment](../docs/backend/deployment.md) and
+  [operations](../docs/backend/operations.md).

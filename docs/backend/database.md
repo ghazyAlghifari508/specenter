@@ -262,19 +262,18 @@ Unit tests for database configuration (`tests/unit/database-config.test.ts`) do 
 | Migration generates empty output    | No schema changes detected                 | Normal when schema is unchanged        |
 | Tests fail with DB connection error | Test running without DATABASE_URL          | Only `database-config.test.ts` is unit |
 
-
 ## P12 Billing Tables
 
 Migration `0012_sudden_chat` adds five tables (full field reference in
 [data-model.md](data-model.md#p12-billing-entities-implemented)):
 
-| Table            | Purpose                                                        |
-| ---------------- | -------------------------------------------------------------- |
+| Table            | Purpose                                                           |
+| ---------------- | ----------------------------------------------------------------- |
 | `subscriptions`  | One effective subscription per application account (Free default) |
-| `payment_orders` | Immutable purchase snapshot + Midtrans order identity/state    |
-| `payment_events` | Verified provider evidence and deterministic deduplication      |
-| `usage_periods`  | Commercial usage period, allowance, reserved/consumed totals    |
-| `usage_ledger`   | One reservation/settlement row per logical AI operation         |
+| `payment_orders` | Immutable purchase snapshot + Midtrans order identity/state       |
+| `payment_events` | Verified provider evidence and deterministic deduplication        |
+| `usage_periods`  | Commercial usage period, allowance, reserved/consumed totals      |
+| `usage_ledger`   | One reservation/settlement row per logical AI operation           |
 
 Operational notes:
 
@@ -319,3 +318,14 @@ Migration `drizzle/0013_strong_killraven.sql` (applied; rerun is a no-op):
 - `worker_health`: one row per worker instance with readiness state and bounded heartbeat timestamps.
 
 No existing table is altered, and no account, subscription, payment, usage or execution record is duplicated. Details: [administration.md](administration.md).
+
+## P14 Production Operations
+
+- **Controlled migration entry:** `scripts/migrate.mjs` applies the committed chain with drizzle-orm's migrator (no drizzle-kit needed at runtime) and is idempotent. Web and worker instances never migrate on startup. Local development may still use `pnpm db:migrate`.
+- **Backup and restore:** `pnpm db:backup`, `pnpm db:restore` and `pnpm db:drill` ([backup-restore.md](backup-restore.md)). The executed drill preserved 27 tables, 40 foreign keys, 87 indexes, 14 migrations and representative data into a separate disposable database.
+- **Connection budget (documented, not a capacity guarantee):**
+  - web: application pool max 10 + send-only pg-boss producer pool max 2 = 12;
+  - worker: application pool max 10 + pg-boss pool max 4 (concurrency 2) = 14;
+  - migrate/admin/backup/verification: short-lived process-local connections.
+  - A default PostgreSQL `max_connections=100` comfortably fits one web + one worker; additional worker instances add 14 each. This is an estimate for the approved single-host topology, not a load-tested limit.
+- **Readiness:** `/api/ready` performs a bounded `SELECT 1` through the shared pool and always releases its client exactly once.

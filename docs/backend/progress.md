@@ -2,41 +2,43 @@
 
 ## Current State
 
-| Field                  | Value                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| Current branch         | `fullstack`                                                                                |
-| Baseline commit        | `5617043`                                                                                  |
-| P04 starting HEAD      | `1a64116`                                                                                  |
-| P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                           |
-| P05 starting HEAD      | `a1bc96a`                                                                                  |
-| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                                |
-| P06 starting HEAD      | `71e2f60`                                                                                  |
-| P07 starting HEAD      | `2f49694`                                                                                  |
-| P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                         |
-| P08 starting HEAD      | `8a7b870`                                                                                  |
-| Latest completed phase | P13 (implementation and automated verification; manual verification deferred to after P14) |
-| Current phase          | P13 (implementation complete; commercial configuration and manual verification pending)    |
-| Next phase             | P14 — Production Hardening & Release                                                       |
-| Outstanding blockers   | None technical                                                                             |
-| Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)                  |
+| Field                  | Value                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| Current branch         | `fullstack`                                                                             |
+| Baseline commit        | `5617043`                                                                               |
+| P04 starting HEAD      | `1a64116`                                                                               |
+| P04 final commit       | `2bdc825` (user subsequently pushed; P05 started from `a1bc96a`)                        |
+| P05 starting HEAD      | `a1bc96a`                                                                               |
+| P05 final commit       | `71e2f60` (user-reported manual P05 verification succeeded)                             |
+| P06 starting HEAD      | `71e2f60`                                                                               |
+| P07 starting HEAD      | `2f49694`                                                                               |
+| P07 final commit       | `400e3e2` + `306968c`; user-reported manual verification succeeded                      |
+| P08 starting HEAD      | `8a7b870`                                                                               |
+| Latest completed phase | P14 (implementation and automated verification; manual verification deferred)           |
+| Current phase          | P14 (implementation complete; commercial configuration and manual verification pending) |
+| Next phase             | None — P00–P14 implementation complete                                                  |
+| Outstanding blockers   | None technical                                                                          |
+| Pending decisions      | See `decisions.md` (UD01–UD09; UD05 version retention remains unresolved)               |
 
 ## Phase History
 
-| Phase | Status                                                                       | Branch      | SHA                             |
-| ----- | ---------------------------------------------------------------------------- | ----------- | ------------------------------- |
-| P00   | ✅ Complete                                                                  | `fullstack` | `bc149fe`                       |
-| P01   | ✅ Complete                                                                  | `fullstack` | `5617043`                       |
-| P02   | ✅ Complete                                                                  | `fullstack` | (see commits)                   |
-| P03   | ✅ Complete (implementation)                                                 | `fullstack` | (see commits)                   |
-| P04   | ✅ Complete (implementation)                                                 | `fullstack` | `2bdc825` + user push `a1bc96a` |
-| P05   | ✅ Complete (implementation; user-reported manual verified)                  | `fullstack` | `71e2f60`                       |
-| P06   | ✅ Complete (manual UI checklist confirmed by user)                          | `fullstack` | (see commits)                   |
-| P07   | ✅ Complete (implementation; user-reported manual verified)                  | `fullstack` | `400e3e2` + `306968c`           |
-| P08   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P08 commits)                   |
-| P09   | ✅ Complete (manual verification user-confirmed)                             | `fullstack` | (P09 commits)                   |
-| P10   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P10 commits)                   |
-| P11   | Implementation and automated verification complete; manual checklist pending | `fullstack` | (P11 commits)                   |
+| Phase | Status                                                                                                         | Branch      | SHA                             |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------- |
+| P00   | ✅ Complete                                                                                                    | `fullstack` | `bc149fe`                       |
+| P01   | ✅ Complete                                                                                                    | `fullstack` | `5617043`                       |
+| P02   | ✅ Complete                                                                                                    | `fullstack` | (see commits)                   |
+| P03   | ✅ Complete (implementation)                                                                                   | `fullstack` | (see commits)                   |
+| P04   | ✅ Complete (implementation)                                                                                   | `fullstack` | `2bdc825` + user push `a1bc96a` |
+| P05   | ✅ Complete (implementation; user-reported manual verified)                                                    | `fullstack` | `71e2f60`                       |
+| P06   | ✅ Complete (manual UI checklist confirmed by user)                                                            | `fullstack` | (see commits)                   |
+| P07   | ✅ Complete (implementation; user-reported manual verified)                                                    | `fullstack` | `400e3e2` + `306968c`           |
+| P08   | ✅ Complete (manual verification user-confirmed)                                                               | `fullstack` | (P08 commits)                   |
+| P09   | ✅ Complete (manual verification user-confirmed)                                                               | `fullstack` | (P09 commits)                   |
+| P10   | Implementation and automated verification complete; manual checklist pending                                   | `fullstack` | (P10 commits)                   |
+| P11   | Implementation and automated verification complete; manual checklist pending                                   | `fullstack` | (P11 commits)                   |
 | P12   | Implementation and automated verification complete; commercial configuration pending; manual checklist pending | `fullstack` | (P12 commits)                   |
+| P13   | ✅ Complete (implementation and automated verification; manual deferred)                                       | `fullstack` | `9d2e0c8`                       |
+| P14   | ✅ Complete (implementation and automated verification; manual deferred)                                       | `fullstack` | (P14 commits)                   |
 
 ## Branch Summary
 
@@ -185,6 +187,41 @@ Implemented the billing vertical slice on top of the P02–P11 foundation
   history) while production defaults to the canonical service; prototype
   billing remains only as isolated test fixtures. Billing F19 root cause fixed.
 
+## P14 Summary
+
+Completed the final hardening and release-preparation phase (details in
+[phases/P14.md](phases/P14.md), [deployment.md](deployment.md),
+[security.md](security.md), [backup-restore.md](backup-restore.md),
+[operations.md](operations.md) and [release-readiness.md](release-readiness.md)):
+
+- **M21 Contact implemented:** server-side strict validation, bounded fields,
+  header-injection-safe normalization, process-local rate limiting, duplicate
+  idempotency and a provider-neutral HTTPS delivery adapter. Unconfigured
+  delivery reports itself unavailable; no fake success and no database inbox.
+- **Production configuration validation:** `src/server/config/production.ts`
+  classifies required core, optional integrations, commercial and
+  development-only configuration without echoing values.
+- **Health endpoints:** minimal public liveness (`/api/health`) and readiness
+  (`/api/ready`, configuration + bounded database probe) in the server entry.
+- **Security headers:** CSP (documented exceptions), nosniff, frame denial,
+  referrer and permissions policies, and HSTS only over HTTPS.
+- **Confirmed production defect fixed:** the build compiled JSX with the
+  development runtime while the runtime used production React, crashing every
+  SSR page (`jsxDEV is not a function`). `scripts/build.mjs` now forces
+  `NODE_ENV=production` for the Vite build; the production server was re-verified.
+- **Deployment assets hardened:** web+worker+migration image, supervised worker
+  service, controlled migration step, Caddy proxy, healthchecks and graceful
+  stop periods.
+- **Backup/restore:** executable backup and guarded restore scripts plus a real
+  disposable-database drill (27 tables, 40 foreign keys, 87 indexes and 14
+  migrations preserved; representative data and the application read path verified).
+- **Runtime authority audit and honesty cleanup:** deferred assistant behavior is
+  labeled as a local preview; stale prototype copy was corrected; the migration
+  matrix reflects actual runtime behavior.
+- **Verification:** typecheck, lint, focused P14 suites, production build,
+  production server HTTP checks and PostgreSQL checks are recorded in
+  [phases/P14.md](phases/P14.md).
+
 ## Completed Migration Responsibilities
 
 - P03: M01 Auth, M02 Session, M04 Account, M20 Onboarding (see `migration-matrix.md`).
@@ -284,6 +321,23 @@ Implemented the billing vertical slice on top of the P02–P11 foundation
 - Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded).
 - Manual UI checklist: DEFERRED by user decision until after P14 (see `docs/backend/manual-verification.md`).
 
+## Verification Results (P14 final)
+
+- Typecheck (`pnpm typecheck`): PASS.
+- Lint (`pnpm lint`): PASS (0 errors; pre-existing repository warnings only).
+- Focused P14 suites: `tests/unit/p14-contact.test.ts` + `tests/unit/p14-production-config.test.ts` 25 tests PASS; existing `contact.test.tsx` PASS.
+- Heavy UI suites after reliability fixes: `feature-canvas-ui-and-prd` and `prd-document-rendering` 3/3 runs each PASS; `ai-discovery-analysis` 3/3 PASS in isolation.
+- Full unit suite (`pnpm test`, final tree): 1,451 passed, 0 failed, 7 skipped (1,458 total); 163 test files passed, 5 skipped (168).
+- Production build (`pnpm build`): PASS.
+- Production server startup against `.output/`: PASS (`/`, `/admin`, `/api/health`, `/api/ready` and a static asset all 200; security headers present; unauthenticated `/admin` shell exposes no administrative data).
+- PostgreSQL (`node scripts/verify-db.mjs`): PASS (10 passed, 0 failed); `pnpm db:check` PASS; migration rerun applied nothing (14 migrations).
+- Backup/restore drill (`pnpm db:drill`): PASS (27 tables, 40 foreign keys, 87 indexes and 14 migrations matched; representative data, ownership and application read path verified; drill resources removed).
+- Compose static validation: PASS. Container runtime: NOT RUN (Docker daemon unavailable).
+- Dependency audit (`pnpm audit --prod`): 6 findings (3 high, 2 moderate, 1 low), all documented as build-time or non-runtime-reachable; no forced upgrades.
+- Client bundle secret scan: PASS (311 files; no configured server secret in client assets).
+- Automated browser QA / Playwright E2E: NOT RUN (explicitly excluded by phase instructions).
+- Manual P10–P14 UI checklist: PENDING MANUAL VERIFICATION.
+
 ## Remaining Limitations
 
 - P07 uses the configured provider and pg-boss queue for Feature Generation. The original prototype helper is retained for isolated fixtures.
@@ -308,6 +362,11 @@ Implemented the billing vertical slice on top of the P02–P11 foundation
 - Playwright E2E specs still seed legacy mock-session storage; not updated/run (excluded).
 - Worker-backed integration suites were isolated in P11: `ai-worker-integration` runs on a private pg-boss queue namespace with its own enqueue port, and P11 recovery suites scope scans to their test account. Other legacy suites may still share the default queue; they remain at-least-once and are documented as such.
 - P05, P06 and P07 manual verification are user-reported confirmed; P08 was user-confirmed. The P09 manual checklist is in [P09](phases/P09.md).
+- P14: M21 external email delivery requires an operator-configured webhook; no real email was sent during verification. The contact rate limiter is process-local and provides no distributed guarantee.
+- P14: browser-level CSP/header compatibility and visual security checks remain pending manual verification; no browser QA was performed.
+- P14: production deployment, OAuth console configuration, Sentry delivery, TLS issuance, external Midtrans webhook delivery and interactive sandbox settlement remain unverified external configuration.
+- P14: container runtime execution was not verified (Docker daemon unavailable); compose configuration passed static validation and the production server was verified natively.
+- P14: backup destination, retention, encryption and RPO/RTO commitments are unapproved; only the local restore drill is verified.
 
 ## Manual Verification Requirements
 
@@ -323,7 +382,7 @@ Implemented the billing vertical slice on top of the P02–P11 foundation
 - UD02 (usage accounting unit): UNRESOLVED; P06 scope.
 - UD03 (plan entitlements): UNRESOLVED; P12 server enforcement.
 - UD04 (project deletion retention): UNRESOLVED; provisional soft delete implemented; P05 artifacts live on retained project row.
-- UD06 (legacy prototype/P04 overlay migration): UNRESOLVED; legacy `specenter.mock-projects.*`, P04 overlay content and legacy Spec/AC workspace documents preserved untouched/not auto-imported.
+- UD06 (legacy prototype/P04 overlay migration): UNRESOLVED; legacy `specenter.mock-projects.*`, P04 overlay content and legacy Spec/AC workspace documents preserved untouched/not auto-imported. P14 deliberately implemented no automatic migration without approval.
 - UD08 (admin role provisioning): UNRESOLVED; secure boundary only.
 - UD05 (version retention): UNRESOLVED; no pruning or commercial version limits implemented in P08.
 - UD01, UD09 unchanged.

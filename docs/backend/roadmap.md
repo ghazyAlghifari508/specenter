@@ -106,3 +106,10 @@ models, persistent account restrictions, durable audit history and mock
 administration retirement are implemented. Commercial configuration and manual
 verification remain deferred. See [administration.md](administration.md) and
 [phases/P13.md](phases/P13.md).
+
+P14 implementation and automated verification are complete on `fullstack`.
+Contact backend, production configuration validation, health endpoints,
+security headers, deployment assets, backup/restore tooling and the final
+documentation set are prepared. Production deployment, commercial launch and
+the cumulative manual verification have **not** been completed. See
+[release-readiness.md](release-readiness.md) and [phases/P14.md](phases/P14.md).
