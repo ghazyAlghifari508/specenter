@@ -579,7 +579,9 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const { router } = await renderFeatureCanvasRoute({
       projectService,
       prdService: createMockPrdGenerationService(),
-      prdDelayMs: 400,
+      // Long enough that the in-flight assistant state is observable before
+      // the mock completes; the later poll loop waits for the commit.
+      prdDelayMs: 1500,
     })
     await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(4)

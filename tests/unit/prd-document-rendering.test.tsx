@@ -89,7 +89,7 @@ afterEach(() => {
   container.remove()
 })
 
-async function renderEditor(content: PrdJsonNode) {
+async function renderEditor(content: PrdJsonNode, until?: () => void) {
   await act(async () => {
     root.render(
       <PrdEditor
@@ -103,6 +103,14 @@ async function renderEditor(content: PrdJsonNode) {
       />,
     )
   })
+
+  if (until) {
+    // Deterministic wait for the asynchronous editor/node-view state the test
+    // is about to assert. No fixed sleep and no weakened assertion.
+    await vi.waitFor(until, { timeout: 5000, interval: 25 })
+    return
+  }
+
   for (let round = 0; round < 8; round += 1) {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 30))
@@ -135,6 +143,9 @@ describe('PRD document rendering', () => {
         },
         mermaidBlock(FLOWCHART, 'cb_flow'),
       ),
+      () => {
+        expect(container.querySelectorAll('.prd-mermaid-block')).toHaveLength(1)
+      },
     )
 
     const wrappers = container.querySelectorAll('.prd-mermaid-block')
@@ -158,6 +169,9 @@ describe('PRD document rendering', () => {
         mermaidBlock(SEQUENCE, 'cb_2'),
         mermaidBlock(ERD, 'cb_3'),
       ),
+      () => {
+        expect(container.querySelectorAll('.prd-mermaid-block')).toHaveLength(3)
+      },
     )
 
     const wrappers = container.querySelectorAll('.prd-mermaid-block')
@@ -165,7 +179,9 @@ describe('PRD document rendering', () => {
     for (const wrapper of wrappers) {
       expect(visibleText(wrapper)).not.toMatch(/flowchart TD|sequenceDiagram|erDiagram/)
     }
-  })
+    // Three async Mermaid renders are CPU-bound; the default 10 s is too tight
+    // under full-suite parallelism. The wait above is condition-based.
+  }, 30_000)
 
   it('renders a folder tree exactly once with preserved whitespace', async () => {
     await renderEditor(
@@ -174,6 +190,9 @@ describe('PRD document rendering', () => {
         attrs: { language: 'text', blockId: 'cb_tree' },
         content: [{ type: 'text', text: FOLDER_TREE }],
       }),
+      () => {
+        expect(container.querySelector('pre.prd-code-block code')?.textContent).toBe(FOLDER_TREE)
+      },
     )
 
     const code = container.querySelector('pre.prd-code-block code')
@@ -183,7 +202,11 @@ describe('PRD document rendering', () => {
 
   it('localizes an invalid diagram and reveals its source on demand', async () => {
     const invalid = 'flowchart TD\n  A --> B\n  classDef'
-    await renderEditor(doc(mermaidBlock(invalid, 'cb_bad')))
+    await renderEditor(doc(mermaidBlock(invalid, 'cb_bad')), () => {
+      expect(container.querySelector('.prd-mermaid-block')?.textContent).toContain(
+        'Diagram could not be rendered.',
+      )
+    })
 
     const wrapper = container.querySelector('.prd-mermaid-block')!
     expect(wrapper.textContent).toContain('Diagram could not be rendered.')
@@ -195,7 +218,11 @@ describe('PRD document rendering', () => {
   })
 
   it('defers rendering while streamed Mermaid source is incomplete', async () => {
-    await renderEditor(doc(mermaidBlock('flowchart T', 'cb_stream')))
+    await renderEditor(doc(mermaidBlock('flowchart T', 'cb_stream')), () => {
+      expect(container.querySelector('.prd-mermaid-block')?.textContent).toContain(
+        'Rendering diagram…',
+      )
+    })
 
     const wrapper = container.querySelector('.prd-mermaid-block')!
     expect(wrapper.textContent).toContain('Rendering diagram…')

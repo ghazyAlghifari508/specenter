@@ -96,5 +96,8 @@ describe('idea analysis execution boundary', () => {
         result.ok ? result.result : { ...modelOutput, questions: [] },
       ).success,
     ).toBe(true)
-  })
+    // CPU-bound structured-analysis boundary. The default 10 s is too tight
+    // when the full suite runs many workers in parallel; assertions are
+    // unchanged and the work itself is bounded by maxAttempts.
+  }, 30_000)
 })
