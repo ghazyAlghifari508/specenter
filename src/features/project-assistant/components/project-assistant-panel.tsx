@@ -354,7 +354,12 @@ export function ProjectAssistantPanel({
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-border px-3.5">
         <DropdownMenu>
           <DropdownMenuTrigger className="inline-flex min-w-0 items-center gap-1.5 rounded-[5px] text-left text-[15px] leading-[22px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent">
-            <span className="truncate">AI assistant</span>
+            <span
+              className="truncate"
+              title="Local assistant: replies are generated deterministically in your browser; no external AI provider is called."
+            >
+              AI assistant
+            </span>
             {conversations.length > 1 ? (
               <ChevronDown className="size-3.5 shrink-0 text-foreground-muted" aria-hidden="true" />
             ) : null}
@@ -456,6 +461,10 @@ export function ProjectAssistantPanel({
               </h3>
               <p className="mx-auto mt-1.5 max-w-[240px] text-[13px] leading-[20px] text-foreground-secondary">
                 {emptyStateDescription(target)}
+              </p>
+              <p className="mx-auto mt-3 max-w-[240px] text-[12px] leading-[18px] text-foreground-muted">
+                Local assistant preview: replies and proposals are generated deterministically in
+                your browser. No external AI model is called.
               </p>
             </div>
           </div>

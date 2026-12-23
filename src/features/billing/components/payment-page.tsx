@@ -2,7 +2,11 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Button, getButtonClassName } from '@/components/ui/button'
 import { formatMoney } from '@/features/billing/domain/billing-catalog'
-import { readCheckoutIntent, refreshCheckoutIntent, writeCheckoutIntent } from '@/features/billing/domain/checkout-intent'
+import {
+  readCheckoutIntent,
+  refreshCheckoutIntent,
+  writeCheckoutIntent,
+} from '@/features/billing/domain/checkout-intent'
 import { findInvoice, findPayment, findQuote } from '@/features/billing/domain/payment-selectors'
 import { formatBillingDate } from '@/features/billing/domain/subscription-policy'
 import {
@@ -135,7 +139,7 @@ function PaymentPageContent({
   if (query.isPending) {
     return (
       <StatusCard title="Loading payment" actions={null} titleRef={headingRef}>
-        <p role="status">Resolving the simulated payment attempt…</p>
+        <p role="status">Resolving the payment attempt…</p>
       </StatusCard>
     )
   }

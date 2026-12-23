@@ -7,7 +7,7 @@ export const Route = createFileRoute('/admin/')({
       { title: 'Admin overview — Specenter' },
       {
         name: 'description',
-        content: 'Synthetic platform metrics for the Specenter administrative prototype.',
+        content: 'Platform overview for authorized Specenter administrators.',
       },
     ],
   }),

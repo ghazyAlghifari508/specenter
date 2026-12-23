@@ -4,9 +4,13 @@ import { useAccountRestrictionQuery } from '../hooks/use-account-restriction'
 import { AccountRestrictedScreen } from './account-restricted-screen'
 
 /**
- * User-application restriction gate. Reads only the signed-in account's
- * simulated restriction. Read failures fail open so a prototype storage issue
- * cannot lock an account out of the ordinary application.
+ * User-application restriction gate. Reads the signed-in account's persisted
+ * restriction from the canonical server read model.
+ *
+ * This is a presentation gate only: restricted accounts are still rejected by
+ * server-side enforcement on every protected mutation. A read failure
+ * therefore fails open here instead of locking an account out of the ordinary
+ * application on a transient error.
  */
 export function AccountRestrictionGate({
   accountId,

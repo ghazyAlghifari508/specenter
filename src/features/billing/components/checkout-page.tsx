@@ -274,7 +274,7 @@ export function CheckoutPage({
             Checkout
           </h1>
           <p className="text-[13px] leading-[19px] text-foreground-secondary md:text-[14px] md:leading-[21px]">
-            Review the simulated payment details before continuing.
+            Review the payment details before continuing.
           </p>
         </header>
 

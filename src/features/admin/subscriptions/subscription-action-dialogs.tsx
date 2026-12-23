@@ -516,7 +516,7 @@ export function RevokeSubscriptionDialog({
           <AlertDialogTitle>Revoke subscription?</AlertDialogTitle>
           <AlertDialogDescription>
             {userDisplayName ? `${userDisplayName} loses ` : 'The account loses '}
-            paid access immediately. This cannot be undone from the admin prototype.
+            paid access immediately. This cannot be undone from the admin console.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
