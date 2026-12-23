@@ -1,9 +1,17 @@
 import '@tanstack/react-start/server-only'
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { CoreApi, Snap } from 'midtrans-client'
+import * as MidtransModule from 'midtrans-client'
+import type { CoreApi, Snap } from 'midtrans-client'
 import { z } from 'zod'
 import { getServerEnv } from '@/server/env'
 import { createServerLogger } from '@/server/logger'
+
+// `midtrans-client` is CommonJS (`module.exports = { Snap, CoreApi, ... }`).
+// Vite's dev SSR module runner exposes that object as `default`, while the
+// production bundle also provides named exports. Widening the namespace with an
+// optional `default` keeps both runtimes working without an unsafe assertion.
+const midtransRuntime: typeof MidtransModule & { default?: typeof MidtransModule } = MidtransModule
+const { Snap: SnapClient, CoreApi: CoreApiClient } = midtransRuntime.default ?? midtransRuntime
 
 const log = createServerLogger({ name: 'midtrans' })
 
@@ -76,7 +84,7 @@ function createMidtransClients(settings: MidtransSettings): { snap: Snap; core: 
     serverKey: settings.serverKey,
     clientKey: settings.clientKey,
   }
-  return { snap: new Snap(options), core: new CoreApi(options) }
+  return { snap: new SnapClient(options), core: new CoreApiClient(options) }
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
