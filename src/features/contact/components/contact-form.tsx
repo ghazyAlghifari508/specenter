@@ -17,7 +17,8 @@ import {
   type ContactFormValues,
   type ContactTopic,
 } from '@/features/contact/contact-schema'
-import { submitContactMessage, type ContactSubmissionService } from '@/services/mock/contact'
+import type { ContactSubmissionFailureReason, ContactSubmissionService } from '@/services/contact'
+import { serverContactSubmissionService } from '@/services/contact-client'
 
 type SubmissionLifecycle =
   | { status: 'idle' }
@@ -36,10 +37,28 @@ export interface ContactFormProps {
  * Contact message form (`CT04 — Contact Form` & FigCraft validation / loading / error / success states).
  * Preserves user values across topic switches, validation failures, and submission errors.
  */
+/**
+ * Maps the server result union to honest user-facing copy. Only a delivered
+ * message reaches the success state; unconfigured delivery is never shown as
+ * sent.
+ */
+function contactErrorMessage(reason: ContactSubmissionFailureReason): string {
+  switch (reason) {
+    case 'invalid':
+      return 'Please check the form and try again.'
+    case 'rate-limited':
+      return 'Too many messages were sent recently. Please wait a few minutes and try again.'
+    case 'unavailable':
+      return "Message delivery isn't available right now. Please try again later."
+    case 'submission-failed':
+      return "Your message couldn't be sent. Please try again."
+  }
+}
+
 export function ContactForm({
   values,
   onValuesChange,
-  submitService = submitContactMessage,
+  submitService = serverContactSubmissionService,
   formRef,
 }: ContactFormProps) {
   const headingId = useId()
@@ -132,7 +151,7 @@ export function ContactForm({
       } else {
         setLifecycle({
           status: 'error',
-          message: "Your message couldn't be sent. Please try again.",
+          message: contactErrorMessage(result.reason),
         })
       }
     } catch {
@@ -174,9 +193,6 @@ export function ContactForm({
         </h2>
         <p className="mt-1.5 text-[15px] text-foreground-secondary">
           Thank you for getting in touch.
-        </p>
-        <p className="mt-2 text-[12px] text-foreground-muted">
-          Prototype preview confirmation — no message was transmitted externally.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-4">

@@ -1,23 +1,18 @@
-import type { ContactTopic } from '@/features/contact/contact-schema'
+import type { ContactSubmissionService } from '@/services/contact'
 
-export interface ContactSubmissionPayload {
-  name: string
-  email: string
-  topic: ContactTopic
-  subject: string
-  message: string
-}
-
-export type ContactSubmissionResult = { ok: true } | { ok: false; reason: 'submission-failed' }
-
-export type ContactSubmissionService = (
-  payload: ContactSubmissionPayload,
-) => Promise<ContactSubmissionResult>
+export type {
+  ContactSubmissionFailureReason,
+  ContactSubmissionPayload,
+  ContactSubmissionResult,
+  ContactSubmissionService,
+} from '@/services/contact'
 
 /**
- * Frontend-only simulated Contact submission boundary.
- * Performs no network requests, transmits zero personal data externally,
- * persists nothing to storage, and avoids logging raw form fields.
+ * Test-only simulated Contact submission boundary.
+ *
+ * Retained for isolated UI tests. Production uses the server-backed adapter
+ * `serverContactSubmissionService`; this fixture performs no network request
+ * and must never be presented as a real delivery.
  */
 export const submitContactMessage: ContactSubmissionService = async () => {
   await new Promise<void>((resolve) => {

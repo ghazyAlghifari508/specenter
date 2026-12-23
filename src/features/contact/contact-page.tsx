@@ -7,7 +7,7 @@ import {
   type ContactFormValues,
   type ContactTopic,
 } from '@/features/contact/contact-schema'
-import type { ContactSubmissionService } from '@/services/mock/contact'
+import type { ContactSubmissionService } from '@/services/contact'
 
 export interface ContactPageProps {
   initialTopic?: ContactTopic | ''
