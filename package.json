@@ -22,7 +22,10 @@
     "db:migrate": "node scripts/db.mjs migrate",
     "db:check": "node scripts/db.mjs check",
     "db:verify": "node scripts/db.mjs introspect",
-    "db:studio": "node scripts/db.mjs studio"
+    "db:studio": "node scripts/db.mjs studio",
+    "db:backup": "node scripts/backup-db.mjs",
+    "db:restore": "node scripts/restore-db.mjs",
+    "db:drill": "node scripts/p14-backup-drill.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.96",

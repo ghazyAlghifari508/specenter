@@ -23,3 +23,5 @@ playwright-report/
 test-results/
 # Supplied brand kit reference input (uncommitted)
 /specenter-brand-kit/
+# Local PostgreSQL backup artifacts (never commit dumps)
+/backups/

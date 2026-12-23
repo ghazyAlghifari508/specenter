@@ -1,16 +1,36 @@
-# Specenter Caddy Reverse Proxy Template (Dormant Deployment Foundation)
+# Specenter Caddy reverse proxy.
 #
-# Not required for local Windows frontend development (`pnpm dev`).
-# Set APP_DOMAIN in the production environment (defaults to `localhost` for local compose checks).
+# APP_DOMAIN is the bare public domain (for example app.specenter.com), never a
+# URL with a scheme. Caddy obtains TLS automatically for a public domain; for
+# `localhost` it uses its internal CA.
+#
+# Security headers (CSP, nosniff, referrer policy, frame denial, HSTS) are set
+# by the application for every response, including error-free health responses.
+# Keeping them in one place avoids contradictory duplicate policies. See
+# docs/backend/security.md.
 
 {$APP_DOMAIN:localhost} {
 	encode zstd gzip
 
-	# Proxy web and future SSE endpoints to the TanStack Start / Nitro server.
-	# Caddy automatically flushes responses immediately when upstream returns
-	# `Content-Type: text/event-stream`. `flush_interval -1` explicitly disables
-	# response buffering for low-latency SSE streaming on AI routes.
+	# Bounds the request body before it reaches the application.
+	request_body {
+		max_size 32MB
+	}
+
 	reverse_proxy web:3000 {
+		# SSE/AI streaming: flush every write instead of buffering.
 		flush_interval -1
+
+		transport http {
+			dial_timeout 10s
+			# Generous per-connection timeouts for long AI operations.
+			read_timeout 10m
+			write_timeout 10m
+		}
+	}
+
+	log {
+		output stdout
+		format console
 	}
 }

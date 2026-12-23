@@ -1,12 +1,56 @@
-# Specenter Production / Full-Stack Topology Template (Dormant Deployment Foundation)
+# Specenter production topology (self-hosted single-host deployment).
 #
-# Local frontend development on Windows uses `pnpm dev` directly and does NOT
-# require Docker, PostgreSQL, Caddy, or a background worker.
+# Prepared configuration only: no production host, domain or secrets are
+# provisioned by the repository. See docs/backend/deployment.md.
 #
-# Note on future durable worker:
-# The `worker` service (dedicated Node.js + pg-boss process) is intentionally
-# commented out below because `worker/` is not yet implemented in F01.
-# Do not enable a worker service until the backend phase implements `worker/`.
+# Usage (from the repository root, with operator-provided values):
+#   docker compose --env-file .env.local -f infrastructure/compose.yml --profile production config
+#   docker compose --env-file .env.local -f infrastructure/compose.yml --profile production up -d --build
+#
+# Local development does not need Docker: use `pnpm dev` and `pnpm worker`.
+
+x-app-environment: &app-environment
+  NODE_ENV: production
+  APP_URL: ${APP_URL:?Set APP_URL to the public HTTPS URL}
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to postgres://...@postgres:5432/<db>}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+  BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL to the public HTTPS URL}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+  NINE_ROUTER_BASE_URL: ${NINE_ROUTER_BASE_URL:-}
+  NINE_ROUTER_API_KEY: ${NINE_ROUTER_API_KEY:-}
+  NINE_ROUTER_MODEL: ${NINE_ROUTER_MODEL:-specenter}
+  MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+  MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
+  MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-false}
+  MIDTRANS_CURRENCY: ${MIDTRANS_CURRENCY:-IDR}
+  MIDTRANS_PRICE_STARTER_MONTHLY_IDR: ${MIDTRANS_PRICE_STARTER_MONTHLY_IDR:-}
+  MIDTRANS_PRICE_STARTER_YEARLY_IDR: ${MIDTRANS_PRICE_STARTER_YEARLY_IDR:-}
+  MIDTRANS_PRICE_PRO_MONTHLY_IDR: ${MIDTRANS_PRICE_PRO_MONTHLY_IDR:-}
+  MIDTRANS_PRICE_PRO_YEARLY_IDR: ${MIDTRANS_PRICE_PRO_YEARLY_IDR:-}
+  MIDTRANS_PRICE_MAX_MONTHLY_IDR: ${MIDTRANS_PRICE_MAX_MONTHLY_IDR:-}
+  MIDTRANS_PRICE_MAX_YEARLY_IDR: ${MIDTRANS_PRICE_MAX_YEARLY_IDR:-}
+  CONTACT_DELIVERY_WEBHOOK_URL: ${CONTACT_DELIVERY_WEBHOOK_URL:-}
+  CONTACT_DELIVERY_TOKEN: ${CONTACT_DELIVERY_TOKEN:-}
+  CONTACT_DELIVERY_TIMEOUT_MS: ${CONTACT_DELIVERY_TIMEOUT_MS:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Optional reliability overrides. Leave empty to use the validated defaults
+  # in src/server/ai/reliability-config.ts. Web and worker read them too, so
+  # set them consistently in the operator environment.
+  AI_EXECUTION_LEASE_MS: ${AI_EXECUTION_LEASE_MS:-}
+  AI_EXECUTION_HEARTBEAT_MS: ${AI_EXECUTION_HEARTBEAT_MS:-}
+  AI_RECOVERY_INTERVAL_MS: ${AI_RECOVERY_INTERVAL_MS:-}
+  AI_RECOVERY_BATCH_SIZE: ${AI_RECOVERY_BATCH_SIZE:-}
+  AI_DISPATCH_GRACE_MS: ${AI_DISPATCH_GRACE_MS:-}
+  AI_DISPATCH_MAX_ATTEMPTS: ${AI_DISPATCH_MAX_ATTEMPTS:-}
+  AI_RECOVERY_MAX_ATTEMPTS: ${AI_RECOVERY_MAX_ATTEMPTS:-}
+  AI_RECOVERY_ERROR_BACKOFF_MS: ${AI_RECOVERY_ERROR_BACKOFF_MS:-}
+  AI_WORKER_SHUTDOWN_TIMEOUT_MS: ${AI_WORKER_SHUTDOWN_TIMEOUT_MS:-}
+  AI_INTERACTIVE_LEASE_GRACE_MS: ${AI_INTERACTIVE_LEASE_GRACE_MS:-}
+  AI_LEGACY_INTERRUPTION_GRACE_MS: ${AI_LEGACY_INTERRUPTION_GRACE_MS:-}
 
 services:
   caddy:
@@ -15,6 +59,7 @@ services:
     ports:
       - '80:80'
       - '443:443'
+      - '443:443/udp'
     environment:
       APP_DOMAIN: ${APP_DOMAIN:-localhost}
     volumes:
@@ -22,7 +67,8 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - web
+      web:
+        condition: service_healthy
     profiles:
       - production
 
@@ -30,29 +76,86 @@ services:
     build:
       context: ..
       dockerfile: infrastructure/Dockerfile
+      args:
+        VITE_APP_URL: ${VITE_APP_URL:-}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
     restart: unless-stopped
+    init: true
     expose:
       - '3000'
     environment:
-      NODE_ENV: production
+      <<: *app-environment
       PORT: '3000'
       HOST: 0.0.0.0
-      APP_URL: ${APP_URL:-http://localhost:3000}
-      DATABASE_URL: ${DATABASE_URL:-}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-}
-      NINE_ROUTER_BASE_URL: ${NINE_ROUTER_BASE_URL:-}
-      NINE_ROUTER_API_KEY: ${NINE_ROUTER_API_KEY:-}
-      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
-      MIDTRANS_CLIENT_KEY: ${MIDTRANS_CLIENT_KEY:-}
-      MIDTRANS_IS_PRODUCTION: ${MIDTRANS_IS_PRODUCTION:-false}
-      SENTRY_DSN: ${SENTRY_DSN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 30s
+    profiles:
+      - production
+
+  # Controlled migration step. Exactly one process applies the chain before
+  # web/worker start; app instances never migrate on their own startup.
+  migrate:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+      args:
+        VITE_APP_URL: ${VITE_APP_URL:-}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    command: ['node', 'scripts/migrate.mjs']
+    restart: 'no'
+    init: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - production
+
+  worker:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+      args:
+        VITE_APP_URL: ${VITE_APP_URL:-}
+        VITE_SENTRY_DSN: ${VITE_SENTRY_DSN:-}
+    command: ['pnpm', 'worker']
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # Must exceed AI_WORKER_SHUTDOWN_TIMEOUT_MS (default 30s) so draining and
+    # graceful handoff complete before SIGKILL.
+    stop_grace_period: 45s
     profiles:
       - production
 
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
+    # Internal network only: no host port is published.
     expose:
       - '5432'
     environment:
@@ -68,25 +171,6 @@ services:
       retries: 5
     profiles:
       - production
-
-  # Future durable worker service (deferred until backend phase implements `worker/`):
-  # worker:
-  #   build:
-  #     context: ..
-  #     dockerfile: infrastructure/Dockerfile
-  #   restart: unless-stopped
-  #   command: ["node", "worker/dist/index.mjs"]
-  #   environment:
-  #     NODE_ENV: production
-  #     DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL before starting worker}
-  #     NINE_ROUTER_BASE_URL: ${NINE_ROUTER_BASE_URL:-}
-  #     NINE_ROUTER_API_KEY: ${NINE_ROUTER_API_KEY:-}
-  #     SENTRY_DSN: ${SENTRY_DSN:-}
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   profiles:
-  #     - production
 
 volumes:
   caddy_data:
