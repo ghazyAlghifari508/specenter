@@ -286,7 +286,6 @@ export function validateAnswersAgainstQuestions(
   return { ok: true, value: answers }
 }
 
-
 /**
  * Validates a model candidate answer strictly against the target question.
  * Never invents option ids or silently coerces invalid output into a success.

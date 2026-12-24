@@ -316,6 +316,10 @@ client-built confirmed context):
   where each next save uses the write revision returned by the previous
   accepted save. Completion waits for pending saves and submits the latest
   snapshot atomically.
+- Discovery navigation, phase changes and equivalent autosaves persist without
+  advancing the source write revision. The follow-up batch operation identity
+  is persisted before the provider request so a refresh can recover the
+  existing operation instead of starting another one.
 - Failed/stale saves retain local input and surface the existing error/retry
   banner; the client never fetches a fresh revision to silently retry a stale
   payload. Query cache updates guard against out-of-order responses using

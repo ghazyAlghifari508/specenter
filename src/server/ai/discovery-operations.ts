@@ -662,7 +662,8 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
       }
     }
 
-    const applicableQuestions = sequence.filter(
+    const phaseQuestions = input.phase === 'basic' ? baselineQuestions : partition.value.adaptive
+    const applicableQuestions = phaseQuestions.filter(
       (question) => !shouldPreserveExistingAnswer(question, input.answers[question.id]),
     )
     const runtime = resolveAiRuntime(overrides)

@@ -1,4 +1,9 @@
-import type { DiscoveryAnswer, DiscoveryCategoryKey, DiscoveryQuestion } from '@/schemas/discovery'
+import type {
+  DiscoveryAnswer,
+  DiscoveryCategoryKey,
+  DiscoveryPhase,
+  DiscoveryQuestion,
+} from '@/schemas/discovery'
 
 export type AnalysisOutcome = 'success' | 'failed' | 'network-interrupted' | 'insufficient-usage'
 
@@ -81,9 +86,7 @@ export interface DiscoveryService {
   generateFollowUpQuestions?: (
     request: GenerateFollowUpQuestionsRequest,
   ) => Promise<DiscoveryQuestion[]>
-  generateAdaptiveFollowUpQuestions?: (
-    request: GenerateAdaptiveFollowUpQuestionsRequest,
-  ) => Promise<DiscoveryQuestion[]>
+  getFollowUpQuestionsOperation?: (operationId: string) => Promise<FollowUpQuestionsOperationState>
   recommendAnswer?: (request: RecommendDiscoveryAnswerRequest) => Promise<DiscoveryAnswer>
   recommendAllAnswers?: (
     request: RecommendAllDiscoveryAnswersRequest,

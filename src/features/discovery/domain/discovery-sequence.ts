@@ -42,6 +42,14 @@ export function clampQuestionIndex(index: number, total: number): number {
   return Math.min(Math.max(0, Math.trunc(index)), total - 1)
 }
 
+export function getPhaseQuestions(options: {
+  phase: DiscoveryPhase
+  baselineQuestions: readonly DiscoveryQuestion[]
+  followUpQuestions: readonly DiscoveryQuestion[]
+}): DiscoveryQuestion[] {
+  return options.phase === 'basic' ? [...options.baselineQuestions] : [...options.followUpQuestions]
+}
+
 export function getSequenceSection(
   phase: DiscoveryPhase,
 ): NonNullable<DiscoveryDraft['currentSection']> {
@@ -69,12 +77,16 @@ export interface PersistedDiscoveryPosition {
 export function resolvePersistedDiscoveryPosition(options: {
   draft: DiscoveryDraft
   baselineQuestions: readonly DiscoveryQuestion[]
-  adaptiveQuestions: readonly DiscoveryQuestion[]
-}): number {
-  const { draft, baselineQuestions, adaptiveQuestions } = options
-  const sequence = buildDiscoverySequence({ baselineQuestions, adaptiveQuestions })
-  if (sequence.length === 0) {
-    return 0
+  followUpQuestions: readonly DiscoveryQuestion[]
+}): PersistedDiscoveryPosition {
+  const { draft, baselineQuestions, followUpQuestions } = options
+  if (draft.sequenceVersion === DISCOVERY_SEQUENCE_VERSION && draft.phase) {
+    const total = draft.phase === 'basic' ? baselineQuestions.length : followUpQuestions.length
+    return {
+      phase: draft.phase,
+      questionIndex: clampQuestionIndex(draft.currentQuestionIndex, total),
+      viewMode: draft.viewMode,
+    }
   }
 
   if (draft.sequenceVersion === 2) {

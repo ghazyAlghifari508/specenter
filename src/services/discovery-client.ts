@@ -7,6 +7,11 @@ import {
 } from '@/services/ai-functions'
 import type { AiOperationFailure } from '@/schemas/ai'
 import {
+  DiscoveryQuestionSchema,
+  type DiscoveryAnswer,
+  type DiscoveryQuestion,
+} from '@/schemas/discovery'
+import {
   DiscoveryAnalysisError,
   type AnalysisOutcome,
   type AnalyzeIdeaRequest,

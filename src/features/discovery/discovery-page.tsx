@@ -11,8 +11,7 @@ import {
 } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import {
   buildContextualDefaultQuestions,
-  buildDiscoveryRecommendation,
-  classifyIdea,
+  classifyIdeaMetadata,
 } from '@/features/discovery/content/discovery-fixtures'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
@@ -120,8 +119,11 @@ function initializeDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
   return {
     ...savedDraft,
     sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-    currentSection: getSequenceSection(currentQuestionIndex, baselineQuestions.length),
-    currentQuestionIndex,
+    phase,
+    currentQuestionIndex: clampQuestionIndex(savedDraft.currentQuestionIndex, total),
+    currentSection: phase === 'basic' ? 'basics' : 'details',
+    viewMode:
+      phase === 'follow-up' && savedDraft.questions.length === 0 ? 'review' : savedDraft.viewMode,
   }
 }
 
@@ -285,11 +287,9 @@ function DiscoveryWorkspaceSession({
   const commitDraftState = (
     updater: DiscoveryDraft | ((prev: DiscoveryDraft) => DiscoveryDraft),
   ) => {
-    setDraft((prev) => {
-      const next = typeof updater === 'function' ? updater(prev) : updater
-      draftRef.current = next
-      return next
-    })
+    const next = typeof updater === 'function' ? updater(draftRef.current) : updater
+    draftRef.current = next
+    setDraft(next)
   }
 
   const clearFollowUpLoadingTimer = () => {
@@ -462,6 +462,28 @@ function DiscoveryWorkspaceSession({
           : false
       }),
     ]
+    const phase = current.phase ?? 'basic'
+    const phaseQuestions = getPhaseQuestions({
+      phase,
+      baselineQuestions: nextDefaultQuestions,
+      followUpQuestions: current.questions,
+    })
+    const activeQuestionId =
+      phaseQuestions[clampQuestionIndex(current.currentQuestionIndex, phaseQuestions.length)]?.id
+    const nextPhaseQuestions = getPhaseQuestions({
+      phase,
+      baselineQuestions: nextDefaultQuestions,
+      followUpQuestions: current.questions,
+    })
+    const anchoredIndex = activeQuestionId
+      ? nextPhaseQuestions.findIndex((question) => question.id === activeQuestionId)
+      : -1
+    const nextIndex = clampQuestionIndex(
+      anchoredIndex >= 0 ? anchoredIndex : current.currentQuestionIndex,
+      nextPhaseQuestions.length,
+    )
+    const baselineIds = new Set(nextDefaultQuestions.map((question) => question.id))
+    const editedBaseline = baselineIds.has(questionId)
     const nextDraft: DiscoveryDraft = {
       ...current,
       sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
@@ -493,6 +515,286 @@ function DiscoveryWorkspaceSession({
     }
   }
 
+  const enterFollowUpPhase = async (baseDraft: DiscoveryDraft): Promise<boolean> => {
+    const nextDraft: DiscoveryDraft = {
+      ...baseDraft,
+      sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+      phase: 'follow-up',
+      currentSection: 'details',
+      currentQuestionIndex: 0,
+      viewMode: baseDraft.questions.length > 0 ? 'questions' : 'review',
+      followUpGeneration: null,
+      updatedAt: new Date().toISOString(),
+    }
+    const saved = await persistDraft(nextDraft)
+    if (!saved) {
+      return false
+    }
+    setDirection('forward')
+    commitDraftState(nextDraft)
+    return true
+  }
+
+  const applyFollowUpBatch = async (
+    baseDraft: DiscoveryDraft,
+    questions: DiscoveryQuestion[],
+    token: number,
+  ): Promise<void> => {
+    if (token !== followUpTokenRef.current) {
+      return
+    }
+    const latest = draftRef.current
+    const baselineQuestions = buildContextualDefaultQuestions({
+      ideaText: latest.ideaText,
+      answers: latest.answers,
+    })
+    const latestFingerprint = computeFollowUpSourceFingerprint({
+      ideaText: latest.ideaText,
+      baselineQuestions,
+      answers: latest.answers,
+    })
+    const expectedFingerprint =
+      baseDraft.followUpGeneration?.sourceFingerprint ??
+      baseDraft.followUpSourceFingerprint ??
+      computeFollowUpSourceFingerprint({
+        ideaText: baseDraft.ideaText,
+        baselineQuestions: buildContextualDefaultQuestions({
+          ideaText: baseDraft.ideaText,
+          answers: baseDraft.answers,
+        }),
+        answers: baseDraft.answers,
+      })
+    if (latestFingerprint !== expectedFingerprint) {
+      setFollowUpError('Your answers changed while follow-up questions were being prepared.')
+      setFollowUpStatus('error')
+      return
+    }
+    const reconciliation = reconcileDiscoveryAnswers({
+      previousQuestions: latest.questions,
+      previousAnswers: latest.answers,
+      nextQuestions: questions,
+    })
+    const nextDraft: DiscoveryDraft = {
+      ...latest,
+      sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+      phase: 'follow-up',
+      currentSection: 'details',
+      questions,
+      answers: { ...latest.answers, ...reconciliation.answers },
+      currentQuestionIndex: 0,
+      viewMode: questions.length > 0 ? 'questions' : 'review',
+      followUpGeneration: null,
+      followUpSourceFingerprint: latestFingerprint,
+      followUpDecision: undefined,
+      updatedAt: new Date().toISOString(),
+    }
+    const saved = await persistDraft(nextDraft)
+    if (!saved || token !== followUpTokenRef.current) {
+      if (token === followUpTokenRef.current) {
+        setFollowUpError('Follow-up questions were prepared but could not be saved. Try again.')
+        setFollowUpStatus('error')
+      }
+      return
+    }
+    setDirection('forward')
+    commitDraftState(nextDraft)
+    setFollowUpError(null)
+    setFollowUpStatus('idle')
+  }
+
+  const beginFollowUpAttempt = () => {
+    followUpPollControllerRef.current?.abort()
+    const controller = new AbortController()
+    followUpPollControllerRef.current = controller
+    const token = ++followUpTokenRef.current
+    return { token, controller }
+  }
+
+  const startNewFollowUpGeneration = async (baseDraft: DiscoveryDraft): Promise<void> => {
+    const { token, controller } = beginFollowUpAttempt()
+    setFollowUpError(null)
+    setFollowUpStatus('generating')
+    const baselineQuestions = buildContextualDefaultQuestions({
+      ideaText: baseDraft.ideaText,
+      answers: baseDraft.answers,
+    })
+    const fingerprint = computeFollowUpSourceFingerprint({
+      ideaText: baseDraft.ideaText,
+      baselineQuestions,
+      answers: baseDraft.answers,
+    })
+    const operationId = globalThis.crypto.randomUUID()
+    const pendingDraft: DiscoveryDraft = {
+      ...baseDraft,
+      sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+      phase: 'basic',
+      currentSection: 'basics',
+      viewMode: 'questions',
+      followUpGeneration: {
+        operationId,
+        sourceFingerprint: fingerprint,
+        startedAt: new Date().toISOString(),
+      },
+      followUpDecision: undefined,
+      updatedAt: new Date().toISOString(),
+    }
+    const metadataSaved = await persistDraft(pendingDraft)
+    if (!metadataSaved || token !== followUpTokenRef.current) {
+      if (token === followUpTokenRef.current) {
+        setFollowUpError('Follow-up generation could not be started. Try again.')
+        setFollowUpStatus('error')
+      }
+      return
+    }
+    commitDraftState(pendingDraft)
+    try {
+      const questions = discoveryService.generateFollowUpQuestions
+        ? await discoveryService.generateFollowUpQuestions({
+            projectId: project.id,
+            ideaText: pendingDraft.ideaText,
+            basicQuestions: baselineQuestions,
+            answers: pendingDraft.answers,
+            operationId,
+            expectedWriteRevision: discoveryWriteRevisionRef.current,
+          })
+        : null
+      if (questions === null) {
+        throw new DiscoveryAnalysisError('failed', 'Follow-up generation is unavailable.')
+      }
+      if (controller.signal.aborted || token !== followUpTokenRef.current) {
+        return
+      }
+      await applyFollowUpBatch(pendingDraft, questions, token)
+    } catch (error) {
+      if (controller.signal.aborted || token !== followUpTokenRef.current) {
+        return
+      }
+      if (error instanceof DiscoveryAnalysisError && error.code === 'cancelled') {
+        setFollowUpError('Follow-up generation was cancelled.')
+      } else {
+        setFollowUpError(error instanceof Error ? error.message : 'Follow-up generation failed.')
+      }
+      setFollowUpStatus('error')
+    }
+  }
+
+  const resumeFollowUpOperation = async (
+    operationId: string,
+    baseDraft: DiscoveryDraft,
+    restartOnFailure: boolean,
+  ): Promise<void> => {
+    const { token, controller } = beginFollowUpAttempt()
+    setFollowUpError(null)
+    setFollowUpStatus('generating')
+    try {
+      if (!discoveryService.getFollowUpQuestionsOperation) {
+        throw new DiscoveryAnalysisError('failed', 'Follow-up recovery is unavailable.')
+      }
+      const state = await waitForFollowUpOperation(discoveryService, operationId, controller.signal)
+      if (controller.signal.aborted || token !== followUpTokenRef.current) {
+        return
+      }
+      if (state.status === 'succeeded') {
+        await applyFollowUpBatch(baseDraft, state.questions, token)
+        return
+      }
+      if (state.status === 'failed' || state.status === 'cancelled') {
+        if (restartOnFailure) {
+          await startNewFollowUpGeneration(draftRef.current)
+          return
+        }
+        setFollowUpError(state.reason)
+        setFollowUpStatus('error')
+        return
+      }
+      setFollowUpError('Follow-up questions are still being prepared. Try again shortly.')
+      setFollowUpStatus('error')
+    } catch (error) {
+      if (controller.signal.aborted || token !== followUpTokenRef.current) {
+        return
+      }
+      setFollowUpError(
+        error instanceof Error ? error.message : 'Could not recover follow-up questions.',
+      )
+      setFollowUpStatus('error')
+    }
+  }
+
+  const ensureFollowUpBatch = async (current: DiscoveryDraft): Promise<void> => {
+    const baselineQuestions = buildContextualDefaultQuestions({
+      ideaText: current.ideaText,
+      answers: current.answers,
+    })
+    const fingerprint = computeFollowUpSourceFingerprint({
+      ideaText: current.ideaText,
+      baselineQuestions,
+      answers: current.answers,
+    })
+    if (current.followUpDecision === 'continued-without-follow-ups') {
+      if (current.followUpSourceFingerprint === fingerprint) {
+        await enterFollowUpPhase(current)
+        return
+      }
+      // The basic context changed after the explicit decision; regenerate only
+      // when the changed context requires a new batch.
+      await startNewFollowUpGeneration({ ...current, followUpDecision: undefined })
+      return
+    }
+    if (
+      current.questions.length > 0 &&
+      current.followUpSourceFingerprint === fingerprint &&
+      !current.followUpGeneration
+    ) {
+      await enterFollowUpPhase(current)
+      return
+    }
+    if (
+      current.followUpGeneration &&
+      current.followUpGeneration.sourceFingerprint === fingerprint
+    ) {
+      await resumeFollowUpOperation(current.followUpGeneration.operationId, current, true)
+      return
+    }
+    await startNewFollowUpGeneration(current)
+  }
+
+  // Recover an existing follow-up operation after a refresh instead of
+  // starting another provider request.
+  useEffect(() => {
+    if (isReference) {
+      return
+    }
+    const current = draftRef.current
+    const pending = current.followUpGeneration
+    if (!pending) {
+      return
+    }
+    const baselineQuestions = buildContextualDefaultQuestions({
+      ideaText: current.ideaText,
+      answers: current.answers,
+    })
+    const fingerprint = computeFollowUpSourceFingerprint({
+      ideaText: current.ideaText,
+      baselineQuestions,
+      answers: current.answers,
+    })
+    if (
+      current.followUpDecision ||
+      (current.phase === 'follow-up' &&
+        current.questions.length > 0 &&
+        current.followUpSourceFingerprint === fingerprint)
+    ) {
+      const cleared: DiscoveryDraft = { ...current, followUpGeneration: null }
+      commitDraftState(cleared)
+      void persistDraft(cleared)
+      setFollowUpStatus('idle')
+      return
+    }
+    void resumeFollowUpOperation(pending.operationId, current, false)
+    // Recovery runs once per mounted Discovery session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const handleRecommendAnswer = async () => {
     if (isReference || isRecommending || isRecommendingAll) {
       return
@@ -511,7 +813,8 @@ function DiscoveryWorkspaceSession({
       baselineQuestions,
       followUpQuestions: snapshot.questions,
     })
-    const question = sequence[clampQuestionIndex(snapshot.currentQuestionIndex, sequence.length)]
+    const question =
+      phaseQuestions[clampQuestionIndex(snapshot.currentQuestionIndex, phaseQuestions.length)]
     if (!question) {
       return
     }
@@ -570,7 +873,9 @@ function DiscoveryWorkspaceSession({
         followUpQuestions: current.questions,
       })
       const currentQuestion =
-        currentSequence[clampQuestionIndex(current.currentQuestionIndex, currentSequence.length)]
+        currentPhaseQuestions[
+          clampQuestionIndex(current.currentQuestionIndex, currentPhaseQuestions.length)
+        ]
       if (
         currentQuestion?.id !== question.id ||
         currentPhase !== phase ||
@@ -758,7 +1063,7 @@ function DiscoveryWorkspaceSession({
     if (isReference) {
       return
     }
-    if (questionActionInFlightRef.current || isSavingExit) {
+    if (questionActionInFlightRef.current || isSavingExit || followUpStatusRef.current !== 'idle') {
       return
     }
 
@@ -769,15 +1074,29 @@ function DiscoveryWorkspaceSession({
     questionActionInFlightRef.current = true
     setIsPreparingQuestion(true)
 
-    if (
-      activeQuestion &&
-      activeAnswer?.provenance === 'recommended' &&
-      !activeAnswer.recommendationConfirmed
-    ) {
-      current = {
-        ...current,
-        answers: {
-          ...current.answers,
+    try {
+      const current = draftRef.current
+      const phase = current.phase ?? 'basic'
+      const baselineQuestions = buildContextualDefaultQuestions({
+        ideaText: current.ideaText,
+        answers: current.answers,
+      })
+      const phaseQuestions = getPhaseQuestions({
+        phase,
+        baselineQuestions,
+        followUpQuestions: current.questions,
+      })
+      const index = clampQuestionIndex(current.currentQuestionIndex, phaseQuestions.length)
+      const activeQuestion = phaseQuestions[index]
+      const activeAnswer = activeQuestion ? current.answers[activeQuestion.id] : undefined
+      if (!activeQuestion) {
+        return
+      }
+
+      let answers = current.answers
+      if (activeAnswer?.provenance === 'recommended' && !activeAnswer.recommendationConfirmed) {
+        answers = {
+          ...answers,
           [activeQuestion.id]: { ...activeAnswer, recommendationConfirmed: true },
         }
       }
@@ -1140,7 +1459,7 @@ function DiscoveryWorkspaceSession({
           : 'justify-center'
       }
     >
-      {showResumedBanner && subPhase === 'active' && !isReference ? (
+      {showResumedBanner && !showLoadingState && !isFollowUpError && !isReference ? (
         <div
           className={displayViewMode === 'review' ? 'w-full max-w-[800px]' : 'w-full max-w-[700px]'}
         >

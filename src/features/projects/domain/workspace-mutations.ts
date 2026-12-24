@@ -90,11 +90,8 @@ export function applySaveDiscoveryDraft(
     name: request.name && request.name.trim().length > 0 ? request.name.trim() : existing.name,
     description: request.description ?? existing.description,
     updatedAt: nowIso,
-    discoveryWriteRevision: (existing.discoveryWriteRevision ?? 0) + 1,
-    discoveryDraft: {
-      ...request.discoveryDraft,
-      updatedAt: nowIso,
-    },
+    discoveryWriteRevision: (existing.discoveryWriteRevision ?? 0) + (sourceChanged ? 1 : 0),
+    discoveryDraft: savedDraft,
     mainPreview: {
       ...existing.mainPreview,
       kind: 'brief',

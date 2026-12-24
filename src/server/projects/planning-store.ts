@@ -17,6 +17,7 @@ import {
   AiOperationResultPayloadSchema,
   FeatureGenerationExecutableInputSchema,
 } from '@/schemas/ai'
+import { getDiscoveryPresentationContent, getDiscoverySourceContent } from '@/schemas/discovery'
 import {
   buildInitialCanvasStateFromHandoff,
   canRecoverFeatureCanvas,

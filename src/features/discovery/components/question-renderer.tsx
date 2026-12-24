@@ -171,8 +171,8 @@ export function QuestionRenderer({
         <Button type="button" variant="primary" disabled={!canContinue} onClick={onNext}>
           {isLast ? (
             <>
-              <span className="hidden sm:inline">Review answers</span>
-              <span className="sm:hidden">Review</span>
+              <span className="hidden sm:inline">{finalActionLabel ?? 'Review answers'}</span>
+              <span className="sm:hidden">{finalActionLabel === 'Next' ? 'Next' : 'Review'}</span>
             </>
           ) : (
             <span>Next</span>

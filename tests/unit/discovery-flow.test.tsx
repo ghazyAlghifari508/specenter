@@ -46,6 +46,8 @@ const TEST_USER = {
   provider: 'github' as const,
 }
 
+const IDEA_TEXT = 'A personal finance app for university students to track expenses and budgets.'
+
 function createMatchMediaMock() {
   return vi.fn().mockImplementation((query: string) => ({
     matches: false,
@@ -135,7 +137,27 @@ function baseDraft(overrides: Partial<DiscoveryDraft> = {}): DiscoveryDraft {
   }
 }
 
-describe('F11 Discovery Question Engine, Validation & Recovery', () => {
+function answerFirstOption(question: DiscoveryQuestion): DiscoveryAnswer {
+  if (question.type === 'single-choice' || question.type === 'multiple-choice') {
+    const option = question.options[0]
+    return option
+      ? { ...createEmptyAnswer(question.id), selectedIds: [option.id], provenance: 'manual' }
+      : {
+          ...createEmptyAnswer(question.id),
+          otherSelected: true,
+          otherText: 'Manual answer',
+          provenance: 'manual',
+        }
+  }
+  return { ...createEmptyAnswer(question.id), freeText: 'Manual answer', provenance: 'manual' }
+}
+
+function completedBasicAnswers(): Record<string, DiscoveryAnswer> {
+  const questions = buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers: {} })
+  return Object.fromEntries(questions.map((question) => [question.id, answerFirstOption(question)]))
+}
+
+describe('R01 Discovery two-phase lifecycle', () => {
   const cleanups: Array<() => Promise<void>> = []
 
   beforeEach(() => {
@@ -320,28 +342,16 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
 
   it('generates one follow-up batch after the final basic answer is saved and keeps the count stable', async () => {
     const projectService = createMockProjectService()
-    const ideaText = 'A personal finance app for individual accounts only.'
-    const analysis = classifyIdea(ideaText)
-    const privacyQuestionIndex = analysis.questions.findIndex((question) => question.id === 'DQ04')
-    const created = await projectService.createDraftProject({
-      ownerId: TEST_USER.id,
-      name: analysis.inferredName,
-      description: ideaText,
-      discoveryDraft: {
-        ideaText,
-        categoryKey: analysis.categoryKey,
-        inferredName: analysis.inferredName,
-        analysisSummary: analysis.analysisSummary,
-        currentSection: 'details',
-        currentQuestionIndex: privacyQuestionIndex,
-        viewMode: 'questions',
-        questions: analysis.questions,
-        answers: {},
-        updatedAt: new Date().toISOString(),
-      },
-    })
-    const discoveryService = createMockDiscoveryService({ defaultDelayMs: 0 })
-    const recommendAnswer = vi.spyOn(discoveryService, 'recommendAnswer')
+    const created = await seedProject(projectService, baseDraft())
+    const followUps = [
+      makeFollowUpQuestion('FQ-recurring', 'How should recurring expenses be handled?'),
+      makeFollowUpQuestion('FQ-sharing', 'Should households share a budget?'),
+    ]
+    const generateFollowUps = vi.fn(async (_request: GenerateFollowUpQuestionsRequest) => followUps)
+    const discoveryService: DiscoveryService = {
+      ...createMockDiscoveryService({ defaultDelayMs: 0 }),
+      generateFollowUpQuestions: generateFollowUps,
+    }
     const { container } = await mountDiscovery({
       projectId: created.id,
       projectService,
@@ -511,9 +521,22 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
         startedAt: new Date().toISOString(),
       },
     })
-    expect(followUps.map((question) => question.id)).toContain('BOOKING-DEPOSIT-CANCELLATION')
-    await act(async () => {
-      releaseFollowUps?.(followUps)
+    const created = await seedProject(projectService, draft)
+    const recovered = [makeFollowUpQuestion('FQ-recovered', 'Recovered follow-up?')]
+    const generateFollowUps = vi.fn(async () => recovered)
+    const getStatus = vi.fn(async (): Promise<FollowUpQuestionsOperationState> => ({
+      status: 'succeeded',
+      questions: recovered,
+    }))
+    const discoveryService: DiscoveryService = {
+      ...createMockDiscoveryService({ defaultDelayMs: 0 }),
+      generateFollowUpQuestions: generateFollowUps,
+      getFollowUpQuestionsOperation: getStatus,
+    }
+    const { container } = await mountDiscovery({
+      projectId: created.id,
+      projectService,
+      discoveryService,
     })
     await flushUi(10)
 
@@ -534,10 +557,15 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
 
   it('recovers from follow-up generation failure with retry and explicit continue-without-follow-ups', async () => {
     const projectService = createMockProjectService()
-    const created = await seedFintrackProject(projectService)
-    const discoveryService = createMockDiscoveryService({
-      defaultDelayMs: 0,
-      recommendAllDelayMs: 0,
+    const created = await seedProject(projectService, baseDraft())
+    const batch = [makeFollowUpQuestion('FQ-retry', 'Retry follow-up?')]
+    let attempt = 0
+    const generateFollowUps = vi.fn(async (_request: GenerateFollowUpQuestionsRequest) => {
+      attempt += 1
+      if (attempt === 1) {
+        throw new Error('Provider failed')
+      }
+      return batch
     })
     const discoveryService: DiscoveryService = {
       ...createMockDiscoveryService({ defaultDelayMs: 0 }),
@@ -562,18 +590,14 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     expect(savedAfterFailure?.discoveryDraft?.answers.BL01).toBeDefined()
     expect(savedAfterFailure?.discoveryDraft?.followUpGeneration?.operationId).toBeDefined()
 
-    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
-    expect(saved?.planningStage).toBe('discovery')
-    expect(saved?.discoveryDraft?.viewMode).toBe('review')
-    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('recommended')
-    expect(saved?.discoveryDraft?.answers.BL01?.recommendationConfirmed).toBe(false)
-    expect(saved?.confirmedDiscovery ?? null).toBeNull()
-    const adaptiveIds = (saved?.discoveryDraft?.questions ?? []).map((question) => question.id)
-    expect(new Set(adaptiveIds).size).toBe(adaptiveIds.length)
-    const recommendedAdaptive = Object.entries(saved?.discoveryDraft?.answers ?? {}).filter(
-      ([questionId, answer]) => questionId !== 'BL01' && answer.provenance === 'recommended',
-    )
-    expect(recommendedAdaptive.length).toBeGreaterThan(0)
+    await clickButtonContaining(container, 'Try again')
+    await flushUi(10)
+    expect(generateFollowUps).toHaveBeenCalledTimes(2)
+    const firstOperationId = savedAfterFailure?.discoveryDraft?.followUpGeneration?.operationId
+    const secondRequest = generateFollowUps.mock.calls[1]?.[0]
+    expect(secondRequest?.operationId).not.toBe(firstOperationId)
+    expect(container.textContent).toContain('Follow-up questions')
+    expect(container.textContent).toContain('Retry follow-up?')
   })
 
   it('continues without follow-ups, records the explicit decision and completes Discovery', async () => {
@@ -636,10 +660,26 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     ).not.toBeNull()
     expect(container.textContent).toContain('Question 1 of 6')
 
-    expect(container.textContent).toContain('Discovery answers')
-    expect(container.textContent).toContain(manualLabel)
-    const saved = await projectService.getProject({ ownerId: TEST_USER.id, projectId: created.id })
-    expect(saved?.discoveryDraft?.answers.BL01?.provenance).toBe('manual')
+    // A late recommendation cannot overwrite a newer manual selection.
+    const pending = deferred<DiscoveryAnswer>()
+    vi.spyOn(discoveryService, 'recommendAnswer').mockImplementation(() => pending.promise)
+    await clickButtonContaining(container, 'Recommend for me')
+    const radios = Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'))
+    const newer = radios[radios.length - 1]!
+    await clickElement(newer)
+    const newerLabel = newer.textContent
+    await act(async () => {
+      pending.resolve({
+        ...createEmptyAnswer('BL01'),
+        selectedIds: ['stale-option'],
+        provenance: 'recommended',
+      })
+    })
+    await flushUi()
+    expect(
+      container.querySelector<HTMLButtonElement>('button[role="radio"][aria-checked="true"]')
+        ?.textContent,
+    ).toBe(newerLabel)
   })
 
   it('keeps the current answer when recommendation preparation fails', async () => {
@@ -757,13 +797,20 @@ describe('F11 Discovery Question Engine, Validation & Recovery', () => {
     })
 
     await clickButtonContaining(container, 'Recommend all answers')
-    const options = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    )
-    const newerChoice = options[options.length - 1]!
-    const newerLabel = newerChoice.textContent
-    await clickElement(newerChoice)
-    expect(release).not.toBeNull()
+    await act(async () => {
+      await started.promise
+    })
+    const radios = Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'))
+    const newer = radios[radios.length - 1]!
+    const newerLabel = newer.textContent
+    await clickElement(newer)
+    const staleResult = await original({
+      projectId: created.id,
+      ideaText: IDEA_TEXT,
+      phase: 'basic',
+      questions: buildContextualDefaultQuestions({ ideaText: IDEA_TEXT, answers: {} }),
+      answers: {},
+    })
     await act(async () => {
       release.resolve(staleResult)
     })

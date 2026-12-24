@@ -71,9 +71,8 @@ generous and operation timeouts are bounded separately.
   - `src/services/discovery-client.ts` (`serverDiscoveryService`)
   - `src/services/tech-stack-client.ts` (`serverTechStackService`)
 - Authenticated server functions (`src/services/ai-functions.ts`):
-  - `analyzeIdeaAiFn`, `generateAdaptiveQuestionsAiFn`,
-    `generateFollowUpQuestionsAiFn`, `recommendDiscoveryAnswerAiFn`,
-    `recommendAllDiscoveryAnswersAiFn`
+  - `analyzeIdeaAiFn`, `generateFollowUpQuestionsAiFn`,
+    `recommendDiscoveryAnswerAiFn`, `recommendAllDiscoveryAnswersAiFn`
   - `recommendTechStackAiFn`, `retryTechStackCategoryAiFn`
   - `getAiOperationStatusFn`, `cancelAiOperationFn`
   - `startDurableTechStackRecommendationFn`
@@ -137,6 +136,16 @@ Classification (D23):
   `ac-operations.ts` and `design-operations.ts`.
 - Local deterministic: Discovery baseline questions, sequence construction,
   answer reconciliation, Tech Stack compatibility evaluation.
+
+R01 consolidated Discovery into two phases: the six basic questions are
+available locally with zero provider requests, and one
+`discovery.generate-follow-up-questions` batch is generated after the final
+basic answer is persisted (0–6 follow-ups allowed). The former
+`discovery.generate-adaptive-questions` path is no longer exposed;
+`AI_OPERATION_TYPE_VALUES` keeps its identifier so historical operation rows
+remain readable. `discovery.recommend-answer` is one focused request and
+`discovery.recommend-all-answers` is one structured batch for unanswered
+questions in the current phase (no second follow-up recommendation call).
 
 ## Structured execution boundary
 

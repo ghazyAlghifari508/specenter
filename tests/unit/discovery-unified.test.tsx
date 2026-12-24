@@ -116,14 +116,14 @@ describe('legacy draft phase migration', () => {
     expect(migrated.sequenceVersion).toBe(3)
   })
 
-  it('maps a former Project details position after the baseline questions', () => {
-    const index = resolvePersistedQuestionIndex({
-      draft: draftForPosition({ currentSection: 'details', currentQuestionIndex: 1 }),
-      baselineQuestions: baselineQuestions(6),
-      adaptiveQuestions: [
-        choiceQuestion({ id: 'ADAPTIVE-ONE' }),
-        choiceQuestion({ id: 'ADAPTIVE-TWO' }),
-      ],
+  it('maps a former unified follow-up index onto the phase-relative index', () => {
+    const migrated = normalizeDiscoveryDraft({
+      ...draftForPosition({
+        currentSection: 'details',
+        currentQuestionIndex: 7,
+        sequenceVersion: 2,
+      }),
+      questions: [choiceQuestion({ id: 'ADAPTIVE-ONE' }), choiceQuestion({ id: 'ADAPTIVE-TWO' })],
     })
     expect(migrated.phase).toBe('follow-up')
     expect(migrated.currentQuestionIndex).toBe(1)

@@ -411,6 +411,16 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
   it('reports health from actual evidence, not fixtures', async () => {
     const admin = await newActor('rm-health-admin', { isAdmin: true })
     const workerId = `p13-test-worker-${crypto.randomUUID()}`
+    const db = getDatabase()
+    // Worker suites leave their own health evidence behind. Preserve those
+    // timestamps so the stale-evidence assertion is deterministic without
+    // deleting another suite's rows.
+    const previousHeartbeats = await db
+      .select({
+        workerId: schema.workerHealth.workerId,
+        lastHeartbeatAt: schema.workerHealth.lastHeartbeatAt,
+      })
+      .from(schema.workerHealth)
     await getDatabase().insert(schema.workerHealth).values({
       workerId,
       state: 'ready',
@@ -441,7 +451,6 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
       await getDatabase()
         .update(schema.workerHealth)
         .set({ lastHeartbeatAt: hoursFromNow(-1) })
-        .where(eq(schema.workerHealth.workerId, workerId))
       const stale = await getSystemHealthOperation({ cursor: null, pageSize: 25 }, admin.request)
       const staleWorkers = stale.services.find((service) => service.id === 'background-workers')
       expect(staleWorkers?.status).toBe('unknown')
@@ -450,6 +459,12 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
       await getDatabase()
         .delete(schema.workerHealth)
         .where(eq(schema.workerHealth.workerId, workerId))
+      for (const previous of previousHeartbeats) {
+        await getDatabase()
+          .update(schema.workerHealth)
+          .set({ lastHeartbeatAt: previous.lastHeartbeatAt })
+          .where(eq(schema.workerHealth.workerId, previous.workerId))
+      }
     }
   })
 

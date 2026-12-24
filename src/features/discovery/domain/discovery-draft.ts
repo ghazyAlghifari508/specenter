@@ -247,6 +247,23 @@ export function normalizeDiscoveryDraft(draft: DiscoveryDraft): DiscoveryDraft {
   migrateLegacyAdaptiveAnswers(draft, answers)
   migrateLegacyBubbleAnswers(answers)
 
+  const followUpQuestions = draft.questions
+    .filter((question) => !DEFAULT_QUESTION_BY_ID.has(question.id))
+    .map(repairQuestionDeclineCoherence)
+  const baselineQuestions = buildContextualDefaultQuestions({
+    ideaText: draft.ideaText,
+    answers,
+  })
+  const position = resolvePersistedDiscoveryPosition({
+    draft,
+    baselineQuestions,
+    followUpQuestions,
+  })
+  const total = position.phase === 'basic' ? baselineQuestions.length : followUpQuestions.length
+  const questionIndex = clampQuestionIndex(position.questionIndex, total)
+  const viewMode =
+    position.phase === 'follow-up' && followUpQuestions.length === 0 ? 'review' : position.viewMode
+
   return {
     ...draft,
     sequenceVersion: DISCOVERY_SEQUENCE_VERSION,

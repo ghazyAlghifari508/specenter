@@ -273,6 +273,16 @@ export const DiscoveryDraftInputSchema = DiscoveryDraftSchema.superRefine((draft
       message: 'Discovery draft has too many questions.',
     })
   }
+  if (
+    draft.followUpSourceFingerprint !== undefined &&
+    draft.followUpSourceFingerprint.length > 120
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['followUpSourceFingerprint'],
+      message: 'Discovery follow-up fingerprint exceeds the allowed length.',
+    })
+  }
   draft.questions.forEach((question, index) => {
     checkText(question.prompt, ['questions', index, 'prompt'], 4_000)
     checkText(question.helperText, ['questions', index, 'helperText'], 4_000)
