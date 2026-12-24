@@ -194,6 +194,26 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
     const projectService = options.projectService ?? createMockProjectService()
+    const generateWireframeSpy = vi.fn(
+      async ({ projectId: targetProjectId }: { projectId: string }) => {
+        if (options.wireframeFailure) {
+          throw new Error('Wireframe provider unavailable.')
+        }
+        const project = await projectService.getProject({
+          ownerId: TEST_USER.id,
+          projectId: targetProjectId,
+        })
+        const state = project
+          ? resolveProjectWireframe({
+              project,
+              canvasState:
+                project.featureCanvasState ?? useFeatureCanvasStore.getState().canvasState,
+            }).state
+          : null
+        if (!state) throw new Error('Wireframe fixture is unavailable.')
+        return state
+      },
+    )
     const wireframeGenerationService: WireframeGenerationService = {
       generateWireframe: generateWireframeSpy,
       ...(options.wireframeRecovery
@@ -377,6 +397,121 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await flushUi(6)
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="wireframe-canvas"]')).toBeNull()
+  })
+
+  it('renders artifact-specific skeletons while Scope generation is pending and never persists them', async () => {
+    const base = seedFeatureCanvasProject()
+    const seededProject = seedFeatureCanvasProject({
+      featureGenerationHandoff: null,
+      featureCanvasState: null,
+      techStackDraft: {
+        projectId: base.id,
+        discoveryRevision: 'disc_r1',
+        stackRevision: 'stack_r1',
+        categories: [],
+        baseline: null,
+        selections: [],
+        customTechnologies: {},
+        compatibility: { stackRevision: 'stack_r1', status: 'not-checked', issues: [] },
+        updatedAt: '2026-04-01T10:00:00.000Z',
+      },
+    })
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService })
+
+    // The workspace shell, tabs, and controls stay mounted while generation is
+    // pending; only the canvas content is a skeleton.
+    expect(container.textContent).toContain('Features Map')
+    expect(container.textContent).toContain('Wireframe')
+    expect(container.querySelectorAll('[data-skeleton-kind]').length).toBeGreaterThan(0)
+    const generateSpec = findButtonByText(container, 'Generate Spec')
+    expect(generateSpec?.disabled).toBe(true)
+    expect(container.textContent).not.toContain('Wireframe needs a confirmed Scope')
+
+    const wireframeToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggle ?? null)
+    await flushUi(8)
+
+    expect(container.querySelector('[data-testid="wireframe-skeleton-canvas"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-wireframe-skeleton-frame]').length).toBeGreaterThan(0)
+    expect(container.textContent).not.toContain('Wireframe needs a confirmed Scope')
+
+    // Skeleton presentation is not canonical artifact state.
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: seededProject.id,
+    })
+    expect(persisted?.featureCanvasState ?? null).toBeNull()
+    expect(persisted?.wireframeState ?? null).toBeNull()
+    expect(useFeatureCanvasStore.getState().canvasState).toBeNull()
+  })
+
+  it('shows a compact inline Wireframe error while keeping the Features Map accessible', async () => {
+    const seededProject = seedFeatureCanvasProject()
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    await renderFeatureCanvasRoute({ projectService, wireframeFailure: true })
+
+    const wireframeToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggle ?? null)
+    await flushUi(10)
+
+    const inlineError = container.querySelector('[data-testid="canvas-inline-error"]')
+    expect(inlineError?.textContent).toContain("Couldn't generate wireframe.")
+    expect(inlineError?.textContent).toContain('Retry')
+    expect(container.textContent).not.toContain('Wireframe needs a confirmed Scope')
+    expect(container.textContent).not.toContain('Your Features Map is still saved')
+
+    // Features Map remains available through its existing tab.
+    const mapToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Features Map')
+    await clickElement(mapToggle ?? null)
+    await flushUi(6)
+    expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    expect(container.textContent).toContain('Authentication')
+  })
+
+  it('recovers a succeeded Wireframe operation without starting provider execution', async () => {
+    const seededProject = seedFeatureCanvasProject()
+    const canvas = buildInitialCanvasStateFromHandoff(seededProject)
+    if (!canvas) throw new Error('Expected seeded canvas')
+    const recovered = resolveProjectWireframe({
+      project: { ...seededProject, featureCanvasState: canvas },
+    }).state
+    if (!recovered) throw new Error('Expected recovered wireframe state')
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
+    const projectService = createMockProjectService()
+
+    const { generateWireframeSpy } = await renderFeatureCanvasRoute({
+      projectService,
+      wireframeRecovery: recovered,
+    })
+
+    const wireframeToggle = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
+    await clickElement(wireframeToggle ?? null)
+    await flushUi(8)
+
+    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
+    expect(container.querySelectorAll('[data-testid="wireframe-frame"]').length).toBe(
+      recovered.pages.length,
+    )
+    expect(generateWireframeSpy).not.toHaveBeenCalled()
+
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: seededProject.id,
+    })
+    expect(persisted?.wireframeState?.revision).toBe(recovered.revision)
   })
 
   it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
