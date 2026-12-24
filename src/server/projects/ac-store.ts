@@ -34,10 +34,10 @@ type Transaction = Parameters<Parameters<SpecenterDatabase['transaction']>[0]>[0
 export type AcStoreResult =
   | { status: 'updated'; row: ProjectRow }
   | { status: 'unchanged'; row: ProjectRow }
-  | { status: 'failed'; reason: ProjectMutationFailureReason }
+  | { status: 'failed'; reason: ProjectMutationFailureReason; detail?: string }
 
-function failed(reason: ProjectMutationFailureReason): AcStoreResult {
-  return { status: 'failed', reason }
+function failed(reason: ProjectMutationFailureReason, detail?: string): AcStoreResult {
+  return { status: 'failed', reason, ...(detail ? { detail } : {}) }
 }
 
 async function lockAcDocument(tx: Transaction, projectId: string) {
@@ -590,25 +590,32 @@ export async function acceptAcGenerationRow(input: {
     const expected = parsedInput.data
     const canvas = row.featureCanvasState
     const hierarchyRevision = canvas?.hierarchyRevision ?? ''
-    if (
-      expected.projectId !== row.id ||
-      expected.expectedPrdDocumentId !== spec.id ||
-      expected.expectedPrdRevision !== spec.documentRevision ||
-      expected.expectedMeaningfulPrdRevision !== spec.meaningfulRevision ||
-      expected.expectedPrdWriteRevision !== spec.writeRevision ||
-      expected.expectedFeatureRevision !== hierarchyRevision ||
-      (ac !== null && expected.expectedAcWriteRevision !== ac.writeRevision) ||
-      (ac === null && expected.expectedAcWriteRevision !== undefined)
-    ) {
-      return failed('stale')
+    const drift: string[] = []
+    if (expected.projectId !== row.id) drift.push('projectId')
+    if (expected.expectedPrdDocumentId !== spec.id) drift.push('specDocumentId')
+    if (expected.expectedPrdRevision !== spec.documentRevision) drift.push('prdRevision')
+    if (expected.expectedMeaningfulPrdRevision !== spec.meaningfulRevision) {
+      drift.push('prdMeaningfulRevision')
     }
+    if (expected.expectedPrdWriteRevision !== spec.writeRevision) drift.push('prdWriteRevision')
+    if (expected.expectedFeatureRevision !== hierarchyRevision) drift.push('featureRevision')
     if (
-      result.sourcePrdRevision !== spec.documentRevision ||
-      result.sourceMeaningfulPrdRevision !== spec.meaningfulRevision ||
-      result.sourceFeatureRevision !== hierarchyRevision
+      ac !== null
+        ? expected.expectedAcWriteRevision !== ac.writeRevision
+        : expected.expectedAcWriteRevision !== undefined
     ) {
-      return failed('stale')
+      drift.push('acWriteRevision')
     }
+    if (drift.length > 0) return failed('stale', drift.join(','))
+    const resultDrift: string[] = []
+    if (result.sourcePrdRevision !== spec.documentRevision) resultDrift.push('result.prdRevision')
+    if (result.sourceMeaningfulPrdRevision !== spec.meaningfulRevision) {
+      resultDrift.push('result.prdMeaningfulRevision')
+    }
+    if (result.sourceFeatureRevision !== hierarchyRevision) {
+      resultDrift.push('result.featureRevision')
+    }
+    if (resultDrift.length > 0) return failed('stale', resultDrift.join(','))
     if (!canvas) return failed('invalid')
     const validFeatureIds = new Set(
       canvas.nodes.filter((node) => node.kind === 'feature').map((node) => node.id),

@@ -542,6 +542,9 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
+      const writeProgress = createProgressThrottle(async (provisional) => {
+        await hooks.onProgress?.(operation.id, { design: provisional })
+      })
       const result = await executeDesignScreensGeneration({
         operationId: operation.id,
         context: prepared.context,
@@ -551,6 +554,7 @@ async function prepareExecution(
         hooks,
         signal,
         ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+        onProvisional: writeProgress,
       })
       await prepareDesignGeneration(operation)
       return { operationType: 'design.generate-screens', result }

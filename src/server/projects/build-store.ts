@@ -72,10 +72,10 @@ type Transaction = Parameters<Parameters<SpecenterDatabase['transaction']>[0]>[0
 export type BuildStoreResult =
   | { status: 'updated'; row: ProjectRow }
   | { status: 'unchanged'; row: ProjectRow }
-  | { status: 'failed'; reason: ProjectMutationFailureReason }
+  | { status: 'failed'; reason: ProjectMutationFailureReason; detail?: string }
 
-function failed(reason: ProjectMutationFailureReason): BuildStoreResult {
-  return { status: 'failed', reason }
+function failed(reason: ProjectMutationFailureReason, detail?: string): BuildStoreResult {
+  return { status: 'failed', reason, ...(detail ? { detail } : {}) }
 }
 
 const TASK_STATUSES = ['To do', 'In progress', 'In review', 'Done'] as const
@@ -373,7 +373,7 @@ export async function acceptBuildGenerationRow(
       input.expectedProjectRevision !== undefined &&
       input.expectedProjectRevision !== row.revision
     ) {
-      return failed('stale')
+      return failed('stale', 'projectRevision')
     }
 
     const parsedInput = BuildGenerationExecutableInputSchema.safeParse(operation.executableInput)
@@ -385,28 +385,44 @@ export async function acceptBuildGenerationRow(
       project: row,
       designArtifact,
     })
-    if (
-      expected.projectId !== row.id ||
-      expected.expectedProjectRevision !== row.revision ||
-      expected.expectedSpecDocumentId !== spec.id ||
-      expected.expectedSpecDocumentRevision !== spec.documentRevision ||
-      expected.expectedSpecMeaningfulRevision !== spec.meaningfulRevision ||
-      expected.expectedSpecWriteRevision !== spec.writeRevision ||
-      expected.expectedAcDocumentId !== ac.id ||
-      expected.expectedAcRevision !== ac.revision ||
-      expected.expectedAcWriteRevision !== ac.writeRevision ||
-      expected.expectedAcSourcePrdRevision !== (ac.sourcePrdRevision ?? '') ||
-      expected.expectedAcSourceMeaningfulPrdRevision !== (ac.sourceMeaningfulPrdRevision ?? '') ||
-      expected.expectedFeatureHierarchyRevision !== currentSource.featureRevision ||
-      expected.expectedStackRevision !== currentSource.stackRevision ||
-      expected.expectedDesignArtifactId !== designArtifact?.id ||
-      expected.expectedDesignVersionId !== currentSource.designRevision ||
-      (designArtifact
-        ? expected.expectedDesignContentRevision !== designArtifact.contentRevision
-        : expected.expectedDesignContentRevision !== undefined)
-    ) {
-      return failed('stale')
+    const drift: string[] = []
+    if (expected.projectId !== row.id) drift.push('projectId')
+    if (expected.expectedProjectRevision !== row.revision) drift.push('projectRevision')
+    if (expected.expectedSpecDocumentId !== spec.id) drift.push('specDocumentId')
+    if (expected.expectedSpecDocumentRevision !== spec.documentRevision) {
+      drift.push('specDocumentRevision')
     }
+    if (expected.expectedSpecMeaningfulRevision !== spec.meaningfulRevision) {
+      drift.push('specMeaningfulRevision')
+    }
+    if (expected.expectedSpecWriteRevision !== spec.writeRevision) drift.push('specWriteRevision')
+    if (expected.expectedAcDocumentId !== ac.id) drift.push('acDocumentId')
+    if (expected.expectedAcRevision !== ac.revision) drift.push('acRevision')
+    if (expected.expectedAcWriteRevision !== ac.writeRevision) drift.push('acWriteRevision')
+    if (expected.expectedAcSourcePrdRevision !== (ac.sourcePrdRevision ?? '')) {
+      drift.push('acSourcePrdRevision')
+    }
+    if (expected.expectedAcSourceMeaningfulPrdRevision !== (ac.sourceMeaningfulPrdRevision ?? '')) {
+      drift.push('acSourceMeaningfulPrdRevision')
+    }
+    if (expected.expectedFeatureHierarchyRevision !== currentSource.featureRevision) {
+      drift.push('featureHierarchyRevision')
+    }
+    if (expected.expectedStackRevision !== currentSource.stackRevision) {
+      drift.push('stackRevision')
+    }
+    if (expected.expectedDesignArtifactId !== designArtifact?.id) drift.push('designArtifactId')
+    if (expected.expectedDesignVersionId !== currentSource.designRevision) {
+      drift.push('designVersionId')
+    }
+    if (
+      designArtifact
+        ? expected.expectedDesignContentRevision !== designArtifact.contentRevision
+        : expected.expectedDesignContentRevision !== undefined
+    ) {
+      drift.push('designContentRevision')
+    }
+    if (drift.length > 0) return failed('stale', drift.join(','))
     const references = parseStoredBuildSourceReferences(payload.sourceReferences)
     if (
       references.specificationDocumentId !== spec.id ||
@@ -424,7 +440,7 @@ export async function acceptBuildGenerationRow(
       references.designArtifactId !== designArtifact?.id ||
       references.designVersionId !== currentSource.designRevision
     ) {
-      return failed('stale')
+      return failed('stale', 'sourceReferences')
     }
 
     const phases = parseStoredBuildPhases(payload.phases)

@@ -28,6 +28,33 @@ const DRIFT_LABELS: Record<string, string> = {
   'result.discoveryRevision': 'Discovery',
   'result.stackRevision': 'Tech Stack',
   'result.hierarchyRevision': 'Features Map',
+  // AC acceptance
+  specDocumentId: 'Spec',
+  prdRevision: 'Spec',
+  prdMeaningfulRevision: 'Spec',
+  'result.prdRevision': 'Spec',
+  'result.prdMeaningfulRevision': 'Spec',
+  'result.featureRevision': 'Features Map',
+  featureRevision: 'Features Map',
+  acWriteRevision: 'Acceptance Criteria',
+  // Design acceptance
+  projectRevision: 'Project',
+  designWriteRevision: 'Design',
+  specDocumentRevision: 'Spec',
+  specMeaningfulRevision: 'Spec',
+  specWriteRevision: 'Spec document',
+  acDocumentId: 'Acceptance Criteria',
+  acRevision: 'Acceptance Criteria',
+  acSourcePrdRevision: 'Acceptance Criteria',
+  acSourceMeaningfulPrdRevision: 'Acceptance Criteria',
+  featureHierarchyRevision: 'Features Map',
+  designDirectionId: 'Design',
+  designDirectionRevision: 'Design',
+  designArtifactId: 'Design',
+  designVersionId: 'Design',
+  designContentRevision: 'Design',
+  // Build acceptance
+  sourceReferences: 'Source provenance',
 }
 
 /** Human-readable names for the safe drift fields stored with a failure. */

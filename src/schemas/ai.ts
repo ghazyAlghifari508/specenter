@@ -39,6 +39,7 @@ import {
 import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
 import { AcProvisionalDocumentSchema } from '@/features/ac/domain/generation/provisional-criteria'
 import { BuildProvisionalDocumentSchema } from '@/features/tasks/domain/generation/provisional-plan'
+import { DesignProvisionalDocumentSchema } from '@/features/design/domain/generation/provisional-design'
 
 /**
  * Shared P06 AI operation contracts.
@@ -307,6 +308,7 @@ export type AiOperationResultPayload = z.infer<typeof AiOperationResultPayloadSc
 export const OperationProgressSchema = z.object({
   prd: SpecProvisionalDocumentSchema.optional(),
   ac: AcProvisionalDocumentSchema.optional(),
+  design: DesignProvisionalDocumentSchema.optional(),
   build: BuildProvisionalDocumentSchema.optional(),
 })
 export type OperationProgress = z.infer<typeof OperationProgressSchema>

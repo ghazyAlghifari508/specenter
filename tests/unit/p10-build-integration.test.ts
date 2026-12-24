@@ -674,9 +674,13 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     )
     if (!saved.ok) throw new Error(saved.reason)
 
-    expect(
-      await acceptBuildGeneration({ projectId: fixture.projectId, operationId }, actor.request),
-    ).toEqual({ ok: false, reason: 'stale' })
+    const rejected = await acceptBuildGeneration(
+      { projectId: fixture.projectId, operationId },
+      actor.request,
+    )
+    expect(rejected).toMatchObject({ ok: false, reason: 'stale' })
+    if (rejected.ok) throw new Error('Expected acceptance rejection.')
+    expect(rejected.detail).toContain('specDocumentRevision')
     expect((await reload(fixture.projectId)).taskWorkspaceState).toBeUndefined()
   })
 

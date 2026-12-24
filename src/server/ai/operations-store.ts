@@ -14,6 +14,7 @@ import {
 import { boundProvisionalSpec } from '@/features/prd/domain/generation/provisional-document'
 import { boundAcProvisional } from '@/features/ac/domain/generation/provisional-criteria'
 import { boundBuildProvisional } from '@/features/tasks/domain/generation/provisional-plan'
+import { boundDesignProvisional } from '@/features/design/domain/generation/provisional-design'
 import { AiOperationError, summarizeAiError } from './errors'
 import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
@@ -867,11 +868,15 @@ export async function updateOperationProgress(
     const ac = boundAcProvisional(parsed.data.ac)
     if (ac) bounded.ac = ac
   }
+  if (parsed.data.design) {
+    const design = boundDesignProvisional(parsed.data.design)
+    if (design) bounded.design = design
+  }
   if (parsed.data.build) {
     const build = boundBuildProvisional(parsed.data.build)
     if (build) bounded.build = build
   }
-  if (!bounded.prd && !bounded.ac && !bounded.build) return false
+  if (!bounded.prd && !bounded.ac && !bounded.design && !bounded.build) return false
   const [row] = await getDatabase()
     .update(schema.executionOperations)
     .set({ progress: bounded, progressUpdatedAt: new Date() })

@@ -11,7 +11,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   AcGenerationView,
   BuildGenerationView,
+  DesignGenerationView,
 } from '@/features/generation/components/generation-progress'
+import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import type { GenerationTargetOperation } from '@/features/generation/generation-manager'
 import { validateAndBuildBuildPlan } from '@/features/tasks/domain/generation/build-plan'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
@@ -24,6 +26,13 @@ let container: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  if (typeof globalThis.ResizeObserver === 'undefined') {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  }
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -51,7 +60,7 @@ if (!projectFixture) throw new Error('Expected a project fixture.')
 const project = projectFixture
 
 function operation(
-  target: 'ac' | 'tasks',
+  target: 'ac' | 'tasks' | 'design',
   progress?: GenerationTargetOperation['progress'],
 ): GenerationTargetOperation {
   return {
@@ -185,5 +194,63 @@ describe('progressive artifact previews', () => {
     )
     expect(container.querySelector('[data-testid="build-skeleton-phases"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="build-provisional-phases"]')).toBeNull()
+  })
+
+  it('renders validated provisional Design screens in a fully sandboxed frame', async () => {
+    const designProvisional: DesignProvisionalDocument = {
+      screens: [
+        {
+          id: 'ds_garden_dashboard',
+          name: 'Garden dashboard',
+          description: 'See plots at a glance.',
+          featureIds: [],
+          acceptanceCriterionIds: [],
+          screenType: 'application',
+          viewport: { width: 1280, height: 800 },
+          html: '<!DOCTYPE html><html><body><h1>Garden dashboard</h1></body></html>',
+          device: 'desktop',
+          createdAt: '2026-12-25T00:00:00.000Z',
+          updatedAt: '2026-12-25T00:00:00.000Z',
+        },
+      ],
+      totalScreens: 2,
+      completedScreens: 1,
+      updatedAt: '2026-12-25T00:00:00.000Z',
+    }
+    await renderInRouter(
+      <DesignGenerationView
+        project={project}
+        operation={operation('design', {
+          design: {
+            frames: [{ id: 'ds_garden_dashboard', name: 'Garden dashboard' }],
+            provisional: designProvisional,
+          },
+        })}
+      />,
+    )
+    expect(container.querySelector('[data-testid="design-provisional-workspace"]')).not.toBeNull()
+    expect(container.textContent).toContain('Provisional preview · 1 of 2 validated screens')
+    expect(container.textContent).toContain('saved only after validation')
+    expect(container.querySelector('[data-testid="design-skeleton-frame"]')).toBeNull()
+
+    const iframe = container.querySelector<HTMLIFrameElement>('[data-testid="design-frame-iframe"]')
+    expect(iframe).not.toBeNull()
+    const sandbox = iframe?.getAttribute('sandbox') ?? ''
+    expect(sandbox).toBe('')
+    expect(sandbox).not.toContain('allow-same-origin')
+    expect(sandbox).not.toContain('allow-scripts')
+    expect(iframe?.getAttribute('srcdoc')).toContain('Garden dashboard')
+    // Generated markup stays inside the iframe and never enters the app DOM.
+    expect(container.querySelector('h1')?.textContent).not.toBe('Garden dashboard')
+    // Provisional frames are read-only until canonical acceptance.
+    expect(container.querySelector('[data-editing="true"]')).toBeNull()
+    expect(container.querySelector('[contenteditable="true"]')).toBeNull()
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  it('shows the Design skeleton canvas until a validated screen is available', async () => {
+    await renderInRouter(<DesignGenerationView project={project} operation={operation('design')} />)
+    expect(container.querySelector('[data-testid="design-generation-canvas"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="design-provisional-workspace"]')).toBeNull()
   })
 })

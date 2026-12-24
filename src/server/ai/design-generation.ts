@@ -18,6 +18,10 @@ import {
   validateDesignScreenSet,
 } from '@/features/design/domain/html-safety'
 import { resolveDesignDirection } from '@/features/design/domain/design-generation'
+import {
+  boundDesignProvisional,
+  type DesignProvisionalDocument,
+} from '@/features/design/domain/generation/provisional-design'
 import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
 import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
 import type { AcceptanceCriterion } from '@/schemas/ac'
@@ -383,6 +387,12 @@ export interface ExecuteDesignGenerationInput {
   hooks: ExecutionHooks
   signal: AbortSignal
   instruction?: string
+  /**
+   * Optional observer called after each screen's HTML passes the canonical
+   * safety validator. The snapshot is a read-only preview and never becomes
+   * canonical Design state.
+   */
+  onProvisional?: (provisional: DesignProvisionalDocument) => void | Promise<void>
 }
 
 function sourceReferences(source: DesignGenerationSource): ProjectDesignSourceReferences {
@@ -543,6 +553,41 @@ export async function executeDesignScreensGeneration(
               hooks,
             })
             generated.set(screen.key, execution.value.html)
+            if (input.onProvisional) {
+              const completedAt = new Date().toISOString()
+              const completedScreens = manifest.screens.flatMap((item) => {
+                const html = generated.get(item.key)
+                if (!html) return []
+                return [
+                  {
+                    id: assignDesignScreenId(input.source.canvas.projectId, item.key),
+                    name: item.name,
+                    description: item.purpose,
+                    featureIds: [...new Set(item.featureIds)],
+                    acceptanceCriterionIds: [...new Set(item.acceptanceCriterionIds)],
+                    screenType: item.screenType,
+                    viewport: DESIGN_DEVICE_VIEWPORTS[item.device],
+                    html,
+                    device: item.device,
+                    createdAt: completedAt,
+                    updatedAt: completedAt,
+                  },
+                ]
+              })
+              const bounded = boundDesignProvisional({
+                screens: completedScreens,
+                totalScreens: manifest.screens.length,
+                completedScreens: generated.size,
+                updatedAt: completedAt,
+              })
+              if (bounded) {
+                try {
+                  await input.onProvisional(bounded)
+                } catch {
+                  // Progress observation must never fail generation.
+                }
+              }
+            }
           } catch (error) {
             // One failed screen aborts sibling calls; the operation can never
             // be reported successful with partial output.

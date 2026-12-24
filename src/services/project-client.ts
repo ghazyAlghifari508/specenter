@@ -575,6 +575,7 @@ export const serverProjectService: ProjectService = {
       throw mapMutationFailure(
         result.reason,
         "Couldn't save generated acceptance criteria. Try again.",
+        result.detail,
       )
     }
     return applyProjectArtifactOverlay(result.project)
@@ -594,7 +595,11 @@ export const serverProjectService: ProjectService = {
       },
     })
     if (!result.ok) {
-      throw mapMutationFailure(result.reason, "Couldn't save the generated Design. Try again.")
+      throw mapMutationFailure(
+        result.reason,
+        "Couldn't save the generated Design. Try again.",
+        result.detail,
+      )
     }
     return applyProjectArtifactOverlay(result.project)
   },
@@ -718,7 +723,11 @@ export const serverProjectService: ProjectService = {
       },
     })
     if (!result.ok) {
-      throw mapMutationFailure(result.reason, "Couldn't save the generated Build plan. Try again.")
+      throw mapMutationFailure(
+        result.reason,
+        "Couldn't save the generated Build plan. Try again.",
+        result.detail,
+      )
     }
     return applyProjectArtifactOverlay(result.project)
   },

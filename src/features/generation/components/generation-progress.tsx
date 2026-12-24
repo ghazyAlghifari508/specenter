@@ -27,6 +27,9 @@ import type { ProjectRecord } from '@/schemas/project'
 import type { TaskViewId } from '@/schemas/task'
 import { deriveDesignSkeletonFrames, type GenerationTargetOperation } from '../generation-manager'
 import { TaskPriorityIndicator } from '@/features/tasks/components/task-priority-indicator'
+import { DesignCanvas } from '@/features/design/components/design-canvas'
+import { resolveDesignDirection } from '@/features/design/domain/design-generation'
+import type { ProjectDesignArtifact } from '@/schemas/design'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import { resolveGenerationFailureAction } from '../domain/generation-failure'
 import { useGenerationWorkflow } from '../generation-workflow'
@@ -490,6 +493,28 @@ export function DesignGenerationView({
     return deriveDesignSkeletonFrames(project)
   }, [operation.progress?.design?.frames, project])
 
+  const provisional = operation.progress?.design?.provisional
+  const active = isActive(operation)
+  const provisionalArtifact = useMemo<ProjectDesignArtifact | null>(() => {
+    if (!provisional || !active) return null
+    const direction = resolveDesignDirection(project)
+    return {
+      id: `provisional_${operation.operationId}`,
+      projectId: project.id,
+      versionId: `provisional_${operation.operationId}`,
+      sourceReferences: {
+        specificationVersionId:
+          project.prdWorkspaceState?.document.documentRevision ?? 'provisional',
+        acceptanceCriteriaVersionId: project.acWorkspaceState?.revision ?? 'provisional',
+        designDirectionId: direction.id,
+      },
+      designDirection: direction,
+      screens: provisional.screens,
+      createdAt: provisional.updatedAt,
+      updatedAt: provisional.updatedAt,
+    }
+  }, [active, operation.operationId, project, provisional])
+
   const backToAc = () =>
     void navigate({ to: '/projects/$projectId/ac', params: { projectId: project.id } })
 
@@ -505,6 +530,24 @@ export function DesignGenerationView({
             backLabel="Back to acceptance criteria"
             onBack={backToAc}
           />
+        </div>
+      </div>
+    )
+  }
+
+  if (provisionalArtifact && provisional) {
+    return (
+      <div
+        data-testid="design-provisional-workspace"
+        className="flex h-full min-h-0 flex-col overflow-hidden bg-canvas-bg"
+      >
+        <GenerationStatusStrip operation={operation} />
+        <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
+          Provisional preview · {provisional.screens.length} of {provisional.totalScreens} validated{' '}
+          {provisional.totalScreens === 1 ? 'screen' : 'screens'} · saved only after validation
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <DesignCanvas artifact={provisionalArtifact} readOnly onPersistLayout={() => undefined} />
         </div>
       </div>
     )

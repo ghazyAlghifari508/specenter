@@ -9,6 +9,7 @@ import { detectWorkspaceDrift } from '@/features/ac/domain/drift'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
 import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
+import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import {
   hasCommittedAcceptanceCriteria,
   hasCommittedDesign,
@@ -105,7 +106,11 @@ export type GenerationFailureKind =
 export interface GenerationProgress {
   prd?: { handoff?: InitialPrdHandoff; provisional?: SpecProvisionalDocument }
   ac?: { result: AcceptanceCriteriaGenerationResult }
-  design?: { stage?: string; frames: { id: string; name: string }[] }
+  design?: {
+    stage?: string
+    frames: { id: string; name: string }[]
+    provisional?: DesignProvisionalDocument
+  }
   tasks?: {
     phases?: { id: string; title: string }[]
     stages?: string[]
@@ -120,14 +125,58 @@ function progressFromOperation(operation: AiOperationPublicRecord): GenerationPr
   const mapped: GenerationProgress = {}
   if (progress.prd) mapped.prd = { provisional: progress.prd }
   if (progress.ac) mapped.ac = { result: progress.ac }
+  if (progress.design) {
+    mapped.design = {
+      provisional: progress.design,
+      frames: progress.design.screens.map((screen) => ({ id: screen.id, name: screen.name })),
+    }
+  }
   if (progress.build) {
     mapped.tasks = {
       provisional: progress.build,
       phases: progress.build.phases.map((phase) => ({ id: phase.id, title: phase.title })),
     }
   }
-  return mapped.prd || mapped.ac || mapped.tasks ? mapped : null
+  return mapped.prd || mapped.ac || mapped.design || mapped.tasks ? mapped : null
 }
+
+/**
+ * Honest Design pipeline steps: the manifest is planned first, then screens are
+ * generated one at a time (bounded concurrency), then the artifact is saved.
+ */
+function designPipelineSteps(
+  phase: GenerationPhase,
+  completedScreens: number,
+  totalScreens: number,
+): ProjectAssistantExecutionStep[] {
+  const total = Math.max(1, totalScreens)
+  const completed = Math.max(0, Math.min(completedScreens, total))
+  const screenLabel =
+    phase === 'complete'
+      ? `Generated ${total} ${total === 1 ? 'screen' : 'screens'}`
+      : completed >= total
+        ? `Validated ${total} ${total === 1 ? 'screen' : 'screens'}`
+        : `Generating screen ${completed + 1} of ${total}`
+  return [
+    { label: 'Preparing request', state: phase === 'preparing' ? 'active' : 'complete' },
+    { label: 'Planning screens', state: phase === 'preparing' ? 'pending' : 'complete' },
+    {
+      label: screenLabel,
+      state:
+        phase === 'generating'
+          ? 'active'
+          : phase === 'saving' || phase === 'complete'
+            ? 'complete'
+            : 'pending',
+    },
+    {
+      label: 'Saving design',
+      state: phase === 'saving' ? 'active' : phase === 'complete' ? 'complete' : 'pending',
+    },
+  ]
+}
+
+const DESIGN_STEPS_THROTTLE = new Map<string, { signature: string; at: number }>()
 
 export interface GenerationTargetOperation {
   projectId: string
@@ -583,6 +632,7 @@ function lastAssistantText(projectId: string, operationId: string): string {
 
 function clearAssistantText(projectId: string, operationId: string): void {
   ASSISTANT_TEXT_THROTTLE.delete(`${projectId}:${operationId}`)
+  DESIGN_STEPS_THROTTLE.delete(`${projectId}:${operationId}:design-steps`)
 }
 
 function findEventConversationId(
@@ -762,6 +812,7 @@ function buildAssistantProgressEvent(args: {
   content: string
   status: 'thinking' | 'streaming'
   phase: GenerationPhase
+  steps?: ProjectAssistantExecutionStep[]
 }): GenerationConversationEvent {
   return {
     id: generationAssistantMessageId(args.operationId),
@@ -773,7 +824,7 @@ function buildAssistantProgressEvent(args: {
       target: args.target,
       projectId: args.projectId,
       status: args.status,
-      steps: generationSteps(args.target, args.phase),
+      steps: args.steps ?? generationSteps(args.target, args.phase),
       ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
     },
   }
@@ -810,6 +861,7 @@ function buildCompletionConversationEvent(args: {
   sourceRevision: string | undefined
   content: string
   artifactRevision: string
+  steps?: ProjectAssistantExecutionStep[]
 }): GenerationConversationEvent {
   return {
     id: generationAssistantMessageId(args.operationId),
@@ -822,7 +874,7 @@ function buildCompletionConversationEvent(args: {
       projectId: args.projectId,
       status: 'complete',
       artifactRevision: args.artifactRevision,
-      steps: generationSteps(args.target, 'complete'),
+      steps: args.steps ?? generationSteps(args.target, 'complete'),
       ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
     },
   }
@@ -868,6 +920,32 @@ function applyProgress(
   const current = state.internals[target]
   if (!config || !current || current.snapshot.operationId !== operationId) return
   updateOperation(projectId, target, { progress })
+  const designProvisional = progress.design?.provisional
+  if (designProvisional) {
+    const key = `${projectId}:${operationId}:design-steps`
+    const signature = `${designProvisional.completedScreens}/${designProvisional.totalScreens}`
+    const previous = DESIGN_STEPS_THROTTLE.get(key)
+    const now = Date.now()
+    if (previous?.signature !== signature && (!previous || now - previous.at >= 1200)) {
+      DESIGN_STEPS_THROTTLE.set(key, { signature, at: now })
+      void appendAssistantEvents(config, [
+        buildAssistantProgressEvent({
+          operationId,
+          target,
+          projectId,
+          sourceRevision: current.snapshot.sourceRevision,
+          content: lastAssistantText(projectId, operationId),
+          status: 'streaming',
+          phase: 'generating',
+          steps: designPipelineSteps(
+            'generating',
+            designProvisional.completedScreens,
+            designProvisional.totalScreens,
+          ),
+        }),
+      ])
+    }
+  }
   const summary =
     (progress.prd?.provisional?.summary ?? progress.tasks?.provisional?.summary)?.trim() ?? ''
   if (!summary) return
@@ -986,6 +1064,7 @@ async function executeOperation(
 
     updateOperation(projectId, target, { status: 'saving' })
     if (internal.startConversation) {
+      const designProvisional = internal.snapshot.progress?.design?.provisional
       void appendAssistantEvents(config, [
         buildAssistantProgressEvent({
           operationId,
@@ -995,6 +1074,15 @@ async function executeOperation(
           content: lastAssistantText(projectId, operationId),
           status: 'streaming',
           phase: 'saving',
+          ...(designProvisional
+            ? {
+                steps: designPipelineSteps(
+                  'saving',
+                  designProvisional.completedScreens,
+                  designProvisional.totalScreens,
+                ),
+              }
+            : {}),
         }),
       ])
     }
@@ -1052,6 +1140,7 @@ async function executeOperation(
     })
     if (!internal.completedAssistant) {
       internal.completedAssistant = true
+      const designProvisional = internal.snapshot.progress?.design?.provisional
       await appendAssistantEvents(config, [
         buildCompletionConversationEvent({
           operationId,
@@ -1060,6 +1149,15 @@ async function executeOperation(
           sourceRevision: internal.snapshot.sourceRevision,
           content: completion.content,
           artifactRevision: completion.artifactRevision,
+          ...(designProvisional
+            ? {
+                steps: designPipelineSteps(
+                  'complete',
+                  designProvisional.completedScreens,
+                  designProvisional.totalScreens,
+                ),
+              }
+            : {}),
         }),
       ])
     }

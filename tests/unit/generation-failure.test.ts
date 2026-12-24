@@ -48,4 +48,14 @@ describe('Spec drift presentation', () => {
     expect(specDriftMessage(null)).toContain('project scope changed')
     expect(specDriftMessage('unknown.field')).toContain('project scope changed')
   })
+
+  it('names changed stages for AC, Design and Build acceptance failures', () => {
+    expect(specDriftMessage('prdRevision,featureRevision')).toBe(
+      'The Spec and Features Map changed after generation started. Review Scope and try again.',
+    )
+    expect(specDriftMessage('designDirectionRevision')).toContain('Design changed')
+    expect(specDriftMessage('specDocumentRevision')).toContain('Spec changed')
+    expect(specDriftMessage('acRevision')).toContain('Acceptance Criteria changed')
+    expect(specDriftMessage('sourceReferences')).toContain('Source provenance changed')
+  })
 })

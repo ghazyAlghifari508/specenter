@@ -8,6 +8,7 @@ import {
 } from '@/server/ai/operation-control'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
 import { getOperationById } from '@/server/ai/operations-store'
+import { OperationProgressSchema } from '@/schemas/ai'
 import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
 import { startAcGenerationForAccount } from '@/server/ai/ac-operations'
 import { startDesignGenerationForAccount } from '@/server/ai/design-operations'
@@ -835,4 +836,202 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     if (!current.ok) throw new Error(current.reason)
     expect(current.project.designGenerationResult).toBeUndefined()
   }, 120_000)
+
+  it('streams validated Design screens progressively without writing canonical Design before acceptance', async () => {
+    const fixture = await createP08PlanningProject(actor, 'design-progress')
+    const projectId = fixture.projectId
+    const deterministic: StructuredGenerator = async (request) => {
+      if (request.system.includes('acceptance criteria')) {
+        return response({
+          criteria: [
+            {
+              title: 'Record a planting with a valid quantity',
+              criterionKind: 'scenario',
+              givenText: 'The plot workspace is open.',
+              whenText: 'The user records a planting with a positive quantity.',
+              thenText: 'The planting is saved and listed under the plot.',
+              scenarioType: 'happy-path',
+              featureRef: fixture.featureId,
+              requirementRefs: [],
+            },
+          ],
+        })
+      }
+      return response({
+        title: `${fixture.projectName} specification`,
+        summary: 'Garden planning with plot and planting workflows.',
+        sections: [
+          {
+            heading: 'Product overview',
+            level: 2,
+            featureRefs: [],
+            blocks: [
+              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+            ],
+          },
+          {
+            heading: 'Planting management',
+            level: 2,
+            featureRefs: [fixture.featureId],
+            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+          },
+        ],
+      })
+    }
+    const deterministicOverrides = {
+      structuredGenerator: deterministic,
+      limits: { timeoutMs: 15_000, backoffBaseMs: 0 },
+    }
+    const specStart = await startSpecGenerationForAccount(
+      actor.accountId,
+      { projectId },
+      deterministicOverrides,
+      fakeEnqueue,
+    )
+    if (!specStart.ok) throw new Error(specStart.reason)
+    await runDurableAiOperationJob(
+      { operationId: specStart.operationId },
+      { overrides: deterministicOverrides },
+    )
+    const specAccepted = await acceptSpecGeneration(
+      { projectId, operationId: specStart.operationId },
+      actor.request,
+    )
+    if (!specAccepted.ok) throw new Error(specAccepted.reason)
+    const specDocument = specAccepted.project.prdWorkspaceState?.document
+    if (!specDocument) throw new Error('Expected an accepted Spec document.')
+    const acOperationId = globalThis.crypto.randomUUID()
+    const acStart = await startAcGenerationForAccount(
+      actor.accountId,
+      {
+        projectId,
+        operationId: acOperationId,
+        expectedPrdRevision: specDocument.documentRevision,
+        expectedMeaningfulPrdRevision: specDocument.meaningfulRevision,
+        expectedPrdWriteRevision: specAccepted.project.prdWriteRevision ?? 0,
+      },
+      deterministicOverrides,
+      fakeEnqueue,
+    )
+    if (!acStart.ok) throw new Error(acStart.reason)
+    await runDurableAiOperationJob(
+      { operationId: acOperationId },
+      { overrides: deterministicOverrides },
+    )
+    const acAccepted = await acceptAcGeneration(
+      { projectId, operationId: acOperationId },
+      actor.request,
+    )
+    if (!acAccepted.ok) throw new Error(acAccepted.reason)
+    const acRevision = acAccepted.project.acWorkspaceState?.revision
+    if (!acRevision) throw new Error('Expected accepted AC.')
+    const criterionId = acAccepted.project.acWorkspaceState?.criteria[0]?.id ?? ''
+
+    let releaseSecondScreen: () => void = () => undefined
+    const secondScreenGate = new Promise<void>((resolve) => {
+      releaseSecondScreen = resolve
+    })
+    const designGenerator: StructuredGenerator = async (request) => {
+      if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
+        return response({
+          screens: [
+            {
+              key: 'garden-dashboard',
+              name: 'Garden dashboard',
+              purpose: 'See plots at a glance.',
+              screenType: 'application',
+              featureIds: [fixture.featureId],
+              acceptanceCriterionIds: criterionId ? [criterionId] : [],
+              wireframePageRefs: [],
+              device: 'desktop',
+              interactions: ['Open a plot'],
+            },
+            {
+              key: 'plot-detail',
+              name: 'Plot detail',
+              purpose: 'Review and record plantings in one plot.',
+              screenType: 'detail',
+              featureIds: [fixture.featureId],
+              acceptanceCriterionIds: criterionId ? [criterionId] : [],
+              wireframePageRefs: [],
+              device: 'desktop',
+              interactions: ['Record planting'],
+            },
+          ],
+          sharedVisualDirection: 'Calm garden palette with a teal accent.',
+        })
+      }
+      if (request.system === DESIGN_SCREEN_SYSTEM_PROMPT) {
+        const isPlotDetail = request.prompt.includes('plot-detail')
+        if (isPlotDetail) await secondScreenGate
+        return response({
+          html: designHtml(
+            isPlotDetail ? 'Plot detail' : 'Garden dashboard',
+            `<section aria-label="Plots"><h2>Your plots</h2><p>Two plots are ready for planting.</p></section>`,
+          ),
+        })
+      }
+      throw new Error(`Unexpected prompt: ${request.system.slice(0, 60)}`)
+    }
+    const designOverrides = {
+      structuredGenerator: designGenerator,
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const designOperationId = globalThis.crypto.randomUUID()
+    const started = await startDesignGenerationForAccount(
+      actor.accountId,
+      {
+        projectId,
+        operationId: designOperationId,
+        expectedProjectRevision: acAccepted.project.revision ?? 0,
+        expectedSpecDocumentRevision: specDocument.documentRevision,
+        expectedSpecMeaningfulRevision: specDocument.meaningfulRevision,
+        expectedSpecWriteRevision: acAccepted.project.prdWriteRevision ?? 0,
+        expectedAcRevision: acRevision,
+        expectedAcWriteRevision: acAccepted.project.acWriteRevision ?? 0,
+      },
+      designOverrides,
+      fakeEnqueue,
+    )
+    if (!started.ok) throw new Error(started.reason)
+    const job = runDurableAiOperationJob(
+      { operationId: designOperationId },
+      { overrides: designOverrides },
+    )
+
+    await vi.waitFor(
+      async () => {
+        const row = await getOperationById(designOperationId)
+        expect(OperationProgressSchema.parse(row?.progress).design?.screens).toHaveLength(1)
+      },
+      { interval: 50, timeout: 15_000 },
+    )
+    const running = await getOperationById(designOperationId)
+    expect(running?.status).toBe('running')
+    const runningProgress = OperationProgressSchema.parse(running?.progress)
+    expect(runningProgress.design?.screens[0]?.name).toBe('Garden dashboard')
+    expect(runningProgress.design?.totalScreens).toBe(2)
+    expect(runningProgress.design?.completedScreens).toBe(1)
+    // Provisional screens never initialize canonical Design state.
+    const beforeAcceptance = await getProject({ projectId }, actor.request)
+    if (!beforeAcceptance.ok) throw new Error(beforeAcceptance.reason)
+    expect(beforeAcceptance.project.designGenerationResult ?? null).toBeNull()
+
+    releaseSecondScreen()
+    const outcome = await job
+    expect(outcome.status).toBe('completed')
+    const finished = await getOperationById(designOperationId)
+    expect(finished?.status).toBe('succeeded')
+    expect(finished?.progress).toBeNull()
+
+    const accepted = await acceptDesignGeneration(
+      { projectId, operationId: designOperationId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(accepted.project.designGenerationResult?.screens.map((screen) => screen.name)).toEqual([
+      'Garden dashboard',
+      'Plot detail',
+    ])
+  }, 180_000)
 })
