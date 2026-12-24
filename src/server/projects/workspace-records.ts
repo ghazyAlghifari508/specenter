@@ -64,7 +64,7 @@ import {
 import { resolveDesignApplicability } from '@/features/projects/domain/artifact-availability'
 import { applyDesignLayoutToScreens } from '@/features/design/domain/artifact-layout'
 import { computeDesignDirectionRevision } from '@/features/design/domain/content-revision'
-import { toProjectRecord } from './records'
+import { parseStoredAssistantState, toProjectRecord } from './records'
 import type { ProjectRow } from './store'
 
 export type PrdDocumentRow = typeof schema.prdDocuments.$inferSelect
@@ -753,24 +753,35 @@ export function composeWorkspaceProject(
 ): CanonicalProjectRecord {
   const includeWorkspaceStates = options.includeWorkspaceStates ?? true
   const base = toProjectRecord(row)
+  const assistant = parseStoredAssistantState(row)
   const prdDocument = artifacts.prdDocument ? toPrdDocument(artifacts.prdDocument) : null
   const prdWorkspaceState =
     includeWorkspaceStates && prdDocument
       ? {
           document: prdDocument,
           versions: artifacts.prdVersions.map(toPrdVersion),
-          conversations: [],
-          activeConversationId: DEFERRED_PRD_CONVERSATION_ID,
+          conversations: assistant?.prd?.conversations ?? [],
+          activeConversationId:
+            assistant?.prd?.activeConversationId ?? DEFERRED_PRD_CONVERSATION_ID,
         }
       : null
   const acWorkspaceState =
     includeWorkspaceStates && artifacts.acDocument
-      ? toAcWorkspaceState(artifacts.acDocument, artifacts.acVersions)
+      ? {
+          ...toAcWorkspaceState(artifacts.acDocument, artifacts.acVersions),
+          conversations: assistant?.ac?.conversations ?? [],
+          activeConversationId: assistant?.ac?.activeConversationId ?? DEFERRED_AC_CONVERSATION_ID,
+        }
       : null
   const downstream = deriveWorkspaceDownstreamStatus(artifacts.prdDocument, artifacts.acDocument)
   const designGenerationResult =
     includeWorkspaceStates && artifacts.designArtifact
-      ? toDesignArtifact(artifacts.designArtifact, artifacts.designVersions)
+      ? {
+          ...toDesignArtifact(artifacts.designArtifact, artifacts.designVersions),
+          ...(assistant?.designProposals && assistant.designProposals.length > 0
+            ? { proposals: assistant.designProposals }
+            : {}),
+        }
       : null
   const designDirection = artifacts.designDirection
     ? toDesignDirection(artifacts.designDirection)
@@ -784,7 +795,12 @@ export function composeWorkspaceProject(
   })
   const taskWorkspaceState =
     includeWorkspaceStates && artifacts.taskArtifact
-      ? composeTaskWorkspace(artifacts.taskArtifact, artifacts.taskVersions)
+      ? {
+          ...composeTaskWorkspace(artifacts.taskArtifact, artifacts.taskVersions),
+          conversations: assistant?.build?.conversations ?? [],
+          activeConversationId: assistant?.build?.activeConversationId ?? null,
+          proposals: assistant?.build?.proposals ?? [],
+        }
       : null
   const taskGraphPreview = artifacts.taskArtifact
     ? deriveTaskGraphPreview(parseStoredBuildPhases(artifacts.taskArtifact.phases))

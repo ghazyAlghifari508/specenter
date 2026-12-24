@@ -1,6 +1,6 @@
 import type { AcProposal, AcWorkspaceState, CriterionCondition } from '@/schemas/ac'
 import type { ProjectRecord } from '@/schemas/project'
-import type { ProjectAssistantMessage } from '@/schemas/project-assistant'
+import type { ProjectAssistantMessage, ScopeProposal } from '@/schemas/project-assistant'
 
 export type AcAssistantOutcome = 'ready' | 'failed' | 'insufficient-usage' | 'offline'
 
@@ -60,17 +60,21 @@ export interface AcAssistantRequest {
   delayMs?: number
   simulateOutcome?: AcAssistantOutcome
   conversationHistory?: readonly ProjectAssistantMessage[]
+  conversationId?: string
+  messageId?: string
 }
 
 export type AcAssistantResponse =
   | {
       kind: 'informational'
       assistantMessage: string
+      scopeProposal?: ScopeProposal
     }
   | {
       kind: 'proposal'
       assistantMessage: string
       proposal: AcProposal
+      scopeProposal?: ScopeProposal
     }
 
 export interface AcAssistantService {

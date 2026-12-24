@@ -2,6 +2,7 @@ import type { AcConversation, AcProposal, AcWorkspaceState } from '@/schemas/ac'
 import type {
   ProjectAssistantArtifactTarget,
   ProjectAssistantMessage,
+  ScopeProposal,
   SelectedProjectAssistantContext,
 } from '@/schemas/project-assistant'
 import type { ProjectRecord } from '@/schemas/project'
@@ -50,6 +51,7 @@ export interface ProjectAssistantDispatchResult {
   content: string
   proposalId: string | null
   workspaceUpdate?: ProjectAssistantWorkspaceUpdate
+  scopeProposal?: ScopeProposal
   limited?: boolean
 }
 
@@ -138,7 +140,16 @@ async function dispatchDesign(
     context,
     conversationHistory: request.conversationHistory,
     signal: request.signal,
+    conversationId: request.conversationId,
+    messageId: request.requestId,
   })
+  if (response.scopeProposal) {
+    return {
+      content: response.assistantMessage,
+      proposalId: response.scopeProposal.id,
+      scopeProposal: response.scopeProposal,
+    }
+  }
   if (response.proposal) {
     return {
       content: response.assistantMessage,
@@ -246,7 +257,16 @@ async function dispatchPrd(
     selectedContext: request.context?.target === 'prd' ? request.context.context : null,
     signal: request.signal,
     conversationHistory: request.conversationHistory,
+    conversationId: request.conversationId,
+    messageId: request.requestId,
   })
+  if (response.scopeProposal) {
+    return {
+      content: response.assistantMessage,
+      proposalId: response.scopeProposal.id,
+      scopeProposal: response.scopeProposal,
+    }
+  }
   const proposal = response.kind === 'proposal' ? response.proposal : null
   return {
     content: response.assistantMessage,
@@ -297,7 +317,16 @@ async function dispatchAc(
     selectedContext,
     signal: request.signal,
     conversationHistory: request.conversationHistory,
+    conversationId: request.conversationId,
+    messageId: request.requestId,
   })
+  if (response.scopeProposal) {
+    return {
+      content: response.assistantMessage,
+      proposalId: response.scopeProposal.id,
+      scopeProposal: response.scopeProposal,
+    }
+  }
   const proposal = response.kind === 'proposal' ? response.proposal : null
   return {
     content: response.assistantMessage,
@@ -341,11 +370,21 @@ async function dispatchTasks(
     signal: request.signal,
     workspace,
     conversationHistory: request.conversationHistory,
+    conversationId: request.conversationId,
+    messageId: request.requestId,
   })
   if (response.failure) {
     const failure = new Error(response.failure.message)
     Object.assign(failure, { code: response.failure.code, canTopUp: response.failure.canTopUp })
     throw failure
+  }
+  if (response.scopeProposal) {
+    return {
+      content: response.content,
+      proposalId: response.scopeProposal.id,
+      scopeProposal: response.scopeProposal,
+      limited: response.limited,
+    }
   }
   return {
     content: response.content,

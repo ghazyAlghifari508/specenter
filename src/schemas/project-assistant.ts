@@ -108,6 +108,7 @@ export const ProjectAssistantMessageSchema = z.object({
   target: ProjectAssistantArtifactTargetSchema.optional(),
   requestId: z.string().optional(),
   proposalId: z.string().nullable().optional(),
+  scopeProposalId: z.string().nullable().optional(),
   context: SelectedProjectAssistantContextSchema.nullable().optional(),
   contextLabel: z.string().optional(),
   limited: z.boolean().optional(),
@@ -133,9 +134,65 @@ export const ProjectAssistantConversationSchema = z.object({
 })
 export type ProjectAssistantConversation = z.infer<typeof ProjectAssistantConversationSchema>
 
+export const ScopeProposalNodeKindSchema = z.enum(['module', 'feature', 'subfeature'])
+export type ScopeProposalNodeKind = z.infer<typeof ScopeProposalNodeKindSchema>
+
+export const ScopeProposalChangeSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('add'),
+    ref: z.string().min(1).max(100),
+    parentRef: z.string().min(1).max(100).nullable(),
+    nodeKind: ScopeProposalNodeKindSchema,
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(400).default(''),
+    priority: z.enum(['must-have', 'should-have', 'optional']).nullable().default(null),
+  }),
+  z.object({
+    kind: z.literal('modify'),
+    nodeId: z.string().min(1),
+    title: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().max(400).optional(),
+    priority: z.enum(['must-have', 'should-have', 'optional']).nullable().optional(),
+  }),
+  z.object({
+    kind: z.literal('remove'),
+    nodeId: z.string().min(1),
+  }),
+])
+export type ScopeProposalChange = z.infer<typeof ScopeProposalChangeSchema>
+
+export const ScopeProposalStatusSchema = z.enum([
+  'ready',
+  'outdated',
+  'applying',
+  'applied',
+  'discarded',
+  'apply-failed',
+])
+export type ScopeProposalStatus = z.infer<typeof ScopeProposalStatusSchema>
+
+export const ScopeProposalSchema = z.object({
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  target: z.literal('scope').default('scope'),
+  baseHierarchyRevision: z.string().min(1),
+  baseWireframeRevision: z.string().min(1).nullable(),
+  instruction: z.string().min(1),
+  assistantSummary: z.string().min(1),
+  changes: z.array(ScopeProposalChangeSchema).min(1).max(40),
+  affectedArtifacts: z
+    .array(z.enum(['wireframe', 'spec', 'ac', 'design', 'build']))
+    .default(['wireframe', 'spec', 'ac', 'design', 'build']),
+  status: ScopeProposalStatusSchema,
+  createdAt: z.string(),
+})
+export type ScopeProposal = z.infer<typeof ScopeProposalSchema>
+
 export const ProjectAssistantStateSchema = z.object({
   projectId: z.string().min(1),
   conversations: z.array(ProjectAssistantConversationSchema),
   activeConversationId: z.string().min(1),
+  /** Structured scope changes proposed by the Workspace Assistant. */
+  scopeProposals: z.array(ScopeProposalSchema).optional(),
 })
 export type ProjectAssistantState = z.infer<typeof ProjectAssistantStateSchema>

@@ -31,6 +31,7 @@ import {
   ProjectDesignSourceReferencesSchema,
 } from '@/schemas/design'
 import { AiOperationResultPayloadSchema, DesignGenerationExecutableInputSchema } from '@/schemas/ai'
+import { AssistantWorkspaceStateSchema } from '@/schemas/project'
 import type {
   AcceptDesignGenerationInput,
   ApplyDesignProposalInput,
@@ -42,6 +43,7 @@ import type {
 } from '@/schemas/workspace'
 import { createServerLogger } from '@/server/logger'
 import { lockOwnedProjectRow } from './planning-store'
+import { parseStoredAssistantState } from './records'
 import {
   loadDesignDirection,
   parseStoredDesignLayout,
@@ -656,8 +658,27 @@ export async function applyDesignProposalRow(
       .where(eq(schema.designArtifacts.id, artifact.id))
       .returning()
     if (!updated) return failed('stale')
-    const project = await touchProject(tx, input.projectId)
-    return project ? { status: 'updated', row: project } : failed('stale')
+    let project = await touchProject(tx, input.projectId)
+    if (!project) return failed('stale')
+    const assistant = parseStoredAssistantState(row)
+    if (assistant?.designProposals?.some((proposal) => proposal.id === input.proposalId)) {
+      const nextAssistant = AssistantWorkspaceStateSchema.parse({
+        ...assistant,
+        designProposals: assistant.designProposals.map((proposal) =>
+          proposal.id === input.proposalId ? { ...proposal, status: 'applied' as const } : proposal,
+        ),
+      })
+      const [withAssistant] = await tx
+        .update(schema.projects)
+        .set({
+          assistantState: nextAssistant,
+          assistantWriteRevision: sql`${schema.projects.assistantWriteRevision} + 1`,
+        })
+        .where(eq(schema.projects.id, input.projectId))
+        .returning()
+      if (withAssistant) project = withAssistant
+    }
+    return { status: 'updated', row: project }
   })
 }
 

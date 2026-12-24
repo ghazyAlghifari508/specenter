@@ -46,6 +46,7 @@ const projectFns = vi.hoisted(() => ({
   saveTechStackDraftFn: vi.fn(),
   completeTechStackAndGenerateFeaturesFn: vi.fn(),
   transitionProjectWorkspaceFn: vi.fn(),
+  saveProjectAssistantStateFn: vi.fn(),
 }))
 
 vi.mock('@/services/project-functions', () => projectFns)
@@ -169,6 +170,7 @@ function makeCanonical(overrides: Partial<CanonicalProjectRecord> = {}): Canonic
     revision: 0,
     discoveryWriteRevision: 0,
     techStackWriteRevision: 0,
+    assistantWriteRevision: 0,
     createdAt: NOW,
     updatedAt: NOW,
     archivedAt: null,
@@ -973,16 +975,6 @@ describe('P05 server project service adapter', () => {
       },
     })
 
-    const canonical = makeCanonical({ planningStage: 'discovery', revision: 0, updatedAt: NOW })
-    projectFns.getProjectFn.mockResolvedValue({ ok: true, project: canonical })
-    projectFns.transitionProjectWorkspaceFn.mockResolvedValue({
-      ok: true,
-      project: makeCanonical({
-        planningStage: 'discovery',
-        revision: 1,
-        updatedAt: '2026-12-01T10:00:01.000Z',
-      }),
-    })
     const assistantState = {
       projectId: PROJECT_ID,
       conversations: [
@@ -997,19 +989,33 @@ describe('P05 server project service adapter', () => {
       ],
       activeConversationId: 'conv_1',
     }
+    const canonical = makeCanonical({ planningStage: 'discovery', revision: 0, updatedAt: NOW })
+    projectFns.getProjectFn.mockResolvedValue({ ok: true, project: canonical })
+    projectFns.saveProjectAssistantStateFn.mockResolvedValue({
+      ok: true,
+      project: makeCanonical({
+        planningStage: 'discovery',
+        revision: 1,
+        assistantWriteRevision: 1,
+        updatedAt: '2026-12-01T10:00:01.000Z',
+        projectAssistantState: assistantState,
+      }),
+    })
 
     const result = await serverProjectService.saveProjectAssistantState({
       ownerId: OWNER_A,
       projectId: PROJECT_ID,
+      expectedAssistantWriteRevision: 0,
       projectAssistantState: assistantState,
     })
-    expect(projectFns.transitionProjectWorkspaceFn).toHaveBeenCalledWith({
-      data: { projectId: PROJECT_ID, transition: { type: 'workspace-saved' } },
+    expect(projectFns.saveProjectAssistantStateFn).toHaveBeenCalledWith({
+      data: {
+        projectId: PROJECT_ID,
+        expectedAssistantWriteRevision: 0,
+        projectAssistantState: assistantState,
+      },
     })
-    // Canonical P05 fields win; deferred artifacts survive the merge.
-    expect(result.discoveryDraft?.ideaText).toBe('Initial idea text')
-    expect(result.confirmedDiscovery).toBeNull()
-    expect(result.downstreamArtifactStatus).toBeUndefined()
+    expect(projectFns.transitionProjectWorkspaceFn).not.toHaveBeenCalled()
     expect(result.projectAssistantState).toEqual(assistantState)
 
     const raw: RawArtifactEnvelope = JSON.parse(
@@ -1021,7 +1027,7 @@ describe('P05 server project service adapter', () => {
     expect(rawEntry.confirmedDiscovery).toBeDefined()
     expect(rawEntry.techStackDraft).toBeDefined()
     expect(rawEntry.featureGenerationHandoff).toBeDefined()
-    expect(rawEntry.projectAssistantState).toEqual(assistantState)
+    expect(rawEntry.projectAssistantState).toBeUndefined()
     expect(rawEntry.downstreamArtifactStatus).toEqual({
       acNeedsReview: true,
       tasksNeedsReview: false,
@@ -1029,7 +1035,7 @@ describe('P05 server project service adapter', () => {
     })
 
     const activeOverlay = readProjectArtifactOverlay(OWNER_A, PROJECT_ID)
-    expect(activeOverlay?.projectAssistantState).toEqual(assistantState)
+    expect(activeOverlay?.projectAssistantState).toBeUndefined()
     for (const retiredKey of [
       'discoveryDraft',
       'confirmedDiscovery',

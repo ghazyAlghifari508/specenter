@@ -1,28 +1,20 @@
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
-import {
-  applyCompletePrdAndGenerateAc,
-  applySaveProjectAssistantState,
-} from '@/features/projects/domain/workspace-mutations'
+import { applyCompletePrdAndGenerateAc } from '@/features/projects/domain/workspace-mutations'
 import {
   EMPTY_NAME_ERROR,
   validateProjectName,
   type ProjectRecord,
   type ProjectWorkspaceTransition,
 } from '@/schemas/project'
-import type { ProjectDesignArtifact } from '@/schemas/design'
 import { PROJECT_LIMIT_FAILURE_MESSAGE } from '@/schemas/billing'
 import type { ProjectFailureReason, ProjectService } from '@/services/projects'
 import {
   applyProjectArtifactOverlay,
   applyProjectArtifactOverlays,
   extractArtifactOverlay,
-  extractDeferredBuildState,
   mergeProjectWithOverlay,
-  readProjectArtifactOverlay,
   removeProjectArtifactOverlayEverywhere,
-  writeDeferredBuildState,
   writeDeferredConversations,
-  writeDeferredDesignProposals,
   writeProjectArtifactOverlay,
 } from '@/services/project-artifacts'
 import {
@@ -33,6 +25,7 @@ import {
   applyAcProposalFn,
   applyBuildProposalFn,
   applyDesignProposalFn,
+  applyScopeProposalFn,
   applySpecProposalFn,
   archiveProjectFn,
   completeDiscoveryFn,
@@ -55,6 +48,7 @@ import {
   restoreSpecVersionFn,
   saveAcDocumentFn,
   saveBuildLayoutFn,
+  saveProjectAssistantStateFn,
   saveDesignContentFn,
   saveDesignLayoutFn,
   saveDiscoveryDraftFn,
@@ -199,56 +193,6 @@ async function runTransitionalWorkspaceMutation(
   const overlay = extractArtifactOverlay(next)
   writeProjectArtifactOverlay(updatedCanonical.ownerId, updatedCanonical.id, overlay)
   return mergeProjectWithOverlay(updatedCanonical, overlay)
-}
-
-/**
- * Persists deferred Design Assistant proposals without touching canonical
- * Design content, and applies any proposal that the UI marked `applied`
- * through the canonical, revision-checked Design mutation boundary.
- */
-async function persistDesignProposalState(
-  request: { ownerId: string; projectId: string },
-  artifactState: ProjectDesignArtifact,
-): Promise<ProjectRecord> {
-  const canonical = await loadCanonicalProjectForWorkspace(
-    request.projectId,
-    'Project no longer exists.',
-  )
-  const desired = artifactState.proposals ?? []
-  const previous =
-    readProjectArtifactOverlay(canonical.ownerId, request.projectId)?.designProposals ??
-    canonical.designGenerationResult?.proposals ??
-    []
-  let updated = canonical
-  for (const proposal of desired) {
-    const before = previous.find((candidate) => candidate.id === proposal.id)
-    if (proposal.status !== 'applied' || before?.status === 'applied') continue
-    const html = proposal.proposedScreens.find((screen) => screen.id === proposal.screenId)?.html
-    if (html === undefined) {
-      throw new Error('The proposed screen is no longer available.')
-    }
-    const expectedWriteRevision = updated.designWriteRevision
-    if (expectedWriteRevision === undefined) {
-      throw new Error('Design is not available for this project.')
-    }
-    const result = await applyDesignProposalFn({
-      data: {
-        projectId: request.projectId,
-        proposalId: proposal.id,
-        baseVersionId: proposal.baseVersionId,
-        screenId: proposal.screenId,
-        html,
-        title: proposal.assistantSummary,
-        expectedWriteRevision,
-      },
-    })
-    if (!result.ok) {
-      throw mapMutationFailure(result.reason, "Couldn't apply the design proposal.")
-    }
-    updated = result.project
-  }
-  writeDeferredDesignProposals(canonical.ownerId, request.projectId, desired)
-  return applyProjectArtifactOverlay(updated)
 }
 
 /**
@@ -840,6 +784,38 @@ export const serverProjectService: ProjectService = {
     return applyProjectArtifactOverlay(result.project)
   },
 
+  async applyDesignProposal(request) {
+    const result = await applyDesignProposalFn({
+      data: {
+        projectId: request.projectId,
+        proposalId: request.proposalId,
+        baseVersionId: request.baseVersionId,
+        screenId: request.screenId,
+        html: request.html,
+        title: request.title,
+        expectedWriteRevision: request.expectedWriteRevision,
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't apply the design proposal.")
+    }
+    return result.project
+  },
+
+  async applyScopeProposal(request) {
+    const result = await applyScopeProposalFn({
+      data: {
+        projectId: request.projectId,
+        proposalId: request.proposalId,
+        expectedAssistantWriteRevision: request.expectedAssistantWriteRevision,
+      },
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't apply the scope changes.")
+    }
+    return result.project
+  },
+
   async restoreBuildVersion(request) {
     const result = await restoreBuildVersionFn({
       data: {
@@ -855,58 +831,17 @@ export const serverProjectService: ProjectService = {
   },
 
   async saveProjectAssistantState(request) {
-    const workspaceUpdate = request.workspaceUpdate
-    if (workspaceUpdate?.target === 'design') {
-      return persistDesignProposalState(request, workspaceUpdate.state)
-    }
-    if (workspaceUpdate?.target === 'tasks') {
-      // Deferred-only Build metadata: conversations, unaccepted proposals and
-      // the prototype CLI simulation. Canonical Build content is never written
-      // from assistant state.
-      const canonical = await loadCanonicalProjectForWorkspace(
-        request.projectId,
-        'Project no longer exists.',
-      )
-      writeDeferredBuildState(
-        canonical.ownerId,
-        request.projectId,
-        extractDeferredBuildState(workspaceUpdate.state),
-      )
-      const existing = readProjectArtifactOverlay(canonical.ownerId, request.projectId) ?? {}
-      writeProjectArtifactOverlay(canonical.ownerId, request.projectId, {
-        ...existing,
+    const result = await saveProjectAssistantStateFn({
+      data: {
+        projectId: request.projectId,
+        expectedAssistantWriteRevision: request.expectedAssistantWriteRevision ?? 0,
         projectAssistantState: request.projectAssistantState,
-      })
-      return applyProjectArtifactOverlay(canonical)
-    }
-    const updated = await runTransitionalWorkspaceMutation(
-      request,
-      (existing, nowIso) => applySaveProjectAssistantState(existing, request, nowIso),
-      {
-        missingMessage: 'Project no longer exists.',
-        buildTransition: () => ({
-          type: workspaceUpdate?.target === 'prd' ? 'prd-workspace-saved' : 'workspace-saved',
-        }),
+        ...(request.workspaceUpdate ? { workspaceUpdate: request.workspaceUpdate } : {}),
       },
-    )
-    if (workspaceUpdate?.target === 'prd') {
-      writeDeferredConversations(request.ownerId, request.projectId, {
-        prd: {
-          conversations: workspaceUpdate.state.conversations,
-          activeConversationId: workspaceUpdate.state.activeConversationId,
-        },
-      })
-      return applyProjectArtifactOverlay(updated)
+    })
+    if (!result.ok) {
+      throw mapMutationFailure(result.reason, "Couldn't save the assistant conversation.")
     }
-    if (workspaceUpdate?.target === 'ac') {
-      writeDeferredConversations(request.ownerId, request.projectId, {
-        ac: {
-          conversations: workspaceUpdate.state.conversations,
-          activeConversationId: workspaceUpdate.state.activeConversationId,
-        },
-      })
-      return applyProjectArtifactOverlay(updated)
-    }
-    return updated
+    return result.project
   },
 }

@@ -2,7 +2,7 @@ import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { DesignProposal, DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 import type { PrdDocument } from '@/schemas/prd'
 import type { SelectedDesignContext } from '@/schemas/project-assistant'
-import type { ProjectAssistantMessage } from '@/schemas/project-assistant'
+import type { ProjectAssistantMessage, ScopeProposal } from '@/schemas/project-assistant'
 
 export type DesignAssistantOutcome = 'failed' | 'offline' | 'insufficient-usage' | 'limited'
 
@@ -49,6 +49,8 @@ export interface DesignAssistantRequest {
   signal?: AbortSignal
   delayMs?: number
   simulateOutcome?: DesignAssistantOutcome
+  conversationId?: string
+  messageId?: string
 }
 
 export interface DesignAssistantResponse {
@@ -56,6 +58,7 @@ export interface DesignAssistantResponse {
   assistantMessage: string
   proposal: DesignProposal | null
   limited?: boolean
+  scopeProposal?: ScopeProposal
 }
 
 export interface DesignAssistantService {

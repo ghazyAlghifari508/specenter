@@ -11,7 +11,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '../../schemas/discovery'
-import type { PlanningStage, ProjectLifecycle } from '../../schemas/project'
+import type {
+  AssistantWorkspaceState,
+  PlanningStage,
+  ProjectLifecycle,
+} from '../../schemas/project'
 import type { FeatureGenerationHandoff, ProjectTechStackDraft } from '../../schemas/tech-stack'
 import type {
   InitialPrdHandoff,
@@ -59,12 +63,16 @@ export const projects = pgTable(
     featureCanvasState: jsonb('feature_canvas_state').$type<ProjectFeatureCanvasState>(),
     wireframeState: jsonb('wireframe_state').$type<ProjectWireframeState>(),
     initialPrdHandoff: jsonb('initial_prd_handoff').$type<InitialPrdHandoff>(),
+    /** Canonical account-owned Workspace Assistant conversations and proposals. */
+    assistantState: jsonb('assistant_state').$type<AssistantWorkspaceState>(),
     /** Optimistic-concurrency revision for canonical project metadata writes. */
     revision: integer('revision').notNull().default(0),
     /** Monotonic write concurrency revision for the Discovery artifact. */
     discoveryWriteRevision: integer('discovery_write_revision').notNull().default(0),
     /** Monotonic write concurrency revision for the Tech Stack artifact + handoff. */
     techStackWriteRevision: integer('tech_stack_write_revision').notNull().default(0),
+    /** Monotonic write concurrency revision for Workspace Assistant metadata. */
+    assistantWriteRevision: integer('assistant_write_revision').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -79,6 +87,7 @@ export const projects = pgTable(
     check('projects_revision_valid', sql`${table.revision} >= 0`),
     check('projects_discovery_write_revision_valid', sql`${table.discoveryWriteRevision} >= 0`),
     check('projects_tech_stack_write_revision_valid', sql`${table.techStackWriteRevision} >= 0`),
+    check('projects_assistant_write_revision_valid', sql`${table.assistantWriteRevision} >= 0`),
     check('projects_name_not_blank', sql`char_length(btrim(${table.name})) > 0`),
     check(
       'projects_archive_metadata_valid',

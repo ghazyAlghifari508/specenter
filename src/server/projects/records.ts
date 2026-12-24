@@ -7,7 +7,9 @@ import {
 } from '@/schemas/discovery'
 import type { ConfirmedDiscoveryContext, DiscoveryDraft } from '@/schemas/discovery'
 import {
+  AssistantWorkspaceStateSchema,
   CanonicalProjectRecordSchema,
+  type AssistantWorkspaceState,
   type CanonicalProjectRecord,
   type ProjectMainPreview,
 } from '@/schemas/project'
@@ -51,6 +53,15 @@ export function parseStoredTechStackDraft(row: ProjectRow): ProjectTechStackDraf
   const parsed = ProjectTechStackDraftSchema.safeParse(row.techStackDraft)
   if (!parsed.success || parsed.data.projectId !== row.id) {
     throw new Error('Stored project tech stack draft is invalid')
+  }
+  return parsed.data
+}
+
+export function parseStoredAssistantState(row: ProjectRow): AssistantWorkspaceState | null {
+  if (row.assistantState === null || row.assistantState === undefined) return null
+  const parsed = AssistantWorkspaceStateSchema.safeParse(row.assistantState)
+  if (!parsed.success) {
+    throw new Error('Stored Workspace Assistant state is invalid')
   }
   return parsed.data
 }
@@ -178,6 +189,7 @@ export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
   const confirmedDiscovery = parseStoredConfirmedDiscovery(row)
   const techStackDraft = parseStoredTechStackDraft(row)
   const featureGenerationHandoff = parseStoredFeatureGenerationHandoff(row)
+  const assistantState = parseStoredAssistantState(row)
   return CanonicalProjectRecordSchema.parse({
     id: row.id,
     ownerId: row.ownerId,
@@ -189,6 +201,7 @@ export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
     revision: row.revision,
     discoveryWriteRevision: row.discoveryWriteRevision,
     techStackWriteRevision: row.techStackWriteRevision,
+    assistantWriteRevision: row.assistantWriteRevision,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
@@ -214,5 +227,6 @@ export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
         ? row.wireframeState
         : null,
     initialPrdHandoff: row.initialPrdHandoff,
+    projectAssistantState: assistantState?.projectAssistantState ?? null,
   })
 }

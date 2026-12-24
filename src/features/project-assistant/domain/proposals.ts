@@ -4,6 +4,7 @@ import type { ProjectRecord } from '@/schemas/project'
 import type {
   ProjectAssistantArtifactTarget,
   ProjectAssistantState,
+  ScopeProposal,
 } from '@/schemas/project-assistant'
 import type { PrdProposal } from '@/schemas/prd'
 import type { TaskPlanProposal, TaskWorkspaceState } from '@/schemas/task'
@@ -29,10 +30,11 @@ export type ProjectAssistantProposalRecord =
   | { target: 'ac'; proposal: AcProposal }
   | { target: 'design'; proposal: DesignProposal }
   | { target: 'tasks'; proposal: TaskPlanProposal }
+  | { target: 'scope'; proposal: ScopeProposal }
 
 export interface ProjectAssistantProposalView {
   id: string
-  target: ProjectAssistantArtifactTarget
+  target: ProjectAssistantArtifactTarget | 'scope'
   label: string
   status: 'ready' | 'outdated' | 'applying' | 'applied' | 'discarded' | 'apply-failed'
   summary: string
@@ -66,7 +68,11 @@ export function findProjectAssistantProposalRecord(
   const taskProposal = project.taskWorkspaceState?.proposals.find(
     (candidate) => candidate.id === proposalId && candidate.target === 'tasks',
   )
-  return taskProposal ? { target: 'tasks', proposal: taskProposal } : null
+  if (taskProposal) return { target: 'tasks', proposal: taskProposal }
+  const scopeProposal = (project.projectAssistantState?.scopeProposals ?? []).find(
+    (candidate) => candidate.id === proposalId,
+  )
+  return scopeProposal ? { target: 'scope', proposal: scopeProposal } : null
 }
 
 export function getProjectAssistantProposalViews(
@@ -118,6 +124,18 @@ export function getProjectAssistantProposalViews(
       summary: proposal.instruction || `${proposal.summary.added} task changes`,
     }
   }
+  for (const proposal of project.projectAssistantState?.scopeProposals ?? []) {
+    const added = proposal.changes.filter((change) => change.kind === 'add').length
+    const modified = proposal.changes.filter((change) => change.kind === 'modify').length
+    const removed = proposal.changes.filter((change) => change.kind === 'remove').length
+    views[proposal.id] = {
+      id: proposal.id,
+      target: 'scope',
+      label: 'Scope changes',
+      status: proposal.status,
+      summary: `${added} added · ${modified} updated · ${removed} removed`,
+    }
+  }
   return views
 }
 
@@ -128,6 +146,7 @@ export function applyProjectAssistantProposal(
 ): ApplyProjectAssistantProposalResult {
   const record = findProjectAssistantProposalRecord(project, proposalId)
   if (!record || record.proposal.projectId !== project.id) return null
+  if (record.target === 'scope') return null
 
   if (record.target === 'prd') {
     const workspace = project.prdWorkspaceState
@@ -210,6 +229,7 @@ export function discardProjectAssistantProposal(
   if (!record || record.proposal.projectId !== project.id || record.proposal.status === 'applied') {
     return null
   }
+  if (record.target === 'scope') return null
   if (record.target === 'prd' && project.prdWorkspaceState) {
     return {
       target: 'prd',

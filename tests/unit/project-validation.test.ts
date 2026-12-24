@@ -226,6 +226,7 @@ describe('P04 project schema and validation', () => {
       featureGenerationHandoff: null,
       discoveryWriteRevision: 0,
       techStackWriteRevision: 0,
+      assistantWriteRevision: 0,
     }
     expect(CanonicalProjectRecordSchema.safeParse({ ...canonical, revision: 0 }).success).toBe(true)
     expect(CanonicalProjectRecordSchema.safeParse(canonical).success).toBe(false)

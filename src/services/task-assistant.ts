@@ -1,5 +1,5 @@
 import type { TaskPlanProposal, TaskWorkspaceState } from '@/schemas/task'
-import type { ProjectAssistantMessage } from '@/schemas/project-assistant'
+import type { ProjectAssistantMessage, ScopeProposal } from '@/schemas/project-assistant'
 
 export type TaskAssistantErrorCode =
   | 'cancelled'
@@ -25,6 +25,8 @@ export interface TaskAssistantRequest {
   signal?: AbortSignal
   simulateOutcome?: 'failed' | 'cancelled' | 'offline' | 'insufficient-usage' | 'limited'
   conversationHistory?: readonly ProjectAssistantMessage[]
+  conversationId?: string
+  messageId?: string
 }
 
 export interface TaskAssistantFailure {
@@ -38,6 +40,7 @@ export interface TaskAssistantResponse {
   proposal: TaskPlanProposal | null
   limited: boolean
   failure?: TaskAssistantFailure
+  scopeProposal?: ScopeProposal
 }
 
 export interface TaskAssistantService {

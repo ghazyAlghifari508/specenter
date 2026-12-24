@@ -60,6 +60,7 @@ export interface SaveProjectAssistantStateRequest {
   projectId: string
   projectAssistantState: ProjectAssistantState
   workspaceUpdate?: ProjectAssistantWorkspaceUpdate
+  expectedAssistantWriteRevision?: number
   delayMs?: number
 }
 
@@ -323,6 +324,24 @@ export interface ApplyBuildProposalRequest extends ApplyBuildProposalInput {
   ownerId: string
 }
 
+export interface ApplyDesignProposalRequest {
+  ownerId: string
+  projectId: string
+  proposalId: string
+  baseVersionId: string
+  screenId: string
+  html: string
+  title: string
+  expectedWriteRevision: number
+}
+
+export interface ApplyScopeProposalRequest {
+  ownerId: string
+  projectId: string
+  proposalId: string
+  expectedAssistantWriteRevision: number
+}
+
 export interface RestoreBuildVersionRequest extends RestoreBuildVersionInput {
   ownerId: string
 }
@@ -359,6 +378,8 @@ export interface ProjectService {
   saveBuildLayout: (request: SaveBuildLayoutRequest) => Promise<ProjectRecord>
   createBuildVersion: (request: CreateBuildVersionRequest) => Promise<ProjectRecord>
   applyBuildProposal: (request: ApplyBuildProposalRequest) => Promise<ProjectRecord>
+  applyDesignProposal: (request: ApplyDesignProposalRequest) => Promise<ProjectRecord>
+  applyScopeProposal: (request: ApplyScopeProposalRequest) => Promise<ProjectRecord>
   restoreBuildVersion: (request: RestoreBuildVersionRequest) => Promise<ProjectRecord>
   saveTaskGenerationResult: (request: SaveTaskGenerationResultRequest) => Promise<ProjectRecord>
   saveDesignGenerationResult: (request: SaveDesignGenerationResultRequest) => Promise<ProjectRecord>

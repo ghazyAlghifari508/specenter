@@ -6,10 +6,12 @@ import {
   DiscoveryQuestionSchema,
 } from './discovery'
 import { ProjectIdSchema } from './project'
-import { AcceptanceCriteriaGenerationResultSchema } from './prd'
+import { AcceptanceCriteriaGenerationResultSchema, PrdProposalSchema } from './prd'
 import { PrdJsonNodeSchema, PrdSectionMappingSchema } from './prd'
+import { AcProposalSchema } from './ac'
 import {
   DESIGN_MAX_INSTRUCTION_LENGTH,
+  DesignProposalSchema,
   DesignScreenSchema,
   ProjectDesignSourceReferencesSchema,
 } from './design'
@@ -23,7 +25,14 @@ import {
   ImplementationTaskSchema,
   ProjectBuildSourceReferencesSchema,
   TaskPhaseSchema,
+  TaskPlanProposalSchema,
 } from './task'
+import {
+  ProjectAssistantArtifactTargetSchema,
+  ScopeProposalSchema,
+  SelectedProjectAssistantContextSchema,
+} from './project-assistant'
+import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
 
 /**
  * Shared P06 AI operation contracts.
@@ -47,6 +56,8 @@ export const AI_OPERATION_TYPE_VALUES = [
   'ac.generate-criteria',
   'design.generate-screens',
   'build.generate-plan',
+  'wireframe.generate-structure',
+  'workspace.assist',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
 export type AiOperationType = z.infer<typeof AiOperationTypeSchema>
@@ -171,6 +182,48 @@ export const BuildGenerationResultPayloadSchema = z.object({
 export type BuildGenerationResultPayload = z.infer<typeof BuildGenerationResultPayloadSchema>
 
 /** Discriminated validated result payload persisted per operation type. */
+export const WorkspaceAssistProposalSchema = z.discriminatedUnion('target', [
+  z.object({ target: z.literal('prd'), proposal: PrdProposalSchema }),
+  z.object({ target: z.literal('ac'), proposal: AcProposalSchema }),
+  z.object({ target: z.literal('design'), proposal: DesignProposalSchema }),
+  z.object({ target: z.literal('tasks'), proposal: TaskPlanProposalSchema }),
+  z.object({ target: z.literal('scope'), proposal: ScopeProposalSchema }),
+])
+export type WorkspaceAssistProposal = z.infer<typeof WorkspaceAssistProposalSchema>
+
+export const WorkspaceAssistResultSchema = z.object({
+  projectId: ProjectIdSchema,
+  target: ProjectAssistantArtifactTargetSchema,
+  assistantMessage: z.string().trim().min(1).max(8_000),
+  proposal: WorkspaceAssistProposalSchema.nullable(),
+})
+export type WorkspaceAssistResultPayload = z.infer<typeof WorkspaceAssistResultSchema>
+
+export const WorkspaceAssistConversationMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().max(4_000),
+})
+
+export const GenerateWireframeStructureInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+})
+export type GenerateWireframeStructureInput = z.infer<typeof GenerateWireframeStructureInputSchema>
+
+export const WorkspaceAssistInputSchema = z.strictObject({
+  projectId: ProjectIdSchema,
+  operationId: AiOperationIdSchema.optional(),
+  target: ProjectAssistantArtifactTargetSchema,
+  instruction: z.string().trim().min(1).max(2_000),
+  conversationId: z.string().min(1).max(200),
+  messageId: z.string().min(1).max(200),
+  baseRevision: z.string().min(1).max(300),
+  selectedContext: SelectedProjectAssistantContextSchema.nullable().optional(),
+  quickAction: z.string().max(50).optional(),
+  contextualAction: z.string().max(50).optional(),
+  conversationHistory: z.array(WorkspaceAssistConversationMessageSchema).max(20).optional(),
+})
+export type WorkspaceAssistInput = z.infer<typeof WorkspaceAssistInputSchema>
+
 export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationType', [
   z.object({
     operationType: z.literal('tech-stack.generate-features'),
@@ -191,6 +244,14 @@ export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationTyp
   z.object({
     operationType: z.literal('build.generate-plan'),
     result: BuildGenerationResultPayloadSchema,
+  }),
+  z.object({
+    operationType: z.literal('wireframe.generate-structure'),
+    result: ProjectWireframeStateSchema,
+  }),
+  z.object({
+    operationType: z.literal('workspace.assist'),
+    result: WorkspaceAssistResultSchema,
   }),
   z.object({
     operationType: z.literal('discovery.analyze-idea'),

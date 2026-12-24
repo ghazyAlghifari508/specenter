@@ -99,6 +99,13 @@
       "when": 1797888636064,
       "tag": "0013_strong_killraven",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798119115516,
+      "tag": "0014_sturdy_karnak",
+      "breakpoints": true
     }
   ]
 }

@@ -212,6 +212,26 @@ export const startBuildGenerationFn = createServerFn({ method: 'POST' })
     return startBuildGenerationOperation(data, getRequest())
   })
 
+export const generateWireframeStructureFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ generateWireframeStructureOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/wireframe-generation'),
+      import('@tanstack/react-start/server'),
+    ])
+    return generateWireframeStructureOperation(data, getRequest())
+  })
+
+export const assistWorkspaceFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const [{ assistWorkspaceOperation }, { getRequest }] = await Promise.all([
+      import('@/server/ai/workspace-assistant'),
+      import('@tanstack/react-start/server'),
+    ])
+    return assistWorkspaceOperation(data, getRequest())
+  })
+
 export const recoverBuildGenerationFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input)
   .handler(async ({ data }) => {

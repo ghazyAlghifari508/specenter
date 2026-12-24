@@ -4,14 +4,24 @@ import {
   ProjectFeatureCanvasStateSchema,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
-import { AcWorkspaceStateSchema } from './ac'
+import { AcConversationSchema, AcWorkspaceStateSchema } from './ac'
 import {
   AcceptanceCriteriaGenerationResultSchema,
   DownstreamArtifactStatusSchema,
+  PrdConversationSchema,
   ProjectPrdWorkspaceStateSchema,
 } from './prd'
-import { TaskGenerationResultSchema, TaskWorkspaceStateSchema } from './task'
-import { ProjectDesignDirectionSchema, ProjectDesignGenerationResultSchema } from './design'
+import {
+  TaskConversationSchema,
+  TaskGenerationResultSchema,
+  TaskPlanProposalSchema,
+  TaskWorkspaceStateSchema,
+} from './task'
+import {
+  DesignProposalSchema,
+  ProjectDesignDirectionSchema,
+  ProjectDesignGenerationResultSchema,
+} from './design'
 import {
   ConfirmedDiscoveryContextSchema,
   DiscoveryDraftInputSchema,
@@ -72,6 +82,79 @@ export const ProjectMainPreviewSchema = z.object({
 })
 export type ProjectMainPreview = z.infer<typeof ProjectMainPreviewSchema>
 
+/**
+ * Canonical, account-owned Workspace Assistant metadata.
+ *
+ * Conversations and proposals are persisted metadata, never artifact
+ * authority. Applying a proposal always goes through the canonical artifact
+ * mutation boundary. The aggregate keeps all four workspace targets plus
+ * scope proposals in one optimistic-concurrency write.
+ */
+export const ProjectAssistantWorkspaceUpdateSchema = z.discriminatedUnion('target', [
+  z.strictObject({
+    target: z.literal('prd'),
+    state: ProjectPrdWorkspaceStateSchema,
+  }),
+  z.strictObject({
+    target: z.literal('ac'),
+    state: AcWorkspaceStateSchema,
+  }),
+  z.strictObject({
+    target: z.literal('design'),
+    state: ProjectDesignGenerationResultSchema,
+  }),
+  z.strictObject({
+    target: z.literal('tasks'),
+    state: TaskWorkspaceStateSchema,
+  }),
+])
+export type ProjectAssistantWorkspaceUpdateInput = z.infer<
+  typeof ProjectAssistantWorkspaceUpdateSchema
+>
+
+export const ApplyScopeProposalInputSchema = z.strictObject({
+  projectId: z.string().min(1),
+  proposalId: z.string().min(1),
+  expectedAssistantWriteRevision: z.number().int().min(0),
+})
+export type ApplyScopeProposalInput = z.infer<typeof ApplyScopeProposalInputSchema>
+
+export const SaveProjectAssistantStateInputSchema = z.strictObject({
+  projectId: z.string().min(1),
+  expectedAssistantWriteRevision: z.number().int().min(0),
+  projectAssistantState: ProjectAssistantStateSchema,
+  workspaceUpdate: ProjectAssistantWorkspaceUpdateSchema.optional(),
+})
+export type SaveProjectAssistantStateInput = z.infer<typeof SaveProjectAssistantStateInputSchema>
+
+export const AssistantWorkspaceStateSchema = z.object({
+  projectAssistantState: ProjectAssistantStateSchema.nullable().optional(),
+  prd: z
+    .object({
+      conversations: z.array(PrdConversationSchema),
+      activeConversationId: z.string(),
+    })
+    .nullable()
+    .optional(),
+  ac: z
+    .object({
+      conversations: z.array(AcConversationSchema),
+      activeConversationId: z.string(),
+    })
+    .nullable()
+    .optional(),
+  designProposals: z.array(DesignProposalSchema).optional(),
+  build: z
+    .object({
+      conversations: z.array(TaskConversationSchema),
+      activeConversationId: z.string().nullable(),
+      proposals: z.array(TaskPlanProposalSchema),
+    })
+    .nullable()
+    .optional(),
+})
+export type AssistantWorkspaceState = z.infer<typeof AssistantWorkspaceStateSchema>
+
 export const ProjectRecordSchema = z.object({
   id: z.string().min(1),
   ownerId: z.string().min(1),
@@ -99,6 +182,8 @@ export const ProjectRecordSchema = z.object({
   discoveryWriteRevision: z.number().int().min(0).optional(),
   /** Monotonic write revision for the Tech Stack artifact (draft + feature handoff). */
   techStackWriteRevision: z.number().int().min(0).optional(),
+  /** Monotonic write revision for account-owned Workspace Assistant metadata. */
+  assistantWriteRevision: z.number().int().min(0).optional(),
   featureCanvasState: ProjectFeatureCanvasStateSchema.nullable().optional(),
   wireframeState: ProjectWireframeStateSchema.nullable().optional(),
   initialPrdHandoff: InitialPrdHandoffSchema.nullable().optional(),
@@ -163,11 +248,13 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   designGenerationResult: true,
   designDirection: true,
   taskWorkspaceState: true,
+  projectAssistantState: true,
   downstreamArtifactStatus: true,
 }).extend({
   revision: z.number().int().min(0),
   discoveryWriteRevision: z.number().int().min(0),
   techStackWriteRevision: z.number().int().min(0),
+  assistantWriteRevision: z.number().int().min(0),
   prdWriteRevision: z.number().int().min(0).optional(),
   acWriteRevision: z.number().int().min(0).optional(),
   designWriteRevision: z.number().int().min(0).optional(),

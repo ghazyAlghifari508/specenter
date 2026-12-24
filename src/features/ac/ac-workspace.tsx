@@ -58,7 +58,7 @@ import {
 import { detectWorkspaceDrift } from './domain/drift'
 import { type AcAssistantService, type SelectedAcContext } from '@/services/ac-assistant'
 import type { AcceptanceCriteriaGenerationService } from '@/services/acceptance-criteria-generation'
-import { mockAcAssistantService } from '@/services/mock/ac-assistant'
+import { serverAcAssistantService } from '@/services/assistant-client'
 import { serverProjectService } from '@/services/project-client'
 import type { ProjectService, WorkspaceMutationIntent } from '@/services/projects'
 import { recoverGenerationOperations } from '@/features/generation/generation-manager'
@@ -1739,7 +1739,7 @@ function AcWorkspaceSession({
 }
 
 export function AcWorkspacePage(props: AcWorkspacePageProps) {
-  const service = props.assistantService ?? mockAcAssistantService
+  const service = props.assistantService ?? serverAcAssistantService
   const services: Partial<ProjectAssistantServices> = {
     ac: {
       sendInstruction: (request) =>

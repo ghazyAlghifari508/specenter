@@ -18,6 +18,8 @@ import {
 } from '@/features/tasks/domain/task-commands'
 import { restoreTaskVersion } from '@/features/tasks/domain/task-history'
 import { computeUpstreamContextRevision } from '@/features/prd/domain/context-sync'
+import { applyDesignProposalToArtifact } from '@/features/design/domain/content-revision'
+import { applyScopeProposalChanges } from '@/features/feature-canvas/domain/scope-proposal'
 import {
   applyCompleteDiscovery,
   applyCompleteFeaturesAndGeneratePrd,
@@ -45,6 +47,8 @@ import type {
   AcceptDesignGenerationRequest,
   AcceptSpecGenerationRequest,
   ApplyBuildProposalRequest,
+  ApplyDesignProposalRequest,
+  ApplyScopeProposalRequest,
   CompleteDiscoveryRequest,
   CompleteFeaturesGeneratePrdRequest,
   CompletePrdAndGenerateAcRequest,
@@ -832,6 +836,58 @@ export function createMockProjectService(): ProjectService {
         request.projectId,
         'Project no longer exists.',
         (existing, nowIso) => applyUpdateDesignContent(existing, request, nowIso),
+      )
+    },
+
+    async applyDesignProposal(request: ApplyDesignProposalRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          const artifact = existing.designGenerationResult
+          if (!artifact) throw new Error('No Design artifact exists for this project.')
+          const proposal = artifact.proposals?.find((item) => item.id === request.proposalId)
+          if (!proposal) throw new Error('The proposal is no longer available.')
+          const outcome = applyDesignProposalToArtifact(artifact, proposal, nowIso)
+          if (outcome.kind !== 'applied') {
+            throw new Error('The proposal could not be applied to the current Design.')
+          }
+          return { ...existing, designGenerationResult: outcome.artifact, updatedAt: nowIso }
+        },
+      )
+    },
+
+    async applyScopeProposal(request: ApplyScopeProposalRequest): Promise<ProjectRecord> {
+      await wait(DEFAULT_MOCK_DELAY_MS)
+      return updateStoredProject(
+        request.ownerId,
+        request.projectId,
+        'Project no longer exists.',
+        (existing, nowIso) => {
+          const canvas = existing.featureCanvasState
+          const state = existing.projectAssistantState
+          if (!canvas || !state) throw new Error('No scope is available for this project.')
+          const proposal = (state.scopeProposals ?? []).find(
+            (item) => item.id === request.proposalId,
+          )
+          if (!proposal) throw new Error('The proposal is no longer available.')
+          if (proposal.status === 'applied') return existing
+          const applied = applyScopeProposalChanges(canvas, proposal.changes)
+          if (!applied.ok) throw new Error(applied.error)
+          return {
+            ...existing,
+            featureCanvasState: applied.state,
+            projectAssistantState: {
+              ...state,
+              scopeProposals: (state.scopeProposals ?? []).map((item) =>
+                item.id === proposal.id ? { ...item, status: 'applied' as const } : item,
+              ),
+            },
+            updatedAt: nowIso,
+          }
+        },
       )
     },
 

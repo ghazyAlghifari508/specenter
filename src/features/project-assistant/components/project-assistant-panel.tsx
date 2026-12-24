@@ -731,6 +731,7 @@ function AssistantMessage({
 }) {
   const generation = message.generation
   const generationKind = resolveProjectAssistantGenerationKind(message)
+  const reviewTarget = proposal && proposal.target !== 'scope' ? proposal.target : null
   if (generation?.kind === 'artifact') {
     if (!onOpenArtifact) return null
     if (projectId && generation.projectId !== projectId) return null
@@ -809,13 +810,15 @@ function AssistantMessage({
           <p className="mt-1.5 text-foreground-secondary">{proposal.summary}</p>
           {proposal.status === 'ready' || proposal.status === 'apply-failed' ? (
             <div className="mt-3 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => onReviewProposal(proposal.id, proposal.target)}
-                className="rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
-              >
-                Review
-              </button>
+              {reviewTarget ? (
+                <button
+                  type="button"
+                  onClick={() => onReviewProposal(proposal.id, reviewTarget)}
+                  className="rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium text-foreground-secondary hover:bg-surface-hover hover:text-foreground"
+                >
+                  Review
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => onDiscardProposal(proposal.id)}
@@ -844,10 +847,10 @@ function AssistantMessage({
                     : 'The proposal needs attention.'}
             </p>
           )}
-          {proposal.status === 'outdated' ? (
+          {proposal.status === 'outdated' && reviewTarget ? (
             <button
               type="button"
-              onClick={() => onReviewProposal(proposal.id, proposal.target)}
+              onClick={() => onReviewProposal(proposal.id, reviewTarget)}
               className="mt-2 text-[13px] font-medium text-accent hover:underline"
             >
               Review current artifact
@@ -859,7 +862,8 @@ function AssistantMessage({
   )
 }
 
-function targetLabel(target: ProjectAssistantArtifactTarget): string {
+function targetLabel(target: ProjectAssistantArtifactTarget | 'scope'): string {
+  if (target === 'scope') return 'Scope'
   if (target === 'prd') return ARTIFACT_DISPLAY_LABELS.prd.label
   if (target === 'ac') return 'Acceptance Criteria'
   if (target === 'design') return ARTIFACT_DISPLAY_LABELS.design.label

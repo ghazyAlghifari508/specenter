@@ -30,6 +30,9 @@ import type { ProjectRecord } from '@/schemas/project'
 import type { AcceptanceCriteriaGenerationResult } from '@/schemas/prd'
 import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import { createMockAcAssistantService } from '@/services/mock/ac-assistant'
+import { mockDesignAssistantService } from '@/services/mock/design-assistant'
+import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
+import { mockTaskAssistantService } from '@/services/mock/task-assistant'
 import { createMockTaskGenerationService } from '@/services/mock/task-generation'
 import {
   clearMockProjectLibrary,
@@ -191,6 +194,12 @@ describe('F15 AC workspace UI', () => {
             key={projectId}
             projectId={projectId}
             projectService={projectService}
+            services={{
+              prd: mockPrdAssistantService,
+              ac: createMockAcAssistantService(),
+              design: mockDesignAssistantService,
+              tasks: mockTaskAssistantService,
+            }}
           >
             <Outlet />
           </ProjectAssistantProvider>
@@ -808,6 +817,12 @@ describe('F15 AC workspace UI', () => {
             key={projectId}
             projectId={projectId}
             projectService={projectService}
+            services={{
+              prd: mockPrdAssistantService,
+              ac: createMockAcAssistantService(),
+              design: mockDesignAssistantService,
+              tasks: mockTaskAssistantService,
+            }}
           >
             <Outlet />
           </ProjectAssistantProvider>
@@ -991,6 +1006,12 @@ describe('F15 AC workspace UI', () => {
             key={projectId}
             projectId={projectId}
             projectService={projectService}
+            services={{
+              prd: mockPrdAssistantService,
+              ac: createMockAcAssistantService(),
+              design: mockDesignAssistantService,
+              tasks: mockTaskAssistantService,
+            }}
           >
             <Outlet />
           </ProjectAssistantProvider>

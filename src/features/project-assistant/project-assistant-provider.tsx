@@ -28,6 +28,7 @@ import { runAssistantPersistence } from '@/features/project-assistant/domain/ass
 import {
   applyProjectAssistantProposal,
   discardProjectAssistantProposal,
+  findProjectAssistantProposalRecord,
   getActiveProjectAssistantConversation,
 } from '@/features/project-assistant/domain/proposals'
 import {
@@ -42,10 +43,12 @@ import {
   useSaveProjectAssistantStateMutation,
 } from '@/features/projects/hooks/use-projects'
 import type { ProjectService } from '@/services/projects'
-import { mockAcAssistantService } from '@/services/mock/ac-assistant'
-import { mockDesignAssistantService } from '@/services/mock/design-assistant'
-import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
-import { mockTaskAssistantService } from '@/services/mock/task-assistant'
+import {
+  serverAcAssistantService,
+  serverDesignAssistantService,
+  serverPrdAssistantService,
+  serverTaskAssistantService,
+} from '@/services/assistant-client'
 import { serverProjectService } from '@/services/project-client'
 import { useSessionStore } from '@/stores/session'
 import { createAcWorkspaceFromGeneration } from '@/features/ac/domain/criteria'
@@ -107,10 +110,10 @@ export interface ProjectAssistantContextValue {
 const ProjectAssistantContext = createContext<ProjectAssistantContextValue | null>(null)
 
 const DEFAULT_SERVICES: ProjectAssistantServices = {
-  prd: mockPrdAssistantService,
-  ac: mockAcAssistantService,
-  design: mockDesignAssistantService,
-  tasks: mockTaskAssistantService,
+  prd: serverPrdAssistantService,
+  ac: serverAcAssistantService,
+  design: serverDesignAssistantService,
+  tasks: serverTaskAssistantService,
 }
 
 export interface ProjectAssistantProviderProps {
@@ -200,9 +203,13 @@ export function ProjectAssistantProvider({
       previousState: ProjectAssistantState | null,
     ) => {
       try {
+        const latest = queryClient.getQueryData<ProjectRecord>(
+          projectQueryKeys.detail(ownerId, projectId),
+        )
         const updatedProject = await saveMutation.mutateAsync({
           projectId,
           projectAssistantState: nextState,
+          expectedAssistantWriteRevision: latest?.assistantWriteRevision ?? 0,
           ...(workspaceUpdate ? { workspaceUpdate } : {}),
         })
         const savedState = updatedProject.projectAssistantState ?? nextState
@@ -219,7 +226,7 @@ export function ProjectAssistantProvider({
         throw cause
       }
     },
-    [projectId, saveMutation],
+    [ownerId, projectId, queryClient, saveMutation],
   )
 
   const persistState = useCallback(
@@ -616,6 +623,18 @@ export function ProjectAssistantProvider({
           : undefined
         const latestState = stateRef.current
         if (!latestState) return
+        const scopeProposal = response.scopeProposal
+        const stateWithScope = scopeProposal
+          ? {
+              ...latestState,
+              scopeProposals: [
+                ...(latestState.scopeProposals ?? []).filter(
+                  (proposal) => proposal.id !== scopeProposal.id,
+                ),
+                scopeProposal,
+              ],
+            }
+          : latestState
         const assistantMessage = {
           id: createId('message'),
           role: 'assistant' as const,
@@ -624,10 +643,11 @@ export function ProjectAssistantProvider({
           target: requestTarget,
           requestId,
           proposalId: response.proposalId,
+          ...(scopeProposal ? { scopeProposalId: scopeProposal.id } : {}),
           ...(response.limited ? { limited: true } : {}),
         }
         await persistState(
-          appendProjectAssistantMessage(latestState, conversation.id, assistantMessage),
+          appendProjectAssistantMessage(stateWithScope, conversation.id, assistantMessage),
           workspaceUpdate,
         )
       } catch (cause) {
@@ -682,11 +702,50 @@ export function ProjectAssistantProvider({
         project
       const currentState = stateRef.current
       if (!latestProject || !currentState) return
+      const record = findProjectAssistantProposalRecord(latestProject, proposalId)
+
+      if (record?.target === 'design') {
+        const proposal = record.proposal
+        const html = proposal.proposedScreens.find(
+          (screen) => screen.id === proposal.screenId,
+        )?.html
+        if (html === undefined || latestProject.designWriteRevision === undefined) {
+          throw new Error('The proposed design screen is no longer available.')
+        }
+        const updated = await projectService.applyDesignProposal({
+          ownerId,
+          projectId,
+          proposalId: proposal.id,
+          baseVersionId: proposal.baseVersionId,
+          screenId: proposal.screenId,
+          html,
+          title: proposal.assistantSummary,
+          expectedWriteRevision: latestProject.designWriteRevision,
+        })
+        queryClient.setQueryData(projectQueryKeys.detail(ownerId, projectId), updated)
+        return
+      }
+
+      if (record?.target === 'scope') {
+        const updated = await projectService.applyScopeProposal({
+          ownerId,
+          projectId,
+          proposalId: record.proposal.id,
+          expectedAssistantWriteRevision: latestProject.assistantWriteRevision ?? 0,
+        })
+        queryClient.setQueryData(projectQueryKeys.detail(ownerId, projectId), updated)
+        if (updated.projectAssistantState) {
+          stateRef.current = updated.projectAssistantState
+          setState(updated.projectAssistantState)
+        }
+        return
+      }
+
       const result = applyProjectAssistantProposal(latestProject, proposalId)
       if (!result) return
       await persistState(currentState, result.update)
     },
-    [ownerId, persistState, project, projectId, queryClient],
+    [ownerId, persistState, project, projectId, projectService, queryClient],
   )
 
   const discardProposal = useCallback(
@@ -696,6 +755,19 @@ export function ProjectAssistantProvider({
         project
       const currentState = stateRef.current
       if (!latestProject || !currentState) return
+      const scopeProposal = (latestProject.projectAssistantState?.scopeProposals ?? []).find(
+        (proposal) => proposal.id === proposalId,
+      )
+      if (scopeProposal) {
+        if (scopeProposal.status === 'applied') return
+        await persistState({
+          ...currentState,
+          scopeProposals: (currentState.scopeProposals ?? []).map((proposal) =>
+            proposal.id === proposalId ? { ...proposal, status: 'discarded' as const } : proposal,
+          ),
+        })
+        return
+      }
       const update = discardProjectAssistantProposal(latestProject, proposalId)
       if (!update) return
       await persistState(currentState, update)

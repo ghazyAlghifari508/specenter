@@ -58,7 +58,7 @@ import type {
   AcGenerationOutcome,
   AcceptanceCriteriaGenerationService,
 } from '@/services/acceptance-criteria-generation'
-import { mockPrdAssistantService } from '@/services/mock/prd-assistant'
+import { serverPrdAssistantService } from '@/services/assistant-client'
 import { serverProjectService } from '@/services/project-client'
 import type { PrdAssistantOutcome, PrdAssistantService } from '@/services/prd-assistant'
 import type { ProjectAssistantServices } from '@/features/project-assistant/domain/request-dispatcher'
@@ -1060,7 +1060,7 @@ function PrdWorkspaceSession({
 }
 
 export function PrdWorkspacePage(props: PrdWorkspacePageProps) {
-  const service = props.assistantService ?? mockPrdAssistantService
+  const service = props.assistantService ?? serverPrdAssistantService
   const services: Partial<ProjectAssistantServices> = {
     prd: {
       sendInstruction: (request) =>

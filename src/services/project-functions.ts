@@ -195,6 +195,26 @@ export const getAcVersionFn = createServerFn({ method: 'POST' })
     return getAcVersionOperation(data)
   })
 
+export const applyScopeProposalFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const [{ applyScopeProposal }, { getRequest }] = await Promise.all([
+      import('@/server/projects/scope-proposal-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return applyScopeProposal(data, getRequest())
+  })
+
+export const saveProjectAssistantStateFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => input)
+  .handler(async ({ data }): Promise<ProjectRecordResult> => {
+    const [{ saveProjectAssistantState }, { getRequest }] = await Promise.all([
+      import('@/server/projects/assistant-operations'),
+      import('@tanstack/react-start/server'),
+    ])
+    return saveProjectAssistantState(data, getRequest())
+  })
+
 export const acceptSpecGenerationFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => input)
   .handler(async ({ data }): Promise<ProjectRecordResult> => {

@@ -104,6 +104,22 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
     maxAttempts: 3,
     backoffBaseMs: 250,
   },
+  // Screen structure generation for the Scope wireframe preview. One bounded
+  // structured call; rendering and layout stay deterministic.
+  'wireframe.generate-structure': {
+    timeoutMs: 90_000,
+    maxOutputTokens: 8_000,
+    maxAttempts: 3,
+    backoffBaseMs: 250,
+  },
+  // Contextual workspace questions and structured proposals. Interactive,
+  // bounded and account-scoped; no durable worker queue is needed.
+  'workspace.assist': {
+    timeoutMs: 90_000,
+    maxOutputTokens: 12_000,
+    maxAttempts: 2,
+    backoffBaseMs: 250,
+  },
 }
 
 export function resolveExecutionLimits(
