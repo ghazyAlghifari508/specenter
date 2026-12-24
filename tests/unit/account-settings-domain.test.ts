@@ -26,7 +26,7 @@ import {
   hasActivePaidSubscription,
   readAccountSubscription,
   writeMockAccountSubscription,
-} from '@/features/account-settings/domain/subscription'
+} from '../helpers/account-subscription'
 import { AccountUnavailableError, AccountUpdateError } from '@/services/account'
 import { serverAccountService } from '@/services/account-client'
 import { serverOnboardingService } from '@/services/onboarding'

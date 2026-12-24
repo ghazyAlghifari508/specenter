@@ -1,10 +1,6 @@
 import { create } from 'zustand'
-import type { TaskMessage, TaskViewId, TaskWorkspaceState } from '@/schemas/task'
-import { mockTaskAssistantService } from '@/services/mock/task-assistant'
-import { mockCliProgressService } from '@/services/mock/cli-progress'
-import type { TaskAssistantResponse } from '@/services/task-assistant'
+import type { TaskViewId, TaskWorkspaceState } from '@/schemas/task'
 import {
-  applyCliProgressEvent,
   applyProposalChanges,
   normalizeTaskWorkspace,
   needsTaskWorkspaceNormalization,
@@ -69,12 +65,9 @@ export interface TaskWorkspaceStoreState {
   acknowledgeWarning: () => void
   cancelWarning: () => void
   createNewConversation: () => void
-  askAssistant: (instruction: string) => Promise<void>
-  cancelAssistant: () => void
   reviewProposal: (proposalId: string | null) => void
   applyProposal: (proposalId: string) => boolean
   discardProposal: (proposalId: string) => void
-  retryCli: (scenario?: 'failure' | 'warning' | 'duplicate' | 'obsolete') => Promise<void>
   dismissCliNotice: () => void
   markSaving: () => void
   markSaved: (savedAt?: string) => void
@@ -100,49 +93,6 @@ const INITIAL = {
   phaseId: null,
   selectedTaskIds: [],
   expandedPhaseIds: null,
-}
-
-let assistantController: AbortController | null = null
-
-function appendMessage(
-  workspace: TaskWorkspaceState,
-  message: Omit<TaskMessage, 'id' | 'createdAt'>,
-  nowIso: string,
-): TaskWorkspaceState {
-  const conversationId =
-    workspace.activeConversationId ?? `taskconv_${workspace.projectId}_${nowIso}`
-  const conversations = workspace.conversations.some((item) => item.id === conversationId)
-    ? workspace.conversations
-    : [
-        ...workspace.conversations,
-        {
-          id: conversationId,
-          projectId: workspace.projectId,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-          messages: [],
-        },
-      ]
-  return {
-    ...workspace,
-    activeConversationId: conversationId,
-    conversations: conversations.map((conversation) =>
-      conversation.id === conversationId
-        ? {
-            ...conversation,
-            updatedAt: nowIso,
-            messages: [
-              ...conversation.messages,
-              {
-                ...message,
-                id: `taskmsg_${nowIso}_${conversation.messages.length}`,
-                createdAt: nowIso,
-              },
-            ],
-          }
-        : conversation,
-    ),
-  }
 }
 
 export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) => ({
@@ -174,8 +124,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
   },
 
   resetTaskStore() {
-    assistantController?.abort()
-    assistantController = null
     set({ ...INITIAL })
   },
 
@@ -383,94 +331,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
     })
   },
 
-  cancelAssistant() {
-    assistantController?.abort()
-    assistantController = null
-  },
-
-  async askAssistant(instruction) {
-    const workspace = get().workspace
-    if (!workspace) {
-      return
-    }
-    assistantController?.abort()
-    const controller = new AbortController()
-    assistantController = controller
-    const nowIso = new Date().toISOString()
-    set((store) => ({
-      assistantLoading: true,
-      assistantError: null,
-      assistantCanTopUp: false,
-      workspace: appendMessage(
-        store.workspace ?? workspace,
-        {
-          role: 'user',
-          content: instruction,
-          selectedTaskIds: workspace.selectedTaskId ? [workspace.selectedTaskId] : [],
-          proposalId: null,
-          limited: false,
-        },
-        nowIso,
-      ),
-    }))
-    try {
-      const response: TaskAssistantResponse = await mockTaskAssistantService.askTask({
-        projectId: workspace.projectId,
-        artifactId: workspace.artifactId,
-        basePlanRevision: workspace.planRevision,
-        sourcePrdRevision: workspace.source.prdRevision,
-        sourceAcRevision: workspace.source.acRevision,
-        sourceFeatureRevision: workspace.source.featureRevision,
-        sourceStackRevision: workspace.source.stackRevision,
-        sourceDesignVersionId: workspace.source.designRevision ?? '',
-        instruction,
-        selectedTaskIds: workspace.selectedTaskId ? [workspace.selectedTaskId] : [],
-        signal: controller.signal,
-        workspace,
-      })
-      if (controller.signal.aborted) {
-        return
-      }
-      set((store) => {
-        let next = appendMessage(
-          store.workspace ?? workspace,
-          {
-            role: 'assistant',
-            content: response.content,
-            selectedTaskIds: [],
-            proposalId: response.proposal?.id ?? null,
-            limited: response.limited,
-          },
-          new Date().toISOString(),
-        )
-        if (response.proposal) {
-          next = { ...next, proposals: [...next.proposals, response.proposal] }
-        }
-        return {
-          workspace: next,
-          assistantLoading: false,
-          saveStatus: 'dirty',
-          proposalReviewId: response.proposal?.id ?? store.proposalReviewId,
-        }
-      })
-    } catch (error) {
-      if (controller.signal.aborted) {
-        set({ assistantLoading: false })
-        return
-      }
-      const failure = error as { code?: string; message?: string; canTopUp?: boolean }
-      set({
-        assistantLoading: false,
-        assistantError: failure.message ?? 'The task assistant could not respond.',
-        assistantCanTopUp: failure.canTopUp ?? false,
-      })
-    } finally {
-      if (assistantController === controller) {
-        assistantController = null
-      }
-    }
-  },
-
   reviewProposal(proposalId) {
     set({ proposalReviewId: proposalId })
   },
@@ -505,50 +365,6 @@ export const useTaskWorkspaceStore = create<TaskWorkspaceStoreState>((set, get) 
           }
         : {},
     )
-  },
-
-  async retryCli(scenario) {
-    const workspace = get().workspace
-    if (!workspace) {
-      return
-    }
-    set({ cliBusy: true })
-    try {
-      const response = await mockCliProgressService.waitForEvents({
-        projectId: workspace.projectId,
-        artifactId: workspace.artifactId,
-        artifactSlug: 'tasks',
-        availableTaskIds: workspace.tasks.map((task) => task.id),
-        planRevision: workspace.planRevision,
-        lastSequence: workspace.cli.lastSequence,
-        simulateOutcome: scenario,
-      })
-      if (response.error || response.connection === 'disconnected') {
-        set((store) => ({
-          workspace: store.workspace
-            ? {
-                ...store.workspace,
-                cli: {
-                  ...store.workspace.cli,
-                  status: 'failed',
-                  failureMessage: response.error?.message ?? 'CLI stream disconnected.',
-                },
-              }
-            : null,
-          cliBusy: false,
-        }))
-        return
-      }
-      for (const event of response.events) {
-        get().runCommand('CLI status update', (current) => applyCliProgressEvent(current, event))
-      }
-      set({ cliBusy: false })
-    } catch (error) {
-      set({
-        cliBusy: false,
-        errorMessage: error instanceof Error ? error.message : 'CLI status update failed.',
-      })
-    }
   },
 
   dismissCliNotice() {

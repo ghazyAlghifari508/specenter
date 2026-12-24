@@ -39,7 +39,7 @@ import {
   readAccountSubscription,
   writeMockAccountSubscription,
   MOCK_ACCOUNT_SUBSCRIPTIONS_STORAGE_KEY,
-} from '@/features/account-settings/domain/subscription'
+} from '../helpers/account-subscription'
 import { BillingHistoryError, BillingMutationError } from '@/services/billing'
 import { createMockBillingService } from '@/services/mock/billing'
 import {

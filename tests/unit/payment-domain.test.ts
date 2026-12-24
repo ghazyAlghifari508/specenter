@@ -12,7 +12,7 @@ import {
   createCheckoutIntent,
 } from '@/features/billing/domain/checkout-intent'
 import { applyPaymentFulfillment } from '@/features/billing/domain/payment-fulfillment'
-import { readAccountSubscription } from '@/features/account-settings/domain/subscription'
+import { readAccountSubscription } from '../helpers/account-subscription'
 import {
   paginateTransactions,
   findPayment,
