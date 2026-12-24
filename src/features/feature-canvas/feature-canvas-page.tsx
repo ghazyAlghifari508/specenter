@@ -463,9 +463,10 @@ function FeatureCanvasPageContent({
 
     const refreshed = await projectQuery.refetch()
     const latestProject = refreshed.data ?? project
+    // Use the freshly persisted canonical canvas, never a stale local snapshot.
     const result = generation.startSpecGeneration({
       project: latestProject,
-      canvasState,
+      canvasState: latestProject.featureCanvasState ?? canvasState,
     })
     if (!result.ok) {
       setInlineToast(result.error ?? "Couldn't start Spec generation.")

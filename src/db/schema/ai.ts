@@ -99,9 +99,18 @@ export const executionOperations = pgTable(
     executableInput: jsonb('executable_input').$type<unknown>(),
     /** Validated result for durable/worker operations and idempotent retrieval. */
     result: jsonb('result').$type<unknown>(),
+    /**
+     * Bounded provisional progress for streaming worker operations. It is a
+     * preview only: it is overwritten in place, never becomes an artifact, and
+     * is cleared when the operation reaches a terminal state.
+     */
+    progress: jsonb('progress').$type<unknown>(),
+    progressUpdatedAt: timestamp('progress_updated_at', { withTimezone: true }),
     /** Safe error classification code (never raw provider responses). */
     errorCode: text('error_code'),
     errorMessage: text('error_message'),
+    /** Safe bounded drift diagnostic; field names only, never content. */
+    errorDetail: text('error_detail'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),

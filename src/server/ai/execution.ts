@@ -31,6 +31,12 @@ export interface ExecutionHooks {
     errorCode: string | null
   }): Promise<void>
   isCancellationRequested?(operationId: string): Promise<boolean>
+  /**
+   * Persists bounded provisional progress for a streaming worker operation.
+   * Implementations must never fail the generation because a progress write
+   * failed.
+   */
+  onProgress?(operationId: string, progress: unknown): Promise<void>
 }
 
 export interface StructuredGenerationRequest {
@@ -422,6 +428,15 @@ export interface ExecuteStructuredOptions<T, V = T> {
   signal?: AbortSignal
   hooks?: ExecutionHooks
   generate?: StructuredGenerator
+  /**
+   * Opt-in incremental provider streaming. The same bounded attempt loop,
+   * deadline, usage and validation rules apply; partials are observations only
+   * and are never treated as a completed structured result.
+   */
+  stream?: {
+    generate?: StructuredStreamGenerator
+    onPartial: (partial: unknown) => void | Promise<void>
+  }
   limits?: Partial<AiExecutionLimits>
 }
 
@@ -492,17 +507,48 @@ export async function executeStructured<T, V>(
 
       let rawResponse: StructuredGenerationResponse | null = null
       try {
-        rawResponse = await raceWithSignal(
-          generator({
-            model: options.model,
-            system: options.system,
-            prompt,
-            outputSchema: options.outputSchema,
-            maxOutputTokens: limits.maxOutputTokens,
-            abortSignal: combinedSignal,
-          }),
-          combinedSignal,
-        )
+        if (options.stream) {
+          const streamGenerator = options.stream.generate ?? defaultStructuredStreamGenerator
+          const run = observeStreamRun(
+            streamGenerator({
+              model: options.model,
+              system: options.system,
+              prompt,
+              outputSchema: options.outputSchema,
+              maxOutputTokens: limits.maxOutputTokens,
+              abortSignal: combinedSignal,
+            }),
+          )
+          for await (const partial of run.partials) {
+            if (combinedSignal.aborted) {
+              throw abortReasonError(deadline.signal, options.signal)
+            }
+            try {
+              await options.stream.onPartial(partial)
+            } catch {
+              // Progress observation must never fail provider execution.
+            }
+          }
+          const completed = await raceWithSignal(run.completed, combinedSignal)
+          rawResponse = {
+            output: completed.output,
+            usage: completed.usage,
+            text: '',
+            finishReason: completed.finishReason,
+          }
+        } else {
+          rawResponse = await raceWithSignal(
+            generator({
+              model: options.model,
+              system: options.system,
+              prompt,
+              outputSchema: options.outputSchema,
+              maxOutputTokens: limits.maxOutputTokens,
+              abortSignal: combinedSignal,
+            }),
+            combinedSignal,
+          )
+        }
       } catch (error) {
         if (combinedSignal.aborted) {
           const abortError = abortReasonError(deadline.signal, options.signal)

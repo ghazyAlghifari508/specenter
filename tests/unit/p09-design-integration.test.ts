@@ -87,9 +87,7 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     const fixture = await createP08PlanningProject(actor, 'workspace')
     const projectId = fixture.projectId
     const name = fixture.projectName
-    const planningProject = fixture.project
     featureId = fixture.featureId
-    const canvas = planningProject.featureCanvasState!
 
     provider.mockImplementation(async (request) => {
       if (request.system === DESIGN_GENERATION_SYSTEM_PROMPT) {
@@ -189,20 +187,14 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     })
 
     // ── Canonical Spec ────────────────────────────────────────────────────
-    const specOperationId = globalThis.crypto.randomUUID()
-    expect(
-      await startSpecGenerationForAccount(
-        actor.accountId,
-        {
-          projectId,
-          operationId: specOperationId,
-          expectedProjectRevision: planningProject.revision ?? 0,
-          expectedHierarchyRevision: canvas.hierarchyRevision,
-        },
-        overrides,
-        fakeEnqueue,
-      ),
-    ).toEqual({ ok: true, operationId: specOperationId })
+    const startedSpec = await startSpecGenerationForAccount(
+      actor.accountId,
+      { projectId },
+      overrides,
+      fakeEnqueue,
+    )
+    if (!startedSpec.ok) throw new Error(startedSpec.reason)
+    const specOperationId = startedSpec.operationId
     await runJob(specOperationId)
     const acceptedSpec = await acceptSpecGeneration(
       { projectId, operationId: specOperationId },

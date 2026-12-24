@@ -39,7 +39,13 @@ import {
 import { stableJson } from '@/lib/stable-json'
 import { createExecutionOwnerId, type ExecutionAuthority } from './execution-authority'
 import { executeFeatureGeneration, resolveFeatureGenerationSource } from './feature-generation'
-import { executeSpecDocumentGeneration, resolveSpecGenerationSource } from './spec-generation'
+import {
+  executeSpecDocumentGeneration,
+  resolveSpecGenerationSource,
+  specSourceDriftFields,
+  specStaleError,
+  throttleProvisionalProgress,
+} from './spec-generation'
 import { executeAcceptanceCriteriaGeneration, resolveAcGenerationSource } from './ac-generation'
 import {
   executeDesignScreensGeneration,
@@ -232,18 +238,17 @@ async function prepareSpecGeneration(operation: AiOperationRow) {
   // Compare meaningful sources only. Project revision and canvas write
   // revision also advance for layout, collapse, viewport and equivalent saves;
   // they must not invalidate an otherwise identical generation source.
-  if (
-    expected.projectId !== source.revision.projectId ||
-    expected.expectedDiscoveryRevision !== source.revision.expectedDiscoveryRevision ||
-    expected.expectedStackRevision !== source.revision.expectedStackRevision ||
-    expected.expectedHierarchyRevision !== source.revision.expectedHierarchyRevision ||
-    expected.expectedWireframeRevision !== source.revision.expectedWireframeRevision ||
-    expected.expectedHandoffFingerprint !== source.revision.expectedHandoffFingerprint ||
-    (document
-      ? expected.expectedPrdWriteRevision !== document.writeRevision
-      : expected.expectedPrdWriteRevision !== undefined)
-  ) {
-    throw new AiOperationError('stale', 'Spec generation sources changed.', { retryable: false })
+  const driftFields = specSourceDriftFields({
+    expected,
+    sourceRevision: source.revision,
+    documentWriteRevision: document?.writeRevision ?? null,
+  })
+  if (driftFields.length > 0) {
+    log.warn(
+      { operationId: operation.id, fields: driftFields },
+      'Spec generation source drift detected before execution',
+    )
+    throw specStaleError('Spec generation sources changed.', driftFields)
   }
   return { context, instruction: expected.instruction }
 }
@@ -452,6 +457,11 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
+      // Provisional snapshots are persisted through the fenced execution hook.
+      // They are a preview only; acceptance still re-verifies every source.
+      const writeProgress = throttleProvisionalProgress(async (provisional) => {
+        await hooks.onProgress?.(operation.id, provisional)
+      })
       const result = await executeSpecDocumentGeneration({
         operationId: operation.id,
         context: prepared.context,
@@ -460,8 +470,11 @@ async function prepareExecution(
         hooks,
         signal,
         ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+        onProvisional: writeProgress,
       })
-      await prepareSpecGeneration(operation)
+      // No post-execution source re-check: a validated provider result is never
+      // discarded here. Canonical acceptance re-verifies the captured source,
+      // and a rejected result stays recoverable without another provider call.
       return { operationType: 'spec.generate-document', result }
     }
   }
@@ -562,6 +575,7 @@ async function failDurableOperation(
       {
         code: reason,
         message: safeFailureMessage(reason),
+        ...(normalized.detail ? { detail: normalized.detail } : {}),
       },
       authority,
     )

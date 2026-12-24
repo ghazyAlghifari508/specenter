@@ -1,9 +1,11 @@
 import '@tanstack/react-start/server-only'
 import {
   RecoverWorkspaceGenerationInputSchema,
+  SpecGenerationExecutableInputSchema,
   StartSpecGenerationInputSchema,
   type AiOperationFailure,
   type RecoverWorkspaceGenerationResult,
+  type SpecGenerationExecutableInput,
   type StartDurableTechStackRecommendationResult,
   type StartSpecGenerationInput,
 } from '@/schemas/ai'
@@ -14,21 +16,56 @@ import {
   type DurableEnqueue,
 } from './durable-operations'
 import { resolveAuthorizedSpecProject, sha256Fingerprint } from './context'
-import { resolveSpecGenerationSource } from './spec-generation'
+import {
+  resolveSpecGenerationSource,
+  specStaleError,
+  type SpecGenerationSource,
+} from './spec-generation'
 import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } from './errors'
+import { resolveIdempotentOperationId } from './operation-identity'
 import { resolveAiRuntime, type AiExecutionOverrides } from './runtime'
 import { authenticateAiInput } from './transport-helpers'
 import { createServerLogger } from '@/server/logger'
 import { loadSpecDocument } from '@/server/projects/workspace-records'
-import { SpecGenerationExecutableInputSchema } from '@/schemas/ai'
 
 const log = createServerLogger({ name: 'ai-spec-operations' })
 
 const SPEC_OPERATION_TYPE = 'spec.generate-document' as const
 
+type SpecSourceInput = Omit<SpecGenerationExecutableInput, 'instruction'>
+
+/**
+ * The source-only portion of the executable input. Both registration and
+ * recovery derive the same fingerprint from this shape, so an instruction
+ * never makes an in-flight operation unrecoverable and a retried registration
+ * converges on the same operation identity.
+ */
+function buildSpecSourceInput(
+  source: SpecGenerationSource,
+  existingDocument: { writeRevision: number } | null,
+): SpecSourceInput {
+  return {
+    ...source.revision,
+    ...(existingDocument ? { expectedPrdWriteRevision: existingDocument.writeRevision } : {}),
+  }
+}
+
+function specRequestFingerprint(sourceInput: SpecSourceInput): string {
+  return sha256Fingerprint({
+    operationType: SPEC_OPERATION_TYPE,
+    executionMode: 'worker',
+    sourceInput,
+  })
+}
+
 /**
  * Registers one durable Spec generation operation bound to the authenticated
  * account and canonical project source revisions, then enqueues the minimal job.
+ *
+ * The server is the sole source authority: the browser cannot supply a source
+ * revision. A cached canvas snapshot is a derived view and must never make a
+ * valid canonical source look stale. Genuine source changes remain protected
+ * by the captured executable input checked at execution and acceptance.
  */
 export async function startSpecGenerationForAccount(
   accountId: string,
@@ -36,18 +73,13 @@ export async function startSpecGenerationForAccount(
   overrides?: AiExecutionOverrides,
   enqueue: DurableEnqueue = enqueueAiOperation,
 ): Promise<StartDurableTechStackRecommendationResult> {
-  const { operationId, projectId, expectedHierarchyRevision } = data
+  const { projectId } = data
   try {
     const context = await resolveAuthorizedSpecProject(accountId, projectId)
     // Project/canvas write revisions advance for layout, viewport and other
     // equivalent saves. Eligibility is defined by the meaningful planning
-    // revisions below, not by those counters.
+    // revisions resolved below, not by those counters.
     const source = resolveSpecGenerationSource(context)
-    if (source.revision.expectedHierarchyRevision !== expectedHierarchyRevision) {
-      throw new AiOperationError('stale', 'The project scope changed before Spec generation.', {
-        retryable: false,
-      })
-    }
     const existingDocument = await loadSpecDocument(projectId)
     if (existingDocument) {
       if (
@@ -59,29 +91,23 @@ export async function startSpecGenerationForAccount(
         })
       }
     } else if (data.expectedPrdWriteRevision !== undefined) {
-      throw new AiOperationError('stale', 'The Spec document no longer exists.', {
-        retryable: false,
-      })
+      throw specStaleError('The Spec document no longer exists.', ['prdWriteRevision'])
     }
 
+    const sourceInput = buildSpecSourceInput(source, existingDocument)
     const executableInput = SpecGenerationExecutableInputSchema.parse({
-      ...source.revision,
-      ...(existingDocument ? { expectedPrdWriteRevision: existingDocument.writeRevision } : {}),
+      ...sourceInput,
       ...(data.instruction ? { instruction: data.instruction } : {}),
     })
-    const requestFingerprint = sha256Fingerprint({
-      operationType: SPEC_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
-    const sameSource = await findRecoverableDurableOperation({
+    const requestFingerprint = specRequestFingerprint(sourceInput)
+    const operationId = await resolveIdempotentOperationId({
       accountId,
       projectId,
       operationType: SPEC_OPERATION_TYPE,
-      fingerprint: requestFingerprint,
+      requestFingerprint,
     })
     return await registerAndEnqueueDurableOperation({
-      operationId: sameSource?.id ?? operationId,
+      operationId,
       accountId,
       projectId,
       operationType: SPEC_OPERATION_TYPE,
@@ -104,9 +130,14 @@ export async function startSpecGenerationForAccount(
     })
   } catch (error) {
     if (!(error instanceof AiOperationError)) {
-      log.error({ operationId, error: summarizeAiError(error) }, 'Failed to start Spec generation')
+      log.error({ projectId, error: summarizeAiError(error) }, 'Failed to start Spec generation')
+    } else if (error.detail) {
+      log.warn(
+        { projectId, reason: error.reason, detail: error.detail },
+        'Spec generation registration rejected',
+      )
     }
-    return toAiFailure(error, operationId)
+    return toAiFailure(error)
   }
 }
 
@@ -139,15 +170,8 @@ export async function recoverSpecGenerationOperation(
     const context = await resolveAuthorizedSpecProject(accountId, data.projectId)
     const source = resolveSpecGenerationSource(context)
     const existingDocument = await loadSpecDocument(data.projectId)
-    const executableInput = SpecGenerationExecutableInputSchema.parse({
-      ...source.revision,
-      ...(existingDocument ? { expectedPrdWriteRevision: existingDocument.writeRevision } : {}),
-    })
-    const fingerprint = sha256Fingerprint({
-      operationType: SPEC_OPERATION_TYPE,
-      executionMode: 'worker',
-      executableInput,
-    })
+    const sourceInput = buildSpecSourceInput(source, existingDocument)
+    const fingerprint = specRequestFingerprint(sourceInput)
     const operation = await findRecoverableDurableOperation({
       accountId,
       projectId: data.projectId,

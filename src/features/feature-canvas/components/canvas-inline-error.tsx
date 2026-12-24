@@ -7,6 +7,8 @@ export interface CanvasInlineErrorProps {
   onAction?: () => void
   actionBusy?: boolean
   className?: string
+  /** Recovery actions that navigate (for example Review Scope) hide the retry icon. */
+  showActionIcon?: boolean
 }
 
 /**
@@ -20,6 +22,7 @@ export function CanvasInlineError({
   onAction,
   actionBusy = false,
   className,
+  showActionIcon = true,
 }: CanvasInlineErrorProps) {
   return (
     <div
@@ -40,7 +43,7 @@ export function CanvasInlineError({
           onClick={onAction}
           className="h-7 shrink-0 gap-1.5 px-2.5 text-[12px]"
         >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
+          {showActionIcon ? <RefreshCw className="size-3.5" aria-hidden="true" /> : null}
           <span>{actionBusy ? 'Working...' : actionLabel}</span>
         </Button>
       ) : null}

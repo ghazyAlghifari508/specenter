@@ -330,22 +330,24 @@ export function buildGenerationStartMessages(
     prd: {
       instruction:
         'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
-      preparation: 'Generating Spec...',
+      // The assistant response starts as an honest thinking state. Provider
+      // text replaces it as soon as real content is available.
+      preparation: '',
     },
     ac: {
       instruction:
         'Create the acceptance criteria from the saved Spec and this project’s planning context. Cover confirmed requirements with testable positive and failure cases, and keep each criterion traceable without adding unconfirmed scope.',
-      preparation: 'Generating acceptance criteria...',
+      preparation: '',
     },
     design: {
       instruction:
         'Create the design from the saved Spec, acceptance criteria, and this project’s planning context. Use the confirmed design direction and scope, and do not add unconfirmed screens or requirements.',
-      preparation: 'Generating design...',
+      preparation: '',
     },
     tasks: {
       instruction:
         'Create the build plan from the saved Spec, acceptance criteria, and this project’s planning context. Organize confirmed scope into phases, tasks, dependencies, and priorities without adding unconfirmed work.',
-      preparation: 'Generating Build plan...',
+      preparation: '',
     },
   }
   return starts[context.target]
@@ -461,7 +463,8 @@ export function buildGenerationCompletion(
       bullets.push(`- Keeps ${shown}${more} outside the first release`)
     }
     return finish(
-      `${projectPossessive(projectName)} Spec is ready. It follows the saved planning context and preserves the confirmed scope without adding requirements.`,
+      handoff?.summary?.trim() ||
+        `${projectPossessive(projectName)} Spec is ready. It follows the saved planning context and preserves the confirmed scope.`,
       bullets,
     )
   }
@@ -497,7 +500,9 @@ export function buildGenerationCompletion(
       bullets.push(`- Exercises ${joinList(scenarioLabels, 4)} scenarios`)
     }
     return finish(
-      `${projectPossessive(projectName)} acceptance criteria are ready. They turn the saved Spec into testable checks without adding unconfirmed scope.`,
+      criteria.length > 0
+        ? `${criteria.length} acceptance ${plural(criteria.length, 'criterion', 'criteria')} accepted for ${projectName}.`
+        : `Acceptance criteria accepted for ${projectName}.`,
       bullets,
     )
   }
@@ -521,8 +526,10 @@ export function buildGenerationCompletion(
       )
     }
     const screenClause =
-      screens.length > 0 ? ` It covers ${screens.length} ${plural(screens.length, 'screen')}.` : ''
-    return finish(`${projectPossessive(projectName)} design is ready.${screenClause}`, bullets)
+      screens.length > 0
+        ? ` ${screens.length} ${plural(screens.length, 'screen')} accepted for ${projectName}.`
+        : ` Design accepted for ${projectName}.`
+    return finish(screenClause.trim(), bullets)
   }
 
   const result = committedProject.taskGenerationResult
@@ -560,7 +567,7 @@ export function buildGenerationCompletion(
   const phaseClause = phaseCount > 0 ? ` into ${phaseCount} ${plural(phaseCount, 'phase')}` : ''
   const summary =
     phases.length > 0
-      ? `${projectPossessive(projectName)} Build plan is ready. Organized the implementation${phaseClause}:`
-      : `${projectPossessive(projectName)} Build plan is ready.`
+      ? `Build plan accepted for ${projectName}${phaseClause}:`
+      : `Build plan accepted for ${projectName}.`
   return finish(summary, bullets)
 }

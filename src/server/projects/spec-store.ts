@@ -26,7 +26,10 @@ import type {
   SaveSpecDocumentInput,
 } from '@/schemas/workspace'
 import { createServerLogger } from '@/server/logger'
-import { computeHandoffFingerprint, resolveSpecGenerationSource } from '@/server/ai/spec-generation'
+import {
+  resolveSpecGenerationSource,
+  specSourceDriftFields,
+} from '@/server/ai/spec-generation'
 import { lockOwnedProjectRow } from './planning-store'
 import { parseStoredConfirmedDiscovery, parseStoredTechStackDraft } from './records'
 import { deriveSpecMainPreview, toPrdVersion } from './workspace-records'
@@ -559,23 +562,33 @@ export async function acceptSpecGenerationRow(input: {
     )
     if (!parsedExecutable.success) return failed('invalid')
     const expected = parsedExecutable.data
-    if (
-      expected.projectId !== row.id ||
-      expected.expectedDiscoveryRevision !== source.revision.expectedDiscoveryRevision ||
-      expected.expectedStackRevision !== source.revision.expectedStackRevision ||
-      expected.expectedHierarchyRevision !== source.revision.expectedHierarchyRevision ||
-      expected.expectedWireframeRevision !== source.revision.expectedWireframeRevision ||
-      expected.expectedHandoffFingerprint !== computeHandoffFingerprint(source.handoff) ||
-      (document !== null && expected.expectedPrdWriteRevision !== document.writeRevision) ||
-      (document === null && expected.expectedPrdWriteRevision !== undefined)
-    ) {
+    const driftFields = specSourceDriftFields({
+      expected,
+      sourceRevision: source.revision,
+      documentWriteRevision: document?.writeRevision ?? null,
+    })
+    if (driftFields.length > 0) {
+      log.warn(
+        { projectId: row.id, operationId: input.operationId, fields: driftFields },
+        'Spec generation acceptance rejected: source drift',
+      )
       return failed('stale')
     }
-    if (
-      payload.sourceDiscoveryRevision !== expected.expectedDiscoveryRevision ||
-      payload.sourceStackRevision !== expected.expectedStackRevision ||
-      payload.sourceFeatureRevision !== expected.expectedHierarchyRevision
-    ) {
+    const payloadDrift: string[] = []
+    if (payload.sourceDiscoveryRevision !== expected.expectedDiscoveryRevision) {
+      payloadDrift.push('result.discoveryRevision')
+    }
+    if (payload.sourceStackRevision !== expected.expectedStackRevision) {
+      payloadDrift.push('result.stackRevision')
+    }
+    if (payload.sourceFeatureRevision !== expected.expectedHierarchyRevision) {
+      payloadDrift.push('result.hierarchyRevision')
+    }
+    if (payloadDrift.length > 0) {
+      log.warn(
+        { projectId: row.id, operationId: input.operationId, fields: payloadDrift },
+        'Spec generation acceptance rejected: result provenance mismatch',
+      )
       return failed('stale')
     }
 
@@ -703,7 +716,7 @@ function buildAcceptedHandoff(
     stackRevision: payload.sourceStackRevision,
     wireframeRevision: row.wireframeState?.revision ?? null,
     status: 'ready' as const,
-    summary: sections[0]?.content.slice(0, 280) || 'Specification accepted.',
+    summary: payload.summary.slice(0, 600) || sections[0]?.content.slice(0, 280) || 'Specification accepted.',
     sections,
     featureTraceability: [...traced]
       .map((id) => featureById.get(id))

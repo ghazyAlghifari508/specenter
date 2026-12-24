@@ -58,7 +58,8 @@ import {
 import type { ProjectAssistantFailure } from '@/features/project-assistant/project-assistant-provider'
 import type { ProjectAssistantProposalView } from '@/features/project-assistant/domain/proposals'
 import { resolveProjectAssistantGenerationKind } from '@/features/project-assistant/domain/project-assistant'
-import { AssistantMarkdown } from './assistant-markdown'
+import { useGenerationWorkflow } from '@/features/generation/generation-workflow'
+import { AiAnswer, type AiAnswerStatus } from './ai-answer'
 import { GeneratedArtifactCard } from './generated-artifact-card'
 import {
   COMPOSER_TEXTAREA_MAX_HEIGHT,
@@ -753,6 +754,9 @@ function AssistantMessage({
   const generationStatus =
     generation?.kind === 'completion' ? (generation.status ?? 'complete') : null
   const isActiveGeneration = generationStatus === 'thinking' || generationStatus === 'streaming'
+  const isGenerationResponse =
+    (generation?.kind === 'completion' || generation?.kind === 'preparation') &&
+    generationStatus !== null
   const artifactTarget =
     generation?.kind === 'completion' &&
     generationStatus === 'complete' &&
@@ -773,17 +777,28 @@ function AssistantMessage({
         <BrandMark size={20} />
         <span>Specenter</span>
       </div>
-      {isActiveGeneration ? (
-        <p
-          role="status"
-          aria-live="polite"
-          data-generation-progress="true"
-          className="whitespace-pre-wrap break-words text-[14px] leading-[23px] text-foreground [overflow-wrap:anywhere]"
-        >
-          {message.content}
-        </p>
+      {isGenerationResponse && projectId ? (
+        <GenerationAnswer
+          message={message}
+          status={generationStatus}
+          projectId={projectId}
+        />
       ) : (
-        <AssistantMarkdown content={message.content} />
+        <AiAnswer
+          text={message.content}
+          status={
+            isActiveGeneration
+              ? generationStatus === 'thinking'
+                ? 'thinking'
+                : 'streaming'
+              : generationStatus === 'error'
+                ? 'error'
+                : 'done'
+          }
+          {...(generation?.kind === 'completion' && generation.steps
+            ? { steps: generation.steps }
+            : {})}
+        />
       )}
       {artifactTarget && onOpenArtifact ? (
         <GeneratedArtifactCard
@@ -859,6 +874,53 @@ function AssistantMessage({
         </div>
       ) : null}
     </div>
+  )
+}
+
+function mapGenerationAnswerStatus(
+  status: 'thinking' | 'streaming' | 'complete' | 'error' | null,
+): AiAnswerStatus {
+  if (status === 'thinking') return 'thinking'
+  if (status === 'streaming') return 'streaming'
+  if (status === 'error') return 'error'
+  return 'done'
+}
+
+/**
+ * Renders the single evolving generation response. Retry is offered only when
+ * the operation's own terminal state permits it, and it retries the correct
+ * responsibility (acceptance save vs. provider execution).
+ */
+function GenerationAnswer({
+  message,
+  status,
+  projectId,
+}: {
+  message: ProjectAssistantMessage
+  status: 'thinking' | 'streaming' | 'complete' | 'error' | null
+  projectId: string
+}) {
+  const workflow = useGenerationWorkflow(projectId)
+  const target = message.generation?.target
+  const operationId = message.generation?.operationId
+  const operation = target ? workflow.operationFor(target) : undefined
+  const retryable =
+    Boolean(target) &&
+    Boolean(operation) &&
+    operation?.operationId === operationId &&
+    (operation?.status === 'failed' || operation?.status === 'cancelled')
+  const regenerateLabel = operation?.failureKind === 'save-failed' ? 'Retry saving' : 'Retry'
+  return (
+    <AiAnswer
+      text={message.content}
+      status={mapGenerationAnswerStatus(status)}
+      {...(message.generation?.kind === 'completion' && message.generation.steps
+        ? { steps: message.generation.steps }
+        : {})}
+      {...(retryable && target
+        ? { onRegenerate: () => void workflow.retry(target), regenerateLabel }
+        : {})}
+    />
   )
 }
 

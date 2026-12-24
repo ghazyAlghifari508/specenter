@@ -82,9 +82,7 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     const fixture = await createP08PlanningProject(actor, 'workspace')
     const projectId = fixture.projectId
     const name = fixture.projectName
-    const planningProject = fixture.project
     featureId = fixture.featureId
-    const canvas = planningProject.featureCanvasState!
 
     // ── Provider doubles: one invalid Spec output (bounded repair), then valid
     provider.mockImplementation(async (request) => {
@@ -196,24 +194,20 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     })
 
     // ── Durable Spec generation ─────────────────────────────────────────
-    const specOperationId = globalThis.crypto.randomUUID()
-    const specRequest = {
-      projectId,
-      operationId: specOperationId,
-      expectedProjectRevision: planningProject.revision ?? 0,
-      expectedHierarchyRevision: canvas.hierarchyRevision,
-    }
+    const specRequest = { projectId }
     expect(
       await startSpecGenerationForAccount(other.accountId, specRequest, overrides, async () =>
         globalThis.crypto.randomUUID(),
       ),
     ).toMatchObject({ ok: false, reason: 'not-found' })
-    expect(
-      await startSpecGenerationForAccount(actor.accountId, specRequest, overrides, fakeEnqueue),
-    ).toEqual({
-      ok: true,
-      operationId: specOperationId,
-    })
+    const startedSpec = await startSpecGenerationForAccount(
+      actor.accountId,
+      specRequest,
+      overrides,
+      fakeEnqueue,
+    )
+    if (!startedSpec.ok) throw new Error(startedSpec.reason)
+    const specOperationId = startedSpec.operationId
     // Idempotent registration of the same request.
     expect(
       await startSpecGenerationForAccount(actor.accountId, specRequest, overrides, fakeEnqueue),
@@ -530,20 +524,17 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     )
 
     // ── Queued cancellation never initializes a new Spec ───────────────
-    const cancelledId = globalThis.crypto.randomUUID()
     const startCancelled = await startSpecGenerationForAccount(
       actor.accountId,
       {
         projectId,
-        operationId: cancelledId,
-        expectedProjectRevision: formatted.project.revision ?? 0,
-        expectedHierarchyRevision: canvas.hierarchyRevision,
         expectedPrdWriteRevision: formatted.project.prdWriteRevision,
       },
       overrides,
       async () => globalThis.crypto.randomUUID(),
     )
-    expect(startCancelled).toEqual({ ok: true, operationId: cancelledId })
+    if (!startCancelled.ok) throw new Error(startCancelled.reason)
+    const cancelledId = startCancelled.operationId
     expect(
       await cancelAiOperationOperation({ operationId: cancelledId }, actor.request),
     ).toMatchObject({ ok: true, operation: { status: 'cancelled' } })

@@ -36,6 +36,7 @@ import {
   ProjectWireframeStateSchema,
   type ProjectWireframeState,
 } from '@/features/wireframe/domain/wireframe-schema'
+import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
 
 /**
  * Shared P06 AI operation contracts.
@@ -306,8 +307,16 @@ export const AiOperationPublicRecordSchema = z.object({
   modelId: z.string().min(1),
   attemptCount: z.number().int().min(0),
   result: AiOperationResultPayloadSchema.nullable(),
+  /**
+   * Bounded provisional progress for streaming worker operations. It is
+   * present only while the operation is nonterminal and never becomes an
+   * artifact.
+   */
+  progress: SpecProvisionalDocumentSchema.nullable().optional(),
   errorCode: AiFailureReasonSchema.nullable(),
   errorMessage: z.string().nullable(),
+  /** Safe, bounded drift diagnostic (field names only, never content). */
+  errorDetail: z.string().max(200).nullable().optional(),
   createdAt: z.string(),
   startedAt: z.string().nullable(),
   completedAt: z.string().nullable(),
@@ -470,11 +479,15 @@ export const AcGenerationExecutableInputSchema = z.strictObject({
 })
 export type AcGenerationExecutableInput = z.infer<typeof AcGenerationExecutableInputSchema>
 
+/**
+ * Spec registration input. The server resolves the canonical planning source
+ * itself; the browser cannot supply a source revision, because a cached canvas
+ * snapshot is not an authority and must never invalidate a valid generation.
+ * `expectedPrdWriteRevision` remains a meaningful concurrency guard for an
+ * existing Spec document.
+ */
 export const StartSpecGenerationInputSchema = z.strictObject({
   projectId: ProjectIdSchema,
-  operationId: AiOperationIdSchema,
-  expectedProjectRevision: z.number().int().min(0),
-  expectedHierarchyRevision: z.string().min(1),
   /** Present only when regenerating an existing Spec document. */
   expectedPrdWriteRevision: z.number().int().min(0).optional(),
   instruction: z.string().trim().min(1).max(2_000).optional(),

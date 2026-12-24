@@ -10,6 +10,7 @@ import {
   type AiOperationResultPayload,
   type AiOperationType,
 } from '@/schemas/ai'
+import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
 import { assertAiOperationAccess } from './access-policy'
 import { trackActiveOperation } from './cancellation'
 import { safeFailureMessage, toAiFailure, classifyProviderError } from './errors'
@@ -53,6 +54,14 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
     ? parsedErrorCodeResult.data
     : null
 
+  // Provisional progress is only meaningful while the operation can still
+  // advance; terminal rows never expose a preview.
+  const terminal = row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled'
+  const parsedProgress =
+    !terminal && row.progress !== null && row.progress !== undefined
+      ? SpecProvisionalDocumentSchema.safeParse(row.progress)
+      : null
+
   return AiOperationPublicRecordSchema.parse({
     id: row.id,
     projectId: row.projectId,
@@ -62,8 +71,10 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
     modelId: row.modelId,
     attemptCount: row.attemptCount,
     result: validatedResult,
+    ...(parsedProgress?.success ? { progress: parsedProgress.data } : {}),
     errorCode: parsedErrorCode,
     errorMessage: parsedErrorCode ? safeFailureMessage(parsedErrorCode) : null,
+    errorDetail: row.errorDetail ?? null,
     createdAt: row.createdAt.toISOString(),
     startedAt: row.startedAt ? row.startedAt.toISOString() : null,
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,

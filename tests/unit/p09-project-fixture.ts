@@ -92,19 +92,14 @@ export async function createP09DesignProject(
   }
   const fakeEnqueue = async () => globalThis.crypto.randomUUID()
 
-  const specOperationId = globalThis.crypto.randomUUID()
   const startedSpec = await startSpecGenerationForAccount(
     actor.accountId,
-    {
-      projectId: planning.projectId,
-      operationId: specOperationId,
-      expectedProjectRevision: planning.project.revision ?? 0,
-      expectedHierarchyRevision: planning.project.featureCanvasState!.hierarchyRevision,
-    },
+    { projectId: planning.projectId },
     overrides,
     fakeEnqueue,
   )
   if (!startedSpec.ok) throw new Error(startedSpec.reason)
+  const specOperationId = startedSpec.operationId
   const specOutcome = await runDurableAiOperationJob(
     { operationId: specOperationId },
     { overrides },

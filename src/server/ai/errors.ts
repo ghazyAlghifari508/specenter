@@ -11,17 +11,29 @@ export class AiOperationError extends Error {
   readonly reason: AiFailureReason
   readonly retryable: boolean
   readonly statusCode: number | null
+  /**
+   * Safe, bounded diagnostic naming the drifted source fields (never content,
+   * prompts or provider payloads). Persisted with the failure so stale-source
+   * failures are observable.
+   */
+  readonly detail: string | null
 
   constructor(
     reason: AiFailureReason,
     message: string,
-    options?: { retryable?: boolean; statusCode?: number | null; cause?: unknown },
+    options?: {
+      retryable?: boolean
+      statusCode?: number | null
+      cause?: unknown
+      detail?: string | null
+    },
   ) {
     super(message, options?.cause ? { cause: options.cause } : undefined)
     this.name = 'AiOperationError'
     this.reason = reason
     this.retryable = options?.retryable ?? false
     this.statusCode = options?.statusCode ?? null
+    this.detail = options?.detail ? options.detail.slice(0, 200) : null
   }
 }
 
@@ -49,6 +61,7 @@ export interface SafeAiErrorSummary {
   statusCode: number | null
   retryable: boolean
   providerRequestId: string | null
+  detail: string | null
 }
 
 /**
@@ -158,6 +171,7 @@ export function summarizeAiError(error: unknown): SafeAiErrorSummary {
       statusCode: error.statusCode,
       retryable: error.retryable,
       providerRequestId: null,
+      detail: error.detail,
     }
   }
   const normalized = classifyProviderError(error)
@@ -171,6 +185,7 @@ export function summarizeAiError(error: unknown): SafeAiErrorSummary {
     statusCode: normalized.statusCode,
     retryable: normalized.retryable,
     providerRequestId,
+    detail: normalized.detail,
   }
 }
 

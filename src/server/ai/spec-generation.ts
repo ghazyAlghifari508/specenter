@@ -35,6 +35,10 @@ import {
 import { AiOperationError } from './errors'
 import { executeStructured, type ExecutionHooks } from './execution'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
+import {
+  provisionalSpecFromPartial,
+  type SpecProvisionalDocument,
+} from '@/features/prd/domain/generation/provisional-document'
 
 const MAX_PROMPT_CAPABILITIES = 200
 const MAX_PROMPT_WIREFRAME_PAGES = 40
@@ -72,6 +76,87 @@ export interface SpecGenerationSource {
     expectedWireframeRevision: string | null
     expectedHandoffFingerprint: string
   }
+}
+
+/** Builds a stale-source error that names the drifted fields safely. */
+export function specStaleError(message: string, fields: readonly string[]): AiOperationError {
+  const unique = [...new Set(fields)]
+  return new AiOperationError('stale', message, {
+    retryable: false,
+    ...(unique.length > 0 ? { detail: unique.join(',') } : {}),
+  })
+}
+
+/**
+ * Coalesces provider partials into bounded progress writes. The first snapshot
+ * is written immediately so the first valid section is visible as early as
+ * possible; later snapshots are throttled to keep database writes bounded.
+ */
+export function throttleProvisionalProgress(
+  write: (provisional: SpecProvisionalDocument) => Promise<void>,
+  minIntervalMs = 700,
+): (provisional: SpecProvisionalDocument) => Promise<void> {
+  let lastWriteAt = 0
+  let inFlight = false
+  return async (provisional) => {
+    const now = Date.now()
+    if (inFlight) return
+    if (lastWriteAt !== 0 && now - lastWriteAt < minIntervalMs) return
+    lastWriteAt = now
+    inFlight = true
+    try {
+      await write(provisional)
+    } finally {
+      inFlight = false
+    }
+  }
+}
+
+export interface SpecSourceExpectation {
+  projectId: string
+  expectedDiscoveryRevision: string
+  expectedStackRevision: string
+  expectedHierarchyRevision: string
+  expectedWireframeRevision: string | null
+  expectedHandoffFingerprint: string
+  expectedPrdWriteRevision?: number
+}
+
+/**
+ * Names every meaningful field whose captured value no longer matches the
+ * canonical source. Benign counters (project revision, canvas write revision)
+ * are intentionally excluded; they advance for viewport, layout and
+ * equivalent autosaves.
+ */
+export function specSourceDriftFields(input: {
+  expected: SpecSourceExpectation
+  sourceRevision: SpecGenerationSource['revision']
+  documentWriteRevision: number | null
+}): string[] {
+  const { expected, sourceRevision } = input
+  const fields: string[] = []
+  if (expected.projectId !== sourceRevision.projectId) fields.push('projectId')
+  if (expected.expectedDiscoveryRevision !== sourceRevision.expectedDiscoveryRevision) {
+    fields.push('discoveryRevision')
+  }
+  if (expected.expectedStackRevision !== sourceRevision.expectedStackRevision) {
+    fields.push('stackRevision')
+  }
+  if (expected.expectedHierarchyRevision !== sourceRevision.expectedHierarchyRevision) {
+    fields.push('hierarchyRevision')
+  }
+  if (expected.expectedWireframeRevision !== sourceRevision.expectedWireframeRevision) {
+    fields.push('wireframeRevision')
+  }
+  if (expected.expectedHandoffFingerprint !== sourceRevision.expectedHandoffFingerprint) {
+    fields.push('handoffFingerprint')
+  }
+  const writeRevisionMatches =
+    input.documentWriteRevision === null
+      ? expected.expectedPrdWriteRevision === undefined
+      : expected.expectedPrdWriteRevision === input.documentWriteRevision
+  if (!writeRevisionMatches) fields.push('prdWriteRevision')
+  return fields
 }
 
 export function computeHandoffFingerprint(handoff: FeatureGenerationHandoff): string {
@@ -126,30 +211,45 @@ export function resolveSpecGenerationSource(
     selections: techStackDraft.selections,
     customTechnologies: techStackDraft.customTechnologies,
   })
-  if (
-    handoff.projectId !== row.id ||
-    handoff.confirmedDiscovery.projectId !== row.id ||
-    handoff.discoveryRevision !== discoveryRevision ||
-    handoff.stackRevision !== stackRevision ||
-    techStackDraft.discoveryRevision !== discoveryRevision ||
-    stableJson(handoff.categories) !== stableJson(techStackDraft.categories) ||
-    stableJson(handoff.selections) !== stableJson(techStackDraft.selections) ||
-    stableJson(handoff.customTechnologies) !== stableJson(techStackDraft.customTechnologies)
-  ) {
-    throw new AiOperationError('stale', 'The planning sources changed before Spec generation.', {
-      retryable: false,
-    })
+  const handoffDrift: string[] = []
+  if (handoff.projectId !== row.id) handoffDrift.push('handoff.projectId')
+  if (handoff.confirmedDiscovery.projectId !== row.id) {
+    handoffDrift.push('handoff.discovery.projectId')
   }
-  if (
-    canvas.projectId !== row.id ||
-    canvas.discoveryRevision !== handoff.discoveryRevision ||
-    canvas.stackRevision !== handoff.stackRevision ||
-    !validateHierarchy(canvas.nodes).valid ||
-    canvas.hierarchyRevision !== computeHierarchyRevision(canvas.nodes, canvas.scopeExclusions)
-  ) {
-    throw new AiOperationError('stale', 'The Feature Canvas changed before Spec generation.', {
-      retryable: false,
-    })
+  if (handoff.discoveryRevision !== discoveryRevision) {
+    handoffDrift.push('handoff.discoveryRevision')
+  }
+  if (handoff.stackRevision !== stackRevision) handoffDrift.push('handoff.stackRevision')
+  if (techStackDraft.discoveryRevision !== discoveryRevision) {
+    handoffDrift.push('techStack.discoveryRevision')
+  }
+  if (stableJson(handoff.categories) !== stableJson(techStackDraft.categories)) {
+    handoffDrift.push('handoff.categories')
+  }
+  if (stableJson(handoff.selections) !== stableJson(techStackDraft.selections)) {
+    handoffDrift.push('handoff.selections')
+  }
+  if (stableJson(handoff.customTechnologies) !== stableJson(techStackDraft.customTechnologies)) {
+    handoffDrift.push('handoff.customTechnologies')
+  }
+  if (handoffDrift.length > 0) {
+    throw specStaleError(
+      'The planning sources changed before Spec generation.',
+      handoffDrift,
+    )
+  }
+  const canvasDrift: string[] = []
+  if (canvas.projectId !== row.id) canvasDrift.push('canvas.projectId')
+  if (canvas.discoveryRevision !== handoff.discoveryRevision) {
+    canvasDrift.push('canvas.discoveryRevision')
+  }
+  if (canvas.stackRevision !== handoff.stackRevision) canvasDrift.push('canvas.stackRevision')
+  if (!validateHierarchy(canvas.nodes).valid) canvasDrift.push('canvas.hierarchy')
+  if (canvas.hierarchyRevision !== computeHierarchyRevision(canvas.nodes, canvas.scopeExclusions)) {
+    canvasDrift.push('canvas.hierarchyRevision')
+  }
+  if (canvasDrift.length > 0) {
+    throw specStaleError('The Feature Canvas changed before Spec generation.', canvasDrift)
   }
   let wireframe: ProjectWireframeState | null = null
   if (row.wireframeState) {
@@ -160,10 +260,9 @@ export function resolveSpecGenerationSource(
       })
     }
     if (parsed.data.sourceRevision !== canvas.hierarchyRevision) {
-      throw new AiOperationError(
-        'stale',
+      throw specStaleError(
         'The Wireframe refers to an earlier Features Map. Review Wireframe before generating the Spec.',
-        { retryable: false },
+        ['wireframe.sourceRevision'],
       )
     }
     wireframe = parsed.data
@@ -275,6 +374,11 @@ export interface ExecuteSpecGenerationInput {
   hooks: ExecutionHooks
   signal: AbortSignal
   instruction?: string
+  /**
+   * Optional observer for structurally complete streamed sections. It is a
+   * preview only; the validated document below remains the sole result.
+   */
+  onProvisional?: (provisional: SpecProvisionalDocument) => void | Promise<void>
 }
 
 /**
@@ -351,6 +455,20 @@ export async function executeSpecDocumentGeneration(
       return { ok: true, value }
     },
     generate: input.overrides?.structuredGenerator,
+    ...(input.onProvisional
+      ? {
+          stream: {
+            ...(input.overrides?.structuredStreamGenerator
+              ? { generate: input.overrides.structuredStreamGenerator }
+              : {}),
+            onPartial: async (partial: unknown) => {
+              const provisional = provisionalSpecFromPartial(partial)
+              if (!provisional) return
+              await input.onProvisional?.(provisional)
+            },
+          },
+        }
+      : {}),
     limits: input.overrides?.limits,
     signal: input.signal,
     hooks: input.hooks,

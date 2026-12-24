@@ -2,6 +2,7 @@ import type {
   InitialPrdHandoff,
   ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
+import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
 import type { ProjectRecord } from '@/schemas/project'
 
 export type PrdGenerationOutcome = 'ready' | 'failed' | 'insufficient-usage' | 'network-interrupted'
@@ -10,6 +11,7 @@ export type PrdGenerationErrorCode =
   | 'failed'
   | 'insufficient-usage'
   | 'network-interrupted'
+  | 'source-changed'
   | 'cancelled'
 
 export class PrdGenerationError extends Error {
@@ -35,6 +37,11 @@ export interface GenerateInitialPrdRequest {
   simulateOutcome?: PrdGenerationOutcome
   /** Progressive handoff slices from the real generator output, when available. */
   onProgress?: (handoff: InitialPrdHandoff) => void
+  /**
+   * Bounded provisional snapshots persisted by the durable worker. They are a
+   * read-only preview and never a committed artifact.
+   */
+  onProvisional?: (provisional: SpecProvisionalDocument) => void
 }
 
 /**

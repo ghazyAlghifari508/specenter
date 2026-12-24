@@ -61,7 +61,12 @@ export type SelectedProjectAssistantContext = z.infer<typeof SelectedProjectAssi
  * same message. Legacy `preparation` and `artifact` messages remain parseable
  * so previously persisted conversations keep rendering.
  */
-export const ProjectAssistantGenerationStatusSchema = z.enum(['thinking', 'streaming', 'complete'])
+export const ProjectAssistantGenerationStatusSchema = z.enum([
+  'thinking',
+  'streaming',
+  'complete',
+  'error',
+])
 export type ProjectAssistantGenerationStatus = z.infer<
   typeof ProjectAssistantGenerationStatusSchema
 >
@@ -71,6 +76,21 @@ const ProjectAssistantGenerationBaseShape = {
   target: ProjectAssistantArtifactTargetSchema,
   sourceRevision: z.string().min(1).optional(),
 }
+
+/**
+ * One observable execution step persisted with the evolving generation
+ * response. Steps mirror real operation state (request, provider execution,
+ * canonical save); they are never simulated reasoning.
+ */
+export const ProjectAssistantExecutionStepSchema = z.object({
+  label: z.string().trim().min(1).max(120),
+  state: z.enum(['pending', 'active', 'complete', 'error']),
+})
+export type ProjectAssistantExecutionStep = z.infer<typeof ProjectAssistantExecutionStepSchema>
+
+export const ProjectAssistantExecutionStepsSchema = z
+  .array(ProjectAssistantExecutionStepSchema)
+  .max(8)
 
 export const ProjectAssistantGenerationMetadataSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -87,6 +107,7 @@ export const ProjectAssistantGenerationMetadataSchema = z.discriminatedUnion('ki
     status: ProjectAssistantGenerationStatusSchema.optional(),
     projectId: z.string().min(1).optional(),
     artifactRevision: z.string().min(1).optional(),
+    steps: ProjectAssistantExecutionStepsSchema.optional(),
   }),
   z.object({
     kind: z.literal('artifact'),

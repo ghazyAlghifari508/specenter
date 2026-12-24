@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { FileText, Info, LoaderCircle, RotateCcw, X } from 'lucide-react'
+import { FileText, LoaderCircle, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
@@ -14,7 +14,12 @@ import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 import { PrdEditor } from '@/features/prd/editor/prd-editor'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
-import { extractTocHeadings } from '@/features/prd/domain/document-identity'
+import {
+  computeContentRevision,
+  extractTocHeadings,
+} from '@/features/prd/domain/document-identity'
+import { buildProvisionalSpecDocument } from '@/features/prd/domain/generation/provisional-document'
+import { CanvasInlineError } from '@/features/feature-canvas/components/canvas-inline-error'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'
 import {
   createAcWorkspaceFromGeneration,
@@ -39,7 +44,7 @@ function statusCopy(operation: GenerationTargetOperation): string {
     if (operation.target === 'design') return 'Preparing design generation...'
     return 'Preparing build plan generation...'
   }
-  if (operation.target === 'prd') return 'Generating Spec'
+  if (operation.target === 'prd') return 'Writing specification'
   if (operation.target === 'ac') return 'Generating acceptance criteria'
   if (operation.target === 'design') return 'Generating design'
   return 'Generating build plan'
@@ -89,6 +94,11 @@ function GenerationStatusStrip({
   )
 }
 
+/**
+ * Compact horizontal failure surface inside the affected editor area. The
+ * workspace shell, tabs, assistant and any existing canonical document stay
+ * visible; the recovery action matches the real failure responsibility.
+ */
 function GenerationFailurePanel({
   operation,
   title,
@@ -107,8 +117,9 @@ function GenerationFailurePanel({
   const isInsufficient = operation.failureKind === 'insufficient-usage'
   const isSourceConflict = operation.failureKind === 'source-conflict'
   const isSaveFailure = operation.failureKind === 'save-failed'
-  const isAvailabilityFailure =
-    operation.failureKind === 'offline' || operation.failureKind === 'interrupted'
+  const isAvailabilityFailure = operation.failureKind === 'offline'
+  const isInterrupted = operation.failureKind === 'interrupted'
+  const isPrecondition = operation.failureKind === 'precondition'
 
   const reviewScope = () =>
     void navigate({
@@ -123,57 +134,61 @@ function GenerationFailurePanel({
       : isSaveFailure
         ? 'Retry saving'
         : isAvailabilityFailure
-          ? 'Retry when available'
-          : 'Retry'
+          ? 'Reconnect'
+          : isInterrupted
+            ? 'Retry'
+            : isPrecondition
+              ? 'Open Scope'
+              : 'Retry'
   const primaryAction = isInsufficient
     ? null
     : isSourceConflict
       ? reviewScope
-      : () => void workflow.retry(operation.target)
-  const secondaryLabel = isSourceConflict && backLabel === 'Back to Scope' ? null : backLabel
+      : isPrecondition
+        ? onBack
+        : () => void workflow.retry(operation.target)
+  const secondaryLabel = isSourceConflict ? null : backLabel
+  const message = isInsufficient
+    ? operation.canUpgrade
+      ? 'Not enough AI usage'
+      : 'Usage limit reached'
+    : title
 
   return (
     <div
-      role="alert"
       data-testid="generation-in-place-error"
-      className="mx-auto flex w-full max-w-[520px] flex-col items-center px-4 py-16 text-center sm:px-6"
+      className="mx-auto w-full max-w-[760px] px-5 py-6 sm:px-8"
     >
-      <Info className="size-5 text-foreground-muted" aria-hidden="true" />
-      <h2 className="mt-4 text-[16px] leading-[24px] font-medium text-foreground">
-        {isInsufficient
-          ? operation.canUpgrade
-            ? 'Not enough AI usage'
-            : 'Usage limit reached'
-          : title}
-      </h2>
-      <p className="mt-2 max-w-[420px] text-[13px] leading-[20px] text-foreground-secondary">
+      <div role="alert">
+        {isInsufficient && operation.canUpgrade ? (
+          <div className="flex items-center justify-between gap-3 rounded-[10px] border border-border bg-surface px-3.5 py-2.5">
+            <p className="min-w-0 text-[13px] leading-[18px] font-medium text-foreground">
+              {message}
+            </p>
+            <UsageLimitAction label="View usage options" />
+          </div>
+        ) : (
+          <CanvasInlineError
+            className="flex w-full items-center gap-3 rounded-[10px] border border-border bg-surface px-3.5 py-2.5"
+            message={message}
+            actionLabel={primaryLabel ?? 'Retry'}
+            onAction={primaryAction ?? undefined}
+            showActionIcon={!isSourceConflict && !isPrecondition}
+          />
+        )}
+      </div>
+      <p className="mt-2 px-0.5 text-[12px] leading-[18px] text-foreground-secondary">
         {operation.error ?? description}
       </p>
-      <div className="mt-6 flex items-center gap-4">
-        {isInsufficient && operation.canUpgrade ? (
-          <UsageLimitAction label="View usage options" />
-        ) : primaryLabel && primaryAction ? (
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            className="gap-1.5"
-            onClick={primaryAction}
-          >
-            {!isSourceConflict ? <RotateCcw className="size-3.5" aria-hidden="true" /> : null}
-            <span>{primaryLabel}</span>
-          </Button>
-        ) : null}
-        {secondaryLabel ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-[13px] font-medium text-foreground-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-          >
-            {secondaryLabel}
-          </button>
-        ) : null}
-      </div>
+      {secondaryLabel ? (
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-2 px-0.5 text-[12px] font-medium text-foreground-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {secondaryLabel}
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -218,8 +233,23 @@ export function SpecGenerationView({
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null)
 
   const preview = useMemo(() => {
+    if (!isActive(operation)) return null
+    // Real streamed sections take precedence over the legacy handoff preview.
+    const provisional = operation.progress?.prd?.provisional
+    if (provisional) {
+      const built = buildProvisionalSpecDocument(provisional)
+      if (built) {
+        return {
+          content: built.content,
+          documentId: `provisional_${operation.operationId}`,
+          documentRevision: computeContentRevision(built.content),
+          headings: built.headings,
+          provisional: true,
+        }
+      }
+    }
     const handoff = operation.progress?.prd?.handoff
-    if (!handoff || !isActive(operation)) return null
+    if (!handoff) return null
     const seeded = initializePrdWorkspaceFromProject({
       ...project,
       planningStage: 'workspace',
@@ -233,6 +263,7 @@ export function SpecGenerationView({
       documentId: seeded.state.document.id,
       documentRevision: seeded.state.document.documentRevision,
       headings: extractTocHeadings(projected),
+      provisional: true,
     }
   }, [isActive(operation), operation, project])
 
@@ -253,29 +284,34 @@ export function SpecGenerationView({
           />
         </div>
       ) : preview ? (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <PrdEditor
-            projectId={project.id}
-            projectName={project.name}
-            documentId={preview.documentId}
-            documentRevision={preview.documentRevision}
-            initialContent={preview.content}
-            scrollToSectionRequest={scrollRequest}
-            onActiveSectionChange={setActiveSectionId}
-            showSelectionToolbar={false}
-            tocContent={
-              <PrdTableOfContents
-                headings={preview.headings}
-                activeSectionId={activeSectionId}
-                onSelectSection={(sectionId) =>
-                  setScrollRequest((previous) => ({
-                    sectionId,
-                    nonce: (previous?.nonce ?? 0) + 1,
-                  }))
-                }
-              />
-            }
-          />
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
+            Provisional preview · saved only after validation
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <PrdEditor
+              projectId={project.id}
+              projectName={project.name}
+              documentId={preview.documentId}
+              documentRevision={preview.documentRevision}
+              initialContent={preview.content}
+              scrollToSectionRequest={scrollRequest}
+              onActiveSectionChange={setActiveSectionId}
+              showSelectionToolbar={false}
+              tocContent={
+                <PrdTableOfContents
+                  headings={preview.headings}
+                  activeSectionId={activeSectionId}
+                  onSelectSection={(sectionId) =>
+                    setScrollRequest((previous) => ({
+                      sectionId,
+                      nonce: (previous?.nonce ?? 0) + 1,
+                    }))
+                  }
+                />
+              }
+            />
+          </div>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">

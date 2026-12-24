@@ -158,7 +158,7 @@ describe('generation conversation context', () => {
     expect(start.instruction).toBe(
       'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
     )
-    expect(start.preparation).toBe('Generating Spec...')
+    expect(start.preparation).toBe('')
     expect(start.instruction).not.toContain('Fintrack')
     expect(start.instruction).not.toContain('Record transactions')
     expect(start.instruction).not.toContain('React')
@@ -191,7 +191,7 @@ describe('generation conversation context', () => {
     expect(acStart.instruction).toContain('positive and failure cases')
     expect(acStart.instruction).not.toContain('Account management')
     expect(acStart.instruction).not.toContain('Transaction management')
-    expect(acStart.preparation).toBe('Generating acceptance criteria...')
+    expect(acStart.preparation).toBe('')
 
     const direction = resolveDesignDirection(project)
     const designStart = buildGenerationStartMessages(
@@ -201,7 +201,7 @@ describe('generation conversation context', () => {
     expect(designStart.instruction).not.toContain('Record transactions')
     expect(designStart.instruction).not.toContain('Record a valid expense')
     expect(designStart.instruction).not.toContain(direction.designSystemPreset)
-    expect(designStart.preparation).toBe('Generating design...')
+    expect(designStart.preparation).toBe('')
 
     const buildStart = buildGenerationStartMessages(
       createBuildGenerationContext(project, initialized.state.document, acWorkspace),
@@ -210,7 +210,7 @@ describe('generation conversation context', () => {
     expect(buildStart.instruction).toContain('phases, tasks, dependencies, and priorities')
     expect(buildStart.instruction).not.toContain('Transaction management')
     expect(buildStart.instruction).not.toContain('Record transactions')
-    expect(buildStart.preparation).toBe('Generating Build plan...')
+    expect(buildStart.preparation).toBe('')
     for (const start of [acStart, designStart, buildStart]) {
       expect(start.instruction.length).toBeLessThan(240)
       expect(start.instruction).not.toContain('\n')
@@ -380,7 +380,7 @@ describe('generation completion and artifact card eligibility', () => {
     expect(specCompletion?.artifactRevision).toBe(
       resolveCommittedArtifactRevision(committed, 'prd'),
     )
-    expect(specCompletion?.content).toContain("Fintrack's Spec is ready.")
+    expect(specCompletion?.content).toContain('Fintrack specification from confirmed scope.')
     expect(specCompletion?.content).toContain('\n\n- ')
     expect(specCompletion?.content).toContain('**Product overview**')
     expect(specCompletion?.content).toContain('**Open banking sync**')
@@ -390,7 +390,7 @@ describe('generation completion and artifact card eligibility', () => {
       committed,
     )
     expect(acCompletion?.artifactRevision).toBe(acWorkspace.revision)
-    expect(acCompletion?.content).toContain("Fintrack's acceptance criteria are ready.")
+    expect(acCompletion?.content).toContain('acceptance criteria accepted for Fintrack')
     expect(acCompletion?.content).toContain('\n\n- ')
     expect(acCompletion?.content).toContain('**Record a valid expense**')
     expect(acCompletion?.content).toContain('positive')
@@ -400,7 +400,7 @@ describe('generation completion and artifact card eligibility', () => {
       committed,
     )
     expect(designCompletion?.artifactRevision).toBe(designArtifact.versionId)
-    expect(designCompletion?.content).toContain("Fintrack's design is ready.")
+    expect(designCompletion?.content).toContain('screen accepted for Fintrack')
     expect(designCompletion?.content).toContain('\n\n- ')
     expect(designCompletion?.content).toContain('**Transactions**')
     expect(designCompletion?.content).toContain(`**${designDirection.designSystemPreset}**`)
@@ -410,7 +410,7 @@ describe('generation completion and artifact card eligibility', () => {
       committed,
     )
     expect(taskCompletion?.artifactRevision).toBe('plan-1')
-    expect(taskCompletion?.content).toContain("Fintrack's Build plan is ready.")
+    expect(taskCompletion?.content).toContain('Build plan accepted for Fintrack')
     expect(taskCompletion?.content).toContain('into 2 phases')
     expect(taskCompletion?.content).toContain('\n\n- ')
     expect(taskCompletion?.content).toContain('**Foundation:**')

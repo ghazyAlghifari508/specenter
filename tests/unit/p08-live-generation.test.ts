@@ -42,14 +42,11 @@ describe.runIf(databaseConfigured && live)('P08 live 9Router Spec and AC generat
 
   it('generates and accepts a real Spec and real AC through the durable worker', async () => {
     const fixture = await createP08PlanningProject(actor, 'live')
-    const specOperationId = globalThis.crypto.randomUUID()
     const started = await startSpecGenerationForAccount(actor.accountId, {
       projectId: fixture.projectId,
-      operationId: specOperationId,
-      expectedProjectRevision: fixture.project.revision ?? 0,
-      expectedHierarchyRevision: fixture.project.featureCanvasState!.hierarchyRevision,
     })
-    expect(started).toEqual({ ok: true, operationId: specOperationId })
+    if (!started.ok) throw new Error(started.reason)
+    const specOperationId = started.operationId
     await vi.waitFor(
       async () => {
         const row = await getOperationById(specOperationId)

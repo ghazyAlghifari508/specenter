@@ -704,7 +704,9 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain(
       'Create the Spec from this project’s saved planning context.',
     )
-    expect(container.textContent).toContain('Generating Spec...')
+    expect(
+      container.querySelector('[data-ai-answer-status="thinking"], [data-ai-answer-status="streaming"]'),
+    ).not.toBeNull()
     expect(container.querySelector('header')).not.toBeNull()
     expect(container.querySelector('[aria-label="AI assistant"]')).not.toBeNull()
 

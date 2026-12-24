@@ -5,7 +5,11 @@ import * as schema from '@/db/schema'
 import type { AiAttemptStatus, AiUsageStatus } from '@/db/schema/ai'
 import { createServerLogger } from '@/server/logger'
 import type { AiFailureReason, AiOperationExecutionMode, AiOperationType } from '@/schemas/ai'
-import { AiOperationError } from './errors'
+import {
+  boundProvisionalSpec,
+  SpecProvisionalDocumentSchema,
+} from '@/features/prd/domain/generation/provisional-document'
+import { AiOperationError, summarizeAiError } from './errors'
 import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
 import type { NormalizedUsage } from './usage'
@@ -604,8 +608,11 @@ export async function finalizeOperationSuccess(
       status: 'succeeded',
       completedAt: now,
       result,
+      progress: null,
+      progressUpdatedAt: null,
       errorCode: null,
       errorMessage: null,
+      errorDetail: null,
       executionOwner: null,
       leaseExpiresAt: null,
       interruptionReason: null,
@@ -633,7 +640,7 @@ export async function finalizeOperationSuccess(
  */
 export async function finalizeOperationFailure(
   operationId: string,
-  failure: { code: AiFailureReason; message: string },
+  failure: { code: AiFailureReason; message: string; detail?: string | null },
   authority?: ExecutionAuthority,
 ): Promise<AiOperationRow | null> {
   const db = getDatabase()
@@ -674,8 +681,11 @@ export async function finalizeOperationFailure(
           ...terminalPatch,
           status: 'cancelled',
           cancelledAt: now,
+          progress: null,
+          progressUpdatedAt: null,
           errorCode: 'cancelled',
           errorMessage: null,
+          errorDetail: null,
         })
         .where(
           and(
@@ -694,8 +704,11 @@ export async function finalizeOperationFailure(
       .set({
         ...terminalPatch,
         status: 'failed',
+        progress: null,
+        progressUpdatedAt: null,
         errorCode: failure.code,
         errorMessage: failure.message,
+        errorDetail: failure.detail?.slice(0, 200) ?? null,
       })
       .where(
         and(
@@ -720,8 +733,11 @@ export async function finalizeOperationCancelled(
       status: 'cancelled',
       completedAt: now,
       cancelledAt: now,
+      progress: null,
+      progressUpdatedAt: null,
       errorCode: 'cancelled',
       errorMessage: null,
+      errorDetail: null,
       executionOwner: null,
       leaseExpiresAt: null,
     })
@@ -772,8 +788,11 @@ export async function requestOperationCancellation(
           status: 'cancelled',
           completedAt: now,
           cancelledAt: now,
+          progress: null,
+          progressUpdatedAt: null,
           errorCode: 'cancelled',
           errorMessage: null,
+          errorDetail: null,
         })
         .where(
           and(
@@ -822,6 +841,34 @@ export async function isOperationCancellationRequested(operationId: string): Pro
   return row?.status === 'cancellation_requested' || row?.status === 'cancelled'
 }
 
+/**
+ * Persists a bounded provisional preview for a running operation. Progress is
+ * cosmetic: an invalid snapshot is ignored, and only the owning execution may
+ * write it. A terminal row is never touched.
+ */
+export async function updateOperationProgress(
+  operationId: string,
+  progress: unknown,
+  authority?: ExecutionAuthority,
+): Promise<boolean> {
+  const parsed = SpecProvisionalDocumentSchema.safeParse(progress)
+  if (!parsed.success) return false
+  const bounded = boundProvisionalSpec(parsed.data)
+  if (!bounded) return false
+  const [row] = await getDatabase()
+    .update(schema.executionOperations)
+    .set({ progress: bounded, progressUpdatedAt: new Date() })
+    .where(
+      and(
+        eq(schema.executionOperations.id, operationId),
+        eq(schema.executionOperations.status, 'running'),
+        executionAuthorityCondition(authority),
+      ),
+    )
+    .returning({ id: schema.executionOperations.id })
+  return Boolean(row)
+}
+
 export function createPersistentExecutionHooks(authority?: ExecutionAuthority): ExecutionHooks {
   return {
     beginAttempt: (input) => beginOperationAttempt({ ...input, authority }),
@@ -842,6 +889,16 @@ export function createPersistentExecutionHooks(authority?: ExecutionAuthority): 
       })
     },
     isCancellationRequested: (operationId) => isOperationCancellationRequested(operationId),
+    onProgress: async (operationId, progress) => {
+      try {
+        await updateOperationProgress(operationId, progress, authority)
+      } catch (error) {
+        log.warn(
+          { operationId, error: summarizeAiError(error) },
+          'Failed to persist AI operation progress',
+        )
+      }
+    },
   }
 }
 

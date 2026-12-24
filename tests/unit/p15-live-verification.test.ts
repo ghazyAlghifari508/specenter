@@ -61,14 +61,11 @@ describe.runIf(databaseConfigured && live)(
       const wireframeAttempts = await listUsageRecordsForOperation(wireframe.operationId)
       expect(wireframeAttempts.length).toBeGreaterThan(0)
 
-      const specOperationId = globalThis.crypto.randomUUID()
       const started = await startSpecGenerationForAccount(actor.accountId, {
         projectId: fixture.projectId,
-        operationId: specOperationId,
-        expectedProjectRevision: fixture.project.revision ?? 0,
-        expectedHierarchyRevision: fixture.project.featureCanvasState!.hierarchyRevision,
       })
-      expect(started).toEqual({ ok: true, operationId: specOperationId })
+      if (!started.ok) throw new Error(started.reason)
+      const specOperationId = started.operationId
       await vi.waitFor(
         async () => {
           const row = await getOperationById(specOperationId)

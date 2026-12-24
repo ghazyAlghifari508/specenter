@@ -7,6 +7,7 @@ import type {
 import { computeCoverage, validateAcWorkspace } from '@/features/ac/domain/criteria'
 import { detectWorkspaceDrift } from '@/features/ac/domain/drift'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
+import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
 import {
   hasCommittedAcceptanceCriteria,
   hasCommittedDesign,
@@ -45,6 +46,7 @@ import type {
 import type { ProjectRecord } from '@/schemas/project'
 import type {
   ProjectAssistantArtifactTarget,
+  ProjectAssistantExecutionStep,
   ProjectAssistantGenerationMetadata,
   ProjectAssistantMessage,
   ProjectAssistantState,
@@ -100,7 +102,7 @@ export type GenerationFailureKind =
   | 'source-conflict'
 
 export interface GenerationProgress {
-  prd?: { handoff: InitialPrdHandoff }
+  prd?: { handoff?: InitialPrdHandoff; provisional?: SpecProvisionalDocument }
   ac?: { result: AcceptanceCriteriaGenerationResult }
   design?: { stage?: string; frames: { id: string; name: string }[] }
   tasks?: { phases?: { id: string; title: string }[]; stages?: string[] }
@@ -498,6 +500,70 @@ function generationAssistantMessageId(operationId: string): string {
   return `gen_${operationId}_assistant`
 }
 
+const GENERATION_WRITE_LABEL: Record<GenerationTarget, string> = {
+  prd: 'Writing specification',
+  ac: 'Writing acceptance criteria',
+  design: 'Designing screens',
+  tasks: 'Planning build tasks',
+}
+
+const GENERATION_SAVE_LABEL: Record<GenerationTarget, string> = {
+  prd: 'Saving specification',
+  ac: 'Saving acceptance criteria',
+  design: 'Saving design',
+  tasks: 'Saving build plan',
+}
+
+type GenerationPhase = 'preparing' | 'generating' | 'saving' | 'complete'
+
+/**
+ * Steps mirror real operation state. They are never simulated reasoning: each
+ * label corresponds to a lifecycle phase the durable operation actually
+ * reports.
+ */
+function generationSteps(
+  target: GenerationTarget,
+  phase: GenerationPhase,
+  failed = false,
+): ProjectAssistantExecutionStep[] {
+  const order: Array<{ key: Exclude<GenerationPhase, 'complete'>; label: string }> = [
+    { key: 'preparing', label: 'Preparing request' },
+    { key: 'generating', label: GENERATION_WRITE_LABEL[target] },
+    { key: 'saving', label: GENERATION_SAVE_LABEL[target] },
+  ]
+  if (phase === 'complete') {
+    return order.map((step) => ({ label: step.label, state: 'complete' }))
+  }
+  const activeIndex = order.findIndex((step) => step.key === phase)
+  return order.map((step, index) => ({
+    label: step.label,
+    state:
+      index < activeIndex
+        ? 'complete'
+        : index === activeIndex
+          ? failed
+            ? 'error'
+            : 'active'
+          : 'pending',
+  }))
+}
+
+/**
+ * Assistant streamed text is persisted from the provider-authored provisional
+ * summary. Writes are coalesced so a token stream never becomes a database
+ * write per token.
+ */
+const ASSISTANT_TEXT_THROTTLE = new Map<string, { text: string; at: number }>()
+const ASSISTANT_TEXT_MIN_INTERVAL_MS = 1_200
+
+function lastAssistantText(projectId: string, operationId: string): string {
+  return ASSISTANT_TEXT_THROTTLE.get(`${projectId}:${operationId}`)?.text ?? ''
+}
+
+function clearAssistantText(projectId: string, operationId: string): void {
+  ASSISTANT_TEXT_THROTTLE.delete(`${projectId}:${operationId}`)
+}
+
 function findEventConversationId(
   state: ProjectAssistantState,
   event: GenerationConversationEvent,
@@ -534,7 +600,8 @@ function sameGenerationMetadata(
     return (
       existing.status === incoming.status &&
       existing.projectId === incoming.projectId &&
-      existing.artifactRevision === incoming.artifactRevision
+      existing.artifactRevision === incoming.artifactRevision &&
+      JSON.stringify(existing.steps ?? []) === JSON.stringify(incoming.steps ?? [])
     )
   }
   if (existing.kind === 'artifact' && incoming.kind === 'artifact') {
@@ -659,6 +726,7 @@ function buildStartConversationEvents(
         target,
         projectId,
         status: 'thinking',
+        steps: generationSteps(target, 'preparing'),
         ...revision,
       },
     },
@@ -672,6 +740,7 @@ function buildAssistantProgressEvent(args: {
   sourceRevision: string | undefined
   content: string
   status: 'thinking' | 'streaming'
+  phase: GenerationPhase
 }): GenerationConversationEvent {
   return {
     id: generationAssistantMessageId(args.operationId),
@@ -683,6 +752,31 @@ function buildAssistantProgressEvent(args: {
       target: args.target,
       projectId: args.projectId,
       status: args.status,
+      steps: generationSteps(args.target, args.phase),
+      ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
+    },
+  }
+}
+
+function buildAssistantFailureEvent(args: {
+  operationId: string
+  target: GenerationTarget
+  projectId: string
+  sourceRevision: string | undefined
+  content: string
+  phase: Exclude<GenerationPhase, 'complete'>
+}): GenerationConversationEvent {
+  return {
+    id: generationAssistantMessageId(args.operationId),
+    role: 'assistant',
+    content: args.content,
+    generation: {
+      kind: 'completion',
+      operationId: args.operationId,
+      target: args.target,
+      projectId: args.projectId,
+      status: 'error',
+      steps: generationSteps(args.target, args.phase, true),
       ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
     },
   }
@@ -707,6 +801,7 @@ function buildCompletionConversationEvent(args: {
       projectId: args.projectId,
       status: 'complete',
       artifactRevision: args.artifactRevision,
+      steps: generationSteps(args.target, 'complete'),
       ...(args.sourceRevision ? { sourceRevision: args.sourceRevision } : {}),
     },
   }
@@ -717,7 +812,7 @@ function mapFailureKind(code: unknown): GenerationFailureKind {
   if (code === 'offline' || code === 'network-interrupted') return 'offline'
   if (code === 'not-applicable' || code === 'missing-prerequisites') return 'precondition'
   if (code === 'interrupted') return 'interrupted'
-  if (code === 'stale' || code === 'conflict') return 'source-conflict'
+  if (code === 'stale' || code === 'conflict' || code === 'source-changed') return 'source-conflict'
   return 'generation'
 }
 
@@ -735,6 +830,44 @@ function errorCode(error: unknown): unknown {
     return error.code
   }
   return undefined
+}
+
+/**
+ * Applies a progress snapshot to the live operation and, for Spec, publishes
+ * the provider-authored summary into the single evolving assistant message.
+ */
+function applyProgress(
+  projectId: string,
+  target: GenerationTarget,
+  operationId: string,
+  progress: GenerationProgress,
+): void {
+  const config = CONFIGS.get(projectId)
+  const state = getState(projectId)
+  const current = state.internals[target]
+  if (!config || !current || current.snapshot.operationId !== operationId) return
+  updateOperation(projectId, target, { progress })
+  const provisional = progress.prd?.provisional
+  if (!provisional) return
+  const summary = provisional.summary?.trim() ?? ''
+  if (!summary) return
+  const key = `${projectId}:${operationId}`
+  const previous = ASSISTANT_TEXT_THROTTLE.get(key)
+  if (previous?.text === summary) return
+  const now = Date.now()
+  if (previous && now - previous.at < ASSISTANT_TEXT_MIN_INTERVAL_MS) return
+  ASSISTANT_TEXT_THROTTLE.set(key, { text: summary, at: now })
+  void appendAssistantEvents(config, [
+    buildAssistantProgressEvent({
+      operationId,
+      target,
+      projectId,
+      sourceRevision: current.snapshot.sourceRevision,
+      content: summary,
+      status: 'streaming',
+      phase: 'generating',
+    }),
+  ])
 }
 
 async function executeOperation(
@@ -767,9 +900,29 @@ async function executeOperation(
 
   const reportProgress = (progress: GenerationProgress) => {
     if (controller.signal.aborted) return
-    const current = state.internals[target]
-    if (!current || current.snapshot.operationId !== operationId) return
-    updateOperation(projectId, target, { progress })
+    applyProgress(projectId, target, operationId, progress)
+  }
+
+  const currentPhase = (): Exclude<GenerationPhase, 'complete'> => {
+    const status = state.internals[target]?.snapshot.status
+    if (status === 'saving') return 'saving'
+    if (status === 'preparing') return 'preparing'
+    return 'generating'
+  }
+
+  const publishFailure = (message: string, phase = currentPhase()) => {
+    clearAssistantText(projectId, operationId)
+    if (!internal.startConversation) return
+    void appendAssistantEvents(config, [
+      buildAssistantFailureEvent({
+        operationId,
+        target,
+        projectId,
+        sourceRevision: internal.snapshot.sourceRevision,
+        content: message,
+        phase,
+      }),
+    ])
   }
 
   try {
@@ -780,15 +933,16 @@ async function executeOperation(
       canUpgrade: undefined,
       progress: internal.snapshot.progress,
     })
-    if (internal.startConversation) {
+    if (internal.startConversation && !internal.waitingForWorker) {
       void appendAssistantEvents(config, [
         buildAssistantProgressEvent({
           operationId,
           target,
           projectId,
           sourceRevision: internal.snapshot.sourceRevision,
-          content: internal.startConversation.preparation,
+          content: lastAssistantText(projectId, operationId),
           status: 'streaming',
+          phase: 'generating',
         }),
       ])
     }
@@ -811,6 +965,19 @@ async function executeOperation(
     if (!current || current.snapshot.operationId !== operationId) return
 
     updateOperation(projectId, target, { status: 'saving' })
+    if (internal.startConversation) {
+      void appendAssistantEvents(config, [
+        buildAssistantProgressEvent({
+          operationId,
+          target,
+          projectId,
+          sourceRevision: internal.snapshot.sourceRevision,
+          content: lastAssistantText(projectId, operationId),
+          status: 'streaming',
+          phase: 'saving',
+        }),
+      ])
+    }
     if (!internal.saveResult) throw new Error('Generation could not be saved.')
 
     let committedProject: ProjectRecord
@@ -819,14 +986,16 @@ async function executeOperation(
     } catch (saveError) {
       if (controller.signal.aborted) return
       internal.pendingResult = result
+      const message =
+        saveError instanceof Error && saveError.message
+          ? `${saveError.message} Retry save.`
+          : 'The generated result could not be saved. Retry save.'
       updateOperation(projectId, target, {
         status: 'failed',
         failureKind: 'save-failed',
-        error:
-          saveError instanceof Error && saveError.message
-            ? `${saveError.message} Retry save.`
-            : 'The generated result could not be saved. Retry save.',
+        error: message,
       })
+      publishFailure(message, 'saving')
       return
     }
 
@@ -839,13 +1008,16 @@ async function executeOperation(
         ? buildGenerationCompletion(internal.conversationContext, committedProject)
         : null
     if (!completion || !resolveCommittedArtifactRevision(committedProject, target)) {
+      const message = 'The generated result could not be saved. Retry save.'
       updateOperation(projectId, target, {
         status: 'failed',
         failureKind: 'save-failed',
-        error: 'The generated result could not be saved. Retry save.',
+        error: message,
       })
+      publishFailure(message, 'saving')
       return
     }
+    clearAssistantText(projectId, operationId)
     updateOperation(projectId, target, {
       status: 'completed',
       failureKind: undefined,
@@ -865,8 +1037,6 @@ async function executeOperation(
       ])
     }
   } catch (caught) {
-    // eslint-disable-next-line no-console -- temporary diagnosis
-    console.error('[generation-manager] operation failed', caught)
     if (controller.signal.aborted) {
       if (state.internals[target]?.snapshot.operationId === operationId) {
         updateOperation(projectId, target, {
@@ -874,6 +1044,7 @@ async function executeOperation(
           failureKind: undefined,
           error: 'Generation cancelled.',
         })
+        publishFailure('Generation cancelled.')
       }
       return
     }
@@ -885,17 +1056,19 @@ async function executeOperation(
         failureKind: undefined,
         error: 'Generation cancelled.',
       })
+      publishFailure('Generation cancelled.')
       return
     }
+    const message =
+      caught instanceof Error && caught.message ? caught.message : "Couldn't complete generation."
+    const failedPhase = currentPhase()
     updateOperation(projectId, target, {
       status: 'failed',
       failureKind: mapFailureKind(code),
       canUpgrade: errorCanUpgrade(caught),
-      error:
-        caught instanceof Error && caught.message
-          ? caught.message
-          : "Couldn't complete generation.",
+      error: message,
     })
+    publishFailure(message, failedPhase)
   } finally {
     if (state.internals[target]?.controller === controller) {
       state.internals[target]!.controller = undefined
@@ -1181,6 +1354,11 @@ function durableRetryFor(
         updateOperation(projectId, target, {
           status: waiting ? 'preparing' : 'generating',
         })
+        if (target === 'prd' && operation.progress) {
+          applyProgress(projectId, target, operationId, {
+            prd: { provisional: operation.progress },
+          })
+        }
       },
     })
     if (state.kind === 'failed') {
@@ -1250,6 +1428,9 @@ function adoptRecoveredOperation(
     operationId: operation.id,
     status: 'preparing',
     sourceRevision,
+    ...(target === 'prd' && operation.progress
+      ? { progress: { prd: { provisional: operation.progress } } }
+      : {}),
     startedAt: operation.createdAt,
     updatedAt: timestamp,
   }
@@ -1392,7 +1573,11 @@ export function startSpecGeneration(
   if (args.project.prdWorkspaceState) {
     return { ok: false, error: 'This project already has a Spec.' }
   }
-  const { project, canvasState } = args
+  const { project } = args
+  // The canonical project row wins over a caller's cached canvas snapshot.
+  // Registration is server-authoritative; this keeps the local conversation
+  // context and source revision aligned with the same snapshot.
+  const canvasState = project.featureCanvasState ?? args.canvasState
   const sourceRevision = canvasState.hierarchyRevision
   const conversationContext = createSpecGenerationContext(project, canvasState)
   const startConversation = buildGenerationStartMessages(conversationContext)
@@ -1408,13 +1593,14 @@ export function startSpecGeneration(
       const latest = (await resolveLatestProject(config)) ?? project
       const outcome: PrdGenerationResult = await config.prdGenerationService.generateInitialPrd({
         project: latest,
-        canvasState,
+        canvasState: latest.featureCanvasState ?? canvasState,
         instruction: startConversation.instruction,
         planTier: config.planTier,
         signal,
         delayMs: config.prdDelayMs,
         simulateOutcome: config.simulatePrdOutcome,
         onProgress: (partial) => reportProgress({ prd: { handoff: partial } }),
+        onProvisional: (provisional) => reportProgress({ prd: { provisional } }),
       })
       if (outcome.mode === 'durable') {
         // Durable operations expose honest server state, never fabricated

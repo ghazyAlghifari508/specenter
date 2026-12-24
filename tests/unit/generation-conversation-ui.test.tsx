@@ -170,7 +170,10 @@ describe('generation conversation presentation', () => {
 
     const assistant = container.querySelector('[data-generation-kind="completion"]')
     expect(assistant?.getAttribute('data-generation-status')).toBe('thinking')
-    expect(assistant?.querySelector('[data-generation-progress="true"]')?.textContent).toContain(
+    expect(assistant?.querySelector('[data-ai-answer-status]')?.getAttribute('data-ai-answer-status')).toBe(
+      'thinking',
+    )
+    expect(assistant?.querySelector('[data-testid="ai-answer-text"]')?.textContent).toContain(
       "I'll create the Spec for Plan Internal",
     )
     expect(assistant?.querySelector('[data-generation-progress-indicator="true"]')).toBeNull()
