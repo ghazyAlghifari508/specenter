@@ -32,7 +32,10 @@ import {
   ScopeProposalSchema,
   SelectedProjectAssistantContextSchema,
 } from './project-assistant'
-import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
+import {
+  ProjectWireframeStateSchema,
+  type ProjectWireframeState,
+} from '@/features/wireframe/domain/wireframe-schema'
 
 /**
  * Shared P06 AI operation contracts.
@@ -209,6 +212,15 @@ export const GenerateWireframeStructureInputSchema = z.strictObject({
   projectId: ProjectIdSchema,
 })
 export type GenerateWireframeStructureInput = z.infer<typeof GenerateWireframeStructureInputSchema>
+
+export type RecoverWireframeGenerationResult =
+  | {
+      ok: true
+      operationId: string | null
+      status: AiOperationStatus | null
+      result: ProjectWireframeState | null
+    }
+  | AiOperationFailure
 
 export const WorkspaceAssistInputSchema = z.strictObject({
   projectId: ProjectIdSchema,
@@ -615,7 +627,12 @@ export type RetryTechStackCategoryAiResult =
   | AiOperationFailure
 
 export type StartDurableTechStackRecommendationResult =
-  | { ok: true; operationId: string }
+  | {
+      ok: true
+      operationId: string
+      /** True when a canonical artifact or existing operation was reused. */
+      reused?: boolean
+    }
   | AiOperationFailure
 
 export type GetAiOperationStatusResult =

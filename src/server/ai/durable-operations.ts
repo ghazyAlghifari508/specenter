@@ -29,6 +29,7 @@ import {
 } from './context'
 import { resolveFeatureGenerationSource } from './feature-generation'
 import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } from './errors'
+import { resolveIdempotentOperationId } from './operation-identity'
 import {
   finalizeOperationFailure,
   getOperationById,
@@ -282,23 +283,28 @@ export async function startFeatureGenerationForAccount(
   overrides?: AiExecutionOverrides,
   enqueue: DurableEnqueue = enqueueAiOperation,
 ): Promise<StartDurableTechStackRecommendationResult> {
-  const { operationId, projectId, expectedStackWriteRevision } = data
+  const { operationId: requestedOperationId, projectId, expectedStackWriteRevision } = data
   const operationType = 'tech-stack.generate-features'
   try {
     const context = await resolveAuthorizedAiProject(accountId, projectId)
-    const { revisions, confirmedDiscovery } = resolveFeatureGenerationSource(context)
+    const { revisions, confirmedDiscovery, draft } = resolveFeatureGenerationSource(context)
     if (revisions.expectedStackWriteRevision !== expectedStackWriteRevision) {
       throw new AiOperationError('stale', 'The saved Tech Stack changed.', { retryable: false })
     }
+    if (isAcceptedFeatureCanvasCurrent(context, confirmedDiscovery, draft)) {
+      // The canonical Scope already reflects this exact source context. Reuse
+      // it instead of consuming another provider execution.
+      return { ok: true, operationId: requestedOperationId, reused: true }
+    }
     const requestFingerprint = sha256Fingerprint({ operationType, revisions })
-    const sameSource = await findRecoverableFeatureGeneration(
+    const operationId = await resolveIdempotentOperationId({
       accountId,
       projectId,
+      operationType,
       requestFingerprint,
-    )
-    const existing = await getOperationById(operationId)
+    })
     return await registerAndEnqueueDurableOperation({
-      operationId: existing ? operationId : (sameSource?.id ?? operationId),
+      operationId,
       accountId,
       projectId,
       operationType,
@@ -314,11 +320,11 @@ export async function startFeatureGenerationForAccount(
   } catch (error) {
     if (!(error instanceof AiOperationError)) {
       log.error(
-        { operationId, error: summarizeAiError(error) },
+        { operationId: requestedOperationId, error: summarizeAiError(error) },
         'Failed to start Feature Generation',
       )
     }
-    return toAiFailure(error, operationId)
+    return toAiFailure(error, requestedOperationId)
   }
 }
 

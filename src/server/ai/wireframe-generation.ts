@@ -1,10 +1,15 @@
 import '@tanstack/react-start/server-only'
 import type { z } from 'zod'
-import { GenerateWireframeStructureInputSchema, type AiOperationFailure } from '@/schemas/ai'
+import {
+  GenerateWireframeStructureInputSchema,
+  type AiOperationFailure,
+  type RecoverWireframeGenerationResult,
+} from '@/schemas/ai'
 import {
   WireframeStructureModelSchema,
   buildWireframeStateFromModel,
 } from '@/features/wireframe/domain/wireframe-generation'
+import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import {
   ProjectWireframeStateSchema,
   type ProjectWireframeState,
@@ -82,13 +87,23 @@ function buildPrompt(input: {
   }
 }
 
+function wireframeFingerprint(featureCanvas: ProjectFeatureCanvasState, projectId: string): string {
+  return sha256Fingerprint({
+    operationType: OPERATION_TYPE,
+    projectId,
+    hierarchyRevision: featureCanvas.hierarchyRevision,
+    discoveryRevision: featureCanvas.discoveryRevision,
+    stackRevision: featureCanvas.stackRevision,
+  })
+}
+
 export async function generateWireframeStructureForAccount(
   accountId: string,
   input: z.infer<typeof GenerateWireframeStructureInputSchema>,
   overrides?: AiExecutionOverrides,
   signal?: AbortSignal,
 ): Promise<WireframeGenerationResult | AiOperationFailure> {
-  const operationId = globalThis.crypto.randomUUID()
+  let operationId: string = globalThis.crypto.randomUUID()
   try {
     const context = await resolveAuthorizedAiProject(accountId, input.projectId)
     const featureCanvas = parseStoredFeatureCanvas(context.row)
@@ -113,12 +128,15 @@ export async function generateWireframeStructureForAccount(
       featureCanvas,
     })
     assertTransientPayloadWithinLimit(promptContext)
-    const requestFingerprint = sha256Fingerprint({
-      operationType: OPERATION_TYPE,
+    const requestFingerprint = wireframeFingerprint(featureCanvas, input.projectId)
+    // One logical Wireframe operation per exact source fingerprint: a second
+    // tab, remount, or reconnect reuses the running/succeeded operation instead
+    // of starting a duplicate provider execution.
+    operationId = await resolveIdempotentOperationId({
+      accountId,
       projectId: input.projectId,
-      hierarchyRevision: featureCanvas.hierarchyRevision,
-      discoveryRevision: featureCanvas.discoveryRevision,
-      stackRevision: featureCanvas.stackRevision,
+      operationType: OPERATION_TYPE,
+      requestFingerprint,
     })
     const runtime = resolveAiRuntime(overrides)
     const outcome = await runInteractiveOperation<ProjectWireframeState>({
@@ -175,6 +193,52 @@ export async function generateWireframeStructureForAccount(
       )
     }
     return toAiFailure(error, operationId)
+  }
+}
+
+export async function recoverWireframeGenerationOperation(
+  input: unknown,
+  request?: Request,
+): Promise<RecoverWireframeGenerationResult> {
+  const authenticated = await authenticateAiInput(
+    input,
+    request,
+    GenerateWireframeStructureInputSchema,
+  )
+  if (!authenticated.ok) return authenticated
+  const { accountId, data } = authenticated
+  try {
+    const context = await resolveAuthorizedAiProject(accountId, data.projectId)
+    const featureCanvas = parseStoredFeatureCanvas(context.row)
+    if (!context.confirmedDiscovery || !featureCanvas) {
+      return { ok: true, operationId: null, status: null, result: null }
+    }
+    const requestFingerprint = wireframeFingerprint(featureCanvas, data.projectId)
+    const latest = await findLatestOperationForFingerprint({
+      accountId,
+      projectId: data.projectId,
+      operationType: OPERATION_TYPE,
+      requestFingerprint,
+    })
+    if (!latest) {
+      return { ok: true, operationId: null, status: null, result: null }
+    }
+    let result: ProjectWireframeState | null = null
+    if (latest.status === 'succeeded') {
+      const payload = parseStoredOperationResult(OPERATION_TYPE, latest.result)
+      const parsed = ProjectWireframeStateSchema.safeParse(payload)
+      if (parsed.success && parsed.data.projectId === data.projectId) {
+        result = parsed.data
+      }
+    }
+    return {
+      ok: true,
+      operationId: latest.id,
+      status: latest.status,
+      result,
+    }
+  } catch (error) {
+    return toAiFailure(error)
   }
 }
 

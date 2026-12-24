@@ -20,8 +20,7 @@ import {
 import { getDiscoveryPresentationContent, getDiscoverySourceContent } from '@/schemas/discovery'
 import {
   buildInitialCanvasStateFromHandoff,
-  canRecoverFeatureCanvas,
-  rebuildEmptyFeatureCanvas,
+  rebuildFeatureCanvas,
 } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import { toProjectRecord } from './records'
 import { stableJson } from '@/lib/stable-json'
@@ -480,7 +479,7 @@ export async function completeTechStackAndGenerateFeaturesRow(
       source.data.expectedStackWriteRevision !== row.techStackWriteRevision ||
       source.data.expectedProjectRevision !== row.revision ||
       source.data.expectedCanvasWriteRevision !==
-        (recoveringCanvas ? (row.featureCanvasState?.writeRevision ?? 0) : undefined) ||
+        (existingCanvas ? (existingCanvas.writeRevision ?? 0) : undefined) ||
       source.data.expectedStackRevision !== computeStackRevision(existingStack)
     ) {
       return failed('stale')
@@ -532,8 +531,8 @@ export async function completeTechStackAndGenerateFeaturesRow(
     })
     if (!featureCanvasState) return failed('invalid')
     const nextCanvas =
-      recoveringCanvas && row.featureCanvasState
-        ? rebuildEmptyFeatureCanvas(featureCanvasState, row.featureCanvasState)
+      replacingCanvas && existingCanvas
+        ? rebuildFeatureCanvas(featureCanvasState, existingCanvas)
         : featureCanvasState
     if (!nextCanvas.nodes.some(({ kind }) => kind === 'module')) return failed('invalid')
     const updated = await tx

@@ -1,12 +1,12 @@
 ﻿import '@tanstack/react-start/server-only'
-import { canRecoverFeatureCanvas } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import { z } from 'zod'
 import {
   validateTechStackForCompletion,
   buildCanonicalFeatureHandoff,
   validateFeatureGenerationHandoff,
 } from '@/features/tech-stack/domain/stack-validation'
-import { computeDiscoveryRevision } from '@/schemas/tech-stack'
+import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
+import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import {
   assertTransientPayloadWithinLimit,
   requireCanonicalConfirmedDiscovery,
@@ -31,13 +31,55 @@ export const FeatureGenerationModelSchema = z.strictObject({
     .max(100),
 })
 
+/**
+ * True when the project already holds an accepted Feature Canvas derived from
+ * the current confirmed Discovery and Tech Stack. Re-clicking Generate Scope
+ * in this state reuses the canonical artifact instead of starting a provider
+ * execution.
+ */
+export function isAcceptedFeatureCanvasCurrent(
+  context: AuthorizedAiProjectContext,
+  confirmedDiscovery: ConfirmedDiscoveryContext,
+  draft: NonNullable<AuthorizedAiProjectContext['techStackDraft']>,
+): boolean {
+  const row = context.row
+  const canvas = row.featureCanvasState
+  const handoff = row.featureGenerationHandoff
+  if (row.planningStage !== 'features' || !canvas || !handoff) {
+    return false
+  }
+  if (!canvas.nodes.some((node) => node.kind === 'module')) {
+    return false
+  }
+  const discoveryRevision = computeDiscoveryRevision(confirmedDiscovery)
+  const stackRevision = computeStackRevision({
+    categories: draft.categories,
+    selections: draft.selections,
+    customTechnologies: draft.customTechnologies,
+  })
+  return (
+    canvas.projectId === row.id &&
+    canvas.discoveryRevision === discoveryRevision &&
+    canvas.stackRevision === stackRevision &&
+    handoff.discoveryRevision === discoveryRevision &&
+    handoff.stackRevision === stackRevision
+  )
+}
+
 export function resolveFeatureGenerationSource(context: AuthorizedAiProjectContext) {
   const confirmedDiscovery = requireCanonicalConfirmedDiscovery(context)
   const draft = context.techStackDraft
-  const recoverable =
-    context.row.planningStage === 'features' &&
-    canRecoverFeatureCanvas(context.row.featureCanvasState)
-  if ((context.row.planningStage !== 'tech-stack' && !recoverable) || !draft) {
+  // A project may legitimately hold a Feature Canvas at the `features` stage:
+  // either an empty root-only canvas from an interrupted acceptance, or an
+  // accepted hierarchy being regenerated after its Tech Stack changed. Both are
+  // valid generation sources; acceptance still fences on the exact canvas write
+  // revision captured here.
+  const existingCanvas =
+    context.row.planningStage === 'features' ? context.row.featureCanvasState : null
+  const stageEligible =
+    context.row.planningStage === 'tech-stack' ||
+    (context.row.planningStage === 'features' && existingCanvas !== null)
+  if (!stageEligible || !draft) {
     throw new AiOperationError('invalid', 'Feature generation requires a complete Tech Stack.', {
       retryable: false,
     })

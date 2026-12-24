@@ -1,5 +1,6 @@
 import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
-import { generateWireframeStructureFn } from '@/services/ai-functions'
+import type { AiOperationStatus } from '@/schemas/ai'
+import { generateWireframeStructureFn, recoverWireframeGenerationFn } from '@/services/ai-functions'
 
 export class WireframeGenerationError extends Error {
   readonly code: 'failed' | 'offline' | 'stale' | 'cancelled'
@@ -16,8 +17,19 @@ export interface GenerateWireframeStructureRequest {
   signal?: AbortSignal
 }
 
+export interface WireframeGenerationRecovery {
+  operationId: string | null
+  status: AiOperationStatus | null
+  result: ProjectWireframeState | null
+}
+
 export interface WireframeGenerationService {
   generateWireframe: (request: GenerateWireframeStructureRequest) => Promise<ProjectWireframeState>
+  /** Recovers an existing operation/result without starting provider execution. */
+  recoverWireframe?: (request: {
+    projectId: string
+    signal?: AbortSignal
+  }) => Promise<WireframeGenerationRecovery>
 }
 
 function mapFailure(reason: string): WireframeGenerationError {
@@ -37,6 +49,19 @@ function mapFailure(reason: string): WireframeGenerationError {
 }
 
 export const serverWireframeGenerationService: WireframeGenerationService = {
+  async recoverWireframe(request) {
+    request.signal?.throwIfAborted()
+    const response = await recoverWireframeGenerationFn({
+      data: { projectId: request.projectId },
+      signal: request.signal,
+    })
+    if (!response.ok) throw mapFailure(response.reason)
+    return {
+      operationId: response.operationId,
+      status: response.status,
+      result: response.result,
+    }
+  },
   async generateWireframe(request) {
     request.signal?.throwIfAborted()
     const response = await generateWireframeStructureFn({
