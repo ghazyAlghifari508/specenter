@@ -225,13 +225,15 @@ M01, M02, M04 and M20 are migrated (see "Migration Entry Changes (P03)"). Remain
   one and no retention policy is approved (UD04).
 - External email delivery is not verified; no real recipient exists.
 
-### Deferred responsibilities reaffirmed
+### Deferred responsibilities at P14 (superseded by P15)
 
-- M11–M14 Assistant generation and M22 CLI progress integration remain
-  deferred. Deterministic local assistant behavior is retained but labeled as a
-  local preview in the UI; it is not presented as provider-generated AI.
-- M03 browser overlay remains limited to deferred assistant metadata and other
-  explicitly deferred artifacts.
+- At P14, M11–M14 Assistant generation and M22 CLI progress integration were
+  deferred; deterministic local assistant behavior was labeled as a local
+  preview and was not presented as provider-generated AI. P15 migrates
+  M11–M14 and retires M22 from production.
+- At P14, the M03 browser overlay still held deferred assistant metadata.
+  P15 moves assistant conversations and proposals into canonical
+  `projects.assistant_state`.
 
 ## Migration Entry Changes (P15)
 
