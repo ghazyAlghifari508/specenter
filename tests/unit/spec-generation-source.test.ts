@@ -170,9 +170,9 @@ describe('Provisional Spec preview', () => {
     })
     if (!bounded) throw new Error('Expected a bounded provisional document.')
     expect(bounded.sections.length).toBeLessThan(12)
-    expect(
-      new TextEncoder().encode(JSON.stringify(bounded)).byteLength,
-    ).toBeLessThanOrEqual(SPEC_PROGRESS_LIMITS.maxSerializedBytes)
+    expect(new TextEncoder().encode(JSON.stringify(bounded)).byteLength).toBeLessThanOrEqual(
+      SPEC_PROGRESS_LIMITS.maxSerializedBytes,
+    )
   })
 
   it('writes the first snapshot immediately and coalesces later ones', async () => {

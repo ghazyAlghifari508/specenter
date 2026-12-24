@@ -32,7 +32,11 @@ function render(props: Parameters<typeof AiAnswer>[0]) {
 
 describe('AiAnswer', () => {
   it('shows an honest thinking state with no fabricated text', () => {
-    render({ text: '', status: 'thinking', steps: [{ label: 'Preparing request', state: 'active' }] })
+    render({
+      text: '',
+      status: 'thinking',
+      steps: [{ label: 'Preparing request', state: 'active' }],
+    })
     expect(container.querySelector('[data-testid="ai-answer-thinking"]')).not.toBeNull()
     expect(container.querySelector('[data-ai-answer-status]')?.getAttribute('aria-busy')).toBe(
       'true',

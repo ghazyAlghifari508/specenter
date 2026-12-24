@@ -545,4 +545,82 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       await runDurableAiOperationJob({ operationId: cancelledId }, { overrides }),
     ).toMatchObject({ status: 'skipped', reason: 'not-queued' })
   }, 300_000)
+
+  it('keeps a validated Spec result when a source changes before acceptance and reuses it on retry', async () => {
+    const fixture = await createP08PlanningProject(actor, 'post-success-drift')
+    const projectId = fixture.projectId
+    provider.mockReset()
+    let providerCalls = 0
+    provider.mockImplementation(async () => {
+      providerCalls += 1
+      return response({
+        title: `${fixture.projectName} specification`,
+        summary: 'Garden planning with plot and planting workflows.',
+        sections: [
+          {
+            heading: 'Product overview',
+            level: 2,
+            featureRefs: [],
+            blocks: [
+              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+            ],
+          },
+          {
+            heading: 'Planting management',
+            level: 2,
+            featureRefs: [fixture.featureId],
+            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+          },
+        ],
+      })
+    })
+
+    const started = await startSpecGenerationForAccount(
+      actor.accountId,
+      { projectId },
+      overrides,
+      fakeEnqueue,
+    )
+    if (!started.ok) throw new Error(started.reason)
+    const operationId = started.operationId
+    await runJob(operationId)
+
+    const succeeded = await getOperationById(operationId)
+    expect(succeeded?.status).toBe('succeeded')
+    expect(succeeded?.result).not.toBeNull()
+
+    // A late Wireframe acceptance changes a meaningful captured source after
+    // the provider already produced a validated result.
+    const before = await getProject({ projectId }, actor.request)
+    if (!before.ok) throw new Error(before.reason)
+    const wireframe = resolveProjectWireframe({ project: before.project }).state
+    if (!wireframe) throw new Error('Expected a derivable Wireframe state.')
+    const mutated = await mutatePlanningArtifact(
+      {
+        projectId,
+        // No Wireframe artifact exists yet, so its write revision is 0.
+        expectedRevision: 0,
+        mutation: { type: 'wireframe', state: wireframe },
+      },
+      actor.request,
+    )
+    if (!mutated.ok) throw new Error(mutated.reason)
+
+    const attemptsBefore = await listUsageRecordsForOperation(operationId)
+    const rejected = await acceptSpecGeneration({ projectId, operationId }, actor.request)
+    expect(rejected).toMatchObject({ ok: false, reason: 'stale' })
+    if (rejected.ok) throw new Error('Expected acceptance rejection.')
+    expect(rejected.detail).toContain('wireframeRevision')
+
+    // Retrying acceptance re-checks the same stored result: no provider call,
+    // no new attempt, and the validated result is still available.
+    const retried = await acceptSpecGeneration({ projectId, operationId }, actor.request)
+    expect(retried).toMatchObject({ ok: false, reason: 'stale' })
+    const attemptsAfter = await listUsageRecordsForOperation(operationId)
+    expect(attemptsAfter).toHaveLength(attemptsBefore.length)
+    expect(providerCalls).toBe(1)
+    const stillStored = await getOperationById(operationId)
+    expect(stillStored?.status).toBe('succeeded')
+    expect(stillStored?.result).not.toBeNull()
+  }, 300_000)
 })

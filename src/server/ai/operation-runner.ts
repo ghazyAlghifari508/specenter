@@ -56,7 +56,8 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
 
   // Provisional progress is only meaningful while the operation can still
   // advance; terminal rows never expose a preview.
-  const terminal = row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled'
+  const terminal =
+    row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled'
   const parsedProgress =
     !terminal && row.progress !== null && row.progress !== undefined
       ? SpecProvisionalDocumentSchema.safeParse(row.progress)

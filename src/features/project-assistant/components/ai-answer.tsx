@@ -30,7 +30,8 @@ export interface AiAnswerProps {
 }
 
 function stepGlyph(state: AiAnswerStep['state']): ReactNode {
-  if (state === 'complete') return <Check className="size-3 text-foreground-muted" aria-hidden="true" />
+  if (state === 'complete')
+    return <Check className="size-3 text-foreground-muted" aria-hidden="true" />
   if (state === 'active') {
     return (
       <span
@@ -67,7 +68,9 @@ function ExecutionSteps({ steps }: { steps: readonly AiAnswerStep[] }) {
             className="flex items-center gap-2 text-[12px] leading-[18px] text-foreground-secondary"
             data-step-state={step.state}
           >
-            <span className="flex size-3.5 items-center justify-center">{stepGlyph(step.state)}</span>
+            <span className="flex size-3.5 items-center justify-center">
+              {stepGlyph(step.state)}
+            </span>
             <span>{step.label}</span>
           </li>
         ))}

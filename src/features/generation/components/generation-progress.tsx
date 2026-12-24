@@ -14,10 +14,7 @@ import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { PrdTableOfContents } from '@/features/prd/components/table-of-contents'
 import { PrdEditor } from '@/features/prd/editor/prd-editor'
 import { initializePrdWorkspaceFromProject } from '@/features/prd/domain/document-seed'
-import {
-  computeContentRevision,
-  extractTocHeadings,
-} from '@/features/prd/domain/document-identity'
+import { computeContentRevision, extractTocHeadings } from '@/features/prd/domain/document-identity'
 import { buildProvisionalSpecDocument } from '@/features/prd/domain/generation/provisional-document'
 import { CanvasInlineError } from '@/features/feature-canvas/components/canvas-inline-error'
 import { projectLegacySpecContent } from '@/features/prd/domain/legacy-projection'

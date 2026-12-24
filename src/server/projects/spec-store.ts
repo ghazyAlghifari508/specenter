@@ -26,10 +26,7 @@ import type {
   SaveSpecDocumentInput,
 } from '@/schemas/workspace'
 import { createServerLogger } from '@/server/logger'
-import {
-  resolveSpecGenerationSource,
-  specSourceDriftFields,
-} from '@/server/ai/spec-generation'
+import { resolveSpecGenerationSource, specSourceDriftFields } from '@/server/ai/spec-generation'
 import { lockOwnedProjectRow } from './planning-store'
 import { parseStoredConfirmedDiscovery, parseStoredTechStackDraft } from './records'
 import { deriveSpecMainPreview, toPrdVersion } from './workspace-records'
@@ -716,7 +713,10 @@ function buildAcceptedHandoff(
     stackRevision: payload.sourceStackRevision,
     wireframeRevision: row.wireframeState?.revision ?? null,
     status: 'ready' as const,
-    summary: payload.summary.slice(0, 600) || sections[0]?.content.slice(0, 280) || 'Specification accepted.',
+    summary:
+      payload.summary.slice(0, 600) ||
+      sections[0]?.content.slice(0, 280) ||
+      'Specification accepted.',
     sections,
     featureTraceability: [...traced]
       .map((id) => featureById.get(id))

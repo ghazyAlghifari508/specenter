@@ -778,11 +778,7 @@ function AssistantMessage({
         <span>Specenter</span>
       </div>
       {isGenerationResponse && projectId ? (
-        <GenerationAnswer
-          message={message}
-          status={generationStatus}
-          projectId={projectId}
-        />
+        <GenerationAnswer message={message} status={generationStatus} projectId={projectId} />
       ) : (
         <AiAnswer
           text={message.content}

@@ -233,10 +233,7 @@ export function resolveSpecGenerationSource(
     handoffDrift.push('handoff.customTechnologies')
   }
   if (handoffDrift.length > 0) {
-    throw specStaleError(
-      'The planning sources changed before Spec generation.',
-      handoffDrift,
-    )
+    throw specStaleError('The planning sources changed before Spec generation.', handoffDrift)
   }
   const canvasDrift: string[] = []
   if (canvas.projectId !== row.id) canvasDrift.push('canvas.projectId')
@@ -395,6 +392,12 @@ export async function executeSpecDocumentGeneration(
   const generatedAt = new Date().toISOString()
   const validFeatureIds = new Set(
     source.canvas.nodes.filter((node) => node.kind === 'feature').map((node) => node.id),
+  )
+  // Streaming needs either an injected stream generator or a configured
+  // provider model. Deterministic tests that inject only a non-streaming
+  // generator keep using the non-streaming path.
+  const canStream = Boolean(
+    input.onProvisional && (input.overrides?.structuredStreamGenerator || input.runtime.model),
   )
   const execution = await executeStructured({
     operationId: input.operationId,
