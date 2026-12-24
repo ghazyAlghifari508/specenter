@@ -428,10 +428,7 @@ describe.runIf(HAS_DATABASE)('P13 administrative read models', () => {
       lastHeartbeatAt: new Date(),
     })
     try {
-      const snapshot = await getSystemHealthOperation(
-        { cursor: null, pageSize: 25 },
-        admin.request,
-      )
+      const snapshot = await getSystemHealthOperation({ cursor: null, pageSize: 25 }, admin.request)
       const byId = new Map(snapshot.services.map((service) => [service.id, service]))
       expect(byId.get('database')?.status).toBe('operational')
       expect(byId.get('background-workers')?.status).toBe('operational')

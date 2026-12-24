@@ -105,19 +105,18 @@ operation-specific and authenticated.
 
 `src/server/ai/operation-definitions.ts` owns the coordinated attempt budget:
 
-| Operation type                           | Mode                                  | Timeout | Max output tokens | Max attempts                |
-| ---------------------------------------- | ------------------------------------- | ------- | ----------------- | --------------------------- |
-| `discovery.analyze-idea`                 | interactive, account-scoped           | 60s     | 5000              | 3                           |
-| `discovery.generate-adaptive-questions`  | interactive, project-scoped           | 45s     | 4500              | 3                           |
-| `discovery.generate-follow-up-questions` | interactive, project-scoped           | 45s     | 3500              | 3                           |
-| `discovery.recommend-answer`             | interactive, project-scoped           | 45s     | 3000              | 3                           |
-| `discovery.recommend-all-answers`        | interactive, project-scoped           | 90s     | 8000              | 3 shared across both phases |
-| `tech-stack.recommend-stack`             | interactive or worker, project-scoped | 60s     | 5000              | 3                           |
-| `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500              | 3                           |
-| `tech-stack.generate-features`           | worker, project-scoped                | 140s    | 12000             | 3                           |
-| `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000             | 3                           |
-| `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000             | 3                           |
-| `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 per call    | 2 per call, 14 calls total  |
+| Operation type                           | Mode                                  | Timeout | Max output tokens | Max attempts               |
+| ---------------------------------------- | ------------------------------------- | ------- | ----------------- | -------------------------- |
+| `discovery.analyze-idea`                 | interactive, account-scoped           | 60s     | 5000              | 3                          |
+| `discovery.generate-follow-up-questions` | interactive, project-scoped           | 45s     | 4500              | 3                          |
+| `discovery.recommend-answer`             | interactive, project-scoped           | 30s     | 2000              | 3                          |
+| `discovery.recommend-all-answers`        | interactive, project-scoped           | 60s     | 5000              | 3                          |
+| `tech-stack.recommend-stack`             | interactive or worker, project-scoped | 60s     | 5000              | 3                          |
+| `tech-stack.retry-category`              | interactive, project-scoped           | 45s     | 2500              | 3                          |
+| `tech-stack.generate-features`           | worker, project-scoped                | 140s    | 12000             | 3                          |
+| `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000             | 3                          |
+| `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000             | 3                          |
+| `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 per call    | 2 per call, 14 calls total |
 
 Other constants: base retry backoff 250ms (linear by attempt); worker
 concurrency 2; cancellation poll interval 500ms; interim per-account active
