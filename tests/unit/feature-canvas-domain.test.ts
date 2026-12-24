@@ -7,7 +7,12 @@ import {
   commandRepairInvalidParents,
   commandUpdateNode,
 } from '@/features/feature-canvas/domain/hierarchy-commands'
-import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
+import {
+  NODE_DIMENSIONS_BY_KIND,
+  measureCapabilityNodeDimensions,
+  type ProjectFeatureCanvasState,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
+import { buildFeatureMapSkeletonSpec } from '@/features/feature-canvas/domain/feature-skeleton'
 import {
   buildInitialCanvasStateFromHandoff,
   computeHierarchyCounts,
@@ -197,5 +202,40 @@ describe('F13 Feature Canvas Domain Hierarchy', () => {
     const modDel = commandDeleteBranches(moved.nextState!, [dup.duplicatedRootId!])
     expect(modDel.ok).toBe(true)
     expect(computeHierarchyCounts(modDel.nextState!.nodes).moduleCount).toBe(2)
+  })
+})
+
+describe('Features Map skeleton composition', () => {
+  it('matches the canonical project -> module -> capability graph and never emits subfeature edges', () => {
+    const spec = buildFeatureMapSkeletonSpec()
+    const nodeById = new Map(spec.nodes.map((node) => [node.id, node]))
+
+    expect(nodeById.size).toBe(spec.nodes.length)
+    expect(spec.nodes.every((node) => node.kind !== 'subfeature')).toBe(true)
+    expect(spec.nodes.filter((node) => node.kind === 'module')).toHaveLength(2)
+    expect(spec.nodes.filter((node) => node.kind === 'feature')).toHaveLength(4)
+
+    const root = spec.nodes.find((node) => node.kind === 'project')!
+    expect({ width: root.width, height: root.height }).toEqual(NODE_DIMENSIONS_BY_KIND.project)
+    for (const node of spec.nodes) {
+      if (node.kind === 'module') {
+        expect({ width: node.width, height: node.height }).toEqual(NODE_DIMENSIONS_BY_KIND.module)
+      }
+      if (node.kind === 'feature') {
+        expect(node.width).toBe(NODE_DIMENSIONS_BY_KIND.feature.width)
+        expect(node.height).toBe(measureCapabilityNodeDimensions(2).height)
+      }
+    }
+
+    expect(spec.edges.length).toBeGreaterThan(0)
+    for (const edge of spec.edges) {
+      const source = nodeById.get(edge.source)
+      const target = nodeById.get(edge.target)
+      expect(source, `missing skeleton source ${edge.source}`).toBeDefined()
+      expect(target, `missing skeleton target ${edge.target}`).toBeDefined()
+      // Canonical edges only target project/module/capability nodes, which own
+      // the handles React Flow needs to draw a Bézier connection.
+      expect(target?.kind).not.toBe('subfeature')
+    }
   })
 })

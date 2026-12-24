@@ -1016,4 +1016,64 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       ),
     ).toBe(true)
   })
+
+  it('does not leave the save indicator stuck when the canvas changes during an in-flight save', async () => {
+    const baseService = createMockProjectService()
+    const seeded = seedFeatureCanvasProject()
+    const initial = buildInitialCanvasStateFromHandoff(seeded)
+    if (!initial) throw new Error('Expected a seeded canvas state')
+    const featureCanvasState = {
+      ...initial,
+      hasInitialLayout: true,
+      positions: Object.fromEntries(
+        initial.nodes.map((node, index) => [node.id, { x: index * 10, y: index * 10 }]),
+      ),
+    }
+    seedMockProjectLibrary({
+      ownerId: TEST_USER.id,
+      projects: [{ ...seeded, featureCanvasState }],
+    })
+
+    const firstSaveGate = Promise.withResolvers<void>()
+    let saveCalls = 0
+    const projectService: ProjectService = {
+      ...baseService,
+      async saveFeatureCanvas(request) {
+        saveCalls += 1
+        if (saveCalls === 1) {
+          await firstSaveGate.promise
+        }
+        return baseService.saveFeatureCanvas(request)
+      },
+    }
+
+    await renderFeatureCanvasRoute({ projectService })
+
+    // Dirty a canvas field and let the debounced save start.
+    await act(async () => {
+      useFeatureCanvasStore.getState().toggleCollapseNode('mod_auth')
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    })
+    expect(saveCalls).toBe(1)
+    expect(useFeatureCanvasStore.getState().saveStatus).toBe('saving')
+
+    // A viewport change lands while the first save is still in flight.
+    await act(async () => {
+      useFeatureCanvasStore.getState().setViewport({ x: 10, y: 20, zoom: 0.9 })
+    })
+    await act(async () => {
+      firstSaveGate.resolve()
+      await new Promise((resolve) => setTimeout(resolve, 60))
+    })
+
+    // The newer state must schedule another save instead of hanging on "Saving...".
+    expect(useFeatureCanvasStore.getState().saveStatus).toBe('dirty')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900))
+    })
+    expect(saveCalls).toBeGreaterThanOrEqual(2)
+    expect(useFeatureCanvasStore.getState().saveStatus).toBe('saved')
+  })
 })

@@ -340,13 +340,21 @@ function FeatureCanvasPageContent({
           })
           const current = useFeatureCanvasStore.getState()
           if (current.projectId === project.id && current.canvasState) {
+            const latestState = current.canvasState
             useFeatureCanvasStore.setState({
               canvasState: {
-                ...current.canvasState,
+                ...latestState,
                 writeRevision: saved.featureCanvasState?.writeRevision,
               },
             })
-            if (current.canvasState === requestState) markSaved(saved.updatedAt)
+            if (latestState === requestState) {
+              markSaved(saved.updatedAt)
+            } else {
+              // A viewport or layout change arrived while this save was in
+              // flight. Persist it on the next debounce instead of leaving the
+              // indicator stuck on "Saving..." forever.
+              useFeatureCanvasStore.setState({ saveStatus: 'dirty', saveErrorMessage: null })
+            }
           }
           return true
         } catch (err) {
@@ -655,9 +663,11 @@ function FeatureCanvasPageContent({
     }
   }
 
-  // Prioritize active recovery banner
+  // Prioritize active recovery banner. Only validate an accepted canvas: while
+  // generation is pending or has failed there is no hierarchy to repair yet,
+  // and the skeleton/error presentation owns that state.
   let activeBanner: CanvasShellRecoveryBanner | null = null
-  if (!validation.valid || counts.moduleCount === 0) {
+  if (canvasState && (!validation.valid || counts.moduleCount === 0)) {
     activeBanner = {
       kind: 'invalid-parent',
       title: validation.valid

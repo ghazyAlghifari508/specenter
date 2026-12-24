@@ -6,6 +6,7 @@ import {
   type NodeMouseHandler,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useReactFlow,
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -39,6 +40,10 @@ const NODE_TYPES = {
   skeleton: SkeletonCanvasNode,
 } as const
 
+// Canvas overlays (topbar + scope tabs) sit above the flow surface. Reserve
+// their height when fitting so nodes are never placed underneath them.
+const FIT_PADDING = { top: '96px', right: '40px', bottom: '40px', left: '40px' } as const
+
 export interface FeatureFlowProps {
   nodes: readonly FeatureHierarchyNode[]
   positions: Record<string, NodePosition>
@@ -66,10 +71,12 @@ function FeatureFlowCanvasInner({
   onViewportChange,
 }: FeatureFlowProps) {
   const reactFlow = useReactFlow()
+  const nodesInitialized = useNodesInitialized()
   const { resolvedTheme } = useTheme()
   const [zoom, setZoom] = useState(1)
   const [viewAllFeatureId, setViewAllFeatureId] = useState<string | null>(null)
-  const didInitialFitRef = useRef(false)
+  const pendingFitRef = useRef<'initial' | 'accepted' | null>('initial')
+  const lastFitNonceRef = useRef(fitViewNonce)
 
   const counts = useMemo(() => computeHierarchyCounts(nodes), [nodes])
   const visibleProjection = useMemo(
@@ -235,55 +242,60 @@ function FeatureFlowCanvasInner({
     return result
   }, [visibleProjection.visibleNodes, visibleProjection.edges, skeletonSpec])
 
-  // Restore the saved viewport or fit the hierarchy on first mount. Large
-  // graphs focus the first area branch instead of zooming out to unreadable
-  // bounds; Fit to view remains an explicit control.
   useEffect(() => {
-    if (!didInitialFitRef.current && flowNodes.length > 0) {
-      didInitialFitRef.current = true
-      const timer = window.setTimeout(() => {
-        if (viewport) {
-          setZoom(viewport.zoom)
-          void reactFlow.setViewport(viewport)
-        } else if (flowNodes.length > 12) {
-          const firstModule = visibleProjection.visibleNodes.find((node) => node.kind === 'module')
-          const focusIds = new Set<string>()
-          if (firstModule) {
-            focusIds.add(firstModule.id)
-            for (const node of visibleProjection.visibleNodes) {
-              if (node.parentId === firstModule.id) focusIds.add(node.id)
-            }
-            const root = visibleProjection.visibleNodes.find((node) => node.kind === 'project')
-            if (root) focusIds.add(root.id)
-          }
-          const focusNodes = flowNodes.filter((node) => focusIds.has(node.id))
-          void reactFlow.fitView({
-            nodes: focusNodes.length > 0 ? focusNodes : undefined,
-            padding: 0.2,
-            minZoom: 0.65,
-            maxZoom: 1,
-            duration: 150,
-          })
-        } else {
-          void reactFlow.fitView({ padding: 0.2, minZoom: 0.65, maxZoom: 1, duration: 150 })
-        }
-      }, 30)
-      return () => window.clearTimeout(timer)
+    if (fitViewNonce === lastFitNonceRef.current) {
+      return
     }
-    return undefined
-    // Initial mount only; later viewport edits must not reset the camera.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flowNodes.length, reactFlow])
-
-  useEffect(() => {
+    lastFitNonceRef.current = fitViewNonce
     if (fitViewNonce > 0) {
-      const timer = window.setTimeout(() => {
-        void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 240 })
-      }, 20)
-      return () => window.clearTimeout(timer)
+      pendingFitRef.current = 'accepted'
     }
-    return undefined
-  }, [fitViewNonce, reactFlow])
+  }, [fitViewNonce])
+
+  // Wait until React Flow has measured every node before fitting. Fitting
+  // before measurement uses placeholder dimensions and clips the real graph.
+  // Large graphs focus the first area branch instead of zooming out to
+  // unreadable bounds; Fit to view remains an explicit full-graph control.
+  useEffect(() => {
+    const mode = pendingFitRef.current
+    if (!nodesInitialized || !mode || flowNodes.length === 0) {
+      return undefined
+    }
+    if (mode === 'accepted' && skeleton) {
+      return undefined
+    }
+    pendingFitRef.current = null
+    const timer = window.setTimeout(() => {
+      if (mode === 'initial' && viewport && !skeleton) {
+        setZoom(viewport.zoom)
+        void reactFlow.setViewport(viewport)
+        return
+      }
+      if (flowNodes.length > 12) {
+        const firstModule = visibleProjection.visibleNodes.find((node) => node.kind === 'module')
+        const focusIds = new Set<string>()
+        if (firstModule) {
+          focusIds.add(firstModule.id)
+          for (const node of visibleProjection.visibleNodes) {
+            if (node.parentId === firstModule.id) focusIds.add(node.id)
+          }
+          const root = visibleProjection.visibleNodes.find((node) => node.kind === 'project')
+          if (root) focusIds.add(root.id)
+        }
+        const focusNodes = flowNodes.filter((node) => focusIds.has(node.id))
+        void reactFlow.fitView({
+          nodes: focusNodes.length > 0 ? focusNodes : undefined,
+          padding: FIT_PADDING,
+          minZoom: 0.65,
+          maxZoom: 1,
+          duration: 150,
+        })
+        return
+      }
+      void reactFlow.fitView({ padding: FIT_PADDING, minZoom: 0.65, maxZoom: 1, duration: 150 })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [nodesInitialized, skeleton, flowNodes, viewport, reactFlow, visibleProjection.visibleNodes])
 
   const handleNodeClick: NodeMouseHandler = useCallback(
     (event, node) => {
@@ -323,7 +335,7 @@ function FeatureFlowCanvasInner({
   )
 
   const handleFitToView = useCallback(() => {
-    void reactFlow.fitView({ padding: 0.2, maxZoom: 1.2, duration: 220 })
+    void reactFlow.fitView({ padding: FIT_PADDING, maxZoom: 1.2, duration: 220 })
   }, [reactFlow])
 
   const handleZoomToSelection = useCallback(() => {
@@ -332,7 +344,7 @@ function FeatureFlowCanvasInner({
     }
     void reactFlow.fitView({
       nodes: selectedNodeIds.map((id) => ({ id })),
-      padding: 0.35,
+      padding: FIT_PADDING,
       maxZoom: 1.25,
       duration: 220,
     })
