@@ -407,8 +407,11 @@ remain in the browser overlay.
 | interruption_reason  | `text`        | NULLABLE | NULL              | P11 recovery reason (e.g. `ambiguous-provider-execution`)                          |
 | executable_input     | `jsonb`       | NULLABLE | NULL              | Validated worker input (server-computed revisions only; added in 0005)             |
 | result               | `jsonb`       | NULLABLE | NULL              | Validated result payload `{ operationType, result }`                               |
+| progress             | `jsonb`       | NULLABLE | NULL              | R03 bounded provisional snapshot `{ prd?, ac?, design?, build? }`; cleared on terminal states (migration 0015) |
+| progress_updated_at  | `timestamptz` | NULLABLE | NULL              | R03 last progress write timestamp                                                  |
 | error_code           | `text`        | NULLABLE | NULL              | Safe failure classification                                                        |
 | error_message        | `text`        | NULLABLE | NULL              | Safe error message                                                                 |
+| error_detail         | `text`        | NULLABLE | NULL              | R03 safe drifted-field diagnostic (never content or provider payloads)             |
 | created_at           | `timestamptz` | NOT NULL | now()             | Server timestamp                                                                   |
 | started_at           | `timestamptz` | NULLABLE | NULL              | First claim timestamp                                                              |
 | completed_at         | `timestamptz` | NULLABLE | NULL              | Terminal timestamp (coherence check with status)                                   |

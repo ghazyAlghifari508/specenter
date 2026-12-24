@@ -167,6 +167,8 @@ src/db/
 - `drizzle/0009_shocking_martin_li.sql` (P09) creates `design_directions`, `design_artifacts` and `design_versions` with project ownership FKs (`ON DELETE restrict`), unique project identity, unique version sequence, partial unique generation-acceptance identity, and non-negative content/layout/write revision checks.
 - `drizzle/0010_familiar_meggan.sql` (P10) creates `task_artifacts` and `task_versions` with project ownership FKs (`ON DELETE restrict`), unique project identity, unique version sequence, partial unique generation-acceptance and proposal-checkpoint identities, and non-negative plan/progress/layout revision checks.
 - `drizzle/0011_material_night_nurse.sql` (P11) adds execution ownership, fencing generation, lease/heartbeat timestamps, bounded dispatch/recovery metadata, interruption reason and their check constraints to `execution_operations`, plus partial indexes for queued dispatch and nonterminal recovery scans. It is additive: every existing operation remains readable, and legacy rows simply have no lease metadata.
+- `drizzle/0014_sturdy_karnak.sql` adds `projects.assistant_state jsonb` and `projects.assistant_write_revision integer NOT NULL DEFAULT 0` with a non-negative check.
+- `drizzle/0015_happy_swarm.sql` (R03) adds nullable `execution_operations.progress jsonb` (bounded namespaced provisional snapshots `{ prd?, ac?, design?, build? }`), `execution_operations.progress_updated_at timestamptz` and `execution_operations.error_detail text` (safe drifted-field diagnostic). It is additive and non-destructive.
 - Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P10 account/onboarding/project/AI/workspace data is preserved (additive tables/columns).
 
 Each implementation phase adds its entity schemas in the owning domain directory:
@@ -183,6 +185,7 @@ Each implementation phase adds its entity schemas in the owning domain directory
 | P09   | `src/db/schema/design.ts`    | `design_directions`, `design_artifacts`, `design_versions` (migration 0009)                                        |
 | P10   | `src/db/schema/build.ts`     | `task_artifacts`, `task_versions` (migration 0010)                                                                 |
 | P11   | `src/db/schema/ai.ts`        | Execution ownership/lease/dispatch/recovery columns and partial indexes on `execution_operations` (migration 0011) |
+| R03   | `src/db/schema/ai.ts`        | `execution_operations.progress`, `progress_updated_at`, `error_detail` (migration 0015)                            |
 | P12   | `src/db/schema/...`          | Billing and subscription                                                                                           |
 | P13   | `src/db/schema/...`          | Admin support tables                                                                                               |
 

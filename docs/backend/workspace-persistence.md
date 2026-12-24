@@ -65,6 +65,14 @@ every mutation.
   `startSpecGenerationForAccount` in `src/server/ai/spec-operations.ts`, reusing
   `registerAndEnqueueDurableOperation` (`src/server/ai/durable-operations.ts`) and
   the existing `ai-operation-execute` queue with `{ operationId }` payloads.
+  Registration is server-authoritative: the browser supplies only `projectId`,
+  optional `expectedPrdWriteRevision` (existing-document guard) and optional
+  bounded instruction. It cannot supply source revisions; a cached canvas
+  snapshot never makes a valid canonical source look stale. The request
+  fingerprint hashes the source-only executable input (instruction excluded)
+  and `resolveIdempotentOperationId` derives the operation id, so duplicate
+  clicks, multiple tabs, interrupted enqueues and refresh recovery converge on
+  one operation.
 - Authorization: `resolveAuthorizedSpecProject` (`src/server/ai/context.ts`)
   allows the `features` stage (initial generation) and `workspace` (recovery),
   while enforcing authenticated ownership, active lifecycle, non-deletion and
@@ -81,7 +89,15 @@ every mutation.
 - Worker dispatch: `runDurableAiOperationJob` (`src/server/ai/worker-handler.ts`)
   validates the executable input, ownership/access, canonical source freshness
   and target eligibility, claims the operation atomically, monitors persisted
-  cancellation, and calls `executeSpecDocumentGeneration`.
+  cancellation, and calls `executeSpecDocumentGeneration`. The Spec worker does
+  not re-check sources after execution: a validated provider result is stored
+  on the operation and canonical acceptance re-verifies the captured source, so
+  a rejected result stays recoverable without another provider call.
+- Provisional progress: when streaming is enabled (provider model or injected
+  stream generator), structurally complete sections are persisted under
+  `execution_operations.progress.prd` (bounded ≤ 64 KiB, throttled, cleared on
+  terminal states) and rendered read-only in the Spec workspace. The provider
+  `summary` field is the streamed Assistant text; no extra provider call is made.
 - Trusted prompt: `SPEC_GENERATION_SYSTEM_PROMPT` and
   `buildSpecPromptContext`; project material is serialized inside
   `<project_data>` as untrusted data.
@@ -160,6 +176,11 @@ Spec acceptance:
 4. Duplicate acceptance is detected by the accepted version's
    `operation_id` and returns current state (including later manual edits).
 5. Re-verify every planning source (and the executable input) before writing.
+   A mismatch returns `stale` with a bounded `detail` naming the drifted fields
+   (`wireframeRevision`, `hierarchyRevision`, `discoveryRevision`,
+   `stackRevision`, `handoffFingerprint`, `prdWriteRevision`, …). The client
+   maps this to `source-conflict` (Review scope) with a stage-specific message;
+   `Retry saving` is offered only for genuine save failures.
 6. Upsert the current `prd_documents` row and insert the initial immutable
    `prd_versions` row (`source = 'generated'`, `operation_id`).
 7. Persist a canonical `InitialPrdHandoff` derived from the accepted Spec
@@ -169,11 +190,28 @@ Spec acceptance:
 AC acceptance follows the same pattern, additionally verifying the Spec
 document id/revision/meaningful/write revisions, feature revision, canonical
 criteria references, and existing AC protection. It creates `ac_documents`
-(write revision 1) and the initial `ac_versions` row atomically.
+(write revision 1) and the initial `ac_versions` row atomically. Design and
+Build acceptance in `design-store.ts` and `build-store.ts` likewise return
+named drift `detail` on `stale`.
+
+## Provisional progress and streaming
+
+Durable worker operations may persist bounded previews in
+`execution_operations.progress` (JSONB) under artifact namespaces
+`{ prd?, ac?, design?, build? }`; see
+[ai-execution.md](ai-execution.md#progress-and-streaming-contract) for limits,
+fencing, throttling and retention. Progress is a preview only: it is exposed on
+the public operation record only while the operation is nonterminal, cleared on
+every terminal state, and never written into canonical artifact rows, revisions,
+version history or implementation progress. The browser reads it through the
+existing polled operation status request; no SSE route is used. The Assistant
+keeps one evolving message per operation with real lifecycle steps; completion
+and artifact cards appear only after canonical acceptance.
 
 Failed persistence rolls back the whole transaction; the successful operation
 result remains available for a retry that makes no additional provider call and
-writes no additional usage.
+writes no additional usage. A `stale` acceptance is a genuine source change, not
+a save failure: the UI offers Review scope instead of Retry saving.
 
 ## Editing, autosave and concurrency
 

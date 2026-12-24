@@ -95,11 +95,19 @@ an operation-specific authenticated server route: it wraps a server-owned
 terminal `done` event, safe error events (never raw provider payloads), request
 signal propagation, and stream-cancellation abort.
 
-P06 has no product UI that consumes streaming; the reusable boundary
-(`executeStructuredStream`, `executeTextStream`, and `createAiStreamResponse`)
-is implemented and was live-verified. It must not be exposed as a generic
-client-controlled chat/completions proxy. Future streaming routes must remain
+`createAiStreamResponse()` remains an unwired reusable boundary: no route in
+the application calls it today. It must not be exposed as a generic
+client-controlled chat/completions proxy; future SSE routes must remain
 operation-specific and authenticated.
+
+Product progressive rendering does not use SSE. Durable worker operations
+persist bounded provisional snapshots on the operation row (see
+[Progress and streaming contract](#progress-and-streaming-contract) below) and
+the browser reads them through the existing authenticated, polled operation
+status request. Provider execution is independent of the browser connection.
+`executeStructuredStream()` and `executeTextStream()` remain the reusable
+streaming primitives and were live-verified; `executeStructured()` also accepts
+an opt-in `stream` option used by Spec, AC and Build generation.
 
 ## Operation definitions, classification, and budgets
 
@@ -117,6 +125,10 @@ operation-specific and authenticated.
 | `spec.generate-document`                 | worker, project-scoped                | 240s    | 24000             | 3                          |
 | `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000             | 3                          |
 | `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 per call    | 2 per call, 14 calls total |
+| `build.generate-plan`                    | worker, project-scoped                | 300s    | 16000             | 3                          |
+| `wireframe.generate-structure`           | interactive, project-scoped           | 90s     | 8000              | 3                          |
+| `workspace.assist`                       | interactive, account/project-scoped   | 90s     | 12000             | 2                          |
+| `discovery.generate-adaptive-questions`  | retired (historical rows only)        | 45s     | 4500              | 3                          |
 
 Other constants: base retry backoff 250ms (linear by attempt); worker
 concurrency 2; cancellation poll interval 500ms; interim per-account active
@@ -129,10 +141,11 @@ Classification (D23):
 - Short structured generation: all P06 Discovery and Tech Stack operations.
 - Durable worker-backed generation: `tech-stack.recommend-stack`,
   `tech-stack.generate-features` (P07), `spec.generate-document` /
-  `ac.generate-criteria` (P08) and `design.generate-screens` (P09, a bounded
-  multi-call pipeline sharing one operation) via `pnpm worker` and their start
-  operations in `durable-operations.ts`, `spec-operations.ts`,
-  `ac-operations.ts` and `design-operations.ts`.
+  `ac.generate-criteria` (P08), `design.generate-screens` (P09, a bounded
+  multi-call pipeline sharing one operation) and `build.generate-plan` (P10)
+  via `pnpm worker` and their start operations in `durable-operations.ts`,
+  `spec-operations.ts`, `ac-operations.ts`, `design-operations.ts` and
+  `build-operations.ts`.
 - Local deterministic: Discovery baseline questions, sequence construction,
   answer reconciliation, Tech Stack compatibility evaluation.
 
@@ -167,7 +180,36 @@ questions in the current phase (no second follow-up recommendation call).
 
 Streaming execution uses `executeStructuredStream()` and `executeTextStream()`
 with the same attempt/cancellation/usage hooks; partial text is never treated
-as a completed structured artifact.
+as a completed structured artifact. `executeStructured()` additionally accepts
+an opt-in `stream: { generate?, onPartial }` option that preserves the same
+bounded attempt loop, deadline, cancellation, usage accounting and validation.
+It is enabled for Spec, AC and Build only when a provider model or an injected
+stream generator exists, so deterministic non-streaming test overrides keep the
+existing path. Design is a multi-call pipeline whose progressive progress is
+emitted per validated screen rather than by token streaming.
+
+## Progress and streaming contract
+
+`execution_operations` carries three streaming/diagnostic columns (migration
+`drizzle/0015_happy_swarm.sql`):
+
+- `progress` (JSONB): namespaced provisional snapshots
+  `{ prd?, ac?, design?, build? }`. Each namespace is validated by its schema
+  and bounded before persistence: Spec ≤ 64 KiB, AC ≤ 40 criteria / 64 KiB,
+  Build ≤ 24 phases / 200 tasks / 64 KiB (dependency-closed), Design ≤ 8
+  screens / 256 KiB. Writes are fenced by execution authority, require
+  `status = 'running'`, and are coalesced by the worker (first snapshot
+  immediate, then ≥ 700 ms).
+- `progress_updated_at` (timestamptz): last progress write.
+- `error_detail` (text): safe, bounded diagnostic naming drifted source fields
+  (never content, prompts or provider payloads).
+
+Progress is a preview only: it is never accepted as an artifact, is exposed on
+the public operation record only while the operation is nonterminal, and is
+cleared on every terminal state (success, failure, cancellation). The public
+record parses it at the boundary and omits invalid data. Acceptance always
+re-validates the canonical source; a stale result is rejected with named drift
+fields where available.
 
 ## Authentication, ownership, and context
 
@@ -226,7 +268,9 @@ jsonb). Both are applied and migration rerun is safe.
   (`queued`, `running`, `succeeded`, `failed`, `cancellation_requested`,
   `cancelled`), model id, provider, request fingerprint, source revisions
   JSONB, attempt count, worker job id, validated executable input JSONB,
-  validated result JSONB (`{ operationType, result }`), safe error code/message,
+  validated result JSONB (`{ operationType, result }`), bounded provisional
+  progress JSONB (`progress`), `progress_updated_at`, safe error
+  code/message/detail (`error_code`, `error_message`, `error_detail`),
   timestamps, coherence check constraints.
 - `execution_operation_attempts`: one row per provider attempt, unique
   `(operation_id, attempt_number)`, status (`running`, `succeeded`, `failed`,
@@ -309,22 +353,24 @@ adds reliability around it without replacing it (details:
 ## Errors and logging
 
 Safe failure reasons (`src/schemas/ai.ts`, mapping in `src/server/ai/errors.ts`):
-`session`, `invalid`, `not-found`, `archived`, `planning-locked`, `stale`,
-`conflict`, `in-progress`, `cancelled`, `timeout`, `configuration`, `provider`,
-`network`, `rate-limited`, `invalid-output`, `concurrency-limit`, `unavailable`.
-Clients receive fixed safe messages; raw provider bodies, credentials, headers,
-prompts, and project content are not logged or returned. Pino summaries include
-operation id/type/model/status/attempt number/duration/usage status/safe error
-code and provider request id when present.
+`session`, `restricted`, `invalid`, `not-found`, `archived`, `planning-locked`,
+`stale`, `conflict`, `in-progress`, `cancelled`, `timeout`, `configuration`,
+`provider`, `network`, `rate-limited`, `invalid-output`, `concurrency-limit`,
+`usage-limit`, `unavailable`, `interrupted`. Clients receive fixed safe
+messages; raw provider bodies, credentials, headers, prompts, and project
+content are not logged or returned. Pino summaries include operation
+id/type/model/status/attempt number/duration/usage status/safe error code,
+safe `detail` (drifted field names only) and provider request id when present.
 
 ## Runtime activation and mock status
 
 - Runtime defaults: `serverDiscoveryService` in `idea-composer-page.tsx` and
   `discovery-page.tsx`; `serverTechStackService` in `tech-stack-page.tsx` and
   `feature-canvas-page.tsx`.
-- Runtime mock AI paths for Discovery analysis/adaptive/follow-up/single/
-  recommend-all and Tech Stack stack/category recommendations are replaced.
-  Discovery failures no longer silently fall back to deterministic fixtures.
+- Runtime mock AI paths for Discovery analysis/follow-up/single/recommend-all
+  and Tech Stack stack/category recommendations are replaced. Discovery
+  failures no longer silently fall back to deterministic fixtures. The retired
+  adaptive-question identifier is never invoked by runtime code.
 - Mock services remain for isolated tests/prototypes. `serverTechStackService.checkCompatibility`
   is deterministic; `generateFeatures()` delegates to the explicitly named
   durable `tech-stack.generate-features` operation in P07 and

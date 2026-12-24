@@ -165,11 +165,13 @@ P05 separates three revision concepts:
   are preserved but do not enter the confirmed context.
 - Persists all Discovery draft fields (`ideaText`, `categoryKey`,
   `inferredName`, `analysisSummary`, `currentQuestionIndex`, `currentSection`,
-  `sequenceVersion`, `viewMode`, `questions`, `answers`, `resolvedConflictIds`,
-  and server-normalized `updatedAt`). All six question types and all
-  `DiscoveryAnswer` fields (`selectedIds`, `otherSelected`, `otherText`,
-  `customItems`, `freeText`, `uncertain`, `optionalDeclined`, `provenance`,
-  `recommendationConfirmed`) are preserved without conversion.
+  `sequenceVersion` (2 legacy or 3 phase-indexed), `phase`, `viewMode`,
+  `questions`, `answers`, `resolvedConflictIds`, `followUpGeneration`,
+  `followUpSourceFingerprint`, `followUpDecision`, and server-normalized
+  `updatedAt`). All six question types and all `DiscoveryAnswer` fields
+  (`selectedIds`, `otherSelected`, `otherText`, `customItems`, `freeText`,
+  `uncertain`, `optionalDeclined`, `provenance`, `recommendationConfirmed`) are
+  preserved without conversion.
 - Preserves allowed optional metadata updates (`name`, `description`)
   atomically with draft persistence. `planningStage` is server-controlled and
   cannot be assigned by the client; draft saves never regress later stages.
@@ -205,6 +207,26 @@ client-built confirmed context):
     `tech_stack_write_revision` when the handoff changed, and move the project
     to `tech-stack` (regressing from `features` only when requirements changed).
   - No previous confirmation is treated as initial confirmation (`tech-stack`).
+
+### Discovery lifecycle (R01)
+
+Discovery has two phases. The six basic questions are available locally with
+zero provider requests. Once the final basic answer is persisted, one
+`discovery.generate-follow-up-questions` batch is requested (0–6 follow-ups).
+`followUpGeneration` stores the pending/recoverable operation identity,
+`followUpSourceFingerprint` binds the batch to the basic context it was built
+from, and `followUpDecision` records an explicit user decision when follow-ups
+could not be prepared. The retired `discovery.generate-adaptive-questions`
+identifier is never invoked; historical operation rows remain readable.
+
+Meaningful-source revision rule: `computeDiscoveryRevision(confirmed)` hashes
+only `ideaText`, `categoryKey`, and confirmed item `questionId` +
+`displayValue` (including answers to follow-up questions once confirmed). It
+ignores question text, answer metadata, current index/section, view mode,
+timestamps, and follow-up bookkeeping (`followUpGeneration`,
+`followUpSourceFingerprint`, `followUpDecision`). Navigation, phase changes and
+equivalent autosaves therefore never invalidate downstream Tech Stack, Scope or
+Spec sources; changed confirmed requirements do.
 
 ## Tech Stack persistence
 
@@ -273,6 +295,35 @@ client-built confirmed context):
   `buildFeatureSeedNodes` / feature decomposition) and validated/persisted by
   the server.
 
+### Scope generation and canvas fencing (R02)
+
+Feature/Scope generation is a durable `tech-stack.generate-features` worker
+operation registered through `startFeatureGenerationForAccount`
+(`src/server/ai/durable-operations.ts`):
+
+- **Eligibility:** confirmed Discovery, accepted Tech Stack, and either the
+  `tech-stack` stage (no canvas fence) or a `features` project with any
+  existing canvas (regeneration; `expectedCanvasWriteRevision` is captured).
+  A `features` project without a canvas is rejected.
+- **Idempotent identity:** the operation id is derived from the source
+  fingerprint plus terminal retry epoch via `resolveIdempotentOperationId`.
+  Repeated clicks, remounts, multiple tabs and interrupted enqueues converge on
+  one execution. `isAcceptedFeatureCanvasCurrent` short-circuits a re-click
+  when the accepted canvas already matches current Discovery/Tech Stack
+  revisions (artifact reuse, zero provider calls).
+- **Immediate workspace:** the UI navigates to the Scope workspace before
+  acceptance; the Features Map and Wireframe render their own skeletons and
+  independent inline errors while the operation runs.
+- **Acceptance fencing:** `completeTechStackAndGenerateFeaturesRow` fences on
+  the captured canvas write revision only when the project is actually at
+  `features`; a stale canvas is rejected. Accepted canvases are replaced via
+  `rebuildFeatureCanvas`, preserving the stable root id and explicit Scope
+  exclusions. Layout/viewport writes advance `writeRevision`/`layoutRevision`
+  only, never `hierarchyRevision`.
+- **Refresh/recovery:** active or succeeded-but-unaccepted operations recover
+  the existing operation or stored result with zero provider calls; a terminal
+  failure is surfaced without silently starting another provider request.
+
 ## Atomic workflow and later transitions
 
 - Discovery completion persists draft + confirmed context + stage change in one
@@ -297,10 +348,10 @@ client-built confirmed context):
     requires the persisted P05 chain.
   - `workspace-saved` keeps its existing narrow behavior (active project,
     optional `expectedUpdatedAt`), without advancing planning stage.
-  - Deferred Build workspace/Assistant artifact evidence (and Design proposal
-    metadata) is still browser-local; these transitions do not validate that
-    browser-local content server-side. Feature Canvas/Wireframe, Spec/AC and
-    Design are canonical.
+  - Feature Canvas/Wireframe, Spec/AC, Design and Build are canonical; these
+    legacy transitions do not validate browser-local drafts. Spec/AC/Design/
+    Build generation results are accepted only through their server-authoritative
+    acceptance transactions.
 
 ## Client integration and autosave sequencing
 
