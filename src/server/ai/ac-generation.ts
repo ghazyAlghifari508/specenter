@@ -13,6 +13,12 @@ import type { AcGeneratedDocument } from '@/schemas/ac'
 import { AcceptanceCriteriaGenerationResultSchema } from '@/schemas/prd'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { assertTransientPayloadWithinLimit, type AuthorizedAiProjectContext } from './context'
+import { z } from 'zod'
+import { AcModelCriterionSchema } from '@/features/ac/domain/generation/model-criteria'
+import {
+  boundAcProvisional,
+  type AcProvisionalDocument,
+} from '@/features/ac/domain/generation/provisional-criteria'
 import { AiOperationError } from './errors'
 import { executeStructured, type ExecutionHooks } from './execution'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
@@ -328,6 +334,36 @@ export function buildCanonicalAcResult(
   return { ok: true, value: parsed.data }
 }
 
+const PartialAcModelSchema = z.object({
+  criteria: z.array(z.unknown()).optional(),
+})
+
+/**
+ * Extracts only structurally complete, reference-valid criteria from a partial
+ * provider object. The first incomplete or invalid criterion ends the preview,
+ * so a half-written criterion is never rendered.
+ */
+export function provisionalAcResultFromPartial(
+  partial: unknown,
+  context: CanonicalAcBuildContext,
+  generatedAt: string,
+): AcProvisionalDocument | null {
+  const parsed = PartialAcModelSchema.safeParse(partial)
+  if (!parsed.success) return null
+  const criteria: AcModelCriterion[] = []
+  for (const raw of parsed.data.criteria ?? []) {
+    const criterion = AcModelCriterionSchema.safeParse(raw)
+    if (!criterion.success) break
+    const check = buildCanonicalAcResult({ criteria: [criterion.data] }, context, generatedAt)
+    if (!check.ok) break
+    criteria.push(criterion.data)
+  }
+  if (criteria.length === 0) return null
+  const built = buildCanonicalAcResult({ criteria }, context, generatedAt)
+  if (!built.ok) return null
+  return boundAcProvisional(built.value)
+}
+
 export interface ExecuteAcGenerationInput {
   operationId: string
   context: AuthorizedAiProjectContext
@@ -337,6 +373,11 @@ export interface ExecuteAcGenerationInput {
   hooks: ExecutionHooks
   signal: AbortSignal
   instruction?: string
+  /**
+   * Optional observer for validated streamed criteria. It is a preview only;
+   * the validated result returned below remains the sole result.
+   */
+  onProvisional?: (provisional: AcProvisionalDocument) => void | Promise<void>
 }
 
 /** Runs real structured AC generation; persistence happens only at acceptance. */
@@ -348,6 +389,21 @@ export async function executeAcceptanceCriteriaGeneration(
   const generatedAt = new Date().toISOString()
   const validRequirementIds = new Set(input.source.requirementIds)
   const validFeatureIds = new Set(input.source.featureIds)
+  const buildContext: CanonicalAcBuildContext = {
+    projectId: input.context.row.id,
+    projectName: input.context.row.name,
+    operationId: input.operationId,
+    spec: input.source.spec,
+    canvas: input.source.canvas,
+    validRequirementIds,
+    validFeatureIds,
+  }
+  // Streaming needs either an injected stream generator or a configured
+  // provider model; deterministic non-streaming test overrides stay on the
+  // existing path.
+  const canStream = Boolean(
+    input.onProvisional && (input.overrides?.structuredStreamGenerator || input.runtime.model),
+  )
   const execution = await executeStructured({
     operationId: input.operationId,
     operationType: 'ac.generate-criteria',
@@ -356,21 +412,22 @@ export async function executeAcceptanceCriteriaGeneration(
     system: AC_GENERATION_SYSTEM_PROMPT,
     prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
     outputSchema: AcModelOutputSchema,
-    validate: (model: AcModelOutput) =>
-      buildCanonicalAcResult(
-        model,
-        {
-          projectId: input.context.row.id,
-          projectName: input.context.row.name,
-          operationId: input.operationId,
-          spec: input.source.spec,
-          canvas: input.source.canvas,
-          validRequirementIds,
-          validFeatureIds,
-        },
-        generatedAt,
-      ),
+    validate: (model: AcModelOutput) => buildCanonicalAcResult(model, buildContext, generatedAt),
     generate: input.overrides?.structuredGenerator,
+    ...(canStream
+      ? {
+          stream: {
+            ...(input.overrides?.structuredStreamGenerator
+              ? { generate: input.overrides.structuredStreamGenerator }
+              : {}),
+            onPartial: async (partial: unknown) => {
+              const provisional = provisionalAcResultFromPartial(partial, buildContext, generatedAt)
+              if (!provisional) return
+              await input.onProvisional?.(provisional)
+            },
+          },
+        }
+      : {}),
     limits: input.overrides?.limits,
     signal: input.signal,
     hooks: input.hooks,

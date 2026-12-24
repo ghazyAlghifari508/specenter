@@ -8,6 +8,7 @@ import { computeCoverage, validateAcWorkspace } from '@/features/ac/domain/crite
 import { detectWorkspaceDrift } from '@/features/ac/domain/drift'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { SpecProvisionalDocument } from '@/features/prd/domain/generation/provisional-document'
+import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import {
   hasCommittedAcceptanceCriteria,
   hasCommittedDesign,
@@ -105,7 +106,27 @@ export interface GenerationProgress {
   prd?: { handoff?: InitialPrdHandoff; provisional?: SpecProvisionalDocument }
   ac?: { result: AcceptanceCriteriaGenerationResult }
   design?: { stage?: string; frames: { id: string; name: string }[] }
-  tasks?: { phases?: { id: string; title: string }[]; stages?: string[] }
+  tasks?: {
+    phases?: { id: string; title: string }[]
+    stages?: string[]
+    provisional?: BuildProvisionalDocument
+  }
+}
+
+/** Projects the persisted namespaced progress onto the client progress shape. */
+function progressFromOperation(operation: AiOperationPublicRecord): GenerationProgress | null {
+  const progress = operation.progress
+  if (!progress) return null
+  const mapped: GenerationProgress = {}
+  if (progress.prd) mapped.prd = { provisional: progress.prd }
+  if (progress.ac) mapped.ac = { result: progress.ac }
+  if (progress.build) {
+    mapped.tasks = {
+      provisional: progress.build,
+      phases: progress.build.phases.map((phase) => ({ id: phase.id, title: phase.title })),
+    }
+  }
+  return mapped.prd || mapped.ac || mapped.tasks ? mapped : null
 }
 
 export interface GenerationTargetOperation {
@@ -847,9 +868,8 @@ function applyProgress(
   const current = state.internals[target]
   if (!config || !current || current.snapshot.operationId !== operationId) return
   updateOperation(projectId, target, { progress })
-  const provisional = progress.prd?.provisional
-  if (!provisional) return
-  const summary = provisional.summary?.trim() ?? ''
+  const summary =
+    (progress.prd?.provisional?.summary ?? progress.tasks?.provisional?.summary)?.trim() ?? ''
   if (!summary) return
   const key = `${projectId}:${operationId}`
   const previous = ASSISTANT_TEXT_THROTTLE.get(key)
@@ -1361,10 +1381,9 @@ function durableRetryFor(
         updateOperation(projectId, target, {
           status: waiting ? 'preparing' : 'generating',
         })
-        if (target === 'prd' && operation.progress) {
-          applyProgress(projectId, target, operationId, {
-            prd: { provisional: operation.progress },
-          })
+        const mappedProgress = progressFromOperation(operation)
+        if (mappedProgress) {
+          applyProgress(projectId, target, operationId, mappedProgress)
         }
       },
     })
@@ -1429,15 +1448,14 @@ function adoptRecoveredOperation(
             : ''
           : (project.acWorkspaceState?.revision ?? '')
   const timestamp = nowIso()
+  const recoveredProgress = progressFromOperation(operation)
   const snapshot: GenerationTargetOperation = {
     projectId: project.id,
     target,
     operationId: operation.id,
     status: 'preparing',
     sourceRevision,
-    ...(target === 'prd' && operation.progress
-      ? { progress: { prd: { provisional: operation.progress } } }
-      : {}),
+    ...(recoveredProgress ? { progress: recoveredProgress } : {}),
     startedAt: operation.createdAt,
     updatedAt: timestamp,
   }

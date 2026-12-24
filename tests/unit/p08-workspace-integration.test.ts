@@ -3,7 +3,7 @@ import { closeDatabase, getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import { extractTocHeadings } from '@/features/prd/domain/document-identity'
-import type { StructuredGenerator } from '@/server/ai/execution'
+import type { StructuredGenerator, StructuredStreamGenerator } from '@/server/ai/execution'
 import {
   cancelAiOperationOperation,
   getAiOperationStatusOperation,
@@ -11,6 +11,7 @@ import {
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
 import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
 import { getOperationById, listUsageRecordsForOperation } from '@/server/ai/operations-store'
+import { OperationProgressSchema } from '@/schemas/ai'
 import { mutatePlanningArtifact } from '@/server/projects/planning-artifacts'
 import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
 import { startAcGenerationForAccount } from '@/server/ai/ac-operations'
@@ -79,6 +80,14 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
   }
 
   const fakeEnqueue = async () => globalThis.crypto.randomUUID()
+
+  function deferred() {
+    let resolve: () => void = () => undefined
+    const promise = new Promise<void>((done) => {
+      resolve = done
+    })
+    return { promise, resolve }
+  }
 
   it('generates, accepts, persists, versions and drifts Spec and AC', async () => {
     // ── Setup: a real planning chain through the P07 features stage ─────
@@ -544,6 +553,134 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     expect(
       await runDurableAiOperationJob({ operationId: cancelledId }, { overrides }),
     ).toMatchObject({ status: 'skipped', reason: 'not-queued' })
+  }, 300_000)
+
+  it('streams validated acceptance criteria progress and never writes canonical AC before acceptance', async () => {
+    const fixture = await createP08PlanningProject(actor, 'ac-progress')
+    const projectId = fixture.projectId
+    provider.mockReset()
+    provider.mockImplementation(async () =>
+      response({
+        title: `${fixture.projectName} specification`,
+        summary: 'Garden planning with plot and planting workflows.',
+        sections: [
+          {
+            heading: 'Product overview',
+            level: 2,
+            featureRefs: [],
+            blocks: [
+              { kind: 'paragraph', text: 'Garden Plot Manager helps gardeners plan plots.' },
+            ],
+          },
+          {
+            heading: 'Planting management',
+            level: 2,
+            featureRefs: [fixture.featureId],
+            blocks: [{ kind: 'list', ordered: false, items: ['Record a planting.'] }],
+          },
+        ],
+      }),
+    )
+    const specStarted = await startSpecGenerationForAccount(
+      actor.accountId,
+      { projectId },
+      overrides,
+      fakeEnqueue,
+    )
+    if (!specStarted.ok) throw new Error(specStarted.reason)
+    await runJob(specStarted.operationId)
+    const specAccepted = await acceptSpecGeneration(
+      { projectId, operationId: specStarted.operationId },
+      actor.request,
+    )
+    if (!specAccepted.ok) throw new Error(specAccepted.reason)
+    const specDocument = specAccepted.project.prdWorkspaceState?.document
+    if (!specDocument) throw new Error('Expected an accepted Spec document.')
+
+    const criterion = (title: string, thenText: string) => ({
+      title,
+      criterionKind: 'scenario',
+      statement: null,
+      givenText: 'The plot workspace is open.',
+      whenText: 'The user records a planting.',
+      thenText,
+      additionalConditions: [],
+      scenarioType: 'happy-path',
+      featureRef: fixture.featureId,
+      requirementRefs: [],
+      details: [],
+    })
+    const first = criterion('Record a planting', 'The planting is saved.')
+    const second = criterion('List plantings', 'The planting is listed under the plot.')
+    const gate = deferred()
+    const partials: unknown[] = [
+      { criteria: [first] },
+      { criteria: [first, second, { title: '' }] },
+    ]
+    const stream: StructuredStreamGenerator = () => ({
+      partials: (async function* () {
+        yield partials[0]
+        await gate.promise
+        yield partials[1]
+      })(),
+      completed: Promise.resolve({
+        output: { criteria: [first, second] },
+        usage: { inputTokens: 40, outputTokens: 30, totalTokens: 70 },
+        finishReason: 'stop',
+      }),
+    })
+    const acOverrides = {
+      structuredStreamGenerator: stream,
+      limits: { timeoutMs: 15_000, backoffBaseMs: 0 },
+    }
+    const started = await startAcGenerationForAccount(
+      actor.accountId,
+      {
+        projectId,
+        operationId: globalThis.crypto.randomUUID(),
+        expectedPrdRevision: specDocument.documentRevision,
+        expectedMeaningfulPrdRevision: specDocument.meaningfulRevision,
+        expectedPrdWriteRevision: specAccepted.project.prdWriteRevision ?? 0,
+      },
+      acOverrides,
+      fakeEnqueue,
+    )
+    if (!started.ok) throw new Error(started.reason)
+    const acOperationId = started.operationId
+    const job = runDurableAiOperationJob({ operationId: acOperationId }, { overrides: acOverrides })
+
+    await vi.waitFor(
+      async () => {
+        const row = await getOperationById(acOperationId)
+        expect(OperationProgressSchema.parse(row?.progress).ac?.criteria).toHaveLength(1)
+      },
+      { interval: 50, timeout: 10_000 },
+    )
+    const running = await getOperationById(acOperationId)
+    expect(running?.status).toBe('running')
+    const runningProgress = OperationProgressSchema.parse(running?.progress)
+    expect(runningProgress.ac?.criteria[0]?.displayId).toBe('AC-001')
+    // Provisional criteria never touch canonical AC state before acceptance.
+    const beforeAcceptance = await getProject({ projectId }, actor.request)
+    if (!beforeAcceptance.ok) throw new Error(beforeAcceptance.reason)
+    expect(beforeAcceptance.project.acWorkspaceState ?? null).toBeNull()
+
+    gate.resolve()
+    const outcome = await job
+    expect(outcome.status).toBe('completed')
+    const finished = await getOperationById(acOperationId)
+    expect(finished?.status).toBe('succeeded')
+    expect(finished?.progress).toBeNull()
+
+    const accepted = await acceptAcGeneration(
+      { projectId, operationId: acOperationId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(accepted.project.acWorkspaceState?.criteria.map((item) => item.title)).toEqual([
+      'Record a planting',
+      'List plantings',
+    ])
   }, 300_000)
 
   it('keeps a validated Spec result when a source changes before acceptance and reuses it on retry', async () => {

@@ -26,6 +26,8 @@ import { AcDocumentBlocks } from '@/features/ac/components/ac-rich-content'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskViewId } from '@/schemas/task'
 import { deriveDesignSkeletonFrames, type GenerationTargetOperation } from '../generation-manager'
+import { TaskPriorityIndicator } from '@/features/tasks/components/task-priority-indicator'
+import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import { resolveGenerationFailureAction } from '../domain/generation-failure'
 import { useGenerationWorkflow } from '../generation-workflow'
 
@@ -381,75 +383,84 @@ export function AcGenerationView({
           />
         </div>
       ) : workspace && groups.length > 0 ? (
-        <div className="min-h-0 flex-1 overflow-hidden">
-          <DocumentViewport
-            scrollRef={scrollRef}
-            scrollTestId="ac-generation-scroll-region"
-            banner={
-              <DocumentHeaderBanner
-                testId="ac-header-banner"
-                projectName={project.name}
-                subtitle="Acceptance Criteria"
-                artwork={<DocumentBannerArtwork className="h-full w-full" />}
-                className="mb-10"
-              />
-            }
-            tocContent={
-              <PrdTableOfContents
-                headings={headings}
-                activeSectionId={activeSectionId}
-                onSelectSection={(sectionId) => {
-                  setActiveSectionId(sectionId)
-                  globalThis.document.getElementById(sectionId)?.scrollIntoView({ block: 'start' })
-                }}
-              />
-            }
-          >
-            <PrdDocumentFrame>
-              <article className="prd-document-body">
-                <section id="ac-scope">
-                  <h2>Scope</h2>
-                  {workspace.document?.scope && workspace.document.scope.length > 0 ? (
-                    <AcDocumentBlocks blocks={workspace.document.scope} className="mt-2" />
-                  ) : (
-                    <Skeleton className="mt-2 h-4 w-3/4" />
-                  )}
-                </section>
-                {groups.map((group, groupIndex) => (
-                  <section key={group.id} id={`gen-ac-group-${group.id}`}>
-                    <h2>
-                      {groupIndex + 1}. {group.title}
-                    </h2>
-                    {group.criteria.map((criterion) => (
-                      <section key={criterion.id} id={`gen-ac-${criterion.id}`}>
-                        <h3>
-                          {criterion.displayId || criterion.id} {criterion.title}
-                        </h3>
-                        {criterion.criterionKind === 'rule' && criterion.statement ? (
-                          <p className="mt-2">{criterion.statement}</p>
-                        ) : (
-                          <div className="mt-2">
-                            <p>
-                              <strong className="font-medium text-foreground">Given</strong>{' '}
-                              {criterion.givenText}
-                            </p>
-                            <p>
-                              <strong className="font-medium text-foreground">When</strong>{' '}
-                              {criterion.whenText}
-                            </p>
-                            <p>
-                              <strong className="font-medium text-foreground">Then</strong>{' '}
-                              {criterion.thenText}
-                            </p>
-                          </div>
-                        )}
-                      </section>
-                    ))}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
+            Provisional preview · {workspace.criteria.length}{' '}
+            {workspace.criteria.length === 1 ? 'validated criterion' : 'validated criteria'} · saved
+            only after validation
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <DocumentViewport
+              scrollRef={scrollRef}
+              scrollTestId="ac-generation-scroll-region"
+              banner={
+                <DocumentHeaderBanner
+                  testId="ac-header-banner"
+                  projectName={project.name}
+                  subtitle="Acceptance Criteria"
+                  artwork={<DocumentBannerArtwork className="h-full w-full" />}
+                  className="mb-10"
+                />
+              }
+              tocContent={
+                <PrdTableOfContents
+                  headings={headings}
+                  activeSectionId={activeSectionId}
+                  onSelectSection={(sectionId) => {
+                    setActiveSectionId(sectionId)
+                    globalThis.document
+                      .getElementById(sectionId)
+                      ?.scrollIntoView({ block: 'start' })
+                  }}
+                />
+              }
+            >
+              <PrdDocumentFrame>
+                <article className="prd-document-body">
+                  <section id="ac-scope">
+                    <h2>Scope</h2>
+                    {workspace.document?.scope && workspace.document.scope.length > 0 ? (
+                      <AcDocumentBlocks blocks={workspace.document.scope} className="mt-2" />
+                    ) : (
+                      <Skeleton className="mt-2 h-4 w-3/4" />
+                    )}
                   </section>
-                ))}
-              </article>
-            </PrdDocumentFrame>
-          </DocumentViewport>
+                  {groups.map((group, groupIndex) => (
+                    <section key={group.id} id={`gen-ac-group-${group.id}`}>
+                      <h2>
+                        {groupIndex + 1}. {group.title}
+                      </h2>
+                      {group.criteria.map((criterion) => (
+                        <section key={criterion.id} id={`gen-ac-${criterion.id}`}>
+                          <h3>
+                            {criterion.displayId || criterion.id} {criterion.title}
+                          </h3>
+                          {criterion.criterionKind === 'rule' && criterion.statement ? (
+                            <p className="mt-2">{criterion.statement}</p>
+                          ) : (
+                            <div className="mt-2">
+                              <p>
+                                <strong className="font-medium text-foreground">Given</strong>{' '}
+                                {criterion.givenText}
+                              </p>
+                              <p>
+                                <strong className="font-medium text-foreground">When</strong>{' '}
+                                {criterion.whenText}
+                              </p>
+                              <p>
+                                <strong className="font-medium text-foreground">Then</strong>{' '}
+                                {criterion.thenText}
+                              </p>
+                            </div>
+                          )}
+                        </section>
+                      ))}
+                    </section>
+                  ))}
+                </article>
+              </PrdDocumentFrame>
+            </DocumentViewport>
+          </div>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -766,6 +777,87 @@ function BuildBoardSkeleton() {
   )
 }
 
+function BuildProvisionalPhases({ provisional }: { provisional: BuildProvisionalDocument }) {
+  const phases = [...provisional.phases].sort((left, right) => left.order - right.order)
+  const tasks = [...provisional.tasks].sort((left, right) => left.order - right.order)
+  return (
+    <div
+      data-testid="build-provisional-phases"
+      className="task-phases-scroll min-h-0 min-w-0 flex-1 overflow-auto px-4 pb-6 pt-4 lg:px-6"
+    >
+      <div className="w-full min-w-0">
+        <div className="flex items-center gap-2 pb-1">
+          <h2 className="text-[15px] font-semibold text-foreground">Build plan</h2>
+          <span className="text-[12px] text-foreground-muted">
+            {phases.length} phases · {tasks.length} implementation tasks
+          </span>
+        </div>
+        <ol className="relative mt-2">
+          {phases.map((phase, index) => {
+            const phaseTasks = tasks.filter((task) => task.phaseId === phase.id)
+            return (
+              <li key={phase.id} className="relative pb-5 last:pb-0">
+                {index < phases.length - 1 ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-[13px] top-8 w-px bg-border-subtle"
+                  />
+                ) : null}
+                <div className="relative flex items-start gap-2.5">
+                  <span className="flex size-[27px] shrink-0 items-center justify-center rounded-full border border-border bg-surface text-[11px] font-semibold tabular-nums text-foreground-muted">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold leading-5 break-words text-foreground">
+                      {phase.title}
+                    </span>
+                    {phase.description ? (
+                      <p className="mt-0.5 text-[12px] leading-[18px] text-foreground-secondary">
+                        {phase.description}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="shrink-0 text-[12px] text-foreground-muted">
+                    {phaseTasks.length} {phaseTasks.length === 1 ? 'task' : 'tasks'}
+                  </span>
+                </div>
+                {phaseTasks.length > 0 ? (
+                  <ul className="@container ml-[37px] mt-1.5 min-w-0">
+                    {phaseTasks.map((task) => (
+                      <li
+                        key={task.id}
+                        className="flex min-h-[40px] min-w-0 items-center gap-2.5 border-b border-border-subtle py-1.5 pr-1 last:border-b-0"
+                      >
+                        <span className="hidden w-[52px] shrink-0 text-[12px] tabular-nums text-foreground-muted @[560px]:block">
+                          {task.displayId}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-foreground">
+                          {task.title}
+                        </span>
+                        <TaskPriorityIndicator
+                          priority={task.priority}
+                          showLabel
+                          className="shrink-0"
+                        />
+                        {task.prerequisiteTaskIds.length > 0 ? (
+                          <span className="hidden shrink-0 text-[12px] text-foreground-muted @[900px]:block">
+                            {task.prerequisiteTaskIds.length}{' '}
+                            {task.prerequisiteTaskIds.length === 1 ? 'dependency' : 'dependencies'}
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </div>
+  )
+}
+
 export function BuildGenerationView({
   project,
   operation,
@@ -806,6 +898,15 @@ export function BuildGenerationView({
           <BuildMapSkeleton project={project} />
         ) : view === 'kanban' ? (
           <BuildBoardSkeleton />
+        ) : operation.progress?.tasks?.provisional ? (
+          <div className="flex h-full min-h-0 flex-col overflow-hidden">
+            <div className="shrink-0 border-b border-border bg-surface-subtle px-5 py-1.5 text-[12px] leading-[18px] text-foreground-muted">
+              Provisional preview · {operation.progress.tasks.provisional.tasks.length} validated{' '}
+              {operation.progress.tasks.provisional.tasks.length === 1 ? 'task' : 'tasks'} · saved
+              only after validation
+            </div>
+            <BuildProvisionalPhases provisional={operation.progress.tasks.provisional} />
+          </div>
         ) : (
           <BuildPhasesSkeleton phases={operation.progress?.tasks?.phases} />
         )}

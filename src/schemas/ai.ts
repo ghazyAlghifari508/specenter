@@ -37,6 +37,8 @@ import {
   type ProjectWireframeState,
 } from '@/features/wireframe/domain/wireframe-schema'
 import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
+import { AcProvisionalDocumentSchema } from '@/features/ac/domain/generation/provisional-criteria'
+import { BuildProvisionalDocumentSchema } from '@/features/tasks/domain/generation/provisional-plan'
 
 /**
  * Shared P06 AI operation contracts.
@@ -298,6 +300,17 @@ export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationTyp
 ])
 export type AiOperationResultPayload = z.infer<typeof AiOperationResultPayloadSchema>
 
+/**
+ * Bounded provisional progress for streaming worker operations, namespaced by
+ * artifact target. It is a preview only and is cleared on terminal states.
+ */
+export const OperationProgressSchema = z.object({
+  prd: SpecProvisionalDocumentSchema.optional(),
+  ac: AcProvisionalDocumentSchema.optional(),
+  build: BuildProvisionalDocumentSchema.optional(),
+})
+export type OperationProgress = z.infer<typeof OperationProgressSchema>
+
 export const AiOperationPublicRecordSchema = z.object({
   id: AiOperationIdSchema,
   projectId: ProjectIdSchema.nullable(),
@@ -312,7 +325,7 @@ export const AiOperationPublicRecordSchema = z.object({
    * present only while the operation is nonterminal and never becomes an
    * artifact.
    */
-  progress: SpecProvisionalDocumentSchema.nullable().optional(),
+  progress: OperationProgressSchema.nullable().optional(),
   errorCode: AiFailureReasonSchema.nullable(),
   errorMessage: z.string().nullable(),
   /** Safe, bounded drift diagnostic (field names only, never content). */

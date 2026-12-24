@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { closeDatabase } from '@/db'
 import { BUILD_GENERATION_SYSTEM_PROMPT } from '@/server/ai/build-generation'
 import { startBuildGenerationForAccount } from '@/server/ai/build-operations'
-import type { StructuredGenerator } from '@/server/ai/execution'
+import type { StructuredGenerator, StructuredStreamGenerator } from '@/server/ai/execution'
 import { getAiOperationStatusOperation } from '@/server/ai/operation-control'
-import { listUsageRecordsForOperation } from '@/server/ai/operations-store'
+import { getOperationById, listUsageRecordsForOperation } from '@/server/ai/operations-store'
+import { OperationProgressSchema } from '@/schemas/ai'
 import { runDurableAiOperationJob } from '@/server/ai/worker-handler'
 import { getProject } from '@/server/project-lifecycle'
 import {
@@ -132,6 +133,14 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
   })
 
   const fakeEnqueue = async () => globalThis.crypto.randomUUID()
+
+  function deferred() {
+    let resolve: () => void = () => undefined
+    const promise = new Promise<void>((done) => {
+      resolve = done
+    })
+    return { promise, resolve }
+  }
 
   async function runJob(
     operationId: string,
@@ -538,6 +547,89 @@ describe.runIf(databaseConfigured)('P10 durable Build workflow on real PostgreSQ
     if (!secondSpecEdit.ok) throw new Error(secondSpecEdit.reason)
     expect((await reload(projectId)).downstreamArtifactStatus?.tasksNeedsReview).toBe(true)
   })
+
+  it('streams validated Build phases and tasks without touching canonical progress', async () => {
+    const fixture = await createP10BuildProject(actor, 'build-progress')
+    const { projectId } = fixture
+    const current = fixture.project
+    const model = buildModel(fixture)
+    const request = {
+      projectId,
+      operationId: globalThis.crypto.randomUUID(),
+      expectedProjectRevision: current.revision ?? 0,
+      expectedSpecDocumentRevision: current.prdWorkspaceState!.document.documentRevision,
+      expectedSpecMeaningfulRevision: current.prdWorkspaceState!.document.meaningfulRevision,
+      expectedSpecWriteRevision: current.prdWriteRevision!,
+      expectedAcRevision: current.acWorkspaceState!.revision,
+      expectedAcWriteRevision: current.acWriteRevision!,
+    }
+    const invalidTask = {
+      ...model.tasks[0]!,
+      key: 'invalid-reference',
+      title: 'Invalid reference task',
+      featureIds: ['invented_feature'],
+    }
+    const gate = deferred()
+    const stream: StructuredStreamGenerator = () => ({
+      partials: (async function* () {
+        yield {
+          summary: model.summary,
+          phases: [model.phases[0]],
+          tasks: [model.tasks[0]],
+        }
+        await gate.promise
+        yield {
+          summary: model.summary,
+          phases: model.phases,
+          tasks: [...model.tasks, invalidTask],
+        }
+      })(),
+      completed: Promise.resolve({
+        output: model,
+        usage: { inputTokens: 80, outputTokens: 60, totalTokens: 140 },
+        finishReason: 'stop',
+      }),
+    })
+    const overrides = {
+      structuredStreamGenerator: stream,
+      limits: { timeoutMs: 30_000, backoffBaseMs: 0 },
+    }
+    const started = await startBuildGenerationForAccount(
+      actor.accountId,
+      request,
+      overrides,
+      fakeEnqueue,
+    )
+    if (!started.ok) throw new Error(started.reason)
+    const operationId = started.operationId
+    const job = runDurableAiOperationJob({ operationId }, { overrides })
+
+    await vi.waitFor(
+      async () => {
+        const row = await getOperationById(operationId)
+        expect(OperationProgressSchema.parse(row?.progress).build?.tasks).toHaveLength(1)
+      },
+      { interval: 50, timeout: 10_000 },
+    )
+    const running = await getOperationById(operationId)
+    expect(running?.status).toBe('running')
+    const runningProgress = OperationProgressSchema.parse(running?.progress)
+    expect(runningProgress.build?.summary).toBe(model.summary)
+    expect(runningProgress.build?.tasks[0]?.displayId).toBe('T-001')
+    // Provisional tasks never initialize canonical Build state.
+    expect((await reload(projectId)).taskWorkspaceState ?? null).toBeNull()
+
+    gate.resolve()
+    const outcome = await job
+    expect(outcome.status).toBe('completed')
+    const finished = await getOperationById(operationId)
+    expect(finished?.status).toBe('succeeded')
+    expect(finished?.progress).toBeNull()
+
+    const accepted = await acceptBuildGeneration({ projectId, operationId }, actor.request)
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(accepted.project.taskWorkspaceState?.tasks.length).toBe(model.tasks.length)
+  }, 300_000)
 
   it('rejects acceptance after the Spec changes and never initializes an artifact', async () => {
     const fixture = await createP10BuildProject(actor, 'stale-accept')

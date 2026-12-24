@@ -18,16 +18,28 @@ import { assertTransientPayloadWithinLimit, type AuthorizedAiProjectContext } fr
 import { computePersistedStackRevision } from './context'
 import { resolveTechnology } from '@/features/tech-stack/content/technology-catalog'
 import { AiOperationError } from './errors'
+import { z } from 'zod'
 import { executeStructured, type ExecutionHooks } from './execution'
 import {
+  BUILD_MAX_MODEL_PHASES,
+  BUILD_MAX_MODEL_TASKS,
+  BuildModelPhaseSchema,
   BuildModelPlanSchema,
+  BuildModelTaskSchema,
+  type BuildModelPhase,
   type BuildModelPlan,
+  type BuildModelTask,
 } from '@/features/tasks/domain/generation/model-plan'
 import {
   validateAndBuildBuildPlan,
   type BuildDesignScreenReference,
+  type BuildPlanValidationSource,
   type BuildRequirementReference,
 } from '@/features/tasks/domain/generation/build-plan'
+import {
+  boundBuildProvisional,
+  type BuildProvisionalDocument,
+} from '@/features/tasks/domain/generation/provisional-plan'
 import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
 import {
   deriveDesignNeedsReview,
@@ -402,6 +414,67 @@ export function buildExecutableInput(input: {
   })
 }
 
+const PartialBuildPlanSchema = z.object({
+  summary: z.string().optional(),
+  phases: z.array(z.unknown()).optional(),
+  tasks: z.array(z.unknown()).optional(),
+})
+
+/**
+ * Extracts a dependency-closed, validated subset of streamed phases and tasks.
+ * Incomplete or invalid units are dropped; the first incomplete phase ends
+ * phase extraction. Task identities come from the canonical builder, so the
+ * preview preserves stable ids without touching canonical implementation
+ * progress.
+ */
+export function provisionalBuildPlanFromPartial(
+  partial: unknown,
+  source: BuildPlanValidationSource,
+  generatedAt: string,
+): BuildProvisionalDocument | null {
+  const parsed = PartialBuildPlanSchema.safeParse(partial)
+  if (!parsed.success) return null
+  const summary = parsed.data.summary?.trim() ?? ''
+  const phases: BuildModelPhase[] = []
+  for (const raw of (parsed.data.phases ?? []).slice(0, BUILD_MAX_MODEL_PHASES)) {
+    const phase = BuildModelPhaseSchema.safeParse(raw)
+    if (!phase.success) break
+    if (phases.some((existing) => existing.key === phase.data.key)) continue
+    phases.push(phase.data)
+  }
+  if (phases.length === 0) return null
+  const phaseKeys = new Set(phases.map((phase) => phase.key))
+  const kept: BuildModelTask[] = []
+  const taskKeys = new Set<string>()
+  for (const raw of (parsed.data.tasks ?? []).slice(0, BUILD_MAX_MODEL_TASKS)) {
+    const task = BuildModelTaskSchema.safeParse(raw)
+    if (!task.success) break
+    if (!phaseKeys.has(task.data.phaseKey) || taskKeys.has(task.data.key)) continue
+    if (!task.data.dependsOn.every((dependency) => taskKeys.has(dependency))) continue
+    const check = validateAndBuildBuildPlan(
+      { summary: summary || 'Build plan in progress', phases, tasks: [...kept, task.data] },
+      source,
+      generatedAt,
+    )
+    if (!check.ok) continue
+    kept.push(task.data)
+    taskKeys.add(task.data.key)
+  }
+  if (kept.length === 0) return null
+  const built = validateAndBuildBuildPlan(
+    { summary: summary || 'Build plan in progress', phases, tasks: kept },
+    source,
+    generatedAt,
+  )
+  if (!built.ok) return null
+  return boundBuildProvisional({
+    summary: summary || built.plan.summary,
+    phases: built.plan.phases,
+    tasks: built.plan.tasks,
+    updatedAt: generatedAt,
+  })
+}
+
 export interface ExecuteBuildGenerationInput {
   operationId: string
   context: AuthorizedAiProjectContext
@@ -411,6 +484,11 @@ export interface ExecuteBuildGenerationInput {
   hooks: ExecutionHooks
   signal: AbortSignal
   instruction?: string
+  /**
+   * Optional observer for validated streamed phases/tasks. It is a preview
+   * only; the validated result returned below remains the sole result.
+   */
+  onProvisional?: (provisional: BuildProvisionalDocument) => void | Promise<void>
 }
 
 /**
@@ -423,6 +501,20 @@ export async function executeBuildPlanGeneration(
   const promptContext = buildBuildPromptContext(input.context, input.source, input.instruction)
   assertTransientPayloadWithinLimit(promptContext)
   const generatedAt = new Date().toISOString()
+  const validationSource: BuildPlanValidationSource = {
+    projectId: input.source.canvas.projectId,
+    featureNodes: input.source.canvas.nodes,
+    requirements: input.source.requirements,
+    criteria: input.source.criteria,
+    designScreens: input.source.design?.screens ?? [],
+    ...(input.source.design ? { designVersionId: input.source.design.versionId } : {}),
+  }
+  // Streaming needs either an injected stream generator or a configured
+  // provider model; deterministic non-streaming test overrides stay on the
+  // existing path.
+  const canStream = Boolean(
+    input.onProvisional && (input.overrides?.structuredStreamGenerator || input.runtime.model),
+  )
   const execution = await executeStructured({
     operationId: input.operationId,
     operationType: 'build.generate-plan',
@@ -432,18 +524,7 @@ export async function executeBuildPlanGeneration(
     prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
     outputSchema: BuildModelPlanSchema,
     validate: (model: BuildModelPlan) => {
-      const result = validateAndBuildBuildPlan(
-        model,
-        {
-          projectId: input.source.canvas.projectId,
-          featureNodes: input.source.canvas.nodes,
-          requirements: input.source.requirements,
-          criteria: input.source.criteria,
-          designScreens: input.source.design?.screens ?? [],
-          ...(input.source.design ? { designVersionId: input.source.design.versionId } : {}),
-        },
-        generatedAt,
-      )
+      const result = validateAndBuildBuildPlan(model, validationSource, generatedAt)
       if (!result.ok) {
         return { ok: false, errors: result.errors }
       }
@@ -462,6 +543,24 @@ export async function executeBuildPlanGeneration(
     },
     ...(input.overrides?.structuredGenerator
       ? { generate: input.overrides.structuredGenerator }
+      : {}),
+    ...(canStream
+      ? {
+          stream: {
+            ...(input.overrides?.structuredStreamGenerator
+              ? { generate: input.overrides.structuredStreamGenerator }
+              : {}),
+            onPartial: async (partial: unknown) => {
+              const provisional = provisionalBuildPlanFromPartial(
+                partial,
+                validationSource,
+                generatedAt,
+              )
+              if (!provisional) return
+              await input.onProvisional?.(provisional)
+            },
+          },
+        }
       : {}),
     limits: input.overrides?.limits,
     signal: input.signal,

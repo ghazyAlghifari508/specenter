@@ -75,6 +75,30 @@ import { executeTechStackRecommendationCore } from './tech-stack-operations'
 
 const log = createServerLogger({ name: 'ai-worker' })
 
+/**
+ * Coalesces streamed provider partials into bounded progress writes. The first
+ * snapshot is written immediately; later snapshots are throttled.
+ */
+function createProgressThrottle<T>(
+  write: (value: T) => Promise<void>,
+  minIntervalMs = 700,
+): (value: T) => Promise<void> {
+  let lastWriteAt = 0
+  let inFlight = false
+  return async (value) => {
+    const now = Date.now()
+    if (inFlight) return
+    if (lastWriteAt !== 0 && now - lastWriteAt < minIntervalMs) return
+    lastWriteAt = now
+    inFlight = true
+    try {
+      await write(value)
+    } finally {
+      inFlight = false
+    }
+  }
+}
+
 export interface DurableJobRunOptions {
   overrides?: AiExecutionOverrides
   /** Outer abort signal (pg-boss job signal / worker shutdown). */
@@ -460,7 +484,7 @@ async function prepareExecution(
       // Provisional snapshots are persisted through the fenced execution hook.
       // They are a preview only; acceptance still re-verifies every source.
       const writeProgress = throttleProvisionalProgress(async (provisional) => {
-        await hooks.onProgress?.(operation.id, provisional)
+        await hooks.onProgress?.(operation.id, { prd: provisional })
       })
       const result = await executeSpecDocumentGeneration({
         operationId: operation.id,
@@ -489,6 +513,9 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
+      const writeProgress = createProgressThrottle(async (provisional) => {
+        await hooks.onProgress?.(operation.id, { ac: provisional })
+      })
       const result = await executeAcceptanceCriteriaGeneration({
         operationId: operation.id,
         context: prepared.context,
@@ -498,6 +525,7 @@ async function prepareExecution(
         hooks,
         signal,
         ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+        onProvisional: writeProgress,
       })
       await prepareAcGeneration(operation)
       return { operationType: 'ac.generate-criteria', result }
@@ -539,6 +567,9 @@ async function prepareExecution(
       )
     }
     return async (hooks, signal) => {
+      const writeProgress = createProgressThrottle(async (provisional) => {
+        await hooks.onProgress?.(operation.id, { build: provisional })
+      })
       const result = await executeBuildPlanGeneration({
         operationId: operation.id,
         context: prepared.context,
@@ -548,6 +579,7 @@ async function prepareExecution(
         hooks,
         signal,
         ...(prepared.instruction ? { instruction: prepared.instruction } : {}),
+        onProvisional: writeProgress,
       })
       await prepareBuildGeneration(operation)
       return { operationType: 'build.generate-plan', result }

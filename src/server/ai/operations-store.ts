@@ -4,11 +4,16 @@ import { getDatabase, type SpecenterDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import type { AiAttemptStatus, AiUsageStatus } from '@/db/schema/ai'
 import { createServerLogger } from '@/server/logger'
-import type { AiFailureReason, AiOperationExecutionMode, AiOperationType } from '@/schemas/ai'
 import {
-  boundProvisionalSpec,
-  SpecProvisionalDocumentSchema,
-} from '@/features/prd/domain/generation/provisional-document'
+  OperationProgressSchema,
+  type AiFailureReason,
+  type AiOperationExecutionMode,
+  type AiOperationType,
+  type OperationProgress,
+} from '@/schemas/ai'
+import { boundProvisionalSpec } from '@/features/prd/domain/generation/provisional-document'
+import { boundAcProvisional } from '@/features/ac/domain/generation/provisional-criteria'
+import { boundBuildProvisional } from '@/features/tasks/domain/generation/provisional-plan'
 import { AiOperationError, summarizeAiError } from './errors'
 import type { ExecutionAuthority } from './execution-authority'
 import type { AttemptDescriptor, ExecutionHooks } from './execution'
@@ -851,10 +856,22 @@ export async function updateOperationProgress(
   progress: unknown,
   authority?: ExecutionAuthority,
 ): Promise<boolean> {
-  const parsed = SpecProvisionalDocumentSchema.safeParse(progress)
+  const parsed = OperationProgressSchema.safeParse(progress)
   if (!parsed.success) return false
-  const bounded = boundProvisionalSpec(parsed.data)
-  if (!bounded) return false
+  const bounded: OperationProgress = {}
+  if (parsed.data.prd) {
+    const spec = boundProvisionalSpec(parsed.data.prd)
+    if (spec) bounded.prd = spec
+  }
+  if (parsed.data.ac) {
+    const ac = boundAcProvisional(parsed.data.ac)
+    if (ac) bounded.ac = ac
+  }
+  if (parsed.data.build) {
+    const build = boundBuildProvisional(parsed.data.build)
+    if (build) bounded.build = build
+  }
+  if (!bounded.prd && !bounded.ac && !bounded.build) return false
   const [row] = await getDatabase()
     .update(schema.executionOperations)
     .set({ progress: bounded, progressUpdatedAt: new Date() })
@@ -891,7 +908,8 @@ export function createPersistentExecutionHooks(authority?: ExecutionAuthority): 
     isCancellationRequested: (operationId) => isOperationCancellationRequested(operationId),
     onProgress: async (operationId, progress) => {
       try {
-        await updateOperationProgress(operationId, progress, authority)
+        const updated = await updateOperationProgress(operationId, progress, authority)
+        log.debug({ operationId, updated }, 'AI operation progress observed')
       } catch (error) {
         log.warn(
           { operationId, error: summarizeAiError(error) },

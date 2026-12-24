@@ -60,7 +60,7 @@ export function createServerSpecGenerationService(): PrdGenerationService {
           operationId: started.operationId,
           signal: request.signal,
           onPending: (operation) => {
-            if (operation.progress) request.onProvisional?.(operation.progress)
+            if (operation.progress?.prd) request.onProvisional?.(operation.progress.prd)
           },
         })
       } catch (error) {
@@ -79,7 +79,7 @@ export function createServerSpecGenerationService(): PrdGenerationService {
       if (state.kind === 'failed') {
         throw specGenerationError(state.operation)
       }
-      if (state.operation.progress) request.onProvisional?.(state.operation.progress)
+      if (state.operation.progress?.prd) request.onProvisional?.(state.operation.progress.prd)
       return {
         mode: 'durable',
         operationId: started.operationId,

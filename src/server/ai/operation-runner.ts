@@ -4,13 +4,13 @@ import {
   AiFailureReasonSchema,
   AiOperationPublicRecordSchema,
   AiOperationResultPayloadSchema,
+  OperationProgressSchema,
   type AiFailureReason,
   type AiOperationFailure,
   type AiOperationPublicRecord,
   type AiOperationResultPayload,
   type AiOperationType,
 } from '@/schemas/ai'
-import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
 import { assertAiOperationAccess } from './access-policy'
 import { trackActiveOperation } from './cancellation'
 import { safeFailureMessage, toAiFailure, classifyProviderError } from './errors'
@@ -60,7 +60,7 @@ export function toPublicOperationRecord(row: AiOperationRow): AiOperationPublicR
     row.status === 'succeeded' || row.status === 'failed' || row.status === 'cancelled'
   const parsedProgress =
     !terminal && row.progress !== null && row.progress !== undefined
-      ? SpecProvisionalDocumentSchema.safeParse(row.progress)
+      ? OperationProgressSchema.safeParse(row.progress)
       : null
 
   return AiOperationPublicRecordSchema.parse({

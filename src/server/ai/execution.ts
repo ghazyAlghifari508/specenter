@@ -519,16 +519,26 @@ export async function executeStructured<T, V>(
               abortSignal: combinedSignal,
             }),
           )
+          let partialCount = 0
           for await (const partial of run.partials) {
             if (combinedSignal.aborted) {
               throw abortReasonError(deadline.signal, options.signal)
             }
+            partialCount += 1
             try {
               await options.stream.onPartial(partial)
             } catch {
               // Progress observation must never fail provider execution.
             }
           }
+          log.debug(
+            {
+              operationId: options.operationId,
+              operationType: options.operationType,
+              partialCount,
+            },
+            'Structured stream completed',
+          )
           const completed = await raceWithSignal(run.completed, combinedSignal)
           rawResponse = {
             output: completed.output,
