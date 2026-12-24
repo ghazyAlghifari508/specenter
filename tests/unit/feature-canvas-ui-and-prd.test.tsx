@@ -12,7 +12,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
+import { buildInitialCanvasStateFromHandoff } from '@/features/feature-canvas/domain/hierarchy-selectors'
 import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
+import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
@@ -183,6 +185,8 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     simulatePrdOutcome?: PrdGenerationOutcome
     planTier?: 'free' | 'pro' | 'max'
     referenceMode?: boolean
+    wireframeFailure?: boolean
+    wireframeRecovery?: ProjectWireframeState | null
     /** Wraps the editable canvas in the completed-planning guard, like the app route does. */
     withPlanningBoundary?: boolean
   }) {
@@ -191,21 +195,16 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
     const projectService = options.projectService ?? createMockProjectService()
     const wireframeGenerationService: WireframeGenerationService = {
-      async generateWireframe({ projectId: targetProjectId }) {
-        const project = await projectService.getProject({
-          ownerId: TEST_USER.id,
-          projectId: targetProjectId,
-        })
-        const state = project
-          ? resolveProjectWireframe({
-              project,
-              canvasState:
-                project.featureCanvasState ?? useFeatureCanvasStore.getState().canvasState,
-            }).state
-          : null
-        if (!state) throw new Error('Wireframe fixture is unavailable.')
-        return state
-      },
+      generateWireframe: generateWireframeSpy,
+      ...(options.wireframeRecovery
+        ? {
+            recoverWireframe: async () => ({
+              operationId: 'op_recovered_wireframe',
+              status: 'succeeded' as const,
+              result: options.wireframeRecovery ?? null,
+            }),
+          }
+        : {}),
     }
 
     const rootRoute = createRootRoute({
@@ -282,7 +281,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       )
     })
     await flushUi(14)
-    return { router }
+    return { router, generateWireframeSpy }
   }
 
   it('renders Features Map by default and switches between Features Map and Wireframe', async () => {

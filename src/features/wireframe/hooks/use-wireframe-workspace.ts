@@ -269,14 +269,53 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   useEffect(() => {
     if (!projectId) return
     const currentProject = projectRef.current
-    if (!currentProject || (!initialize && !currentProject.wireframeState)) return
-    // Wait for a Scope canvas that is still hydrating from the feature
-    // generation handoff before asking for screen structure.
-    if (
-      !canvasStateRef.current &&
-      !currentProject.featureCanvasState &&
-      !currentProject.wireframeState
-    ) {
+    if (!currentProject) return
+
+    if (initializedProjectRef.current !== projectId) {
+      initializedProjectRef.current = projectId
+      savedRevisionRef.current = currentProject.wireframeState?.writeRevision
+      hasPersistedRef.current = Boolean(currentProject.wireframeState)
+      lastPersistedCanvasRef.current = currentProject.wireframeState
+        ? JSON.stringify(currentProject.wireframeState.canvasState)
+        : null
+      if (currentProject.wireframeState) {
+        const resolution: ProjectWireframeResolution = resolveProjectWireframe({
+          project: currentProject,
+          canvasState: canvasStateRef.current,
+        })
+        stateRef.current = resolution.state
+        setState(resolution.state)
+        setInsufficientReason(resolution.insufficientReason)
+        setGenerationStatus('ready')
+        setGenerationError(null)
+        if (referenceMode) {
+          applySaveStatus('saved', null)
+        } else {
+          applySaveStatus(resolution.needsPersistence ? 'dirty' : 'saved', null)
+        }
+        return
+      }
+    }
+
+    if (stateRef.current) {
+      setGenerationStatus('ready')
+      return
+    }
+    if (featureDependency === 'failed') {
+      setGenerationStatus('dependency')
+      return
+    }
+    if (featureDependency !== 'ready') {
+      setGenerationStatus('skeleton')
+      return
+    }
+    if (!effectiveGenerationEnabled) {
+      setGenerationStatus('skeleton')
+      return
+    }
+    if (!canvasStateRef.current && !currentProject.featureCanvasState) {
+      // Wait for the accepted Scope canvas to hydrate.
+      setGenerationStatus('skeleton')
       return
     }
 
@@ -307,22 +346,51 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
         void persistState(generated)
       }
     }
-    const controller = new AbortController()
-    generationControllerRef.current = controller
-    setInsufficientReason(null)
-    if (!referenceMode) applySaveStatus('dirty', null)
-    void wireframeGenerationService
-      .generateWireframe({ projectId, signal: controller.signal })
-      .then((generated) => {
-        if (controller.signal.aborted || !mountedRef.current) return
-        if (projectRef.current?.id !== projectId) return
-        stateRef.current = generated
-        setState(generated)
-        setInsufficientReason(null)
-        if (referenceMode) {
-          applySaveStatus('saved', null)
-        } else {
-          void persistState(generated)
+
+    const failGeneration = (error: unknown) => {
+      if (controller.signal.aborted || !mountedRef.current) return
+      if (projectRef.current?.id !== projectId) return
+      const code =
+        error instanceof Error && 'code' in error && typeof error.code === 'string'
+          ? error.code
+          : null
+      setGenerationStatus('error')
+      setGenerationError(
+        code === 'offline' || code === 'network'
+          ? "Couldn't reconnect to generation."
+          : "Couldn't generate wireframe.",
+      )
+    }
+
+    const pollExistingOperation = async (
+      operationId: string,
+    ): Promise<ProjectWireframeState | null> => {
+      const deadline = Date.now() + 5 * 60_000
+      while (!controller.signal.aborted && Date.now() < deadline) {
+        const status = await getAiOperationStatusFn({
+          data: { operationId },
+          signal: controller.signal,
+        })
+        if (controller.signal.aborted) return null
+        if (!status.ok) throw new Error('reconnect')
+        const operation = status.operation
+        if (
+          operation.status === 'queued' ||
+          operation.status === 'running' ||
+          operation.status === 'cancellation_requested'
+        ) {
+          const { promise, resolve } = createDeferred<void>()
+          const timer = setTimeout(resolve, 1000)
+          controller.signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer)
+              resolve()
+            },
+            { once: true },
+          )
+          await promise
+          continue
         }
         if (
           operation.status === 'succeeded' &&

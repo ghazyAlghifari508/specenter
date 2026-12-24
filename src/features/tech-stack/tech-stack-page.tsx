@@ -908,9 +908,9 @@ function TechStackWorkspaceSession({
           return
         }
       }
-      if (error instanceof TechStackOperationError && techStackService === serverTechStackService) {
-        setFeatureGenerationError(error.message)
-      }
+      setFeatureGenerationError(
+        error instanceof Error && error.message ? error.message : "Couldn't generate scope.",
+      )
       setPhase('feature-gen-failed')
     } finally {
       if (generateAbortRef.current === controller) {

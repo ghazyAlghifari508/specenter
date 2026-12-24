@@ -79,6 +79,7 @@ function FeatureFlowCanvasInner({
 
   const selectedSet = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds])
   const collapsedSet = useMemo(() => new Set(collapsedIds), [collapsedIds])
+  const skeletonSpec = useMemo(() => (skeleton ? buildFeatureMapSkeletonSpec() : null), [skeleton])
 
   const flowNodes: Node[] = useMemo(() => {
     if (skeletonSpec) {

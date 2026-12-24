@@ -22,6 +22,11 @@ import {
 } from './context'
 import { AiOperationError, toAiFailure } from './errors'
 import { executeStructured } from './execution'
+import {
+  findLatestOperationForFingerprint,
+  resolveIdempotentOperationId,
+} from './operation-identity'
+import { parseStoredOperationResult } from './operations-store'
 import { runInteractiveOperation } from './operation-runner'
 import { resolveAiRuntime, type AiExecutionOverrides } from './runtime'
 import { authenticateAiInput } from './transport-helpers'

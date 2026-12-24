@@ -402,15 +402,25 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
 
     await clickButton(cancelMount.container, 'Generate scope')
     await flushUi(2)
+    // The full-page generation screen and its Cancel button are removed; the
+    // Scope Workspace owns generation presentation on the server path.
     expect(
       cancelMount.container.querySelector('[data-testid="shared-generation-state"]'),
     ).toBeNull()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 420))
     })
-    expect(cancelMount.container.textContent).toContain('Generating your features')
-    await clickButton(cancelMount.container, 'Cancel')
+    expect(cancelMount.container.textContent).not.toContain('Generating your features')
+    expect(
+      Array.from(cancelMount.container.querySelectorAll('button')).some(
+        (button) => button.textContent?.trim() === 'Cancel',
+      ),
+    ).toBe(false)
+
+    // Leaving the page detaches the UI. A late result must not commit.
+    await clickButton(cancelMount.container, 'Save & exit')
     await flushUi()
+    expect(cancelMount.router.state.location.pathname).toBe('/app')
 
     if (resolveDeferred) {
       await act(async () => {
@@ -431,7 +441,11 @@ describe('F12 Persistence, Requirements Revision & Feature Generation Handoff', 
       })
     }
     await flushUi()
-    expect(cancelMount.router.state.location.pathname).toBe(`/projects/${created.id}/tech-stack`)
+    const uncommitted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: created.id,
+    })
+    expect(uncommitted?.planningStage).toBe('tech-stack')
 
     // 2. Failure recovery -> Try again succeeds and transitions to /features cleanly
     let failGen = true

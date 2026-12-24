@@ -170,19 +170,18 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
     if (!saved.ok) throw new Error(saved.reason)
     const expectedWriteRevision = saved.project.techStackWriteRevision ?? 0
     if (!live) {
-      const cancelledId = globalThis.crypto.randomUUID()
-      expect(
-        await startFeatureGenerationForAccount(
-          actor.accountId,
-          {
-            projectId,
-            expectedStackWriteRevision: expectedWriteRevision,
-            operationId: cancelledId,
-          },
-          overrides,
-          async () => globalThis.crypto.randomUUID(),
-        ),
-      ).toEqual({ ok: true, operationId: cancelledId })
+      const cancelStart = await startFeatureGenerationForAccount(
+        actor.accountId,
+        {
+          projectId,
+          expectedStackWriteRevision: expectedWriteRevision,
+          operationId: globalThis.crypto.randomUUID(),
+        },
+        overrides,
+        async () => globalThis.crypto.randomUUID(),
+      )
+      if (!cancelStart.ok) throw new Error(cancelStart.reason)
+      const cancelledId = cancelStart.operationId
       expect(
         await cancelAiOperationOperation({ operationId: cancelledId }, actor.request),
       ).toMatchObject({
@@ -198,14 +197,20 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
       expect(await listAttemptsForOperation(cancelledId)).toEqual([])
       expect(await listUsageRecordsForOperation(cancelledId)).toEqual([])
     }
-    const operationId = globalThis.crypto.randomUUID()
-    const request = { projectId, expectedStackWriteRevision: expectedWriteRevision, operationId }
-    expect(
-      await startFeatureGenerationForAccount(actor.accountId, request, overrides, enqueueForTest),
-    ).toEqual({
-      ok: true,
-      operationId,
-    })
+    const requestedOperationId = globalThis.crypto.randomUUID()
+    const request = {
+      projectId,
+      expectedStackWriteRevision: expectedWriteRevision,
+      operationId: requestedOperationId,
+    }
+    const started = await startFeatureGenerationForAccount(
+      actor.accountId,
+      request,
+      overrides,
+      enqueueForTest,
+    )
+    if (!started.ok) throw new Error(started.reason)
+    const operationId = started.operationId
     expect(
       await startFeatureGenerationForAccount(actor.accountId, request, overrides, enqueueForTest),
     ).toEqual({

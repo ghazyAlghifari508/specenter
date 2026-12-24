@@ -42,6 +42,8 @@ import {
   type ProjectTechStackDraft,
 } from '@/schemas/tech-stack'
 import { mutatePlanningArtifact } from '@/server/projects/planning-artifacts'
+import { startFeatureGenerationForAccount } from '@/server/ai/durable-operations'
+import { getOperationById } from '@/server/ai/operations-store'
 import { mockTechStackService } from '@/services/mock/tech-stack'
 import {
   cleanupProjectIntegrationActors,
@@ -2473,6 +2475,162 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
         actorA.request,
       ),
       'invalid-transition',
+    )
+  })
+
+  it('reuses an accepted Scope and fences features-stage regeneration by canvas write revision', async () => {
+    const { project, stackDraft } = await advanceToFeatures(actorA, 'r02_scope')
+    const projectId = project.id
+    const db = getDatabase()
+    const enqueue = async () => 'job_r02_scope'
+
+    // Re-clicking Generate Scope against a current accepted Scope must not
+    // register a provider operation.
+    const reused = await startFeatureGenerationForAccount(
+      actorA.accountId,
+      {
+        projectId,
+        operationId: globalThis.crypto.randomUUID(),
+        expectedStackWriteRevision: project.techStackWriteRevision ?? 0,
+      },
+      undefined,
+      enqueue,
+    )
+    expect(reused).toMatchObject({ ok: true, reused: true })
+
+    // A real layout save advances the canvas write revision through the
+    // canonical artifact boundary.
+    const [beforeLayoutSave] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+    if (!beforeLayoutSave?.featureCanvasState) throw new Error('Expected accepted canvas')
+    const layoutSaved = await mutatePlanningArtifact(
+      {
+        projectId,
+        expectedRevision: beforeLayoutSave.featureCanvasState.writeRevision ?? 0,
+        mutation: {
+          type: 'feature',
+          state: {
+            ...beforeLayoutSave.featureCanvasState,
+            viewport: { x: 12, y: 24, zoom: 1 },
+          },
+        },
+      },
+      actorA.request,
+    )
+    expectOk(layoutSaved)
+
+    // Simulate an accepted canvas whose source context drifted so regeneration
+    // is legitimate. The project stays at `features`; the generation source
+    // must be accepted instead of failing as an invalid request.
+    const [beforeDrift] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+    if (!beforeDrift?.featureCanvasState) throw new Error('Expected accepted canvas')
+    await db
+      .update(schema.projects)
+      .set({
+        featureCanvasState: { ...beforeDrift.featureCanvasState, stackRevision: 'stale_stack' },
+      })
+      .where(eq(schema.projects.id, projectId))
+
+    const firstStart = await startFeatureGenerationForAccount(
+      actorA.accountId,
+      {
+        projectId,
+        operationId: globalThis.crypto.randomUUID(),
+        expectedStackWriteRevision: beforeDrift.techStackWriteRevision ?? 0,
+      },
+      undefined,
+      enqueue,
+    )
+    if (!firstStart.ok || firstStart.reused) {
+      throw new Error(`Expected regeneration registration: ${JSON.stringify(firstStart)}`)
+    }
+    const operationId = firstStart.operationId
+    expect(operationId).not.toBe(beforeDrift.featureGenerationHandoff?.operationId)
+
+    // A second tab with a different requested id converges on the same
+    // operation instead of starting a duplicate provider execution.
+    const duplicateStart = await startFeatureGenerationForAccount(
+      actorA.accountId,
+      {
+        projectId,
+        operationId: globalThis.crypto.randomUUID(),
+        expectedStackWriteRevision: beforeDrift.techStackWriteRevision ?? 0,
+      },
+      undefined,
+      enqueue,
+    )
+    expect(duplicateStart).toEqual({ ok: true, operationId })
+
+    const operationRow = await getOperationById(operationId)
+    if (!operationRow) throw new Error('Expected registered operation')
+    expect(operationRow.executableInput).toMatchObject({
+      expectedCanvasWriteRevision: beforeDrift.featureCanvasState.writeRevision,
+    })
+
+    if (!beforeDrift.confirmedDiscovery) throw new Error('Expected confirmed discovery')
+    const handoff = await mockTechStackService.generateFeatures({
+      projectId,
+      projectName: beforeDrift.name,
+      confirmedDiscovery: beforeDrift.confirmedDiscovery,
+      draft: stackDraft,
+      operationId,
+      delayMs: 0,
+    })
+    await db
+      .update(schema.executionOperations)
+      .set({
+        status: 'succeeded',
+        result: { operationType: 'tech-stack.generate-features', result: handoff },
+        completedAt: new Date(),
+        executionOwner: null,
+        leaseExpiresAt: null,
+      })
+      .where(eq(schema.executionOperations.id, operationId))
+
+    // Newer Scope work after registration advances the canvas write revision.
+    const [beforeLayout] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+    if (!beforeLayout?.featureCanvasState) throw new Error('Expected accepted canvas')
+    await db
+      .update(schema.projects)
+      .set({
+        featureCanvasState: {
+          ...beforeLayout.featureCanvasState,
+          writeRevision: (beforeLayout.featureCanvasState.writeRevision ?? 0) + 1,
+        },
+      })
+      .where(eq(schema.projects.id, projectId))
+    const [afterLayout] = await db
+      .select()
+      .from(schema.projects)
+      .where(eq(schema.projects.id, projectId))
+    if (!afterLayout?.featureCanvasState) throw new Error('Expected accepted canvas')
+
+    // The captured canvas write revision no longer matches, so acceptance must
+    // reject the generation rather than overwrite newer Scope work.
+    if (!afterLayout.techStackDraft) throw new Error('Expected saved Tech Stack')
+    expectFailure(
+      await completeTechStackAndGenerateFeatures(
+        {
+          projectId,
+          techStackDraft: afterLayout.techStackDraft,
+          featureGenerationHandoff: handoff,
+          expectedRevision: afterLayout.revision ?? 0,
+          expectedWriteRevision: afterLayout.techStackWriteRevision ?? 0,
+        },
+        actorA.request,
+      ),
+      'stale',
+    )
+    expect(afterLayout.featureCanvasState.writeRevision).toBe(
+      (beforeLayout.featureCanvasState.writeRevision ?? 0) + 1,
     )
   })
 })

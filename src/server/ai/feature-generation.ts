@@ -101,9 +101,7 @@ export function resolveFeatureGenerationSource(context: AuthorizedAiProjectConte
     revisions: {
       projectId: context.row.id,
       expectedProjectRevision: context.row.revision,
-      ...(recoverable
-        ? { expectedCanvasWriteRevision: context.row.featureCanvasState?.writeRevision ?? 0 }
-        : {}),
+      ...(existingCanvas ? { expectedCanvasWriteRevision: existingCanvas.writeRevision ?? 0 } : {}),
       expectedDiscoveryRevision: computeDiscoveryRevision(confirmedDiscovery),
       expectedDiscoveryWriteRevision: context.row.discoveryWriteRevision,
       expectedStackRevision: validation.stackRevision,

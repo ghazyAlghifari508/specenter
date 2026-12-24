@@ -154,7 +154,8 @@ function FeatureCanvasPageContent({
     ownerId,
     projectService,
     referenceMode,
-    initialize: projectService !== serverProjectService || scopeView === 'wireframe',
+    generationEnabled: projectService !== serverProjectService || scopeView === 'wireframe',
+    featureDependency: featuresReady ? 'ready' : featuresFailed ? 'failed' : 'pending',
     ...(wireframeGenerationService ? { wireframeGenerationService } : {}),
   })
 
@@ -846,6 +847,17 @@ function FeatureCanvasPageContent({
         {scopeView === 'wireframe' ? (
           <WireframeWorkspaceView
             workspace={wireframe}
+            device={resolveSkeletonDevice({
+              platform: wireframe.snapshot?.platform ?? null,
+              savedDevice:
+                wireframe.state?.pages.find((page) => page.pageId === wireframe.selectedPageId)
+                  ?.device ??
+                wireframe.state?.pages[0]?.device ??
+                null,
+            })}
+            featuresReady={featuresReady}
+            featuresFailed={featuresFailed}
+            onRetryFeatures={scopeGeneration.retry}
             onOpenMap={() => setScopeView('map')}
             onError={(message) => setInlineToast(message)}
             readOnly={referenceMode}

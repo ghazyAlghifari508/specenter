@@ -467,9 +467,12 @@ export async function completeTechStackAndGenerateFeaturesRow(
         return failed('conflict')
       return { status: 'unchanged', row }
     }
-    const recoveringCanvas =
-      row.planningStage === 'features' && canRecoverFeatureCanvas(row.featureCanvasState)
-    if (row.planningStage !== 'tech-stack' && !recoveringCanvas) return failed('invalid-transition')
+    // A `features` project may legitimately accept a regenerated hierarchy over
+    // its existing canvas. The captured canvas write revision below fences that
+    // replacement so a stale generation can never overwrite newer Scope work.
+    const existingCanvas = row.planningStage === 'features' ? row.featureCanvasState : null
+    const replacingCanvas = existingCanvas !== null
+    if (row.planningStage !== 'tech-stack' && !replacingCanvas) return failed('invalid-transition')
     const source = FeatureGenerationExecutableInputSchema.safeParse(operation.executableInput)
     if (
       !source.success ||

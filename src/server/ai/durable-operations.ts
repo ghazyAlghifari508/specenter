@@ -27,7 +27,10 @@ import {
   techStackSourceRevisions,
   type AuthorizedAiProjectContext,
 } from './context'
-import { resolveFeatureGenerationSource } from './feature-generation'
+import {
+  isAcceptedFeatureCanvasCurrent,
+  resolveFeatureGenerationSource,
+} from './feature-generation'
 import { AiOperationError, safeFailureMessage, summarizeAiError, toAiFailure } from './errors'
 import { resolveIdempotentOperationId } from './operation-identity'
 import {
