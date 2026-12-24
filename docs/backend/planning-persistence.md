@@ -63,6 +63,19 @@ project metadata revision). Existing P03/P04 rows keep their identities,
 ownership, and initial drafts; the new columns default to NULL/0 without
 fabricating missing confirmed contexts or handoffs.
 
+### Planning decision column added by R03
+
+| Column               | Type    | Nullable | Default | Purpose                                                                                        |
+| -------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `wireframe_decision` | `jsonb` | NULL     | NULL    | `WireframeDecisionSchema`: `{ status: 'included' \| 'skipped', hierarchyRevision, decidedAt }` |
+
+A Wireframe artifact implies `included`. When no Wireframe exists, Spec
+generation requires a persisted `skipped` decision whose `hierarchyRevision`
+matches the current Feature Canvas; otherwise registration returns
+`wireframe-decision-required`. Recording a skip decision never mutates the
+canvas, its write revision or `hierarchyRevision`; it advances only the project
+metadata revision. Migration: `drizzle/0016_typical_black_cat.sql`.
+
 ### Runtime-validated JSONB
 
 Drizzle `$type` annotations are not runtime validation. All stored JSONB values

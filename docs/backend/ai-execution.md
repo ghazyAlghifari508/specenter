@@ -356,7 +356,8 @@ Safe failure reasons (`src/schemas/ai.ts`, mapping in `src/server/ai/errors.ts`)
 `session`, `restricted`, `invalid`, `not-found`, `archived`, `planning-locked`,
 `stale`, `conflict`, `in-progress`, `cancelled`, `timeout`, `configuration`,
 `provider`, `network`, `rate-limited`, `invalid-output`, `concurrency-limit`,
-`usage-limit`, `unavailable`, `interrupted`. Clients receive fixed safe
+`usage-limit`, `unavailable`, `interrupted`, `wireframe-decision-required`.
+Clients receive fixed safe
 messages; raw provider bodies, credentials, headers, prompts, and project
 content are not logged or returned. Pino summaries include operation
 id/type/model/status/attempt number/duration/usage status/safe error code,

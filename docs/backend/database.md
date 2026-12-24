@@ -169,6 +169,7 @@ src/db/
 - `drizzle/0011_material_night_nurse.sql` (P11) adds execution ownership, fencing generation, lease/heartbeat timestamps, bounded dispatch/recovery metadata, interruption reason and their check constraints to `execution_operations`, plus partial indexes for queued dispatch and nonterminal recovery scans. It is additive: every existing operation remains readable, and legacy rows simply have no lease metadata.
 - `drizzle/0014_sturdy_karnak.sql` adds `projects.assistant_state jsonb` and `projects.assistant_write_revision integer NOT NULL DEFAULT 0` with a non-negative check.
 - `drizzle/0015_happy_swarm.sql` (R03) adds nullable `execution_operations.progress jsonb` (bounded namespaced provisional snapshots `{ prd?, ac?, design?, build? }`), `execution_operations.progress_updated_at timestamptz` and `execution_operations.error_detail text` (safe drifted-field diagnostic). It is additive and non-destructive.
+- `drizzle/0016_typical_black_cat.sql` (R03) adds nullable `projects.wireframe_decision jsonb`, the explicit Wireframe include/skip decision bound to the current Feature Canvas hierarchy revision. It is additive and non-destructive.
 - Applied with `pnpm db:migrate`; re-running `pnpm db:migrate` applies nothing; `pnpm db:check` reports consistency. Existing P03–P10 account/onboarding/project/AI/workspace data is preserved (additive tables/columns).
 
 Each implementation phase adds its entity schemas in the owning domain directory:

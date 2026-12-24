@@ -33,6 +33,7 @@ Better Auth with Drizzle adapter manages the following tables. These are referen
 | 8   | `feature_generation_handoffs`   | Tech Stack         | P05 (IMPLEMENTED as project column)              | `projects.feature_generation_handoff` (`FeatureGenerationHandoffSchema`) |
 | 9   | `projects.feature_canvas_state` | Feature Canvas     | P07                                              | ProjectFeatureCanvasStateSchema                                          |
 | 10  | `projects.wireframe_state`      | Feature Canvas     | P07                                              | ProjectWireframeStateSchema                                              |
+| 10a | `projects.wireframe_decision`   | Feature Canvas     | R03                                              | WireframeDecisionSchema (explicit Spec include/skip decision)             |
 | 11  | `prd_documents`                 | PRD                | P08                                              | PrdDocumentSchema                                                        |
 | 12  | `prd_versions`                  | PRD                | P08                                              | PrdVersionSchema                                                         |
 | 13  | `prd_workspace_states`          | PRD                | P08                                              | ProjectPrdWorkspaceStateSchema                                           |

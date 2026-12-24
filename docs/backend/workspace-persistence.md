@@ -66,9 +66,10 @@ every mutation.
   `registerAndEnqueueDurableOperation` (`src/server/ai/durable-operations.ts`) and
   the existing `ai-operation-execute` queue with `{ operationId }` payloads.
   Registration is server-authoritative: the browser supplies only `projectId`,
-  optional `expectedPrdWriteRevision` (existing-document guard) and optional
-  bounded instruction. It cannot supply source revisions; a cached canvas
-  snapshot never makes a valid canonical source look stale. The request
+  optional `expectedPrdWriteRevision` (existing-document guard), optional
+  bounded instruction and optional `confirmWithoutWireframe` (explicit user
+  decision). It cannot supply source revisions; a cached canvas snapshot never
+  makes a valid canonical source look stale. The request
   fingerprint hashes the source-only executable input (instruction excluded)
   and `resolveIdempotentOperationId` derives the operation id, so duplicate
   clicks, multiple tabs, interrupted enqueues and refresh recovery converge on
@@ -82,10 +83,18 @@ every mutation.
   Tech Stack, the Feature Generation handoff (embedded copies and revisions),
   the Feature Canvas hierarchy revision, and the optional Wireframe source
   revision. Browser-supplied project content is never accepted.
+- Explicit Wireframe decision: a Wireframe artifact means `included`; without
+  one, a persisted `projects.wireframe_decision` with `status = 'skipped'` and
+  the current canvas `hierarchyRevision` is required. Registration without a
+  current decision fails safely with `wireframe-decision-required` before any
+  provider call. `confirmWithoutWireframe: true` records the skipped decision
+  (`recordWireframeSkipDecision`) bound to the current hierarchy revision, then
+  re-resolves the canonical source; it never mutates the canvas or its write
+  revision. Migration: `drizzle/0016_typical_black_cat.sql`.
 - Executable input: `SpecGenerationExecutableInputSchema` stores only
   server-computed revisions (project, Discovery, Stack, hierarchy, canvas write,
-  Wireframe, handoff fingerprint, optional target write revision) plus a bounded
-  instruction.
+  Wireframe, `wireframeDecision`, handoff fingerprint, optional target write
+  revision) plus a bounded instruction.
 - Worker dispatch: `runDurableAiOperationJob` (`src/server/ai/worker-handler.ts`)
   validates the executable input, ownership/access, canonical source freshness
   and target eligibility, claims the operation atomically, monitors persisted
@@ -177,8 +186,11 @@ Spec acceptance:
    `operation_id` and returns current state (including later manual edits).
 5. Re-verify every planning source (and the executable input) before writing.
    A mismatch returns `stale` with a bounded `detail` naming the drifted fields
-   (`wireframeRevision`, `hierarchyRevision`, `discoveryRevision`,
-   `stackRevision`, `handoffFingerprint`, `prdWriteRevision`, …). The client
+   (`wireframeRevision`, `wireframeDecision`, `hierarchyRevision`,
+   `discoveryRevision`, `stackRevision`, `handoffFingerprint`,
+   `prdWriteRevision`, …). A missing/stale Wireframe decision is reported as
+   `stale` with `wireframeDecision`; registration rejects it as
+   `wireframe-decision-required`. The client
    maps this to `source-conflict` (Review scope) with a stage-specific message;
    `Retry saving` is offered only for genuine save failures.
 6. Upsert the current `prd_documents` row and insert the initial immutable
@@ -193,6 +205,21 @@ criteria references, and existing AC protection. It creates `ac_documents`
 (write revision 1) and the initial `ac_versions` row atomically. Design and
 Build acceptance in `design-store.ts` and `build-store.ts` likewise return
 named drift `detail` on `stale`.
+
+## Canonical Spec editing
+
+The accepted canonical Spec is directly editable in `PrdWorkspacePage` through
+the same Tiptap `PrdEditor` used for previews, with `editable` enabled only for
+the canonical document. Each editor update normalizes block identities,
+recomputes `document_revision` and `meaningful_revision`, reconciles section
+mappings against canonical feature traceability, and marks the workspace dirty.
+The existing 600 ms autosave then persists through `saveSpecDocumentFn` /
+`saveSpecDocumentRow` with `expectedWriteRevision`; stale writes are rejected,
+and saves serialize through the existing chain. A save that finishes while the
+user has kept typing returns the workspace to `dirty` so the newer document is
+saved rather than silently lost. Provisional generation previews and historical
+version previews never enable editing, and no second persistence path is
+introduced.
 
 ## Provisional progress and streaming
 
