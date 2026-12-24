@@ -27,11 +27,15 @@ import {
   buildWireframeSourceSnapshot,
   type WireframeSourceSnapshot,
 } from '../domain/wireframe-source'
+import { createDeferred } from '@/lib/deferred'
+import { getAiOperationStatusFn } from '@/services/ai-functions'
 import type {
   ProjectWireframeState,
   WireframeDevice,
   WireframeViewportState,
 } from '../domain/wireframe-schema'
+
+export type WireframeGenerationStatus = 'idle' | 'skeleton' | 'ready' | 'error' | 'dependency'
 
 export interface WireframeWorkspaceInput {
   project: ProjectRecord | null
@@ -40,6 +44,10 @@ export interface WireframeWorkspaceInput {
   projectService: ProjectService
   referenceMode: boolean
   initialize?: boolean
+  /** Whether this surface may start/recover provider execution. */
+  generationEnabled?: boolean
+  /** Accepted Feature Canvas dependency for Wireframe structure. */
+  featureDependency?: 'pending' | 'ready' | 'failed'
   wireframeGenerationService?: WireframeGenerationService
 }
 
@@ -47,6 +55,9 @@ export interface WireframeWorkspace {
   snapshot: WireframeSourceSnapshot | null
   state: ProjectWireframeState | null
   insufficientReason: string | null
+  generationStatus: WireframeGenerationStatus
+  generationError: string | null
+  retryGeneration: () => void
   saveStatus: CanvasSaveStatus
   saveErrorMessage: string | null
   selectedPageId: string | null
@@ -74,8 +85,11 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     projectService,
     referenceMode,
     initialize = true,
+    generationEnabled,
+    featureDependency = 'ready',
     wireframeGenerationService = serverWireframeGenerationService,
   } = input
+  const effectiveGenerationEnabled = generationEnabled ?? initialize
   const projectId = project?.id ?? null
   const saveMutation = useSaveWireframeMutation(ownerId, projectService)
   const canvasMutation = useUpdateWireframeCanvasMutation(ownerId, projectService)
@@ -88,6 +102,9 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const [selectedSectionId, setSelectedSectionIdState] = useState<string | null>(null)
   const [toolMode, setToolMode] = useState<CanvasToolMode>('select')
   const [fitViewNonce, setFitViewNonce] = useState(0)
+  const [generationStatus, setGenerationStatus] = useState<WireframeGenerationStatus>('idle')
+  const [generationError, setGenerationError] = useState<string | null>(null)
+  const [generationAttempt, setGenerationAttempt] = useState(0)
 
   const projectRef = useRef<ProjectRecord | null>(project)
   const canvasStateRef = useRef<ProjectFeatureCanvasState | null | undefined>(canvasState)
@@ -106,6 +123,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   const saveMutationRef = useRef(saveMutation)
   const canvasMutationRef = useRef(canvasMutation)
   const generationControllerRef = useRef<AbortController | null>(null)
+  const generationKeyRef = useRef<string | null>(null)
 
   projectRef.current = project
   canvasStateRef.current = canvasState
@@ -244,12 +262,12 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
   }, [persistCanvasOnly, referenceMode])
   scheduleCanvasSaveRef.current = scheduleCanvasSave
 
-  // Hydrate the canonical wireframe structure once per project. New projects
-  // receive an AI-generated, validated screen model; persisted wireframes are
-  // normalized without calling the provider again.
+  // Hydrate the persisted canonical wireframe once per project without
+  // contacting the provider. When no artifact exists, generation follows the
+  // accepted Feature Canvas dependency and recovers any existing operation
+  // before starting a new one.
   useEffect(() => {
     if (!projectId) return
-    if (initializedProjectRef.current === projectId) return
     const currentProject = projectRef.current
     if (!currentProject || (!initialize && !currentProject.wireframeState)) return
     // Wait for a Scope canvas that is still hydrating from the feature
@@ -261,26 +279,33 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     ) {
       return
     }
-    initializedProjectRef.current = projectId
-    savedRevisionRef.current = currentProject.wireframeState?.writeRevision
-    hasPersistedRef.current = Boolean(currentProject.wireframeState)
-    lastPersistedCanvasRef.current = currentProject.wireframeState
-      ? JSON.stringify(currentProject.wireframeState.canvasState)
-      : null
-    if (currentProject.wireframeState) {
-      const resolution: ProjectWireframeResolution = resolveProjectWireframe({
-        project: currentProject,
-        canvasState: canvasStateRef.current,
-      })
-      stateRef.current = resolution.state
-      setState(resolution.state)
-      setInsufficientReason(resolution.insufficientReason)
+
+    const hierarchyRevision =
+      (canvasStateRef.current ?? currentProject.featureCanvasState)?.hierarchyRevision ?? 'none'
+    const generationKey = `${projectId}:${hierarchyRevision}:${generationAttempt}`
+    if (generationKeyRef.current === generationKey) return
+    generationKeyRef.current = generationKey
+
+    const controller = new AbortController()
+    generationControllerRef.current = controller
+    setInsufficientReason(null)
+    setGenerationError(null)
+    setGenerationStatus('skeleton')
+
+    const adoptGenerated = (generated: ProjectWireframeState) => {
+      if (controller.signal.aborted || !mountedRef.current) return
+      if (projectRef.current?.id !== projectId) return
+      stateRef.current = generated
+      setState(generated)
+      setInsufficientReason(null)
+      setGenerationStatus('ready')
+      setGenerationError(null)
       if (referenceMode) {
         applySaveStatus('saved', null)
       } else {
-        applySaveStatus(resolution.needsPersistence ? 'dirty' : 'saved', null)
+        applySaveStatus('dirty', null)
+        void persistState(generated)
       }
-      return
     }
     const controller = new AbortController()
     generationControllerRef.current = controller
@@ -299,32 +324,90 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
         } else {
           void persistState(generated)
         }
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || !mountedRef.current) return
-        const message =
-          error instanceof Error && error.message
-            ? error.message
-            : 'Wireframes could not be generated.'
-        stateRef.current = null
-        setState(null)
-        setInsufficientReason(message)
-        applySaveStatus('error', message)
-      })
-      .finally(() => {
+        if (
+          operation.status === 'succeeded' &&
+          operation.result?.operationType === 'wireframe.generate-structure'
+        ) {
+          return operation.result.result
+        }
+        throw new Error('failed')
+      }
+      return null
+    }
+
+    const run = async () => {
+      try {
+        const recovery = wireframeGenerationService.recoverWireframe
+          ? await wireframeGenerationService.recoverWireframe({
+              projectId,
+              signal: controller.signal,
+            })
+          : null
+        if (controller.signal.aborted) return
+        if (recovery?.result) {
+          adoptGenerated(recovery.result)
+          return
+        }
+        if (
+          recovery?.operationId &&
+          (recovery.status === 'queued' ||
+            recovery.status === 'running' ||
+            recovery.status === 'cancellation_requested')
+        ) {
+          const recovered = await pollExistingOperation(recovery.operationId)
+          if (recovered) {
+            adoptGenerated(recovered)
+            return
+          }
+          if (controller.signal.aborted) return
+          throw new Error('failed')
+        }
+        if (
+          recovery?.operationId &&
+          recovery.status !== null &&
+          recovery.status !== 'succeeded' &&
+          generationAttempt === 0
+        ) {
+          // A previous terminal failure is surfaced instead of silently
+          // spending another provider request on refresh/reconnect. An explicit
+          // Retry starts a new operation.
+          throw new Error('failed')
+        }
+        if (recovery?.operationId && recovery.status === 'succeeded' && !recovery.result) {
+          throw new Error('failed')
+        }
+        const generated = await wireframeGenerationService.generateWireframe({
+          projectId,
+          signal: controller.signal,
+        })
+        adoptGenerated(generated)
+      } catch (error) {
+        failGeneration(error)
+      } finally {
         if (generationControllerRef.current === controller) {
           generationControllerRef.current = null
         }
-      })
+      }
+    }
+    void run()
   }, [
     applySaveStatus,
     canvasState,
-    initialize,
+    effectiveGenerationEnabled,
+    featureDependency,
+    generationAttempt,
     persistState,
     projectId,
     referenceMode,
     wireframeGenerationService,
   ])
+
+  const retryGeneration = useCallback(() => {
+    generationKeyRef.current = null
+    setGenerationError(null)
+    setGenerationStatus('skeleton')
+    setGenerationAttempt((value) => value + 1)
+  }, [])
 
   // Keep selection valid as pages/sections are removed.
   useEffect(() => {
@@ -361,6 +444,7 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     return () => {
       generationControllerRef.current?.abort()
       generationControllerRef.current = null
+      generationKeyRef.current = null
       initializedProjectRef.current = null
       stateRef.current = null
       hasPersistedRef.current = false
@@ -481,6 +565,9 @@ export function useWireframeWorkspace(input: WireframeWorkspaceInput): Wireframe
     snapshot,
     state,
     insufficientReason,
+    generationStatus,
+    generationError,
+    retryGeneration,
     saveStatus,
     saveErrorMessage,
     selectedPageId: resolvedSelectedPageId,

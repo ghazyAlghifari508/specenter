@@ -27,7 +27,7 @@ import {
   type StackCategoryDefinition,
   type TechnologyDefinition,
 } from '@/schemas/tech-stack'
-import { cancelAiOperationFn, recoverFeatureGenerationFn } from '@/services/ai-functions'
+import { recoverFeatureGenerationFn, startFeatureGenerationFn } from '@/services/ai-functions'
 import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
@@ -126,10 +126,6 @@ function TechStackWorkspaceSession({
   const [featureGenerationError, setFeatureGenerationError] = useState<string>()
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [retryingCategoryId, setRetryingCategoryId] = useState<string | null>(null)
-  const [featureStatus, setFeatureStatus] = useState<
-    'queued' | 'running' | 'cancellation_requested' | null
-  >(null)
-  const activeFeatureOperationId = useRef<string | null>(null)
   const [isGenerationStateVisible, setIsGenerationStateVisible] = useState(false)
 
   const [activeSelectorCategoryId, setActiveSelectorCategoryId] = useState<string | null>(null)
@@ -733,7 +729,7 @@ function TechStackWorkspaceSession({
     goBackToLibrary()
   }
 
-  const handleGenerateFeatures = async (resumeOperationId?: string) => {
+  const handleGenerateFeatures = async () => {
     if (isReference) {
       return
     }
@@ -782,43 +778,76 @@ function TechStackWorkspaceSession({
     const controller = new AbortController()
     generateAbortRef.current = controller
     const token = ++generateTokenRef.current
-    const operationId = resumeOperationId ?? globalThis.crypto.randomUUID()
 
-    setFeatureStatus(null)
-    activeFeatureOperationId.current = null
     setFeatureGenerationError(undefined)
-    setPhase('generating-features')
-    startDelayedGenerationVisibility()
     setUsageErrorVisible(false)
     setNetworkErrorVisible(false)
 
     try {
+      // Flush every pending Tech Stack decision before the server captures the
+      // canonical source revisions for the generation operation.
       const saved = savedDraftRef.current
       const needsSave =
         Boolean(persistQueueRef.current || persistFlushRef.current) ||
         stableJson(evaluatedDraft) !==
           stableJson(saved ? { ...saved, updatedAt: evaluatedDraft.updatedAt } : null)
-      if (resumeOperationId && needsSave) {
-        setPhase('workspace')
-        return
-      }
       if ((needsSave && !(await persistDraft(evaluatedDraft))) || controller.signal.aborted) {
-        if (!controller.signal.aborted) setPhase('workspace')
+        if (!controller.signal.aborted) setValidationMessage("Couldn't save your tech stack.")
         return
       }
+
+      if (techStackService === serverTechStackService) {
+        // Register (or recover) the durable operation, then enter the Scope
+        // Workspace immediately. The workspace owns skeletons, polling, and
+        // canonical acceptance; no full-page generation screen exists here.
+        const started = await startFeatureGenerationFn({
+          data: {
+            projectId: project.id,
+            operationId: globalThis.crypto.randomUUID(),
+            expectedStackWriteRevision: techStackWriteRevisionRef.current,
+          },
+          signal: controller.signal,
+        })
+        if (controller.signal.aborted || generateTokenRef.current !== token) return
+        if (!started.ok) {
+          if (started.reason === 'usage-limit') {
+            setUsageErrorVisible(true)
+            return
+          }
+          if (started.reason === 'network') {
+            setNetworkErrorVisible(true)
+            return
+          }
+          setFeatureGenerationError(started.message)
+          setPhase('feature-gen-failed')
+          return
+        }
+        if (onCompletedGeneration) {
+          const refreshed = await projectService.getProject({
+            ownerId,
+            projectId: project.id,
+          })
+          if (refreshed) onCompletedGeneration(refreshed)
+          return
+        }
+        await navigate({
+          to: '/projects/$projectId/features',
+          params: { projectId: project.id },
+          search: { scope: 'map' },
+        })
+        return
+      }
+
+      // Injected/non-server services still resolve synchronously, then the same
+      // workspace route presents the accepted artifact.
+      setPhase('generating-features')
       const handoff = await techStackService.generateFeatures({
         projectId: project.id,
         projectName: project.name,
         confirmedDiscovery,
         draft: evaluatedDraft,
-        operationId,
+        operationId: globalThis.crypto.randomUUID(),
         expectedStackWriteRevision: techStackWriteRevisionRef.current,
-        onStatus: (status, id) => {
-          if (!controller.signal.aborted) {
-            activeFeatureOperationId.current = id
-            setFeatureStatus(status)
-          }
-        },
         signal: controller.signal,
       })
 
@@ -857,6 +886,7 @@ function TechStackWorkspaceSession({
       void navigate({
         to: '/projects/$projectId/features',
         params: { projectId: project.id },
+        search: { scope: 'map' },
       })
     } catch (error) {
       if (generateTokenRef.current !== token || controller.signal.aborted) {
@@ -885,16 +915,13 @@ function TechStackWorkspaceSession({
     } finally {
       if (generateAbortRef.current === controller) {
         generateAbortRef.current = null
-        clearDelayedGenerationVisibility()
       }
     }
   }
 
-  const resumeGenerationRef = useRef(handleGenerateFeatures)
-  useEffect(() => {
-    resumeGenerationRef.current = handleGenerateFeatures
-  })
-
+  // Refresh/re-entry during Feature Generation restores the Scope Workspace and
+  // lets it recover the existing durable operation instead of resuming a
+  // full-page generation screen here.
   const needsFeatureRecovery =
     project.planningStage === 'tech-stack' && Boolean(project.techStackDraft)
   useEffect(() => {
@@ -902,22 +929,23 @@ function TechStackWorkspaceSession({
     const controller = new AbortController()
     void recoverFeatureGenerationFn({ data: { projectId: project.id }, signal: controller.signal })
       .then((result) => {
-        if (!controller.signal.aborted && result.ok && result.operationId) {
-          void resumeGenerationRef.current(result.operationId)
-        }
+        if (controller.signal.aborted || !result.ok || !result.operationId) return
+        void navigate({
+          to: '/projects/$projectId/features',
+          params: { projectId: project.id },
+          search: { scope: 'map' },
+          replace: true,
+        })
       })
       .catch(() => undefined)
     return () => controller.abort()
-  }, [isReference, needsFeatureRecovery, ownerId, project.id, techStackService])
+  }, [isReference, needsFeatureRecovery, navigate, project.id, techStackService])
 
   const persistenceStatus: PersistenceStatus = isOffline ? 'offline' : saveState
 
-  const isShowingGenerationState =
-    isGenerationStateVisible && (phase === 'preparing' || phase === 'generating-features')
+  const isShowingGenerationState = isGenerationStateVisible && phase === 'preparing'
   const isHoldingWorkspaceDuringGeneration =
-    Boolean(draft) &&
-    (phase === 'preparing' || phase === 'generating-features') &&
-    !isShowingGenerationState
+    Boolean(draft) && (phase === 'preparing' || phase === 'generating-features')
   const layoutMode =
     phase === 'recommend-failed' ||
     phase === 'feature-gen-failed' ||
@@ -1004,48 +1032,6 @@ function TechStackWorkspaceSession({
             void runInitialRecommendation()
           }}
         />
-      ) : null}
-
-      {phase === 'generating-features' && isGenerationStateVisible ? (
-        <div className="flex flex-col items-center gap-4">
-          <GenerationState
-            operation="features"
-            label={
-              featureStatus === 'queued'
-                ? 'Waiting for the Feature Generation worker'
-                : featureStatus === 'cancellation_requested'
-                  ? 'Cancelling Feature Generation'
-                  : featureStatus === null && techStackService === serverTechStackService
-                    ? 'Preparing Feature Generation'
-                    : undefined
-            }
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={
-              techStackService === serverTechStackService &&
-              (!featureStatus || featureStatus === 'cancellation_requested')
-            }
-            onClick={() => {
-              const operationId = activeFeatureOperationId.current
-              if (operationId && techStackService === serverTechStackService) {
-                void cancelAiOperationFn({ data: { operationId } }).catch(() => {
-                  setValidationMessage("Couldn't cancel Feature Generation. Try again.")
-                })
-                return
-              }
-              generateTokenRef.current += 1
-              generateAbortRef.current?.abort()
-              generateAbortRef.current = null
-              clearDelayedGenerationVisibility()
-              setPhase('workspace')
-            }}
-          >
-            Cancel
-          </Button>
-        </div>
       ) : null}
 
       {phase === 'feature-gen-failed' ? (

@@ -24,10 +24,13 @@ import {
   type ScopeView,
 } from './components/canvas-shell'
 import { FeatureFlow } from './components/feature-flow'
+import { CanvasInlineError } from './components/canvas-inline-error'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
+import { useScopeGeneration } from './hooks/use-scope-generation'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
 import { WireframePageInspector } from '@/features/wireframe/components/wireframe-page-inspector'
+import { resolveSkeletonDevice } from '@/features/wireframe/components/wireframe-skeleton'
 import { WireframeWorkspaceView } from '@/features/wireframe/components/wireframe-workspace-view'
 import { useWireframeWorkspace } from '@/features/wireframe/hooks/use-wireframe-workspace'
 import type { FeatureHierarchyNode, ProjectFeatureCanvasState } from './domain/hierarchy-schema'
@@ -54,6 +57,9 @@ export interface FeatureCanvasPageProps {
   simulatePrdOutcome?: PrdGenerationOutcome
   planTier?: 'free' | 'pro' | 'max' | string
   wireframeGenerationService?: WireframeGenerationService
+  /** Restores the selected Scope tab from the route search. */
+  initialScopeView?: ScopeView
+  onScopeViewPersist?: (view: ScopeView) => void
 }
 
 export function FeatureCanvasPage(props: FeatureCanvasPageProps) {
@@ -81,6 +87,8 @@ function FeatureCanvasPageContent({
   onReferenceBack,
   projectService = serverProjectService,
   wireframeGenerationService,
+  initialScopeView = 'map',
+  onScopeViewPersist,
 }: FeatureCanvasPageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -111,7 +119,10 @@ function FeatureCanvasPageContent({
   const markSaved = useFeatureCanvasStore((s) => s.markSaved)
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
-  const [scopeView, setScopeView] = useState<ScopeView>('map')
+  const [scopeView, setScopeView] = useState<ScopeView>(initialScopeView)
+  useEffect(() => {
+    setScopeView(initialScopeView)
+  }, [initialScopeView])
   const [fitViewNonce, setFitViewNonce] = useState(0)
   const [inlineToast, setInlineToast] = useState<string | null>(null)
   const [isOnline, setIsOnline] = useState(() =>
@@ -123,6 +134,20 @@ function FeatureCanvasPageContent({
   const lastCollapsedSignatureRef = useRef('')
 
   const project = projectQuery.data ?? null
+  const effectiveCanvas = canvasState ?? project?.featureCanvasState ?? null
+  const featuresReady = effectiveCanvas
+    ? effectiveCanvas.nodes.some(
+        (node) => node.kind === 'module' || node.kind === 'feature' || node.kind === 'subfeature',
+      )
+    : Boolean(project?.featureGenerationHandoff)
+  const scopeGeneration = useScopeGeneration({
+    project,
+    ownerId,
+    projectService,
+    enabled: !referenceMode && projectService === serverProjectService,
+    hasAcceptedArtifact: featuresReady,
+  })
+  const featuresFailed = scopeGeneration.presentation === 'error' && !featuresReady
   const wireframe = useWireframeWorkspace({
     project,
     canvasState,
@@ -344,6 +369,16 @@ function FeatureCanvasPageContent({
         : { moduleCount: 0, featureCount: 0, subfeatureCount: 0 },
     [canvasState],
   )
+
+  // Fit once when the skeleton is replaced by the accepted hierarchy; the
+  // canvas instance itself is not remounted and later viewport edits persist.
+  const previousFeaturesReadyRef = useRef(featuresReady)
+  useEffect(() => {
+    if (featuresReady && !previousFeaturesReadyRef.current) {
+      setFitViewNonce((nonce) => nonce + 1)
+    }
+    previousFeaturesReadyRef.current = featuresReady
+  }, [featuresReady])
   const validation = useMemo(
     () =>
       canvasState
@@ -549,7 +584,12 @@ function FeatureCanvasPageContent({
     )
   }
 
-  if (!canvasState && !project.featureGenerationHandoff && !project.featureCanvasState) {
+  if (
+    !canvasState &&
+    !project.featureGenerationHandoff &&
+    !project.featureCanvasState &&
+    !project.techStackDraft
+  ) {
     return (
       <FeatureLoadFailureState
         projectId={project.id}
@@ -717,7 +757,12 @@ function FeatureCanvasPageContent({
         scopeView={scopeView}
         banner={activeBanner}
         inspectorAside={activeInspector}
+        isScopePending={!featuresReady}
         onScopeViewChange={(nextView) => {
+          const apply = () => {
+            setScopeView(nextView)
+            if (nextView !== scopeView) onScopeViewPersist?.(nextView)
+          }
           if (
             nextView !== 'wireframe' ||
             projectService !== serverProjectService ||
@@ -725,11 +770,11 @@ function FeatureCanvasPageContent({
             !canvasState ||
             saveStatus === 'saved'
           ) {
-            setScopeView(nextView)
+            apply()
             return
           }
           void persistCanvasNow(canvasState).then((saved) => {
-            if (saved) setScopeView(nextView)
+            if (saved) apply()
           })
         }}
         onSaveAndExit={handleSaveAndExit}
@@ -805,9 +850,7 @@ function FeatureCanvasPageContent({
             onError={(message) => setInlineToast(message)}
             readOnly={referenceMode}
           />
-        ) : counts.moduleCount === 0 && rootNode ? (
-          <EmptyHierarchyState projectName={displayProjectName} />
-        ) : (
+        ) : featuresReady && counts.moduleCount > 0 ? (
           <FeatureFlow
             nodes={activeNodes}
             positions={canvasState?.positions ?? {}}
@@ -819,6 +862,44 @@ function FeatureCanvasPageContent({
             onToggleCollapse={toggleCollapseNode}
             onViewportChange={setViewport}
           />
+        ) : featuresReady && rootNode ? (
+          <EmptyHierarchyState projectName={displayProjectName} />
+        ) : (
+          <div className="relative h-full w-full">
+            <FeatureFlow
+              nodes={[]}
+              positions={{}}
+              collapsedIds={[]}
+              selectedNodeIds={[]}
+              fitViewNonce={fitViewNonce}
+              viewport={null}
+              skeleton={scopeGeneration.presentation !== 'error'}
+              onSelectNodes={() => undefined}
+              onToggleCollapse={() => undefined}
+              onViewportChange={() => undefined}
+            />
+            {scopeGeneration.presentation === 'error' ? (
+              <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
+                <CanvasInlineError
+                  message={scopeGeneration.error?.message ?? "Couldn't generate features."}
+                  actionLabel={
+                    scopeGeneration.error?.category === 'prerequisite'
+                      ? 'Review Tech Stack'
+                      : 'Retry'
+                  }
+                  onAction={
+                    scopeGeneration.error?.category === 'prerequisite'
+                      ? () =>
+                          void navigate({
+                            to: '/projects/$projectId/tech-stack',
+                            params: { projectId: project.id },
+                          })
+                      : scopeGeneration.retry
+                  }
+                />
+              </div>
+            ) : null}
+          </div>
         )}
       </CanvasShell>
     </>

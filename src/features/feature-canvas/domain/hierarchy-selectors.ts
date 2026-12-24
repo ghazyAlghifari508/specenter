@@ -383,15 +383,12 @@ export function filterExcludedCandidateNodes(
   return nodes.filter((node) => !removed.has(node.id))
 }
 
-export function canRecoverFeatureCanvas(state: ProjectFeatureCanvasState | null): boolean {
-  return Boolean(
-    state &&
-    state.nodes.some(({ kind }) => kind === 'project') &&
-    !state.nodes.some(({ kind }) => kind === 'module'),
-  )
-}
-
-export function rebuildEmptyFeatureCanvas(
+/**
+ * Replaces an accepted or interrupted canvas with a freshly generated
+ * hierarchy while preserving the stable root identity and explicit Scope
+ * exclusions. Used for both empty-canvas recovery and genuine regeneration.
+ */
+export function rebuildFeatureCanvas(
   next: ProjectFeatureCanvasState,
   previous: ProjectFeatureCanvasState,
 ): ProjectFeatureCanvasState {

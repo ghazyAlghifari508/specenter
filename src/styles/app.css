@@ -786,6 +786,54 @@ html[data-magicui-theme-vt='active']::view-transition-new(root) {
   --feature-canvas-dot: #3f3f3f;
 }
 
+/* Scope generation skeletons: presentation-only shimmer, theme-aware and
+   disabled under reduced motion. */
+.scope-skeleton-node {
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    var(--skeleton-sheen, rgb(255 255 255 / 55%)) 45%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: specenter-scope-skeleton 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.dark .scope-skeleton-node {
+  --skeleton-sheen: rgb(255 255 255 / 8%);
+}
+
+.scope-skeleton-bar {
+  background-color: var(--skeleton-bar, #dfe3e8);
+  opacity: 0.75;
+}
+
+.dark .scope-skeleton-bar {
+  --skeleton-bar: #3a3d42;
+}
+
+.feature-canvas-surface,
+.wireframe-canvas-surface {
+  overscroll-behavior-x: contain;
+}
+
+@keyframes specenter-scope-skeleton {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope-skeleton-node {
+    animation: none;
+    background-image: none;
+  }
+}
+
 .feature-canvas-surface {
   --feature-canvas-dot: #b4bac5;
   --feature-minimap-bg: #f8f9fb;

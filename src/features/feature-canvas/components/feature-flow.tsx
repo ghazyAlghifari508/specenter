@@ -24,16 +24,19 @@ import {
   getVisibleSubfeatureGroups,
 } from '../domain/hierarchy-selectors'
 import { MAX_CAPABILITY_BEHAVIOR_PREVIEW } from '../domain/hierarchy-schema'
+import { buildFeatureMapSkeletonSpec } from '../domain/feature-skeleton'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
 import { ReactFlowAdaptiveGridBackground } from './react-flow-adaptive-grid-background'
 import { FeatureCanvasNode } from './nodes/feature-node'
 import { ModuleCanvasNode } from './nodes/module-node'
 import { ProjectCanvasNode } from './nodes/project-node'
+import { SkeletonCanvasNode } from './nodes/skeleton-node'
 
 const NODE_TYPES = {
   project: ProjectCanvasNode,
   module: ModuleCanvasNode,
   feature: FeatureCanvasNode,
+  skeleton: SkeletonCanvasNode,
 } as const
 
 export interface FeatureFlowProps {
@@ -43,6 +46,8 @@ export interface FeatureFlowProps {
   selectedNodeIds: readonly string[]
   fitViewNonce: number
   viewport?: ViewportState | null
+  /** Presentation-only placeholder hierarchy; never canonical artifact data. */
+  skeleton?: boolean
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
   onViewportChange: (viewport: ViewportState) => void
@@ -55,6 +60,7 @@ function FeatureFlowCanvasInner({
   selectedNodeIds,
   fitViewNonce,
   viewport,
+  skeleton = false,
   onSelectNodes,
   onToggleCollapse,
   onViewportChange,
@@ -75,6 +81,21 @@ function FeatureFlowCanvasInner({
   const collapsedSet = useMemo(() => new Set(collapsedIds), [collapsedIds])
 
   const flowNodes: Node[] = useMemo(() => {
+    if (skeletonSpec) {
+      return skeletonSpec.nodes.map((node) => ({
+        id: node.id,
+        type: 'skeleton' as const,
+        position: node.position,
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        data: {
+          kind: node.kind,
+          width: node.width,
+          height: node.height,
+        },
+      }))
+    }
     const visibleNodes = visibleProjection.visibleNodes
     // Shared projection (R38.36.5 §8): same grouping/visibility rules as Task Canvas.
     const subfeaturesByFeature = new Map(
@@ -167,11 +188,27 @@ function FeatureFlowCanvasInner({
     counts.featureCount,
     collapsedIds,
     collapsedSet,
+    skeletonSpec,
     onToggleCollapse,
     onSelectNodes,
   ])
 
   const flowEdges: Edge[] = useMemo(() => {
+    if (skeletonSpec) {
+      return skeletonSpec.edges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        type: 'default',
+        selectable: false,
+        focusable: false,
+        style: {
+          stroke: 'var(--canvas-edge)',
+          strokeWidth: 1.5,
+          opacity: 0.55,
+        },
+      }))
+    }
     const kindById = new Map<string, string>()
     for (const node of visibleProjection.visibleNodes) {
       kindById.set(node.id, node.kind)
@@ -195,7 +232,7 @@ function FeatureFlowCanvasInner({
       })
     }
     return result
-  }, [visibleProjection.visibleNodes, visibleProjection.edges])
+  }, [visibleProjection.visibleNodes, visibleProjection.edges, skeletonSpec])
 
   // Restore the saved viewport or fit the hierarchy on first mount. Large
   // graphs focus the first area branch instead of zooming out to unreadable
@@ -317,16 +354,19 @@ function FeatureFlowCanvasInner({
         panActivationKeyCode="Space"
         zoomActivationKeyCode={['Control', 'Meta']}
         panOnDrag={[1, 2]}
-        selectionOnDrag
+        selectionOnDrag={!skeleton}
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         deleteKeyCode={null}
         nodesConnectable={false}
         nodesDraggable={false}
         className="feature-flow"
         proOptions={{ hideAttribution: true }}
-        onNodeClick={handleNodeClick}
-        onPaneClick={() => onSelectNodes([], false)}
+        onNodeClick={skeleton ? undefined : handleNodeClick}
+        onPaneClick={() => {
+          if (!skeleton) onSelectNodes([], false)
+        }}
         onSelectionChange={({ nodes: rfSelected }) => {
+          if (skeleton) return
           const nextIds = [...new Set(rfSelected.map((n) => n.id))]
           if (
             nextIds.length !== selectedNodeIds.length ||
@@ -339,7 +379,7 @@ function FeatureFlowCanvasInner({
         }}
         onMoveEnd={(_event, viewport) => {
           setZoom(viewport.zoom)
-          onViewportChange(viewport)
+          if (!skeleton) onViewportChange(viewport)
         }}
       >
         <ReactFlowAdaptiveGridBackground />
@@ -363,7 +403,7 @@ function FeatureFlowCanvasInner({
             overflow: 'hidden',
           }}
           nodeColor={(node) =>
-            selectedSet.has(node.id) ? 'var(--accent)' : 'var(--feature-minimap-node)'
+            !skeleton && selectedSet.has(node.id) ? 'var(--accent)' : 'var(--feature-minimap-node)'
           }
           className="hidden sm:block"
         />
@@ -385,7 +425,7 @@ function FeatureFlowCanvasInner({
         </div>
       </div>
 
-      {viewAllFeatureId ? (
+      {!skeleton && viewAllFeatureId ? (
         <Dialog
           open={viewAllFeatureId !== null}
           onOpenChange={(open) => {

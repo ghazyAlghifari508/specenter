@@ -31,6 +31,8 @@ export interface CanvasShellProps {
   onNavigateStage?: (stage: 'discovery' | 'tech-stack') => void
   isSavingAndExiting?: boolean
   isGeneratingPrd?: boolean
+  /** True while the accepted Scope artifact is still being generated. */
+  isScopePending?: boolean
   referenceMode?: boolean
   workspaceNavigation?: { label: string; onBack: () => void }
   children: ReactNode
@@ -49,6 +51,7 @@ export function CanvasShell({
   onNavigateStage,
   isSavingAndExiting = false,
   isGeneratingPrd = false,
+  isScopePending = false,
   referenceMode = false,
   workspaceNavigation,
   children,
@@ -85,7 +88,7 @@ export function CanvasShell({
                 variant="primary"
                 size="sm"
                 onClick={onGeneratePrd}
-                disabled={isGeneratingPrd || isSavingAndExiting}
+                disabled={isGeneratingPrd || isSavingAndExiting || isScopePending}
                 className="h-8 gap-1.5 text-[13px]"
               >
                 <FileText className="size-3.5" aria-hidden="true" />
