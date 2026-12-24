@@ -49,6 +49,7 @@ import {
 import { SpecGenerationView } from '@/features/generation/components/generation-progress'
 import type {
   PrdConversation,
+  PrdJsonNode,
   PrdVersion,
   ProjectPrdWorkspaceState,
   SelectedPrdContext,
@@ -294,21 +295,24 @@ function PrdWorkspaceSession({
             mutation,
           })
           prdWriteRevisionRef.current = updated.prdWriteRevision
-          if (
-            saveSeqRef.current === seq &&
-            workspaceRef.current.document.documentRevision === localRevisionAtCall
-          ) {
-            const canonical = updated.prdWorkspaceState
-            if (canonical) {
-              const merged: ProjectPrdWorkspaceState = {
-                ...canonical,
-                conversations: finalState.conversations,
-                activeConversationId: finalState.activeConversationId,
+          if (saveSeqRef.current === seq) {
+            if (workspaceRef.current.document.documentRevision === localRevisionAtCall) {
+              const canonical = updated.prdWorkspaceState
+              if (canonical) {
+                const merged: ProjectPrdWorkspaceState = {
+                  ...canonical,
+                  conversations: finalState.conversations,
+                  activeConversationId: finalState.activeConversationId,
+                }
+                workspaceRef.current = merged
+                setWorkspaceState(merged)
               }
-              workspaceRef.current = merged
-              setWorkspaceState(merged)
+              setSaveState('saved')
+            } else {
+              // The user kept editing while the save was in flight. Mark the
+              // newer local document dirty so the debounced autosave runs again.
+              setSaveState('dirty')
             }
-            setSaveState('saved')
           }
           return true
         } catch {
@@ -343,6 +347,38 @@ function PrdWorkspaceSession({
     }, 600)
     return () => window.clearTimeout(timer)
   }, [persistStateNow, saveState, workspaceState.document.documentRevision])
+
+  // Canonical direct editing. The editor emits the full JSON document; the
+  // existing autosave effect persists it through the Spec save contract with
+  // reconciled section mappings, never a second persistence path.
+  const handleEditorContentChange = useCallback(
+    (content: PrdJsonNode) => {
+      const current = workspaceRef.current
+      const normalized = normalizeBlockIdentities(content)
+      const documentRevision = computeContentRevision(normalized)
+      if (documentRevision === current.document.documentRevision) return
+      const meaningfulRevision = computeMeaningfulRequirementRevision(normalized)
+      const sectionMappings = reconcileSectionMappings(
+        normalized,
+        current.document.sectionMappings,
+        project.initialPrdHandoff?.featureTraceability,
+      )
+      const nowIso = new Date().toISOString()
+      updateWorkspaceState((prev) => ({
+        ...prev,
+        document: {
+          ...prev.document,
+          content: normalized,
+          documentRevision,
+          meaningfulRevision,
+          sectionMappings,
+          updatedAt: nowIso,
+        },
+      }))
+      setSaveState('dirty')
+    },
+    [project.initialPrdHandoff?.featureTraceability, updateWorkspaceState],
+  )
 
   // Active conversation lookup
   const activeConversation = useMemo<PrdConversation>(() => {
@@ -985,6 +1021,8 @@ function PrdWorkspaceSession({
             documentRevision={workspaceState.document.documentRevision}
             initialContent={workspaceState.document.content}
             scrollToSectionRequest={scrollToSectionReq}
+            editable
+            onContentChange={handleEditorContentChange}
             onEditorReady={(ed) => {
               editorRef.current = ed
             }}

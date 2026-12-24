@@ -209,7 +209,7 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     expect(container.querySelector('[data-testid="prd-header-banner"]')?.textContent).toContain(
       'Product Specification',
     )
-    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
+    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('true')
     expect(container.querySelector('[aria-label="Document formatting toolbar"]')).toBeNull()
     expect(container.querySelector('[role="listbox"]')).toBeNull()
     expect(container.querySelector('[data-testid="prd-document-frame"]')?.className).toContain(
@@ -269,7 +269,52 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
 
     // Restored cleanly & saved
     expect(container.textContent).not.toContain('configurable intervals')
-    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
+    expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('true')
+  }, 20_000)
+
+  it('edits the accepted canonical Spec through the existing save contract', async () => {
+    const fixtures = createSourceProjectFixtures(TEST_USER.id).map((project) => ({
+      ...project,
+      prdWriteRevision: 0,
+    }))
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: fixtures })
+    const projectService = createMockProjectService()
+    const saveSpy = vi.spyOn(projectService, 'savePrdWorkspace')
+
+    await renderPrdRoute({ projectService })
+    const editorDom = container.querySelector<HTMLElement>('.ProseMirror')
+    expect(editorDom?.getAttribute('contenteditable')).toBe('true')
+
+    const paragraph = editorDom?.querySelector('p')
+    const textNode = paragraph?.firstChild
+    if (!editorDom || !textNode || textNode.nodeType !== Node.TEXT_NODE) {
+      throw new Error('Expected editable ProseMirror text')
+    }
+    await act(async () => {
+      textNode.textContent = `${textNode.textContent ?? ''} Edited directly`
+      editorDom.dispatchEvent(new Event('input', { bubbles: true }))
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    })
+
+    // The debounced autosave persists through the canonical Spec save
+    // contract, not a second persistence path.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700))
+    })
+    await flushUi(16)
+
+    const request = saveSpy.mock.calls.at(-1)?.[0]
+    expect(request?.mutation).toEqual({ kind: 'document' })
+    expect(request?.expectedWriteRevision).toBe(0)
+    expect(JSON.stringify(request?.prdWorkspaceState.document.content)).toContain('Edited directly')
+
+    const persisted = await projectService.getProject({
+      ownerId: TEST_USER.id,
+      projectId: 'proj_fintrack',
+    })
+    expect(JSON.stringify(persisted?.prdWorkspaceState?.document.content)).toContain(
+      'Edited directly',
+    )
   }, 20_000)
 
   it('generates Acceptance Criteria into the AC workspace and handles AC cancellation cleanly', async () => {

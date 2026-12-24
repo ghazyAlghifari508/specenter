@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import type { Editor } from '@tiptap/react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MarkdownManager } from '@tiptap/markdown'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,6 +134,61 @@ function visibleText(element: Element): string {
 }
 
 describe('PRD document rendering', () => {
+  it('keeps the editor read-only by default and enables editing only when requested', async () => {
+    const content = doc({
+      type: 'paragraph',
+      attrs: { blockId: 'p_readonly' },
+      content: [{ type: 'text', text: 'Read-only preview.' }],
+    })
+    const onActiveSectionChange = vi.fn()
+    await act(async () => {
+      root.render(
+        <PrdEditor
+          projectId="proj_render"
+          projectName="Render Fixture"
+          documentId="doc_render"
+          documentRevision="rev_render"
+          initialContent={content}
+          scrollToSectionRequest={null}
+          onActiveSectionChange={onActiveSectionChange}
+        />,
+      )
+    })
+    await vi.waitFor(() => {
+      expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('false')
+    })
+
+    const holder: { editor: Editor | null } = { editor: null }
+    const onContentChange = vi.fn()
+    await act(async () => {
+      root.render(
+        <PrdEditor
+          projectId="proj_render"
+          projectName="Render Fixture"
+          documentId="doc_render"
+          documentRevision="rev_render"
+          initialContent={content}
+          scrollToSectionRequest={null}
+          editable
+          onContentChange={onContentChange}
+          onEditorReady={(instance) => {
+            holder.editor = instance
+          }}
+          onActiveSectionChange={onActiveSectionChange}
+        />,
+      )
+    })
+    await vi.waitFor(() => {
+      expect(container.querySelector('.ProseMirror')?.getAttribute('contenteditable')).toBe('true')
+    })
+    if (!holder.editor) throw new Error('Expected an editor instance')
+    await act(async () => {
+      holder.editor?.view.dispatch(holder.editor.state.tr.insertText(' Edit', 1))
+    })
+    expect(onContentChange).toHaveBeenCalled()
+    expect(JSON.stringify(onContentChange.mock.calls.at(-1)?.[0])).toContain('Edit')
+  })
+
   it('renders a Mermaid diagram block once and never as visible raw source', async () => {
     await renderEditor(
       doc(

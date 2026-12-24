@@ -1,6 +1,7 @@
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { PrdJsonNode, SelectedPrdContext } from '@/schemas/prd'
+import { PrdJsonNodeSchema } from '@/schemas/prd'
 import { PrdDocumentFrame } from '@/features/prd/components/prd-document-frame'
 import { DocumentViewport } from '@/features/prd/components/document-viewport'
 import { PrdHeaderBanner } from '@/features/prd/components/prd-header-banner'
@@ -14,6 +15,10 @@ export interface PrdEditorProps {
   documentRevision: string
   initialContent: PrdJsonNode
   scrollToSectionRequest: { sectionId: string; nonce: number } | null
+  /** Enables direct editing of the canonical document. Defaults to read-only. */
+  editable?: boolean
+  /** Receives the canonical JSON after every accepted user edit. */
+  onContentChange?: (content: PrdJsonNode) => void
   onEditorReady?: (editor: Editor | null) => void
   onActiveSectionChange: (sectionId: string | null) => void
   onEditWithAi?: (context: SelectedPrdContext) => void
@@ -29,6 +34,8 @@ export function PrdEditor({
   documentRevision,
   initialContent,
   scrollToSectionRequest,
+  editable = false,
+  onContentChange,
   onEditorReady,
   onActiveSectionChange,
   onEditWithAi,
@@ -39,13 +46,22 @@ export function PrdEditor({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
   const appliedRevisionRef = useRef<string>(documentRevision)
   const lastProjectRef = useRef<string>(projectId)
+  const onContentChangeRef = useRef(onContentChange)
+  useEffect(() => {
+    onContentChangeRef.current = onContentChange
+  }, [onContentChange])
 
   const editor = useEditor(
     {
       immediatelyRender: false,
       extensions: buildPrdEditorExtensions(),
       content: initialContent,
-      editable: false,
+      editable: editable === true,
+      onUpdate: ({ editor: currentEditor, transaction }) => {
+        if (!transaction.docChanged || !currentEditor.isEditable) return
+        const parsed = PrdJsonNodeSchema.safeParse(currentEditor.getJSON())
+        if (parsed.success) onContentChangeRef.current?.(parsed.data)
+      },
       editorProps: {
         attributes: {
           'aria-label': `${projectName} Product Specification editor`,
@@ -55,6 +71,11 @@ export function PrdEditor({
     },
     [projectId],
   )
+
+  useEffect(() => {
+    // Sync without emitting an update event: editability is not a document edit.
+    editor?.setEditable(editable === true, false)
+  }, [editable, editor])
 
   useEffect(() => {
     onEditorReady?.(editor ?? null)
