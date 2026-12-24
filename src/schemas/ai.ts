@@ -107,6 +107,7 @@ export const AI_FAILURE_REASON_VALUES = [
   'usage-limit',
   'unavailable',
   'interrupted',
+  'wireframe-decision-required',
 ] as const
 export const AiFailureReasonSchema = z.enum(AI_FAILURE_REASON_VALUES)
 export type AiFailureReason = z.infer<typeof AiFailureReasonSchema>
@@ -471,6 +472,7 @@ export const SpecGenerationExecutableInputSchema = z.strictObject({
   expectedHierarchyRevision: z.string().min(1),
   expectedCanvasWriteRevision: z.number().int().min(0),
   expectedWireframeRevision: z.string().min(1).nullable(),
+  expectedWireframeDecision: z.enum(['included', 'skipped']),
   expectedHandoffFingerprint: z.string().min(1),
   /** Present only when an existing Spec document is being regenerated. */
   expectedPrdWriteRevision: z.number().int().min(0).optional(),
@@ -506,6 +508,12 @@ export const StartSpecGenerationInputSchema = z.strictObject({
   /** Present only when regenerating an existing Spec document. */
   expectedPrdWriteRevision: z.number().int().min(0).optional(),
   instruction: z.string().trim().min(1).max(2_000).optional(),
+  /**
+   * Explicit user confirmation to generate the Spec without a Wireframe. The
+   * server persists the canonical skipped decision for the current hierarchy
+   * revision before registering the operation.
+   */
+  confirmWithoutWireframe: z.boolean().optional(),
 })
 export type StartSpecGenerationInput = z.infer<typeof StartSpecGenerationInputSchema>
 

@@ -26,6 +26,7 @@ import type { ConfirmedDiscoveryContext } from '@/schemas/discovery'
 import type { SpecGenerationResultPayload } from '@/schemas/ai'
 import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
 import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
+import { isWireframeSkippedForHierarchy } from '@/features/wireframe/domain/wireframe-decision'
 import {
   assertTransientPayloadWithinLimit,
   parseStoredFeatureCanvas,
@@ -74,6 +75,7 @@ export interface SpecGenerationSource {
     expectedHierarchyRevision: string
     expectedCanvasWriteRevision: number
     expectedWireframeRevision: string | null
+    expectedWireframeDecision: 'included' | 'skipped'
     expectedHandoffFingerprint: string
   }
 }
@@ -118,6 +120,7 @@ export interface SpecSourceExpectation {
   expectedStackRevision: string
   expectedHierarchyRevision: string
   expectedWireframeRevision: string | null
+  expectedWireframeDecision: 'included' | 'skipped'
   expectedHandoffFingerprint: string
   expectedPrdWriteRevision?: number
 }
@@ -147,6 +150,9 @@ export function specSourceDriftFields(input: {
   }
   if (expected.expectedWireframeRevision !== sourceRevision.expectedWireframeRevision) {
     fields.push('wireframeRevision')
+  }
+  if (expected.expectedWireframeDecision !== sourceRevision.expectedWireframeDecision) {
+    fields.push('wireframeDecision')
   }
   if (expected.expectedHandoffFingerprint !== sourceRevision.expectedHandoffFingerprint) {
     fields.push('handoffFingerprint')
@@ -264,6 +270,21 @@ export function resolveSpecGenerationSource(
     }
     wireframe = parsed.data
   }
+  // Wireframe is optional, but the choice must be explicit and canonical. A
+  // Wireframe artifact means "included"; otherwise the project needs a skipped
+  // decision bound to the current hierarchy revision.
+  let wireframeDecision: 'included' | 'skipped'
+  if (wireframe) {
+    wireframeDecision = 'included'
+  } else if (isWireframeSkippedForHierarchy(row.wireframeDecision, canvas.hierarchyRevision)) {
+    wireframeDecision = 'skipped'
+  } else {
+    throw new AiOperationError(
+      'wireframe-decision-required',
+      'Confirm whether to generate the Spec without a Wireframe.',
+      { retryable: false },
+    )
+  }
   return {
     confirmedDiscovery,
     techStackDraft,
@@ -278,6 +299,7 @@ export function resolveSpecGenerationSource(
       expectedHierarchyRevision: canvas.hierarchyRevision,
       expectedCanvasWriteRevision: canvas.writeRevision ?? 0,
       expectedWireframeRevision: wireframe?.revision ?? null,
+      expectedWireframeDecision: wireframeDecision,
       expectedHandoffFingerprint: computeHandoffFingerprint(handoff),
     },
   }

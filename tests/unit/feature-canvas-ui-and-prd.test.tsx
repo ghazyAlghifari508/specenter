@@ -631,6 +631,32 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Generate Spec')
   })
 
+  it('requires an explicit Wireframe decision before generating the Spec', async () => {
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
+    const projectService = createMockProjectService()
+    const prdService = createMockPrdGenerationService()
+
+    const { router } = await renderFeatureCanvasRoute({
+      projectService,
+      prdService,
+      wireframeFailure: true,
+    })
+    await flushUi(4)
+
+    // No Wireframe exists because generation failed, so the user must decide
+    // explicitly whether to continue without one.
+    await clickElement(findButtonByText(container, 'Generate Spec'))
+    await flushUi(2)
+    expect(document.body.textContent).toContain('Generate Spec without a Wireframe?')
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
+
+    // Cancel leaves the user on the Features Map without starting generation.
+    await clickElement(findButtonByText(document.body, 'Cancel'))
+    await flushUi(2)
+    expect(document.body.textContent).not.toContain('Generate Spec without a Wireframe?')
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
+  })
+
   it('opens the PRD workspace directly after the initial PRD commit instead of the read-only canvas', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
     const projectService = createMockProjectService()
@@ -643,6 +669,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
 
     await clickElement(findButtonByText(container, 'Generate Spec'))
+    await flushUi(2)
+    // No Wireframe exists for this project, so Spec generation requires an
+    // explicit canonical decision before registering the operation.
+    expect(document.body.textContent).toContain('Generate Spec without a Wireframe?')
+    await clickElement(findButtonByText(document.body, 'Generate Spec without Wireframe'))
     // Generation navigates to the Spec workspace immediately and keeps the
     // workspace chrome visible while the result is generated and committed.
     const deadline = Date.now() + 6000

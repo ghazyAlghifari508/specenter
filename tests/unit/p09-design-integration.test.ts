@@ -190,7 +190,7 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     // ── Canonical Spec ────────────────────────────────────────────────────
     const startedSpec = await startSpecGenerationForAccount(
       actor.accountId,
-      { projectId },
+      { projectId, confirmWithoutWireframe: true },
       overrides,
       fakeEnqueue,
     )
@@ -884,7 +884,7 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     }
     const specStart = await startSpecGenerationForAccount(
       actor.accountId,
-      { projectId },
+      { projectId, confirmWithoutWireframe: true },
       deterministicOverrides,
       fakeEnqueue,
     )

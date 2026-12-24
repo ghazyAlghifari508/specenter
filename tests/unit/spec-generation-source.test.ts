@@ -49,6 +49,7 @@ const sourceRevision = {
   expectedHierarchyRevision: 'hier_r1',
   expectedCanvasWriteRevision: 4,
   expectedWireframeRevision: null,
+  expectedWireframeDecision: 'skipped',
   expectedHandoffFingerprint: 'fp_1',
 } as const
 
@@ -58,6 +59,7 @@ const sourceExpectation = {
   expectedStackRevision: 'stack_r1',
   expectedHierarchyRevision: 'hier_r1',
   expectedWireframeRevision: null,
+  expectedWireframeDecision: 'skipped',
   expectedHandoffFingerprint: 'fp_1',
 } as const
 
@@ -87,11 +89,13 @@ describe('Spec source drift diagnostics', () => {
         ...sourceRevision,
         expectedHierarchyRevision: 'hier_r2',
         expectedWireframeRevision: 'wf_r1',
+        expectedWireframeDecision: 'included',
       },
       documentWriteRevision: 3,
     })
     expect(fields).toContain('hierarchyRevision')
     expect(fields).toContain('wireframeRevision')
+    expect(fields).toContain('wireframeDecision')
     expect(fields).toContain('prdWriteRevision')
     expect(fields).not.toContain('discoveryRevision')
   })

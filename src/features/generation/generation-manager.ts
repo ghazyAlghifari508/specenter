@@ -101,6 +101,7 @@ export type GenerationFailureKind =
   | 'offline'
   | 'interrupted'
   | 'source-conflict'
+  | 'wireframe-decision'
 
 export interface GenerationProgress {
   prd?: { handoff?: InitialPrdHandoff; provisional?: SpecProvisionalDocument }
@@ -879,6 +880,7 @@ function mapFailureKind(code: unknown): GenerationFailureKind {
   if (code === 'not-applicable' || code === 'missing-prerequisites') return 'precondition'
   if (code === 'interrupted') return 'interrupted'
   if (code === 'stale' || code === 'conflict' || code === 'source-changed') return 'source-conflict'
+  if (code === 'wireframe-decision-required') return 'wireframe-decision'
   return 'generation'
 }
 
@@ -1678,6 +1680,8 @@ export function deriveDesignSkeletonFrames(project: ProjectRecord): { id: string
 export interface StartSpecGenerationArgs {
   project: ProjectRecord
   canvasState: ProjectFeatureCanvasState
+  /** Explicit user confirmation to generate the Spec without a Wireframe. */
+  confirmWithoutWireframe?: boolean
 }
 
 export function startSpecGeneration(
@@ -1694,6 +1698,7 @@ export function startSpecGeneration(
   // Registration is server-authoritative; this keeps the local conversation
   // context and source revision aligned with the same snapshot.
   const canvasState = project.featureCanvasState ?? args.canvasState
+  const confirmWithoutWireframe = args.confirmWithoutWireframe === true
   const sourceRevision = canvasState.hierarchyRevision
   const conversationContext = createSpecGenerationContext(project, canvasState)
   const startConversation = buildGenerationStartMessages(conversationContext)
@@ -1703,7 +1708,8 @@ export function startSpecGeneration(
     conversationContext,
     startConversation,
     sourceRevision,
-    restart: () => startSpecGeneration(projectId, { project, canvasState }),
+    restart: () =>
+      startSpecGeneration(projectId, { project, canvasState, confirmWithoutWireframe }),
     retry: async (_operationId, signal, reportProgress) => {
       // The project revision may have advanced with the just-persisted canvas.
       const latest = (await resolveLatestProject(config)) ?? project
@@ -1713,6 +1719,7 @@ export function startSpecGeneration(
         instruction: startConversation.instruction,
         planTier: config.planTier,
         signal,
+        ...(confirmWithoutWireframe ? { confirmWithoutWireframe: true } : {}),
         delayMs: config.prdDelayMs,
         simulateOutcome: config.simulatePrdOutcome,
         onProgress: (partial) => reportProgress({ prd: { handoff: partial } }),
@@ -1769,6 +1776,28 @@ export function startSpecGeneration(
       applyProjectUpdate(config, updated)
       return updated
     },
+  })
+}
+
+/**
+ * Starts Spec generation after the user explicitly confirms generating without
+ * a Wireframe. The server persists the canonical skipped decision before
+ * registering the operation.
+ */
+export function startSpecGenerationWithoutWireframe(projectId: string): StartGenerationResult {
+  const config = CONFIGS.get(projectId)
+  const project = config ? getCachedProject(config) : null
+  if (!config || !project) {
+    return { ok: false, error: 'Generation is not ready for this project yet.' }
+  }
+  const canvasState = project.featureCanvasState
+  if (!canvasState) {
+    return { ok: false, error: 'The Feature Canvas is not available yet.' }
+  }
+  return startSpecGeneration(projectId, {
+    project,
+    canvasState,
+    confirmWithoutWireframe: true,
   })
 }
 

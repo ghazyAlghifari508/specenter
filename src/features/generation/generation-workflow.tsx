@@ -20,6 +20,7 @@ import {
   startAcGeneration,
   startDesignGeneration,
   startSpecGeneration,
+  startSpecGenerationWithoutWireframe,
   startTaskGeneration,
   subscribeGenerationProject,
   type GenerationOperationsSnapshot,
@@ -125,6 +126,7 @@ export interface GenerationWorkflowValue {
   isActive: (target: GenerationTarget) => boolean
   hasOperation: (target: GenerationTarget) => boolean
   startSpecGeneration: (args: StartSpecGenerationArgs) => StartGenerationResult
+  startSpecGenerationWithoutWireframe: () => StartGenerationResult
   startAcGeneration: (args: StartAcGenerationArgs) => StartGenerationResult
   startDesignGeneration: (args: StartDesignGenerationArgs) => StartGenerationResult
   startTaskGeneration: (args: StartTaskGenerationArgs) => StartGenerationResult
@@ -146,6 +148,7 @@ export function useGenerationWorkflow(projectId: string): GenerationWorkflowValu
     isActive: (target) => isGenerationActive(operations[target]),
     hasOperation: (target) => Boolean(operations[target]),
     startSpecGeneration: (args) => startSpecGeneration(projectId, args),
+    startSpecGenerationWithoutWireframe: () => startSpecGenerationWithoutWireframe(projectId),
     startAcGeneration: (args) => startAcGeneration(projectId, args),
     startDesignGeneration: (args) => startDesignGeneration(projectId, args),
     startTaskGeneration: (args) => startTaskGeneration(projectId, args),

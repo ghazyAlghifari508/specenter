@@ -1,7 +1,16 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GenerationStateScreen } from '@/components/brand'
-import { getButtonClassName } from '@/components/ui/button'
+import { Button, getButtonClassName } from '@/components/ui/button'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import type { ProjectRecord } from '@/schemas/project'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
   useProjectQuery,
@@ -125,6 +134,10 @@ function FeatureCanvasPageContent({
   }, [initialScopeView])
   const [fitViewNonce, setFitViewNonce] = useState(0)
   const [inlineToast, setInlineToast] = useState<string | null>(null)
+  const [pendingWireframeSpecStart, setPendingWireframeSpecStart] = useState<{
+    project: ProjectRecord
+    canvasState: ProjectFeatureCanvasState
+  } | null>(null)
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
@@ -417,6 +430,29 @@ function FeatureCanvasPageContent({
 
   const displayProjectName = rootNode?.title ?? project?.name ?? 'Untitled project'
 
+  const beginSpecGeneration = useCallback(
+    async (
+      projectRecord: ProjectRecord,
+      canonicalCanvas: ProjectFeatureCanvasState,
+      confirmWithoutWireframe: boolean,
+    ) => {
+      const result = generation.startSpecGeneration({
+        project: projectRecord,
+        canvasState: canonicalCanvas,
+        ...(confirmWithoutWireframe ? { confirmWithoutWireframe: true } : {}),
+      })
+      if (!result.ok) {
+        setInlineToast(result.error ?? "Couldn't start Spec generation.")
+        return
+      }
+      await navigate({
+        to: '/projects/$projectId/prd',
+        params: { projectId: projectRecord.id },
+      })
+    },
+    [generation, navigate],
+  )
+
   const executePrdGeneration = useCallback(async () => {
     if (referenceMode) {
       return
@@ -464,24 +500,21 @@ function FeatureCanvasPageContent({
     const refreshed = await projectQuery.refetch()
     const latestProject = refreshed.data ?? project
     // Use the freshly persisted canonical canvas, never a stale local snapshot.
-    const result = generation.startSpecGeneration({
-      project: latestProject,
-      canvasState: latestProject.featureCanvasState ?? canvasState,
-    })
-    if (!result.ok) {
-      setInlineToast(result.error ?? "Couldn't start Spec generation.")
+    const canonicalCanvas = latestProject.featureCanvasState ?? canvasState
+    const decision = latestProject.wireframeDecision
+    const decisionCurrent =
+      decision?.status === 'skipped' &&
+      decision.hierarchyRevision === canonicalCanvas.hierarchyRevision
+    if (!latestProject.wireframeState && !decisionCurrent) {
+      // Wireframe is optional, but the choice must be explicit and canonical.
+      setPendingWireframeSpecStart({ project: latestProject, canvasState: canonicalCanvas })
       return
     }
-
-    await navigate({
-      to: '/projects/$projectId/prd',
-      params: { projectId: project.id },
-    })
+    await beginSpecGeneration(latestProject, canonicalCanvas, false)
   }, [
+    beginSpecGeneration,
     canvasState,
     counts.moduleCount,
-    generation,
-    navigate,
     persistCanvasNow,
     project,
     projectQuery,
@@ -915,6 +948,43 @@ function FeatureCanvasPageContent({
           </div>
         )}
       </CanvasShell>
+      <AlertDialog
+        open={pendingWireframeSpecStart !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingWireframeSpecStart(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Generate Spec without a Wireframe?</AlertDialogTitle>
+            <AlertDialogDescription>
+              No Wireframe has been created for this scope. Generate the Spec from the Features Map
+              only, or go back and create a Wireframe first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setPendingWireframeSpecStart(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                const pending = pendingWireframeSpecStart
+                if (!pending) return
+                setPendingWireframeSpecStart(null)
+                void beginSpecGeneration(pending.project, pending.canvasState, true)
+              }}
+            >
+              Generate Spec without Wireframe
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

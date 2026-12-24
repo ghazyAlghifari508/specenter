@@ -44,6 +44,7 @@ describe.runIf(databaseConfigured && live)('P08 live 9Router Spec and AC generat
     const fixture = await createP08PlanningProject(actor, 'live')
     const started = await startSpecGenerationForAccount(actor.accountId, {
       projectId: fixture.projectId,
+      confirmWithoutWireframe: true,
     })
     if (!started.ok) throw new Error(started.reason)
     const specOperationId = started.operationId

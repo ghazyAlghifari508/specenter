@@ -226,6 +226,10 @@ export function toProjectRecord(row: ProjectRow): CanonicalProjectRecord {
       row.planningStage === 'features' || row.planningStage === 'workspace'
         ? row.wireframeState
         : null,
+    wireframeDecision:
+      row.planningStage === 'features' || row.planningStage === 'workspace'
+        ? row.wireframeDecision
+        : null,
     initialPrdHandoff: row.initialPrdHandoff,
     projectAssistantState: assistantState?.projectAssistantState ?? null,
   })

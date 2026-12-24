@@ -26,7 +26,12 @@ import type {
   SaveSpecDocumentInput,
 } from '@/schemas/workspace'
 import { createServerLogger } from '@/server/logger'
-import { resolveSpecGenerationSource, specSourceDriftFields } from '@/server/ai/spec-generation'
+import { AiOperationError } from '@/server/ai/errors'
+import {
+  resolveSpecGenerationSource,
+  specSourceDriftFields,
+  type SpecGenerationSource,
+} from '@/server/ai/spec-generation'
 import { lockOwnedProjectRow } from './planning-store'
 import { parseStoredConfirmedDiscovery, parseStoredTechStackDraft } from './records'
 import { deriveSpecMainPreview, toPrdVersion } from './workspace-records'
@@ -548,12 +553,23 @@ export async function acceptSpecGenerationRow(input: {
       }
     }
     // Re-verify every canonical planning source against the captured executable input.
-    const source = resolveSpecGenerationSource({
-      row,
-      discoveryDraft: null,
-      confirmedDiscovery: parseStoredConfirmedDiscovery(row),
-      techStackDraft: parseStoredTechStackDraft(row),
-    })
+    let source: SpecGenerationSource
+    try {
+      source = resolveSpecGenerationSource({
+        row,
+        discoveryDraft: null,
+        confirmedDiscovery: parseStoredConfirmedDiscovery(row),
+        techStackDraft: parseStoredTechStackDraft(row),
+      })
+    } catch (error) {
+      if (error instanceof AiOperationError) {
+        if (error.reason === 'wireframe-decision-required') {
+          return failed('stale', 'wireframeDecision')
+        }
+        if (error.reason === 'stale') return failed('stale', error.detail ?? undefined)
+      }
+      throw error
+    }
     const parsedExecutable = SpecGenerationExecutableInputSchema.safeParse(
       operation.executableInput,
     )

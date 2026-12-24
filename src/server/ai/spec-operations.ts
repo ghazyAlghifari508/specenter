@@ -15,7 +15,13 @@ import {
   registerAndEnqueueDurableOperation,
   type DurableEnqueue,
 } from './durable-operations'
-import { resolveAuthorizedSpecProject, sha256Fingerprint } from './context'
+import {
+  parseStoredFeatureCanvas,
+  resolveAuthorizedSpecProject,
+  sha256Fingerprint,
+  type AuthorizedAiProjectContext,
+} from './context'
+import { recordWireframeSkipDecision } from '@/server/projects/planning-artifacts'
 import {
   resolveSpecGenerationSource,
   specStaleError,
@@ -75,11 +81,39 @@ export async function startSpecGenerationForAccount(
 ): Promise<StartDurableTechStackRecommendationResult> {
   const { projectId } = data
   try {
-    const context = await resolveAuthorizedSpecProject(accountId, projectId)
-    // Project/canvas write revisions advance for layout, viewport and other
-    // equivalent saves. Eligibility is defined by the meaningful planning
-    // revisions resolved below, not by those counters.
-    const source = resolveSpecGenerationSource(context)
+    let context: AuthorizedAiProjectContext = await resolveAuthorizedSpecProject(
+      accountId,
+      projectId,
+    )
+    let source: SpecGenerationSource
+    try {
+      // Project/canvas write revisions advance for layout, viewport and other
+      // equivalent saves. Eligibility is defined by the meaningful planning
+      // revisions resolved below, not by those counters.
+      source = resolveSpecGenerationSource(context)
+    } catch (error) {
+      if (
+        error instanceof AiOperationError &&
+        error.reason === 'wireframe-decision-required' &&
+        data.confirmWithoutWireframe === true
+      ) {
+        // Persist the explicit skipped decision for the current hierarchy
+        // revision, then re-resolve from the canonical row. The decision is
+        // recorded before operation registration and never touches the canvas.
+        const canvas = parseStoredFeatureCanvas(context.row)
+        if (!canvas) throw error
+        const recorded = await recordWireframeSkipDecision({
+          ownerId: accountId,
+          projectId,
+          hierarchyRevision: canvas.hierarchyRevision,
+        })
+        if (!recorded.ok) throw error
+        context = await resolveAuthorizedSpecProject(accountId, projectId)
+        source = resolveSpecGenerationSource(context)
+      } else {
+        throw error
+      }
+    }
     const existingDocument = await loadSpecDocument(projectId)
     if (existingDocument) {
       if (
@@ -124,6 +158,7 @@ export async function startSpecGenerationForAccount(
         ...(source.revision.expectedWireframeRevision
           ? { wireframeRevision: source.revision.expectedWireframeRevision }
           : {}),
+        wireframeDecision: source.revision.expectedWireframeDecision,
         ...(existingDocument ? { prdWriteRevision: String(existingDocument.writeRevision) } : {}),
       },
       enqueue,

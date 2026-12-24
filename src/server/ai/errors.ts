@@ -211,6 +211,8 @@ const SAFE_MESSAGE_BY_REASON: Record<AiFailureReason, string> = {
     'Your AI usage limit has been reached. Wait for your allowance to reset or upgrade your plan.',
   unavailable: 'AI generation is temporarily unavailable. Please try again.',
   interrupted: 'Generation was interrupted before it completed. Retry to generate again.',
+  'wireframe-decision-required':
+    'Choose whether to generate the Spec without a Wireframe before continuing.',
 }
 
 export function safeFailureMessage(reason: AiFailureReason): string {

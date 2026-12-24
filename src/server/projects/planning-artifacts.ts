@@ -1,5 +1,5 @@
 ﻿import '@tanstack/react-start/server-only'
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDatabase } from '@/db'
 import { projects } from '@/db/schema'
@@ -28,6 +28,41 @@ import type { ProjectRecordResult } from '@/services/projects'
 import { hasCompletePlanningSourceChain } from './planning-source'
 import { lockOwnedProjectRow } from './planning-store'
 import { toProjectRecord } from './records'
+
+/**
+ * Persists the explicit "generate the Spec without a Wireframe" decision bound
+ * to the current Feature Canvas hierarchy revision. It never modifies the
+ * canvas, its write revision or `hierarchyRevision`.
+ */
+export async function recordWireframeSkipDecision(input: {
+  ownerId: string
+  projectId: string
+  hierarchyRevision: string
+}): Promise<{ ok: true } | { ok: false; reason: 'stale' }> {
+  const now = new Date()
+  const [row] = await getDatabase()
+    .update(projects)
+    .set({
+      wireframeDecision: {
+        status: 'skipped',
+        hierarchyRevision: input.hierarchyRevision,
+        decidedAt: now.toISOString(),
+      },
+      revision: sql`${projects.revision} + 1`,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(projects.id, input.projectId),
+        eq(projects.ownerId, input.ownerId),
+        isNull(projects.deletedAt),
+        inArray(projects.planningStage, ['features', 'workspace']),
+        sql`${projects.featureCanvasState}->>'hierarchyRevision' = ${input.hierarchyRevision}`,
+      ),
+    )
+    .returning({ id: projects.id })
+  return row ? { ok: true } : { ok: false, reason: 'stale' }
+}
 
 const PlanningArtifactInputSchema = z.strictObject({
   projectId: ProjectIdSchema,

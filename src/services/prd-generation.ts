@@ -12,6 +12,7 @@ export type PrdGenerationErrorCode =
   | 'insufficient-usage'
   | 'network-interrupted'
   | 'source-changed'
+  | 'wireframe-decision-required'
   | 'cancelled'
 
 export class PrdGenerationError extends Error {
@@ -31,6 +32,8 @@ export interface GenerateInitialPrdRequest {
   canvasState: ProjectFeatureCanvasState
   /** Concise visible instruction for the generation request. */
   instruction?: string
+  /** Explicit user confirmation to generate the Spec without a Wireframe. */
+  confirmWithoutWireframe?: boolean
   planTier?: 'free' | 'pro' | 'max' | string | null
   signal?: AbortSignal
   delayMs?: number

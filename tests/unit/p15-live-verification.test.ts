@@ -63,6 +63,7 @@ describe.runIf(databaseConfigured && live)(
 
       const started = await startSpecGenerationForAccount(actor.accountId, {
         projectId: fixture.projectId,
+        confirmWithoutWireframe: true,
       })
       if (!started.ok) throw new Error(started.reason)
       const specOperationId = started.operationId

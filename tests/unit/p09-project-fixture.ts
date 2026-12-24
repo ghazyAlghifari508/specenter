@@ -94,7 +94,7 @@ export async function createP09DesignProject(
 
   const startedSpec = await startSpecGenerationForAccount(
     actor.accountId,
-    { projectId: planning.projectId },
+    { projectId: planning.projectId, confirmWithoutWireframe: true },
     overrides,
     fakeEnqueue,
   )
