@@ -58,25 +58,6 @@ async function clickElement(el: HTMLElement | null) {
   })
 }
 
-async function setInputValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const proto =
-    el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
-  await act(async () => {
-    setter?.call(el, value)
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-    el.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-}
-
-async function blurElement(el: HTMLElement) {
-  await act(async () => {
-    el.focus()
-    el.blur()
-  })
-  await flushUi(1)
-}
-
 function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | null {
   return (
     Array.from(container.querySelectorAll('button')).find(
@@ -609,7 +590,7 @@ describe('R4 Wireframe workspace UI', () => {
     expect(persisted?.wireframeState?.canvasState.viewport).toEqual(savedViewport)
   })
 
-  it('edits section layout, copy, name, and order through canonical artifacts and persists defaults', async () => {
+  it('shows read-only section details without exposing structure editing', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
     const projectService = createMockProjectService()
     await renderWireframeRoute({ projectService })
@@ -626,140 +607,50 @@ describe('R4 Wireframe workspace UI', () => {
     await clickElement(listSection ?? null)
     await flushUi(2)
 
-    const editor = container.querySelector<HTMLElement>('[data-testid="wireframe-section-editor"]')
-    expect(editor).not.toBeNull()
-    expect(container.querySelector<HTMLInputElement>('#wireframe-section-title')?.value).toBe(
-      'Ticket list',
-    )
+    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
+    expect(findButtonByText(container, 'Add section')).toBeNull()
+    expect(findButtonByText(container, 'Delete section')).toBeNull()
+    expect(findButtonByText(container, 'Move up')).toBeNull()
+    expect(findButtonByText(container, 'Page Settings')).toBeNull()
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(true)
 
-    // Layout preference is wireframe-owned and changes the rendered structure.
-    const layoutTrigger = editor?.querySelector<HTMLButtonElement>(
-      'button[aria-haspopup="listbox"]',
-    )
-    await clickElement(layoutTrigger ?? null)
-    await flushUi(2)
-    const reportingOption = Array.from(
-      document.body.querySelectorAll<HTMLElement>('[role="option"]'),
-    ).find((option) => option.textContent?.trim() === 'Reporting')
-    await clickElement(reportingOption ?? null)
-    await flushUi(2)
-    expect(listSection?.getAttribute('data-layout-type')).toBe('reporting')
-
-    // Placeholder copy is also wireframe-owned and rendered inside the frame.
-    const copyInput = container.querySelector<HTMLTextAreaElement>('#wireframe-section-copy')
-    expect(copyInput).not.toBeNull()
-    await setInputValue(copyInput!, 'Ticket trends and resolution metrics.')
-    await blurElement(copyInput!)
-    await flushUi(2)
-    expect(listSection?.textContent).toContain('Ticket trends and resolution metrics.')
-    expect(listSection?.getAttribute('data-layout-type')).toBe('reporting')
-
-    // Section rename keeps manual wireframe content.
-    const titleInput = container.querySelector<HTMLInputElement>('#wireframe-section-title')
-    await setInputValue(titleInput!, 'Ticket metrics')
-    await act(async () => {
-      titleInput!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-    })
-    await flushUi(4)
-    expect(listSection?.textContent).toContain('Ticket metrics')
-    expect(listSection?.textContent).toContain('Ticket trends and resolution metrics.')
-    expect(listSection?.getAttribute('data-layout-type')).toBe('reporting')
-
-    // Reorder keeps stable section ids.
-    const moveUp = findButtonByText(editor ?? container, 'Move up')
-    expect(moveUp?.disabled).toBe(false)
-    await clickElement(moveUp)
-    await flushUi(4)
-    const orderedIds = Array.from(
-      ticketsSurface?.querySelectorAll<HTMLElement>('[data-wireframe-section-id]') ?? [],
-    ).map((section) => section.dataset.wireframeSectionId)
-    expect(orderedIds).toEqual(['sec_list', 'sec_search'])
-    expect(listSection?.textContent).toContain('Ticket trends and resolution metrics.')
-    expect(findButtonByText(editor ?? container, 'Move up')?.disabled).toBe(true)
-
-    await flushUi(78)
-    const savedAfterEdits = await projectService.getProject({
+    const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: PROJECT_ID,
     })
-    const savedWireframePage = savedAfterEdits?.wireframeState?.pages.find(
-      (page) => page.pageId === 'page_tickets',
-    )
-    const savedOrderedSections = [...(savedWireframePage?.sectionLayouts ?? [])].sort(
-      (a, b) => a.order - b.order || a.sectionId.localeCompare(b.sectionId),
-    )
-    expect(savedOrderedSections.map((section) => section.sectionId)).toEqual([
-      'sec_list',
-      'sec_search',
+    expect(persisted?.wireframeState?.pages.map((page) => page.pageId)).toEqual([
+      'page_tickets',
+      'page_reports',
     ])
-    expect(savedOrderedSections[0]?.title).toBe('Ticket metrics')
-    const savedManualSection = savedWireframePage?.sectionLayouts.find(
-      (section) => section.sectionId === 'sec_list',
-    )
-    expect(savedManualSection?.layoutType).toBe('reporting')
-    expect(savedManualSection?.content.description).toBe('Ticket trends and resolution metrics.')
-    expect(savedManualSection?.manuallyEdited).toBe(true)
-    expect(savedWireframePage?.name).toBe('Ticket Inbox')
-
-    // Restore default regenerates this section only and persists.
-    await clickElement(findButtonByText(editor ?? container, 'Restore default'))
-    await flushUi(3)
-    expect(listSection?.getAttribute('data-layout-type')).toBe('table-list')
-    expect(listSection?.textContent).not.toContain('Ticket trends and resolution metrics.')
-    expect(listSection?.textContent).toContain('Ticket metrics')
-
-    await flushUi(78)
-    const savedAfterReset = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: PROJECT_ID,
-    })
-    const resetSection = savedAfterReset?.wireframeState?.pages
-      .find((page) => page.pageId === 'page_tickets')
-      ?.sectionLayouts.find((section) => section.sectionId === 'sec_list')
-    expect(resetSection?.layoutType).toBe('table-list')
-    expect(resetSection?.content.description).not.toBe('Ticket trends and resolution metrics.')
   })
 
-  it('deletes the selected page through Page Settings without deleting Scope features or leaving selection behind', async () => {
+  it('does not expose page deletion while keeping Scope features intact', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
     const projectService = createMockProjectService()
     await renderWireframeRoute({ projectService })
     await enterWireframe()
 
-    // Root pages cannot be opened in Page Settings; child pages expose the real
-    // R3 settings action, which is reused by the Wireframe inspector.
     const reportsSurface = container.querySelector<HTMLElement>(
       '[data-testid="wireframe-surface-page_reports"]',
     )
     await clickElement(reportsSurface ?? null)
     await flushUi(2)
-    await clickElement(findButtonByText(container, 'Page Settings'))
-    await flushUi(3)
-    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
-    expect(dialog).not.toBeNull()
+    expect(findButtonByText(container, 'Page Settings')).toBeNull()
+    expect(container.querySelectorAll('[data-testid="wireframe-frame"]')).toHaveLength(2)
 
-    await clickElement(findButtonByText(dialog ?? document.body, 'Delete page'))
-    await flushUi(2)
-    await clickElement(findButtonByText(dialog ?? document.body, 'Delete page'))
-    await flushUi(6)
-
-    expect(
-      container.querySelector('[data-testid="wireframe-frame"][data-frame-id="page_reports"]'),
-    ).toBeNull()
-    expect(container.querySelector('aside[aria-label="Page inspector"]')).toBeNull()
-    expect(container.querySelectorAll('[data-testid="wireframe-frame"]')).toHaveLength(1)
-
-    await flushUi(78)
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: PROJECT_ID,
     })
-    expect(persisted?.wireframeState?.pages.map((page) => page.pageId)).toEqual(['page_tickets'])
+    expect(persisted?.wireframeState?.pages.map((page) => page.pageId)).toEqual([
+      'page_tickets',
+      'page_reports',
+    ])
     expect(persisted?.featureCanvasState?.nodes.map((node) => node.id)).toContain('feat_inbox')
     expect(persisted?.featureCanvasState?.nodes.map((node) => node.id)).toContain('feat_reports')
   })
 
-  it('adds and deletes sections directly in Wireframe', async () => {
+  it('does not expose section add or delete controls in Wireframe', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedProject()] })
     const projectService = createMockProjectService()
     await renderWireframeRoute({ projectService })
@@ -770,22 +661,12 @@ describe('R4 Wireframe workspace UI', () => {
     )
     await clickElement(ticketsSurface ?? null)
     await flushUi(2)
-    await clickElement(findButtonByText(container, 'Add section'))
-    await flushUi(3)
+    expect(findButtonByText(container, 'Add section')).toBeNull()
+    expect(findButtonByText(container, 'Delete section')).toBeNull()
+    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
     const sections = Array.from(
       ticketsSurface?.querySelectorAll<HTMLElement>('[data-wireframe-section-id]') ?? [],
     )
-    expect(sections).toHaveLength(3)
-    const newSectionId = sections[2]?.dataset.wireframeSectionId
-    expect(newSectionId).toBeDefined()
-    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).not.toBeNull()
-
-    await clickElement(findButtonByText(container, 'Delete section'))
-    await flushUi(3)
-    expect(
-      Array.from(
-        ticketsSurface?.querySelectorAll<HTMLElement>('[data-wireframe-section-id]') ?? [],
-      ),
-    ).toHaveLength(2)
+    expect(sections).toHaveLength(2)
   })
 })

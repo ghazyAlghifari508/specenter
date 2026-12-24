@@ -24,9 +24,7 @@ import {
   getVisibleSubfeatureGroups,
 } from '../domain/hierarchy-selectors'
 import { MAX_CAPABILITY_BEHAVIOR_PREVIEW } from '../domain/hierarchy-schema'
-import type { CanvasToolMode } from '../store/feature-canvas-store'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
-import { FloatingTools } from './floating-tools'
 import { ReactFlowAdaptiveGridBackground } from './react-flow-adaptive-grid-background'
 import { FeatureCanvasNode } from './nodes/feature-node'
 import { ModuleCanvasNode } from './nodes/module-node'
@@ -43,14 +41,11 @@ export interface FeatureFlowProps {
   positions: Record<string, NodePosition>
   collapsedIds: readonly string[]
   selectedNodeIds: readonly string[]
-  toolMode: CanvasToolMode
   fitViewNonce: number
   viewport?: ViewportState | null
   onSelectNodes: (nodeIds: string[], openInspector?: boolean) => void
   onToggleCollapse: (nodeId: string) => void
-  onChangeToolMode: (mode: CanvasToolMode) => void
   onViewportChange: (viewport: ViewportState) => void
-  onEscapeShortcut: () => void
 }
 
 function FeatureFlowCanvasInner({
@@ -58,19 +53,15 @@ function FeatureFlowCanvasInner({
   positions,
   collapsedIds,
   selectedNodeIds,
-  toolMode,
   fitViewNonce,
   viewport,
   onSelectNodes,
   onToggleCollapse,
-  onChangeToolMode,
   onViewportChange,
-  onEscapeShortcut,
 }: FeatureFlowProps) {
   const reactFlow = useReactFlow()
   const { resolvedTheme } = useTheme()
   const [zoom, setZoom] = useState(1)
-  const [spacePressed, setSpacePressed] = useState(false)
   const [viewAllFeatureId, setViewAllFeatureId] = useState<string | null>(null)
   const didInitialFitRef = useRef(false)
 
@@ -194,7 +185,7 @@ function FeatureFlowCanvasInner({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        type: 'straight',
+        type: 'default',
         selectable: false,
         focusable: false,
         style: {
@@ -205,69 +196,6 @@ function FeatureFlowCanvasInner({
     }
     return result
   }, [visibleProjection.visibleNodes, visibleProjection.edges])
-
-  // Trackpad/gesture & Space-pan lifecycle with blur cleanup
-  useEffect(() => {
-    function isEditableTarget(target: EventTarget | null): boolean {
-      if (!(target instanceof HTMLElement)) {
-        return false
-      }
-      const tag = target.tagName
-      return (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        target.isContentEditable ||
-        Boolean(target.closest('[role="dialog"], [role="alertdialog"]'))
-      )
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (isEditableTarget(event.target)) {
-        return
-      }
-
-      const isMod = event.metaKey || event.ctrlKey
-
-      if (event.code === 'Space' && !event.repeat) {
-        setSpacePressed(true)
-        return
-      }
-
-      if (!isMod && event.key.toLowerCase() === 'v') {
-        onChangeToolMode('select')
-        return
-      }
-
-      if (!isMod && event.key.toLowerCase() === 'h') {
-        onChangeToolMode('pan')
-        return
-      }
-
-      if (event.key === 'Escape') {
-        onEscapeShortcut()
-      }
-    }
-
-    function handleKeyUp(event: KeyboardEvent) {
-      if (event.code === 'Space') {
-        setSpacePressed(false)
-      }
-    }
-
-    function handleWindowBlur() {
-      setSpacePressed(false)
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-    window.addEventListener('blur', handleWindowBlur)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-      window.removeEventListener('blur', handleWindowBlur)
-    }
-  }, [onChangeToolMode, onEscapeShortcut])
 
   // Restore the saved viewport or fit the hierarchy on first mount. Large
   // graphs focus the first area branch instead of zooming out to unreadable
@@ -371,13 +299,9 @@ function FeatureFlowCanvasInner({
       duration: 220,
     })
   }, [reactFlow, selectedNodeIds])
-
-  const isPanMode = toolMode === 'pan' || spacePressed
-
   return (
     <div
       data-testid="feature-flow-container"
-      data-tool-mode={isPanMode ? 'pan' : 'select'}
       className="feature-canvas-surface relative h-full w-full overflow-hidden"
     >
       <ReactFlow
@@ -392,8 +316,8 @@ function FeatureFlowCanvasInner({
         zoomOnPinch={true}
         panActivationKeyCode="Space"
         zoomActivationKeyCode={['Control', 'Meta']}
-        panOnDrag={isPanMode ? true : [1, 2]}
-        selectionOnDrag={!isPanMode}
+        panOnDrag={[1, 2]}
+        selectionOnDrag
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         deleteKeyCode={null}
         nodesConnectable={false}
@@ -444,16 +368,6 @@ function FeatureFlowCanvasInner({
           className="hidden sm:block"
         />
       </ReactFlow>
-
-      {/* Left Floating Tools */}
-      <div className="pointer-events-none absolute top-4 left-4 z-20">
-        <div className="pointer-events-auto">
-          <FloatingTools
-            toolMode={isPanMode ? 'pan' : 'select'}
-            onChangeToolMode={onChangeToolMode}
-          />
-        </div>
-      </div>
 
       {/* Bottom Zoom Controls — centered on the full workspace so the right
           inspector never shifts the camera controls. */}

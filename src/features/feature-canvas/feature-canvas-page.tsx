@@ -1,21 +1,13 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  GENERATION_STATE_VISIBILITY_DELAY_MS,
-  GenerationState,
-  GenerationStateScreen,
-} from '@/components/brand'
-import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
+import { GenerationStateScreen } from '@/components/brand'
 import { getButtonClassName } from '@/components/ui/button'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
   useProjectQuery,
   useSaveFeatureCanvasMutation,
-  useCompleteTechStackMutation,
 } from '@/features/projects/hooks/use-projects'
-import type { ProjectRecord } from '@/schemas/project'
 import { normalizeTaskViewId } from '@/schemas/task'
-import type { ProjectTechStackDraft } from '@/schemas/tech-stack'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import { serverProjectService } from '@/services/project-client'
 import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
@@ -24,8 +16,7 @@ import {
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
 import type { ProjectService } from '@/services/projects'
-import { TechStackOperationError, type TechStackService } from '@/services/tech-stack'
-import { serverTechStackService } from '@/services/tech-stack-client'
+import type { WireframeGenerationService } from '@/services/wireframe-generation-client'
 import { useSessionStore } from '@/stores/session'
 import {
   CanvasShell,
@@ -36,30 +27,15 @@ import { FeatureFlow } from './components/feature-flow'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
-import { ScopeDialogs, type ScopeDialog } from './components/scope-dialogs'
 import { WireframePageInspector } from '@/features/wireframe/components/wireframe-page-inspector'
-import { WireframePageSettingsDialog } from '@/features/wireframe/components/wireframe-page-settings-dialog'
 import { WireframeWorkspaceView } from '@/features/wireframe/components/wireframe-workspace-view'
 import { useWireframeWorkspace } from '@/features/wireframe/hooks/use-wireframe-workspace'
-import type {
-  FeatureHierarchyNode,
-  FeaturePriority,
-  ProjectFeatureCanvasState,
-} from './domain/hierarchy-schema'
-import { computeHierarchyRevision, FEATURE_CANVAS_LAYOUT_VERSION } from './domain/hierarchy-schema'
-import {
-  commandAddNode,
-  commandDeleteBranches,
-  commandReorderNode,
-  commandUpdateNode,
-  type CommandResult,
-} from './domain/hierarchy-commands'
+import type { FeatureHierarchyNode, ProjectFeatureCanvasState } from './domain/hierarchy-schema'
+import { FEATURE_CANVAS_LAYOUT_VERSION } from './domain/hierarchy-schema'
 import {
   buildInitialCanvasStateFromHandoff,
-  filterExcludedCandidateNodes,
   computeDeterministicHierarchyPositions,
   computeHierarchyCounts,
-  getScopeExclusions,
   getVisibleHierarchyProjection,
 } from './domain/hierarchy-selectors'
 import { validateHierarchy } from './domain/hierarchy-validation'
@@ -73,90 +49,11 @@ export interface FeatureCanvasPageProps {
   referenceMode?: boolean
   onReferenceBack?: () => void
   projectService?: ProjectService
-  techStackService?: TechStackService
   prdGenerationService?: PrdGenerationService
   prdDelayMs?: number
   simulatePrdOutcome?: PrdGenerationOutcome
   planTier?: 'free' | 'pro' | 'max' | string
-}
-
-function mergeUpdatedRequirements(
-  current: ProjectFeatureCanvasState,
-  project: ProjectRecord,
-  nextDiscoveryRevision: string,
-  nextStackRevision: string,
-): ProjectFeatureCanvasState {
-  const candidate = buildInitialCanvasStateFromHandoff(project)
-  if (!candidate) {
-    return {
-      ...current,
-      discoveryRevision: nextDiscoveryRevision,
-      stackRevision: nextStackRevision,
-      updatedAt: new Date().toISOString(),
-    }
-  }
-
-  const existingIds = new Set(current.nodes.map((n) => n.id))
-  const existingTitles = new Set(current.nodes.map((n) => `${n.kind}:${n.title.toLowerCase()}`))
-  const nextNodes = [...current.nodes]
-  const nextPositions = { ...current.positions }
-
-  const candidateNodes = filterExcludedCandidateNodes(candidate.nodes, getScopeExclusions(current))
-  for (const node of candidateNodes) {
-    if (node.kind === 'project') {
-      continue
-    }
-    const key = `${node.kind}:${node.title.toLowerCase()}`
-    if (existingIds.has(node.id) || existingTitles.has(key)) {
-      continue
-    }
-    const parentExists = !node.parentId || nextNodes.some((n) => n.id === node.parentId)
-    if (!parentExists) {
-      continue
-    }
-    nextNodes.push(node)
-    if (candidate.positions[node.id]) {
-      nextPositions[node.id] = candidate.positions[node.id]!
-    }
-  }
-
-  return {
-    ...current,
-    nodes: nextNodes,
-    positions: nextPositions,
-    discoveryRevision: nextDiscoveryRevision,
-    stackRevision: nextStackRevision,
-    hierarchyRevision: computeHierarchyRevision(nextNodes, getScopeExclusions(current)),
-    partialGeneration: null,
-    updatedAt: new Date().toISOString(),
-  }
-}
-
-function getTechStackDraftForRegeneration(project: ProjectRecord): ProjectTechStackDraft | null {
-  if (project.techStackDraft) {
-    return project.techStackDraft
-  }
-
-  const handoff = project.featureGenerationHandoff
-  if (!handoff) {
-    return null
-  }
-
-  return {
-    projectId: project.id,
-    discoveryRevision: handoff.discoveryRevision,
-    stackRevision: handoff.stackRevision,
-    categories: handoff.categories,
-    baseline: null,
-    selections: handoff.selections,
-    customTechnologies: handoff.customTechnologies,
-    compatibility: {
-      stackRevision: handoff.stackRevision,
-      status: 'unverified',
-      issues: [],
-    },
-    updatedAt: handoff.generatedAt,
-  }
+  wireframeGenerationService?: WireframeGenerationService
 }
 
 export function FeatureCanvasPage(props: FeatureCanvasPageProps) {
@@ -183,7 +80,7 @@ function FeatureCanvasPageContent({
   referenceMode = false,
   onReferenceBack,
   projectService = serverProjectService,
-  techStackService = serverTechStackService,
+  wireframeGenerationService,
 }: FeatureCanvasPageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -192,13 +89,11 @@ function FeatureCanvasPageContent({
 
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const saveMutation = useSaveFeatureCanvasMutation(ownerId, projectService)
-  const completeStackMutation = useCompleteTechStackMutation(ownerId, projectService)
 
   const storeProjectId = useFeatureCanvasStore((s) => s.projectId)
   const canvasState = useFeatureCanvasStore((s) => s.canvasState)
   const selectedNodeIds = useFeatureCanvasStore((s) => s.selectedNodeIds)
   const inspectorOpen = useFeatureCanvasStore((s) => s.inspectorOpen)
-  const toolMode = useFeatureCanvasStore((s) => s.toolMode)
   const saveStatus = useFeatureCanvasStore((s) => s.saveStatus)
   const saveErrorMessage = useFeatureCanvasStore((s) => s.saveErrorMessage)
 
@@ -211,16 +106,12 @@ function FeatureCanvasPageContent({
   const setSelection = useFeatureCanvasStore((s) => s.setSelection)
   const clearSelection = useFeatureCanvasStore((s) => s.clearSelection)
   const setInspectorOpen = useFeatureCanvasStore((s) => s.setInspectorOpen)
-  const setToolMode = useFeatureCanvasStore((s) => s.setToolMode)
   const setViewport = useFeatureCanvasStore((s) => s.setViewport)
   const markSaving = useFeatureCanvasStore((s) => s.markSaving)
   const markSaved = useFeatureCanvasStore((s) => s.markSaved)
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
   const [scopeView, setScopeView] = useState<ScopeView>('map')
-  const [scopeDialog, setScopeDialog] = useState<ScopeDialog | null>(null)
-  const [isRegeneratingFeatures, setIsRegeneratingFeatures] = useState(false)
-  const [isFeatureGenerationVisible, setIsFeatureGenerationVisible] = useState(false)
   const [fitViewNonce, setFitViewNonce] = useState(0)
   const [inlineToast, setInlineToast] = useState<string | null>(null)
   const [isOnline, setIsOnline] = useState(() =>
@@ -230,13 +121,8 @@ function FeatureCanvasPageContent({
   const initialLayoutProjectRef = useRef<string | null>(null)
   const lastAutoLayoutRevisionRef = useRef<string | null>(null)
   const lastCollapsedSignatureRef = useRef('')
-  const featureGenerationAbortRef = useRef<AbortController | null>(null)
-  const featureGenerationTokenRef = useRef(0)
-  const featureGenerationInFlightRef = useRef(false)
-  const featureGenerationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const project = projectQuery.data ?? null
-  const [wireframeSettingsPageId, setWireframeSettingsPageId] = useState<string | null>(null)
   const wireframe = useWireframeWorkspace({
     project,
     canvasState,
@@ -244,6 +130,7 @@ function FeatureCanvasPageContent({
     projectService,
     referenceMode,
     initialize: projectService !== serverProjectService || scopeView === 'wireframe',
+    ...(wireframeGenerationService ? { wireframeGenerationService } : {}),
   })
 
   // Hydrate Feature Canvas store once per project load cleanly (persisting existing edits!)
@@ -279,10 +166,6 @@ function FeatureCanvasPageContent({
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
-      if (featureGenerationTimerRef.current) {
-        clearTimeout(featureGenerationTimerRef.current)
-      }
-      featureGenerationAbortRef.current?.abort()
     }
   }, [])
 
@@ -498,289 +381,6 @@ function FeatureCanvasPageContent({
 
   const displayProjectName = rootNode?.title ?? project?.name ?? 'Untitled project'
 
-  const applyScopeCommand = useCallback(
-    (result: CommandResult & { createdNodeId?: string }): string | undefined => {
-      if (!result.ok || !result.nextState) {
-        return result.error ?? 'Could not complete this change.'
-      }
-      applyCanvasState(result.nextState)
-      return undefined
-    },
-    [applyCanvasState],
-  )
-
-  const handleScopeAddNode = useCallback(
-    (payload: {
-      kind: 'module' | 'feature' | 'subfeature'
-      parentId: string | null
-      title: string
-      description: string
-      priority: FeaturePriority | null
-    }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      const parentId =
-        payload.kind === 'module'
-          ? (canvasState.nodes.find((n) => n.kind === 'project')?.id ?? payload.parentId ?? '')
-          : (payload.parentId ?? '')
-      const error = applyScopeCommand(
-        commandAddNode(canvasState, {
-          kind: payload.kind,
-          parentId,
-          title: payload.title,
-          description: payload.description,
-          priority: payload.priority,
-        }),
-      )
-      return error
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeEditNode = useCallback(
-    (payload: {
-      nodeId: string
-      title: string
-      description: string
-      priority: FeaturePriority | null
-      parentId: string | null
-    }): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      return applyScopeCommand(
-        commandUpdateNode(canvasState, {
-          nodeId: payload.nodeId,
-          title: payload.title,
-          description: payload.description,
-          priority: payload.priority,
-          parentId: payload.parentId,
-        }),
-      )
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeChangePriority = useCallback(
-    (nodeId: string, priority: FeaturePriority | null) => {
-      if (referenceMode || !canvasState) return
-      const node = canvasState.nodes.find((n) => n.id === nodeId)
-      if (!node) return
-      const error = applyScopeCommand(
-        commandUpdateNode(canvasState, {
-          nodeId,
-          title: node.title,
-          description: node.description,
-          priority,
-          parentId: node.parentId,
-        }),
-      )
-      if (error) setInlineToast(error)
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeMoveNode = useCallback(
-    (nodeId: string, direction: 'up' | 'down') => {
-      if (referenceMode || !canvasState) return
-      const error = applyScopeCommand(commandReorderNode(canvasState, nodeId, direction))
-      if (error) setInlineToast(error)
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const handleScopeDeleteNode = useCallback(
-    (nodeId: string): string | undefined => {
-      if (referenceMode || !canvasState) return 'This scope is read-only.'
-      return applyScopeCommand(commandDeleteBranches(canvasState, [nodeId]))
-    },
-    [applyScopeCommand, canvasState, referenceMode],
-  )
-
-  const openAddChildDialog = useCallback((node: FeatureHierarchyNode) => {
-    if (node.kind === 'subfeature') {
-      return
-    }
-    const nodeKind: 'module' | 'feature' | 'subfeature' =
-      node.kind === 'project' ? 'module' : node.kind === 'module' ? 'feature' : 'subfeature'
-    setScopeDialog({ kind: 'add-node', nodeKind, parentId: node.id })
-  }, [])
-
-  const handleUpdateFeaturesFromRequirements = useCallback(() => {
-    if (referenceMode) {
-      return
-    }
-    if (!project || !canvasState || !project.confirmedDiscovery || !project.techStackDraft) {
-      return
-    }
-    const nextDiscoveryRev = computeDiscoveryRevision(project.confirmedDiscovery)
-    const nextStackRev = computeStackRevision(project.techStackDraft)
-    const merged = mergeUpdatedRequirements(canvasState, project, nextDiscoveryRev, nextStackRev)
-    applyCanvasState(merged)
-    void runAutoLayout()
-  }, [applyCanvasState, canvasState, project, referenceMode, runAutoLayout])
-
-  const handleRegenerateHierarchy = useCallback(async () => {
-    if (referenceMode) {
-      return
-    }
-    if (featureGenerationInFlightRef.current) {
-      return
-    }
-    const confirmedDiscovery =
-      project?.confirmedDiscovery ?? project?.featureGenerationHandoff?.confirmedDiscovery
-    const techStackDraft = project ? getTechStackDraftForRegeneration(project) : null
-    if (!project || !confirmedDiscovery || !techStackDraft) {
-      setInlineToast('Complete Discovery and Tech Stack before regenerating the hierarchy.')
-      return
-    }
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setInlineToast('Reconnect to regenerate the feature hierarchy.')
-      return
-    }
-
-    const current = useFeatureCanvasStore.getState().canvasState
-    if (!current) {
-      setInlineToast('The feature hierarchy is still loading. Try again in a moment.')
-      return
-    }
-    const currentCounts = computeHierarchyCounts(current.nodes)
-    if (validateHierarchy(current.nodes).valid && currentCounts.moduleCount > 0) {
-      setInlineToast('This hierarchy is valid, so it was left unchanged.')
-      return
-    }
-
-    const controller = new AbortController()
-    featureGenerationAbortRef.current = controller
-    featureGenerationInFlightRef.current = true
-    const token = ++featureGenerationTokenRef.current
-    const expectedRevision = current.hierarchyRevision
-    setInlineToast(null)
-    setIsRegeneratingFeatures(true)
-    setIsFeatureGenerationVisible(false)
-    if (featureGenerationTimerRef.current) {
-      clearTimeout(featureGenerationTimerRef.current)
-    }
-    featureGenerationTimerRef.current = setTimeout(() => {
-      featureGenerationTimerRef.current = null
-      setIsFeatureGenerationVisible(true)
-    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
-
-    try {
-      const useDurableService = techStackService === serverTechStackService
-      let generationProject = project
-      if (useDurableService) {
-        const store = useFeatureCanvasStore.getState()
-        if (store.saveStatus !== 'saved' && !(await persistCanvasNow(current))) return
-        if (controller.signal.aborted) return
-        const persisted = await projectService.getProject({ ownerId, projectId: project.id })
-        if (!persisted || persisted.featureCanvasState?.hierarchyRevision !== expectedRevision) {
-          throw new Error('Reload the Features Map before regenerating its saved scope.')
-        }
-        if (controller.signal.aborted) return
-        generationProject = persisted
-      }
-      const handoff = await techStackService.generateFeatures({
-        projectId: project.id,
-        projectName: project.name,
-        confirmedDiscovery,
-        draft: techStackDraft,
-        operationId: globalThis.crypto.randomUUID(),
-        expectedStackWriteRevision: generationProject.techStackWriteRevision,
-        signal: controller.signal,
-      })
-
-      if (controller.signal.aborted || featureGenerationTokenRef.current !== token) {
-        return
-      }
-
-      const latest = useFeatureCanvasStore.getState().canvasState
-      if (!latest || latest.hierarchyRevision !== expectedRevision) {
-        setInlineToast('The hierarchy changed during regeneration. Your latest changes were kept.')
-        return
-      }
-
-      if (useDurableService) {
-        const accepted = await completeStackMutation.mutateAsync({
-          projectId: project.id,
-          techStackDraft,
-          featureGenerationHandoff: handoff,
-          expectedRevision: generationProject.revision,
-          expectedWriteRevision: generationProject.techStackWriteRevision,
-        })
-        if (
-          !controller.signal.aborted &&
-          featureGenerationTokenRef.current === token &&
-          accepted.featureCanvasState
-        ) {
-          initializeProjectCanvas(project.id, accepted.featureCanvasState)
-        }
-        return
-      }
-
-      const regeneratedBase = buildInitialCanvasStateFromHandoff({
-        ...project,
-        featureGenerationHandoff: handoff,
-      })
-      const preservedExclusions = getScopeExclusions(latest)
-      const regenerated = regeneratedBase
-        ? {
-            ...regeneratedBase,
-            nodes: filterExcludedCandidateNodes(regeneratedBase.nodes, preservedExclusions),
-            scopeExclusions: preservedExclusions,
-          }
-        : null
-      if (regenerated) {
-        regenerated.hierarchyRevision = computeHierarchyRevision(
-          regenerated.nodes,
-          preservedExclusions,
-        )
-      }
-      if (
-        !regenerated ||
-        !validateHierarchy(regenerated.nodes).valid ||
-        computeHierarchyCounts(regenerated.nodes).moduleCount === 0
-      ) {
-        throw new Error('The feature generator returned an incomplete hierarchy.')
-      }
-
-      applyCanvasState(regenerated)
-      const didSave = await persistCanvasNow(regenerated)
-      if (!didSave) {
-        setInlineToast('The new hierarchy is ready, but it could not be saved yet.')
-      }
-    } catch (error) {
-      if (controller.signal.aborted || featureGenerationTokenRef.current !== token) {
-        return
-      }
-      setInlineToast(
-        error instanceof TechStackOperationError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : 'Could not regenerate the feature hierarchy. Try again.',
-      )
-    } finally {
-      if (featureGenerationTokenRef.current === token) {
-        featureGenerationInFlightRef.current = false
-        featureGenerationAbortRef.current = null
-        if (featureGenerationTimerRef.current) {
-          clearTimeout(featureGenerationTimerRef.current)
-          featureGenerationTimerRef.current = null
-        }
-        setIsRegeneratingFeatures(false)
-        setIsFeatureGenerationVisible(false)
-      }
-    }
-  }, [
-    applyCanvasState,
-    completeStackMutation,
-    initializeProjectCanvas,
-    ownerId,
-    persistCanvasNow,
-    project,
-    projectService,
-    referenceMode,
-    techStackService,
-  ])
-
   const executePrdGeneration = useCallback(async () => {
     if (referenceMode) {
       return
@@ -793,14 +393,24 @@ function FeatureCanvasPageContent({
       return
     }
     if (counts.moduleCount === 0) {
-      setInlineToast('Regenerate the feature hierarchy before generating the Spec.')
+      setInlineToast('This scope is incomplete. Return to Tech Stack to regenerate it.')
       return
     }
 
-    if (saveStatus === 'dirty' || saveStatus === 'error') {
+    // Flush every pending Scope save before reading the canonical project. A
+    // save that is still in flight must be awaited, not skipped, or its write
+    // revision bump would race the Spec operation registration.
+    if (saveStatus !== 'saved') {
       const saved = await persistCanvasNow(canvasState)
       if (!saved) {
         setInlineToast("Couldn't save your scope before generating the Spec.")
+        return
+      }
+    }
+    if (wireframe.state) {
+      const saved = await wireframe.persistNow()
+      if (!saved) {
+        setInlineToast("Couldn't save Wireframe changes before generating the Spec.")
         return
       }
     }
@@ -814,16 +424,11 @@ function FeatureCanvasPageContent({
       )
       return
     }
-    if (wireframe.state && wireframe.saveStatus !== 'saved') {
-      const saved = await wireframe.persistNow()
-      if (!saved) {
-        setInlineToast("Couldn't save Wireframe changes before generating the Spec.")
-        return
-      }
-    }
 
+    const refreshed = await projectQuery.refetch()
+    const latestProject = refreshed.data ?? project
     const result = generation.startSpecGeneration({
-      project: wireframe.state ? { ...project, wireframeState: wireframe.state } : project,
+      project: latestProject,
       canvasState,
     })
     if (!result.ok) {
@@ -842,6 +447,7 @@ function FeatureCanvasPageContent({
     navigate,
     persistCanvasNow,
     project,
+    projectQuery,
     projectService,
     referenceMode,
     saveStatus,
@@ -954,34 +560,6 @@ function FeatureCanvasPageContent({
     )
   }
 
-  if (isRegeneratingFeatures && isFeatureGenerationVisible) {
-    return (
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <ProjectHeader
-          projectLabel={displayProjectName}
-          mode="features"
-          activeStage="features"
-          completedStages={['idea', 'discovery', 'tech-stack']}
-          persistenceStatus={saveStatus}
-          persistenceNearProject
-          workspaceNavigation={
-            returnTo
-              ? { label: 'Back to workspace', onBack: () => void handleBackToWorkspace() }
-              : undefined
-          }
-          hideStageIndicator={Boolean(returnTo)}
-          onRetrySave={() => canvasState && void persistCanvasNow(canvasState)}
-          onSaveAndExit={() => void handleSaveAndExit()}
-          isSavingExit={isSavingAndExiting || isRegeneratingFeatures}
-          stageClassName="hidden lg:flex"
-        />
-        <main className="flex flex-1 items-center justify-center">
-          <GenerationState operation="features" />
-        </main>
-      </div>
-    )
-  }
-
   const activeNodes = canvasState?.nodes ?? []
   const collapsedIds = canvasState?.collapsedIds ?? []
   const activeSaveStatus = scopeView === 'wireframe' ? wireframe.saveStatus : saveStatus
@@ -1011,11 +589,14 @@ function FeatureCanvasPageContent({
         ? 'Scope hierarchy is incomplete'
         : 'Some capabilities need a valid parent',
       description: validation.valid
-        ? 'Generate a complete hierarchy from the project requirements before creating a Spec.'
-        : 'Regenerate the hierarchy from confirmed requirements before creating a Spec.',
-      actionLabel: 'Regenerate hierarchy',
-      onAction: () => void handleRegenerateHierarchy(),
-      actionBusy: isRegeneratingFeatures,
+        ? 'Return to Tech Stack to regenerate a complete hierarchy before creating a Spec.'
+        : 'Return to Tech Stack to regenerate the hierarchy from confirmed requirements.',
+      actionLabel: 'Review Tech Stack',
+      onAction: () =>
+        void navigate({
+          to: '/projects/$projectId/tech-stack',
+          params: { projectId: project.id },
+        }),
     }
   } else if (!isOnline) {
     activeBanner = {
@@ -1037,17 +618,26 @@ function FeatureCanvasPageContent({
     activeBanner = {
       kind: 'requirements-changed',
       title: 'Requirements changed',
-      description: 'Discovery or Tech Stack changed since this scope was generated.',
-      actionLabel: 'Update scope',
-      onAction: handleUpdateFeaturesFromRequirements,
+      description:
+        'Discovery or Tech Stack changed since this scope was generated. Review Tech Stack to regenerate it.',
+      actionLabel: 'Review Tech Stack',
+      onAction: () =>
+        void navigate({
+          to: '/projects/$projectId/tech-stack',
+          params: { projectId: project.id },
+        }),
     }
   } else if (canvasState?.partialGeneration) {
     activeBanner = {
       kind: 'partial-generation',
       title: 'Partial scope generation',
-      description: `${canvasState.partialGeneration.generatedCount} of ${canvasState.partialGeneration.expectedCount} areas were generated.`,
-      actionLabel: 'Retry',
-      onAction: handleUpdateFeaturesFromRequirements,
+      description: `${canvasState.partialGeneration.generatedCount} of ${canvasState.partialGeneration.expectedCount} areas were generated. Review Tech Stack to regenerate the scope.`,
+      actionLabel: 'Review Tech Stack',
+      onAction: () =>
+        void navigate({
+          to: '/projects/$projectId/tech-stack',
+          params: { projectId: project.id },
+        }),
     }
   }
 
@@ -1074,12 +664,6 @@ function FeatureCanvasPageContent({
           node={singleSelectedNode}
           allNodes={activeNodes}
           collapsed={collapsedIds.includes(singleSelectedNode.id)}
-          editable={!referenceMode}
-          onChangePriority={handleScopeChangePriority}
-          onEditNode={(node) => setScopeDialog({ kind: 'edit-node', nodeId: node.id })}
-          onAddChild={openAddChildDialog}
-          onMoveNode={handleScopeMoveNode}
-          onDeleteNode={(node) => setScopeDialog({ kind: 'delete-node', nodeId: node.id })}
           onClose={() => setInspectorOpen(false)}
           onSelectNode={(targetId) => setSelection([targetId], { openInspector: true })}
           onToggleCollapse={toggleCollapseNode}
@@ -1116,40 +700,14 @@ function FeatureCanvasPageContent({
         key={selectedWireframePage.pageId}
         page={selectedWireframePage}
         nodes={activeNodes}
-        editable={!referenceMode}
         selectedSectionId={wireframe.selectedSectionId}
-        onChangeMeta={(patch) => wireframe.updatePageMeta(selectedWireframePage.pageId, patch)}
-        onOpenSettings={() => setWireframeSettingsPageId(selectedWireframePage.pageId)}
         onClose={() => wireframe.selectPage(null)}
-        onAddSection={() => wireframe.addSection(selectedWireframePage.pageId)}
-        onRenameSection={(sectionId, title) =>
-          wireframe.renameSection(selectedWireframePage.pageId, sectionId, title)
-        }
-        onReorderSection={(sectionId, direction) =>
-          wireframe.reorderSection(selectedWireframePage.pageId, sectionId, direction)
-        }
-        onDeleteSection={(sectionId) =>
-          wireframe.deleteSection(selectedWireframePage.pageId, sectionId)
-        }
-        onChangeSectionLayout={(sectionId, layout) =>
-          wireframe.updateSectionLayout(selectedWireframePage.pageId, sectionId, layout)
-        }
-        onChangeSectionContent={(sectionId, content) =>
-          wireframe.updateSectionContent(selectedWireframePage.pageId, sectionId, content)
-        }
-        onResetSection={(sectionId) =>
-          wireframe.resetSectionToDefault(selectedWireframePage.pageId, sectionId)
-        }
         onClearSection={wireframe.clearSectionSelection}
       />
     </aside>
   ) : null
 
   const activeInspector = scopeView === 'wireframe' ? wireframeInspectorPanel : mapInspectorPanel
-
-  const settingsPage = wireframeSettingsPageId
-    ? (wireframe.state?.pages.find((page) => page.pageId === wireframeSettingsPageId) ?? null)
-    : null
 
   return (
     <>
@@ -1243,9 +801,9 @@ function FeatureCanvasPageContent({
         {scopeView === 'wireframe' ? (
           <WireframeWorkspaceView
             workspace={wireframe}
-            editable={!referenceMode}
             onOpenMap={() => setScopeView('map')}
             onError={(message) => setInlineToast(message)}
+            readOnly={referenceMode}
           />
         ) : counts.moduleCount === 0 && rootNode ? (
           <EmptyHierarchyState projectName={displayProjectName} />
@@ -1255,40 +813,14 @@ function FeatureCanvasPageContent({
             positions={canvasState?.positions ?? {}}
             collapsedIds={collapsedIds}
             selectedNodeIds={selectedNodeIds}
-            toolMode={toolMode}
             fitViewNonce={fitViewNonce}
             viewport={canvasState?.viewport ?? null}
             onSelectNodes={(nodeIds, openInspector) => setSelection(nodeIds, { openInspector })}
             onToggleCollapse={toggleCollapseNode}
-            onChangeToolMode={setToolMode}
             onViewportChange={setViewport}
-            onEscapeShortcut={() => {
-              if (selectedNodeIds.length > 0) {
-                clearSelection()
-              }
-            }}
           />
         )}
       </CanvasShell>
-      <ScopeDialogs
-        dialog={referenceMode ? null : scopeDialog}
-        nodes={activeNodes}
-        onClose={() => setScopeDialog(null)}
-        onAddNode={handleScopeAddNode}
-        onEditNode={handleScopeEditNode}
-        onDeleteNode={handleScopeDeleteNode}
-      />
-      {!referenceMode && settingsPage ? (
-        <WireframePageSettingsDialog
-          key={settingsPage.pageId}
-          page={settingsPage}
-          pages={wireframe.state?.pages ?? []}
-          onClose={() => setWireframeSettingsPageId(null)}
-          onReparent={(pageId, targetParentId) => wireframe.reparentPage(pageId, targetParentId)}
-          onReorder={(pageId, direction) => wireframe.reorderPage(pageId, direction)}
-          onDelete={(pageId) => wireframe.deletePage(pageId)}
-        />
-      ) : null}
     </>
   )
 }

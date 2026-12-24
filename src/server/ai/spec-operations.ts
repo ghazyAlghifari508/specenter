@@ -36,14 +36,12 @@ export async function startSpecGenerationForAccount(
   overrides?: AiExecutionOverrides,
   enqueue: DurableEnqueue = enqueueAiOperation,
 ): Promise<StartDurableTechStackRecommendationResult> {
-  const { operationId, projectId, expectedProjectRevision, expectedHierarchyRevision } = data
+  const { operationId, projectId, expectedHierarchyRevision } = data
   try {
     const context = await resolveAuthorizedSpecProject(accountId, projectId)
-    if (context.row.revision !== expectedProjectRevision) {
-      throw new AiOperationError('stale', 'The project changed before Spec generation started.', {
-        retryable: false,
-      })
-    }
+    // Project/canvas write revisions advance for layout, viewport and other
+    // equivalent saves. Eligibility is defined by the meaningful planning
+    // revisions below, not by those counters.
     const source = resolveSpecGenerationSource(context)
     if (source.revision.expectedHierarchyRevision !== expectedHierarchyRevision) {
       throw new AiOperationError('stale', 'The project scope changed before Spec generation.', {

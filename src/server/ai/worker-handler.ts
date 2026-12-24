@@ -229,27 +229,16 @@ async function prepareSpecGeneration(operation: AiOperationRow) {
   const source = resolveSpecGenerationSource(context)
   const document = await loadSpecDocument(input.data.projectId)
   const expected = input.data
+  // Compare meaningful sources only. Project revision and canvas write
+  // revision also advance for layout, collapse, viewport and equivalent saves;
+  // they must not invalidate an otherwise identical generation source.
   if (
-    stableJson({
-      projectId: source.revision.projectId,
-      expectedProjectRevision: source.revision.expectedProjectRevision,
-      expectedDiscoveryRevision: source.revision.expectedDiscoveryRevision,
-      expectedStackRevision: source.revision.expectedStackRevision,
-      expectedHierarchyRevision: source.revision.expectedHierarchyRevision,
-      expectedCanvasWriteRevision: source.revision.expectedCanvasWriteRevision,
-      expectedWireframeRevision: source.revision.expectedWireframeRevision,
-      expectedHandoffFingerprint: source.revision.expectedHandoffFingerprint,
-    }) !==
-      stableJson({
-        projectId: expected.projectId,
-        expectedProjectRevision: expected.expectedProjectRevision,
-        expectedDiscoveryRevision: expected.expectedDiscoveryRevision,
-        expectedStackRevision: expected.expectedStackRevision,
-        expectedHierarchyRevision: expected.expectedHierarchyRevision,
-        expectedCanvasWriteRevision: expected.expectedCanvasWriteRevision,
-        expectedWireframeRevision: expected.expectedWireframeRevision,
-        expectedHandoffFingerprint: expected.expectedHandoffFingerprint,
-      }) ||
+    expected.projectId !== source.revision.projectId ||
+    expected.expectedDiscoveryRevision !== source.revision.expectedDiscoveryRevision ||
+    expected.expectedStackRevision !== source.revision.expectedStackRevision ||
+    expected.expectedHierarchyRevision !== source.revision.expectedHierarchyRevision ||
+    expected.expectedWireframeRevision !== source.revision.expectedWireframeRevision ||
+    expected.expectedHandoffFingerprint !== source.revision.expectedHandoffFingerprint ||
     (document
       ? expected.expectedPrdWriteRevision !== document.writeRevision
       : expected.expectedPrdWriteRevision !== undefined)

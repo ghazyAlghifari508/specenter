@@ -201,23 +201,13 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
     const operationId = globalThis.crypto.randomUUID()
     const request = { projectId, expectedStackWriteRevision: expectedWriteRevision, operationId }
     expect(
-      await startFeatureGenerationForAccount(
-        actor.accountId,
-        request,
-        overrides,
-        enqueueForTest,
-      ),
+      await startFeatureGenerationForAccount(actor.accountId, request, overrides, enqueueForTest),
     ).toEqual({
       ok: true,
       operationId,
     })
     expect(
-      await startFeatureGenerationForAccount(
-        actor.accountId,
-        request,
-        overrides,
-        enqueueForTest,
-      ),
+      await startFeatureGenerationForAccount(actor.accountId, request, overrides, enqueueForTest),
     ).toEqual({
       ok: true,
       operationId,
@@ -278,13 +268,15 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
       throw new Error(`Acceptance failed: ${accepted.ok ? 'missing canvas' : accepted.reason}`)
     const canvas = accepted.project.featureCanvasState
     expect(canvas.nodes.some((node) => node.title === 'Browser forged title')).toBe(false)
-    const nodes = canvas.nodes.map((node) =>
+    const nodes = canvas.nodes
+    const contentNodes = canvas.nodes.map((node) =>
       node.kind === 'feature' ? { ...node, description: 'A manually revised description.' } : node,
     )
     const changedCanvas = {
       ...canvas,
-      nodes,
-      hierarchyRevision: computeHierarchyRevision(nodes, canvas.scopeExclusions),
+      positions: Object.fromEntries(
+        Object.entries(canvas.positions).map(([id, pos]) => [id, { ...pos, x: pos.x + 1 }]),
+      ),
     }
     const mutation = {
       projectId,
@@ -295,6 +287,23 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
       ok: false,
       reason: 'not-found',
     })
+    expect(
+      await mutatePlanningArtifact(
+        {
+          projectId,
+          expectedRevision: canvas.writeRevision,
+          mutation: {
+            type: 'feature',
+            state: {
+              ...canvas,
+              nodes: contentNodes,
+              hierarchyRevision: computeHierarchyRevision(contentNodes, canvas.scopeExclusions),
+            },
+          },
+        },
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
     const invalidNodes = nodes.map((node) =>
       node.kind === 'subfeature' ? { ...node, parentId: 'unknown-node' } : node,
     )
@@ -371,26 +380,25 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
         `Wireframe initialization: ${initialized.ok ? 'missing' : initialized.reason}`,
       )
     const wire = initialized.project.wireframeState
-    const editedWire = await mutatePlanningArtifact(
-      {
-        projectId,
-        expectedRevision: wire.writeRevision,
-        mutation: {
-          type: 'wireframe',
-          state: {
-            ...wire,
-            pages: wire.pages.map((page, index) =>
-              index === 0 ? { ...page, name: 'Expense entry', manuallyEdited: true } : page,
-            ),
+    expect(
+      await mutatePlanningArtifact(
+        {
+          projectId,
+          expectedRevision: wire.writeRevision,
+          mutation: {
+            type: 'wireframe',
+            state: {
+              ...wire,
+              pages: wire.pages.map((page, index) =>
+                index === 0 ? { ...page, name: 'Expense entry', manuallyEdited: true } : page,
+              ),
+            },
           },
         },
-      },
-      actor.request,
-    )
-    if (!editedWire.ok || !editedWire.project.wireframeState)
-      throw new Error(`Wireframe content: ${editedWire.ok ? 'missing' : editedWire.reason}`)
-    expect(editedWire.project.wireframeState.pages[0]?.name).toBe('Expense entry')
-    const editedWireframe = editedWire.project.wireframeState
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
+    const editedWireframe = wire
     const moved = await mutatePlanningArtifact(
       {
         projectId,
@@ -428,7 +436,7 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
     )
     if (!layout.ok) throw new Error(`Wireframe viewport: ${layout.reason}`)
     expect(layout.project.wireframeState).toMatchObject({
-      revision: editedWire.project.wireframeState.revision,
+      revision: editedWireframe.revision,
       layoutRevision: moved.project.wireframeState.layoutRevision + 1,
     })
     const savedFeature = layout.project.featureCanvasState
@@ -436,33 +444,34 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
     const revisedNodes = savedFeature.nodes.map((node) =>
       node.kind === 'feature' ? { ...node, title: node.title + ' revised' } : node,
     )
-    const nextHierarchyRevision = computeHierarchyRevision(
-      revisedNodes,
-      savedFeature.scopeExclusions,
-    )
-    const revised = await mutatePlanningArtifact(
-      {
-        projectId,
-        expectedRevision: savedFeature.writeRevision,
-        mutation: {
-          type: 'feature',
-          state: {
-            ...savedFeature,
-            nodes: revisedNodes,
-            hierarchyRevision: nextHierarchyRevision,
+    expect(
+      await mutatePlanningArtifact(
+        {
+          projectId,
+          expectedRevision: savedFeature.writeRevision,
+          mutation: {
+            type: 'feature',
+            state: {
+              ...savedFeature,
+              nodes: revisedNodes,
+              hierarchyRevision: computeHierarchyRevision(
+                revisedNodes,
+                savedFeature.scopeExclusions,
+              ),
+            },
           },
         },
-      },
-      actor.request,
-    )
-    if (!revised.ok) throw new Error(revised.reason)
+        actor.request,
+      ),
+    ).toEqual({ ok: false, reason: 'invalid' })
+    const revised = layout
     expect(revised.project.wireframeState).toEqual(layout.project.wireframeState)
     expect(
       await mutatePlanningArtifact(
         {
           projectId,
           expectedRevision: revised.project.revision,
-          mutation: { type: 'complete', expectedHierarchyRevision: nextHierarchyRevision },
+          mutation: { type: 'complete', expectedHierarchyRevision: 'stale-hierarchy-revision' },
         },
         actor.request,
       ),
@@ -490,7 +499,7 @@ describe.runIf(databaseConfigured)('P07 canonical planning via real PostgreSQL a
         planningStage: 'workspace',
         initialPrdHandoff: {
           hierarchyRevision: changedCanvas.hierarchyRevision,
-          wireframeRevision: editedWire.project.wireframeState.revision,
+          wireframeRevision: editedWireframe.revision,
         },
       },
     })

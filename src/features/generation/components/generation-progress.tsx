@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { AlertCircle, FileText, LoaderCircle, RotateCcw, X } from 'lucide-react'
+import { FileText, Info, LoaderCircle, RotateCcw, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
@@ -95,64 +95,84 @@ function GenerationFailurePanel({
   description,
   backLabel,
   onBack,
-  onDismiss,
 }: {
   operation: GenerationTargetOperation
   title: string
   description: string
   backLabel: string
   onBack: () => void
-  onDismiss?: () => void
 }) {
+  const navigate = useNavigate()
   const workflow = useGenerationWorkflow(operation.projectId)
   const isInsufficient = operation.failureKind === 'insufficient-usage'
+  const isSourceConflict = operation.failureKind === 'source-conflict'
+  const isSaveFailure = operation.failureKind === 'save-failed'
+  const isAvailabilityFailure =
+    operation.failureKind === 'offline' || operation.failureKind === 'interrupted'
+
+  const reviewScope = () =>
+    void navigate({
+      to: '/projects/$projectId/features',
+      params: { projectId: operation.projectId },
+    })
+
+  const primaryLabel = isInsufficient
+    ? null
+    : isSourceConflict
+      ? 'Review scope'
+      : isSaveFailure
+        ? 'Retry saving'
+        : isAvailabilityFailure
+          ? 'Retry when available'
+          : 'Retry'
+  const primaryAction = isInsufficient
+    ? null
+    : isSourceConflict
+      ? reviewScope
+      : () => void workflow.retry(operation.target)
+  const secondaryLabel = isSourceConflict && backLabel === 'Back to Scope' ? null : backLabel
+
   return (
     <div
       role="alert"
       data-testid="generation-in-place-error"
-      className="mx-auto w-full max-w-[560px] px-4 py-8 sm:px-6"
+      className="mx-auto flex w-full max-w-[520px] flex-col items-center px-4 py-16 text-center sm:px-6"
     >
-      <div className="rounded-[12px] border border-border bg-surface p-5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-danger-soft text-danger-text">
-            <AlertCircle className="size-4" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-foreground">
-              {isInsufficient
-                ? operation.canUpgrade
-                  ? 'Not enough AI usage'
-                  : 'Usage limit reached'
-                : title}
-            </h2>
-            <p className="mt-1 text-[13px] leading-[20px] text-foreground-secondary">
-              {operation.error ?? description}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-          {isInsufficient && operation.canUpgrade ? (
-            <UsageLimitAction label="View usage options" />
-          ) : null}
-          <Button type="button" variant="secondary" size="sm" onClick={onBack}>
-            {backLabel}
-          </Button>
-          {onDismiss ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
-              Dismiss
-            </Button>
-          ) : null}
+      <Info className="size-5 text-foreground-muted" aria-hidden="true" />
+      <h2 className="mt-4 text-[16px] leading-[24px] font-medium text-foreground">
+        {isInsufficient
+          ? operation.canUpgrade
+            ? 'Not enough AI usage'
+            : 'Usage limit reached'
+          : title}
+      </h2>
+      <p className="mt-2 max-w-[420px] text-[13px] leading-[20px] text-foreground-secondary">
+        {operation.error ?? description}
+      </p>
+      <div className="mt-6 flex items-center gap-4">
+        {isInsufficient && operation.canUpgrade ? (
+          <UsageLimitAction label="View usage options" />
+        ) : primaryLabel && primaryAction ? (
           <Button
             type="button"
             variant="primary"
             size="sm"
             className="gap-1.5"
-            onClick={() => void workflow.retry(operation.target)}
+            onClick={primaryAction}
           >
-            <RotateCcw className="size-3.5" aria-hidden="true" />
-            <span>Retry</span>
+            {!isSourceConflict ? <RotateCcw className="size-3.5" aria-hidden="true" /> : null}
+            <span>{primaryLabel}</span>
           </Button>
-        </div>
+        ) : null}
+        {secondaryLabel ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-[13px] font-medium text-foreground-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            {secondaryLabel}
+          </button>
+        ) : null}
       </div>
     </div>
   )
@@ -191,7 +211,6 @@ export function SpecGenerationView({
   operation: GenerationTargetOperation
 }) {
   const navigate = useNavigate()
-  const workflow = useGenerationWorkflow(operation.projectId)
   const [scrollRequest, setScrollRequest] = useState<{
     sectionId: string
     nonce: number
@@ -231,7 +250,6 @@ export function SpecGenerationView({
             description="Your scope is unchanged. Try again or return to Scope."
             backLabel="Back to Scope"
             onBack={backToScope}
-            onDismiss={() => workflow.dismiss('prd')}
           />
         </div>
       ) : preview ? (
@@ -276,7 +294,6 @@ export function AcGenerationView({
   operation: GenerationTargetOperation
 }) {
   const navigate = useNavigate()
-  const workflow = useGenerationWorkflow(operation.projectId)
   const [activeSectionId, setActiveSectionId] = useState<string | null>('ac-scope')
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const partial = operation.progress?.ac?.result
@@ -340,7 +357,6 @@ export function AcGenerationView({
             description="Your Spec is saved. Try again or return to your document."
             backLabel="Back to Spec"
             onBack={backToSpec}
-            onDismiss={() => workflow.dismiss('ac')}
           />
         </div>
       ) : workspace && groups.length > 0 ? (
@@ -431,7 +447,6 @@ export function DesignGenerationView({
   operation: GenerationTargetOperation
 }) {
   const navigate = useNavigate()
-  const workflow = useGenerationWorkflow(operation.projectId)
   const [zoom, setZoom] = useState(1)
   const [tool, setTool] = useState<'select' | 'hand'>('select')
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -457,7 +472,6 @@ export function DesignGenerationView({
             description="Your Spec and acceptance criteria are unchanged. Try again."
             backLabel="Back to acceptance criteria"
             onBack={backToAc}
-            onDismiss={() => workflow.dismiss('design')}
           />
         </div>
       </div>
@@ -741,7 +755,6 @@ export function BuildGenerationView({
   view: TaskViewId
 }) {
   const navigate = useNavigate()
-  const workflow = useGenerationWorkflow(operation.projectId)
   const hasDesign = (project.designGenerationResult?.screens.length ?? 0) > 0
   const backTarget = hasDesign ? 'design' : 'ac'
   const back = () =>
@@ -759,7 +772,6 @@ export function BuildGenerationView({
           description="Your Spec, acceptance criteria, and design are unchanged. Try again."
           backLabel={hasDesign ? 'Back to design' : 'Back to acceptance criteria'}
           onBack={back}
-          onDismiss={() => workflow.dismiss('tasks')}
         />
       </div>
     )

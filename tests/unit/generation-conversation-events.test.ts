@@ -219,8 +219,7 @@ describe('generation conversation events', () => {
       expect(generationMessages).toHaveLength(2)
       const assistant = generationMessages[1]!
       expect(assistant.role).toBe('assistant')
-      expect(assistant.content).toContain("I'll create the Spec for Fintrack")
-      expect(assistant.content).toContain('Record transactions')
+      expect(assistant.content).toBe('Generating Spec...')
       if (assistant.generation?.kind !== 'completion') {
         throw new Error('Expected completion metadata during generation.')
       }

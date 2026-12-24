@@ -12,7 +12,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
-import { validateHierarchy } from '@/features/feature-canvas/domain/hierarchy-validation'
+import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
@@ -28,7 +28,7 @@ import {
 } from '@/services/mock/projects'
 import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
-import { createMockTechStackService } from '@/services/mock/tech-stack'
+import type { WireframeGenerationService } from '@/services/wireframe-generation-client'
 import type { TechStackService } from '@/services/tech-stack'
 import { useSessionStore } from '@/stores/session'
 
@@ -63,26 +63,6 @@ async function clickElement(el: HTMLElement | null) {
   await act(async () => {
     el.click()
   })
-}
-
-async function setInputValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const proto =
-    el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
-  await act(async () => {
-    setter?.call(el, value)
-    el.dispatchEvent(new Event('input', { bubbles: true }))
-    el.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-}
-
-async function blurElement(el: HTMLElement) {
-  await act(async () => {
-    el.focus()
-    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
-    el.blur()
-  })
-  await flushUi(1)
 }
 
 function findButtonByText(container: HTMLElement, text: string): HTMLButtonElement | null {
@@ -209,6 +189,24 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
+    const projectService = options.projectService ?? createMockProjectService()
+    const wireframeGenerationService: WireframeGenerationService = {
+      async generateWireframe({ projectId: targetProjectId }) {
+        const project = await projectService.getProject({
+          ownerId: TEST_USER.id,
+          projectId: targetProjectId,
+        })
+        const state = project
+          ? resolveProjectWireframe({
+              project,
+              canvasState:
+                project.featureCanvasState ?? useFeatureCanvasStore.getState().canvasState,
+            }).state
+          : null
+        if (!state) throw new Error('Wireframe fixture is unavailable.')
+        return state
+      },
+    }
 
     const rootRoute = createRootRoute({
       component: () => (
@@ -239,13 +237,13 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
         return (
           <FeatureCanvasPage
             projectId={projectId}
-            projectService={options.projectService}
-            techStackService={options.techStackService}
+            projectService={projectService}
             prdGenerationService={options.prdService}
             prdDelayMs={options.prdDelayMs ?? 0}
             simulatePrdOutcome={options.simulatePrdOutcome}
             planTier={options.planTier}
             referenceMode={options.referenceMode}
+            wireframeGenerationService={wireframeGenerationService}
           />
         )
       },
@@ -369,7 +367,8 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await clickElement(frameSelect)
     await flushUi(3)
     expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')).not.toBeNull()
-    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(false)
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(true)
+    expect(findButtonByText(container, 'Add section')).toBeNull()
 
     // Switch back to Features Map.
     const mapToggle = Array.from(
@@ -433,41 +432,23 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     })
     const projectService = createMockProjectService()
     const prdService = createMockPrdGenerationService()
-    const techStackService = createMockTechStackService({ defaultDelayMs: 0 })
-    const generateFeatures = vi.spyOn(techStackService, 'generateFeatures')
 
     const { router } = await renderFeatureCanvasRoute({
       projectService,
       prdService,
-      techStackService,
     })
 
     expect(container.textContent).toContain('Some capabilities need a valid parent')
 
-    // Invalid hierarchy cannot pass to PRD generation. Recovery uses the feature generator.
+    // Invalid hierarchy cannot pass to Spec generation, and the read-only
+    // Scope stage exposes no local recovery/edit controls.
     await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(4)
     expect(container.textContent).toContain('Fix the invalid hierarchy')
     expect(findButtonByText(container, 'Apply fixes')).toBeNull()
+    expect(findButtonByText(container, 'Regenerate hierarchy')).toBeNull()
     expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
     expect(container.textContent).toContain('Some capabilities need a valid parent')
-
-    await clickElement(findButtonByText(container, 'Regenerate hierarchy'))
-    expect(generateFeatures).toHaveBeenCalledOnce()
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300))
-    })
-    await flushUi(8)
-    const regenerated = useFeatureCanvasStore.getState().canvasState!
-    expect(regenerated.nodes.some((node) => node.id === 'feat_orphan')).toBe(false)
-    expect(regenerated.nodes.some((node) => node.kind === 'module')).toBe(true)
-    expect(validateHierarchy(regenerated.nodes).valid).toBe(true)
-    expect(container.textContent).not.toContain('Some capabilities need a valid parent')
-    const savedProject = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: 'proj_f13_demo',
-    })
-    expect(savedProject?.featureCanvasState?.hierarchyRevision).toBe(regenerated.hierarchyRevision)
   })
 
   it('handles Free vs Pro insufficient AI usage and PRD cancellation cleanly', async () => {
@@ -589,7 +570,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain(
       'Create the Spec from this project’s saved planning context.',
     )
-    expect(container.textContent).toContain("I'll create the Spec for InvoiceFlow")
+    expect(container.textContent).toContain('Generating Spec...')
     expect(container.querySelector('header')).not.toBeNull()
     expect(container.querySelector('[aria-label="AI assistant"]')).not.toBeNull()
 
@@ -717,7 +698,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(persisted?.wireframeState).toBeUndefined()
   })
 
-  it('edits wireframe page metadata and sections and keeps edits when switching views', async () => {
+  it('shows read-only wireframe details and preserves pages when switching views', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -747,34 +728,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     await flushUi(4)
     const pageNameInput = container.querySelector<HTMLInputElement>('#wireframe-page-name')
     expect(pageNameInput).not.toBeNull()
-    expect(pageNameInput?.readOnly).toBe(false)
-
+    expect(pageNameInput?.readOnly).toBe(true)
+    expect(container.querySelector<HTMLInputElement>('#wireframe-page-slug')?.readOnly).toBe(true)
+    expect(findButtonByText(container, 'Add section')).toBeNull()
+    expect(findButtonByText(container, 'Page Settings')).toBeNull()
+    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
     const originalName = pageNameInput!.value
-    await setInputValue(pageNameInput!, 'Billing Overview')
-    await blurElement(pageNameInput!)
-    await flushUi(4)
-    const slugInput = container.querySelector<HTMLInputElement>('#wireframe-page-slug')
-    expect(slugInput).not.toBeNull()
-    await setInputValue(slugInput!, '/billing-overview')
-    await flushUi(1)
-    await blurElement(slugInput!)
-    await flushUi(4)
-
-    await clickElement(findButtonByText(container, 'Add section'))
-    await flushUi(4)
-    const sectionEditor = container.querySelector<HTMLElement>(
-      '[data-testid="wireframe-section-editor"]',
-    )
-    expect(sectionEditor).not.toBeNull()
-    const sectionTitleInput = container.querySelector<HTMLInputElement>('#wireframe-section-title')
-    expect(sectionTitleInput).not.toBeNull()
-    await setInputValue(sectionTitleInput!, 'Summary')
-    await act(async () => {
-      sectionTitleInput!.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
-      )
-    })
-    await flushUi(4)
 
     await flushUi(70)
     const persisted = await projectService.getProject({
@@ -782,13 +741,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       projectId: 'proj_f13_demo',
     })
     const savedPages = persisted?.wireframeState?.pages ?? []
-    const renamed = savedPages.find((page) => page.name === 'Billing Overview')
-    expect(renamed).toBeDefined()
-    expect(renamed?.slug).toBe('/billing-overview')
-    expect(renamed?.sectionLayouts.some((section) => section.title === 'Summary')).toBe(true)
-    expect(savedPages.some((page) => page.name === originalName)).toBe(false)
+    expect(savedPages.length).toBeGreaterThan(0)
+    expect(savedPages.some((page) => page.name === originalName)).toBe(true)
 
-    // Switching Features Map -> Wireframe preserves pages and selection without regenerating.
+    // Switching Features Map -> Wireframe preserves canonical pages without regenerating.
     const mapToggle = Array.from(
       container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
     ).find((btn) => btn.textContent?.trim() === 'Features Map')
@@ -806,7 +762,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(persistedAfterSwitch?.wireframeState?.pages.map((page) => page.pageId)).toEqual(
       savedPages.map((page) => page.pageId),
     )
-    expect(container.textContent).toContain('Billing Overview')
+    expect(container.textContent).toContain(originalName)
   })
 
   it('shows a compact expandable behavior preview and reveals the full list on demand', async () => {

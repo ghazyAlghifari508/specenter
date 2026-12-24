@@ -119,15 +119,6 @@ function projectPossessive(name: string): string {
   return trimmed.endsWith('s') ? `${trimmed}'` : `${trimmed}'s`
 }
 
-function resolveScopeFocus(context: GenerationConversationContext): string {
-  const candidates = uniqueTexts([
-    ...context.featureTitles,
-    ...context.requirementTitles,
-    ...context.modules,
-  ])
-  return joinList(candidates, 4)
-}
-
 function emptyCanvasState(project: ProjectRecord): ProjectFeatureCanvasState {
   return {
     projectId: project.id,
@@ -335,29 +326,26 @@ export function createBuildGenerationContext(
 export function buildGenerationStartMessages(
   context: GenerationConversationContext,
 ): GenerationConversationStart {
-  const projectName = context.projectName.trim() || 'this project'
-  const project = projectPossessive(projectName)
-  const focus = resolveScopeFocus(context)
   const starts: Record<ProjectAssistantArtifactTarget, GenerationConversationStart> = {
     prd: {
       instruction:
         'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
-      preparation: `I'll create the Spec for ${projectName} from the saved planning context${focus ? `, centering it on ${focus}` : ''}.\n\nI'll preserve the confirmed decisions and scope, choose a structure that fits the product, and avoid unconfirmed requirements.`,
+      preparation: 'Generating Spec...',
     },
     ac: {
       instruction:
         'Create the acceptance criteria from the saved Spec and this project’s planning context. Cover confirmed requirements with testable positive and failure cases, and keep each criterion traceable without adding unconfirmed scope.',
-      preparation: `I'll derive the acceptance criteria for ${projectName} from the saved Spec${focus ? `, centered on ${focus}` : ''}.\n\nEach criterion will pair a confirmed requirement with testable success and failure cases, and stay traceable to the saved scope.`,
+      preparation: 'Generating acceptance criteria...',
     },
     design: {
       instruction:
         'Create the design from the saved Spec, acceptance criteria, and this project’s planning context. Use the confirmed design direction and scope, and do not add unconfirmed screens or requirements.',
-      preparation: `I'll design ${projectName} from the saved Spec and acceptance criteria${focus ? `, covering ${focus}` : ''}.\n\nI'll use the confirmed design direction and limit the screens to requirements the saved artifacts support.`,
+      preparation: 'Generating design...',
     },
     tasks: {
       instruction:
         'Create the build plan from the saved Spec, acceptance criteria, and this project’s planning context. Organize confirmed scope into phases, tasks, dependencies, and priorities without adding unconfirmed work.',
-      preparation: `I'll organize ${project} implementation around the confirmed application architecture${focus ? `, including ${focus}` : ''}.\n\nI'll break the work into actionable phases and tasks, preserving the dependencies and priorities established in the saved planning context.`,
+      preparation: 'Generating Build plan...',
     },
   }
   return starts[context.target]
@@ -572,7 +560,7 @@ export function buildGenerationCompletion(
   const phaseClause = phaseCount > 0 ? ` into ${phaseCount} ${plural(phaseCount, 'phase')}` : ''
   const summary =
     phases.length > 0
-      ? `${projectPossessive(projectName)} Build plan is ready. I've organized the implementation${phaseClause}:`
+      ? `${projectPossessive(projectName)} Build plan is ready. Organized the implementation${phaseClause}:`
       : `${projectPossessive(projectName)} Build plan is ready.`
   return finish(summary, bullets)
 }

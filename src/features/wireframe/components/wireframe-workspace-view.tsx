@@ -5,16 +5,16 @@ import { WireframeCanvas } from './wireframe-canvas'
 
 export interface WireframeWorkspaceViewProps {
   workspace: WireframeWorkspace
-  editable: boolean
   onOpenMap: () => void
   onError: (message: string) => void
+  readOnly?: boolean
 }
 
 export function WireframeWorkspaceView({
   workspace,
-  editable,
   onOpenMap,
   onError,
+  readOnly = false,
 }: WireframeWorkspaceViewProps) {
   const state = workspace.state
 
@@ -78,7 +78,7 @@ export function WireframeWorkspaceView({
         selectedSectionId={workspace.selectedSectionId}
         toolMode={workspace.toolMode}
         fitViewNonce={workspace.fitViewNonce}
-        editable={editable}
+        allowDeviceChange={!readOnly}
         onSelectPage={workspace.selectPage}
         onSelectSection={workspace.selectSection}
         onClearSelection={() => workspace.selectPage(null)}

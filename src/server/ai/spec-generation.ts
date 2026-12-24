@@ -75,10 +75,12 @@ export interface SpecGenerationSource {
 }
 
 export function computeHandoffFingerprint(handoff: FeatureGenerationHandoff): string {
+  // Only meaningful planning identity participates. A project rename, layout
+  // save, viewport change, or other metadata write must not invalidate an
+  // in-flight generation.
   return sha256Fingerprint({
     operationId: handoff.operationId,
     projectId: handoff.projectId,
-    projectName: handoff.projectName,
     discoveryRevision: handoff.discoveryRevision,
     stackRevision: handoff.stackRevision,
     status: handoff.status,

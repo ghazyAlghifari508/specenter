@@ -97,6 +97,7 @@ export type GenerationFailureKind =
   | 'insufficient-usage'
   | 'offline'
   | 'interrupted'
+  | 'source-conflict'
 
 export interface GenerationProgress {
   prd?: { handoff: InitialPrdHandoff }
@@ -716,6 +717,7 @@ function mapFailureKind(code: unknown): GenerationFailureKind {
   if (code === 'offline' || code === 'network-interrupted') return 'offline'
   if (code === 'not-applicable' || code === 'missing-prerequisites') return 'precondition'
   if (code === 'interrupted') return 'interrupted'
+  if (code === 'stale' || code === 'conflict') return 'source-conflict'
   return 'generation'
 }
 

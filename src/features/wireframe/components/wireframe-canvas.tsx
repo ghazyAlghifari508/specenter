@@ -59,7 +59,7 @@ export interface WireframeCanvasProps {
   selectedSectionId: string | null
   toolMode: CanvasToolMode
   fitViewNonce: number
-  editable: boolean
+  allowDeviceChange: boolean
   onSelectPage: (pageId: string) => void
   onSelectSection: (pageId: string, sectionId: string) => void
   onClearSelection: () => void
@@ -75,7 +75,7 @@ export function WireframeCanvas({
   selectedSectionId,
   toolMode,
   fitViewNonce,
-  editable,
+  allowDeviceChange,
   onSelectPage,
   onSelectSection,
   onClearSelection,
@@ -451,7 +451,7 @@ export function WireframeCanvas({
             minZoom={WIREFRAME_MIN_ZOOM}
             maxZoom={WIREFRAME_MAX_ZOOM}
             hasSelection={Boolean(selectedPageId)}
-            deviceControls={editable}
+            deviceControls={allowDeviceChange}
             selectedDevice={selectedDevice}
             onDeviceChange={(device) => {
               if (selectedPageId) onDeviceChange(device)

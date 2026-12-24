@@ -212,7 +212,7 @@ export function getVisibleHierarchyProjection(
       id: edgeId,
       source: node.parentId,
       target: node.id,
-      type: 'smoothstep',
+      type: 'default',
       animated: false,
       selectable: false,
       focusable: false,

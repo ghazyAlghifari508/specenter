@@ -158,17 +158,12 @@ describe('generation conversation context', () => {
     expect(start.instruction).toBe(
       'Create the Spec from this project’s saved planning context. Preserve confirmed decisions and scope, use a structure that fits the product, and do not add unconfirmed requirements.',
     )
-    expect(start.preparation).toContain("I'll create the Spec for Fintrack")
+    expect(start.preparation).toBe('Generating Spec...')
     expect(start.instruction).not.toContain('Fintrack')
     expect(start.instruction).not.toContain('Record transactions')
     expect(start.instruction).not.toContain('React')
     expect(start.instruction).not.toContain('PostgreSQL')
     expect(start.instruction).not.toContain('Open banking sync')
-    expect(start.preparation).toContain('Fintrack')
-    expect(start.preparation).toContain('saved planning context')
-    expect(start.preparation).toContain('Record transactions')
-    expect(start.preparation).toContain('\n\n')
-    expect(start.preparation).not.toContain('Open banking sync')
     // The structured context still carries the canonical project details.
     expect(context.featureTitles).toContain('Record transactions')
     expect(context.stack).toContain('React')
@@ -196,8 +191,7 @@ describe('generation conversation context', () => {
     expect(acStart.instruction).toContain('positive and failure cases')
     expect(acStart.instruction).not.toContain('Account management')
     expect(acStart.instruction).not.toContain('Transaction management')
-    expect(acStart.preparation).toContain('acceptance criteria for Fintrack')
-    expect(acStart.preparation).toContain('testable success and failure cases')
+    expect(acStart.preparation).toBe('Generating acceptance criteria...')
 
     const direction = resolveDesignDirection(project)
     const designStart = buildGenerationStartMessages(
@@ -207,8 +201,7 @@ describe('generation conversation context', () => {
     expect(designStart.instruction).not.toContain('Record transactions')
     expect(designStart.instruction).not.toContain('Record a valid expense')
     expect(designStart.instruction).not.toContain(direction.designSystemPreset)
-    expect(designStart.preparation).toContain('design Fintrack')
-    expect(designStart.preparation).toContain('confirmed design direction')
+    expect(designStart.preparation).toBe('Generating design...')
 
     const buildStart = buildGenerationStartMessages(
       createBuildGenerationContext(project, initialized.state.document, acWorkspace),
@@ -217,9 +210,7 @@ describe('generation conversation context', () => {
     expect(buildStart.instruction).toContain('phases, tasks, dependencies, and priorities')
     expect(buildStart.instruction).not.toContain('Transaction management')
     expect(buildStart.instruction).not.toContain('Record transactions')
-    expect(buildStart.preparation).toContain("organize Fintrack's implementation")
-    expect(buildStart.preparation).toContain('actionable phases and tasks')
-    expect(buildStart.preparation).toContain('dependencies and priorities')
+    expect(buildStart.preparation).toBe('Generating Build plan...')
     for (const start of [acStart, designStart, buildStart]) {
       expect(start.instruction.length).toBeLessThan(240)
       expect(start.instruction).not.toContain('\n')

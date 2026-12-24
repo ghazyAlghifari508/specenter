@@ -360,7 +360,7 @@ function TaskCanvasInner({ hierarchyNodes = [] }: TaskCanvasProps) {
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        type: 'straight' as const,
+        type: 'default' as const,
         selectable: false,
         focusable: false,
         style: edge.edgeKind === 'hierarchy' ? edgeStyle : dashedEdgeStyle,

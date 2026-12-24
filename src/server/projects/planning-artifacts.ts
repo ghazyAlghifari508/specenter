@@ -142,15 +142,28 @@ export async function mutatePlanningArtifact(
             return { ok: false, reason: 'invalid' }
           }
           const root = state.nodes.find((node) => node.kind === 'project')
-          const originalRoot = feature?.nodes.find((node) => node.kind === 'project')
+          if (!root || !validateProjectName(root.title).valid) {
+            return { ok: false, reason: 'invalid' }
+          }
+          // Scope content is generated and read-only. Only layout state
+          // (positions, collapse, viewport) may change through this boundary;
+          // content changes require the trusted Workspace Assistant path.
           if (
-            !root ||
-            (originalRoot && originalRoot.id !== root.id) ||
-            !validateProjectName(root.title).valid
+            stableJson({
+              nodes: state.nodes,
+              scopeExclusions: state.scopeExclusions,
+              discoveryRevision: state.discoveryRevision,
+              stackRevision: state.stackRevision,
+            }) !==
+            stableJson({
+              nodes: feature.nodes,
+              scopeExclusions: feature.scopeExclusions,
+              discoveryRevision: feature.discoveryRevision,
+              stackRevision: feature.stackRevision,
+            })
           ) {
             return { ok: false, reason: 'invalid' }
           }
-          if (originalRoot?.title !== root.title) update.name = root.title.trim()
           const layout = (value: typeof feature) => ({
             positions: value.positions,
             hasInitialLayout: value.hasInitialLayout,
@@ -178,6 +191,11 @@ export async function mutatePlanningArtifact(
             return { ok: false, reason: 'invalid' }
           if (state.sourceRevision !== feature.hierarchyRevision)
             return { ok: false, reason: 'stale' }
+          // Wireframe content is a generated, read-only preview. Device
+          // preferences and layout may change; structure/content may not.
+          if (wireframe && computeWireframeRevision(state) !== wireframe.revision) {
+            return { ok: false, reason: 'invalid' }
+          }
           if (
             wireframe &&
             (wireframe.applicability !== state.applicability ||

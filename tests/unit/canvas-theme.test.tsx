@@ -167,13 +167,10 @@ describe('planning canvas theme resolution', () => {
               positions={{}}
               collapsedIds={[]}
               selectedNodeIds={[]}
-              toolMode="select"
               fitViewNonce={0}
               onSelectNodes={() => {}}
               onToggleCollapse={() => {}}
-              onChangeToolMode={() => {}}
               onViewportChange={() => {}}
-              onEscapeShortcut={() => {}}
             />
           </div>
           <div className="flex h-[400px] w-full">

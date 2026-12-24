@@ -547,13 +547,6 @@ export async function acceptSpecGenerationRow(input: {
         return failed('conflict')
       }
     }
-    if (
-      input.expectedProjectRevision !== undefined &&
-      input.expectedProjectRevision !== row.revision
-    ) {
-      return failed('stale')
-    }
-
     // Re-verify every canonical planning source against the captured executable input.
     const source = resolveSpecGenerationSource({
       row,
@@ -568,11 +561,9 @@ export async function acceptSpecGenerationRow(input: {
     const expected = parsedExecutable.data
     if (
       expected.projectId !== row.id ||
-      expected.expectedProjectRevision !== row.revision ||
       expected.expectedDiscoveryRevision !== source.revision.expectedDiscoveryRevision ||
       expected.expectedStackRevision !== source.revision.expectedStackRevision ||
       expected.expectedHierarchyRevision !== source.revision.expectedHierarchyRevision ||
-      expected.expectedCanvasWriteRevision !== source.revision.expectedCanvasWriteRevision ||
       expected.expectedWireframeRevision !== source.revision.expectedWireframeRevision ||
       expected.expectedHandoffFingerprint !== computeHandoffFingerprint(source.handoff) ||
       (document !== null && expected.expectedPrdWriteRevision !== document.writeRevision) ||
