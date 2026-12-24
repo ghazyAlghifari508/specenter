@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
-import { FileText, LoaderCircle, X } from 'lucide-react'
+import { FileText, LoaderCircle } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { Skeleton } from '@/components/ui/loading'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
@@ -955,21 +954,5 @@ export function BuildGenerationView({
         )}
       </div>
     </div>
-  )
-}
-
-export function GenerationDismissButton({ operation }: { operation: GenerationTargetOperation }) {
-  const workflow = useGenerationWorkflow(operation.projectId)
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="gap-1"
-      onClick={() => workflow.dismiss(operation.target)}
-    >
-      <X className="size-3.5" aria-hidden="true" />
-      Dismiss
-    </Button>
   )
 }

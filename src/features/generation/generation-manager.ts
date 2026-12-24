@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type {
-  FeatureHierarchyNode,
   InitialPrdHandoff,
   ProjectFeatureCanvasState,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
@@ -39,7 +38,7 @@ import {
   type GenerationConversationStart,
 } from './domain/generation-conversation'
 import type { AcWorkspaceState } from '@/schemas/ac'
-import type { DesignScreen, ProjectDesignArtifact } from '@/schemas/design'
+import type { ProjectDesignArtifact } from '@/schemas/design'
 import type {
   AcceptanceCriteriaGenerationResult,
   PrdDocument,
@@ -521,12 +520,6 @@ export function getGenerationOperations(projectId: string): GenerationOperations
 
 export function isGenerationActive(operation: GenerationTargetOperation | undefined): boolean {
   return Boolean(operation && isActiveStatus(operation.status))
-}
-
-export function hasRecoverableGeneration(
-  operation: GenerationTargetOperation | undefined,
-): boolean {
-  return Boolean(operation)
 }
 
 function getCachedProject(config: ResolvedGenerationProjectConfig): ProjectRecord | null {
@@ -2129,6 +2122,3 @@ export function startTaskGeneration(
     },
   })
 }
-
-export type SkeletonFeatureNode = FeatureHierarchyNode
-export type SkeletonScreen = Pick<DesignScreen, 'id' | 'name'>
