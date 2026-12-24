@@ -39,6 +39,7 @@ import {
 } from '@/schemas/tech-stack'
 import {
   parseStoredConfirmedDiscovery,
+  parseStoredDiscoveryDraft,
   parseStoredFeatureGenerationHandoff,
   parseStoredTechStackDraft,
 } from './records'
@@ -133,12 +134,27 @@ export async function saveDiscoveryDraftRow(
     const nextName = input.name ?? row.name
     const nextDescription = input.description ?? row.description
     const metadataChanged = nextName !== row.name || nextDescription !== row.description
+    const storedDraft = parseStoredDiscoveryDraft(row)
+    const sourceChanged =
+      storedDraft === null ||
+      stableJson(getDiscoverySourceContent(storedDraft)) !==
+        stableJson(getDiscoverySourceContent(input.discoveryDraft))
+    const presentationChanged =
+      storedDraft === null ||
+      stableJson(getDiscoveryPresentationContent(storedDraft)) !==
+        stableJson(getDiscoveryPresentationContent(input.discoveryDraft))
+
+    // Navigation, view mode and operation metadata persist without advancing
+    // the source revision, so they never invalidate an in-flight AI operation.
+    if (!sourceChanged && !metadataChanged && !presentationChanged) {
+      return { status: 'unchanged', row }
+    }
 
     const updated = await tx
       .update(schema.projects)
       .set({
         discoveryDraft: savedDraft,
-        discoveryWriteRevision: DISCOVERY_WRITE_INCREMENT,
+        ...(sourceChanged ? { discoveryWriteRevision: DISCOVERY_WRITE_INCREMENT } : {}),
         updatedAt: now,
         ...(metadataChanged
           ? {

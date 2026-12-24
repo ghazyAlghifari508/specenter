@@ -11,7 +11,6 @@ import { CATALOG_BY_ID } from '@/features/tech-stack/content/technology-catalog'
 
 const aiFns = vi.hoisted(() => ({
   analyzeIdeaAiFn: vi.fn(),
-  generateAdaptiveQuestionsAiFn: vi.fn(),
   generateFollowUpQuestionsAiFn: vi.fn(),
   recommendDiscoveryAnswerAiFn: vi.fn(),
   recommendAllDiscoveryAnswersAiFn: vi.fn(),

@@ -13,31 +13,15 @@ export interface AnalyzeIdeaResult {
   categoryKey: DiscoveryCategoryKey
   inferredName: string
   analysisSummary: string
-  questions: DiscoveryQuestion[]
 }
 
-export interface PrepareFollowUpRequest {
-  projectId: string
-  questionIndex: number
-  signal?: AbortSignal
-  delayMs?: number
-}
-
-export interface GenerateAdaptiveQuestionsRequest {
+export interface GenerateFollowUpQuestionsRequest {
   projectId: string
   ideaText: string
-  categoryKey: DiscoveryCategoryKey
-  projectName: string
-  baselineAnswers: Record<string, DiscoveryAnswer>
-  signal?: AbortSignal
-  delayMs?: number
-}
-
-export interface GenerateAdaptiveFollowUpQuestionsRequest {
-  projectId: string
-  ideaText: string
-  questions: DiscoveryQuestion[]
+  basicQuestions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
+  operationId?: string
+  expectedWriteRevision?: number
   signal?: AbortSignal
   delayMs?: number
 }
@@ -48,6 +32,8 @@ export interface RecommendDiscoveryAnswerRequest {
   question: DiscoveryQuestion
   questions?: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
+  operationId?: string
+  expectedWriteRevision?: number
   signal?: AbortSignal
   delayMs?: number
 }
@@ -55,20 +41,30 @@ export interface RecommendDiscoveryAnswerRequest {
 export interface RecommendAllDiscoveryAnswersRequest {
   projectId: string
   ideaText: string
-  /** The unified sequence currently presented by Discovery. */
+  /** Current phase; only unanswered questions in this phase are recommended. */
+  phase: DiscoveryPhase
+  /** All questions currently available (basic + generated follow-ups). */
   questions: DiscoveryQuestion[]
-  /** Contextual baseline questions of the project. */
-  baselineQuestions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
+  operationId?: string
+  expectedWriteRevision?: number
   signal?: AbortSignal
   delayMs?: number
 }
 
 export interface RecommendAllDiscoveryAnswersResult {
-  questions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
   recommendedQuestionIds: string[]
 }
+
+/**
+ * Recovery view of the single follow-up batch operation. Polling this state
+ * never calls the provider; a succeeded operation exposes its validated batch.
+ */
+export type FollowUpQuestionsOperationState =
+  | { status: 'queued' | 'running' | 'cancellation_requested' }
+  | { status: 'succeeded'; questions: DiscoveryQuestion[] }
+  | { status: 'failed' | 'cancelled'; reason: string }
 
 export class DiscoveryAnalysisError extends Error {
   readonly code: Exclude<AnalysisOutcome, 'success'> | 'cancelled'
@@ -82,8 +78,8 @@ export class DiscoveryAnalysisError extends Error {
 
 export interface DiscoveryService {
   analyzeIdea: (request: AnalyzeIdeaRequest) => Promise<AnalyzeIdeaResult>
-  generateAdaptiveQuestions?: (
-    request: GenerateAdaptiveQuestionsRequest,
+  generateFollowUpQuestions?: (
+    request: GenerateFollowUpQuestionsRequest,
   ) => Promise<DiscoveryQuestion[]>
   generateAdaptiveFollowUpQuestions?: (
     request: GenerateAdaptiveFollowUpQuestionsRequest,
@@ -92,5 +88,4 @@ export interface DiscoveryService {
   recommendAllAnswers?: (
     request: RecommendAllDiscoveryAnswersRequest,
   ) => Promise<RecommendAllDiscoveryAnswersResult>
-  prepareFollowUp?: (request: PrepareFollowUpRequest) => Promise<void>
 }

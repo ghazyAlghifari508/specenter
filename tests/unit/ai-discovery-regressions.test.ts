@@ -1,6 +1,5 @@
 // @vitest-environment node
 /** Real PostgreSQL regression coverage for P06 Discovery AI execution contracts. */
-import { APICallError } from 'ai'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { closeDatabase, getDatabase } from '@/db'
@@ -13,12 +12,11 @@ import {
 } from '@/schemas/discovery'
 import type { StructuredGenerator } from '@/server/ai/execution'
 import {
-  executeGenerateAdaptiveQuestionsForAccount,
   executeGenerateFollowUpQuestionsForAccount,
   executeRecommendAllDiscoveryAnswersForAccount,
   executeRecommendDiscoveryAnswerForAccount,
 } from '@/server/ai/discovery-operations'
-import { getOperationById, listAttemptsForOperation } from '@/server/ai/operations-store'
+import { getOperationById } from '@/server/ai/operations-store'
 import { createDraftProject } from '@/server/project-lifecycle'
 import {
   cleanupProjectIntegrationActors,
@@ -110,17 +108,6 @@ function overridesWith(
       ...limits,
     },
   }
-}
-
-function baselineOnlyAnswers(
-  ideaText: string,
-  answers: Record<string, DiscoveryAnswer>,
-): Record<string, DiscoveryAnswer> {
-  const baselineQuestions = buildContextualDefaultQuestions({ ideaText, answers })
-  const baselineIds = new Set(baselineQuestions.map((question) => question.id))
-  return Object.fromEntries(
-    Object.entries(answers).filter(([questionId]) => baselineIds.has(questionId)),
-  )
 }
 
 describe.runIf(HAS_INTEGRATION_ENV)(
@@ -215,8 +202,8 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         input: {
           projectId: seeded.project.id,
           ideaText: IDEA_TEXT,
-          questions: existingQuestions,
-          baselineQuestions,
+          phase: 'follow-up' as const,
+          questions: [...baselineQuestions, ...existingQuestions],
           answers,
           expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
         },
@@ -239,7 +226,6 @@ describe.runIf(HAS_INTEGRATION_ENV)(
               answer: recommendationFields(targetTwo, 'Recommended second requirement.'),
             },
           ],
-          followUpQuestions: [],
         }),
       )
 
@@ -288,7 +274,6 @@ describe.runIf(HAS_INTEGRATION_ENV)(
               answer: recommendationFields(targetTwo, 'Recommended two.'),
             },
           ],
-          followUpQuestions: [],
         }),
       )
 
@@ -307,7 +292,6 @@ describe.runIf(HAS_INTEGRATION_ENV)(
               answer: recommendationFields(targetOne, 'Only the first answer.'),
             },
           ],
-          followUpQuestions: [],
         }),
       )
       const missing = await executeRecommendAllDiscoveryAnswersForAccount(
@@ -323,92 +307,6 @@ describe.runIf(HAS_INTEGRATION_ENV)(
           result: null,
           errorCode: 'invalid-output',
         })
-      }
-    })
-
-    it('validates and applies follow-up question recommendations within the same operation', async () => {
-      const target = adaptiveQuestion('AQ-follow-target')
-      const setup = await recommendAllInput('follow-up', [target])
-      const followUp = adaptiveQuestion('FQ-checkout-refund', 'free-text')
-      const generator = vi
-        .fn<StructuredGenerator>()
-        .mockResolvedValueOnce(
-          structuredResponse({
-            recommendations: [
-              {
-                questionId: target.id,
-                answer: recommendationFields(target, 'Recommended target answer.'),
-              },
-            ],
-            followUpQuestions: [followUp],
-          }),
-        )
-        .mockResolvedValueOnce(
-          structuredResponse({
-            recommendations: [
-              {
-                questionId: followUp.id,
-                answer: recommendationFields(followUp, 'Refunds return to the original method.'),
-              },
-            ],
-          }),
-        )
-
-      const outcome = await executeRecommendAllDiscoveryAnswersForAccount(
-        actor.accountId,
-        setup.input,
-        overridesWith(generator, { maxAttempts: 3 }),
-      )
-
-      expect(outcome.ok).toBe(true)
-      if (!outcome.ok) return
-      expect(generator).toHaveBeenCalledTimes(2)
-      expect(outcome.result.questions.map((question) => question.id)).toContain(followUp.id)
-      expect(outcome.result.answers[followUp.id]).toMatchObject({
-        questionId: followUp.id,
-        provenance: 'recommended',
-        freeText: 'Refunds return to the original method.',
-      })
-      expect(outcome.result.recommendedQuestionIds).toEqual([target.id, followUp.id])
-    })
-
-    it('shares one operation attempt budget across recommend-all phases', async () => {
-      const target = adaptiveQuestion('AQ-budget-target')
-      const setup = await recommendAllInput('shared-budget', [target])
-      const followUp = adaptiveQuestion('FQ-budget-follow')
-      const retryableError = new APICallError({
-        message: 'temporary provider failure',
-        url: 'https://provider.invalid/test',
-        statusCode: 503,
-        isRetryable: true,
-        requestBodyValues: undefined,
-        data: undefined,
-      })
-      const generator = vi
-        .fn<StructuredGenerator>()
-        .mockResolvedValueOnce(
-          structuredResponse({
-            recommendations: [
-              {
-                questionId: target.id,
-                answer: recommendationFields(target, 'Recommended target answer.'),
-              },
-            ],
-            followUpQuestions: [followUp],
-          }),
-        )
-        .mockRejectedValue(retryableError)
-
-      const outcome = await executeRecommendAllDiscoveryAnswersForAccount(
-        actor.accountId,
-        setup.input,
-        overridesWith(generator, { maxAttempts: 3 }),
-      )
-
-      expect(outcome).toMatchObject({ ok: false, reason: 'provider' })
-      expect(generator).toHaveBeenCalledTimes(3)
-      if (!outcome.ok && outcome.operationId) {
-        expect(await listAttemptsForOperation(outcome.operationId)).toHaveLength(3)
       }
     })
 
@@ -457,58 +355,7 @@ describe.runIf(HAS_INTEGRATION_ENV)(
       expect(baselineQuestions.length).toBeGreaterThan(0)
     })
 
-    it('preserves existing adaptive questions and rejects changed or colliding definitions', async () => {
-      const existing = adaptiveQuestion('AQ-existing')
-      const existingAnswer: DiscoveryAnswer = {
-        ...validAnswerForQuestion(existing),
-        provenance: 'manual',
-      }
-      const seeded = await seedDiscoveryProject('adaptive-preserve', [existing], {
-        [existing.id]: existingAnswer,
-      })
-      const baselineAnswers = baselineOnlyAnswers(IDEA_TEXT, seeded.draft.answers)
-      const newQuestion = adaptiveQuestion('AQ-new-question')
-      const baseInput = {
-        projectId: seeded.project.id,
-        ideaText: IDEA_TEXT,
-        categoryKey: 'finance-fintrack' as const,
-        projectName: seeded.project.name,
-        baselineAnswers,
-        existingQuestions: [existing],
-        expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
-      }
-
-      const preserveGenerator = vi.fn<StructuredGenerator>(async () =>
-        structuredResponse({ questions: [newQuestion] }),
-      )
-      const preserved = await executeGenerateAdaptiveQuestionsForAccount(
-        actor.accountId,
-        baseInput,
-        overridesWith(preserveGenerator),
-      )
-      expect(preserved.ok).toBe(true)
-      if (preserved.ok) {
-        expect(preserved.result.map((question) => question.id)).toEqual([
-          existing.id,
-          newQuestion.id,
-        ])
-        expect(preserved.result[0]).toMatchObject({ id: existing.id, prompt: existing.prompt })
-      }
-
-      const changedGenerator = vi.fn<StructuredGenerator>(async () =>
-        structuredResponse({
-          questions: [{ ...existing, prompt: 'Changed existing definition' }, newQuestion],
-        }),
-      )
-      const changed = await executeGenerateAdaptiveQuestionsForAccount(
-        actor.accountId,
-        baseInput,
-        overridesWith(changedGenerator),
-      )
-      expect(changed).toMatchObject({ ok: false, reason: 'invalid-output' })
-    })
-
-    it('accepts a persisted draft whose legacy required question also allowed nothing else', async () => {
+    it('generates one follow-up batch from completed basic answers and allows zero follow-ups', async () => {
       const legacyQuestion = adaptiveQuestion('AQ-legacy-decline', 'single-choice', {
         allowNothingElse: true,
         options: [
@@ -516,16 +363,15 @@ describe.runIf(HAS_INTEGRATION_ENV)(
           { id: 'legacy-option-b', label: 'Legacy option B' },
         ],
       })
-      const legacyAnswer = validAnswerForQuestion(legacyQuestion)
-      const seeded = await seedDiscoveryProject('legacy-decline', [legacyQuestion], {
-        [legacyQuestion.id]: legacyAnswer,
+      const seeded = await seedDiscoveryProject('follow-up-batch', [legacyQuestion], {
+        [legacyQuestion.id]: validAnswerForQuestion(legacyQuestion),
       })
-      const baselineQuestions = buildContextualDefaultQuestions({
+      const basicQuestions = buildContextualDefaultQuestions({
         ideaText: IDEA_TEXT,
         answers: seeded.draft.answers,
       })
-      const followUp = adaptiveQuestion('AQ-follow-up-new')
-      const followUpGenerator = vi.fn<StructuredGenerator>(async () =>
+      const followUp = adaptiveQuestion('FQ-checkout-refund', 'free-text')
+      const generator = vi.fn<StructuredGenerator>(async () =>
         structuredResponse({ questions: [followUp] }),
       )
 
@@ -534,37 +380,75 @@ describe.runIf(HAS_INTEGRATION_ENV)(
         {
           projectId: seeded.project.id,
           ideaText: IDEA_TEXT,
-          questions: [...baselineQuestions, legacyQuestion],
+          basicQuestions,
           answers: seeded.draft.answers,
           expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
         },
-        overridesWith(followUpGenerator),
+        overridesWith(generator),
       )
       expect(followUps.ok).toBe(true)
       if (followUps.ok) {
         expect(followUps.result.map((question) => question.id)).toEqual([followUp.id])
       }
+      expect(generator).toHaveBeenCalledTimes(1)
 
-      const adaptiveGenerator = vi.fn<StructuredGenerator>(async () =>
-        structuredResponse({ questions: [adaptiveQuestion('AQ-new-question')] }),
+      const zeroGenerator = vi.fn<StructuredGenerator>(async () =>
+        structuredResponse({ questions: [] }),
       )
-      const adaptive = await executeGenerateAdaptiveQuestionsForAccount(
+      const zero = await executeGenerateFollowUpQuestionsForAccount(
         actor.accountId,
         {
           projectId: seeded.project.id,
           ideaText: IDEA_TEXT,
-          categoryKey: 'finance-fintrack',
-          projectName: seeded.project.name,
-          baselineAnswers: baselineOnlyAnswers(IDEA_TEXT, seeded.draft.answers),
-          existingQuestions: [legacyQuestion],
+          basicQuestions,
+          answers: seeded.draft.answers,
           expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
         },
-        overridesWith(adaptiveGenerator),
+        overridesWith(zeroGenerator),
       )
-      expect(adaptive.ok).toBe(true)
-      if (adaptive.ok) {
-        expect(adaptive.result[0]).toMatchObject({ id: legacyQuestion.id })
-      }
+      expect(zero).toMatchObject({ ok: true, result: [] })
+    })
+
+    it('rejects incomplete basic answers and follow-up ids that collide with basic questions', async () => {
+      const seeded = await seedDiscoveryProject('follow-up-invalid', [], {})
+      const basicQuestions = buildContextualDefaultQuestions({
+        ideaText: IDEA_TEXT,
+        answers: seeded.draft.answers,
+      })
+      const incompleteAnswers = { ...seeded.draft.answers }
+      delete incompleteAnswers.BL03
+      const generator = vi.fn<StructuredGenerator>(async () =>
+        structuredResponse({ questions: [adaptiveQuestion('FQ-valid')] }),
+      )
+      const incomplete = await executeGenerateFollowUpQuestionsForAccount(
+        actor.accountId,
+        {
+          projectId: seeded.project.id,
+          ideaText: IDEA_TEXT,
+          basicQuestions,
+          answers: incompleteAnswers,
+          expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
+        },
+        overridesWith(generator),
+      )
+      expect(incomplete).toMatchObject({ ok: false, reason: 'invalid' })
+      expect(generator).not.toHaveBeenCalled()
+
+      const collisionGenerator = vi.fn<StructuredGenerator>(async () =>
+        structuredResponse({ questions: [adaptiveQuestion('BL01')] }),
+      )
+      const collision = await executeGenerateFollowUpQuestionsForAccount(
+        actor.accountId,
+        {
+          projectId: seeded.project.id,
+          ideaText: IDEA_TEXT,
+          basicQuestions,
+          answers: seeded.draft.answers,
+          expectedWriteRevision: seeded.project.discoveryWriteRevision ?? 0,
+        },
+        overridesWith(collisionGenerator),
+      )
+      expect(collision).toMatchObject({ ok: false, reason: 'invalid-output' })
     })
   },
 )

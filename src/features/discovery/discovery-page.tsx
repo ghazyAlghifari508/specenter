@@ -10,42 +10,41 @@ import {
   type PersistenceStatus,
 } from '@/components/layout/pre-workspace/pre-workspace-layout'
 import {
-  buildAdaptiveFollowUpQuestionFixtures,
-  buildAdaptiveQuestionFixtures,
   buildContextualDefaultQuestions,
   buildDiscoveryRecommendation,
   classifyIdea,
 } from '@/features/discovery/content/discovery-fixtures'
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
-import { orchestrateRecommendAllAnswers } from '@/features/discovery/domain/discovery-recommendations'
 import {
-  buildDiscoverySequence,
   clampQuestionIndex,
-  DISCOVERY_SEQUENCE_LABEL,
+  computeFollowUpSourceFingerprint,
+  DISCOVERY_PHASE_LABELS,
   DISCOVERY_SEQUENCE_VERSION,
-  findQuestionIndex,
-  getSequenceSection,
-  resolveBaselineAnswers,
-  resolvePersistedQuestionIndex,
+  getPhaseQuestions,
 } from '@/features/discovery/domain/discovery-sequence'
 import {
   useCompleteDiscoveryMutation,
   useProjectQuery,
   useSaveDiscoveryDraftMutation,
 } from '@/features/projects/hooks/use-projects'
+import { stableJson } from '@/lib/stable-json'
 import {
   canAdvanceQuestion,
-  DEFAULT_DISCOVERY_QUESTIONS,
   DiscoveryAnswerSchema,
   isAnswerProvided,
   reconcileDiscoveryAnswers,
   type DiscoveryAnswer,
   type DiscoveryDraft,
+  type DiscoveryPhase,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
 import type { ProjectRecord } from '@/schemas/project'
-import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
+import {
+  DiscoveryAnalysisError,
+  type DiscoveryService,
+  type FollowUpQuestionsOperationState,
+} from '@/services/discovery'
 import { serverDiscoveryService } from '@/services/discovery-client'
 import { serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
@@ -55,6 +54,7 @@ import {
   NetworkInterruptionBanner,
   ResumedDraftBanner,
 } from './components/discovery-recovery-state'
+import { FollowUpErrorState } from './components/follow-up-error-state'
 import { QuestionRenderer } from './components/question-renderer'
 import { ReviewSection } from './components/review-section'
 
@@ -72,11 +72,13 @@ export interface DiscoveryPageProps {
   onCompletedDiscovery?: (project: ProjectRecord) => void
 }
 
-/** R38.39: one continuous session; only the prepared-question loader remains. */
-type DiscoverySubPhase = 'active' | 'followup-loading'
+type FollowUpStatus = 'idle' | 'generating' | 'error'
+
+const FOLLOW_UP_POLL_INTERVAL_MS = 1_500
+const FOLLOW_UP_RECOVERY_DEADLINE_MS = 75_000
 
 function buildFallbackDraftFromProject(project: ProjectRecord): DiscoveryDraft {
-  const analysis = classifyIdea(project.description || project.name)
+  const analysis = classifyIdeaMetadata(project.description || project.name)
   return {
     ideaText: project.description || project.name,
     categoryKey: analysis.categoryKey,
@@ -85,8 +87,9 @@ function buildFallbackDraftFromProject(project: ProjectRecord): DiscoveryDraft {
     currentQuestionIndex: 0,
     currentSection: 'basics',
     sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+    phase: 'basic',
     viewMode: 'questions',
-    questions: analysis.questions,
+    questions: [],
     answers: {},
     updatedAt: project.updatedAt,
   }
@@ -96,13 +99,12 @@ function hasSavedProgress(draft: DiscoveryDraft): boolean {
   if (
     draft.viewMode === 'review' ||
     draft.currentQuestionIndex > 0 ||
-    draft.currentSection === 'details'
+    draft.currentSection === 'details' ||
+    draft.phase === 'follow-up'
   ) {
     return true
   }
-  return [...DEFAULT_DISCOVERY_QUESTIONS, ...draft.questions].some((question) =>
-    isAnswerProvided(question, draft.answers[question.id]),
-  )
+  return draft.questions.some((question) => isAnswerProvided(question, draft.answers[question.id]))
 }
 
 function initializeDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
@@ -113,12 +115,8 @@ function initializeDiscoveryDraft(project: ProjectRecord): DiscoveryDraft {
     ideaText: savedDraft.ideaText,
     answers: savedDraft.answers,
   })
-  const currentQuestionIndex = resolvePersistedQuestionIndex({
-    draft: savedDraft,
-    baselineQuestions,
-    adaptiveQuestions: savedDraft.questions,
-  })
-
+  const phase: DiscoveryPhase = savedDraft.phase ?? 'basic'
+  const total = phase === 'basic' ? baselineQuestions.length : savedDraft.questions.length
   return {
     ...savedDraft,
     sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
@@ -134,7 +132,7 @@ function initializeReferenceDiscoveryDraft(project: ProjectRecord): DiscoveryDra
   if (!confirmed) {
     return {
       ...base,
-      sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+      phase: 'follow-up',
       currentSection: 'details',
       viewMode: 'review',
     }
@@ -149,9 +147,66 @@ function initializeReferenceDiscoveryDraft(project: ProjectRecord): DiscoveryDra
     analysisSummary: confirmed.analysisSummary || base.analysisSummary,
     answers: { ...base.answers, ...confirmedAnswers },
     sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+    phase: 'follow-up',
     currentSection: 'details',
     viewMode: 'review',
   }
+}
+
+function shouldPreserveExistingAnswer(
+  question: DiscoveryQuestion,
+  answer: DiscoveryAnswer | undefined,
+): boolean {
+  if (!answer || !isAnswerProvided(question, answer)) {
+    return false
+  }
+  if (answer.provenance !== 'recommended') {
+    return true
+  }
+  return answer.recommendationConfirmed === true
+}
+
+function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) {
+    return Promise.resolve()
+  }
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+async function waitForFollowUpOperation(
+  discoveryService: DiscoveryService,
+  operationId: string,
+  signal: AbortSignal,
+): Promise<FollowUpQuestionsOperationState> {
+  if (!discoveryService.getFollowUpQuestionsOperation) {
+    return { status: 'failed', reason: 'Follow-up recovery is unavailable.' }
+  }
+  const deadline = Date.now() + FOLLOW_UP_RECOVERY_DEADLINE_MS
+  let state = await discoveryService.getFollowUpQuestionsOperation(operationId)
+  while (
+    !signal.aborted &&
+    (state.status === 'queued' ||
+      state.status === 'running' ||
+      state.status === 'cancellation_requested') &&
+    Date.now() < deadline
+  ) {
+    await waitWithAbort(FOLLOW_UP_POLL_INTERVAL_MS, signal)
+    if (signal.aborted) {
+      break
+    }
+    state = await discoveryService.getFollowUpQuestionsOperation(operationId)
+  }
+  return state
 }
 
 interface DiscoverySessionProps {
@@ -187,7 +242,6 @@ function DiscoveryWorkspaceSession({
   )
 
   const projectName = project.name
-  const [subPhase, setSubPhase] = useState<DiscoverySubPhase>('active')
   const [direction, setDirection] = useState<'idle' | 'forward' | 'backward'>('idle')
   const [reconciledChangedIds, setReconciledChangedIds] = useState<string[]>([])
   const [showResumedBanner, setShowResumedBanner] = useState(
@@ -205,6 +259,13 @@ function DiscoveryWorkspaceSession({
   const [isRecommending, setIsRecommending] = useState(false)
   const [isRecommendingAll, setIsRecommendingAll] = useState(false)
   const [recommendationError, setRecommendationError] = useState<string | null>(null)
+  const [followUpStatus, setFollowUpStatusState] = useState<FollowUpStatus>(() =>
+    !isReference && draft.followUpGeneration ? 'generating' : 'idle',
+  )
+  const [showFollowUpLoading, setShowFollowUpLoading] = useState(false)
+  const [followUpError, setFollowUpError] = useState<string | null>(null)
+  const [isRetryingFollowUps, setIsRetryingFollowUps] = useState(false)
+  const [isContinuingWithoutFollowUps, setIsContinuingWithoutFollowUps] = useState(false)
 
   const draftRef = useRef(draft)
   const projectRevisionRef = useRef(project.revision ?? 0)
@@ -214,10 +275,12 @@ function DiscoveryWorkspaceSession({
   const isConfirmingRef = useRef(false)
   const recommendationRequestRef = useRef(0)
   const bulkRecommendationControllerRef = useRef<AbortController | null>(null)
-
-  useEffect(() => {
-    draftRef.current = draft
-  }, [draft])
+  const questionActionInFlightRef = useRef(false)
+  const followUpStatusRef = useRef<FollowUpStatus>(followUpStatus)
+  const followUpTokenRef = useRef(0)
+  const followUpPollControllerRef = useRef<AbortController | null>(null)
+  const followUpLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mountedRef = useRef(true)
 
   const commitDraftState = (
     updater: DiscoveryDraft | ((prev: DiscoveryDraft) => DiscoveryDraft),
@@ -229,33 +292,33 @@ function DiscoveryWorkspaceSession({
     })
   }
 
-  const abortControllerRef = useRef<AbortController | null>(null)
-  const adaptiveFollowUpControllerRef = useRef<AbortController | null>(null)
-  const initialAdaptivePromiseRef = useRef<Promise<void> | null>(null)
-  const adaptiveFollowUpPromiseRef = useRef<Promise<void> | null>(null)
-  const adaptiveFollowUpTokenRef = useRef(0)
-  const requestTokenRef = useRef(0)
-  const questionActionInFlightRef = useRef(false)
-  const delayedSubPhaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const scheduleDelayedSubPhase = (nextPhase: DiscoverySubPhase, signal?: AbortSignal) => {
-    if (delayedSubPhaseTimerRef.current) {
-      clearTimeout(delayedSubPhaseTimerRef.current)
-    }
-    delayedSubPhaseTimerRef.current = setTimeout(() => {
-      delayedSubPhaseTimerRef.current = null
-      if (!signal?.aborted) {
-        setSubPhase(nextPhase)
-      }
-    }, GENERATION_STATE_VISIBILITY_DELAY_MS)
-  }
-
-  const clearDelayedSubPhase = () => {
-    if (delayedSubPhaseTimerRef.current) {
-      clearTimeout(delayedSubPhaseTimerRef.current)
-      delayedSubPhaseTimerRef.current = null
+  const clearFollowUpLoadingTimer = () => {
+    if (followUpLoadingTimerRef.current) {
+      clearTimeout(followUpLoadingTimerRef.current)
+      followUpLoadingTimerRef.current = null
     }
   }
+
+  const setFollowUpStatus = (status: FollowUpStatus) => {
+    followUpStatusRef.current = status
+    setFollowUpStatusState(status)
+    if (status === 'generating') {
+      clearFollowUpLoadingTimer()
+      followUpLoadingTimerRef.current = setTimeout(() => {
+        followUpLoadingTimerRef.current = null
+        if (mountedRef.current && followUpStatusRef.current === 'generating') {
+          setShowFollowUpLoading(true)
+        }
+      }, GENERATION_STATE_VISIBILITY_DELAY_MS)
+      return
+    }
+    clearFollowUpLoadingTimer()
+    setShowFollowUpLoading(false)
+  }
+
+  useEffect(() => {
+    draftRef.current = draft
+  }, [draft])
 
   useEffect(() => {
     const handleOffline = () => {
@@ -269,11 +332,12 @@ function DiscoveryWorkspaceSession({
     window.addEventListener('online', handleOnline)
 
     return () => {
+      mountedRef.current = false
       window.removeEventListener('offline', handleOffline)
       window.removeEventListener('online', handleOnline)
-      clearDelayedSubPhase()
-      abortControllerRef.current?.abort()
-      adaptiveFollowUpControllerRef.current?.abort()
+      clearFollowUpLoadingTimer()
+      followUpTokenRef.current += 1
+      followUpPollControllerRef.current?.abort()
       bulkRecommendationControllerRef.current?.abort()
     }
   }, [])
@@ -336,106 +400,11 @@ function DiscoveryWorkspaceSession({
     return task
   }
 
-  const requestAdaptiveFollowUps = async (
-    snapshot: DiscoveryDraft,
-    signal: AbortSignal,
-  ): Promise<DiscoveryDraft['questions']> => {
-    const followUps = discoveryService.generateAdaptiveFollowUpQuestions
-      ? await discoveryService.generateAdaptiveFollowUpQuestions({
-          projectId: project.id,
-          ideaText: snapshot.ideaText,
-          questions: snapshot.questions,
-          answers: snapshot.answers,
-          signal,
-        })
-      : buildAdaptiveFollowUpQuestionFixtures({
-          questions: snapshot.questions,
-          answers: snapshot.answers,
-        })
-    return signal.aborted ? [] : followUps
-  }
-
-  const requestInitialAdaptiveQuestions = async (
-    snapshot: DiscoveryDraft,
-    signal: AbortSignal,
-  ): Promise<DiscoveryQuestion[]> => {
-    const baselineQuestions = buildContextualDefaultQuestions({
-      ideaText: snapshot.ideaText,
-      answers: snapshot.answers,
-    })
-    const baselineAnswers = resolveBaselineAnswers(baselineQuestions, snapshot.answers)
-    const adaptive = discoveryService.generateAdaptiveQuestions
-      ? await discoveryService.generateAdaptiveQuestions({
-          projectId: project.id,
-          ideaText: snapshot.ideaText,
-          categoryKey: snapshot.categoryKey,
-          projectName,
-          baselineAnswers,
-          signal,
-        })
-      : buildAdaptiveQuestionFixtures({
-          ideaText: snapshot.ideaText,
-          answers: baselineAnswers,
-        })
-    if (signal.aborted) {
-      return []
-    }
-    return adaptive
-  }
-
-  // R38.39 §4: prepare the complete initial sequence so baseline and
-  // project-specific questions share one count from the first question.
-  useEffect(() => {
-    if (isReference) {
-      return
-    }
-    const snapshot = draftRef.current
-    if (snapshot.questions.length > 0 || snapshot.viewMode === 'review') {
-      return
-    }
-    const controller = new AbortController()
-    const preparation = (async () => {
-      const adaptive = await requestInitialAdaptiveQuestions(snapshot, controller.signal)
-      if (controller.signal.aborted || adaptive.length === 0) {
-        return
-      }
-      const latest = draftRef.current
-      if (latest.questions.length > 0 || latest.ideaText !== snapshot.ideaText) {
-        return
-      }
-      const nextDraft: DiscoveryDraft = {
-        ...latest,
-        sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-        questions: adaptive,
-        updatedAt: new Date().toISOString(),
-      }
-      draftRef.current = nextDraft
-      setDraft(nextDraft)
-      await persistDraft(nextDraft)
-    })().catch((error: unknown) => {
-      if (
-        !controller.signal.aborted &&
-        !(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')
-      ) {
-        setRecommendationError(
-          'Could not prepare project-specific questions. Continue with the available questions or try again.',
-        )
-      }
-    })
-    initialAdaptivePromiseRef.current = preparation
-    void preparation.finally(() => {
-      if (initialAdaptivePromiseRef.current === preparation) {
-        initialAdaptivePromiseRef.current = null
-      }
-    })
-    return () => controller.abort()
-    // The initial sequence is prepared once per mounted Discovery session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   /**
-   * Applies an answer edit, reconciles dependent questions and keeps the
-   * active question anchored by identity across sequence changes (§4, §8).
+   * Applies an answer edit, reconciles contextual basic options and keeps the
+   * active question anchored by identity. Follow-up questions and answers are
+   * preserved; an edited basic context invalidates a prior "no follow-ups"
+   * decision and any stale follow-up source fingerprint.
    */
   const buildAnswerEdit = (
     current: DiscoveryDraft,
@@ -463,43 +432,20 @@ function DiscoveryWorkspaceSession({
       previousAnswers: answersAfterEdit,
       nextQuestions: nextDefaultQuestions,
     })
-    // Project-specific adaptive questions are produced by the AI boundary and
-    // persisted with their own identity. A baseline edit must not replace them
-    // with deterministic fixtures: that silently discarded generated questions
-    // and their answers. Existing adaptive questions are kept as-is and only
-    // reconciled against the edited baseline answers.
-    const nextAdaptiveQuestions = current.questions
-    const adaptiveReconciliation = reconcileDiscoveryAnswers({
+    const followUpReconciliation = reconcileDiscoveryAnswers({
       previousQuestions: current.questions,
       previousAnswers: answersAfterEdit,
-      nextQuestions: nextAdaptiveQuestions,
+      nextQuestions: current.questions,
     })
     const nextAnswers = {
       ...answersAfterEdit,
       ...baselineReconciliation.answers,
-      ...adaptiveReconciliation.answers,
+      ...followUpReconciliation.answers,
     }
-    const adaptiveResetIds = adaptiveReconciliation.resetQuestionIds
-    const previousSequence = buildDiscoverySequence({
-      baselineQuestions: previousDefaultQuestions,
-      adaptiveQuestions: current.questions,
-    })
-    const nextSequence = buildDiscoverySequence({
-      baselineQuestions: nextDefaultQuestions,
-      adaptiveQuestions: nextAdaptiveQuestions,
-    })
-    const activeQuestionId =
-      previousSequence[clampQuestionIndex(current.currentQuestionIndex, previousSequence.length)]
-        ?.id
-    const anchoredIndex = activeQuestionId ? findQuestionIndex(nextSequence, activeQuestionId) : -1
-    const nextIndex = clampQuestionIndex(
-      anchoredIndex >= 0 ? anchoredIndex : current.currentQuestionIndex,
-      nextSequence.length,
-    )
     const previousDefaultById = new Map(
       previousDefaultQuestions.map((question) => [question.id, question]),
     )
-    const previousAdaptiveById = new Map(
+    const previousFollowUpById = new Map(
       current.questions.map((question) => [question.id, question]),
     )
     const affectedQuestionIds = [
@@ -509,8 +455,8 @@ function DiscoveryWorkspaceSession({
           ? isAnswerProvided(previous, current.answers[id])
           : false
       }),
-      ...adaptiveResetIds.filter((id) => {
-        const previous = previousAdaptiveById.get(id)
+      ...followUpReconciliation.resetQuestionIds.filter((id) => {
+        const previous = previousFollowUpById.get(id)
         return id !== questionId && previous
           ? isAnswerProvided(previous, current.answers[id])
           : false
@@ -519,97 +465,15 @@ function DiscoveryWorkspaceSession({
     const nextDraft: DiscoveryDraft = {
       ...current,
       sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-      questions: nextAdaptiveQuestions,
+      phase,
+      currentSection: phase === 'basic' ? 'basics' : 'details',
+      questions: current.questions,
       answers: nextAnswers,
       currentQuestionIndex: nextIndex,
-      currentSection: getSequenceSection(nextIndex, nextDefaultQuestions.length),
+      ...(editedBaseline ? { followUpDecision: undefined } : {}),
       updatedAt: new Date().toISOString(),
     }
     return { nextDraft, affectedQuestionIds }
-  }
-
-  const prepareAdaptiveFollowUpsInBackground = (
-    snapshot: DiscoveryDraft,
-    sourceQuestionId: string,
-  ) => {
-    adaptiveFollowUpControllerRef.current?.abort()
-    const controller = new AbortController()
-    adaptiveFollowUpControllerRef.current = controller
-    const token = ++adaptiveFollowUpTokenRef.current
-
-    const preparation = requestAdaptiveFollowUps(snapshot, controller.signal)
-      .then(async (followUps) => {
-        if (controller.signal.aborted || adaptiveFollowUpTokenRef.current !== token) {
-          return
-        }
-
-        const latest = draftRef.current
-        if (
-          latest.ideaText !== snapshot.ideaText ||
-          JSON.stringify(latest.answers[sourceQuestionId]) !==
-            JSON.stringify(snapshot.answers[sourceQuestionId])
-        ) {
-          return
-        }
-
-        const existingIds = new Set(latest.questions.map((question) => question.id))
-        const newFollowUps = followUps.filter((question) => !existingIds.has(question.id))
-        if (newFollowUps.length === 0) {
-          return
-        }
-
-        const reviewing = latest.viewMode === 'review'
-        const latestBaseline = buildContextualDefaultQuestions({
-          ideaText: latest.ideaText,
-          answers: latest.answers,
-        })
-        const adaptiveInsertionIndex = reviewing
-          ? latest.questions.length
-          : clampQuestionIndex(
-              latest.currentQuestionIndex + 1 - latestBaseline.length,
-              latest.questions.length + 1,
-            )
-        const insertionIndex = reviewing
-          ? latest.questions.length
-          : Math.min(adaptiveInsertionIndex, latest.questions.length)
-        const nextUnifiedIndex = latestBaseline.length + insertionIndex
-        const nextDraft: DiscoveryDraft = {
-          ...latest,
-          sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-          questions: [
-            ...latest.questions.slice(0, insertionIndex),
-            ...newFollowUps,
-            ...latest.questions.slice(insertionIndex),
-          ],
-          currentSection: reviewing
-            ? 'details'
-            : getSequenceSection(nextUnifiedIndex, latestBaseline.length),
-          currentQuestionIndex: reviewing ? nextUnifiedIndex : latest.currentQuestionIndex,
-          viewMode: reviewing ? 'questions' : latest.viewMode,
-          updatedAt: new Date().toISOString(),
-        }
-
-        draftRef.current = nextDraft
-        setDraft(nextDraft)
-        await persistDraft(nextDraft)
-      })
-      .catch((error: unknown) => {
-        if (
-          !controller.signal.aborted &&
-          adaptiveFollowUpTokenRef.current === token &&
-          !(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')
-        ) {
-          setRecommendationError(
-            'Could not prepare follow-up questions. Continue manually or try again.',
-          )
-        }
-      })
-    adaptiveFollowUpPromiseRef.current = preparation
-    void preparation.finally(() => {
-      if (adaptiveFollowUpPromiseRef.current === preparation) {
-        adaptiveFollowUpPromiseRef.current = null
-      }
-    })
   }
 
   const updateAnswerInDraft = (questionId: string, nextAnswer: DiscoveryAnswer) => {
@@ -633,15 +497,19 @@ function DiscoveryWorkspaceSession({
     if (isReference || isRecommending || isRecommendingAll) {
       return
     }
-
+    if (followUpStatusRef.current !== 'idle') {
+      return
+    }
     const snapshot = draftRef.current
+    const phase = snapshot.phase ?? 'basic'
     const baselineQuestions = buildContextualDefaultQuestions({
       ideaText: snapshot.ideaText,
       answers: snapshot.answers,
     })
-    const sequence = buildDiscoverySequence({
+    const phaseQuestions = getPhaseQuestions({
+      phase,
       baselineQuestions,
-      adaptiveQuestions: snapshot.questions,
+      followUpQuestions: snapshot.questions,
     })
     const question = sequence[clampQuestionIndex(snapshot.currentQuestionIndex, sequence.length)]
     if (!question) {
@@ -658,15 +526,14 @@ function DiscoveryWorkspaceSession({
             projectId: project.id,
             ideaText: snapshot.ideaText,
             question,
-            questions: sequence,
+            questions: [...baselineQuestions, ...snapshot.questions],
             answers: snapshot.answers,
+            expectedWriteRevision: discoveryWriteRevisionRef.current,
           })
-        : buildDiscoveryRecommendation({
-            ideaText: snapshot.ideaText,
-            question,
-            questions: sequence,
-            answers: snapshot.answers,
-          })
+        : null
+      if (!result) {
+        throw new DiscoveryAnalysisError('failed', 'Recommendations are unavailable.')
+      }
 
       if (recommendationRequestRef.current !== token) {
         return
@@ -692,30 +559,35 @@ function DiscoveryWorkspaceSession({
       }
 
       const current = draftRef.current
+      const currentPhase = current.phase ?? 'basic'
       const currentBaseline = buildContextualDefaultQuestions({
         ideaText: current.ideaText,
         answers: current.answers,
       })
-      const currentSequence = buildDiscoverySequence({
+      const currentPhaseQuestions = getPhaseQuestions({
+        phase: currentPhase,
         baselineQuestions: currentBaseline,
-        adaptiveQuestions: current.questions,
+        followUpQuestions: current.questions,
       })
       const currentQuestion =
         currentSequence[clampQuestionIndex(current.currentQuestionIndex, currentSequence.length)]
       if (
         currentQuestion?.id !== question.id ||
+        currentPhase !== phase ||
         current.ideaText !== snapshot.ideaText ||
-        JSON.stringify(current.answers) !== JSON.stringify(snapshot.answers)
+        stableJson(current.answers) !== stableJson(snapshot.answers)
       ) {
         return
       }
 
-      commitDraftState((previous) => ({
-        ...previous,
+      const nextDraft: DiscoveryDraft = {
+        ...current,
         sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-        answers: { ...previous.answers, [question.id]: parsed.data },
+        answers: { ...current.answers, [question.id]: parsed.data },
         updatedAt: new Date().toISOString(),
-      }))
+      }
+      commitDraftState(nextDraft)
+      void persistDraft(nextDraft)
     } catch {
       if (recommendationRequestRef.current === token) {
         setRecommendationError('Could not prepare a recommendation. Your answer is unchanged.')
@@ -731,8 +603,10 @@ function DiscoveryWorkspaceSession({
     if (
       isReference ||
       isRecommending ||
+      isRecommendingAll ||
       bulkRecommendationControllerRef.current ||
-      questionActionInFlightRef.current
+      questionActionInFlightRef.current ||
+      followUpStatusRef.current !== 'idle'
     ) {
       return
     }
@@ -744,8 +618,6 @@ function DiscoveryWorkspaceSession({
     bulkRecommendationControllerRef.current = controller
 
     try {
-      // These operations can still write the Discovery draft while a question is visible.
-      await Promise.all([initialAdaptivePromiseRef.current, adaptiveFollowUpPromiseRef.current])
       const savedCurrentDraft = await saveChainRef.current
       if (recommendationRequestRef.current !== token || controller.signal.aborted) return
       if (!savedCurrentDraft) {
@@ -756,106 +628,101 @@ function DiscoveryWorkspaceSession({
       }
 
       const snapshot = draftRef.current
+      const phase = snapshot.phase ?? 'basic'
       const baselineQuestions = buildContextualDefaultQuestions({
         ideaText: snapshot.ideaText,
         answers: snapshot.answers,
       })
-      const sequence = buildDiscoverySequence({
+      const phaseQuestions = getPhaseQuestions({
+        phase,
         baselineQuestions,
-        adaptiveQuestions: snapshot.questions,
+        followUpQuestions: snapshot.questions,
       })
-      const activeQuestionId =
-        sequence[clampQuestionIndex(snapshot.currentQuestionIndex, sequence.length)]?.id
+      const allQuestions = [...baselineQuestions, ...snapshot.questions]
+      const applicableQuestions = phaseQuestions.filter(
+        (question) => !shouldPreserveExistingAnswer(question, snapshot.answers[question.id]),
+      )
+
+      if (applicableQuestions.length === 0) {
+        if (phase === 'basic') {
+          await ensureFollowUpBatch(snapshot)
+          return
+        }
+        const nextDraft: DiscoveryDraft = {
+          ...snapshot,
+          sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+          viewMode: 'review',
+          updatedAt: new Date().toISOString(),
+        }
+        const saved = await persistDraft(nextDraft)
+        if (saved && recommendationRequestRef.current === token && !controller.signal.aborted) {
+          commitDraftState(nextDraft)
+        }
+        return
+      }
 
       const result = discoveryService.recommendAllAnswers
         ? await discoveryService.recommendAllAnswers({
             projectId: project.id,
             ideaText: snapshot.ideaText,
-            questions: sequence,
-            baselineQuestions,
+            phase,
+            questions: allQuestions,
             answers: snapshot.answers,
+            expectedWriteRevision: discoveryWriteRevisionRef.current,
             signal: controller.signal,
           })
-        : await orchestrateRecommendAllAnswers({
-            baselineQuestions,
-            adaptiveQuestions: snapshot.questions,
-            answers: snapshot.answers,
-            signal: controller.signal,
-            engine: {
-              recommendAnswer: async ({ question, questions, answers }) =>
-                buildDiscoveryRecommendation({
-                  ideaText: snapshot.ideaText,
-                  question,
-                  questions,
-                  answers,
-                }),
-              generateFollowUps: async ({ questions, answers }) =>
-                buildAdaptiveFollowUpQuestionFixtures({ questions, answers }),
-            },
-          }).then((outcome) => {
-            if (outcome.aborted) {
-              throw new DiscoveryAnalysisError('cancelled', 'Recommendation cancelled.')
-            }
-            return outcome
-          })
+        : null
+      if (!result) {
+        throw new DiscoveryAnalysisError('failed', 'Recommendations are unavailable.')
+      }
 
       if (recommendationRequestRef.current !== token || controller.signal.aborted) {
         return
       }
       const current = draftRef.current
-      if (current.ideaText !== snapshot.ideaText) {
+      if (
+        current.ideaText !== snapshot.ideaText ||
+        (current.phase ?? 'basic') !== phase ||
+        stableJson(current.answers) !== stableJson(snapshot.answers) ||
+        stableJson(current.questions) !== stableJson(snapshot.questions)
+      ) {
         return
       }
 
-      const currentBaseline = buildContextualDefaultQuestions({
-        ideaText: current.ideaText,
-        answers: current.answers,
-      })
-      const baselineIds = new Set(currentBaseline.map((question) => question.id))
-      const nextAdaptiveQuestions = result.questions.filter(
-        (question) => !baselineIds.has(question.id),
-      )
       const mergedAnswers = { ...current.answers }
-      for (const question of [...currentBaseline, ...nextAdaptiveQuestions]) {
+      for (const question of applicableQuestions) {
         const recommended = result.answers[question.id]
         if (!recommended || recommended.provenance !== 'recommended') {
           continue
         }
-        const existing = current.answers[question.id]
-        const untouchedByUser =
-          JSON.stringify(existing) === JSON.stringify(snapshot.answers[question.id])
-        const preserved =
-          existing &&
-          (existing.provenance !== 'recommended' || existing.recommendationConfirmed === true)
-        if (preserved || !untouchedByUser) {
+        if (shouldPreserveExistingAnswer(question, current.answers[question.id])) {
           continue
         }
         mergedAnswers[question.id] = recommended
       }
 
-      const nextSequence = buildDiscoverySequence({
-        baselineQuestions: currentBaseline,
-        adaptiveQuestions: nextAdaptiveQuestions,
-      })
-      const anchoredIndex = activeQuestionId
-        ? findQuestionIndex(nextSequence, activeQuestionId)
-        : -1
-      const nextIndex = clampQuestionIndex(
-        anchoredIndex >= 0 ? anchoredIndex : snapshot.currentQuestionIndex,
-        nextSequence.length,
-      )
-      const nextDraft: DiscoveryDraft = {
-        ...current,
-        sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-        questions: nextAdaptiveQuestions,
-        answers: mergedAnswers,
-        currentQuestionIndex: nextIndex,
-        currentSection: getSequenceSection(nextIndex, currentBaseline.length),
-        viewMode: 'review',
-        updatedAt: new Date().toISOString(),
-      }
-      // Persist first: only move to review after the merged draft is saved.
-      // A failed save leaves the user on the current question with answers intact.
+      const nextDraft: DiscoveryDraft =
+        phase === 'basic'
+          ? {
+              ...current,
+              sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+              phase: 'basic',
+              currentSection: 'basics',
+              currentQuestionIndex: baselineQuestions.length - 1,
+              viewMode: 'questions',
+              answers: mergedAnswers,
+              updatedAt: new Date().toISOString(),
+            }
+          : {
+              ...current,
+              sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+              phase: 'follow-up',
+              currentSection: 'details',
+              viewMode: 'review',
+              answers: mergedAnswers,
+              updatedAt: new Date().toISOString(),
+            }
+
       const saved = await persistDraft(nextDraft)
       if (
         !saved ||
@@ -863,10 +730,15 @@ function DiscoveryWorkspaceSession({
         controller.signal.aborted ||
         draftRef.current !== current
       ) {
+        if (!saved && recommendationRequestRef.current === token) {
+          setRecommendationError('Could not save recommendations. Your answers are unchanged.')
+        }
         return
       }
-      draftRef.current = nextDraft
-      setDraft(nextDraft)
+      commitDraftState(nextDraft)
+      if (phase === 'basic') {
+        await ensureFollowUpBatch(nextDraft)
+      }
     } catch (error) {
       if (
         recommendationRequestRef.current === token &&
@@ -895,18 +767,7 @@ function DiscoveryWorkspaceSession({
     setIsRecommendingAll(false)
     setRecommendationError(null)
     questionActionInFlightRef.current = true
-    let current = draftRef.current
-    let baselineQuestions = buildContextualDefaultQuestions({
-      ideaText: current.ideaText,
-      answers: current.answers,
-    })
-    let sequence = buildDiscoverySequence({
-      baselineQuestions,
-      adaptiveQuestions: current.questions,
-    })
-    let index = clampQuestionIndex(current.currentQuestionIndex, sequence.length)
-    const activeQuestion = sequence[index]
-    const activeAnswer = activeQuestion ? current.answers[activeQuestion.id] : undefined
+    setIsPreparingQuestion(true)
 
     if (
       activeQuestion &&
@@ -918,124 +779,94 @@ function DiscoveryWorkspaceSession({
         answers: {
           ...current.answers,
           [activeQuestion.id]: { ...activeAnswer, recommendationConfirmed: true },
-        },
-      }
-    }
-
-    try {
-      // R38.39 §4: a session without prepared adaptive questions resolves them
-      // inside the same sequence instead of opening a second questionnaire.
-      if (current.questions.length === 0) {
-        abortControllerRef.current?.abort()
-        const controller = new AbortController()
-        abortControllerRef.current = controller
-        const token = ++requestTokenRef.current
-        setIsPreparingQuestion(true)
-        scheduleDelayedSubPhase('followup-loading', controller.signal)
-
-        const adaptive = await requestInitialAdaptiveQuestions(current, controller.signal)
-        if (requestTokenRef.current !== token || controller.signal.aborted) {
-          return
         }
-        const reconciliation = reconcileDiscoveryAnswers({
-          previousQuestions: current.questions,
-          previousAnswers: current.answers,
-          nextQuestions: adaptive,
-        })
-        current = {
-          ...current,
-          sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-          questions: adaptive,
-          answers: { ...current.answers, ...reconciliation.answers },
-        }
-        baselineQuestions = buildContextualDefaultQuestions({
-          ideaText: current.ideaText,
-          answers: current.answers,
-        })
-        sequence = buildDiscoverySequence({
-          baselineQuestions,
-          adaptiveQuestions: current.questions,
-        })
-        const anchoredIndex = activeQuestion ? findQuestionIndex(sequence, activeQuestion.id) : -1
-        index = clampQuestionIndex(anchoredIndex >= 0 ? anchoredIndex : index, sequence.length)
       }
 
-      const isLast = index >= sequence.length - 1
-      if (isLast) {
-        adaptiveFollowUpControllerRef.current?.abort()
-        adaptiveFollowUpPromiseRef.current = null
-        adaptiveFollowUpTokenRef.current += 1
-        abortControllerRef.current?.abort()
-        const controller = new AbortController()
-        abortControllerRef.current = controller
-        const token = ++requestTokenRef.current
-        setIsPreparingQuestion(true)
-        scheduleDelayedSubPhase('followup-loading', controller.signal)
-
-        const followUps = await requestAdaptiveFollowUps(current, controller.signal)
-        if (requestTokenRef.current !== token || controller.signal.aborted) {
+      if (phase === 'basic') {
+        if (index < baselineQuestions.length - 1) {
+          const nextDraft: DiscoveryDraft = {
+            ...current,
+            sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+            phase: 'basic',
+            currentSection: 'basics',
+            answers,
+            currentQuestionIndex: index + 1,
+            viewMode: 'questions',
+            updatedAt: new Date().toISOString(),
+          }
+          const saved = await persistDraft(nextDraft)
+          if (!saved) {
+            return
+          }
+          setDirection('forward')
+          commitDraftState(nextDraft)
           return
         }
 
-        const knownIds = new Set(sequence.map((question) => question.id))
-        const newFollowUps = followUps.filter((question) => !knownIds.has(question.id))
-        const nextIndex = newFollowUps.length > 0 ? sequence.length : index
-        const nextDraft: DiscoveryDraft = {
+        const finalBasicDraft: DiscoveryDraft = {
           ...current,
           sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-          questions: [...current.questions, ...newFollowUps],
-          currentQuestionIndex: nextIndex,
-          currentSection: getSequenceSection(nextIndex, baselineQuestions.length),
-          viewMode: newFollowUps.length > 0 ? 'questions' : 'review',
+          phase: 'basic',
+          currentSection: 'basics',
+          answers,
+          currentQuestionIndex: index,
+          viewMode: 'questions',
           updatedAt: new Date().toISOString(),
         }
-
-        const saved = await persistDraft(nextDraft)
-        if (!saved || requestTokenRef.current !== token || controller.signal.aborted) {
+        // Flush the completed basic answers before any follow-up generation.
+        const saved = await persistDraft(finalBasicDraft)
+        if (!saved) {
           return
         }
-
-        setDirection('forward')
-        draftRef.current = nextDraft
-        setDraft(nextDraft)
+        commitDraftState(finalBasicDraft)
+        await ensureFollowUpBatch(finalBasicDraft)
         return
       }
 
-      const nextIndex = index + 1
+      if (index < phaseQuestions.length - 1) {
+        const nextDraft: DiscoveryDraft = {
+          ...current,
+          sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+          phase: 'follow-up',
+          currentSection: 'details',
+          answers,
+          currentQuestionIndex: index + 1,
+          viewMode: 'questions',
+          updatedAt: new Date().toISOString(),
+        }
+        const saved = await persistDraft(nextDraft)
+        if (!saved) {
+          return
+        }
+        setDirection('forward')
+        commitDraftState(nextDraft)
+        return
+      }
+
       const nextDraft: DiscoveryDraft = {
         ...current,
         sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-        currentQuestionIndex: nextIndex,
-        currentSection: getSequenceSection(nextIndex, baselineQuestions.length),
-        viewMode: 'questions',
+        phase: 'follow-up',
+        currentSection: 'details',
+        answers,
+        currentQuestionIndex: index,
+        viewMode: 'review',
         updatedAt: new Date().toISOString(),
       }
       const saved = await persistDraft(nextDraft)
       if (!saved) {
         return
       }
-
       setDirection('forward')
-      draftRef.current = nextDraft
-      setDraft(nextDraft)
-
-      if (activeQuestion) {
-        prepareAdaptiveFollowUpsInBackground(current, activeQuestion.id)
-      }
-    } catch (error) {
-      if (!(error instanceof DiscoveryAnalysisError && error.code === 'cancelled')) {
-        setRecommendationError('Could not prepare the next questions. Please try again.')
-      }
+      commitDraftState(nextDraft)
     } finally {
       questionActionInFlightRef.current = false
-      clearDelayedSubPhase()
       setIsPreparingQuestion(false)
-      setSubPhase((currentPhase) => (currentPhase === 'followup-loading' ? 'active' : currentPhase))
     }
   }
 
   const handleBackQuestion = () => {
-    if (isReference) {
+    if (isReference || followUpStatusRef.current !== 'idle') {
       return
     }
     bulkRecommendationControllerRef.current?.abort()
@@ -1045,31 +876,43 @@ function DiscoveryWorkspaceSession({
     setIsRecommendingAll(false)
     setRecommendationError(null)
     const current = draftRef.current
+    const phase = current.phase ?? 'basic'
     const baselineQuestions = buildContextualDefaultQuestions({
       ideaText: current.ideaText,
       answers: current.answers,
     })
-    const sequence = buildDiscoverySequence({
+    const phaseQuestions = getPhaseQuestions({
+      phase,
       baselineQuestions,
-      adaptiveQuestions: current.questions,
+      followUpQuestions: current.questions,
     })
-    const index = clampQuestionIndex(current.currentQuestionIndex, sequence.length)
-    if (index === 0) {
+    const index = clampQuestionIndex(current.currentQuestionIndex, phaseQuestions.length)
+    if (index === 0 && phase === 'basic') {
       return
     }
 
     setDirection('backward')
-    const prevIndex = index - 1
-    const nextDraft: DiscoveryDraft = {
-      ...current,
-      sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-      currentQuestionIndex: prevIndex,
-      currentSection: getSequenceSection(prevIndex, baselineQuestions.length),
-      viewMode: 'questions',
-      updatedAt: new Date().toISOString(),
-    }
-    draftRef.current = nextDraft
-    setDraft(nextDraft)
+    const nextDraft: DiscoveryDraft =
+      phase === 'follow-up' && index === 0
+        ? {
+            ...current,
+            sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+            phase: 'basic',
+            currentSection: 'basics',
+            currentQuestionIndex: baselineQuestions.length - 1,
+            viewMode: 'questions',
+            updatedAt: new Date().toISOString(),
+          }
+        : {
+            ...current,
+            sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+            phase,
+            currentSection: phase === 'basic' ? 'basics' : 'details',
+            currentQuestionIndex: index - 1,
+            viewMode: 'questions',
+            updatedAt: new Date().toISOString(),
+          }
+    commitDraftState(nextDraft)
     void persistDraft(nextDraft)
   }
 
@@ -1106,12 +949,86 @@ function DiscoveryWorkspaceSession({
     await persistDraft(nextDraft)
   }
 
+  const handleRetryFollowUps = async () => {
+    if (isRetryingFollowUps || isContinuingWithoutFollowUps) {
+      return
+    }
+    setIsRetryingFollowUps(true)
+    try {
+      const current = draftRef.current
+      const baselineQuestions = buildContextualDefaultQuestions({
+        ideaText: current.ideaText,
+        answers: current.answers,
+      })
+      const fingerprint = computeFollowUpSourceFingerprint({
+        ideaText: current.ideaText,
+        baselineQuestions,
+        answers: current.answers,
+      })
+      const pending = current.followUpGeneration
+      if (pending && pending.sourceFingerprint === fingerprint) {
+        await resumeFollowUpOperation(pending.operationId, current, true)
+        return
+      }
+      await startNewFollowUpGeneration(current)
+    } finally {
+      if (mountedRef.current) {
+        setIsRetryingFollowUps(false)
+      }
+    }
+  }
+
+  const handleContinueWithoutFollowUps = async () => {
+    if (isRetryingFollowUps || isContinuingWithoutFollowUps) {
+      return
+    }
+    setIsContinuingWithoutFollowUps(true)
+    try {
+      followUpTokenRef.current += 1
+      followUpPollControllerRef.current?.abort()
+      const current = draftRef.current
+      const baselineQuestions = buildContextualDefaultQuestions({
+        ideaText: current.ideaText,
+        answers: current.answers,
+      })
+      const fingerprint = computeFollowUpSourceFingerprint({
+        ideaText: current.ideaText,
+        baselineQuestions,
+        answers: current.answers,
+      })
+      const nextDraft: DiscoveryDraft = {
+        ...current,
+        sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+        phase: 'follow-up',
+        currentSection: 'details',
+        questions: [],
+        currentQuestionIndex: 0,
+        viewMode: 'review',
+        followUpGeneration: null,
+        followUpSourceFingerprint: fingerprint,
+        followUpDecision: 'continued-without-follow-ups',
+        updatedAt: new Date().toISOString(),
+      }
+      const saved = await persistDraft(nextDraft)
+      if (!saved) {
+        return
+      }
+      setDirection('forward')
+      commitDraftState(nextDraft)
+      setFollowUpError(null)
+      setFollowUpStatus('idle')
+    } finally {
+      if (mountedRef.current) {
+        setIsContinuingWithoutFollowUps(false)
+      }
+    }
+  }
+
   const handleSaveAndExit = async () => {
     if (isReference) {
       return
     }
     setIsSavingExit(true)
-    await adaptiveFollowUpPromiseRef.current
     const saved = await persistDraft(draftRef.current)
     setIsSavingExit(false)
     if (!saved) {
@@ -1169,30 +1086,37 @@ function DiscoveryWorkspaceSession({
     }
   }
 
-  const contextualDefaultQuestions = useMemo(
+  const baselineQuestions = useMemo(
     () => buildContextualDefaultQuestions({ ideaText: draft.ideaText, answers: draft.answers }),
     [draft.ideaText, draft.answers],
   )
-  const questionSequence = useMemo(
+  const phase: DiscoveryPhase = draft.phase ?? 'basic'
+  const phaseQuestions = useMemo(
     () =>
-      buildDiscoverySequence({
-        baselineQuestions: contextualDefaultQuestions,
-        adaptiveQuestions: draft.questions,
+      getPhaseQuestions({
+        phase,
+        baselineQuestions,
+        followUpQuestions: draft.questions,
       }),
-    [contextualDefaultQuestions, draft.questions],
+    [phase, baselineQuestions, draft.questions],
   )
-  const activeQuestionIndex = clampQuestionIndex(
-    draft.currentQuestionIndex,
-    questionSequence.length,
+  const questionSequence = useMemo(
+    () => [...baselineQuestions, ...draft.questions],
+    [baselineQuestions, draft.questions],
   )
-  const activeQuestion =
-    questionSequence[activeQuestionIndex] ?? questionSequence[0] ?? contextualDefaultQuestions[0]!
+  const activeQuestionIndex = clampQuestionIndex(draft.currentQuestionIndex, phaseQuestions.length)
+  const activeQuestion = phaseQuestions[activeQuestionIndex] ?? phaseQuestions[0]
   // Reference mode always presents the confirmed answers through the original review UI.
   const displayViewMode = isReference ? 'review' : draft.viewMode
+  const isFollowUpGenerating = followUpStatus === 'generating'
+  const isFollowUpError = followUpStatus === 'error'
+  const showLoadingState = isFollowUpGenerating && showFollowUpLoading && !isReference
+  const sectionLabel = DISCOVERY_PHASE_LABELS[phase]
+  const finalActionLabel = phase === 'basic' ? 'Next' : 'Review answers'
 
   useEffect(() => {
     recommendationRequestRef.current += 1
-  }, [activeQuestion.id])
+  }, [activeQuestion?.id])
 
   return (
     <PreWorkspaceLayout
@@ -1211,7 +1135,9 @@ function DiscoveryWorkspaceSession({
       }
       isSavingExit={isSavingExit}
       mainClassName={
-        subPhase === 'active' && displayViewMode === 'review' ? 'justify-start' : 'justify-center'
+        !showLoadingState && !isFollowUpError && displayViewMode === 'review'
+          ? 'justify-start'
+          : 'justify-center'
       }
     >
       {showResumedBanner && subPhase === 'active' && !isReference ? (
@@ -1222,7 +1148,7 @@ function DiscoveryWorkspaceSession({
         </div>
       ) : null}
 
-      {isOffline && subPhase === 'active' && !isReference ? (
+      {isOffline && !showLoadingState && !isFollowUpError && !isReference ? (
         <div
           className={displayViewMode === 'review' ? 'w-full max-w-[800px]' : 'w-full max-w-[700px]'}
         >
@@ -1237,20 +1163,36 @@ function DiscoveryWorkspaceSession({
         </div>
       ) : null}
 
-      {subPhase === 'followup-loading' && !isReference ? (
-        <GenerationState operation="discovery" />
+      {showLoadingState ? <GenerationState label="Preparing follow-up questions" /> : null}
+
+      {isFollowUpError && !isReference ? (
+        <FollowUpErrorState
+          isRetrying={isRetryingFollowUps}
+          isContinuing={isContinuingWithoutFollowUps}
+          detail={followUpError}
+          onRetry={() => {
+            void handleRetryFollowUps()
+          }}
+          onContinueWithoutFollowUps={() => {
+            void handleContinueWithoutFollowUps()
+          }}
+        />
       ) : null}
 
-      {subPhase === 'active' && displayViewMode === 'questions' ? (
+      {!showLoadingState &&
+      !isFollowUpError &&
+      displayViewMode === 'questions' &&
+      activeQuestion ? (
         <QuestionRenderer
           question={activeQuestion}
-          sectionLabel={DISCOVERY_SEQUENCE_LABEL}
+          sectionLabel={sectionLabel}
           questionIndex={activeQuestionIndex}
-          totalQuestions={questionSequence.length}
+          totalQuestions={phaseQuestions.length}
+          finalActionLabel={finalActionLabel}
           answer={draft.answers[activeQuestion.id]}
           direction={direction}
           hasSaveError={saveState === 'error' && !isOffline}
-          isAdvancing={saveDraftMutation.isPending || isPreparingQuestion}
+          isAdvancing={saveDraftMutation.isPending || isPreparingQuestion || isFollowUpGenerating}
           isRecommending={isRecommending}
           isRecommendingAll={isRecommendingAll}
           recommendationError={recommendationError}
@@ -1271,7 +1213,7 @@ function DiscoveryWorkspaceSession({
         />
       ) : null}
 
-      {subPhase === 'active' && displayViewMode === 'review' ? (
+      {!showLoadingState && !isFollowUpError && displayViewMode === 'review' ? (
         <ReviewSection
           key={project.id}
           draft={draft}
@@ -1288,24 +1230,32 @@ function DiscoveryWorkspaceSession({
           }}
           onBackToQuestions={() => {
             setDirection('backward')
+            const current = draftRef.current
             const baseline = buildContextualDefaultQuestions({
-              ideaText: draftRef.current.ideaText,
-              answers: draftRef.current.answers,
+              ideaText: current.ideaText,
+              answers: current.answers,
             })
-            const sequence = buildDiscoverySequence({
-              baselineQuestions: baseline,
-              adaptiveQuestions: draftRef.current.questions,
-            })
-            const prevIndex = Math.max(0, sequence.length - 1)
-            const nextDraft = {
-              ...draftRef.current,
-              sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
-              currentQuestionIndex: prevIndex,
-              currentSection: getSequenceSection(prevIndex, baseline.length),
-              viewMode: 'questions' as const,
-            }
+            const hasFollowUps = current.questions.length > 0
+            const nextDraft: DiscoveryDraft = hasFollowUps
+              ? {
+                  ...current,
+                  sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+                  phase: 'follow-up',
+                  currentSection: 'details',
+                  currentQuestionIndex: current.questions.length - 1,
+                  viewMode: 'questions',
+                }
+              : {
+                  ...current,
+                  sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+                  phase: 'basic',
+                  currentSection: 'basics',
+                  currentQuestionIndex: baseline.length - 1,
+                  viewMode: 'questions',
+                }
             draftRef.current = nextDraft
             setDraft(nextDraft)
+            void persistDraft(nextDraft)
           }}
           onConfirmDiscovery={() => {
             void handleConfirmDiscovery()

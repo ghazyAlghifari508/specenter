@@ -414,7 +414,8 @@ describe('F25 group B — planning pipeline', () => {
       discoveryDraft,
     })
     expect(saved.id).toBe(created.id)
-    expect(saved.discoveryWriteRevision).toBe(1)
+    // An equivalent autosave does not advance the meaningful source revision.
+    expect(saved.discoveryWriteRevision).toBe(0)
 
     const completed = await projects.completeDiscovery({
       ownerId: USER.id,

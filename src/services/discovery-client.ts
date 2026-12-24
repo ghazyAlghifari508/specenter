@@ -1,24 +1,23 @@
-import type { AiOperationFailure } from '@/schemas/ai'
 import {
   analyzeIdeaAiFn,
-  generateAdaptiveQuestionsAiFn,
   generateFollowUpQuestionsAiFn,
+  getAiOperationStatusFn,
   recommendAllDiscoveryAnswersAiFn,
   recommendDiscoveryAnswerAiFn,
 } from '@/services/ai-functions'
+import type { AiOperationFailure } from '@/schemas/ai'
 import {
   DiscoveryAnalysisError,
   type AnalysisOutcome,
   type AnalyzeIdeaRequest,
   type AnalyzeIdeaResult,
   type DiscoveryService,
-  type GenerateAdaptiveFollowUpQuestionsRequest,
-  type GenerateAdaptiveQuestionsRequest,
+  type FollowUpQuestionsOperationState,
+  type GenerateFollowUpQuestionsRequest,
   type RecommendAllDiscoveryAnswersRequest,
   type RecommendAllDiscoveryAnswersResult,
   type RecommendDiscoveryAnswerRequest,
 } from '@/services/discovery'
-import type { DiscoveryAnswer, DiscoveryQuestion } from '@/schemas/discovery'
 
 type DiscoveryOk<T> = { ok: true; operationId: string; result: T }
 
@@ -75,28 +74,8 @@ export const serverDiscoveryService: DiscoveryService = {
     )
   },
 
-  generateAdaptiveQuestions(
-    request: GenerateAdaptiveQuestionsRequest,
-  ): Promise<DiscoveryQuestion[]> {
-    return invokeOperation(
-      "Couldn't prepare questions for this project. Please try again.",
-      request.signal,
-      () =>
-        generateAdaptiveQuestionsAiFn({
-          data: {
-            projectId: request.projectId,
-            ideaText: request.ideaText,
-            categoryKey: request.categoryKey,
-            projectName: request.projectName,
-            baselineAnswers: request.baselineAnswers,
-          },
-          ...(request.signal ? { signal: request.signal } : {}),
-        }),
-    )
-  },
-
-  generateAdaptiveFollowUpQuestions(
-    request: GenerateAdaptiveFollowUpQuestionsRequest,
+  generateFollowUpQuestions(
+    request: GenerateFollowUpQuestionsRequest,
   ): Promise<DiscoveryQuestion[]> {
     return invokeOperation(
       "Couldn't prepare follow-up questions. Please try again.",
@@ -106,12 +85,60 @@ export const serverDiscoveryService: DiscoveryService = {
           data: {
             projectId: request.projectId,
             ideaText: request.ideaText,
-            questions: request.questions,
+            basicQuestions: request.basicQuestions,
             answers: request.answers,
+            ...(request.operationId ? { operationId: request.operationId } : {}),
+            ...(request.expectedWriteRevision !== undefined
+              ? { expectedWriteRevision: request.expectedWriteRevision }
+              : {}),
           },
           ...(request.signal ? { signal: request.signal } : {}),
         }),
     )
+  },
+
+  async getFollowUpQuestionsOperation(
+    operationId: string,
+  ): Promise<FollowUpQuestionsOperationState> {
+    const outcome = await getAiOperationStatusFn({ data: { operationId } })
+    if (!outcome.ok) {
+      return {
+        status: 'failed',
+        reason:
+          outcome.reason === 'not-found'
+            ? 'The follow-up operation could not be found.'
+            : outcome.message,
+      }
+    }
+    const operation = outcome.operation
+    if (
+      operation.status === 'queued' ||
+      operation.status === 'running' ||
+      operation.status === 'cancellation_requested'
+    ) {
+      return { status: operation.status }
+    }
+    if (operation.status === 'succeeded') {
+      const payload = operation.result
+      if (payload?.operationType !== 'discovery.generate-follow-up-questions') {
+        return {
+          status: 'failed',
+          reason: 'The stored follow-up result is unavailable.',
+        }
+      }
+      const parsed = DiscoveryQuestionSchema.array().safeParse(payload.result)
+      if (!parsed.success) {
+        return {
+          status: 'failed',
+          reason: 'The stored follow-up questions are invalid.',
+        }
+      }
+      return { status: 'succeeded', questions: parsed.data }
+    }
+    return {
+      status: operation.status === 'cancelled' ? 'cancelled' : 'failed',
+      reason: operation.errorMessage ?? 'Follow-up generation failed.',
+    }
   },
 
   recommendAnswer(request: RecommendDiscoveryAnswerRequest): Promise<DiscoveryAnswer> {
@@ -126,6 +153,10 @@ export const serverDiscoveryService: DiscoveryService = {
             question: request.question,
             ...(request.questions ? { questions: request.questions } : {}),
             answers: request.answers,
+            ...(request.operationId ? { operationId: request.operationId } : {}),
+            ...(request.expectedWriteRevision !== undefined
+              ? { expectedWriteRevision: request.expectedWriteRevision }
+              : {}),
           },
           ...(request.signal ? { signal: request.signal } : {}),
         }),
@@ -143,9 +174,13 @@ export const serverDiscoveryService: DiscoveryService = {
           data: {
             projectId: request.projectId,
             ideaText: request.ideaText,
+            phase: request.phase,
             questions: request.questions,
-            baselineQuestions: request.baselineQuestions,
             answers: request.answers,
+            ...(request.operationId ? { operationId: request.operationId } : {}),
+            ...(request.expectedWriteRevision !== undefined
+              ? { expectedWriteRevision: request.expectedWriteRevision }
+              : {}),
           },
           ...(request.signal ? { signal: request.signal } : {}),
         }),

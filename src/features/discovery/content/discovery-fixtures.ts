@@ -494,6 +494,20 @@ function inferProjectNameFromText(ideaText: string, categoryKey: DiscoveryCatego
   return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
 }
 
+/** Deterministic classification used only to seed legacy projects without a draft. */
+export function classifyIdeaMetadata(ideaText: string): {
+  categoryKey: DiscoveryCategoryKey
+  inferredName: string
+  analysisSummary: string
+} {
+  const analysis = classifyIdeaBase(ideaText)
+  return {
+    categoryKey: analysis.categoryKey,
+    inferredName: analysis.inferredName,
+    analysisSummary: analysis.analysisSummary,
+  }
+}
+
 function classifyIdeaBase(ideaText: string): {
   categoryKey: DiscoveryCategoryKey
   inferredName: string

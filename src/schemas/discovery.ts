@@ -185,6 +185,30 @@ export type DiscoveryViewMode = z.infer<typeof DiscoveryViewModeSchema>
 export const DiscoverySectionSchema = z.enum(['basics', 'details'])
 export type DiscoverySection = z.infer<typeof DiscoverySectionSchema>
 
+/**
+ * Discovery has two explicit phases. The six predefined basic questions are
+ * always available locally; the follow-up phase contains one validated batch
+ * generated from the completed basic answers.
+ */
+export const DiscoveryPhaseSchema = z.enum(['basic', 'follow-up'])
+export type DiscoveryPhase = z.infer<typeof DiscoveryPhaseSchema>
+
+/**
+ * Identity of the follow-up batch generation. It is persisted before the
+ * provider request so a refresh can recover the existing operation instead of
+ * starting another one. The source fingerprint covers the meaningful inputs of
+ * the batch, so a stale operation can never be applied to newer answers.
+ */
+export const DiscoveryFollowUpGenerationSchema = z.object({
+  operationId: z.uuid(),
+  sourceFingerprint: z.string().min(1).max(120),
+  startedAt: z.string(),
+})
+export type DiscoveryFollowUpGeneration = z.infer<typeof DiscoveryFollowUpGenerationSchema>
+
+export const DiscoveryFollowUpDecisionSchema = z.enum(['continued-without-follow-ups'])
+export type DiscoveryFollowUpDecision = z.infer<typeof DiscoveryFollowUpDecisionSchema>
+
 export const DiscoveryCategoryKeySchema = z.enum([
   'finance-fintrack',
   'learning',
@@ -203,14 +227,23 @@ export const DiscoveryDraftSchema = z.object({
   currentQuestionIndex: z.number().int().min(0),
   currentSection: DiscoverySectionSchema.optional(),
   /**
-   * R38.39: index version. Version 2 indexes the unified Discovery sequence;
-   * older drafts index their `currentSection` (basics or details).
+   * Sequence/index version. Version 2 indexed the former unified sequence;
+   * version 3 indexes questions within the persisted `phase`. The schema keeps
+   * accepting version 2 so legacy drafts stay readable and are migrated by the
+   * Discovery domain before presentation.
    */
-  sequenceVersion: z.literal(2).optional(),
+  sequenceVersion: z.union([z.literal(2), z.literal(3)]).optional(),
+  phase: DiscoveryPhaseSchema.optional(),
   viewMode: DiscoveryViewModeSchema,
   questions: z.array(DiscoveryQuestionSchema),
   answers: z.record(z.string(), DiscoveryAnswerSchema),
   resolvedConflictIds: z.array(z.string()).optional(),
+  /** Pending/recoverable follow-up batch operation identity. */
+  followUpGeneration: DiscoveryFollowUpGenerationSchema.nullable().optional(),
+  /** Fingerprint of the basic context the persisted follow-up batch was built from. */
+  followUpSourceFingerprint: z.string().max(120).optional(),
+  /** Explicit user decision recorded when follow-ups could not be prepared. */
+  followUpDecision: DiscoveryFollowUpDecisionSchema.optional(),
   updatedAt: z.string(),
 })
 export type DiscoveryDraft = z.infer<typeof DiscoveryDraftSchema>
@@ -293,6 +326,8 @@ export const ConfirmedDiscoveryContextSchema = z.object({
   analysisSummary: z.string(),
   items: z.array(ConfirmedDiscoveryItemSchema),
   resolvedConflictIds: z.array(z.string()).optional(),
+  /** Present only when the user explicitly continued without follow-ups. */
+  followUpDecision: DiscoveryFollowUpDecisionSchema.optional(),
   confirmedAt: z.string(),
 })
 export type ConfirmedDiscoveryContext = z.infer<typeof ConfirmedDiscoveryContextSchema>
@@ -481,6 +516,7 @@ export function buildConfirmedDiscoveryContext(options: {
     categoryKey: draft.categoryKey,
     analysisSummary: draft.analysisSummary,
     resolvedConflictIds: draft.resolvedConflictIds ?? [],
+    ...(draft.followUpDecision ? { followUpDecision: draft.followUpDecision } : {}),
     items: questions.map((question) => {
       const rawAnswer = draft.answers[question.id] ?? createEmptyAnswer(question.id)
       return {
@@ -611,4 +647,52 @@ export function findFirstUnansweredQuestionIndex(
     (question) => question.required && !isAnswerProvided(question, answers[question.id]),
   )
   return index === -1 ? Math.max(0, questions.length - 1) : index
+}
+
+/**
+ * Meaningful Discovery source content. Navigation, phase, view mode and
+ * operation metadata are deliberately excluded so equivalent autosaves never
+ * invalidate an in-flight AI operation, while real answer/question changes do.
+ */
+export function getDiscoverySourceContent(draft: DiscoveryDraft): {
+  ideaText: string
+  categoryKey: DiscoveryDraft['categoryKey']
+  inferredName: string
+  analysisSummary: string
+  questions: DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+  resolvedConflictIds: string[]
+} {
+  return {
+    ideaText: draft.ideaText,
+    categoryKey: draft.categoryKey,
+    inferredName: draft.inferredName,
+    analysisSummary: draft.analysisSummary,
+    questions: draft.questions,
+    answers: draft.answers,
+    resolvedConflictIds: draft.resolvedConflictIds ?? [],
+  }
+}
+
+/** Presentation-only Discovery state that must persist without a source revision bump. */
+export function getDiscoveryPresentationContent(draft: DiscoveryDraft): {
+  phase: DiscoveryPhase | undefined
+  currentQuestionIndex: number
+  currentSection: DiscoverySection | undefined
+  sequenceVersion: 2 | 3 | undefined
+  viewMode: DiscoveryDraft['viewMode']
+  followUpGeneration: DiscoveryFollowUpGeneration | null | undefined
+  followUpSourceFingerprint: string | undefined
+  followUpDecision: DiscoveryFollowUpDecision | undefined
+} {
+  return {
+    phase: draft.phase,
+    currentQuestionIndex: draft.currentQuestionIndex,
+    currentSection: draft.currentSection,
+    sequenceVersion: draft.sequenceVersion,
+    viewMode: draft.viewMode,
+    followUpGeneration: draft.followUpGeneration,
+    followUpSourceFingerprint: draft.followUpSourceFingerprint,
+    followUpDecision: draft.followUpDecision,
+  }
 }

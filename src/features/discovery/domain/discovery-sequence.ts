@@ -1,19 +1,23 @@
+import { stableJson } from '@/lib/stable-json'
 import {
   createEmptyAnswer,
   type DiscoveryAnswer,
   type DiscoveryDraft,
+  type DiscoveryPhase,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
 
 /**
- * R38.39: Discovery runs one continuous question sequence. Baseline
- * (contextual) questions come first, then the project-specific adaptive
- * questions; the persisted draft still keeps them in separate arrays so
- * existing drafts and generation code stay compatible.
+ * R01: Discovery runs two explicit phases. Version 3 indexes the question
+ * within `phase`; the six basic questions are always available locally and the
+ * follow-up batch is generated once from the completed basic answers.
  */
-export const DISCOVERY_SEQUENCE_VERSION = 2 as const
+export const DISCOVERY_SEQUENCE_VERSION = 3 as const
 
-export const DISCOVERY_SEQUENCE_LABEL = 'Discovery'
+export const DISCOVERY_PHASE_LABELS = {
+  basic: 'Basic questions',
+  'follow-up': 'Follow-up questions',
+} satisfies Record<DiscoveryPhase, string>
 
 export function buildDiscoverySequence(options: {
   baselineQuestions: readonly DiscoveryQuestion[]
@@ -39,10 +43,9 @@ export function clampQuestionIndex(index: number, total: number): number {
 }
 
 export function getSequenceSection(
-  index: number,
-  baselineCount: number,
-): DiscoveryDraft['currentSection'] {
-  return index < baselineCount ? 'basics' : 'details'
+  phase: DiscoveryPhase,
+): NonNullable<DiscoveryDraft['currentSection']> {
+  return phase === 'basic' ? 'basics' : 'details'
 }
 
 export function findQuestionIndex(
@@ -52,12 +55,18 @@ export function findQuestionIndex(
   return sequence.findIndex((question) => question.id === questionId)
 }
 
+export interface PersistedDiscoveryPosition {
+  phase: DiscoveryPhase
+  questionIndex: number
+  viewMode: DiscoveryDraft['viewMode']
+}
+
 /**
- * Reads the persisted index as a unified index when the draft was written by
- * R38.39, and otherwise maps the legacy section-relative position onto the
- * unified sequence by stable question identity.
+ * Resolves the persisted phase/index. Version 3 stores a phase-relative index.
+ * Version 2 and older drafts indexed the former unified sequence (or a section
+ * relative position) and are mapped by stable identity/section.
  */
-export function resolvePersistedQuestionIndex(options: {
+export function resolvePersistedDiscoveryPosition(options: {
   draft: DiscoveryDraft
   baselineQuestions: readonly DiscoveryQuestion[]
   adaptiveQuestions: readonly DiscoveryQuestion[]
@@ -67,22 +76,41 @@ export function resolvePersistedQuestionIndex(options: {
   if (sequence.length === 0) {
     return 0
   }
-  if (draft.sequenceVersion === DISCOVERY_SEQUENCE_VERSION) {
-    return clampQuestionIndex(draft.currentQuestionIndex, sequence.length)
+
+  if (draft.sequenceVersion === 2) {
+    if (draft.currentQuestionIndex < baselineQuestions.length) {
+      return {
+        phase: 'basic',
+        questionIndex: clampQuestionIndex(draft.currentQuestionIndex, baselineQuestions.length),
+        viewMode: draft.viewMode,
+      }
+    }
+    return {
+      phase: 'follow-up',
+      questionIndex: clampQuestionIndex(
+        draft.currentQuestionIndex - baselineQuestions.length,
+        followUpQuestions.length,
+      ),
+      viewMode: followUpQuestions.length > 0 ? draft.viewMode : 'review',
+    }
   }
 
-  const legacyQuestion =
-    draft.currentSection === 'details'
-      ? adaptiveQuestions[clampQuestionIndex(draft.currentQuestionIndex, adaptiveQuestions.length)]
-      : baselineQuestions[clampQuestionIndex(draft.currentQuestionIndex, baselineQuestions.length)]
-  const byId = legacyQuestion ? findQuestionIndex(sequence, legacyQuestion.id) : -1
-  if (byId >= 0) {
-    return byId
+  // Pre-versioned drafts indexed either the basics or the former adaptive list.
+  if (draft.currentSection === 'details') {
+    return {
+      phase: 'follow-up',
+      questionIndex: clampQuestionIndex(draft.currentQuestionIndex, followUpQuestions.length),
+      viewMode: followUpQuestions.length > 0 ? draft.viewMode : 'review',
+    }
   }
-  return clampQuestionIndex(baselineQuestions.length, sequence.length)
+  return {
+    phase: 'basic',
+    questionIndex: clampQuestionIndex(draft.currentQuestionIndex, baselineQuestions.length),
+    viewMode: draft.viewMode,
+  }
 }
 
-/** Baseline answers used by adaptive generation, with every id defined. */
+/** Baseline answers used by generation, with every id defined. */
 export function resolveBaselineAnswers(
   baselineQuestions: readonly DiscoveryQuestion[],
   answers: Record<string, DiscoveryAnswer>,
@@ -93,4 +121,33 @@ export function resolveBaselineAnswers(
       answers[question.id] ?? createEmptyAnswer(question.id),
     ]),
   )
+}
+
+/**
+ * Deterministic fingerprint of the meaningful inputs of one follow-up batch.
+ * Equivalent autosaves and navigation produce the same value; a real change to
+ * the idea, basic question definitions or basic answers produces a new value.
+ */
+export function computeFollowUpSourceFingerprint(options: {
+  ideaText: string
+  baselineQuestions: readonly DiscoveryQuestion[]
+  answers: Record<string, DiscoveryAnswer>
+}): string {
+  const payload = stableJson({
+    ideaText: options.ideaText.trim(),
+    questions: options.baselineQuestions.map((question) => ({
+      id: question.id,
+      type: question.type,
+      prompt: question.prompt,
+      options: question.options.map((option) => option.id),
+      required: question.required,
+    })),
+    answers: resolveBaselineAnswers(options.baselineQuestions, options.answers),
+  })
+  let hash = 2166136261
+  for (let index = 0; index < payload.length; index += 1) {
+    hash ^= payload.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return `fu_${(hash >>> 0).toString(36)}`
 }

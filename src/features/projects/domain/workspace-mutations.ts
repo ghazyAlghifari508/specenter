@@ -17,6 +17,11 @@ import {
 import { rebuildKanbanOrder } from '@/features/tasks/domain/content-revision'
 import { extractPlainText, extractTocHeadings } from '@/features/prd/domain/document-identity'
 import type { AcWorkspaceState } from '@/schemas/ac'
+import {
+  getDiscoveryPresentationContent,
+  getDiscoverySourceContent,
+  type DiscoveryDraft,
+} from '@/schemas/discovery'
 import type { ProjectRecord } from '@/schemas/project'
 import { computeDiscoveryRevision, computeStackRevision } from '@/schemas/tech-stack'
 import type {
@@ -59,12 +64,26 @@ export function applySaveDiscoveryDraft(
   if (hasCommittedPrd(existing)) {
     throw new PlanningWorkflowLockedError()
   }
-  const total = request.discoveryDraft.questions.length
-  const questionPos = Math.min(request.discoveryDraft.currentQuestionIndex + 1, total)
+  const storedDraft: DiscoveryDraft | null = existing.discoveryDraft ?? null
+  const sourceChanged =
+    storedDraft === null ||
+    stableJson(getDiscoverySourceContent(storedDraft)) !==
+      stableJson(getDiscoverySourceContent(request.discoveryDraft))
+  const presentationChanged =
+    storedDraft === null ||
+    stableJson(getDiscoveryPresentationContent(storedDraft)) !==
+      stableJson(getDiscoveryPresentationContent(request.discoveryDraft))
+  const savedDraft: DiscoveryDraft = { ...request.discoveryDraft, updatedAt: nowIso }
+  const total = savedDraft.questions.length
+  const questionPos = Math.min(savedDraft.currentQuestionIndex + 1, total)
   const stageGuidance =
-    request.discoveryDraft.viewMode === 'review'
+    savedDraft.viewMode === 'review'
       ? 'Discovery answers ready for review'
       : `Question ${questionPos} of ${total} in progress`
+
+  if (!sourceChanged && !presentationChanged) {
+    return existing
+  }
 
   return {
     ...existing,

@@ -5,7 +5,6 @@ import { createServerFn } from '@tanstack/react-start'
 import type {
   AnalyzeIdeaAiResult,
   CancelAiOperationResult,
-  GenerateAdaptiveQuestionsAiResult,
   GenerateFollowUpQuestionsAiResult,
   GetAiOperationStatusResult,
   RecommendAllDiscoveryAnswersAiResult,
@@ -30,16 +29,6 @@ export const analyzeIdeaAiFn = createServerFn({ method: 'POST' })
       import('@tanstack/react-start/server'),
     ])
     return analyzeIdeaOperation(data, getRequest())
-  })
-
-export const generateAdaptiveQuestionsAiFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input)
-  .handler(async ({ data }): Promise<GenerateAdaptiveQuestionsAiResult> => {
-    const [{ generateAdaptiveQuestionsOperation }, { getRequest }] = await Promise.all([
-      import('@/server/ai/discovery-operations'),
-      import('@tanstack/react-start/server'),
-    ])
-    return generateAdaptiveQuestionsOperation(data, getRequest())
   })
 
 export const generateFollowUpQuestionsAiFn = createServerFn({ method: 'POST' })

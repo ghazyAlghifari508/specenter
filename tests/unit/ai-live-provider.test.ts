@@ -11,10 +11,9 @@ import { z } from 'zod'
 import { closeDatabase, getDatabase } from '@/db'
 import * as schema from '@/db/schema'
 import { buildContextualDefaultQuestions } from '@/features/discovery/content/discovery-fixtures'
-import { createEmptyAnswer, type DiscoveryQuestion } from '@/schemas/discovery'
+import { createEmptyAnswer } from '@/schemas/discovery'
 import {
   executeAnalyzeIdeaForAccount,
-  executeGenerateAdaptiveQuestionsForAccount,
   executeGenerateFollowUpQuestionsForAccount,
   executeRecommendAllDiscoveryAnswersForAccount,
   executeRecommendDiscoveryAnswerForAccount,
@@ -199,7 +198,7 @@ describe.runIf(HAS_LIVE_ENV)('P06 bounded live 9Router verification', () => {
   )
 
   it(
-    'executes real Discovery idea analysis, adaptive questions, follow-ups, single and recommend-all paths',
+    'executes real Discovery idea analysis, one follow-up batch, single and recommend-all paths',
     async () => {
       const ideaText =
         'A personal finance web application where individuals track daily expenses, set monthly budgets, and review spending reports.'
@@ -226,82 +225,52 @@ describe.runIf(HAS_LIVE_ENV)('P06 bounded live 9Router verification', () => {
       if (!created.ok) throw new Error(`Could not seed Discovery project: ${created.reason}`)
       const projectId = created.project.id
 
-      const adaptive = await executeGenerateAdaptiveQuestionsForAccount(actor.accountId, {
-        projectId,
+      const basicQuestions = buildContextualDefaultQuestions({
         ideaText,
-        categoryKey: draft.categoryKey,
-        projectName: created.project.name,
-        baselineAnswers: {},
-        expectedWriteRevision: created.project.discoveryWriteRevision ?? 0,
+        answers: draft.answers,
       })
-      if (!adaptive.ok) throw new Error(`Adaptive question generation failed: ${adaptive.reason}`)
-      expect(adaptive.result.length).toBeGreaterThan(0)
-      const target = adaptive.result[0]
-      if (!target) throw new Error('Missing adaptive target question')
-
       const followUps = await executeGenerateFollowUpQuestionsForAccount(actor.accountId, {
         projectId,
         ideaText,
-        questions: adaptive.result,
-        answers: {},
+        basicQuestions,
+        answers: draft.answers,
         expectedWriteRevision: created.project.discoveryWriteRevision ?? 0,
       })
       if (!followUps.ok) throw new Error(`Follow-up generation failed: ${followUps.reason}`)
-      expect(Array.isArray(followUps.result)).toBe(true)
+      expect(followUps.result.length).toBeLessThanOrEqual(6)
 
-      const baselineQuestions = buildContextualDefaultQuestions({ ideaText, answers: {} })
-      const singleTarget = baselineQuestions.find((question) => question.id === 'BL02')
+      const singleTarget = basicQuestions.find((question) => question.id === 'BL02')
       if (!singleTarget) throw new Error('Missing baseline BL02 question fixture')
       const single = await executeRecommendDiscoveryAnswerForAccount(actor.accountId, {
         projectId,
         ideaText,
         question: singleTarget,
-        questions: adaptive.result,
-        answers: {},
+        questions: basicQuestions,
+        answers: draft.answers,
         expectedWriteRevision: created.project.discoveryWriteRevision ?? 0,
       })
       if (!single.ok) throw new Error(`Single recommendation failed: ${single.reason}`)
       expect(single.result.questionId).toBe(singleTarget.id)
       expect(single.result.provenance).toBe('recommended')
 
-      const manualQuestion: DiscoveryQuestion = {
-        id: 'AQ-live-manual',
-        code: 'AQ-live-manual',
-        sectionTitle: 'Project details',
-        prompt: 'What is the single most important reporting metric?',
-        helperText: '',
-        type: 'short-text',
-        presentation: 'rows',
-        required: true,
-        allowOther: false,
-        allowAddFeature: false,
-        allowNotSureYet: false,
-        allowNothingElse: false,
-        options: [],
+      const manualAnswer = {
+        ...createEmptyAnswer('BL02'),
+        selectedIds: ['manual-process'],
+        provenance: 'manual' as const,
       }
       const recommendAll = await executeRecommendAllDiscoveryAnswersForAccount(actor.accountId, {
         projectId,
         ideaText,
-        questions: [...adaptive.result, manualQuestion],
-        baselineQuestions,
-        answers: {
-          [manualQuestion.id]: {
-            ...createEmptyAnswer(manualQuestion.id),
-            freeText: 'Monthly spending by category',
-            provenance: 'manual',
-          },
-        },
+        phase: 'basic',
+        questions: basicQuestions,
+        answers: { ...draft.answers, BL02: manualAnswer },
         expectedWriteRevision: created.project.discoveryWriteRevision ?? 0,
       })
       if (!recommendAll.ok) {
         throw new Error(`Recommend-all generation failed: ${recommendAll.reason}`)
       }
-      expect(recommendAll.result.questions.length).toBeGreaterThanOrEqual(
-        baselineQuestions.length + adaptive.result.length,
-      )
-      expect(recommendAll.result.answers[manualQuestion.id]?.provenance).toBe('manual')
+      expect(recommendAll.result.answers.BL02).toEqual(manualAnswer)
       expect(recommendAll.result.recommendedQuestionIds.length).toBeGreaterThan(0)
-      expect(target.id.length).toBeGreaterThan(0)
     },
     LIVE_TIMEOUT_MS,
   )

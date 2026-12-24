@@ -21,6 +21,8 @@ export interface QuestionRendererProps {
   isAdvancing?: boolean
   isRecommending?: boolean
   isRecommendingAll?: boolean
+  /** Label for the forward action on the last question of a phase. */
+  finalActionLabel?: string
   recommendationError?: string | null
   onChangeAnswer: (nextAnswer: DiscoveryAnswer) => void
   onRecommend: () => void
@@ -41,6 +43,7 @@ export function QuestionRenderer({
   isAdvancing = false,
   isRecommending = false,
   isRecommendingAll = false,
+  finalActionLabel,
   recommendationError = null,
   onChangeAnswer,
   onRecommend,

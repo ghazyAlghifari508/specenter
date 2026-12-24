@@ -111,17 +111,18 @@ export interface AiOperationFailure {
   operationId?: string
 }
 
-/** Analysis result contract preserved from the existing Discovery service. */
+/**
+ * Idea analysis returns only the validated classification. Discovery questions
+ * are owned by the two-phase lifecycle, never by idea analysis.
+ */
 export const AnalyzeIdeaResultSchema = z.object({
   categoryKey: DiscoveryCategoryKeySchema,
   inferredName: z.string().min(1).max(200),
   analysisSummary: z.string().min(1).max(2_000),
-  questions: z.array(DiscoveryQuestionSchema),
 })
 export type AnalyzeIdeaResultPayload = z.infer<typeof AnalyzeIdeaResultSchema>
 
 export const RecommendAllDiscoveryAnswersResultSchema = z.object({
-  questions: z.array(DiscoveryQuestionSchema),
   answers: z.record(z.string(), DiscoveryAnswerSchema),
   recommendedQuestionIds: z.array(z.string().min(1)),
 })
@@ -307,7 +308,6 @@ export type AiOperationPublicRecord = z.infer<typeof AiOperationPublicRecordSche
 const BoundedDiscoveryQuestionsSchema = z.array(DiscoveryQuestionSchema).max(100)
 const BoundedDiscoveryAnswersSchema = z.record(z.string(), DiscoveryAnswerSchema)
 const BoundedIdeaTextSchema = z.string().trim().min(1).max(20_000)
-const BoundedCategoryKeySchema = DiscoveryCategoryKeySchema
 
 export const AnalyzeIdeaAiInputSchema = z
   .object({
@@ -317,28 +317,12 @@ export const AnalyzeIdeaAiInputSchema = z
   .strict()
 export type AnalyzeIdeaAiInput = z.infer<typeof AnalyzeIdeaAiInputSchema>
 
-export const GenerateAdaptiveQuestionsAiInputSchema = z
-  .object({
-    operationId: AiOperationIdSchema.optional(),
-    projectId: ProjectIdSchema,
-    ideaText: BoundedIdeaTextSchema,
-    categoryKey: BoundedCategoryKeySchema,
-    projectName: z.string().min(1).max(200),
-    baselineAnswers: BoundedDiscoveryAnswersSchema,
-    existingQuestions: BoundedDiscoveryQuestionsSchema.optional(),
-    expectedWriteRevision: z.number().int().min(0).optional(),
-  })
-  .strict()
-export type GenerateAdaptiveQuestionsAiInput = z.infer<
-  typeof GenerateAdaptiveQuestionsAiInputSchema
->
-
 export const GenerateFollowUpQuestionsAiInputSchema = z
   .object({
     operationId: AiOperationIdSchema.optional(),
     projectId: ProjectIdSchema,
     ideaText: BoundedIdeaTextSchema,
-    questions: BoundedDiscoveryQuestionsSchema,
+    basicQuestions: BoundedDiscoveryQuestionsSchema,
     answers: BoundedDiscoveryAnswersSchema,
     expectedWriteRevision: z.number().int().min(0).optional(),
   })
@@ -365,8 +349,8 @@ export const RecommendAllDiscoveryAnswersAiInputSchema = z
     operationId: AiOperationIdSchema.optional(),
     projectId: ProjectIdSchema,
     ideaText: BoundedIdeaTextSchema,
+    phase: z.enum(['basic', 'follow-up']),
     questions: BoundedDiscoveryQuestionsSchema,
-    baselineQuestions: z.array(DiscoveryQuestionSchema).max(20),
     answers: BoundedDiscoveryAnswersSchema,
     expectedWriteRevision: z.number().int().min(0).optional(),
   })
@@ -608,10 +592,6 @@ export type CancelAiOperationInput = z.infer<typeof CancelAiOperationInputSchema
 
 export type AnalyzeIdeaAiResult =
   | { ok: true; operationId: string; result: AnalyzeIdeaResultPayload }
-  | AiOperationFailure
-
-export type GenerateAdaptiveQuestionsAiResult =
-  | { ok: true; operationId: string; result: z.infer<typeof DiscoveryQuestionSchema>[] }
   | AiOperationFailure
 
 export type GenerateFollowUpQuestionsAiResult =

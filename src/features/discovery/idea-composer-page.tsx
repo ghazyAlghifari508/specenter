@@ -130,8 +130,11 @@ export function IdeaComposerPage({
         inferredName: analysis.inferredName,
         analysisSummary: analysis.analysisSummary,
         currentQuestionIndex: 0,
+        currentSection: 'basics',
+        sequenceVersion: 3,
+        phase: 'basic',
         viewMode: 'questions',
-        questions: analysis.questions,
+        questions: [],
         answers: {},
         updatedAt: nowIso,
       }

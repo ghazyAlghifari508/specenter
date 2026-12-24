@@ -21,7 +21,7 @@ import {
 import type { PlanId } from '@/features/pricing/pricing-content'
 import { ThemeProvider } from '@/lib/theme'
 import type { AnalyzeIdeaResult, DiscoveryService } from '@/services/discovery'
-import { createMockDiscoveryService } from '@/services/mock/discovery'
+import { createMockDiscoveryService } from './discovery-test-service'
 import {
   clearMockProjectLibrary,
   createMockProjectService,
@@ -402,7 +402,6 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
           categoryKey: 'generic',
           inferredName: 'Podmark',
           analysisSummary: 'Late result',
-          questions: [],
         })
       })
     }

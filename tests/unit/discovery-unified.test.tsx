@@ -3,26 +3,15 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnswerOptionList } from '@/features/discovery/components/answer-option-list'
-import {
-  buildAdaptiveFollowUpQuestionFixtures,
-  buildDiscoveryRecommendation,
-  classifyIdea,
-} from '@/features/discovery/content/discovery-fixtures'
-import {
-  MAX_RECOMMENDATION_ROUNDS,
-  normalizeRecommendedAnswer,
-  orchestrateRecommendAllAnswers,
-  type RecommendationEngine,
-} from '@/features/discovery/domain/discovery-recommendations'
-import { resolvePersistedQuestionIndex } from '@/features/discovery/domain/discovery-sequence'
+import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
+import { normalizeRecommendedAnswer } from '@/features/discovery/domain/discovery-recommendations'
+import { classifyIdea } from '@/features/discovery/content/discovery-fixtures'
 import {
   buildConfirmedDiscoveryContext,
-  canAdvanceQuestion,
   createEmptyAnswer,
+  DiscoveryDraftSchema,
   DiscoveryQuestionSchema,
-  isAnswerProvided,
   type DiscoveryAnswer,
-  type DiscoveryDraft,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
 
@@ -62,16 +51,12 @@ function choiceQuestion(overrides: Partial<DiscoveryQuestion> & { id: string }) 
   })
 }
 
-function baselineQuestions(count: number): DiscoveryQuestion[] {
-  return Array.from({ length: count }, (_, index) => choiceQuestion({ id: `BASE-${index}` }))
-}
-
 function draftForPosition(options: {
   currentSection: 'basics' | 'details'
   currentQuestionIndex: number
   sequenceVersion?: 2
-}): DiscoveryDraft {
-  return {
+}) {
+  return DiscoveryDraftSchema.parse({
     ideaText: 'An appointment booking app for independent salons.',
     categoryKey: 'appointments',
     inferredName: 'Bookwise',
@@ -81,7 +66,7 @@ function draftForPosition(options: {
     answers: {},
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...options,
-  }
+  })
 }
 
 beforeEach(() => {
@@ -121,14 +106,14 @@ describe('single-choice presentation normalization (R38.39 §3)', () => {
   })
 })
 
-describe('legacy draft position migration (R38.39 §9)', () => {
-  it('maps a former Project basics position to the same question in the unified sequence', () => {
-    const index = resolvePersistedQuestionIndex({
-      draft: draftForPosition({ currentSection: 'basics', currentQuestionIndex: 2 }),
-      baselineQuestions: baselineQuestions(6),
-      adaptiveQuestions: [choiceQuestion({ id: 'ADAPTIVE-ONE' })],
-    })
-    expect(index).toBe(2)
+describe('legacy draft phase migration', () => {
+  it('maps a former unified basic index onto the basic phase', () => {
+    const migrated = normalizeDiscoveryDraft(
+      draftForPosition({ currentSection: 'basics', currentQuestionIndex: 2, sequenceVersion: 2 }),
+    )
+    expect(migrated.phase).toBe('basic')
+    expect(migrated.currentQuestionIndex).toBe(2)
+    expect(migrated.sequenceVersion).toBe(3)
   })
 
   it('maps a former Project details position after the baseline questions', () => {
@@ -140,20 +125,18 @@ describe('legacy draft position migration (R38.39 §9)', () => {
         choiceQuestion({ id: 'ADAPTIVE-TWO' }),
       ],
     })
-    expect(index).toBe(7)
+    expect(migrated.phase).toBe('follow-up')
+    expect(migrated.currentQuestionIndex).toBe(1)
+    expect(migrated.viewMode).toBe('questions')
   })
 
-  it('trusts unified indexes written by R38.39', () => {
-    const index = resolvePersistedQuestionIndex({
-      draft: draftForPosition({
-        currentSection: 'details',
-        currentQuestionIndex: 6,
-        sequenceVersion: 2,
-      }),
-      baselineQuestions: baselineQuestions(6),
-      adaptiveQuestions: [choiceQuestion({ id: 'ADAPTIVE-ONE' })],
-    })
-    expect(index).toBe(6)
+  it('maps a pre-versioned adaptive position onto the follow-up phase', () => {
+    const migrated = normalizeDiscoveryDraft(
+      draftForPosition({ currentSection: 'details', currentQuestionIndex: 1 }),
+    )
+    expect(migrated.phase).toBe('follow-up')
+    expect(migrated.currentQuestionIndex).toBe(0)
+    expect(migrated.viewMode).toBe('review')
   })
 
   it('keeps confirmed discovery artifacts readable with their answers', () => {
@@ -181,114 +164,7 @@ describe('legacy draft position migration (R38.39 §9)', () => {
   })
 })
 
-describe('batch recommendations (R38.39 §6)', () => {
-  const ideaText =
-    'A personal finance web application for individuals to track expenses and budgets.'
-
-  function fixtureEngine(): RecommendationEngine {
-    return {
-      recommendAnswer: async ({ question, questions, answers }) =>
-        buildDiscoveryRecommendation({ ideaText, question, questions, answers }),
-      generateFollowUps: async ({ questions, answers }) =>
-        buildAdaptiveFollowUpQuestionFixtures({ questions, answers }),
-    }
-  }
-
-  it('fills unanswered questions while preserving manual and confirmed answers', async () => {
-    const questions: DiscoveryQuestion[] = [
-      choiceQuestion({ id: 'Q-MANUAL', required: true }),
-      choiceQuestion({ id: 'Q-CONFIRMED', required: true }),
-      choiceQuestion({ id: 'Q-OPEN', required: true }),
-      choiceQuestion({ id: 'Q-OPTIONAL', required: false }),
-    ]
-    const manual: DiscoveryAnswer = {
-      ...createEmptyAnswer('Q-MANUAL'),
-      selectedIds: ['a'],
-      provenance: 'manual',
-    }
-    const confirmed: DiscoveryAnswer = {
-      ...createEmptyAnswer('Q-CONFIRMED'),
-      selectedIds: ['b'],
-      provenance: 'recommended',
-      recommendationConfirmed: true,
-    }
-    const outcome = await orchestrateRecommendAllAnswers({
-      baselineQuestions: questions,
-      adaptiveQuestions: [],
-      answers: { 'Q-MANUAL': manual, 'Q-CONFIRMED': confirmed },
-      engine: fixtureEngine(),
-    })
-
-    expect(outcome.aborted).toBe(false)
-    expect(outcome.answers['Q-MANUAL']).toEqual(manual)
-    expect(outcome.answers['Q-CONFIRMED']).toEqual(confirmed)
-    expect(outcome.recommendedQuestionIds).not.toContain('Q-MANUAL')
-    expect(outcome.recommendedQuestionIds).not.toContain('Q-CONFIRMED')
-    for (const question of questions) {
-      expect(isAnswerProvided(question, outcome.answers[question.id])).toBe(true)
-      expect(canAdvanceQuestion(question, outcome.answers[question.id])).toBe(true)
-    }
-    expect(outcome.answers['Q-OPEN']?.provenance).toBe('recommended')
-  })
-
-  it('recommends adaptive follow-ups introduced by its own answers without duplicates', async () => {
-    const trigger = DiscoveryQuestionSchema.parse({
-      id: 'BOOKING-PAYMENTS',
-      code: 'BOOKING-PAYMENTS',
-      sectionTitle: 'Payments',
-      prompt: 'How should deposits be collected?',
-      helperText: '',
-      type: 'single-choice',
-      presentation: 'rows',
-      required: true,
-      allowOther: false,
-      options: [
-        { id: 'deposit', label: 'Collect a deposit' },
-        { id: 'none', label: 'No deposit' },
-      ],
-    })
-    const outcome = await orchestrateRecommendAllAnswers({
-      baselineQuestions: [trigger],
-      adaptiveQuestions: [],
-      answers: {
-        'BOOKING-PAYMENTS': {
-          ...createEmptyAnswer('BOOKING-PAYMENTS'),
-          selectedIds: ['deposit'],
-        },
-      },
-      engine: fixtureEngine(),
-    })
-
-    expect(outcome.questions.map((question) => question.id)).toContain(
-      'BOOKING-DEPOSIT-CANCELLATION',
-    )
-    expect(outcome.answers['BOOKING-DEPOSIT-CANCELLATION']?.provenance).toBe('recommended')
-    expect(new Set(outcome.questions.map((question) => question.id)).size).toBe(
-      outcome.questions.length,
-    )
-  })
-
-  it('stops after the bounded number of recommendation rounds', async () => {
-    let generated = 0
-    const outcome = await orchestrateRecommendAllAnswers({
-      baselineQuestions: [choiceQuestion({ id: 'Q-ROOT' })],
-      adaptiveQuestions: [],
-      answers: {},
-      engine: {
-        recommendAnswer: async ({ question }) => ({
-          ...createEmptyAnswer(question.id),
-          selectedIds: [question.options[0]!.id],
-        }),
-        generateFollowUps: async () => {
-          generated += 1
-          return [choiceQuestion({ id: `FOLLOW-${generated}` })]
-        },
-      },
-    })
-
-    expect(outcome.questions.length).toBe(1 + MAX_RECOMMENDATION_ROUNDS)
-  })
-
+describe('recommendation normalization', () => {
   it('rejects invalid engine answers instead of replacing existing values', () => {
     const question = choiceQuestion({ id: 'Q-INVALID' })
     expect(

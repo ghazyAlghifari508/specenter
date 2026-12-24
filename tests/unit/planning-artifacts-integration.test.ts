@@ -397,7 +397,8 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
     )
     expectOk(saved)
     expect(saved.project.revision).toBe((project.revision ?? 0) + 1)
-    expect(saved.project.discoveryWriteRevision).toBe(1)
+    // Metadata-only saves do not advance the meaningful Discovery source revision.
+    expect(saved.project.discoveryWriteRevision).toBe(0)
     expect(saved.project.planningStage).toBe('discovery')
     expect(saved.project.discoveryDraft?.answers['Q-LIST']?.customItems).toEqual([
       'List item one',
@@ -434,7 +435,7 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
     expectOk(completed)
     expect(completed.project.planningStage).toBe('tech-stack')
     expect(completed.project.revision).toBe((saved.project.revision ?? 0) + 1)
-    expect(completed.project.discoveryWriteRevision).toBe(2)
+    expect(completed.project.discoveryWriteRevision).toBe(1)
     expect(completed.project.discoveryDraft?.viewMode).toBe('review')
     const confirmed = completed.project.confirmedDiscovery
     expect(confirmed?.projectId).toBe(project.id)
@@ -1874,14 +1875,14 @@ describe.runIf(HAS_INTEGRATION_ENV)('P05 planning persistence (PostgreSQL)', () 
         actorA.request,
       ),
     ])
-    expect([sameA.ok, sameB.ok].filter(Boolean)).toHaveLength(1)
-    expect([sameA, sameB].find((result) => !result.ok)).toEqual({
-      ok: false,
-      reason: 'stale',
-    })
+    // Navigation-only saves persist without advancing the meaningful source
+    // revision, so both accepted writes are valid and neither is stale.
+    expect([sameA.ok, sameB.ok].filter(Boolean)).toHaveLength(2)
     const sameWinner = sameA.ok ? sameA.project : sameB.ok ? sameB.project : null
     if (!sameWinner) throw new Error('Expected same-content write winner')
-    expect(sameWinner.discoveryWriteRevision).toBe(2)
+    expect(sameWinner.discoveryWriteRevision).toBe(1)
+    const afterNavigationSaves = await readRow(project.id)
+    expect(afterNavigationSaves?.discoveryWriteRevision).toBe(1)
 
     // Complete Discovery, then confirm an older autosave cannot undo completion.
     const completedDiscovery = await completeDiscovery(

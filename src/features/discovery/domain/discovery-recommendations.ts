@@ -6,37 +6,6 @@ import {
   type DiscoveryAnswer,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
-import { buildDiscoverySequence } from './discovery-sequence'
-
-/** Highest number of recommendation passes over the sequence. */
-export const MAX_RECOMMENDATION_ROUNDS = 4
-
-export interface RecommendationEngine {
-  recommendAnswer: (input: {
-    question: DiscoveryQuestion
-    questions: DiscoveryQuestion[]
-    answers: Record<string, DiscoveryAnswer>
-  }) => Promise<DiscoveryAnswer>
-  generateFollowUps: (input: {
-    questions: DiscoveryQuestion[]
-    answers: Record<string, DiscoveryAnswer>
-  }) => Promise<DiscoveryQuestion[]>
-}
-
-export interface RecommendAllAnswersOptions {
-  baselineQuestions: readonly DiscoveryQuestion[]
-  adaptiveQuestions: readonly DiscoveryQuestion[]
-  answers: Record<string, DiscoveryAnswer>
-  engine: RecommendationEngine
-  signal?: AbortSignal
-}
-
-export interface RecommendAllAnswersOutcome {
-  questions: DiscoveryQuestion[]
-  answers: Record<string, DiscoveryAnswer>
-  recommendedQuestionIds: string[]
-  aborted: boolean
-}
 
 function isTextQuestion(question: DiscoveryQuestion): boolean {
   return (
@@ -98,80 +67,4 @@ export function normalizeRecommendedAnswer(
     return null
   }
   return answer
-}
-
-function shouldPreserveAnswer(question: DiscoveryQuestion, answer: DiscoveryAnswer | undefined) {
-  if (!answer || !isAnswerProvided(question, answer)) {
-    return false
-  }
-  if (answer.provenance !== 'recommended') {
-    return true
-  }
-  return answer.recommendationConfirmed === true
-}
-
-/**
- * R38.39 §6: one bounded pass per applicable question, in sequence order, so
- * later recommendations can build on earlier answers. Manual answers and
- * confirmed recommendations are never overwritten; adaptive follow-ups are
- * resolved inside the same operation and answered in the following pass.
- */
-export async function orchestrateRecommendAllAnswers(
-  options: RecommendAllAnswersOptions,
-): Promise<RecommendAllAnswersOutcome> {
-  const { engine, signal } = options
-  let questions = buildDiscoverySequence({
-    baselineQuestions: options.baselineQuestions,
-    adaptiveQuestions: options.adaptiveQuestions,
-  })
-  const answers: Record<string, DiscoveryAnswer> = { ...options.answers }
-  const recommendedQuestionIds = new Set<string>()
-
-  for (let round = 0; round < MAX_RECOMMENDATION_ROUNDS; round += 1) {
-    for (const question of questions) {
-      if (signal?.aborted) {
-        return {
-          questions,
-          answers,
-          recommendedQuestionIds: [...recommendedQuestionIds],
-          aborted: true,
-        }
-      }
-      if (shouldPreserveAnswer(question, answers[question.id])) {
-        continue
-      }
-      const candidate = await engine.recommendAnswer({ question, questions, answers })
-      if (signal?.aborted) {
-        return {
-          questions,
-          answers,
-          recommendedQuestionIds: [...recommendedQuestionIds],
-          aborted: true,
-        }
-      }
-      const normalized = normalizeRecommendedAnswer(question, candidate)
-      if (normalized) {
-        answers[question.id] = normalized
-        recommendedQuestionIds.add(question.id)
-      }
-    }
-
-    if (signal?.aborted) {
-      break
-    }
-    const followUps = await engine.generateFollowUps({ questions, answers })
-    const knownIds = new Set(questions.map((question) => question.id))
-    const newFollowUps = followUps.filter((question) => !knownIds.has(question.id))
-    if (newFollowUps.length === 0) {
-      break
-    }
-    questions = [...questions, ...newFollowUps]
-  }
-
-  return {
-    questions,
-    answers,
-    recommendedQuestionIds: [...recommendedQuestionIds],
-    aborted: signal?.aborted ?? false,
-  }
 }

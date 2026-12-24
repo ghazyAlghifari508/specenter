@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DiscoveryQuestion } from '@/schemas/discovery'
-import {
-  validateFollowUpRecommendationBatch,
-  validateRecommendationBatch,
-} from '@/server/ai/discovery-operations'
+import { validateRecommendationBatch } from '@/server/ai/discovery-operations'
 import {
   validateGeneratedQuestion,
   validateQuestionList,
@@ -147,26 +144,9 @@ describe('Discovery recommendation model contract', () => {
       recommendations: [
         { questionId: singleChoice.id, answer: answerFields({ selectedIds: ['web'] }) },
       ],
-      followUpQuestions: [],
     }
 
-    const result = validateRecommendationBatch(
-      output,
-      [singleChoice, shortText],
-      [singleChoice, shortText],
-    )
-
-    expect(result.ok).toBe(false)
-  })
-
-  it('requires follow-up recommendations to be complete and atomic', () => {
-    const output = {
-      recommendations: [
-        { questionId: shortText.id, answer: answerFields({ freeText: 'Consultants' }) },
-      ],
-    }
-
-    const result = validateFollowUpRecommendationBatch(output, [shortText, longText])
+    const result = validateRecommendationBatch(output, [singleChoice, shortText])
 
     expect(result.ok).toBe(false)
   })
@@ -177,12 +157,10 @@ describe('Discovery recommendation model contract', () => {
         questionId: target.id,
         answer: candidate,
       })),
-      followUpQuestions: [],
     }
 
     const result = validateRecommendationBatch(
       output,
-      validAnswers.map(([target]) => target),
       validAnswers.map(([target]) => target),
     )
 

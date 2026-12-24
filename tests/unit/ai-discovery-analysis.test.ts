@@ -71,7 +71,7 @@ describe('idea analysis model contract', () => {
 })
 
 describe('idea analysis execution boundary', () => {
-  it('returns an empty adaptive question list after real structured analysis', async () => {
+  it('returns only the validated classification after real structured analysis', async () => {
     const { executeAnalyzeIdeaForAccount } = await import('@/server/ai/discovery-operations')
     const structuredGenerator = vi.fn(async () => ({
       output: modelOutput,
@@ -88,14 +88,12 @@ describe('idea analysis execution boundary', () => {
 
     expect(result).toMatchObject({
       ok: true,
-      result: { ...modelOutput, questions: [] },
+      result: modelOutput,
     })
     expect(structuredGenerator).toHaveBeenCalledTimes(1)
-    expect(
-      AnalyzeIdeaResultSchema.safeParse(
-        result.ok ? result.result : { ...modelOutput, questions: [] },
-      ).success,
-    ).toBe(true)
+    expect(AnalyzeIdeaResultSchema.safeParse(result.ok ? result.result : modelOutput).success).toBe(
+      true,
+    )
     // CPU-bound structured-analysis boundary. The default 10 s is too tight
     // when the full suite runs many workers in parallel; assertions are
     // unchanged and the work itself is bounded by maxAttempts.

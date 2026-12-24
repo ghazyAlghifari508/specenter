@@ -1,6 +1,5 @@
 import '@tanstack/react-start/server-only'
 import { z } from 'zod'
-import { buildContextualDefaultQuestions } from '@/features/discovery/content/discovery-fixtures'
 import {
   canAdvanceQuestion,
   createEmptyAnswer,
@@ -49,12 +48,8 @@ export const AnalyzeIdeaModelOutputSchema = z
   })
   .strict()
 
-export const AdaptiveQuestionsModelOutputSchema = z.object({
-  questions: z.array(DiscoveryQuestionSchema).min(1).max(10),
-})
-
 export const FollowUpQuestionsModelOutputSchema = z.object({
-  questions: z.array(DiscoveryQuestionSchema).max(3),
+  questions: z.array(DiscoveryQuestionSchema).max(6),
 })
 
 export const RecommendAllModelOutputSchema = z.object({
@@ -66,18 +61,6 @@ export const RecommendAllModelOutputSchema = z.object({
       }),
     )
     .max(60),
-  followUpQuestions: z.array(DiscoveryQuestionSchema).max(3).default([]),
-})
-
-export const FollowUpRecommendationsModelOutputSchema = z.object({
-  recommendations: z
-    .array(
-      z.object({
-        questionId: z.string().min(1),
-        answer: RecommendationAnswerModelSchema,
-      }),
-    )
-    .max(10),
 })
 
 function normalizeQuestion(question: DiscoveryQuestion): DiscoveryQuestion {
@@ -233,13 +216,6 @@ export function validateQuestionList(
   return { ok: true, value: normalized }
 }
 
-export function validateExistingAdaptiveQuestions(
-  questions: DiscoveryQuestion[],
-): DomainValidationResult<DiscoveryQuestion[]> {
-  const result = validateQuestionList(questions, { min: 0, max: 40 })
-  return result
-}
-
 export function validateAnswerBounds(answers: Record<string, DiscoveryAnswer>): string[] {
   const errors: string[] = []
   const entries = Object.entries(answers)
@@ -310,42 +286,6 @@ export function validateAnswersAgainstQuestions(
   return { ok: true, value: answers }
 }
 
-export function validateBaselineAnswersSnapshot(input: {
-  ideaText: string
-  answers: Record<string, DiscoveryAnswer>
-}): DomainValidationResult<{
-  baselineQuestions: DiscoveryQuestion[]
-  answers: Record<string, DiscoveryAnswer>
-}> {
-  const boundsErrors = validateAnswerBounds(input.answers)
-  if (boundsErrors.length > 0) {
-    return { ok: false, errors: boundsErrors }
-  }
-  const baselineQuestions = buildContextualDefaultQuestions({
-    ideaText: input.ideaText,
-    answers: input.answers,
-  })
-  const baselineIds = new Set(baselineQuestions.map((question) => question.id))
-  const unknownKeys = Object.keys(input.answers).filter((id) => !baselineIds.has(id))
-  if (unknownKeys.length > 0) {
-    return {
-      ok: false,
-      errors: [`Baseline answers contain unknown question ids: ${unknownKeys.join(', ')}.`],
-    }
-  }
-  const validated = validateAnswersAgainstQuestions(baselineQuestions, input.answers)
-  if (!validated.ok) {
-    return validated
-  }
-  return { ok: true, value: { baselineQuestions, answers: validated.value } }
-}
-
-export function isQuestionProvided(
-  question: DiscoveryQuestion,
-  answers: Record<string, DiscoveryAnswer>,
-): boolean {
-  return isAnswerProvided(question, answers[question.id])
-}
 
 /**
  * Validates a model candidate answer strictly against the target question.

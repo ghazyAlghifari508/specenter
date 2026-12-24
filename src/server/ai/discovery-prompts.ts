@@ -64,59 +64,7 @@ Analyze this project idea for the initial Discovery stage.
 ${CATEGORY_GUIDE.map((item) => `   - ${item.key}: ${item.description}`).join('\n')}
 2. inferredName: a short, meaningful product name (1-60 characters). If the idea names the product, keep that name. Otherwise derive a concise, natural name from the domain (not "New app" or "Project").
 3. analysisSummary: 1-2 concise sentences (max 320 characters) describing the specific product, its intended users, and its core workflow. Ground it in the idea.
-Do not generate Discovery questions in this operation. Baseline questions are owned by the deterministic Discovery domain, and adaptive questions are generated separately.
-
-Return only the JSON object matching the required schema.`,
-  }
-}
-
-export function buildAdaptiveQuestionsPrompt(input: {
-  ideaText: string
-  categoryKey: DiscoveryCategoryKey
-  projectName: string
-  baselineQuestions: DiscoveryQuestion[]
-  baselineAnswers: Record<string, DiscoveryAnswer>
-  existingQuestions?: DiscoveryQuestion[]
-  existingAnswers?: Record<string, DiscoveryAnswer>
-}): AiPromptMessages {
-  const baselineSummary = input.baselineQuestions.map((question) => ({
-    questionId: question.id,
-    prompt: question.prompt,
-    answer:
-      formatAnswerContextForPrompt(question, input.baselineAnswers[question.id]) || '(unanswered)',
-  }))
-  const existingSummary = (input.existingQuestions ?? []).map((question) => ({
-    id: question.id,
-    type: question.type,
-    prompt: question.prompt,
-    sectionTitle: question.sectionTitle,
-    options: question.options.map((option) => option.id),
-    answer:
-      formatAnswerContextForPrompt(question, input.existingAnswers?.[question.id]) ||
-      '(unanswered)',
-  }))
-
-  return {
-    system: DISCOVERY_SYSTEM_PROMPT,
-    prompt: `${serializeProjectData({
-      projectName: input.projectName,
-      categoryKey: input.categoryKey,
-      ideaText: input.ideaText,
-      baselineAnswers: baselineSummary,
-      existingAdaptiveQuestions: existingSummary,
-    })}
-
-Prepare the project-specific adaptive Discovery questions using the idea, validated category, and baseline answers above.
-
-Requirements:
-- Return 1-8 adaptive questions in "questions" that cover unresolved product decisions specific to this project and its category. Do not repeat what the baseline answers already established.
-- If existing adaptive questions are listed:
-  - Keep every question that is still relevant with its EXACT id, prompt, type, options, and flags.
-  - Never renumber or regenerate ids for existing questions.
-  - You may omit an existing question only when the baseline answers make it no longer relevant. You may add new questions with new ids when a real gap remains.
-- New question ids must use the "AQ-" prefix, be unique, and never collide with "BL..." ids or existing ids.
-- Keep the total count between 1 and 8. Questions must remain non-technical and grounded.
-- Set allowNotSureYet=true only where uncertainty is reasonable; allowOther=true for choice questions where a custom answer is plausible; allowAddFeature=false unless the question is specifically selecting feature ideas. For optional questions (required=false) set allowNothingElse=true only when appropriate, otherwise false.
+Do not generate Discovery questions in this operation. The six basic questions are owned by the deterministic Discovery domain, and the follow-up batch is generated separately after the basic answers are complete.
 
 Return only the JSON object matching the required schema.`,
   }
@@ -124,10 +72,10 @@ Return only the JSON object matching the required schema.`,
 
 export function buildFollowUpQuestionsPrompt(input: {
   ideaText: string
-  questions: DiscoveryQuestion[]
+  basicQuestions: DiscoveryQuestion[]
   answers: Record<string, DiscoveryAnswer>
 }): AiPromptMessages {
-  const questionContext = input.questions.map((question) => ({
+  const questionContext = input.basicQuestions.map((question) => ({
     id: question.id,
     type: question.type,
     sectionTitle: question.sectionTitle,
@@ -140,16 +88,18 @@ export function buildFollowUpQuestionsPrompt(input: {
     system: DISCOVERY_SYSTEM_PROMPT,
     prompt: `${serializeProjectData({
       ideaText: input.ideaText,
-      questions: questionContext,
+      confirmedBasicAnswers: questionContext,
     })}
 
-Look for existing answers that reveal a concrete unresolved product decision requiring at most ONE direct follow-up question. Examples: a selected payment/deposit option whose refund or cancellation policy is still unknown, or an external integration whose conflict behavior is unknown.
+Prepare the complete follow-up question batch for this project from the project idea and all six confirmed basic answers above.
 
 Rules:
-- Return 0-3 follow-up questions in "questions". Return an empty array when no answer reveals a material new decision; never invent follow-ups just to extend the questionnaire.
-- Do not ask about information already answered by any listed question, and never repeat an existing question id.
-- Follow-up question ids must use the "FQ-" prefix, be unique, and never collide with existing ids or "BL..." ids.
-- Each follow-up must directly address one material decision from an existing answer, stay non-technical, and use supported question types and valid options.
+- Return 0-6 follow-up questions in "questions". The count must adapt to project complexity and genuine gaps. Return an empty array when the confirmed context is sufficiently complete; never invent follow-ups just to extend the questionnaire.
+- Ask only questions that resolve missing product information, explicit decisions that still have unresolved consequences, or unclear requirements. Never repeat or re-ask what the basic answers already confirm.
+- Follow-up question ids must use the "FQ-" prefix, be unique, and never collide with "BL..." ids.
+- Each follow-up must stay non-technical, grounded in this project, and use supported question types and valid options.
+- Keep prompts concise. Prefer single-choice or multiple-choice with clear, distinct options; use allowOther where a custom answer is plausible. Set allowNotSureYet=true only where uncertainty is reasonable. For optional questions (required=false) set allowNothingElse=true only when appropriate.
+- Do not generate more than six questions and do not include duplicate questions.
 
 Return only the JSON object matching the required schema.`,
   }
@@ -169,6 +119,7 @@ export function buildRecommendAnswerPrompt(input: {
       answer: formatAnswerContextForPrompt(question, input.answers[question.id]),
     }))
     .filter((item) => item.answer.length > 0)
+    .slice(-12)
 
   return {
     system: DISCOVERY_SYSTEM_PROMPT,
@@ -191,7 +142,7 @@ export function buildRecommendAnswerPrompt(input: {
           description: option.description ?? '',
         })),
       },
-      otherAnswers: answerContext,
+      relevantConfirmedAnswers: answerContext,
     })}
 
 Recommend the most appropriate answer for targetQuestion based only on the project idea and existing answers. The answer object uses these fields:
@@ -254,42 +205,6 @@ Rules:
 - Follow the same per-type answer rules as single-answer recommendations: single-choice exactly one existing option id (or other when allowOther and no option fits); multiple-choice 1+ existing option ids (respect exclusiveOptionIds; customItems only if allowAddFeature); text types use freeText; editable-list uses customItems; uncertain only when allowNotSureYet and context is insufficient, with all other fields empty; optionalDeclined only when required=false and everything else is empty.
 - NEVER invent option ids. Every selected id must exist in that question's options.
 - Keep answers concise and project-specific.
-
-Then, in "followUpQuestions", return 0-3 follow-up questions only if an answer reveals a concrete material unresolved product decision. Follow-up ids must use the "FQ-" prefix and must not collide with any listed question id or "BL..." ids. If no follow-up is warranted, return an empty array. All follow-up rules from the system prompt apply.
-
-Return only the JSON object matching the required schema.`,
-  }
-}
-
-export function buildFollowUpRecommendationsPrompt(input: {
-  ideaText: string
-  followUpQuestions: DiscoveryQuestion[]
-  priorContext: Array<{ questionId: string; prompt: string; answer: string }>
-}): AiPromptMessages {
-  return {
-    system: DISCOVERY_SYSTEM_PROMPT,
-    prompt: `${serializeProjectData({
-      ideaText: input.ideaText,
-      priorAnswers: input.priorContext,
-      followUpQuestions: input.followUpQuestions.map((question) => ({
-        id: question.id,
-        type: question.type,
-        prompt: question.prompt,
-        required: question.required,
-        allowOther: question.allowOther,
-        allowAddFeature: question.allowAddFeature,
-        allowNotSureYet: question.allowNotSureYet,
-        allowNothingElse: question.allowNothingElse,
-        exclusiveOptionIds: question.exclusiveOptionIds ?? [],
-        options: question.options.map((option) => ({
-          id: option.id,
-          label: option.label,
-          description: option.description ?? '',
-        })),
-      })),
-    })}
-
-Return one recommendation in "recommendations" for every question listed in followUpQuestions, using the same answer object fields and per-type rules as other recommendations. Never invent option ids, stay consistent with priorAnswers, and keep each answer concise and project-specific. Do not include questionId, provenance, or recommendationConfirmed inside the answer object.
 
 Return only the JSON object matching the required schema.`,
   }

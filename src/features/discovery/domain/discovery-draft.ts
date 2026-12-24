@@ -8,6 +8,12 @@ import {
   type DiscoveryDraft,
   type DiscoveryQuestion,
 } from '@/schemas/discovery'
+import { buildContextualDefaultQuestions } from '../content/discovery-fixtures'
+import {
+  clampQuestionIndex,
+  DISCOVERY_SEQUENCE_VERSION,
+  resolvePersistedDiscoveryPosition,
+} from './discovery-sequence'
 
 const DEFAULT_QUESTION_BY_ID = new Map(
   DEFAULT_DISCOVERY_QUESTIONS.map((question) => [question.id, question]),
@@ -243,10 +249,12 @@ export function normalizeDiscoveryDraft(draft: DiscoveryDraft): DiscoveryDraft {
 
   return {
     ...draft,
-    currentSection: draft.currentSection ?? 'basics',
-    questions: draft.questions
-      .filter((question) => !DEFAULT_QUESTION_BY_ID.has(question.id))
-      .map(repairQuestionDeclineCoherence),
+    sequenceVersion: DISCOVERY_SEQUENCE_VERSION,
+    phase: position.phase,
+    currentSection: position.phase === 'basic' ? 'basics' : 'details',
+    currentQuestionIndex: questionIndex,
+    viewMode,
+    questions: followUpQuestions,
     answers,
   }
 }
