@@ -722,7 +722,45 @@ export async function executeRecommendAllDiscoveryAnswersForAccount(
         const recommendedQuestionIds: string[] = []
         for (const recommendation of execution.value.recommendations) {
           mergedAnswers[recommendation.questionId] = recommendation.answer
+        }
+
+        // Contextual options can depend on other answers (for example,
+        // capability selections can change constraint options). Re-validate
+        // every recommended answer against the final merged context so the
+        // client never receives a draft the canonical save rejects. A
+        // recommendation that became invalid is dropped, not coerced.
+        const finalBaselineQuestions = buildContextualDefaultQuestions({
+          ideaText: input.ideaText,
+          answers: mergedAnswers,
+        })
+        const finalSequence = buildDiscoverySequence({
+          baselineQuestions: finalBaselineQuestions,
+          adaptiveQuestions: partition.value.adaptive,
+        })
+        const finalQuestionById = new Map(finalSequence.map((question) => [question.id, question]))
+        for (const recommendation of execution.value.recommendations) {
+          const finalQuestion = finalQuestionById.get(recommendation.questionId)
+          if (!finalQuestion) {
+            delete mergedAnswers[recommendation.questionId]
+            continue
+          }
+          const validated = validateRecommendedAnswer(finalQuestion, recommendation.answer)
+          if (!validated.ok) {
+            delete mergedAnswers[recommendation.questionId]
+            continue
+          }
+          mergedAnswers[recommendation.questionId] = validated.value
           recommendedQuestionIds.push(recommendation.questionId)
+        }
+        const finalValidation = validateAnswersAgainstQuestions(finalSequence, mergedAnswers, {
+          tolerateOrphanAnswers: true,
+        })
+        if (!finalValidation.ok) {
+          throw new AiOperationError(
+            'invalid-output',
+            'The generated recommendations were incomplete.',
+            { retryable: false },
+          )
         }
 
         await verifyDiscoverySourceFresh({

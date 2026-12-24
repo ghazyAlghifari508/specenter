@@ -1655,7 +1655,10 @@ function getIdeaAndAnswerContext(
         answer.freeText,
         answer.otherText,
         ...answer.customItems,
-        ...answer.selectedIds,
+        // Internal option ids are not user content. Including them made
+        // identifiers such as `marketplace-product-catalog` look like a
+        // marketplace requirement and changed later question options after
+        // the user answered an earlier question.
         ...(question ? resolveAnswerLabels(question, answer) : []),
       ]
     }),

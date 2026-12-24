@@ -11,6 +11,7 @@ import {
   type DiscoveryAnswer,
 } from '@/schemas/discovery'
 import { normalizeDiscoveryDraft } from '@/features/discovery/domain/discovery-draft'
+import { validateDiscoveryDraftContent } from '@/features/discovery/domain/discovery-validation'
 import {
   buildAdaptiveQuestionFixtures,
   buildAdaptiveFollowUpQuestionFixtures,
@@ -134,6 +135,56 @@ describe('Discovery question definitions and draft context', () => {
       answers: {},
     })
     expect(financeDetails.map((question) => question.id).join(' ')).not.toMatch(/LEARN|CAMPUS/i)
+  })
+
+  it('keeps single-vendor constraint options stable when capability ids contain a marketplace prefix', () => {
+    const ideaText =
+      'Build an online storefront for an independent furniture maker. Customers browse a product catalog, add items to a cart, and complete checkout. The owner manages products, inventory, and orders.'
+    const answers: Record<string, DiscoveryAnswer> = {
+      BL01: answer('BL01', { selectedIds: ['store-small-business'], provenance: 'recommended' }),
+      BL02: answer('BL02', { selectedIds: ['manual-process'], provenance: 'manual' }),
+      BL03: answer('BL03', {
+        selectedIds: ['enable-new-capability'],
+        provenance: 'recommended',
+      }),
+      BL04: answer('BL04', {
+        selectedIds: [
+          'marketplace-product-catalog',
+          'marketplace-product-search',
+          'marketplace-shopping-cart',
+          'marketplace-checkout',
+          'marketplace-inventory',
+        ],
+        provenance: 'recommended',
+      }),
+      BL05: answer('BL05', {
+        selectedIds: ['ease-of-use', 'mobile-experience'],
+        provenance: 'recommended',
+      }),
+      BL06: answer('BL06', { selectedIds: ['store-single-vendor'], provenance: 'recommended' }),
+    }
+    const questions = buildContextualDefaultQuestions({ ideaText, answers })
+    const constraints = questions.find((question) => question.id === 'BL06')
+    expect(constraints?.options.map((option) => option.id)).toContain('store-single-vendor')
+    expect(constraints?.options.map((option) => option.id)).not.toContain(
+      'marketplace-seller-approval',
+    )
+
+    const draft = {
+      ideaText,
+      categoryKey: 'ecommerce' as const,
+      inferredName: 'Artisan Furniture Storefront',
+      analysisSummary: 'An online storefront for a furniture maker.',
+      currentQuestionIndex: 2,
+      currentSection: 'basics' as const,
+      sequenceVersion: 3 as const,
+      phase: 'basic' as const,
+      viewMode: 'questions' as const,
+      questions: [],
+      answers,
+      updatedAt: NOW,
+    }
+    expect(validateDiscoveryDraftContent(draft)).toMatchObject({ ok: true })
   })
 
   it('requires a non-empty custom answer and represents no additional requirements explicitly', () => {
