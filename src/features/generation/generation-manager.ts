@@ -986,13 +986,20 @@ async function executeOperation(
     } catch (saveError) {
       if (controller.signal.aborted) return
       internal.pendingResult = result
-      const message =
-        saveError instanceof Error && saveError.message
+      // A stale canonical source is not a save failure: retrying the save
+      // cannot succeed until the user reviews the changed planning stage.
+      const saveCode = errorCode(saveError)
+      const sourceConflict = saveCode === 'stale' || saveCode === 'source-changed'
+      const message = sourceConflict
+        ? saveError instanceof Error && saveError.message
+          ? saveError.message
+          : 'The project scope changed before the Spec could be saved. Review Scope and try again.'
+        : saveError instanceof Error && saveError.message
           ? `${saveError.message} Retry save.`
           : 'The generated result could not be saved. Retry save.'
       updateOperation(projectId, target, {
         status: 'failed',
-        failureKind: 'save-failed',
+        failureKind: sourceConflict ? 'source-conflict' : 'save-failed',
         error: message,
       })
       publishFailure(message, 'saving')

@@ -37,7 +37,12 @@ export type ProjectFailureReason =
   | 'project-limit'
   | 'unavailable'
 
-export type ProjectOperationFailure = { ok: false; reason: ProjectFailureReason }
+export type ProjectOperationFailure = {
+  ok: false
+  reason: ProjectFailureReason
+  /** Safe diagnostic detail (for example the drifted Spec source fields). */
+  detail?: string
+}
 export type ListProjectsResult =
   | { ok: true; projects: CanonicalProjectRecord[] }
   | ProjectOperationFailure

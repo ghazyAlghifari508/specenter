@@ -91,11 +91,15 @@ const log = createServerLogger({ name: 'workspace-operations' })
 type StoreOutcome =
   | { status: 'updated'; row: ProjectRow }
   | { status: 'unchanged'; row: ProjectRow }
-  | { status: 'failed'; reason: ProjectOperationFailure['reason'] }
+  | { status: 'failed'; reason: ProjectOperationFailure['reason']; detail?: string }
 
 async function toRecordResult(outcome: StoreOutcome): Promise<ProjectRecordResult> {
   if (outcome.status === 'failed') {
-    return { ok: false, reason: outcome.reason }
+    return {
+      ok: false,
+      reason: outcome.reason,
+      ...(outcome.detail ? { detail: outcome.detail } : {}),
+    }
   }
   const project = await loadWorkspaceProject(outcome.row)
   return { ok: true, project }

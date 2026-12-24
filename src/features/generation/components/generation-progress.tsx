@@ -29,6 +29,7 @@ import { AcDocumentBlocks } from '@/features/ac/components/ac-rich-content'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskViewId } from '@/schemas/task'
 import { deriveDesignSkeletonFrames, type GenerationTargetOperation } from '../generation-manager'
+import { resolveGenerationFailureAction } from '../domain/generation-failure'
 import { useGenerationWorkflow } from '../generation-workflow'
 
 function statusCopy(operation: GenerationTargetOperation): string {
@@ -114,12 +115,10 @@ function GenerationFailurePanel({
 }) {
   const navigate = useNavigate()
   const workflow = useGenerationWorkflow(operation.projectId)
-  const isInsufficient = operation.failureKind === 'insufficient-usage'
-  const isSourceConflict = operation.failureKind === 'source-conflict'
-  const isSaveFailure = operation.failureKind === 'save-failed'
-  const isAvailabilityFailure = operation.failureKind === 'offline'
-  const isInterrupted = operation.failureKind === 'interrupted'
-  const isPrecondition = operation.failureKind === 'precondition'
+  const action = resolveGenerationFailureAction(operation.failureKind)
+  const isInsufficient = action.kind === 'upgrade'
+  const isSourceConflict = action.kind === 'review-scope'
+  const isPrecondition = action.kind === 'open-stage'
 
   const reviewScope = () =>
     void navigate({
@@ -127,26 +126,15 @@ function GenerationFailurePanel({
       params: { projectId: operation.projectId },
     })
 
-  const primaryLabel = isInsufficient
-    ? null
-    : isSourceConflict
-      ? 'Review scope'
-      : isSaveFailure
-        ? 'Retry saving'
-        : isAvailabilityFailure
-          ? 'Reconnect'
-          : isInterrupted
-            ? 'Retry'
-            : isPrecondition
-              ? 'Open Scope'
-              : 'Retry'
-  const primaryAction = isInsufficient
-    ? null
-    : isSourceConflict
-      ? reviewScope
-      : isPrecondition
-        ? onBack
-        : () => void workflow.retry(operation.target)
+  const primaryLabel = action.label
+  const primaryAction =
+    action.kind === 'upgrade'
+      ? null
+      : action.kind === 'review-scope'
+        ? reviewScope
+        : action.kind === 'open-stage'
+          ? onBack
+          : () => void workflow.retry(operation.target)
   const secondaryLabel = isSourceConflict ? null : backLabel
   const message = isInsufficient
     ? operation.canUpgrade

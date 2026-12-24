@@ -455,7 +455,7 @@ export async function executeSpecDocumentGeneration(
       return { ok: true, value }
     },
     generate: input.overrides?.structuredGenerator,
-    ...(input.onProvisional
+    ...(canStream
       ? {
           stream: {
             ...(input.overrides?.structuredStreamGenerator

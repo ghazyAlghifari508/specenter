@@ -1,4 +1,5 @@
 import { PlanningWorkflowLockedError } from '@/features/projects/domain/project-lifecycle'
+import { specDriftMessage } from '@/features/prd/domain/generation/spec-drift'
 import { applyCompletePrdAndGenerateAc } from '@/features/projects/domain/workspace-mutations'
 import {
   EMPTY_NAME_ERROR,
@@ -89,7 +90,27 @@ function mapGetFailure(reason: ProjectFailureReason): Error {
   return new Error('Could not load project. Please try again.')
 }
 
-function mapMutationFailure(reason: ProjectFailureReason, fallback: string): Error {
+/**
+ * Mutation failure that keeps the typed reason and the safe server diagnostic
+ * (for example the drifted Spec source fields) for contextual recovery.
+ */
+class ProjectMutationError extends Error {
+  readonly code: ProjectFailureReason
+  readonly detail: string | undefined
+
+  constructor(code: ProjectFailureReason, message: string, detail?: string) {
+    super(message)
+    this.name = 'ProjectMutationError'
+    this.code = code
+    this.detail = detail
+  }
+}
+
+function mapMutationFailure(
+  reason: ProjectFailureReason,
+  fallback: string,
+  detail?: string,
+): Error {
   switch (reason) {
     case 'session':
       return new Error('Not authenticated')
@@ -102,7 +123,11 @@ function mapMutationFailure(reason: ProjectFailureReason, fallback: string): Err
     case 'invalid-transition':
       return new Error('That project action is no longer valid. Reload and try again.')
     case 'stale':
-      return new Error(STALE_MESSAGE)
+      return new ProjectMutationError(
+        reason,
+        detail ? specDriftMessage(detail) : STALE_MESSAGE,
+        detail,
+      )
     case 'conflict':
       return new Error(
         'This project changed or the request conflicts with saved state. Reload and try again.',
@@ -527,7 +552,11 @@ export const serverProjectService: ProjectService = {
       },
     })
     if (!result.ok) {
-      throw mapMutationFailure(result.reason, "Couldn't save the generated Spec. Try again.")
+      throw mapMutationFailure(
+        result.reason,
+        "Couldn't save the generated Spec. Try again.",
+        result.detail,
+      )
     }
     return applyProjectArtifactOverlay(result.project)
   },

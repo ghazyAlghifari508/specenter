@@ -42,10 +42,10 @@ type Transaction = Parameters<Parameters<SpecenterDatabase['transaction']>[0]>[0
 export type SpecStoreResult =
   | { status: 'updated'; row: ProjectRow }
   | { status: 'unchanged'; row: ProjectRow }
-  | { status: 'failed'; reason: ProjectMutationFailureReason }
+  | { status: 'failed'; reason: ProjectMutationFailureReason; detail?: string }
 
-function failed(reason: ProjectMutationFailureReason): SpecStoreResult {
-  return { status: 'failed', reason }
+function failed(reason: ProjectMutationFailureReason, detail?: string): SpecStoreResult {
+  return { status: 'failed', reason, ...(detail ? { detail } : {}) }
 }
 
 function validFeatureIds(row: ProjectRow): Set<string> {
@@ -572,7 +572,7 @@ export async function acceptSpecGenerationRow(input: {
         { projectId: row.id, operationId: input.operationId, fields: driftFields },
         'Spec generation acceptance rejected: source drift',
       )
-      return failed('stale')
+      return failed('stale', driftFields.join(','))
     }
     const payloadDrift: string[] = []
     if (payload.sourceDiscoveryRevision !== expected.expectedDiscoveryRevision) {
@@ -589,7 +589,7 @@ export async function acceptSpecGenerationRow(input: {
         { projectId: row.id, operationId: input.operationId, fields: payloadDrift },
         'Spec generation acceptance rejected: result provenance mismatch',
       )
-      return failed('stale')
+      return failed('stale', payloadDrift.join(','))
     }
 
     const now = new Date()

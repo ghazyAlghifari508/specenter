@@ -1,4 +1,5 @@
 import type { AiOperationPublicRecord } from '@/schemas/ai'
+import { specDriftMessage } from '@/features/prd/domain/generation/spec-drift'
 import { startSpecGenerationFn } from './ai-functions'
 import {
   PrdGenerationError,
@@ -8,57 +9,13 @@ import {
 } from './prd-generation'
 import { DurableGenerationAbortedError, waitForDurableOperation } from './workspace-generation'
 
-const DRIFT_LABELS: Record<string, string> = {
-  'hierarchyRevision': 'Features Map',
-  'canvas.hierarchyRevision': 'Features Map',
-  'canvas.hierarchy': 'Features Map',
-  'canvas.projectId': 'Features Map',
-  'canvas.discoveryRevision': 'Features Map',
-  'canvas.stackRevision': 'Features Map',
-  'wireframeRevision': 'Wireframe',
-  'wireframe.sourceRevision': 'Wireframe',
-  'discoveryRevision': 'Discovery',
-  'handoff.discoveryRevision': 'Discovery',
-  'handoff.discovery.projectId': 'Discovery',
-  'stackRevision': 'Tech Stack',
-  'handoff.stackRevision': 'Tech Stack',
-  'techStack.discoveryRevision': 'Tech Stack',
-  'handoff.categories': 'Tech Stack',
-  'handoff.selections': 'Tech Stack',
-  'handoff.customTechnologies': 'Tech Stack',
-  'handoffFingerprint': 'Scope',
-  'handoff.projectId': 'Scope',
-  'projectId': 'Project',
-  'prdWriteRevision': 'Spec document',
-  'result.discoveryRevision': 'Discovery',
-  'result.stackRevision': 'Tech Stack',
-  'result.hierarchyRevision': 'Features Map',
-}
-
-/** Human-readable names for the safe drift fields stored with a failure. */
-export function describeSpecDrift(detail: string | null | undefined): string[] {
-  if (!detail) return []
-  const labels: string[] = []
-  for (const field of detail.split(',')) {
-    const label = DRIFT_LABELS[field.trim()]
-    if (label && !labels.includes(label)) labels.push(label)
-  }
-  return labels
-}
-
 function specGenerationError(operation: AiOperationPublicRecord): PrdGenerationError {
   const code = operation.errorCode
   if (code === 'cancelled') {
     return new PrdGenerationError('cancelled', 'Spec generation cancelled.')
   }
   if (code === 'stale' || code === 'conflict') {
-    const labels = describeSpecDrift(operation.errorDetail)
-    return new PrdGenerationError(
-      'source-changed',
-      labels.length > 0
-        ? `The ${labels.join(' and ')} changed after generation started. Review Scope and try again.`
-        : 'The project scope changed after generation started. Review Scope and try again.',
-    )
+    return new PrdGenerationError('source-changed', specDriftMessage(operation.errorDetail))
   }
   if (code === 'network' || code === 'timeout' || code === 'provider' || code === 'rate-limited') {
     return new PrdGenerationError(
