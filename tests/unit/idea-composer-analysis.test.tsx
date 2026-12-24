@@ -28,6 +28,8 @@ import {
   seedMockProjectLibrary,
 } from '@/services/mock/projects'
 import type { ProjectService } from '@/services/projects'
+import { ProjectLimitError } from '@/services/project-client'
+import { PROJECT_LIMIT_FAILURE_MESSAGE } from '@/schemas/billing'
 import { useSessionStore } from '@/stores/session'
 
 // The billing transport is a server boundary; this UI suite renders it with
@@ -440,6 +442,29 @@ describe('F11 Idea Composer & Mock Idea Analysis', () => {
     const projects = await projectService.listProjects({ ownerId: TEST_USER.id })
     expect(projects).toHaveLength(1)
     expect(projects[0]!.name).toBe('Fintrack')
+  })
+
+  it('shows an actionable project limit state instead of a discovery failure', async () => {
+    const baseService = createMockProjectService()
+    const projectService: ProjectService = {
+      ...baseService,
+      async createDraftProject() {
+        throw new ProjectLimitError()
+      },
+    }
+
+    const { app } = await mountComposer({ projectService })
+    await clickButtonByText(app.container, 'Personal finance app')
+    await clickSubmitButton(app.container)
+    await flushUi()
+
+    expect(app.container.textContent).toContain('Project limit reached')
+    expect(app.container.textContent).toContain(PROJECT_LIMIT_FAILURE_MESSAGE)
+    expect(app.container.textContent).not.toContain("Couldn't generate discovery questions")
+
+    await clickButtonByText(app.container, 'Back to projects')
+    await flushUi()
+    expect(app.router.state.location.pathname).toBe('/app')
   })
 
   it('renders Free vs Pro/Max plan-aware Insufficient AI Usage boundary cleanly', async () => {

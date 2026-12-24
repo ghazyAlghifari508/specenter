@@ -90,6 +90,14 @@ function mapGetFailure(reason: ProjectFailureReason): Error {
   return new Error('Could not load project. Please try again.')
 }
 
+/** Typed project-limit failure so onboarding can show an actionable state. */
+export class ProjectLimitError extends Error {
+  constructor(message: string = PROJECT_LIMIT_FAILURE_MESSAGE) {
+    super(message)
+    this.name = 'ProjectLimitError'
+  }
+}
+
 /**
  * Mutation failure that keeps the typed reason and the safe server diagnostic
  * (for example the drifted Spec source fields) for contextual recovery.
@@ -138,7 +146,7 @@ function mapMutationFailure(
     case 'restricted':
       return new Error('Your account is restricted. Contact support for help.')
     case 'project-limit':
-      return new Error(PROJECT_LIMIT_FAILURE_MESSAGE)
+      return new ProjectLimitError(PROJECT_LIMIT_FAILURE_MESSAGE)
   }
 }
 

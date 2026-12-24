@@ -12,7 +12,7 @@ import type { DiscoveryDraft } from '@/schemas/discovery'
 import { createProjectIdentifier, type ProjectRecord } from '@/schemas/project'
 import { DiscoveryAnalysisError, type DiscoveryService } from '@/services/discovery'
 import { serverDiscoveryService } from '@/services/discovery-client'
-import { serverProjectService } from '@/services/project-client'
+import { ProjectLimitError, serverProjectService } from '@/services/project-client'
 import type { ProjectService } from '@/services/projects'
 import { useSessionStore } from '@/stores/session'
 import { AnalysisState, type AnalysisViewState } from './components/analysis-state'
@@ -180,6 +180,10 @@ export function IdeaComposerPage({
         setPhase(error.code)
         return
       }
+      if (error instanceof ProjectLimitError) {
+        setPhase('project-limit')
+        return
+      }
 
       setPhase('failed')
     } finally {
@@ -308,6 +312,7 @@ export function IdeaComposerPage({
             abortControllerRef.current?.abort()
             setPhase('composer')
           }}
+          onBackToLibrary={navigateBackToLibrary}
         />
       )}
 
