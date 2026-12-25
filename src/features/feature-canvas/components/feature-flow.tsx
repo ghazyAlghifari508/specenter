@@ -26,7 +26,9 @@ import {
 import { MAX_CAPABILITY_BEHAVIOR_PREVIEW } from '../domain/hierarchy-schema'
 import { buildFeatureMapSkeletonSpec } from '../domain/feature-skeleton'
 import { CanvasZoomControls, MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from './canvas-zoom-controls'
+import { FloatingTools } from './floating-tools'
 import { ReactFlowAdaptiveGridBackground } from './react-flow-adaptive-grid-background'
+import { useFeatureCanvasStore } from '../store/feature-canvas-store'
 import { FeatureCanvasNode } from './nodes/feature-node'
 import { ModuleCanvasNode } from './nodes/module-node'
 import { ProjectCanvasNode } from './nodes/project-node'
@@ -71,6 +73,9 @@ function FeatureFlowCanvasInner({
 }: FeatureFlowProps) {
   const reactFlow = useReactFlow()
   const { resolvedTheme } = useTheme()
+  const toolMode = useFeatureCanvasStore((state) => state.toolMode)
+  const setToolMode = useFeatureCanvasStore((state) => state.setToolMode)
+  const panMode = toolMode === 'pan'
   const [zoom, setZoom] = useState(1)
   const [viewAllFeatureId, setViewAllFeatureId] = useState<string | null>(null)
   const pendingFitRef = useRef<'initial' | 'accepted' | null>('initial')
@@ -395,7 +400,10 @@ function FeatureFlowCanvasInner({
   return (
     <div
       data-testid="feature-flow-container"
-      className="feature-canvas-surface relative h-full w-full overflow-hidden"
+      data-tool-mode={panMode ? 'pan' : 'select'}
+      className={`feature-canvas-surface relative h-full w-full overflow-hidden ${
+        panMode ? 'cursor-grab' : ''
+      }`}
     >
       <ReactFlow
         nodes={flowNodes}
@@ -409,8 +417,8 @@ function FeatureFlowCanvasInner({
         zoomOnPinch={true}
         panActivationKeyCode="Space"
         zoomActivationKeyCode={['Control', 'Meta']}
-        panOnDrag={[1, 2]}
-        selectionOnDrag={!skeleton}
+        panOnDrag={panMode ? true : [1, 2]}
+        selectionOnDrag={!skeleton && !panMode}
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
         deleteKeyCode={null}
         nodesConnectable={false}
@@ -464,6 +472,12 @@ function FeatureFlowCanvasInner({
           className="hidden sm:block"
         />
       </ReactFlow>
+
+      <div className="pointer-events-none absolute top-4 left-4 z-20">
+        <div className="pointer-events-auto">
+          <FloatingTools toolMode={toolMode} onChangeToolMode={setToolMode} />
+        </div>
+      </div>
 
       {/* Bottom Zoom Controls — centered on the full workspace so the right
           inspector never shifts the camera controls. */}

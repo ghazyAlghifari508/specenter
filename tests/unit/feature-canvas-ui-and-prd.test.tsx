@@ -346,6 +346,28 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     // Map is the default view: React Flow canvas renders with Area, Capability,
     // and Behavior terminology; Explorer is removed.
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
+    const selectTool = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Select tool"]',
+    )
+    const handTool = container.querySelector<HTMLButtonElement>('button[aria-label="Hand tool"]')
+    expect(selectTool).not.toBeNull()
+    expect(handTool).not.toBeNull()
+    expect(selectTool?.getAttribute('aria-pressed')).toBe('true')
+    await clickElement(handTool)
+    await flushUi(2)
+    expect(handTool?.getAttribute('aria-pressed')).toBe('true')
+    expect(
+      container
+        .querySelector('[data-testid="feature-flow-container"]')
+        ?.getAttribute('data-tool-mode'),
+    ).toBe('pan')
+    await clickElement(selectTool)
+    await flushUi(2)
+    expect(
+      container
+        .querySelector('[data-testid="feature-flow-container"]')
+        ?.getAttribute('data-tool-mode'),
+    ).toBe('select')
     expect(container.textContent).toContain('2 areas · 2 capabilities')
     expect(container.textContent).toContain('1 capability')
     expect(container.textContent).toContain('Capability · 1 behavior')

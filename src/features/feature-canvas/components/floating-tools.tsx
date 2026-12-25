@@ -8,7 +8,7 @@ export interface FloatingToolsProps {
   /**
    * Optional canvas-specific recovery action rendered below a divider
    * (Design Canvas "Arrange frames", R38.35.1 §7). Canvases that omit it
-   * render exactly the Select/Pan tools.
+   * render exactly the Select/Hand tools.
    */
   onArrangeFrames?: () => void
   /** Optional Design-only element editing tool. */
@@ -51,8 +51,8 @@ export function FloatingTools({
 
       <button
         type="button"
-        aria-label="Pan tool"
-        title="Pan (H)"
+        aria-label="Hand tool"
+        title="Hand (H)"
         aria-pressed={panActive}
         onClick={() => onChangeToolMode('pan')}
         className={cn(
