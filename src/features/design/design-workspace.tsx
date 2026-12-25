@@ -41,6 +41,7 @@ import type { ProjectService } from '@/services/projects'
 import { serverProjectService } from '@/services/project-client'
 import type { TaskGenerationService } from '@/services/task-generation'
 import type { AcWorkspaceState } from '@/schemas/ac'
+import type { ProjectRecord } from '@/schemas/project'
 import {
   artifactIsOpenable,
   GenerationWorkflowBoundary,
@@ -137,13 +138,16 @@ function DesignWorkspacePageContent({
     return createEmptyWorkspace(project.id)
   }, [project, projectId])
   const persistTaskSnapshot = useCallback(
-    async (snapshot: AcWorkspaceState) => {
-      if (!project) return false
+    async (snapshot: AcWorkspaceState): Promise<ProjectRecord | null> => {
+      if (!project) return null
       try {
-        await saveAcMutation.mutateAsync({ projectId: project.id, acWorkspaceState: snapshot })
-        return true
+        return await saveAcMutation.mutateAsync({
+          projectId: project.id,
+          acWorkspaceState: snapshot,
+          expectedWriteRevision: project.acWriteRevision ?? 0,
+        })
       } catch {
-        return false
+        return null
       }
     },
     [project, saveAcMutation],
@@ -225,16 +229,16 @@ function DesignWorkspacePageContent({
       return
     }
     setActionError(null)
-    const saved = await persistTaskSnapshot(normalizeAcWorkspace(snapshot, project.id))
-    if (!saved) {
+    const savedProject = await persistTaskSnapshot(normalizeAcWorkspace(snapshot, project.id))
+    if (!savedProject) {
       setActionError(
         'Acceptance criteria could not be saved before task generation. Retry the save, then try again.',
       )
       return
     }
     const started = generation.startTaskGeneration({
-      project,
-      workspace: snapshot,
+      project: savedProject,
+      workspace: savedProject.acWorkspaceState ?? snapshot,
       document: activeDocument,
     })
     if (!started.ok) {

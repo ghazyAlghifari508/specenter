@@ -5,6 +5,10 @@ import { DocumentBannerArtwork } from '@/components/ui/document-banner-artwork'
 import { Skeleton } from '@/components/ui/loading'
 import { UsageLimitAction } from '@/features/billing/components/usage-limit-action'
 import { AdaptiveGridBackground } from '@/features/feature-canvas/components/adaptive-grid-background'
+import {
+  NODE_DIMENSIONS_BY_KIND,
+  measureCapabilityNodeDimensions,
+} from '@/features/feature-canvas/domain/hierarchy-schema'
 import { CanvasZoomControls } from '@/features/feature-canvas/components/canvas-zoom-controls'
 import { FloatingTools } from '@/features/feature-canvas/components/floating-tools'
 import { DocumentHeaderBanner } from '@/features/prd/components/document-header-banner'
@@ -757,36 +761,145 @@ function BuildPhasesSkeleton({ phases }: { phases?: readonly { id: string; title
   )
 }
 
+interface BuildSkeletonNode {
+  id: string
+  title: string | null
+  kind: 'project' | 'module' | 'feature'
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+interface BuildSkeletonEdge {
+  id: string
+  source: BuildSkeletonNode
+  target: BuildSkeletonNode
+}
+
 function BuildMapSkeleton({ project }: { project: ProjectRecord }) {
-  const nodes = useMemo(() => {
+  const { nodes, edges } = useMemo(() => {
     const hierarchy = project.featureCanvasState?.nodes ?? []
-    const candidates = hierarchy.filter((node) => node.kind === 'module' || node.kind === 'feature')
-    return candidates.slice(0, 8).map((node, index) => ({
-      id: node.id,
-      title: node.title,
-      kind: node.kind,
-      column: index % 3,
-      row: Math.floor(index / 3),
-    }))
-  }, [project.featureCanvasState?.nodes])
+    const modules = hierarchy.filter((node) => node.kind === 'module').slice(0, 4)
+    const features = hierarchy.filter((node) => node.kind === 'feature').slice(0, 6)
+    const parentByFeatureId = new Map(
+      hierarchy
+        .filter((node) => node.kind === 'feature')
+        .map((node) => [node.id, node.parentId]),
+    )
+    const featureHeight = measureCapabilityNodeDimensions(2).height
+    const projectNode: BuildSkeletonNode = {
+      id: 'build-skeleton-root',
+      title: project.name,
+      kind: 'project',
+      x: 40,
+      y: 210,
+      width: NODE_DIMENSIONS_BY_KIND.project.width,
+      height: NODE_DIMENSIONS_BY_KIND.project.height,
+    }
+    const moduleNodes: BuildSkeletonNode[] = (modules.length > 0 ? modules : [null]).map(
+      (module, index) => ({
+        id: module?.id ?? `build-skeleton-module-${index}`,
+        title: module?.title ?? null,
+        kind: 'module',
+        x: 360,
+        y: 60 + index * 130,
+        width: NODE_DIMENSIONS_BY_KIND.module.width,
+        height: NODE_DIMENSIONS_BY_KIND.module.height,
+      }),
+    )
+    const moduleIds = new Set(moduleNodes.map((node) => node.id))
+    const featureNodes: BuildSkeletonNode[] = (features.length > 0 ? features : [null]).map(
+      (feature, index) => {
+        const parent = feature?.parentId && moduleIds.has(feature.parentId) ? feature.parentId : null
+        return {
+          id: feature?.id ?? `build-skeleton-feature-${index}`,
+          title: feature?.title ?? null,
+          kind: 'feature',
+          x: 700,
+          y: 20 + index * 105,
+          width: NODE_DIMENSIONS_BY_KIND.feature.width,
+          height: featureHeight,
+          ...(parent ? { parentId: parent } : {}),
+        }
+      },
+    )
+    const nodeById = new Map([projectNode, ...moduleNodes, ...featureNodes].map((n) => [n.id, n]))
+    const nextEdges: BuildSkeletonEdge[] = []
+    for (const moduleNode of moduleNodes) {
+      nextEdges.push({
+        id: `build-skeleton-e-${projectNode.id}-${moduleNode.id}`,
+        source: projectNode,
+        target: moduleNode,
+      })
+    }
+    for (const [index, featureNode] of featureNodes.entries()) {
+      const parentId = featureNode.id.startsWith('build-skeleton-feature-')
+        ? moduleNodes[index % moduleNodes.length]?.id
+        : parentByFeatureId.get(featureNode.id)
+      const source = (parentId ? nodeById.get(parentId) : null) ?? moduleNodes[0] ?? projectNode
+      nextEdges.push({
+        id: `build-skeleton-e-${source.id}-${featureNode.id}`,
+        source,
+        target: featureNode,
+      })
+    }
+    return { nodes: [projectNode, ...moduleNodes, ...featureNodes], edges: nextEdges }
+  }, [project.featureCanvasState?.nodes, project.name])
+
   return (
     <div
       data-testid="build-skeleton-map"
       className="feature-canvas-surface relative h-full w-full overflow-hidden"
     >
       <AdaptiveGridBackground viewport={null} />
+      <svg
+        data-testid="build-skeleton-connectors"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full"
+      >
+        {edges.map(({ id, source, target }) => {
+          const sx = source.x + source.width
+          const sy = source.y + source.height / 2
+          const tx = target.x
+          const ty = target.y + target.height / 2
+          const bend = Math.max(60, (tx - sx) / 2)
+          return (
+            <path
+              key={id}
+              data-testid="build-skeleton-edge"
+              d={`M ${sx} ${sy} C ${sx + bend} ${sy}, ${tx - bend} ${ty}, ${tx} ${ty}`}
+              fill="none"
+              stroke="var(--canvas-edge)"
+              strokeWidth={1.5}
+              opacity={0.55}
+            />
+          )
+        })}
+      </svg>
       {nodes.map((node) => (
         <div
           key={node.id}
-          className="absolute w-[190px] rounded-[9px] border border-border bg-surface p-3"
-          style={{ left: 90 + node.column * 260, top: 80 + node.row * 150 }}
+          data-testid="build-skeleton-node"
+          data-skeleton-kind={node.kind}
+          className="absolute rounded-[9px] border border-canvas-node-border/70 bg-canvas-node/70 p-3"
+          style={{
+            left: node.x,
+            top: node.y,
+            width: node.width,
+            height: node.height,
+          }}
         >
           <Skeleton className="h-3 w-16" />
-          <p className="mt-2 truncate text-[12px] font-medium text-foreground-secondary">
-            {node.title}
-          </p>
+          {node.title ? (
+            <p className="mt-2 truncate text-[12px] font-medium text-foreground-secondary">
+              {node.title}
+            </p>
+          ) : (
+            <Skeleton className="mt-2 h-3 w-28" />
+          )}
           <Skeleton className="mt-2 h-3 w-full" />
-          <Skeleton className="mt-1.5 h-3 w-2/3" />
+          {node.kind === 'feature' ? <Skeleton className="mt-1.5 h-3 w-2/3" /> : null}
         </div>
       ))}
     </div>

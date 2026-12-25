@@ -196,6 +196,19 @@ describe('progressive artifact previews', () => {
     expect(container.querySelector('[data-testid="build-provisional-phases"]')).toBeNull()
   })
 
+  it('renders the Build map skeleton with node silhouettes and Bézier connectors', async () => {
+    await renderInRouter(
+      <BuildGenerationView project={project} operation={operation('tasks')} view="canvas" />,
+    )
+    expect(container.querySelector('[data-testid="build-skeleton-map"]')).not.toBeNull()
+    expect(
+      container.querySelectorAll('[data-testid="build-skeleton-node"]').length,
+    ).toBeGreaterThan(0)
+    const edges = container.querySelectorAll('[data-testid="build-skeleton-edge"]')
+    expect(edges.length).toBeGreaterThan(0)
+    expect(edges[0]?.getAttribute('d')).toContain('C ')
+  })
+
   it('renders validated provisional Design screens in a fully sandboxed frame', async () => {
     const designProvisional: DesignProvisionalDocument = {
       screens: [

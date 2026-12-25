@@ -168,10 +168,10 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     } else if (project.taskGenerationResult) {
       initialize(projectId, initializeTaskWorkspace(projectId, project.taskGenerationResult))
     }
-    // The normalized store state is the persistence baseline: legacy
-    // normalization is persisted once through a narrow layout mutation rather
-    // than replayed on every read.
-    lastPersistedRef.current = useTaskWorkspaceStore.getState().workspace
+    // Keep the raw canonical state as the persistence baseline so a one-time
+    // normalization (legacy layoutVersion / recomputed positions) is saved
+    // through the narrow layout mutation instead of staying in memory only.
+    lastPersistedRef.current = project.taskWorkspaceState ?? useTaskWorkspaceStore.getState().workspace
     initializedRef.current = key
   }, [project, projectId, initialize, reset, storeProjectId, workspace])
 
@@ -212,6 +212,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     const actions = detectBuildPersistenceActions(previous, workspace)
     if (actions.length === 0) {
       lastPersistedRef.current = workspace
+      if (useTaskWorkspaceStore.getState().saveStatus === 'dirty') {
+        markSaved()
+      }
       return
     }
     const action = actions[0]!
@@ -442,7 +445,9 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
 
   const taskOperation = generation.operationFor('tasks')
   if (project && !artifactAvailability.tasks && taskOperation) {
-    const skeletonView = normalizeTaskViewId(initialView ?? workspace?.activeView ?? 'phases')
+    // Generation opens on the node/connector Map skeleton unless the user
+    // explicitly requested another view.
+    const skeletonView = normalizeTaskViewId(initialView ?? 'canvas')
     return (
       <WorkspaceLayout
         projectName={project.name}
