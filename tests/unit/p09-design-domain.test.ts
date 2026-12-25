@@ -9,6 +9,7 @@ import {
   DesignScreenManifestSchema,
   extractDesignScreenHtml,
   normalizeDesignScreenManifestCandidate,
+  normalizeGeneratedDesignHtml,
 } from '@/features/design/domain/generation/model-screens'
 import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 
@@ -200,5 +201,20 @@ describe('Design screen manifest model tolerance', () => {
       device: 'desktop',
     })
     expect(normalized.screens[1]?.device).toBe('desktop')
+  })
+
+  it('repairs fragments, unclosed tags, and submit buttons into valid HTML', () => {
+    const fragment = normalizeGeneratedDesignHtml(
+      '<div><h1>Projects</h1><button type="submit">Create</button>',
+    )
+    expect(validateDesignScreenHtml(fragment).ok).toBe(true)
+    expect(fragment).toContain('type="button"')
+    expect(fragment).toContain('</div>')
+
+    const unclosed = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Tasks</title></head><body><main><section><h1>Tasks</h1><p>Board view',
+    )
+    expect(validateDesignScreenHtml(unclosed).ok).toBe(true)
+    expect(unclosed.endsWith('</body></html>')).toBe(true)
   })
 })

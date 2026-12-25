@@ -12,6 +12,7 @@ import {
   assignDesignScreenId,
   extractDesignScreenHtml,
   normalizeDesignScreenManifestCandidate,
+  normalizeGeneratedDesignHtml,
   type DesignScreenHtml,
   type DesignScreenManifest,
   type DesignScreenManifestItem,
@@ -599,13 +600,14 @@ export async function executeDesignScreensGeneration(
               prompt: screenPrompt(promptContext, screen, manifest, navigation),
               outputSchema: z.unknown(),
               validate: (raw) => {
-                const html = extractDesignScreenHtml(raw)
-                if (!html) {
+                const extracted = extractDesignScreenHtml(raw)
+                if (!extracted) {
                   return {
                     ok: false,
                     errors: ['Return one object with a single "html" string field.'],
                   }
                 }
+                const html = normalizeGeneratedDesignHtml(extracted)
                 const result = validateDesignScreenHtml(html)
                 return result.ok
                   ? { ok: true, value: { html } }

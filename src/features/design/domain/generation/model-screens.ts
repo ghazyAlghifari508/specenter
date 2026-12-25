@@ -145,6 +145,112 @@ export function normalizeDesignScreenManifestCandidate(raw: unknown): unknown {
   return { ...candidate, screens: normalizedScreens }
 }
 
+const VOID_HTML_TAGS: Record<string, true> = {
+  area: true,
+  base: true,
+  br: true,
+  col: true,
+  embed: true,
+  hr: true,
+  img: true,
+  input: true,
+  link: true,
+  meta: true,
+  param: true,
+  source: true,
+  track: true,
+  wbr: true,
+}
+
+function balanceGeneratedHtml(html: string): string {
+  const tagPattern = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>|<[^>]+>/gi
+  const stack: string[] = []
+  let output = ''
+  let lastIndex = 0
+  for (const match of html.matchAll(tagPattern)) {
+    const token = match[0]
+    const start = match.index
+    output += html.slice(lastIndex, start)
+    lastIndex = start + token.length
+    if (token.startsWith('<!--') || token.startsWith('<!') || /^<style\b/i.test(token)) {
+      output += token
+      continue
+    }
+    const closing = token.match(/^<\/([A-Za-z][A-Za-z0-9:-]*)\s*>$/)
+    if (closing) {
+      const tag = closing[1]!.toLowerCase()
+      const openIndex = stack.lastIndexOf(tag)
+      if (openIndex === -1) continue
+      while (stack.length - 1 > openIndex) {
+        output += `</${stack.pop()}>`
+      }
+      stack.pop()
+      output += `</${tag}>`
+      continue
+    }
+    const opening = token.match(/^<([A-Za-z][A-Za-z0-9:-]*)(?:\s[^>]*)?(\/?)>$/)
+    if (!opening) {
+      output += token
+      continue
+    }
+    const tag = opening[1]!.toLowerCase()
+    const selfClosing = opening[2] === '/' || VOID_HTML_TAGS[tag] === true
+    output += token
+    if (!selfClosing) stack.push(tag)
+  }
+  output += html.slice(lastIndex)
+  while (stack.length > 0) {
+    output += `</${stack.pop()}>`
+  }
+  return output
+}
+
+/**
+ * Repairs provider-generated HTML before canonical validation. The model
+ * sometimes returns a fragment, markdown fences, unclosed tags, or submit
+ * buttons; structural repair keeps canonical safety validation authoritative.
+ */
+export function normalizeGeneratedDesignHtml(raw: string): string {
+  let html = raw.trim()
+  const fenced = html.match(/^```(?:html)?\s*([\s\S]*?)\s*```$/i)
+  if (fenced) html = fenced[1]!.trim()
+  const htmlStart = html.search(/<!doctype html|<html\b/i)
+  if (htmlStart > 0) html = html.slice(htmlStart)
+  const htmlEnd = html.lastIndexOf('</html>')
+  if (htmlEnd !== -1) html = html.slice(0, htmlEnd + 7)
+  const lastLt = html.lastIndexOf('<')
+  if (lastLt !== -1 && html.indexOf('>', lastLt) === -1) html = html.slice(0, lastLt)
+  html = html.replace(/<button\b([^>]*)>/gi, (_match, attrs: string) => {
+    const next = /\btype\s*=/i.test(attrs)
+      ? attrs.replace(/\btype\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, 'type="button"')
+      : attrs
+    return `<button${next}>`
+  })
+  html = html.replace(/<form\b([^>]*)>/gi, (_match, attrs: string) => {
+    const next = attrs.replace(/\baction\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, '')
+    return `<form${next}>`
+  })
+  const hasHtml = /<html\b/i.test(html)
+  const hasBody = /<body\b/i.test(html)
+  if (!hasHtml && !hasBody) {
+    html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Screen</title></head><body>${html}</body></html>`
+  } else if (hasHtml && !hasBody) {
+    const headClose = html.search(/<\/head>/i)
+    if (headClose !== -1) {
+      const insertAt = headClose + 7
+      html = `${html.slice(0, insertAt)}<body>${html.slice(insertAt)}`
+    } else {
+      html = html.replace(/<html\b[^>]*>/i, (match) => `${match}<body>`)
+    }
+    if (!/<\/body>/i.test(html)) {
+      html = /<\/html>\s*$/i.test(html)
+        ? html.replace(/<\/html>\s*$/i, '</body></html>')
+        : `${html}</body></html>`
+    }
+  }
+  return balanceGeneratedHtml(html)
+}
+
 /** Derives the authoritative stable screen identity from the logical key. */
 export function assignDesignScreenId(projectId: string, key: string): string {
   const slug = key
