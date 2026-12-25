@@ -495,6 +495,39 @@ export interface ExecuteBuildGenerationInput {
  * Executes one bounded structured Build generation call and returns the
  * validated canonical plan payload. It never persists an artifact.
  */
+export function sanitizeBuildModelPlan(
+  model: BuildModelPlan,
+  source: BuildGenerationSource,
+): BuildModelPlan {
+  const featureIds = new Set(
+    source.canvas.nodes.filter((node) => node.kind === 'feature').map((node) => node.id),
+  )
+  const subfeatures = new Map(
+    source.canvas.nodes
+      .filter((node) => node.kind === 'subfeature')
+      .map((node) => [node.id, node] as const),
+  )
+  const criterionIds = new Set(source.criteria.map((criterion) => criterion.id))
+  const designScreenIds = new Set((source.design?.screens ?? []).map((screen) => screen.id))
+  return {
+    ...model,
+    tasks: model.tasks.map((task) => {
+      const validFeatures = task.featureIds.filter((id) => featureIds.has(id))
+      const validSubfeatures = task.subfeatureIds.filter((id) => subfeatures.has(id))
+      const impliedFeatures = validSubfeatures
+        .map((id) => subfeatures.get(id)?.parentId)
+        .filter((id): id is string => Boolean(id && featureIds.has(id)))
+      return {
+        ...task,
+        featureIds: [...new Set([...validFeatures, ...impliedFeatures])],
+        subfeatureIds: [...new Set(validSubfeatures)],
+        criterionIds: task.criterionIds.filter((id) => criterionIds.has(id)),
+        designScreenIds: task.designScreenIds.filter((id) => designScreenIds.has(id)),
+      }
+    }),
+  }
+}
+
 export async function executeBuildPlanGeneration(
   input: ExecuteBuildGenerationInput,
 ): Promise<BuildGenerationResultPayload> {
@@ -524,7 +557,8 @@ export async function executeBuildPlanGeneration(
     prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
     outputSchema: BuildModelPlanSchema,
     validate: (model: BuildModelPlan) => {
-      const result = validateAndBuildBuildPlan(model, validationSource, generatedAt)
+      const sanitized = sanitizeBuildModelPlan(model, input.source)
+      const result = validateAndBuildBuildPlan(sanitized, validationSource, generatedAt)
       if (!result.ok) {
         return { ok: false, errors: result.errors }
       }
