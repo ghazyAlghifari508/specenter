@@ -6,7 +6,6 @@ import {
   type NodeMouseHandler,
   ReactFlow,
   ReactFlowProvider,
-  useNodesInitialized,
   useReactFlow,
 } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -71,14 +70,11 @@ function FeatureFlowCanvasInner({
   onViewportChange,
 }: FeatureFlowProps) {
   const reactFlow = useReactFlow()
-  const nodesInitialized = useNodesInitialized()
   const { resolvedTheme } = useTheme()
   const [zoom, setZoom] = useState(1)
   const [viewAllFeatureId, setViewAllFeatureId] = useState<string | null>(null)
-  const [fitRetry, setFitRetry] = useState(0)
   const pendingFitRef = useRef<'initial' | 'accepted' | null>('initial')
   const lastFitNonceRef = useRef(fitViewNonce)
-  const fitRetryCountRef = useRef(0)
 
   const counts = useMemo(() => computeHierarchyCounts(nodes), [nodes])
   const visibleProjection = useMemo(
@@ -251,43 +247,29 @@ function FeatureFlowCanvasInner({
     lastFitNonceRef.current = fitViewNonce
     if (fitViewNonce > 0) {
       pendingFitRef.current = 'accepted'
-      fitRetryCountRef.current = 0
     }
   }, [fitViewNonce])
 
-  // Wait until React Flow has measured every node before fitting. Fitting
-  // before measurement uses placeholder dimensions and clips the real graph.
+  // Wait until React Flow's store actually holds and has measured the current
+  // nodes before fitting. Fitting earlier uses placeholder dimensions and
+  // clips the real graph; store adoption is not a React dependency, so poll
+  // briefly instead of relying on a single initialization flag.
   // Large graphs focus the first area branch instead of zooming out to
   // unreadable bounds; Fit to view remains an explicit full-graph control.
   useEffect(() => {
     const mode = pendingFitRef.current
-    if (!nodesInitialized || !mode || flowNodes.length === 0) {
+    if (!mode || flowNodes.length === 0) {
       return undefined
     }
     if (mode === 'accepted' && skeleton) {
       return undefined
     }
-    // The hook can still report the previous (skeleton) nodes as initialized
-    // during the render where the accepted nodes arrive. Wait until React
-    // Flow's store actually holds the current node set before fitting.
-    const storeNodes = reactFlow.getNodes()
+    let cancelled = false
+    let timer = 0
+    let attempts = 0
     const flowIds = new Set(flowNodes.map((node) => node.id))
-    if (
-      storeNodes.length !== flowNodes.length ||
-      storeNodes.some((node) => !flowIds.has(node.id))
-    ) {
-      // Store adoption is not a React dependency; retry briefly until React
-      // Flow holds the current node set, then fit once.
-      if (fitRetryCountRef.current < 20) {
-        fitRetryCountRef.current += 1
-        const retry = window.setTimeout(() => setFitRetry((value) => value + 1), 50)
-        return () => window.clearTimeout(retry)
-      }
-      return undefined
-    }
-    fitRetryCountRef.current = 0
-    pendingFitRef.current = null
-    const timer = window.setTimeout(() => {
+    const applyFit = () => {
+      if (cancelled) return
       if (mode === 'initial' && viewport && !skeleton) {
         setZoom(viewport.zoom)
         void reactFlow.setViewport(viewport)
@@ -315,17 +297,33 @@ function FeatureFlowCanvasInner({
         return
       }
       void reactFlow.fitView({ padding: FIT_PADDING, minZoom: 0.65, maxZoom: 1, duration: 150 })
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [
-    nodesInitialized,
-    skeleton,
-    flowNodes,
-    viewport,
-    reactFlow,
-    visibleProjection.visibleNodes,
-    fitRetry,
-  ])
+    }
+    const tryFit = () => {
+      if (cancelled) return
+      const storeNodes = reactFlow.getNodes()
+      const ready =
+        storeNodes.length === flowNodes.length && storeNodes.every((node) => flowIds.has(node.id))
+      if (!ready) {
+        attempts += 1
+        if (attempts < 60) {
+          timer = window.setTimeout(tryFit, 50)
+        }
+        return
+      }
+      pendingFitRef.current = null
+      // Node adoption can precede measurement by a frame. Fit after the
+      // ResizeObserver pass, then repeat once to correct any early bounds.
+      timer = window.setTimeout(() => {
+        applyFit()
+        timer = window.setTimeout(applyFit, 250)
+      }, 120)
+    }
+    timer = window.setTimeout(tryFit, 0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [flowNodes, skeleton, viewport, reactFlow, visibleProjection.visibleNodes, fitViewNonce])
 
   const handleNodeClick: NodeMouseHandler = useCallback(
     (event, node) => {
