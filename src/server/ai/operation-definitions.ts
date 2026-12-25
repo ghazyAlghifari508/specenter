@@ -92,7 +92,7 @@ export const AI_OPERATION_LIMITS: Record<AiOperationType, AiExecutionLimits> = {
   // The queue expiration exceeds this deadline.
   'design.generate-screens': {
     timeoutMs: 420_000,
-    maxOutputTokens: 12_000,
+    maxOutputTokens: 16_000,
     maxAttempts: 2,
     backoffBaseMs: 250,
   },

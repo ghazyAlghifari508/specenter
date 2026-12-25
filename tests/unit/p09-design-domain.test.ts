@@ -8,6 +8,7 @@ import { buildScreenHtml } from '@/features/design/domain/frame-document'
 import {
   DesignScreenManifestSchema,
   extractDesignScreenHtml,
+  normalizeDesignScreenManifestCandidate,
 } from '@/features/design/domain/generation/model-screens'
 import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 
@@ -159,8 +160,33 @@ describe('Design screen manifest model tolerance', () => {
     expect(extractDesignScreenHtml([html])).toBe(html)
     expect(extractDesignScreenHtml(html)).toBe(html)
     expect(extractDesignScreenHtml([])).toBeNull()
-    expect(extractDesignScreenHtml([{ html }, { html }])).toBeNull()
+    expect(extractDesignScreenHtml([{ html }, { html }])).toBe(html)
     expect(extractDesignScreenHtml({ html: '' })).toBeNull()
     expect(extractDesignScreenHtml({ title: 'Missing html' })).toBeNull()
+    expect(extractDesignScreenHtml({ document: html })).toBe(html)
+    expect(extractDesignScreenHtml({ screens: [{ html }] })).toBe(html)
+    expect(extractDesignScreenHtml([{ html }, { html: `${html} ` }])).toBe(html)
+  })
+
+  it('normalizes string list fields and device casing in a provider manifest', () => {
+    const normalized = DesignScreenManifestSchema.parse(
+      normalizeDesignScreenManifestCandidate({
+        screens: [
+          {
+            key: 'catalog',
+            name: 'Catalog',
+            purpose: 'Browse products',
+            interactions: 'Open product, Filter by room; Search',
+            featureIds: 'feat_a, feat_b',
+            device: 'Desktop',
+          },
+        ],
+      }),
+    )
+    expect(normalized.screens[0]).toMatchObject({
+      interactions: ['Open product', 'Filter by room', 'Search'],
+      featureIds: ['feat_a', 'feat_b'],
+      device: 'desktop',
+    })
   })
 })

@@ -56,19 +56,92 @@ export type DesignScreenHtml = z.infer<typeof DesignScreenHtmlSchema>
  * returns the document as a bare string; both are normalized to `{ html }`.
  */
 export function extractDesignScreenHtml(raw: unknown): string | null {
-  let value = raw
-  if (Array.isArray(value)) {
-    if (value.length !== 1) return null
-    value = value[0]
+  if (typeof raw === 'string') {
+    return raw.trim().length > 0 ? raw : null
   }
-  if (typeof value === 'string') {
-    return value.trim().length > 0 ? value : null
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const html = extractDesignScreenHtml(item)
+      if (html) return html
+    }
+    return null
   }
-  if (typeof value === 'object' && value !== null && 'html' in value) {
-    const html = value.html
-    return typeof html === 'string' && html.trim().length > 0 ? html : null
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
+  if ('html' in raw) {
+    const direct = extractDesignScreenHtml(raw.html)
+    if (direct) return direct
+  }
+  if ('document' in raw) {
+    const nested = extractDesignScreenHtml(raw.document)
+    if (nested) return nested
+  }
+  if ('content' in raw) {
+    const nested = extractDesignScreenHtml(raw.content)
+    if (nested) return nested
+  }
+  if ('code' in raw) {
+    const nested = extractDesignScreenHtml(raw.code)
+    if (nested) return nested
+  }
+  if ('markup' in raw) {
+    const nested = extractDesignScreenHtml(raw.markup)
+    if (nested) return nested
+  }
+  if ('screen' in raw) {
+    const nested = extractDesignScreenHtml(raw.screen)
+    if (nested) return nested
+  }
+  if ('result' in raw) {
+    const nested = extractDesignScreenHtml(raw.result)
+    if (nested) return nested
+  }
+  if ('screens' in raw) {
+    const nested = extractDesignScreenHtml(raw.screens)
+    if (nested) return nested
   }
   return null
+}
+
+/**
+ * Normalizes provider manifest shapes before schema validation. The model
+ * sometimes returns a bare screen array, a comma-separated string for list
+ * fields, or a capitalized device name.
+ */
+export function normalizeDesignScreenManifestCandidate(raw: unknown): unknown {
+  const candidate = Array.isArray(raw) ? { screens: raw } : raw
+  if (
+    typeof candidate !== 'object' ||
+    candidate === null ||
+    Array.isArray(candidate) ||
+    !('screens' in candidate) ||
+    !Array.isArray(candidate.screens)
+  ) {
+    return candidate
+  }
+  const screens: unknown[] = candidate.screens
+  const normalizedScreens = screens.map((screen) => {
+    if (typeof screen !== 'object' || screen === null || Array.isArray(screen)) return screen
+    const item: Record<string, unknown> = { ...screen }
+    for (const key of [
+      'featureIds',
+      'acceptanceCriterionIds',
+      'wireframePageRefs',
+      'interactions',
+    ]) {
+      const value = item[key]
+      if (typeof value === 'string') {
+        item[key] = value
+          .split(/[,;\n]+/)
+          .map((part) => part.trim())
+          .filter(Boolean)
+      }
+    }
+    if (typeof item.device === 'string') {
+      item.device = item.device.trim().toLowerCase()
+    }
+    return item
+  })
+  return { ...candidate, screens: normalizedScreens }
 }
 
 /** Derives the authoritative stable screen identity from the logical key. */

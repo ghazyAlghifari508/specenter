@@ -11,6 +11,7 @@ import {
   DesignScreenManifestSchema,
   assignDesignScreenId,
   extractDesignScreenHtml,
+  normalizeDesignScreenManifestCandidate,
   type DesignScreenHtml,
   type DesignScreenManifest,
   type DesignScreenManifestItem,
@@ -43,11 +44,11 @@ import type { AcDocumentRow, PrdDocumentRow } from '@/server/projects/workspace-
 
 /** Bounded multi-call generation budgets (all share one durable operation). */
 export const DESIGN_MAX_GENERATED_SCREENS = DESIGN_MANIFEST_MAX_SCREENS
-export const DESIGN_MAX_PROVIDER_CALLS = 14
+export const DESIGN_MAX_PROVIDER_CALLS = 18
 export const DESIGN_SCREEN_CONCURRENCY = 2
 export const DESIGN_PER_CALL_TIMEOUT_MS = 150_000
 export const DESIGN_MANIFEST_MAX_OUTPUT_TOKENS = 6_000
-export const DESIGN_SCREEN_MAX_OUTPUT_TOKENS = 12_000
+export const DESIGN_SCREEN_MAX_OUTPUT_TOKENS = 16_000
 
 const MAX_PROMPT_FEATURES = 200
 const MAX_PROMPT_CRITERIA = 80
@@ -510,8 +511,9 @@ export async function executeDesignScreensGeneration(
       // structurally complete plan.
       outputSchema: z.unknown(),
       validate: (raw) => {
-        const candidate = Array.isArray(raw) ? { screens: raw } : raw
-        const parsed = DesignScreenManifestSchema.safeParse(candidate)
+        const parsed = DesignScreenManifestSchema.safeParse(
+          normalizeDesignScreenManifestCandidate(raw),
+        )
         if (!parsed.success) {
           return {
             ok: false,
@@ -585,7 +587,7 @@ export async function executeDesignScreensGeneration(
               limits: {
                 timeoutMs: remainingTimeout(budget),
                 maxOutputTokens: DESIGN_SCREEN_MAX_OUTPUT_TOKENS,
-                maxAttempts: 2,
+                maxAttempts: 3,
               },
               signal: pipelineSignal,
               hooks,
