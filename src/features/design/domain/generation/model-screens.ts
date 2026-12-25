@@ -128,30 +128,67 @@ export function normalizeDesignScreenManifestCandidate(raw: unknown): unknown {
     return candidate
   }
   const screens: unknown[] = candidate.screens
-  const normalizedScreens = screens.map((screen) => {
+  const seenKeys = new Set<string>()
+  const normalizedScreens = screens.map((screen, index) => {
     if (typeof screen !== 'object' || screen === null || Array.isArray(screen)) return screen
     const item: Record<string, unknown> = { ...screen }
-    for (const key of [
+    const rawKey = typeof item.key === 'string' ? item.key : ''
+    const rawName = typeof item.name === 'string' ? item.name : ''
+    const baseSlug = toScreenSlug(rawKey) || toScreenSlug(rawName) || `screen-${index + 1}`
+    let key = baseSlug
+    let suffix = 2
+    while (seenKeys.has(key)) {
+      key = `${baseSlug}-${suffix}`
+      suffix += 1
+    }
+    seenKeys.add(key)
+    item.key = key
+    item.name =
+      rawName.trim() ||
+      rawKey
+        .trim()
+        .split(/[-_\s]+/)
+        .filter(Boolean)
+        .map((part) => `${part.slice(0, 1).toUpperCase()}${part.slice(1)}`)
+        .join(' ') ||
+      `Screen ${index + 1}`
+    if (typeof item.purpose !== 'string') item.purpose = item.name
+    if (typeof item.screenType !== 'string' || !item.screenType.trim()) item.screenType = 'page'
+    for (const keyName of [
       'featureIds',
       'acceptanceCriterionIds',
       'wireframePageRefs',
       'interactions',
     ]) {
-      const value = item[key]
+      const value = item[keyName]
       if (typeof value === 'string') {
-        item[key] = value
+        item[keyName] = value
           .split(/[,;\n]+/)
           .map((part) => part.trim())
           .filter(Boolean)
+      } else if (!Array.isArray(value)) {
+        item[keyName] = []
       }
     }
     if (typeof item.device === 'string') {
       const device = item.device.trim().toLowerCase()
       item.device = device === 'tablet' || device === 'mobile' ? device : 'desktop'
+    } else {
+      item.device = 'desktop'
     }
     return item
   })
   return { ...candidate, screens: normalizedScreens }
+}
+
+function toScreenSlug(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/^([0-9])/, 'screen-$1')
+    .slice(0, 60)
 }
 
 const VOID_HTML_TAGS: Record<string, true> = {

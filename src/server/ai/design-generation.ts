@@ -45,7 +45,7 @@ import type { AcDocumentRow, PrdDocumentRow } from '@/server/projects/workspace-
 
 /** Bounded multi-call generation budgets (all share one durable operation). */
 export const DESIGN_MAX_GENERATED_SCREENS = DESIGN_MANIFEST_MAX_SCREENS
-export const DESIGN_MAX_PROVIDER_CALLS = 24
+export const DESIGN_MAX_PROVIDER_CALLS = 30
 export const DESIGN_SCREEN_CONCURRENCY = 2
 export const DESIGN_PER_CALL_TIMEOUT_MS = 150_000
 export const DESIGN_MANIFEST_MAX_OUTPUT_TOKENS = 6_000
@@ -619,7 +619,7 @@ export async function executeDesignScreensGeneration(
               limits: {
                 timeoutMs: remainingTimeout(budget),
                 maxOutputTokens: DESIGN_SCREEN_MAX_OUTPUT_TOKENS,
-                maxAttempts: 4,
+                maxAttempts: 6,
               },
               signal: pipelineSignal,
               hooks,

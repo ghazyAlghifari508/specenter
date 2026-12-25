@@ -198,6 +198,11 @@ describe('Design screen manifest model tolerance', () => {
             purpose: 'Any viewport',
             device: 'Responsive',
           },
+          {
+            key: 'Screen Detail!',
+            device: { kind: 'desktop' },
+            interactions: null,
+          },
         ],
       }),
     )
@@ -207,6 +212,12 @@ describe('Design screen manifest model tolerance', () => {
       device: 'desktop',
     })
     expect(normalized.screens[1]?.device).toBe('desktop')
+    expect(normalized.screens[2]).toMatchObject({
+      key: 'screen-detail',
+      name: 'Screen Detail!',
+      device: 'desktop',
+      interactions: [],
+    })
   })
 
   it('repairs fragments, unclosed tags, and submit buttons into valid HTML', () => {
