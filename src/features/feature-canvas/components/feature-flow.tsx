@@ -256,9 +256,21 @@ function FeatureFlowCanvasInner({
   // briefly instead of relying on a single initialization flag.
   // Large graphs focus the first area branch instead of zooming out to
   // unreadable bounds; Fit to view remains an explicit full-graph control.
+  const flowNodesRef = useRef(flowNodes)
+  const visibleNodesRef = useRef(visibleProjection.visibleNodes)
+  const flowNodeCount = flowNodes.length
+
+  useEffect(() => {
+    flowNodesRef.current = flowNodes
+  }, [flowNodes])
+
+  useEffect(() => {
+    visibleNodesRef.current = visibleProjection.visibleNodes
+  }, [visibleProjection.visibleNodes])
+
   useEffect(() => {
     const mode = pendingFitRef.current
-    if (!mode || flowNodes.length === 0) {
+    if (!mode || flowNodeCount === 0) {
       return undefined
     }
     if (mode === 'accepted' && skeleton) {
@@ -267,26 +279,29 @@ function FeatureFlowCanvasInner({
     let cancelled = false
     let timer = 0
     let attempts = 0
-    const flowIds = new Set(flowNodes.map((node) => node.id))
+    const currentNodes = flowNodesRef.current
+    const flowIds = new Set(currentNodes.map((node) => node.id))
     const applyFit = () => {
       if (cancelled) return
+      pendingFitRef.current = null
       if (mode === 'initial' && viewport && !skeleton) {
         setZoom(viewport.zoom)
         void reactFlow.setViewport(viewport)
         return
       }
-      if (flowNodes.length > 12) {
-        const firstModule = visibleProjection.visibleNodes.find((node) => node.kind === 'module')
+      if (currentNodes.length > 12) {
+        const visibleNodes = visibleNodesRef.current
+        const firstModule = visibleNodes.find((node) => node.kind === 'module')
         const focusIds = new Set<string>()
         if (firstModule) {
           focusIds.add(firstModule.id)
-          for (const node of visibleProjection.visibleNodes) {
+          for (const node of visibleNodes) {
             if (node.parentId === firstModule.id) focusIds.add(node.id)
           }
-          const root = visibleProjection.visibleNodes.find((node) => node.kind === 'project')
+          const root = visibleNodes.find((node) => node.kind === 'project')
           if (root) focusIds.add(root.id)
         }
-        const focusNodes = flowNodes.filter((node) => focusIds.has(node.id))
+        const focusNodes = currentNodes.filter((node) => focusIds.has(node.id))
         void reactFlow.fitView({
           nodes: focusNodes.length > 0 ? focusNodes : undefined,
           padding: FIT_PADDING,
@@ -302,7 +317,8 @@ function FeatureFlowCanvasInner({
       if (cancelled) return
       const storeNodes = reactFlow.getNodes()
       const ready =
-        storeNodes.length === flowNodes.length && storeNodes.every((node) => flowIds.has(node.id))
+        storeNodes.length === currentNodes.length &&
+        storeNodes.every((node) => flowIds.has(node.id))
       if (!ready) {
         attempts += 1
         if (attempts < 60) {
@@ -310,7 +326,6 @@ function FeatureFlowCanvasInner({
         }
         return
       }
-      pendingFitRef.current = null
       // Node adoption can precede measurement by a frame. Fit after the
       // ResizeObserver pass, then repeat once to correct any early bounds.
       timer = window.setTimeout(() => {
@@ -323,7 +338,7 @@ function FeatureFlowCanvasInner({
       cancelled = true
       clearTimeout(timer)
     }
-  }, [flowNodes, skeleton, viewport, reactFlow, visibleProjection.visibleNodes, fitViewNonce])
+  }, [skeleton, viewport, reactFlow, fitViewNonce, flowNodeCount])
 
   const handleNodeClick: NodeMouseHandler = useCallback(
     (event, node) => {
