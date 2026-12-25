@@ -62,6 +62,8 @@ export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   'Use only ids that appear in the provided data. featureIds may be empty for project-wide screens. acceptanceCriterionIds may be empty when no criterion applies.',
   'Respect the provided Design Direction; do not invent a different visual identity.',
   'Keep the plan small enough to build well: prefer 3-7 screens and never exceed the stated maximum.',
+  'Return one JSON object with a top-level "screens" array. Never return a bare array and never wrap the array in another field.',
+  'Every screen object must include key, name, purpose, screenType, featureIds, acceptanceCriterionIds, wireframePageRefs, device and interactions. Use [] for empty lists.',
   'Return only the requested structured manifest.',
 ].join(' ')
 

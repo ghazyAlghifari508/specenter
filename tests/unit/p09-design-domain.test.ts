@@ -5,6 +5,7 @@ import {
 } from '@/features/design/domain/content-revision'
 import { validateDesignScreenHtml } from '@/features/design/domain/html-safety'
 import { buildScreenHtml } from '@/features/design/domain/frame-document'
+import { DesignScreenManifestSchema } from '@/features/design/domain/generation/model-screens'
 import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 
 const direction: ProjectDesignDirection = {
@@ -117,5 +118,22 @@ describe('P09 Design HTML safety boundary', () => {
     for (let index = 0; index < 60; index += 1) inner = `<div>${inner}</div>`
     const html = `<!DOCTYPE html><html><head><title>Deep</title></head><body>${inner}</body></html>`
     expect(validateDesignScreenHtml(html).ok).toBe(false)
+  })
+})
+
+describe('Design screen manifest model tolerance', () => {
+  it('fills omitted empty manifest fields with safe defaults', () => {
+    const parsed = DesignScreenManifestSchema.parse({
+      screens: [{ key: 'catalog', name: 'Catalog', purpose: 'Browse products' }],
+    })
+    expect(parsed.screens[0]).toMatchObject({
+      key: 'catalog',
+      screenType: 'page',
+      featureIds: [],
+      acceptanceCriterionIds: [],
+      wireframePageRefs: [],
+      device: 'desktop',
+      interactions: [],
+    })
   })
 })

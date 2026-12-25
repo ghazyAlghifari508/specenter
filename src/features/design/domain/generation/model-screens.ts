@@ -19,16 +19,16 @@ export const DesignScreenManifestItemSchema = z.object({
     .regex(/^[a-z][a-z0-9-]*$/, 'Use a lowercase slug key.'),
   name: z.string().trim().min(1).max(120),
   purpose: z.string().trim().min(1).max(600),
-  screenType: z.string().trim().min(1).max(60),
+  screenType: z.string().trim().min(1).max(60).default('page'),
   /** Canonical Feature Canvas feature ids this screen serves. */
-  featureIds: z.array(z.string().min(1).max(200)).max(50),
+  featureIds: z.array(z.string().min(1).max(200)).max(50).default([]),
   /** Canonical acceptance criterion ids this screen covers. */
-  acceptanceCriterionIds: z.array(z.string().min(1).max(200)).max(50),
+  acceptanceCriterionIds: z.array(z.string().min(1).max(200)).max(50).default([]),
   /** Wireframe page names/sections this screen follows, when applicable. */
-  wireframePageRefs: z.array(z.string().trim().min(1).max(200)).max(20),
-  device: z.enum(['desktop', 'tablet', 'mobile']),
+  wireframePageRefs: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
+  device: z.enum(['desktop', 'tablet', 'mobile']).default('desktop'),
   /** Important interactions represented by the screen. */
-  interactions: z.array(z.string().trim().min(1).max(200)).max(20),
+  interactions: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
 })
 export type DesignScreenManifestItem = z.infer<typeof DesignScreenManifestItemSchema>
 
