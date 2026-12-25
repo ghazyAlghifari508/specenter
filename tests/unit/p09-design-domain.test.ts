@@ -236,7 +236,7 @@ describe('Design screen manifest model tolerance', () => {
     expect(externalCss).not.toContain('cdn.example')
 
     const unclosedQuote = normalizeGeneratedDesignHtml(
-      '<!DOCTYPE html><html><head><title>Quoted</title></head><body><div class="card"><h1>Budget overview</h1><p>Track income, expenses, and recurring payments</p></div></body></html>',
+      '<!DOCTYPE html><html><head><title>Quoted</title></head><body><div class="card><h1>Budget overview</h1><p>Track income, expenses, and recurring payments</p></div></body></html>',
     )
     expect(validateDesignScreenHtml(unclosedQuote).ok).toBe(true)
   })

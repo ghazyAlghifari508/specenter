@@ -171,16 +171,39 @@ const VOID_HTML_TAGS: Record<string, true> = {
   wbr: true,
 }
 
-function repairTagQuotes(token: string): string {
+const BOOLEAN_ATTRS: Record<string, true> = {
+  checked: true,
+  disabled: true,
+  multiple: true,
+  readonly: true,
+  required: true,
+  selected: true,
+}
+
+function normalizeTagToken(token: string): string {
   if (!/^<\/?[A-Za-z]/.test(token) || /^<style\b/i.test(token)) return token
-  let repaired = token
-  if ((repaired.match(/"/g)?.length ?? 0) % 2 === 1) {
-    repaired = repaired.replace(/>$/, '">')
+  if (token.startsWith('</')) return token.replace(/\s+>$/, '>')
+  const selfClosingMatch = token.match(/\/\s*>$/)
+  const selfClosing = selfClosingMatch !== null
+  const end = selfClosing ? token.length - (selfClosingMatch?.[0].length ?? 0) : token.length - 1
+  const inner = token.slice(1, end)
+  const nameMatch = inner.match(/^([A-Za-z][A-Za-z0-9:-]*)/)
+  if (!nameMatch) return token
+  const name = nameMatch[1]!
+  const attrsPart = inner.slice(name.length)
+  const attrs: string[] = []
+  const attrPattern = /([A-Za-z_:][-A-Za-z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
+  let match: RegExpExecArray | null
+  while ((match = attrPattern.exec(attrsPart)) !== null) {
+    const attrName = match[1]!
+    const value = match[2] ?? match[3] ?? match[4]
+    if (value === undefined) {
+      if (BOOLEAN_ATTRS[attrName.toLowerCase()] === true) attrs.push(attrName)
+    } else {
+      attrs.push(`${attrName}="${value.replace(/"/g, '&quot;')}"`)
+    }
   }
-  if ((repaired.match(/'/g)?.length ?? 0) % 2 === 1) {
-    repaired = repaired.replace(/>$/, "'>")
-  }
-  return repaired
+  return `<${name}${attrs.length > 0 ? ` ${attrs.join(' ')}` : ''}${selfClosing ? ' /' : ''}>`
 }
 
 function balanceGeneratedHtml(html: string): string {
@@ -189,7 +212,7 @@ function balanceGeneratedHtml(html: string): string {
   let output = ''
   let lastIndex = 0
   for (const match of html.matchAll(tagPattern)) {
-    const token = repairTagQuotes(match[0])
+    const token = normalizeTagToken(match[0])
     const start = match.index
     output += html.slice(lastIndex, start)
     lastIndex = start + match[0].length
