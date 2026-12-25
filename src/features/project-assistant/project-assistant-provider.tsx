@@ -57,7 +57,13 @@ import { describeDesignElementTarget } from '@/features/design/domain/content-ed
 import { initializeTaskWorkspace } from '@/features/tasks/domain/task-commands'
 import { resolveArtifactAvailability } from '@/features/projects/domain/artifact-availability'
 import {
+  buildGenerationCompletion,
+  resolveCommittedArtifactRevision,
+} from '@/features/generation/domain/generation-conversation'
+import {
+  generationSteps,
   getGenerationOperations,
+  isGenerationActive,
   subscribeGenerationProject,
   type GenerationTarget,
 } from '@/features/generation/generation-manager'
@@ -65,6 +71,49 @@ import {
 export interface ProjectAssistantFailure {
   message: string
   canTopUp?: boolean
+}
+
+/**
+ * Recovers an Assistant response that was persisted as thinking/streaming when
+ * the browser disconnected or the workspace crashed before the completion
+ * write. A committed artifact plus no active generation is proof the operation
+ * reached canonical acceptance; mark the response complete instead of leaving
+ * a permanent thinking state.
+ */
+function reconcileAssistantGenerations(
+  state: ProjectAssistantState,
+  project: ProjectRecord,
+): ProjectAssistantState {
+  const operations = getGenerationOperations(project.id)
+  let changed = false
+  const conversations = state.conversations.map((conversation) => ({
+    ...conversation,
+    messages: conversation.messages.map((message) => {
+      const generation = message.generation
+      if (!generation || generation.kind !== 'completion') return message
+      if (generation.status !== 'thinking' && generation.status !== 'streaming') return message
+      if (generation.projectId !== project.id) return message
+      if (isGenerationActive(operations[generation.target])) return message
+      if (!resolveCommittedArtifactRevision(project, generation.target)) return message
+      const completion = buildGenerationCompletion(
+        { target: generation.target, projectName: project.name },
+        project,
+      )
+      if (!completion) return message
+      changed = true
+      return {
+        ...message,
+        content: completion.content,
+        generation: {
+          ...generation,
+          status: 'complete' as const,
+          artifactRevision: completion.artifactRevision,
+          steps: generationSteps(generation.target, 'complete'),
+        },
+      }
+    }),
+  }))
+  return changed ? { ...state, conversations } : state
 }
 
 export interface ProjectAssistantSubmitOptions {
@@ -141,7 +190,11 @@ export function ProjectAssistantProvider({
     project?.projectAssistantState ?? null,
   )
   const stateRef = useRef<ProjectAssistantState | null>(state)
+  const projectRef = useRef<ProjectRecord | null>(project)
   const initializationRef = useRef<Promise<void> | null>(null)
+  useEffect(() => {
+    projectRef.current = project
+  }, [project])
   const initializedProjectRef = useRef<string | null>(null)
   const legacyTitlePersistRef = useRef<ProjectAssistantState | null>(null)
   const currentArtifactRef = useRef<ProjectAssistantArtifactTarget | null>(null)
@@ -255,7 +308,11 @@ export function ProjectAssistantProvider({
       persistNormalizedTitle: boolean,
       alreadyQueued = false,
     ) => {
-      const normalized = normalizeLegacyConversationTitles(savedState)
+      const currentProject = projectRef.current
+      const reconciled = currentProject
+        ? reconcileAssistantGenerations(savedState, currentProject)
+        : savedState
+      const normalized = normalizeLegacyConversationTitles(reconciled)
       stateRef.current = normalized
       setState(normalized)
       initializedProjectRef.current = projectId

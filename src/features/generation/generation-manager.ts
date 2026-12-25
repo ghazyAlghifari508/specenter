@@ -585,7 +585,7 @@ type GenerationPhase = 'preparing' | 'generating' | 'saving' | 'complete'
  * label corresponds to a lifecycle phase the durable operation actually
  * reports.
  */
-function generationSteps(
+export function generationSteps(
   target: GenerationTarget,
   phase: GenerationPhase,
   failed = false,
@@ -757,6 +757,7 @@ function appendAssistantEvents(
       const updated = await config.projectService.saveProjectAssistantState({
         ownerId: config.ownerId,
         projectId,
+        expectedAssistantWriteRevision: latest.assistantWriteRevision ?? 0,
         projectAssistantState: nextState,
       })
       applyProjectUpdate(config, updated)

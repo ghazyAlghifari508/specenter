@@ -412,7 +412,7 @@ function resolveCommittedCriteria(project: ProjectRecord): CompletionCriterion[]
 }
 
 export function buildGenerationCompletion(
-  context: GenerationConversationContext,
+  context: Pick<GenerationConversationContext, 'target' | 'projectName'>,
   committedProject: ProjectRecord,
 ): GenerationConversationCompletion | null {
   const artifactRevision = resolveCommittedArtifactRevision(committedProject, context.target)
