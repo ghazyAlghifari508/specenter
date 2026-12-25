@@ -264,6 +264,17 @@ function FeatureFlowCanvasInner({
     if (mode === 'accepted' && skeleton) {
       return undefined
     }
+    // The hook can still report the previous (skeleton) nodes as initialized
+    // during the render where the accepted nodes arrive. Wait until React
+    // Flow's store actually holds the current node set before fitting.
+    const storeNodes = reactFlow.getNodes()
+    const flowIds = new Set(flowNodes.map((node) => node.id))
+    if (
+      storeNodes.length !== flowNodes.length ||
+      storeNodes.some((node) => !flowIds.has(node.id))
+    ) {
+      return undefined
+    }
     pendingFitRef.current = null
     const timer = window.setTimeout(() => {
       if (mode === 'initial' && viewport && !skeleton) {
