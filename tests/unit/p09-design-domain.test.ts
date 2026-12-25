@@ -185,6 +185,12 @@ describe('Design screen manifest model tolerance', () => {
             featureIds: 'feat_a, feat_b',
             device: 'Desktop',
           },
+          {
+            key: 'responsive',
+            name: 'Responsive',
+            purpose: 'Any viewport',
+            device: 'Responsive',
+          },
         ],
       }),
     )
@@ -193,5 +199,6 @@ describe('Design screen manifest model tolerance', () => {
       featureIds: ['feat_a', 'feat_b'],
       device: 'desktop',
     })
+    expect(normalized.screens[1]?.device).toBe('desktop')
   })
 })

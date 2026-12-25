@@ -137,7 +137,8 @@ export function normalizeDesignScreenManifestCandidate(raw: unknown): unknown {
       }
     }
     if (typeof item.device === 'string') {
-      item.device = item.device.trim().toLowerCase()
+      const device = item.device.trim().toLowerCase()
+      item.device = device === 'tablet' || device === 'mobile' ? device : 'desktop'
     }
     return item
   })

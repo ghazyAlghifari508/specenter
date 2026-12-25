@@ -305,6 +305,33 @@ export function buildDesignPromptContext(
   }
 }
 
+function sanitizeManifestReferences(
+  manifest: DesignScreenManifest,
+  source: DesignGenerationSource,
+): DesignScreenManifest {
+  const featureIds = new Set(
+    source.canvas.nodes.filter((node) => node.kind !== 'project').map((node) => node.id),
+  )
+  const criterionIds = new Set(source.acCriteria.map((criterion) => criterion.id))
+  const wireframeRefs = new Set<string>()
+  for (const page of source.wireframe?.pages ?? []) {
+    const name = page.name ?? page.title ?? page.pageId
+    if (name) wireframeRefs.add(name)
+    for (const section of page.sectionLayouts) {
+      if (section.title) wireframeRefs.add(section.title)
+    }
+  }
+  return {
+    ...manifest,
+    screens: manifest.screens.map((screen) => ({
+      ...screen,
+      featureIds: screen.featureIds.filter((id) => featureIds.has(id)),
+      acceptanceCriterionIds: screen.acceptanceCriterionIds.filter((id) => criterionIds.has(id)),
+      wireframePageRefs: screen.wireframePageRefs.filter((ref) => wireframeRefs.has(ref)),
+    })),
+  }
+}
+
 function validateManifest(
   manifest: DesignScreenManifest,
   source: DesignGenerationSource,
@@ -523,7 +550,10 @@ export async function executeDesignScreensGeneration(
             }),
           }
         }
-        const validated = validateManifest(parsed.data, input.source)
+        const validated = validateManifest(
+          sanitizeManifestReferences(parsed.data, input.source),
+          input.source,
+        )
         return 'errors' in validated
           ? { ok: false, errors: validated.errors }
           : { ok: true, value: validated.manifest }
