@@ -75,8 +75,10 @@ function FeatureFlowCanvasInner({
   const { resolvedTheme } = useTheme()
   const [zoom, setZoom] = useState(1)
   const [viewAllFeatureId, setViewAllFeatureId] = useState<string | null>(null)
+  const [fitRetry, setFitRetry] = useState(0)
   const pendingFitRef = useRef<'initial' | 'accepted' | null>('initial')
   const lastFitNonceRef = useRef(fitViewNonce)
+  const fitRetryCountRef = useRef(0)
 
   const counts = useMemo(() => computeHierarchyCounts(nodes), [nodes])
   const visibleProjection = useMemo(
@@ -249,6 +251,7 @@ function FeatureFlowCanvasInner({
     lastFitNonceRef.current = fitViewNonce
     if (fitViewNonce > 0) {
       pendingFitRef.current = 'accepted'
+      fitRetryCountRef.current = 0
     }
   }, [fitViewNonce])
 
@@ -273,8 +276,16 @@ function FeatureFlowCanvasInner({
       storeNodes.length !== flowNodes.length ||
       storeNodes.some((node) => !flowIds.has(node.id))
     ) {
+      // Store adoption is not a React dependency; retry briefly until React
+      // Flow holds the current node set, then fit once.
+      if (fitRetryCountRef.current < 20) {
+        fitRetryCountRef.current += 1
+        const retry = window.setTimeout(() => setFitRetry((value) => value + 1), 50)
+        return () => window.clearTimeout(retry)
+      }
       return undefined
     }
+    fitRetryCountRef.current = 0
     pendingFitRef.current = null
     const timer = window.setTimeout(() => {
       if (mode === 'initial' && viewport && !skeleton) {
@@ -306,7 +317,15 @@ function FeatureFlowCanvasInner({
       void reactFlow.fitView({ padding: FIT_PADDING, minZoom: 0.65, maxZoom: 1, duration: 150 })
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [nodesInitialized, skeleton, flowNodes, viewport, reactFlow, visibleProjection.visibleNodes])
+  }, [
+    nodesInitialized,
+    skeleton,
+    flowNodes,
+    viewport,
+    reactFlow,
+    visibleProjection.visibleNodes,
+    fitRetry,
+  ])
 
   const handleNodeClick: NodeMouseHandler = useCallback(
     (event, node) => {
