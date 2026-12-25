@@ -172,6 +172,7 @@ describe('Design screen manifest model tolerance', () => {
     expect(extractDesignScreenHtml({ document: html })).toBe(html)
     expect(extractDesignScreenHtml({ screens: [{ html }] })).toBe(html)
     expect(extractDesignScreenHtml([{ html }, { html: `${html} ` }])).toBe(html)
+    expect(extractDesignScreenHtml({ screenHtml: html })).toBe(html)
   })
 
   it('normalizes string list fields and device casing in a provider manifest', () => {
@@ -216,5 +217,10 @@ describe('Design screen manifest model tolerance', () => {
     )
     expect(validateDesignScreenHtml(unclosed).ok).toBe(true)
     expect(unclosed.endsWith('</body></html>')).toBe(true)
+
+    const stray = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Detail</title></head><body><p>Tasks < 5 items</p><!-- unfinished',
+    )
+    expect(validateDesignScreenHtml(stray).ok).toBe(true)
   })
 })

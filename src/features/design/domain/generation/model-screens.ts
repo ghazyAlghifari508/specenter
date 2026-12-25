@@ -99,6 +99,15 @@ export function extractDesignScreenHtml(raw: unknown): string | null {
     const nested = extractDesignScreenHtml(raw.screens)
     if (nested) return nested
   }
+  for (const value of Object.values(raw)) {
+    if (typeof value === 'string' && /<!doctype html|<html\b|<body\b/i.test(value)) {
+      return value
+    }
+    if (typeof value === 'object' && value !== null) {
+      const nested = extractDesignScreenHtml(value)
+      if (nested) return nested
+    }
+  }
   return null
 }
 
@@ -163,7 +172,7 @@ const VOID_HTML_TAGS: Record<string, true> = {
 }
 
 function balanceGeneratedHtml(html: string): string {
-  const tagPattern = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>|<[^>]+>/gi
+  const tagPattern = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>|<\/?[A-Za-z][^>]*>/gi
   const stack: string[] = []
   let output = ''
   let lastIndex = 0
@@ -220,6 +229,10 @@ export function normalizeGeneratedDesignHtml(raw: string): string {
   if (htmlEnd !== -1) html = html.slice(0, htmlEnd + 7)
   const lastLt = html.lastIndexOf('<')
   if (lastLt !== -1 && html.indexOf('>', lastLt) === -1) html = html.slice(0, lastLt)
+  const lastComment = html.lastIndexOf('<!--')
+  if (lastComment !== -1 && html.indexOf('-->', lastComment) === -1) {
+    html = html.slice(0, lastComment)
+  }
   html = html.replace(/<button\b([^>]*)>/gi, (_match, attrs: string) => {
     const next = /\btype\s*=/i.test(attrs)
       ? attrs.replace(/\btype\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, 'type="button"')
