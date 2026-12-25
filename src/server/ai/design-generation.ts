@@ -8,9 +8,9 @@ import { computeDesignDirectionRevision } from '@/features/design/domain/content
 import { validateDesignDirection } from '@/features/design/domain/direction-validation'
 import {
   DESIGN_MANIFEST_MAX_SCREENS,
-  DesignScreenHtmlSchema,
   DesignScreenManifestSchema,
   assignDesignScreenId,
+  extractDesignScreenHtml,
   type DesignScreenHtml,
   type DesignScreenManifest,
   type DesignScreenManifestItem,
@@ -558,18 +558,25 @@ export async function executeDesignScreensGeneration(
           const screen = queue.shift()
           if (!screen) return
           try {
-            const execution = await executeStructured({
+            const execution = await executeStructured<unknown, DesignScreenHtml>({
               operationId: input.operationId,
               operationType: 'design.generate-screens',
               model: input.runtime.model,
               modelId: input.runtime.modelId,
               system: DESIGN_SCREEN_SYSTEM_PROMPT,
               prompt: screenPrompt(promptContext, screen, manifest, navigation),
-              outputSchema: DesignScreenHtmlSchema,
-              validate: (output: DesignScreenHtml) => {
-                const result = validateDesignScreenHtml(output.html)
+              outputSchema: z.unknown(),
+              validate: (raw) => {
+                const html = extractDesignScreenHtml(raw)
+                if (!html) {
+                  return {
+                    ok: false,
+                    errors: ['Return one object with a single "html" string field.'],
+                  }
+                }
+                const result = validateDesignScreenHtml(html)
                 return result.ok
-                  ? { ok: true, value: output }
+                  ? { ok: true, value: { html } }
                   : { ok: false, errors: result.issues ?? [result.error] }
               },
               ...(input.overrides?.structuredGenerator

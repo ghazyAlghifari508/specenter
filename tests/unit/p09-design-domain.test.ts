@@ -5,7 +5,10 @@ import {
 } from '@/features/design/domain/content-revision'
 import { validateDesignScreenHtml } from '@/features/design/domain/html-safety'
 import { buildScreenHtml } from '@/features/design/domain/frame-document'
-import { DesignScreenManifestSchema } from '@/features/design/domain/generation/model-screens'
+import {
+  DesignScreenManifestSchema,
+  extractDesignScreenHtml,
+} from '@/features/design/domain/generation/model-screens'
 import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 
 const direction: ProjectDesignDirection = {
@@ -147,5 +150,17 @@ describe('Design screen manifest model tolerance', () => {
       screens: [{ key: 'cart', name: 'Shopping Cart' }],
     })
     expect(withoutPurpose.screens[0]?.purpose).toBe('')
+  })
+
+  it('extracts one HTML document from an object, one-item array, or bare string', () => {
+    const html = '<!DOCTYPE html><html><body>Screen</body></html>'
+    expect(extractDesignScreenHtml({ html })).toBe(html)
+    expect(extractDesignScreenHtml([{ html }])).toBe(html)
+    expect(extractDesignScreenHtml([html])).toBe(html)
+    expect(extractDesignScreenHtml(html)).toBe(html)
+    expect(extractDesignScreenHtml([])).toBeNull()
+    expect(extractDesignScreenHtml([{ html }, { html }])).toBeNull()
+    expect(extractDesignScreenHtml({ html: '' })).toBeNull()
+    expect(extractDesignScreenHtml({ title: 'Missing html' })).toBeNull()
   })
 })

@@ -50,6 +50,27 @@ export const DesignScreenHtmlSchema = z
   .strict()
 export type DesignScreenHtml = z.infer<typeof DesignScreenHtmlSchema>
 
+/**
+ * Extracts a single screen HTML document from the provider response. The
+ * configured provider occasionally wraps the object in a one-item array or
+ * returns the document as a bare string; both are normalized to `{ html }`.
+ */
+export function extractDesignScreenHtml(raw: unknown): string | null {
+  let value = raw
+  if (Array.isArray(value)) {
+    if (value.length !== 1) return null
+    value = value[0]
+  }
+  if (typeof value === 'string') {
+    return value.trim().length > 0 ? value : null
+  }
+  if (typeof value === 'object' && value !== null && 'html' in value) {
+    const html = value.html
+    return typeof html === 'string' && html.trim().length > 0 ? html : null
+  }
+  return null
+}
+
 /** Derives the authoritative stable screen identity from the logical key. */
 export function assignDesignScreenId(projectId: string, key: string): string {
   const slug = key
