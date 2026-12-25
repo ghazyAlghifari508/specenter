@@ -135,5 +135,17 @@ describe('Design screen manifest model tolerance', () => {
       device: 'desktop',
       interactions: [],
     })
+    expect(
+      DesignScreenManifestSchema.safeParse({
+        screens: Array.from({ length: 9 }, (_, index) => ({
+          key: `screen-${index}`,
+          name: `Screen ${index}`,
+        })),
+      }).success,
+    ).toBe(false)
+    const withoutPurpose = DesignScreenManifestSchema.parse({
+      screens: [{ key: 'cart', name: 'Shopping Cart' }],
+    })
+    expect(withoutPurpose.screens[0]?.purpose).toBe('')
   })
 })

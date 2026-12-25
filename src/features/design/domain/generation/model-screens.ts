@@ -1,5 +1,7 @@
 import { z } from 'zod'
-import { DESIGN_MAX_SCREENS } from '@/schemas/design'
+
+/** Hard cap for one generated Design manifest (the prompt prefers 3-7). */
+export const DESIGN_MANIFEST_MAX_SCREENS = 8
 
 /**
  * Bounded model output contracts for Design generation.
@@ -18,7 +20,8 @@ export const DesignScreenManifestItemSchema = z.object({
     .max(60)
     .regex(/^[a-z][a-z0-9-]*$/, 'Use a lowercase slug key.'),
   name: z.string().trim().min(1).max(120),
-  purpose: z.string().trim().min(1).max(600),
+  // A missing purpose is normalized to the screen name by manifest validation.
+  purpose: z.string().trim().max(600).default(''),
   screenType: z.string().trim().min(1).max(60).default('page'),
   /** Canonical Feature Canvas feature ids this screen serves. */
   featureIds: z.array(z.string().min(1).max(200)).max(50).default([]),
@@ -33,7 +36,7 @@ export const DesignScreenManifestItemSchema = z.object({
 export type DesignScreenManifestItem = z.infer<typeof DesignScreenManifestItemSchema>
 
 export const DesignScreenManifestSchema = z.object({
-  screens: z.array(DesignScreenManifestItemSchema).min(1).max(DESIGN_MAX_SCREENS),
+  screens: z.array(DesignScreenManifestItemSchema).min(1).max(DESIGN_MANIFEST_MAX_SCREENS),
   /** Cross-screen visual notes the screen prompts must respect. */
   sharedVisualDirection: z.string().trim().max(1_500).optional(),
 })

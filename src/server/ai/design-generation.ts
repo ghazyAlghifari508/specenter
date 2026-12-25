@@ -6,6 +6,7 @@ import { DESIGN_DEVICE_VIEWPORTS } from '@/features/design/domain/canvas-layout'
 import { computeDesignDirectionRevision } from '@/features/design/domain/content-revision'
 import { validateDesignDirection } from '@/features/design/domain/direction-validation'
 import {
+  DESIGN_MANIFEST_MAX_SCREENS,
   DesignScreenHtmlSchema,
   DesignScreenManifestSchema,
   assignDesignScreenId,
@@ -40,7 +41,7 @@ import type { AiExecutionOverrides, ResolvedAiRuntime } from './runtime'
 import type { AcDocumentRow, PrdDocumentRow } from '@/server/projects/workspace-records'
 
 /** Bounded multi-call generation budgets (all share one durable operation). */
-export const DESIGN_MAX_GENERATED_SCREENS = 8
+export const DESIGN_MAX_GENERATED_SCREENS = DESIGN_MANIFEST_MAX_SCREENS
 export const DESIGN_MAX_PROVIDER_CALLS = 14
 export const DESIGN_SCREEN_CONCURRENCY = 2
 export const DESIGN_PER_CALL_TIMEOUT_MS = 150_000
@@ -61,7 +62,7 @@ export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   'Every screen needs a lowercase slug key, a concise name, a purpose, a screen type, feature ids from the provided capabilities, acceptance criterion ids from the provided criteria, a device, and the important interactions it represents.',
   'Use only ids that appear in the provided data. featureIds may be empty for project-wide screens. acceptanceCriterionIds may be empty when no criterion applies.',
   'Respect the provided Design Direction; do not invent a different visual identity.',
-  'Keep the plan small enough to build well: prefer 3-7 screens and never exceed the stated maximum.',
+  `Keep the plan small enough to build well: prefer 3-7 screens and never exceed ${DESIGN_MAX_GENERATED_SCREENS} screens.`,
   'Return one JSON object with a top-level "screens" array. Never return a bare array and never wrap the array in another field.',
   'Every screen object must include key, name, purpose, screenType, featureIds, acceptanceCriterionIds, wireframePageRefs, device and interactions. Use [] for empty lists.',
   'Return only the requested structured manifest.',
@@ -344,7 +345,19 @@ function validateManifest(
       }
     }
   }
-  return errors.length > 0 ? { errors: [...new Set(errors)].slice(0, 12) } : { manifest, ids }
+  if (errors.length > 0) {
+    return { errors: [...new Set(errors)].slice(0, 12) }
+  }
+  return {
+    manifest: {
+      ...manifest,
+      screens: manifest.screens.map((screen) => ({
+        ...screen,
+        purpose: screen.purpose.trim() || screen.name,
+      })),
+    },
+    ids,
+  }
 }
 
 interface DesignCallBudget {
