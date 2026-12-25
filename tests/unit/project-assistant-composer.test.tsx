@@ -27,6 +27,7 @@ import { createSourceProjectFixtures } from '@/services/mock/project-fixtures'
 import { useSessionStore } from '@/stores/session'
 import type { TaskAssistantRequest, TaskAssistantResponse } from '@/services/task-assistant'
 import type { ProjectRecord } from '@/schemas/project'
+import type { ProjectAssistantState } from '@/schemas/project-assistant'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -637,5 +638,62 @@ describe('project assistant explicit composer target (R38.27)', () => {
       'tasks',
       'tasks',
     ])
+  })
+
+  it('adopts a legacy title once without looping when its save fails', async () => {
+    const assistantState: ProjectAssistantState = {
+      projectId: project.id,
+      activeConversationId: 'conv_legacy',
+      conversations: [
+        {
+          id: 'conv_legacy',
+          projectId: project.id,
+          title: 'Conversation 2',
+          messages: [
+            {
+              id: 'msg_legacy',
+              role: 'user',
+              content: 'Plan the billing module for subscriptions',
+              createdAt: '2026-12-01T00:00:00.000Z',
+              target: 'prd',
+            },
+          ],
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }
+    clearMockProjectLibrary()
+    seedMockProjectLibrary({
+      ownerId: USER.id,
+      projects: [{ ...project, projectAssistantState: assistantState }],
+    })
+    let saveCalls = 0
+    const failingService = {
+      ...createMockProjectService(),
+      saveProjectAssistantState: async () => {
+        saveCalls += 1
+        throw new Error('storage unavailable')
+      },
+    }
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ProjectAssistantProvider projectId={project.id} projectService={failingService}>
+            <Probe />
+          </ProjectAssistantProvider>
+        </QueryClientProvider>,
+      )
+    })
+    await vi.waitFor(() => {
+      expect(assistantValue?.state?.conversations[0]?.title).not.toBe('Conversation 2')
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    })
+    expect(saveCalls).toBeLessThanOrEqual(1)
   })
 })

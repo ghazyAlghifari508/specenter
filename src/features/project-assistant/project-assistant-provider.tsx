@@ -183,6 +183,10 @@ export function ProjectAssistantProvider({
   const ownerId = user?.id ?? 'user_demo'
   const projectQuery = useProjectQuery(ownerId, projectId, projectService)
   const saveMutation = useSaveProjectAssistantStateMutation(ownerId, projectService)
+  const saveMutationRef = useRef(saveMutation)
+  useEffect(() => {
+    saveMutationRef.current = saveMutation
+  }, [saveMutation])
   const project = projectQuery.data?.id === projectId ? projectQuery.data : null
   const services = useMemo(() => ({ ...DEFAULT_SERVICES, ...serviceOverrides }), [serviceOverrides])
 
@@ -195,6 +199,7 @@ export function ProjectAssistantProvider({
   useEffect(() => {
     projectRef.current = project
   }, [project])
+  const adoptedSourceRef = useRef<ProjectAssistantState | null>(null)
   const initializedProjectRef = useRef<string | null>(null)
   const legacyTitlePersistRef = useRef<ProjectAssistantState | null>(null)
   const currentArtifactRef = useRef<ProjectAssistantArtifactTarget | null>(null)
@@ -259,7 +264,7 @@ export function ProjectAssistantProvider({
         const latest = queryClient.getQueryData<ProjectRecord>(
           projectQueryKeys.detail(ownerId, projectId),
         )
-        const updatedProject = await saveMutation.mutateAsync({
+        const updatedProject = await saveMutationRef.current.mutateAsync({
           projectId,
           projectAssistantState: nextState,
           expectedAssistantWriteRevision: latest?.assistantWriteRevision ?? 0,
@@ -279,7 +284,7 @@ export function ProjectAssistantProvider({
         throw cause
       }
     },
-    [ownerId, projectId, queryClient, saveMutation],
+    [ownerId, projectId, queryClient],
   )
 
   const persistState = useCallback(
@@ -313,6 +318,7 @@ export function ProjectAssistantProvider({
         ? reconcileAssistantGenerations(savedState, currentProject)
         : savedState
       const normalized = normalizeLegacyConversationTitles(reconciled)
+      adoptedSourceRef.current = savedState
       stateRef.current = normalized
       setState(normalized)
       initializedProjectRef.current = projectId
@@ -330,7 +336,9 @@ export function ProjectAssistantProvider({
 
   useEffect(() => {
     const savedState = project?.projectAssistantState
-    if (!savedState || stateRef.current === savedState) return
+    if (!savedState || stateRef.current === savedState || adoptedSourceRef.current === savedState) {
+      return
+    }
     void adoptLoadedState(savedState, true)
   }, [adoptLoadedState, project?.projectAssistantState])
 
