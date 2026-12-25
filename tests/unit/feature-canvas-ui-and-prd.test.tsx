@@ -1034,14 +1034,16 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       projects: [{ ...seeded, featureCanvasState }],
     })
 
-    const firstSaveGate = Promise.withResolvers<void>()
+    let releaseFirstSave: (() => void) | null = null
     let saveCalls = 0
     const projectService: ProjectService = {
       ...baseService,
       async saveFeatureCanvas(request) {
         saveCalls += 1
         if (saveCalls === 1) {
-          await firstSaveGate.promise
+          await new Promise<void>((resolve) => {
+            releaseFirstSave = resolve
+          })
         }
         return baseService.saveFeatureCanvas(request)
       },
@@ -1064,7 +1066,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       useFeatureCanvasStore.getState().setViewport({ x: 10, y: 20, zoom: 0.9 })
     })
     await act(async () => {
-      firstSaveGate.resolve()
+      releaseFirstSave?.()
       await new Promise((resolve) => setTimeout(resolve, 60))
     })
 
