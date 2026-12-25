@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { inspectDesignHtmlStructure } from '../content-editing'
 
 /** Hard cap for one generated Design manifest (the prompt prefers 3-7). */
 export const DESIGN_MANIFEST_MAX_SCREENS = 8
@@ -340,6 +341,30 @@ export function normalizeGeneratedDesignHtml(raw: string): string {
     }
   }
   return balanceGeneratedHtml(html)
+}
+
+const GENERATED_SUBSTANTIAL_TEXT_LENGTH = 20
+const SUBSTANTIAL_CONTENT_TAGS: Record<string, true> = {
+  button: true,
+  img: true,
+  input: true,
+  select: true,
+  svg: true,
+  table: true,
+  textarea: true,
+  video: true,
+}
+
+/** Rejects provider stubs while allowing concise but real generated screens. */
+export function hasSubstantialGeneratedContent(html: string): boolean {
+  const inspected = inspectDesignHtmlStructure(html)
+  if (!inspected.ok) return false
+  if (inspected.structure.meaningfulTextLength >= GENERATED_SUBSTANTIAL_TEXT_LENGTH) {
+    return true
+  }
+  return inspected.structure.elements.some(
+    (element) => SUBSTANTIAL_CONTENT_TAGS[element.tag] === true,
+  )
 }
 
 /** Derives the authoritative stable screen identity from the logical key. */

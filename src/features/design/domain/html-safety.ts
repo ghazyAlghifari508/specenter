@@ -363,7 +363,7 @@ function structureIssues(structure: DesignHtmlStructure): string[] {
   const hasInteractiveOrVisual = structure.elements.some((element) =>
     ['img', 'svg', 'input', 'button', 'select', 'textarea', 'table', 'video'].includes(element.tag),
   )
-  const meaningful = structure.meaningfulTextLength >= 40 || hasInteractiveOrVisual
+  const meaningful = structure.textLength > 0 || hasInteractiveOrVisual
   if (!meaningful) issues.push('The document has no meaningful visible content.')
   return [...new Set(issues)]
 }

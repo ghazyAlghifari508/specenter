@@ -11,6 +11,7 @@ import {
   DesignScreenManifestSchema,
   assignDesignScreenId,
   extractDesignScreenHtml,
+  hasSubstantialGeneratedContent,
   normalizeDesignScreenManifestCandidate,
   normalizeGeneratedDesignHtml,
   type DesignScreenHtml,
@@ -322,13 +323,21 @@ function sanitizeManifestReferences(
       if (section.title) wireframeRefs.add(section.title)
     }
   }
+  const keepWhenAllRemoved = (references: string[], valid: (ref: string) => boolean): string[] => {
+    const kept = references.filter(valid)
+    return references.length > 0 && kept.length === 0 ? references : kept
+  }
   return {
     ...manifest,
     screens: manifest.screens.map((screen) => ({
       ...screen,
-      featureIds: screen.featureIds.filter((id) => featureIds.has(id)),
-      acceptanceCriterionIds: screen.acceptanceCriterionIds.filter((id) => criterionIds.has(id)),
-      wireframePageRefs: screen.wireframePageRefs.filter((ref) => wireframeRefs.has(ref)),
+      featureIds: keepWhenAllRemoved(screen.featureIds, (id) => featureIds.has(id)),
+      acceptanceCriterionIds: keepWhenAllRemoved(screen.acceptanceCriterionIds, (id) =>
+        criterionIds.has(id),
+      ),
+      wireframePageRefs: keepWhenAllRemoved(screen.wireframePageRefs, (ref) =>
+        wireframeRefs.has(ref),
+      ),
     })),
   }
 }
@@ -609,9 +618,16 @@ export async function executeDesignScreensGeneration(
                 }
                 const html = normalizeGeneratedDesignHtml(extracted)
                 const result = validateDesignScreenHtml(html)
-                return result.ok
-                  ? { ok: true, value: { html } }
-                  : { ok: false, errors: result.issues ?? [result.error] }
+                if (!result.ok) {
+                  return { ok: false, errors: result.issues ?? [result.error] }
+                }
+                if (!hasSubstantialGeneratedContent(html)) {
+                  return {
+                    ok: false,
+                    errors: ['The document has no meaningful visible content.'],
+                  }
+                }
+                return { ok: true, value: { html } }
               },
               ...(input.overrides?.structuredGenerator
                 ? { generate: input.overrides.structuredGenerator }

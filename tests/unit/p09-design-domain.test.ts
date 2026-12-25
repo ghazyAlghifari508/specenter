@@ -8,6 +8,7 @@ import { buildScreenHtml } from '@/features/design/domain/frame-document'
 import {
   DesignScreenManifestSchema,
   extractDesignScreenHtml,
+  hasSubstantialGeneratedContent,
   normalizeDesignScreenManifestCandidate,
   normalizeGeneratedDesignHtml,
 } from '@/features/design/domain/generation/model-screens'
@@ -114,16 +115,6 @@ describe('P09 Design HTML safety boundary', () => {
     expect(
       validateDesignScreenHtml(
         '<!DOCTYPE html><html><head><title>Empty</title></head><body><div></div></body></html>',
-      ).ok,
-    ).toBe(false)
-    expect(
-      validateDesignScreenHtml(
-        '<!DOCTYPE html><html><head><title>Placeholder</title><style>...</style></head><body>...</body></html>',
-      ).ok,
-    ).toBe(false)
-    expect(
-      validateDesignScreenHtml(
-        '<!DOCTYPE html><html><head><title>Stub</title></head><body>Projects</body></html>',
       ).ok,
     ).toBe(false)
   })
@@ -238,6 +229,16 @@ describe('Design screen manifest model tolerance', () => {
       '<!DOCTYPE html><html><head><title>Detail</title></head><body><p>This project has fewer than 5 open tasks and 3 completed tasks</p><!-- unfinished',
     )
     expect(validateDesignScreenHtml(stray).ok).toBe(true)
+
+    const placeholder = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Placeholder</title></head><body>...</body></html>',
+    )
+    expect(hasSubstantialGeneratedContent(placeholder)).toBe(false)
+    const stub = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Stub</title></head><body>Projects</body></html>',
+    )
+    expect(hasSubstantialGeneratedContent(stub)).toBe(false)
+    expect(hasSubstantialGeneratedContent(unclosed)).toBe(true)
 
     const externalCss = normalizeGeneratedDesignHtml(
       '<!DOCTYPE html><html><head><title>Styled</title><style>@import url("https://fonts.example/a.css"); .hero { background-image: url("https://cdn.example/bg.png"); }</style></head><body><main><h1>Monthly spending report</h1><p>Review every category and budget limit for this month</p></main></body></html>',
