@@ -846,6 +846,8 @@ export interface DesignHtmlStructure {
   elements: DesignHtmlStructureElement[]
   /** Total decoded text length across the document. */
   textLength: number
+  /** Body text length counting only letters and digits. */
+  meaningfulTextLength: number
   /** Raw contents of every <style> element (for CSS validation). */
   styleBlocks: string[]
   maxDepth: number
@@ -885,12 +887,19 @@ export function inspectDesignHtmlStructure(
     })
   }
   let textLength = 0
+  let meaningfulTextLength = 0
   const styleBlocks: string[] = []
   const walk = (node: ParsedElementNode, inBody: boolean): void => {
     for (const child of node.children) {
       if (child.type === 'text') {
         if (inBody && node.tag !== 'style' && node.tag !== 'script') {
-          textLength += child.value.trim().length > 0 ? child.value.length : 0
+          const trimmed = child.value.trim()
+          if (trimmed.length > 0) {
+            textLength += child.value.length
+            for (const char of trimmed) {
+              if (/[A-Za-z0-9]/.test(char)) meaningfulTextLength += 1
+            }
+          }
         }
         if (node.tag === 'style') styleBlocks.push(child.value)
       } else {
@@ -904,5 +913,8 @@ export function inspectDesignHtmlStructure(
     }
   }
   walk(parsed.root, false)
-  return { ok: true, structure: { elements, textLength, styleBlocks, maxDepth } }
+  return {
+    ok: true,
+    structure: { elements, textLength, meaningfulTextLength, styleBlocks, maxDepth },
+  }
 }

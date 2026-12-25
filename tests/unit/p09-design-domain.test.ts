@@ -115,6 +115,11 @@ describe('P09 Design HTML safety boundary', () => {
         '<!DOCTYPE html><html><head><title>Empty</title></head><body><div></div></body></html>',
       ).ok,
     ).toBe(false)
+    expect(
+      validateDesignScreenHtml(
+        '<!DOCTYPE html><html><head><title>Placeholder</title><style>...</style></head><body>...</body></html>',
+      ).ok,
+    ).toBe(false)
   })
 
   it('rejects excessive DOM nesting', () => {

@@ -361,7 +361,7 @@ function structureIssues(structure: DesignHtmlStructure): string[] {
   // Empty or visually meaningless documents are rejected instead of accepted
   // after sanitization.
   const meaningful =
-    structure.textLength > 0 ||
+    structure.meaningfulTextLength >= 8 ||
     structure.elements.some((element) =>
       ['img', 'svg', 'input', 'button', 'select', 'textarea', 'table', 'video'].includes(
         element.tag,
