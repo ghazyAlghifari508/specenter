@@ -1,4 +1,5 @@
 import '@tanstack/react-start/server-only'
+import { z } from 'zod'
 import { computeHierarchyRevision } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ProjectFeatureCanvasState } from '@/features/feature-canvas/domain/hierarchy-schema'
 import { validateHierarchy } from '@/features/feature-canvas/domain/hierarchy-validation'
@@ -496,16 +497,31 @@ export async function executeDesignScreensGeneration(
   assertTransientPayloadWithinLimit(promptContext)
 
   try {
-    const manifestExecution = await executeStructured({
+    const manifestExecution = await executeStructured<unknown, DesignScreenManifest>({
       operationId: input.operationId,
       operationType: 'design.generate-screens',
       model: input.runtime.model,
       modelId: input.runtime.modelId,
       system: DESIGN_GENERATION_SYSTEM_PROMPT,
       prompt: `<project_data>\n${JSON.stringify(promptContext)}\n</project_data>`,
-      outputSchema: DesignScreenManifestSchema,
-      validate: (manifest) => {
-        const validated = validateManifest(manifest, input.source)
+      // The provider occasionally returns the screen array at the root even
+      // when asked for `{ screens: [...] }`. Accept either shape and validate
+      // with the canonical manifest schema below instead of discarding a
+      // structurally complete plan.
+      outputSchema: z.unknown(),
+      validate: (raw) => {
+        const candidate = Array.isArray(raw) ? { screens: raw } : raw
+        const parsed = DesignScreenManifestSchema.safeParse(candidate)
+        if (!parsed.success) {
+          return {
+            ok: false,
+            errors: parsed.error.issues.slice(0, 12).map((issue) => {
+              const path = issue.path.map(String).join('.')
+              return path.length > 0 ? `${path}: ${issue.message}` : issue.message
+            }),
+          }
+        }
+        const validated = validateManifest(parsed.data, input.source)
         return 'errors' in validated
           ? { ok: false, errors: validated.errors }
           : { ok: true, value: validated.manifest }
