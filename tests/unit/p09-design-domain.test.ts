@@ -121,6 +121,11 @@ describe('P09 Design HTML safety boundary', () => {
         '<!DOCTYPE html><html><head><title>Placeholder</title><style>...</style></head><body>...</body></html>',
       ).ok,
     ).toBe(false)
+    expect(
+      validateDesignScreenHtml(
+        '<!DOCTYPE html><html><head><title>Stub</title></head><body>Projects</body></html>',
+      ).ok,
+    ).toBe(false)
   })
 
   it('rejects excessive DOM nesting', () => {
@@ -213,13 +218,13 @@ describe('Design screen manifest model tolerance', () => {
     expect(fragment).toContain('</div>')
 
     const unclosed = normalizeGeneratedDesignHtml(
-      '<!DOCTYPE html><html><head><title>Tasks</title></head><body><main><section><h1>Tasks</h1><p>Board view',
+      '<!DOCTYPE html><html><head><title>Tasks</title></head><body><main><section><h1>Tasks</h1><p>Board view with owners, priorities, and due dates',
     )
     expect(validateDesignScreenHtml(unclosed).ok).toBe(true)
     expect(unclosed.endsWith('</body></html>')).toBe(true)
 
     const stray = normalizeGeneratedDesignHtml(
-      '<!DOCTYPE html><html><head><title>Detail</title></head><body><p>Tasks < 5 items</p><!-- unfinished',
+      '<!DOCTYPE html><html><head><title>Detail</title></head><body><p>This project has fewer than 5 open tasks and 3 completed tasks</p><!-- unfinished',
     )
     expect(validateDesignScreenHtml(stray).ok).toBe(true)
   })

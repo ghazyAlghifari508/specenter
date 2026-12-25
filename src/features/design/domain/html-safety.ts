@@ -360,13 +360,10 @@ function structureIssues(structure: DesignHtmlStructure): string[] {
   }
   // Empty or visually meaningless documents are rejected instead of accepted
   // after sanitization.
-  const meaningful =
-    structure.meaningfulTextLength >= 8 ||
-    structure.elements.some((element) =>
-      ['img', 'svg', 'input', 'button', 'select', 'textarea', 'table', 'video'].includes(
-        element.tag,
-      ),
-    )
+  const hasInteractiveOrVisual = structure.elements.some((element) =>
+    ['img', 'svg', 'input', 'button', 'select', 'textarea', 'table', 'video'].includes(element.tag),
+  )
+  const meaningful = structure.meaningfulTextLength >= 40 || hasInteractiveOrVisual
   if (!meaningful) issues.push('The document has no meaningful visible content.')
   return [...new Set(issues)]
 }
