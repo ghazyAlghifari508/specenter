@@ -187,6 +187,30 @@ describe('F14 PRD Workspace, AI Assistant, Diff Review, Version History & Accept
     return { router }
   }
 
+  it('renders the accepted Spec workspace when the legacy PRD conversation list is empty', async () => {
+    const fixtures = createSourceProjectFixtures(TEST_USER.id).map((project) =>
+      project.prdWorkspaceState
+        ? {
+            ...project,
+            prdWorkspaceState: {
+              ...project.prdWorkspaceState,
+              conversations: [],
+              activeConversationId: 'conv_prd_deferred',
+            },
+          }
+        : project,
+    )
+    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: fixtures })
+    const projectService = createMockProjectService()
+
+    await renderPrdRoute({ projectService })
+
+    expect(container.textContent).not.toContain('Something went wrong')
+    expect(container.textContent).toContain('Fintrack')
+    expect(container.textContent).toContain('Product Specification')
+    expect(container.querySelector('.ProseMirror')).not.toBeNull()
+  })
+
   it('renders Tiptap PRD editor, runs AI proposal -> Unified & Side-by-side Diff -> Apply -> Version History restore', async () => {
     const fixtures = createSourceProjectFixtures(TEST_USER.id)
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: fixtures })

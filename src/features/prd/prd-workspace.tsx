@@ -380,12 +380,14 @@ function PrdWorkspaceSession({
     [project.initialPrdHandoff?.featureTraceability, updateWorkspaceState],
   )
 
-  // Active conversation lookup
-  const activeConversation = useMemo<PrdConversation>(() => {
+  // Active conversation lookup. The shared Workspace Assistant owns Spec
+  // conversations now, so the legacy PRD conversation list can legitimately be
+  // empty; proposal handlers only run when a legacy conversation exists.
+  const activeConversation = useMemo<PrdConversation | undefined>(() => {
     const found = workspaceState.conversations.find(
       (c) => c.id === workspaceState.activeConversationId,
     )
-    return found ?? workspaceState.conversations[0]!
+    return found ?? workspaceState.conversations[0]
   }, [workspaceState.activeConversationId, workspaceState.conversations])
 
   const tocVersion = previewVersionId
@@ -411,9 +413,9 @@ function PrdWorkspaceSession({
       }
 
       const conv = activeConversation
-      const proposal = conv.proposals.find((p) => p.id === proposalId)
+      const proposal = conv?.proposals.find((p) => p.id === proposalId)
       const currentState = workspaceRef.current
-      if (!proposal) {
+      if (!conv || !proposal) {
         return
       }
 
@@ -532,10 +534,14 @@ function PrdWorkspaceSession({
 
   const handleDiscardProposal = useCallback(
     (proposalId: string) => {
+      if (!activeConversation) {
+        return
+      }
+      const conversationId = activeConversation.id
       const next = updateWorkspaceState((prev) => ({
         ...prev,
         conversations: prev.conversations.map((c) =>
-          c.id === activeConversation.id
+          c.id === conversationId
             ? {
                 ...c,
                 proposals: c.proposals.map((p) =>
@@ -548,7 +554,7 @@ function PrdWorkspaceSession({
       setReviewProposalId(null)
       void persistStateNow(next)
     },
-    [activeConversation.id, persistStateNow, updateWorkspaceState],
+    [activeConversation, persistStateNow, updateWorkspaceState],
   )
 
   // Version Restoration Transaction (Section 51)
@@ -700,9 +706,10 @@ function PrdWorkspaceSession({
           : 'saved'
 
   // Determine central workspace view mode
-  const activeReviewProposal = reviewProposalId
-    ? (activeConversation.proposals.find((p) => p.id === reviewProposalId) ?? null)
-    : null
+  const activeReviewProposal =
+    reviewProposalId && activeConversation
+      ? (activeConversation.proposals.find((p) => p.id === reviewProposalId) ?? null)
+      : null
   const previewVersion = previewVersionId
     ? (workspaceState.versions.find((v) => v.id === previewVersionId) ?? null)
     : null
