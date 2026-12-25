@@ -227,5 +227,17 @@ describe('Design screen manifest model tolerance', () => {
       '<!DOCTYPE html><html><head><title>Detail</title></head><body><p>This project has fewer than 5 open tasks and 3 completed tasks</p><!-- unfinished',
     )
     expect(validateDesignScreenHtml(stray).ok).toBe(true)
+
+    const externalCss = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Styled</title><style>@import url("https://fonts.example/a.css"); .hero { background-image: url("https://cdn.example/bg.png"); }</style></head><body><main><h1>Monthly spending report</h1><p>Review every category and budget limit for this month</p></main></body></html>',
+    )
+    expect(validateDesignScreenHtml(externalCss).ok).toBe(true)
+    expect(externalCss).not.toContain('@import')
+    expect(externalCss).not.toContain('cdn.example')
+
+    const unclosedQuote = normalizeGeneratedDesignHtml(
+      '<!DOCTYPE html><html><head><title>Quoted</title></head><body><div class="card"><h1>Budget overview</h1><p>Track income, expenses, and recurring payments</p></div></body></html>',
+    )
+    expect(validateDesignScreenHtml(unclosedQuote).ok).toBe(true)
   })
 })

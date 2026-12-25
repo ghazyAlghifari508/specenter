@@ -171,16 +171,28 @@ const VOID_HTML_TAGS: Record<string, true> = {
   wbr: true,
 }
 
+function repairTagQuotes(token: string): string {
+  if (!/^<\/?[A-Za-z]/.test(token) || /^<style\b/i.test(token)) return token
+  let repaired = token
+  if ((repaired.match(/"/g)?.length ?? 0) % 2 === 1) {
+    repaired = repaired.replace(/>$/, '">')
+  }
+  if ((repaired.match(/'/g)?.length ?? 0) % 2 === 1) {
+    repaired = repaired.replace(/>$/, "'>")
+  }
+  return repaired
+}
+
 function balanceGeneratedHtml(html: string): string {
   const tagPattern = /<!--[\s\S]*?-->|<style\b[^>]*>[\s\S]*?<\/style>|<\/?[A-Za-z][^>]*>/gi
   const stack: string[] = []
   let output = ''
   let lastIndex = 0
   for (const match of html.matchAll(tagPattern)) {
-    const token = match[0]
+    const token = repairTagQuotes(match[0])
     const start = match.index
     output += html.slice(lastIndex, start)
-    lastIndex = start + token.length
+    lastIndex = start + match[0].length
     if (token.startsWith('<!--') || token.startsWith('<!') || /^<style\b/i.test(token)) {
       output += token
       continue
@@ -243,6 +255,12 @@ export function normalizeGeneratedDesignHtml(raw: string): string {
     const next = attrs.replace(/\baction\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, '')
     return `<form${next}>`
   })
+  html = html
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/@font-face\s*\{[^}]*\}/gi, '')
+    .replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi, (match, _quote: string, value: string) =>
+      /^data:image\//i.test(value.trim()) ? match : 'none',
+    )
   const hasHtml = /<html\b/i.test(html)
   const hasBody = /<body\b/i.test(html)
   if (!hasHtml && !hasBody) {
