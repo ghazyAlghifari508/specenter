@@ -783,9 +783,7 @@ function BuildMapSkeleton({ project }: { project: ProjectRecord }) {
     const modules = hierarchy.filter((node) => node.kind === 'module').slice(0, 4)
     const features = hierarchy.filter((node) => node.kind === 'feature').slice(0, 6)
     const parentByFeatureId = new Map(
-      hierarchy
-        .filter((node) => node.kind === 'feature')
-        .map((node) => [node.id, node.parentId]),
+      hierarchy.filter((node) => node.kind === 'feature').map((node) => [node.id, node.parentId]),
     )
     const featureHeight = measureCapabilityNodeDimensions(2).height
     const projectNode: BuildSkeletonNode = {
@@ -811,7 +809,8 @@ function BuildMapSkeleton({ project }: { project: ProjectRecord }) {
     const moduleIds = new Set(moduleNodes.map((node) => node.id))
     const featureNodes: BuildSkeletonNode[] = (features.length > 0 ? features : [null]).map(
       (feature, index) => {
-        const parent = feature?.parentId && moduleIds.has(feature.parentId) ? feature.parentId : null
+        const parent =
+          feature?.parentId && moduleIds.has(feature.parentId) ? feature.parentId : null
         return {
           id: feature?.id ?? `build-skeleton-feature-${index}`,
           title: feature?.title ?? null,

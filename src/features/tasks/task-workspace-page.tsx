@@ -171,7 +171,8 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     // Keep the raw canonical state as the persistence baseline so a one-time
     // normalization (legacy layoutVersion / recomputed positions) is saved
     // through the narrow layout mutation instead of staying in memory only.
-    lastPersistedRef.current = project.taskWorkspaceState ?? useTaskWorkspaceStore.getState().workspace
+    lastPersistedRef.current =
+      project.taskWorkspaceState ?? useTaskWorkspaceStore.getState().workspace
     initializedRef.current = key
   }, [project, projectId, initialize, reset, storeProjectId, workspace])
 
