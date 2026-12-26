@@ -59,11 +59,14 @@ function buildSnapshot(): SessionSnapshot {
   }
 }
 
-type TestRouter = ReturnType<typeof createRouter>
+/** The only router surface these tests assert on: the current location. */
+interface TestRouterLocation {
+  state: { location: { pathname: string } }
+}
 
 interface MountedApp {
   container: HTMLElement
-  router: TestRouter
+  router: TestRouterLocation
   unmount: () => Promise<void>
 }
 

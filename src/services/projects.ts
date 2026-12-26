@@ -19,11 +19,6 @@ import type {
   SaveBuildLayoutInput,
 } from '@/schemas/build'
 
-import type {
-  ProjectWireframeState,
-  WireframeCanvasState,
-} from '@/features/wireframe/domain/wireframe-schema'
-
 export type ProjectFailureReason =
   | 'session'
   | 'restricted'
@@ -159,22 +154,6 @@ export interface SaveFeatureCanvasRequest {
   expectedWriteRevision?: number
   featureCanvasState: ProjectFeatureCanvasState
   planningStage?: PlanningStage
-  delayMs?: number
-}
-
-export interface SaveWireframeRequest {
-  ownerId: string
-  projectId: string
-  expectedWriteRevision?: number
-  wireframeState: ProjectWireframeState
-  delayMs?: number
-}
-
-export interface UpdateWireframeCanvasRequest {
-  ownerId: string
-  projectId: string
-  expectedWriteRevision?: number
-  canvasState: WireframeCanvasState
   delayMs?: number
 }
 
@@ -366,8 +345,6 @@ export interface ProjectService {
     request: CompleteTechStackRequest,
   ) => Promise<ProjectRecord>
   saveFeatureCanvas: (request: SaveFeatureCanvasRequest) => Promise<ProjectRecord>
-  saveWireframe: (request: SaveWireframeRequest) => Promise<ProjectRecord>
-  updateWireframeCanvas: (request: UpdateWireframeCanvasRequest) => Promise<ProjectRecord>
   completeFeaturesAndGeneratePrd: (
     request: CompleteFeaturesGeneratePrdRequest,
   ) => Promise<ProjectRecord>

@@ -72,7 +72,6 @@ export type DeferredBuildState = z.infer<typeof DeferredBuildStateSchema>
 
 const ProjectArtifactOverlaySchema = ProjectRecordSchema.pick({
   featureCanvasState: true,
-  wireframeState: true,
   initialPrdHandoff: true,
   projectAssistantState: true,
   mainPreview: true,
@@ -94,11 +93,7 @@ type ArtifactFieldKey = keyof ProjectArtifactOverlay
 
 const PREVIEW_FIELD_KEYS = ['mainPreview'] as const
 
-const LEGACY_PLANNING_FIELD_KEYS = [
-  'featureCanvasState',
-  'wireframeState',
-  'initialPrdHandoff',
-] as const
+const LEGACY_PLANNING_FIELD_KEYS = ['featureCanvasState', 'initialPrdHandoff'] as const
 
 /** Canonical Spec/AC authority retired from this overlay in P08. */
 const RETIRED_P08_FIELD_KEYS = [

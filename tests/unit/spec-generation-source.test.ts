@@ -48,8 +48,6 @@ const sourceRevision = {
   expectedStackRevision: 'stack_r1',
   expectedHierarchyRevision: 'hier_r1',
   expectedCanvasWriteRevision: 4,
-  expectedWireframeRevision: null,
-  expectedWireframeDecision: 'skipped',
   expectedHandoffFingerprint: 'fp_1',
 } as const
 
@@ -58,8 +56,6 @@ const sourceExpectation = {
   expectedDiscoveryRevision: 'disc_r1',
   expectedStackRevision: 'stack_r1',
   expectedHierarchyRevision: 'hier_r1',
-  expectedWireframeRevision: null,
-  expectedWireframeDecision: 'skipped',
   expectedHandoffFingerprint: 'fp_1',
 } as const
 
@@ -82,29 +78,24 @@ describe('Spec source drift diagnostics', () => {
     const fields = specSourceDriftFields({
       expected: {
         ...sourceExpectation,
-        expectedWireframeRevision: null,
         expectedPrdWriteRevision: 2,
       },
       sourceRevision: {
         ...sourceRevision,
         expectedHierarchyRevision: 'hier_r2',
-        expectedWireframeRevision: 'wf_r1',
-        expectedWireframeDecision: 'included',
       },
       documentWriteRevision: 3,
     })
     expect(fields).toContain('hierarchyRevision')
-    expect(fields).toContain('wireframeRevision')
-    expect(fields).toContain('wireframeDecision')
     expect(fields).toContain('prdWriteRevision')
     expect(fields).not.toContain('discoveryRevision')
   })
 
   it('attaches a bounded safe detail to stale errors', () => {
-    const error = specStaleError('Spec generation sources changed.', ['wireframeRevision'])
+    const error = specStaleError('Spec generation sources changed.', ['hierarchyRevision'])
     expect(error.reason).toBe('stale')
-    expect(error.detail).toBe('wireframeRevision')
-    expect(error.message).not.toContain('wireframeRevision')
+    expect(error.detail).toBe('hierarchyRevision')
+    expect(error.message).not.toContain('hierarchyRevision')
   })
 })
 

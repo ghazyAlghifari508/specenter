@@ -10,8 +10,6 @@ const DRIFT_LABELS: Record<string, string> = {
   'canvas.projectId': 'Features Map',
   'canvas.discoveryRevision': 'Features Map',
   'canvas.stackRevision': 'Features Map',
-  wireframeRevision: 'Wireframe',
-  'wireframe.sourceRevision': 'Wireframe',
   discoveryRevision: 'Discovery',
   'handoff.discoveryRevision': 'Discovery',
   'handoff.discovery.projectId': 'Discovery',

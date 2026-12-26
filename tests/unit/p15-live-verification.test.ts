@@ -6,7 +6,6 @@ import { startAiWorker, type AiWorkerRuntimeHandle } from '@/server/ai/worker-ru
 import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
 import { acceptSpecGeneration } from '@/server/projects/workspace-operations'
 import { assistWorkspaceForAccount } from '@/server/ai/workspace-assistant'
-import { generateWireframeStructureForAccount } from '@/server/ai/wireframe-generation'
 import {
   cleanupProjectIntegrationActors,
   createProjectIntegrationActor,
@@ -20,91 +19,76 @@ const live = process.env.RUN_P15_LIVE_TEST === '1'
 /**
  * Opt-in bounded live verification for the P15 AI paths:
  * - one durable Spec generation + canonical acceptance
- * - one interactive AI wireframe structure generation
  * - one interactive Workspace Assistant request
  *
  * Each request is bounded by the shared execution budgets and recorded in the
  * operation/usage tables.
  */
-describe.runIf(databaseConfigured && live)(
-  'P15 live 9Router Spec, wireframe and assistant paths',
-  () => {
-    let actor: ProjectIntegrationActor
-    let fixture: P08PlanningFixture
-    let worker: AiWorkerRuntimeHandle
+describe.runIf(databaseConfigured && live)('P15 live 9Router Spec and assistant paths', () => {
+  let actor: ProjectIntegrationActor
+  let fixture: P08PlanningFixture
+  let worker: AiWorkerRuntimeHandle
 
-    beforeAll(async () => {
-      actor = await createProjectIntegrationActor('p15-live')
-      fixture = await createP08PlanningProject(actor, 'live')
-      worker = await startAiWorker({
-        concurrency: 1,
-        pollingIntervalSeconds: 0.5,
-        supervise: false,
-      })
+  beforeAll(async () => {
+    actor = await createProjectIntegrationActor('p15-live')
+    fixture = await createP08PlanningProject(actor, 'live')
+    worker = await startAiWorker({
+      concurrency: 1,
+      pollingIntervalSeconds: 0.5,
+      supervise: false,
     })
+  })
 
-    afterAll(async () => {
-      await worker?.stop()
-      await stopAiOperationQueueProducer()
-      await cleanupProjectIntegrationActors([actor].filter(Boolean))
-      await closeDatabase()
+  afterAll(async () => {
+    await worker?.stop()
+    await stopAiOperationQueueProducer()
+    await cleanupProjectIntegrationActors([actor].filter(Boolean))
+    await closeDatabase()
+  })
+
+  it('generates a Spec and a contextual assistant response through 9Router', async () => {
+    const started = await startSpecGenerationForAccount(actor.accountId, {
+      projectId: fixture.projectId,
     })
+    if (!started.ok) throw new Error(started.reason)
+    const specOperationId = started.operationId
+    await vi.waitFor(
+      async () => {
+        const row = await getOperationById(specOperationId)
+        if (row?.status === 'failed') throw new Error(`Spec worker failed: ${row.errorCode}`)
+        expect(row?.status).toBe('succeeded')
+      },
+      { interval: 1_000, timeout: 280_000 },
+    )
+    const specAttempts = await listUsageRecordsForOperation(specOperationId)
+    expect(specAttempts.length).toBeGreaterThan(0)
+    const accepted = await acceptSpecGeneration(
+      { projectId: fixture.projectId, operationId: specOperationId },
+      actor.request,
+    )
+    if (!accepted.ok) throw new Error(accepted.reason)
+    const document = accepted.project.prdWorkspaceState?.document
+    if (!document) throw new Error('Accepted Spec document is missing.')
 
-    it('generates a Spec, wireframe structure and contextual assistant response through 9Router', async () => {
-      // Scope is still in the features stage, where wireframe generation is allowed.
-      const wireframe = await generateWireframeStructureForAccount(actor.accountId, {
-        projectId: fixture.projectId,
-      })
-      if (!wireframe.ok) throw new Error(`Wireframe generation failed: ${wireframe.reason}`)
-      expect(wireframe.result.projectId).toBe(fixture.projectId)
-      expect(wireframe.result.pages.length).toBeGreaterThan(0)
-      const wireframeAttempts = await listUsageRecordsForOperation(wireframe.operationId)
-      expect(wireframeAttempts.length).toBeGreaterThan(0)
+    const assistant = await assistWorkspaceForAccount(actor.accountId, {
+      projectId: fixture.projectId,
+      operationId: globalThis.crypto.randomUUID(),
+      target: 'prd',
+      instruction: 'Summarize the main sections of this Spec in two sentences.',
+      conversationId: 'p15-live-conversation',
+      messageId: globalThis.crypto.randomUUID(),
+      baseRevision: document.documentRevision,
+      selectedContext: null,
+      conversationHistory: [],
+    })
+    if (!assistant.ok) throw new Error(`Workspace assistant failed: ${assistant.reason}`)
+    expect(assistant.result.assistantMessage.length).toBeGreaterThan(0)
+    const assistantAttempts = await listUsageRecordsForOperation(assistant.operationId)
+    expect(assistantAttempts.length).toBeGreaterThan(0)
 
-      const started = await startSpecGenerationForAccount(actor.accountId, {
-        projectId: fixture.projectId,
-        confirmWithoutWireframe: true,
-      })
-      if (!started.ok) throw new Error(started.reason)
-      const specOperationId = started.operationId
-      await vi.waitFor(
-        async () => {
-          const row = await getOperationById(specOperationId)
-          if (row?.status === 'failed') throw new Error(`Spec worker failed: ${row.errorCode}`)
-          expect(row?.status).toBe('succeeded')
-        },
-        { interval: 1_000, timeout: 280_000 },
-      )
-      const specAttempts = await listUsageRecordsForOperation(specOperationId)
-      expect(specAttempts.length).toBeGreaterThan(0)
-      const accepted = await acceptSpecGeneration(
-        { projectId: fixture.projectId, operationId: specOperationId },
-        actor.request,
-      )
-      if (!accepted.ok) throw new Error(accepted.reason)
-      const document = accepted.project.prdWorkspaceState?.document
-      if (!document) throw new Error('Accepted Spec document is missing.')
-
-      const assistant = await assistWorkspaceForAccount(actor.accountId, {
-        projectId: fixture.projectId,
-        operationId: globalThis.crypto.randomUUID(),
-        target: 'prd',
-        instruction: 'Summarize the main sections of this Spec in two sentences.',
-        conversationId: 'p15-live-conversation',
-        messageId: globalThis.crypto.randomUUID(),
-        baseRevision: document.documentRevision,
-        selectedContext: null,
-        conversationHistory: [],
-      })
-      if (!assistant.ok) throw new Error(`Workspace assistant failed: ${assistant.reason}`)
-      expect(assistant.result.assistantMessage.length).toBeGreaterThan(0)
-      const assistantAttempts = await listUsageRecordsForOperation(assistant.operationId)
-      expect(assistantAttempts.length).toBeGreaterThan(0)
-
-      // eslint-disable-next-line no-console -- bounded live verification evidence
-      console.log(
-        `P15 live provider requests: Spec attempts ${specAttempts.length} (${specOperationId}); wireframe attempts ${wireframeAttempts.length} (${wireframe.operationId}); assistant attempts ${assistantAttempts.length} (${assistant.operationId})`,
-      )
-    }, 600_000)
-  },
-)
+    // eslint-disable-next-line no-console -- bounded live verification evidence
+    console.log(
+      `P15 live provider requests: Spec attempts ${specAttempts.length} (${specOperationId}); assistant attempts ${assistantAttempts.length} (${assistant.operationId})`,
+    )
+  }, 600_000)
+})

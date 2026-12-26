@@ -96,15 +96,11 @@ export function PlanningStageGuard({
   projectId,
   stage,
   from,
-  initialScopeView,
-  onScopeViewPersist,
   projectService = serverProjectService,
 }: {
   projectId: string
   stage: WorkspaceReferenceStage
   from?: WorkspaceReturnTarget
-  initialScopeView?: 'map' | 'wireframe'
-  onScopeViewPersist?: (view: 'map' | 'wireframe') => void
   projectService?: ProjectService
 }) {
   const user = useSessionStore((state) => state.user)
@@ -145,29 +141,17 @@ export function PlanningStageGuard({
     )
   }
 
-  return (
-    <PlanningStagePage
-      projectId={project.id}
-      stage={stage}
-      projectService={projectService}
-      initialScopeView={initialScopeView}
-      onScopeViewPersist={onScopeViewPersist}
-    />
-  )
+  return <PlanningStagePage projectId={project.id} stage={stage} projectService={projectService} />
 }
 
 function PlanningStagePage({
   projectId,
   stage,
   projectService,
-  initialScopeView,
-  onScopeViewPersist,
 }: {
   projectId: string
   stage: WorkspaceReferenceStage
   projectService: ProjectService
-  initialScopeView?: 'map' | 'wireframe'
-  onScopeViewPersist?: (view: 'map' | 'wireframe') => void
 }) {
   if (stage === 'discovery') {
     return <DiscoveryPage key={projectId} projectId={projectId} projectService={projectService} />
@@ -175,15 +159,7 @@ function PlanningStagePage({
   if (stage === 'tech-stack') {
     return <TechStackPage key={projectId} projectId={projectId} projectService={projectService} />
   }
-  return (
-    <FeatureCanvasPage
-      key={projectId}
-      projectId={projectId}
-      projectService={projectService}
-      initialScopeView={initialScopeView}
-      onScopeViewPersist={onScopeViewPersist}
-    />
-  )
+  return <FeatureCanvasPage key={projectId} projectId={projectId} projectService={projectService} />
 }
 
 function ReferenceShell({ onBack, children }: { onBack: () => void; children: ReactNode }) {

@@ -112,10 +112,10 @@ All three permanent branches exist locally and on `origin`. No branches were ove
 - PRD (`/$projectId/prd`) — Rich document editor with version history, compare, restore
 - AC (`/$projectId/ac`) — Acceptance criteria document with adaptive content
 
-### Design & Wireframe
+### Design
 
 - Design (`/$projectId/design`) — Screen-based design canvas, inline editing, assistant
-- Sitemap and Wireframe domains present
+- Sitemap schema domain present
 
 ### Build Workspace
 

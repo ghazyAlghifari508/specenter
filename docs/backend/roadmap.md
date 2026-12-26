@@ -11,7 +11,7 @@
 | **P04** | Project CRUD, ownership, lifecycle, persistence, query integration                                                                                                         | P02, P03      | M03                                  | No AI features                                                           |
 | **P05** | Discovery & Tech Stack persistence, editing, completion, lifecycle transitions                                                                                             | P03, P04      | M05 (persistence), M06 (persistence) | AI generation deferred to P06                                            |
 | **P06** | 9Router integration, structured outputs, streaming, model config, usage accounting, entitlement enforcement, **essential worker foundations**                              | P02, P03, P04 | M05 (AI), M06 (AI)                   | Durable recommendation worker and shared execution foundation            |
-| **P07** | Durable Feature Generation, Feature Canvas and Wireframe persistence, canonical Spec handoff                                                                               | P05, P06      | —                                    | No PRD generation yet                                                    |
+| **P07** | Durable Feature Generation, Feature Canvas persistence, canonical Spec handoff                                                                                             | P05, P06      | —                                    | No PRD generation yet                                                    |
 | **P08** | Real PRD & AC generation, document persistence, autosave, revision management, version history                                                                             | P06, P07      | M07, M08, M11, M12                   | No design generation                                                     |
 | **P09** | Real Design generation, Design artifact, editing, generation                                                                                                               | P06, P08      | M09, M13                             | No task generation; **no Sitemap**                                       |
 | **P10** | Real Build generation, canvas, Kanban, dependencies, tracking, handoff/export                                                                                              | P06, P08, P09 | M10, M14, M22                        | No Assistant generation; CLI integration only under an approved contract |
@@ -68,9 +68,9 @@ Manual verification is deferred until after P14 by explicit user decision. See
 
 **Affected:** P09 previously mentioned Sitemap; now removed from description.
 
-### Wireframe Confirmed Active
+### Scope Screen-Structure Artifact REMOVED (S02)
 
-**Change:** Wireframe is confirmed as an active feature (consumed by Feature Canvas page). It is part of P07 Feature Canvas persistence, not a separate artifact.
+**Change:** The Scope screen-structure artifact was removed from the product. It was previously recorded here as an active feature consumed by the Feature Canvas page; S02 retired it entirely. The product now goes Features Map → Spec, and the Features Map is the sole Scope artifact and the sole visual source for Design. Migration `0017` dropped its columns; historical `execution_operations` rows of the retired operation type remain as immutable accounting evidence only. See `database.md` for the migration record.
 
 ### Plan Entitlement Corrected
 
@@ -97,7 +97,7 @@ The following capabilities are explicitly excluded from all roadmap phases:
 - **Sitemap** — removed from product scope
 - **Credit top-up** — not approved commercial policy
 - **Pay-as-you-go credits** — unresolved (UD01)
-- **Separate Wireframe route** — integrated into Feature Canvas
+- **Scope screen-structure artifact** — removed from product scope (S02)
 - **Separate List view for tasks** — replaced by Phases view
 
 P13 implementation and automated verification are complete on `fullstack`.

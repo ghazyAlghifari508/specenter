@@ -392,8 +392,6 @@ describe('R38.5 planning reference pages', () => {
         <CanvasShell
           projectName="Fintrack"
           saveStatus="saved"
-          scopeView="map"
-          onScopeViewChange={() => {}}
           onSaveAndExit={() => {}}
           onGeneratePrd={() => {}}
           referenceMode

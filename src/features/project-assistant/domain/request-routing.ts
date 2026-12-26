@@ -37,7 +37,7 @@ function mentionedTargets(instruction: string): Set<ProjectAssistantArtifactTarg
   const designRequirementsPhrase = /\bdesign\s+requirements?\b/i.test(text)
   if (
     !designRequirementsPhrase &&
-    (/\b(?:design|screen|layout|frame)\b/i.test(text) || /\b(?:redesign|wireframe)\b/i.test(text))
+    (/\b(?:design|screen|layout|frame)\b/i.test(text) || /\bredesign\b/i.test(text))
   ) {
     mentions.add('design')
   }

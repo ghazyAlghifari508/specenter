@@ -20,8 +20,8 @@
 | D14 | Server-authoritative admin flag                                                           | ACCEPTED (implemented P03) | Admin flag on account record (`accounts.is_admin`), decided server-side, never browser-supplied. Provisioning is still UD08 | P03                  |
 | D15 | Optimistic concurrency via revisions                                                      | ACCEPTED                   | All artifact mutations check revision match before write                                                                    | P04–P10              |
 | D16 | Content vs layout separation (Design)                                                     | ACCEPTED                   | `updateDesignContent` advances version; `updateDesignLayout` does not                                                       | P09                  |
-| D17 | JSONB for cohesive artifacts                                                              | ACCEPTED                   | Discovery drafts, tech-stack drafts, wireframe, assistant state stored as JSONB                                             | P05–P10              |
-| D18 | Wireframe is active feature, not legacy                                                   | ACCEPTED                   | Wireframe is consumed by feature-canvas-page; NOT excluded                                                                  | P07                  |
+| D17 | JSONB for cohesive artifacts                                                              | ACCEPTED                   | Discovery drafts, tech-stack drafts, assistant state stored as JSONB                                                        | P05–P10              |
+| D18 | Screen-structure artifact                                                                 | REMOVED (S02)              | Superseded in S02: the artifact was retired; the Features Map is the sole Scope artifact                                    | P07, S02             |
 | D19 | Sitemap explicitly excluded                                                               | ACCEPTED                   | Sitemap is not part of intended product scope. No tables, endpoints, or UI.                                                 | All                  |
 | D20 | Free = 1 project, Starter = 3 projects                                                    | ACCEPTED                   | Corrected from P00 inaccuracy. Current source code is authoritative.                                                        | P04, P12             |
 | D21 | Build = Task (internal id only)                                                           | ACCEPTED                   | User-facing name is Build; internal identifiers may remain `task`                                                           | P10                  |
@@ -73,7 +73,7 @@
 | --- | ---------------------------- | -------- | --------------------------------------------------------------- |
 | —   | Sitemap exclusion            | RESOLVED | Explicitly removed from product scope per user instruction      |
 | —   | Free plan project limit (1)  | RESOLVED | Corrected from P00 error; current source code is authoritative  |
-| —   | Wireframe status             | RESOLVED | Confirmed active — consumed by Feature Canvas page              |
+| —   | Screen-structure artifact    | REMOVED  | S02 retired it; the Features Map is the sole Scope artifact     |
 | —   | Worker foundations timing    | RESOLVED | Move essential foundations to P06; P11 for remaining            |
 | —   | Admin audit trails           | RESOLVED | Deferred; not a confirmed requirement                           |
 | —   | Build (not Task) naming      | RESOLVED | User-facing name is Build; internal identifiers may remain task |
@@ -81,17 +81,17 @@
 
 ## Rejected Alternatives
 
-| Alternative                          | Reason                                                             | Relevant Decision |
-| ------------------------------------ | ------------------------------------------------------------------ | ----------------- |
-| Microservices architecture           | Overkill for current scale; adds operational complexity            | D01               |
-| Redis/Sidekiq for job queue          | Additional infrastructure; pg-boss shares PostgreSQL               | D02               |
-| Prisma over Drizzle                  | Drizzle has better TypeScript support and smaller bundle           | D03               |
-| Next.js over TanStack Start          | TanStack Start already in use; migration would be expensive        | —                 |
-| Auth.js over Better Auth             | Better Auth has better TanStack Start integration                  | D04               |
-| Event sourcing for artifact versions | No demonstrated requirement; simpler version history sufficient    | —                 |
-| Collaborative editing infrastructure | No demonstrated requirement                                        | —                 |
-| Separate Wireframe/Sitemap route     | Wireframe integrated into Feature Canvas; no separate route needed | D18               |
-| Restoring Sitemap feature            | Explicitly removed from product scope                              | D19               |
+| Alternative                          | Reason                                                          | Relevant Decision |
+| ------------------------------------ | --------------------------------------------------------------- | ----------------- |
+| Microservices architecture           | Overkill for current scale; adds operational complexity         | D01               |
+| Redis/Sidekiq for job queue          | Additional infrastructure; pg-boss shares PostgreSQL            | D02               |
+| Prisma over Drizzle                  | Drizzle has better TypeScript support and smaller bundle        | D03               |
+| Next.js over TanStack Start          | TanStack Start already in use; migration would be expensive     | —                 |
+| Auth.js over Better Auth             | Better Auth has better TanStack Start integration               | D04               |
+| Event sourcing for artifact versions | No demonstrated requirement; simpler version history sufficient | —                 |
+| Collaborative editing infrastructure | No demonstrated requirement                                     | —                 |
+| Separate screen-structure route      | S02 retired the artifact; no separate route exists              | D18               |
+| Restoring Sitemap feature            | Explicitly removed from product scope                           | D19               |
 
 ## P02 Implementation Decisions
 
@@ -145,17 +145,18 @@
 - **Sitemap**: No database table, API, UI, generation, or persistence. Residual schema references exist for legacy migration only.
 - **Credit top-up**: Not approved commercial policy.
 - **Pay-as-you-go credits**: Not approved (UD01).
-- **Wireframe as separate surface**: Integrated into Feature Canvas; not a separate workspace.
+- **Screen structure as a separate surface**: Retired in S02; the Features Map is the sole Scope artifact.
 - **CLI integration**: Not confirmed active (schema exists, mock exists, implement route redirects to tasks).
 - **Separate List view for tasks**: Replaced by Phases view.
 
 ## P07 planning artifacts
 
-Feature Canvas, Wireframe and Initial PRD Handoff are project-owned JSONB columns.
+Feature Canvas and Initial PRD Handoff are project-owned JSONB columns.
 Acceptance and planning completion use the project row lock, extending D39?D42.
-Feature Canvas and Wireframe semantic digests are separate from layout and
-write revisions. P07 retires their browser-local write authority while
-preserving raw legacy data under D36/D43 and UD06.
+Feature Canvas semantic digests are separate from layout and write revisions.
+P07 retires its browser-local write authority while preserving raw legacy data
+under D36/D43 and UD06. The retired screen-structure columns added here (and in
+`0016`) were dropped by migration `0017`; D18 records the retirement.
 
 The P06 prototype Feature Generation path in D50 was superseded by
 `tech-stack.generate-features`. A successful worker result is canonical only

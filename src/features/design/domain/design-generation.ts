@@ -9,7 +9,6 @@ import {
 import type { AcceptanceCriterion } from '@/schemas/ac'
 import type { DesignScreen, ProjectDesignDirection } from '@/schemas/design'
 import type { ProjectRecord } from '@/schemas/project'
-import type { SavedWireframeScreen } from '@/features/wireframe/domain/wireframe-source'
 import { computeInitialPositions } from './canvas-layout'
 import { buildScreenHtml, resolveFrameDisplaySize } from './frame-document'
 import { buildScreenNavigation } from './prototype-navigation'
@@ -281,7 +280,6 @@ export function buildDesignScreens({
   direction,
   nowIso,
   brandName,
-  savedScreens = [],
 }: {
   projectId: string
   nodes: readonly FeatureHierarchyNode[]
@@ -290,7 +288,6 @@ export function buildDesignScreens({
   direction: ProjectDesignDirection
   nowIso: string
   brandName?: string
-  savedScreens?: readonly SavedWireframeScreen[]
 }): DesignScreen[] {
   const childrenByParent = new Map<string, FeatureHierarchyNode[]>()
   for (const node of nodes) {
@@ -314,48 +311,10 @@ export function buildDesignScreens({
   interface ScreenPlan {
     primary: FeatureHierarchyNode | null
     members: FeatureHierarchyNode[]
-    savedScreen?: SavedWireframeScreen
-    savedFeatureIds?: readonly string[]
   }
   const plans: ScreenPlan[] = []
   const familyPlanIndex = new Map<JourneyFamily, number>()
   const coveredFeatureIds = new Set<string>()
-
-  // Saved Wireframe screens own the confirmed screen/section structure when
-  // present, so Design consumes that structure directly.
-  for (const savedScreen of savedScreens) {
-    if (!savedScreen.name.trim()) continue
-    const linkedIds = new Set<string>([
-      ...savedScreen.linkedFeatureIds,
-      ...savedScreen.sections.flatMap((section) => section.linkedFeatureIds),
-    ])
-    const available = features.filter((feature) => !coveredFeatureIds.has(feature.id))
-    const matched = available.filter((feature) =>
-      collectDescendantIds(feature.id, childrenByParent).some((id) => linkedIds.has(id)),
-    )
-    if (matched.length > 0) {
-      for (const feature of matched) {
-        for (const id of collectDescendantIds(feature.id, childrenByParent)) {
-          coveredFeatureIds.add(id)
-        }
-        coveredFeatureIds.add(feature.id)
-      }
-      plans.push({
-        primary: matched[0] ?? null,
-        members: matched,
-        savedScreen,
-      })
-      continue
-    }
-    // A saved screen with no current confirmed feature link still preserves its
-    // identity and section structure without inventing unconfirmed features.
-    plans.push({
-      primary: null,
-      members: [],
-      savedScreen,
-      savedFeatureIds: Array.from(linkedIds),
-    })
-  }
 
   const remainingFeatures = features.filter((feature) => !coveredFeatureIds.has(feature.id))
   for (const feature of remainingFeatures) {
@@ -374,7 +333,6 @@ export function buildDesignScreens({
   }
 
   const plannedScreens = plans.map((plan) => {
-    const saved = plan.savedScreen
     const featureIds =
       plan.members.length > 0
         ? [
@@ -382,21 +340,17 @@ export function buildDesignScreens({
               plan.members.flatMap((member) => collectDescendantIds(member.id, childrenByParent)),
             ),
           ]
-        : [...(plan.savedFeatureIds ?? [])]
+        : []
     const featureIdSet = new Set(featureIds)
-    const description =
-      saved?.description.trim() ||
-      '' ||
-      plan.members.map((member) => member.description.trim()).find(Boolean) ||
-      ''
+    const description = plan.members.map((member) => member.description.trim()).find(Boolean) || ''
     const screenCriteria = sortedCriteria.filter(
       (criterion) => criterion.featureId !== null && featureIdSet.has(criterion.featureId),
     )
     const primary = plan.primary ?? plan.members[0] ?? null
-    const fallbackName = saved?.name.trim() || primary?.title || 'Screen'
+    const fallbackName = primary?.title || 'Screen'
     const base: DesignScreen = {
-      id: `screen_${projectId}_${primary?.id ?? saved?.pageId ?? plans.indexOf(plan)}`,
-      name: saved?.name.trim() || primary?.title || 'Screen',
+      id: `screen_${projectId}_${primary?.id ?? plans.indexOf(plan)}`,
+      name: primary?.title || 'Screen',
       ...(description ? { description } : {}),
       featureIds,
       acceptanceCriterionIds: screenCriteria.map((criterion) => criterion.id),
@@ -409,21 +363,12 @@ export function buildDesignScreens({
       featureIds.length > 0
         ? featureIds.map((id) => titleByNodeId.get(id) ?? fallbackName)
         : [fallbackName]
-    const savedSections = (saved?.sections ?? [])
-      .filter((section) => section.title.trim().length > 0)
-      .map((section) => ({
-        title: section.title.trim(),
-        ...(section.description.trim() ? { description: section.description.trim() } : {}),
-      }))
-    const sections =
-      savedSections.length > 0
-        ? savedSections
-        : plan.members.flatMap((member) =>
-            (childrenByParent.get(member.id) ?? []).map((child) => ({
-              title: child.title,
-              ...(child.description.trim() ? { description: child.description.trim() } : {}),
-            })),
-          )
+    const sections = plan.members.flatMap((member) =>
+      (childrenByParent.get(member.id) ?? []).map((child) => ({
+        title: child.title,
+        ...(child.description.trim() ? { description: child.description.trim() } : {}),
+      })),
+    )
     return {
       base,
       featureTitles,
@@ -477,7 +422,6 @@ export function buildDesignScreensFromState({
   direction,
   nowIso,
   brandName,
-  savedScreens,
 }: {
   projectId: string
   featureCanvasState: ProjectFeatureCanvasState | null | undefined
@@ -486,7 +430,6 @@ export function buildDesignScreensFromState({
   direction: ProjectDesignDirection
   nowIso: string
   brandName?: string
-  savedScreens?: readonly SavedWireframeScreen[]
 }): DesignScreen[] {
   return buildDesignScreens({
     projectId,
@@ -496,6 +439,5 @@ export function buildDesignScreensFromState({
     direction,
     nowIso,
     brandName,
-    savedScreens,
   })
 }

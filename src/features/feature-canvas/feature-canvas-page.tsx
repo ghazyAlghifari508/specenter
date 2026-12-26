@@ -1,15 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GenerationStateScreen } from '@/components/brand'
-import { Button, getButtonClassName } from '@/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { getButtonClassName } from '@/components/ui/button'
 import type { ProjectRecord } from '@/schemas/project'
 import { MissingDraftRecoveryCard } from '@/features/discovery/components/discovery-recovery-state'
 import {
@@ -25,23 +17,14 @@ import {
   useGenerationWorkflow,
 } from '@/features/generation/generation-workflow'
 import type { ProjectService } from '@/services/projects'
-import type { WireframeGenerationService } from '@/services/wireframe-generation-client'
 import { useSessionStore } from '@/stores/session'
-import {
-  CanvasShell,
-  type CanvasShellRecoveryBanner,
-  type ScopeView,
-} from './components/canvas-shell'
+import { CanvasShell, type CanvasShellRecoveryBanner } from './components/canvas-shell'
 import { FeatureFlow } from './components/feature-flow'
 import { CanvasInlineError } from './components/canvas-inline-error'
 import { EmptyHierarchyState, FeatureLoadFailureState } from './components/hierarchy-recovery'
 import { useScopeGeneration } from './hooks/use-scope-generation'
 import { MultiSelectInspector } from './components/inspectors/multi-select-inspector'
 import { NodeInspector } from './components/inspectors/node-inspector'
-import { WireframePageInspector } from '@/features/wireframe/components/wireframe-page-inspector'
-import { resolveSkeletonDevice } from '@/features/wireframe/components/wireframe-skeleton'
-import { WireframeWorkspaceView } from '@/features/wireframe/components/wireframe-workspace-view'
-import { useWireframeWorkspace } from '@/features/wireframe/hooks/use-wireframe-workspace'
 import type { FeatureHierarchyNode, ProjectFeatureCanvasState } from './domain/hierarchy-schema'
 import { FEATURE_CANVAS_LAYOUT_VERSION } from './domain/hierarchy-schema'
 import {
@@ -65,10 +48,6 @@ export interface FeatureCanvasPageProps {
   prdDelayMs?: number
   simulatePrdOutcome?: PrdGenerationOutcome
   planTier?: 'free' | 'pro' | 'max' | string
-  wireframeGenerationService?: WireframeGenerationService
-  /** Restores the selected Scope tab from the route search. */
-  initialScopeView?: ScopeView
-  onScopeViewPersist?: (view: ScopeView) => void
 }
 
 export function FeatureCanvasPage(props: FeatureCanvasPageProps) {
@@ -95,9 +74,6 @@ function FeatureCanvasPageContent({
   referenceMode = false,
   onReferenceBack,
   projectService = serverProjectService,
-  wireframeGenerationService,
-  initialScopeView = 'map',
-  onScopeViewPersist,
 }: FeatureCanvasPageProps) {
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
@@ -128,16 +104,8 @@ function FeatureCanvasPageContent({
   const markSaved = useFeatureCanvasStore((s) => s.markSaved)
   const markSaveError = useFeatureCanvasStore((s) => s.markSaveError)
 
-  const [scopeView, setScopeView] = useState<ScopeView>(initialScopeView)
-  useEffect(() => {
-    setScopeView(initialScopeView)
-  }, [initialScopeView])
   const [fitViewNonce, setFitViewNonce] = useState(0)
   const [inlineToast, setInlineToast] = useState<string | null>(null)
-  const [pendingWireframeSpecStart, setPendingWireframeSpecStart] = useState<{
-    project: ProjectRecord
-    canvasState: ProjectFeatureCanvasState
-  } | null>(null)
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   )
@@ -159,17 +127,6 @@ function FeatureCanvasPageContent({
     projectService,
     enabled: !referenceMode && projectService === serverProjectService,
     hasAcceptedArtifact: featuresReady,
-  })
-  const featuresFailed = scopeGeneration.presentation === 'error' && !featuresReady
-  const wireframe = useWireframeWorkspace({
-    project,
-    canvasState,
-    ownerId,
-    projectService,
-    referenceMode,
-    generationEnabled: projectService !== serverProjectService || scopeView === 'wireframe',
-    featureDependency: featuresReady ? 'ready' : featuresFailed ? 'failed' : 'pending',
-    ...(wireframeGenerationService ? { wireframeGenerationService } : {}),
   })
 
   // Hydrate Feature Canvas store once per project load cleanly (persisting existing edits!)
@@ -439,15 +396,10 @@ function FeatureCanvasPageContent({
   const displayProjectName = rootNode?.title ?? project?.name ?? 'Untitled project'
 
   const beginSpecGeneration = useCallback(
-    async (
-      projectRecord: ProjectRecord,
-      canonicalCanvas: ProjectFeatureCanvasState,
-      confirmWithoutWireframe: boolean,
-    ) => {
+    async (projectRecord: ProjectRecord, canonicalCanvas: ProjectFeatureCanvasState) => {
       const result = generation.startSpecGeneration({
         project: projectRecord,
         canvasState: canonicalCanvas,
-        ...(confirmWithoutWireframe ? { confirmWithoutWireframe: true } : {}),
       })
       if (!result.ok) {
         setInlineToast(result.error ?? "Couldn't start Spec generation.")
@@ -487,38 +439,12 @@ function FeatureCanvasPageContent({
         return
       }
     }
-    if (wireframe.state) {
-      const saved = await wireframe.persistNow()
-      if (!saved) {
-        setInlineToast("Couldn't save Wireframe changes before generating the Spec.")
-        return
-      }
-    }
-    if (
-      projectService === serverProjectService &&
-      wireframe.state &&
-      wireframe.state.sourceRevision !== canvasState.hierarchyRevision
-    ) {
-      setInlineToast(
-        'The saved Wireframe refers to an earlier Features Map. Review Wireframe before generating the Spec.',
-      )
-      return
-    }
 
     const refreshed = await projectQuery.refetch()
     const latestProject = refreshed.data ?? project
     // Use the freshly persisted canonical canvas, never a stale local snapshot.
     const canonicalCanvas = latestProject.featureCanvasState ?? canvasState
-    const decision = latestProject.wireframeDecision
-    const decisionCurrent =
-      decision?.status === 'skipped' &&
-      decision.hierarchyRevision === canonicalCanvas.hierarchyRevision
-    if (!latestProject.wireframeState && !decisionCurrent) {
-      // Wireframe is optional, but the choice must be explicit and canonical.
-      setPendingWireframeSpecStart({ project: latestProject, canvasState: canonicalCanvas })
-      return
-    }
-    await beginSpecGeneration(latestProject, canonicalCanvas, false)
+    await beginSpecGeneration(latestProject, canonicalCanvas)
   }, [
     beginSpecGeneration,
     canvasState,
@@ -526,11 +452,9 @@ function FeatureCanvasPageContent({
     persistCanvasNow,
     project,
     projectQuery,
-    projectService,
     referenceMode,
     saveStatus,
     validation.valid,
-    wireframe,
   ])
 
   const handleSaveAndExit = useCallback(async () => {
@@ -538,19 +462,13 @@ function FeatureCanvasPageContent({
     if (canvasState) {
       await persistCanvasNow(canvasState)
     }
-    if (wireframe.state) {
-      await wireframe.persistNow()
-    }
     setIsSavingAndExiting(false)
     await navigate({ to: '/app' })
-  }, [canvasState, navigate, persistCanvasNow, wireframe])
+  }, [canvasState, navigate, persistCanvasNow])
 
   const handleBackToWorkspace = useCallback(async () => {
     if (!referenceMode && canvasState && saveStatus === 'dirty') {
       await persistCanvasNow(canvasState)
-    }
-    if (!referenceMode && wireframe.state && wireframe.saveStatus !== 'saved') {
-      await wireframe.persistNow()
     }
     if (!returnTo) {
       await navigate({ to: '/app' })
@@ -582,7 +500,6 @@ function FeatureCanvasPageContent({
     returnTaskView,
     returnTo,
     saveStatus,
-    wireframe,
   ])
 
   // Loading & Error / Guard States
@@ -645,19 +562,10 @@ function FeatureCanvasPageContent({
 
   const activeNodes = canvasState?.nodes ?? []
   const collapsedIds = canvasState?.collapsedIds ?? []
-  const activeSaveStatus = scopeView === 'wireframe' ? wireframe.saveStatus : saveStatus
-  const activeSaveErrorMessage =
-    scopeView === 'wireframe' ? wireframe.saveErrorMessage : saveErrorMessage
+  const activeSaveStatus = saveStatus
+  const activeSaveErrorMessage = saveErrorMessage
 
   const retryActiveSave = () => {
-    if (scopeView === 'wireframe') {
-      void wireframe.persistNow().then((ok) => {
-        if (!ok) {
-          setInlineToast(wireframe.saveErrorMessage ?? "Couldn't save wireframe.")
-        }
-      })
-      return
-    }
     if (canvasState) {
       void persistCanvasNow(canvasState)
     }
@@ -773,55 +681,14 @@ function FeatureCanvasPageContent({
     </aside>
   ) : null
 
-  const selectedWireframePage = wireframe.selectedPageId
-    ? (wireframe.state?.pages.find((page) => page.pageId === wireframe.selectedPageId) ?? null)
-    : null
-  const wireframeInspectorPanel = selectedWireframePage ? (
-    <aside
-      aria-label="Page inspector"
-      className="fixed inset-x-0 bottom-0 z-40 max-h-[534px] rounded-t-[16px] border-t border-border bg-surface shadow-[var(--shadow-composer)] md:static md:z-auto md:h-full md:max-h-none md:w-[300px] md:shrink-0 md:rounded-none md:border-t-0 md:border-l"
-    >
-      <WireframePageInspector
-        key={selectedWireframePage.pageId}
-        page={selectedWireframePage}
-        nodes={activeNodes}
-        selectedSectionId={wireframe.selectedSectionId}
-        onClose={() => wireframe.selectPage(null)}
-        onClearSection={wireframe.clearSectionSelection}
-      />
-    </aside>
-  ) : null
-
-  const activeInspector = scopeView === 'wireframe' ? wireframeInspectorPanel : mapInspectorPanel
-
   return (
     <>
       <CanvasShell
         projectName={displayProjectName}
         saveStatus={activeSaveStatus}
-        scopeView={scopeView}
         banner={activeBanner}
-        inspectorAside={activeInspector}
+        inspectorAside={mapInspectorPanel}
         isScopePending={!featuresReady}
-        onScopeViewChange={(nextView) => {
-          const apply = () => {
-            setScopeView(nextView)
-            if (nextView !== scopeView) onScopeViewPersist?.(nextView)
-          }
-          if (
-            nextView !== 'wireframe' ||
-            projectService !== serverProjectService ||
-            referenceMode ||
-            !canvasState ||
-            saveStatus === 'saved'
-          ) {
-            apply()
-            return
-          }
-          void persistCanvasNow(canvasState).then((saved) => {
-            if (saved) apply()
-          })
-        }}
         onSaveAndExit={handleSaveAndExit}
         onGeneratePrd={() => void executePrdGeneration()}
         isGeneratingPrd={generation.isActive('prd')}
@@ -832,9 +699,6 @@ function FeatureCanvasPageContent({
             : async (stage) => {
                 if (canvasState && saveStatus === 'dirty') {
                   await persistCanvasNow(canvasState)
-                }
-                if (wireframe.state && wireframe.saveStatus !== 'saved') {
-                  await wireframe.persistNow()
                 }
                 await navigate({
                   to:
@@ -876,37 +740,7 @@ function FeatureCanvasPageContent({
           </div>
         ) : null}
 
-        {scopeView === 'wireframe' &&
-        projectService === serverProjectService &&
-        wireframe.state &&
-        canvasState &&
-        wireframe.state.sourceRevision !== canvasState.hierarchyRevision ? (
-          <p
-            role="status"
-            className="absolute top-3 left-3 z-10 rounded-md bg-surface p-2 text-sm text-foreground-secondary"
-          >
-            This Wireframe refers to an earlier Features Map.
-          </p>
-        ) : null}
-        {scopeView === 'wireframe' ? (
-          <WireframeWorkspaceView
-            workspace={wireframe}
-            device={resolveSkeletonDevice({
-              platform: wireframe.snapshot?.platform ?? null,
-              savedDevice:
-                wireframe.state?.pages.find((page) => page.pageId === wireframe.selectedPageId)
-                  ?.device ??
-                wireframe.state?.pages[0]?.device ??
-                null,
-            })}
-            featuresReady={featuresReady}
-            featuresFailed={featuresFailed}
-            onRetryFeatures={scopeGeneration.retry}
-            onOpenMap={() => setScopeView('map')}
-            onError={(message) => setInlineToast(message)}
-            readOnly={referenceMode}
-          />
-        ) : featuresReady && counts.moduleCount > 0 ? (
+        {featuresReady && counts.moduleCount > 0 ? (
           <FeatureFlow
             nodes={activeNodes}
             positions={canvasState?.positions ?? {}}
@@ -958,43 +792,6 @@ function FeatureCanvasPageContent({
           </div>
         )}
       </CanvasShell>
-      <AlertDialog
-        open={pendingWireframeSpecStart !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingWireframeSpecStart(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Generate Spec without a Wireframe?</AlertDialogTitle>
-            <AlertDialogDescription>
-              No Wireframe has been created for this scope. Generate the Spec from the Features Map
-              only, or go back and create a Wireframe first.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setPendingWireframeSpecStart(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => {
-                const pending = pendingWireframeSpecStart
-                if (!pending) return
-                setPendingWireframeSpecStart(null)
-                void beginSpecGeneration(pending.project, pending.canvasState, true)
-              }}
-            >
-              Generate Spec without Wireframe
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   )
 }

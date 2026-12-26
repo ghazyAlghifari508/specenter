@@ -14,7 +14,6 @@ import {
   InitialPrdHandoffSchema,
   ProjectFeatureCanvasStateSchema,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
-import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
 import {
   parseStoredConfirmedDiscovery,
   parseStoredDiscoveryDraft,
@@ -155,18 +154,6 @@ export function parseStoredFeatureCanvas(row: ProjectRow) {
   const parsed = ProjectFeatureCanvasStateSchema.safeParse(row.featureCanvasState)
   if (!parsed.success || parsed.data.projectId !== row.id) {
     throw new AiOperationError('unavailable', 'Stored Feature Canvas is invalid.', {
-      retryable: false,
-    })
-  }
-  return parsed.data
-}
-
-/** Runtime-parses a stored Wireframe; corrupted data is `unavailable`. */
-export function parseStoredWireframe(row: ProjectRow) {
-  if (row.wireframeState === null || row.wireframeState === undefined) return null
-  const parsed = ProjectWireframeStateSchema.safeParse(row.wireframeState)
-  if (!parsed.success || parsed.data.projectId !== row.id) {
-    throw new AiOperationError('unavailable', 'Stored Wireframe is invalid.', {
       retryable: false,
     })
   }

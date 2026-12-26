@@ -38,10 +38,8 @@ import type {
   SaveTaskGenerationResultRequest,
   SaveTaskWorkspaceRequest,
   SaveTechStackDraftRequest,
-  SaveWireframeRequest,
   UpdateDesignContentRequest,
   UpdateDesignLayoutRequest,
-  UpdateWireframeCanvasRequest,
   MutateBuildPlanRequest,
   MutateBuildProgressRequest,
 } from '@/services/projects'
@@ -299,56 +297,6 @@ export function applySaveFeatureCanvas(
             featureItems: moduleNodes.slice(0, 4).map((module) => module.title),
             guidanceText: `${featureNodes.length} top-level features organized across ${moduleNodes.length} modules.`,
           },
-  }
-}
-
-export function applySaveWireframe(
-  existing: ProjectRecord,
-  request: SaveWireframeRequest,
-  nowIso: string,
-): ProjectRecord {
-  if (existing.lifecycle === 'archived') {
-    throw new Error('Archived projects cannot be edited.')
-  }
-  if (hasCommittedPrd(existing)) {
-    throw new PlanningWorkflowLockedError()
-  }
-  if (request.wireframeState.projectId !== request.projectId) {
-    throw new Error('Wireframe does not belong to this project.')
-  }
-  return {
-    ...existing,
-    updatedAt: nowIso,
-    wireframeState: {
-      ...request.wireframeState,
-      updatedAt: nowIso,
-    },
-  }
-}
-
-export function applyUpdateWireframeCanvas(
-  existing: ProjectRecord,
-  request: UpdateWireframeCanvasRequest,
-  nowIso: string,
-): ProjectRecord {
-  if (existing.lifecycle === 'archived') {
-    throw new Error('Archived projects cannot be edited.')
-  }
-  if (hasCommittedPrd(existing)) {
-    throw new PlanningWorkflowLockedError()
-  }
-  const wireframe = existing.wireframeState
-  if (!wireframe) {
-    throw new Error('No wireframe exists for this project.')
-  }
-  return {
-    ...existing,
-    updatedAt: nowIso,
-    wireframeState: {
-      ...wireframe,
-      canvasState: request.canvasState,
-      updatedAt: nowIso,
-    },
   }
 }
 

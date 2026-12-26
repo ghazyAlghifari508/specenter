@@ -137,7 +137,6 @@ describe('Design screen manifest model tolerance', () => {
       screenType: 'page',
       featureIds: [],
       acceptanceCriterionIds: [],
-      wireframePageRefs: [],
       device: 'desktop',
       interactions: [],
     })

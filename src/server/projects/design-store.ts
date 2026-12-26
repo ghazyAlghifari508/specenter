@@ -343,7 +343,6 @@ export async function acceptDesignGenerationRow(
     if (!parsedInput.success) return failed('invalid')
     const expected = parsedInput.data
     const canvas = row.featureCanvasState
-    const wireframeRevision = row.wireframeState?.revision ?? null
     const drift: string[] = []
     if (expected.projectId !== row.id) drift.push('projectId')
     if (expected.expectedProjectRevision !== row.revision) drift.push('projectRevision')
@@ -367,7 +366,6 @@ export async function acceptDesignGenerationRow(
     if (expected.expectedFeatureHierarchyRevision !== (canvas?.hierarchyRevision ?? '')) {
       drift.push('featureHierarchyRevision')
     }
-    if (expected.expectedWireframeRevision !== wireframeRevision) drift.push('wireframeRevision')
     if (
       !directionRow ||
       expected.designDirectionId !== directionRow.direction.id ||
@@ -385,7 +383,6 @@ export async function acceptDesignGenerationRow(
       references.data.acceptanceCriteriaDocumentId !== ac.id ||
       references.data.acceptanceCriteriaRevision !== ac.revision ||
       references.data.featureHierarchyRevision !== (canvas?.hierarchyRevision ?? '') ||
-      references.data.wireframeRevision !== wireframeRevision ||
       references.data.designDirectionId !== directionRow?.direction.id ||
       references.data.designDirectionRevision !== directionRow?.revision ||
       payload.directionId !== directionRow?.direction.id ||

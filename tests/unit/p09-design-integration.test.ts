@@ -101,7 +101,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               screenType: 'application',
               featureIds: [featureId],
               acceptanceCriterionIds: criterionId ? [criterionId] : [],
-              wireframePageRefs: [],
               device: 'desktop',
               interactions: ['Open a plot', 'Record a planting'],
             },
@@ -190,7 +189,7 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     // ── Canonical Spec ────────────────────────────────────────────────────
     const startedSpec = await startSpecGenerationForAccount(
       actor.accountId,
-      { projectId, confirmWithoutWireframe: true },
+      { projectId },
       overrides,
       fakeEnqueue,
     )
@@ -641,7 +640,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               screenType: 'application',
               featureIds: [fixture.featureId],
               acceptanceCriterionIds: [fixture.criterionId],
-              wireframePageRefs: [],
               device: 'desktop',
               interactions: [],
             },
@@ -703,7 +701,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               screenType: 'application',
               featureIds: manifestCalls === 1 ? ['invented_feature'] : [fixture.featureId],
               acceptanceCriterionIds: [fixture.criterionId],
-              wireframePageRefs: [],
               device: 'desktop',
               interactions: [],
             },
@@ -769,7 +766,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               screenType: 'application',
               featureIds: [fixture.featureId],
               acceptanceCriterionIds: [fixture.criterionId],
-              wireframePageRefs: [],
               device: 'desktop',
               interactions: [],
             },
@@ -884,7 +880,7 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     }
     const specStart = await startSpecGenerationForAccount(
       actor.accountId,
-      { projectId, confirmWithoutWireframe: true },
+      { projectId },
       deterministicOverrides,
       fakeEnqueue,
     )
@@ -942,7 +938,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               screenType: 'application',
               featureIds: [fixture.featureId],
               acceptanceCriterionIds: criterionId ? [criterionId] : [],
-              wireframePageRefs: [],
               device: 'desktop',
               interactions: ['Open a plot'],
             },
@@ -953,7 +948,6 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
               screenType: 'detail',
               featureIds: [fixture.featureId],
               acceptanceCriterionIds: criterionId ? [criterionId] : [],
-              wireframePageRefs: [],
               device: 'desktop',
               interactions: ['Record planting'],
             },

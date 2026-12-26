@@ -126,7 +126,6 @@ an opt-in `stream` option used by Spec, AC and Build generation.
 | `ac.generate-criteria`                   | worker, project-scoped                | 180s    | 14000             | 3                          |
 | `design.generate-screens`                | worker, project-scoped (multi-call)   | 420s    | 12000 per call    | 2 per call, 14 calls total |
 | `build.generate-plan`                    | worker, project-scoped                | 300s    | 16000             | 3                          |
-| `wireframe.generate-structure`           | interactive, project-scoped           | 90s     | 8000              | 3                          |
 | `workspace.assist`                       | interactive, account/project-scoped   | 90s     | 12000             | 2                          |
 | `discovery.generate-adaptive-questions`  | retired (historical rows only)        | 45s     | 4500              | 3                          |
 
@@ -356,7 +355,7 @@ Safe failure reasons (`src/schemas/ai.ts`, mapping in `src/server/ai/errors.ts`)
 `session`, `restricted`, `invalid`, `not-found`, `archived`, `planning-locked`,
 `stale`, `conflict`, `in-progress`, `cancelled`, `timeout`, `configuration`,
 `provider`, `network`, `rate-limited`, `invalid-output`, `concurrency-limit`,
-`usage-limit`, `unavailable`, `interrupted`, `wireframe-decision-required`.
+`usage-limit`, `unavailable`, `interrupted`.
 Clients receive fixed safe
 messages; raw provider bodies, credentials, headers, prompts, and project
 content are not logged or returned. Pino summaries include operation

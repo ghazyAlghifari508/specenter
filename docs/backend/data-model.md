@@ -4,7 +4,7 @@
 
 This document defines the logical persistence model for Specenter's production backend. It covers entity definitions, data dictionary, ER diagrams, ownership, constraints, indexing rationale, versioning strategy, deletion behavior, and sensitivity classification.
 
-> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`), the P04 canonical `projects` entity, P05 Discovery/Tech Stack artifacts stored on `projects`, P06 AI execution/usage tables, P07 Feature Canvas/Wireframe/Initial PRD Handoff columns, P08 canonical Spec/AC documents plus immutable versions (`prd_documents`, `prd_versions`, `ac_documents`, `ac_versions`), P09 canonical Design Direction, artifacts and immutable versions (`design_directions`, `design_artifacts`, `design_versions`), and P10 canonical Build artifacts and immutable versions (`task_artifacts`, `task_versions`) are implemented today (migrations `0000`–`0010`). Discovery drafts, confirmed Discovery, Tech Stack drafts, and Feature Generation handoffs are project-owned JSONB columns on `projects` (not separate tables). Spec, AC, Design and Build workspace _documents and versions_ are separate tables; their conversation/proposal state remains deferred. Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P10" for the actual schema.
+> **Implementation status:** P03 authentication/account entities (`user`, `session`, `account`, `verification`, `accounts`, `onboarding_preferences`), the P04 canonical `projects` entity, P05 Discovery/Tech Stack artifacts stored on `projects`, P06 AI execution/usage tables, P07 Feature Canvas/Initial PRD Handoff columns, P08 canonical Spec/AC documents plus immutable versions (`prd_documents`, `prd_versions`, `ac_documents`, `ac_versions`), P09 canonical Design Direction, artifacts and immutable versions (`design_directions`, `design_artifacts`, `design_versions`), and P10 canonical Build artifacts and immutable versions (`task_artifacts`, `task_versions`) are implemented today (migrations `0000`–`0010`). Discovery drafts, confirmed Discovery, Tech Stack drafts, and Feature Generation handoffs are project-owned JSONB columns on `projects` (not separate tables). Spec, AC, Design and Build workspace _documents and versions_ are separate tables; their conversation/proposal state remains deferred. Every other entity below is a conceptual future entity owned by a later phase. See "Implemented in P03–P10" for the actual schema.
 
 ## Entity Inventory
 
@@ -32,32 +32,30 @@ Better Auth with Drizzle adapter manages the following tables. These are referen
 | 7   | `tech_stack_drafts`             | Tech Stack         | P05 (IMPLEMENTED as project column)              | `projects.tech_stack_draft` (`ProjectTechStackDraftSchema`)              |
 | 8   | `feature_generation_handoffs`   | Tech Stack         | P05 (IMPLEMENTED as project column)              | `projects.feature_generation_handoff` (`FeatureGenerationHandoffSchema`) |
 | 9   | `projects.feature_canvas_state` | Feature Canvas     | P07                                              | ProjectFeatureCanvasStateSchema                                          |
-| 10  | `projects.wireframe_state`      | Feature Canvas     | P07                                              | ProjectWireframeStateSchema                                              |
-| 10a | `projects.wireframe_decision`   | Feature Canvas     | R03                                              | WireframeDecisionSchema (explicit Spec include/skip decision)             |
-| 11  | `prd_documents`                 | PRD                | P08                                              | PrdDocumentSchema                                                        |
-| 12  | `prd_versions`                  | PRD                | P08                                              | PrdVersionSchema                                                         |
-| 13  | `prd_workspace_states`          | PRD                | P08                                              | ProjectPrdWorkspaceStateSchema                                           |
-| 14  | `acceptance_criteria_documents` | AC                 | P08                                              | AcGeneratedDocumentSchema                                                |
-| 15  | `ac_versions`                   | AC                 | P08                                              | AcVersionSchema                                                          |
-| 16  | `ac_workspace_states`           | AC                 | P08                                              | AcWorkspaceStateSchema                                                   |
-| 17  | `design_artifacts`              | Design             | P09 (IMPLEMENTED)                                | ProjectDesignArtifactSchema                                              |
-| 18  | `design_proposals`              | Design             | Deferred (Assistant)                             | DesignProposalSchema (browser overlay)                                   |
-| 19  | `design_history`                | Design             | P09 (IMPLEMENTED as `design_versions`)           | DesignHistoryEntrySchema                                                 |
-| 20  | `task_plans`                    | Build              | P10 (IMPLEMENTED as `task_artifacts`)            | TaskGenerationResultSchema                                               |
-| 21  | `tasks`                         | Build              | P10 (IMPLEMENTED inside `task_artifacts.tasks`)  | ImplementationTaskSchema                                                 |
-| 22  | `task_versions`                 | Build              | P10 (IMPLEMENTED)                                | TaskVersionSchema                                                        |
-| 23  | `task_workspace_states`         | Build              | P10 (IMPLEMENTED as artifact + deferred overlay) | TaskWorkspaceStateSchema                                                 |
-| 24  | `assistant_conversations`       | Assistant          | P08–P10                                          | ProjectAssistantConversationSchema                                       |
-| 25  | `assistant_proposals`           | Assistant          | P08–P10                                          | Proposal schemas (PRD/AC/Design/Tasks)                                   |
-| 26  | `execution_operations`          | AI Execution       | P06                                              | AI operation tracking requirements                                       |
-| 27  | `subscriptions`                 | Billing            | P12                                              | BillingSubscriptionSchema                                                |
-| 28  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full)                    | UsageBalanceSchema                                                       |
-| 29  | `usage_records`                 | Billing            | P06 (foundation)                                 | Usage accounting requirements                                            |
-| 30  | `transactions`                  | Billing            | P12                                              | BillingTransactionSchema                                                 |
-| 31  | `payment_methods`               | Billing            | P12                                              | PaymentMethodSchema                                                      |
-| 32  | `invoices`                      | Billing            | P12                                              | DemoInvoiceSchema                                                        |
-| 33  | `plan_definitions`              | Billing            | P12                                              | PLAN_CATALOG                                                             |
-| 34  | `extra_usage_packages`          | Billing            | P12                                              | EXTRA_USAGE_PACKAGES                                                     |
+| 10  | `prd_documents`                 | PRD                | P08                                              | PrdDocumentSchema                                                        |
+| 11  | `prd_versions`                  | PRD                | P08                                              | PrdVersionSchema                                                         |
+| 12  | `prd_workspace_states`          | PRD                | P08                                              | ProjectPrdWorkspaceStateSchema                                           |
+| 13  | `acceptance_criteria_documents` | AC                 | P08                                              | AcGeneratedDocumentSchema                                                |
+| 14  | `ac_versions`                   | AC                 | P08                                              | AcVersionSchema                                                          |
+| 15  | `ac_workspace_states`           | AC                 | P08                                              | AcWorkspaceStateSchema                                                   |
+| 16  | `design_artifacts`              | Design             | P09 (IMPLEMENTED)                                | ProjectDesignArtifactSchema                                              |
+| 17  | `design_proposals`              | Design             | Deferred (Assistant)                             | DesignProposalSchema (browser overlay)                                   |
+| 18  | `design_history`                | Design             | P09 (IMPLEMENTED as `design_versions`)           | DesignHistoryEntrySchema                                                 |
+| 19  | `task_plans`                    | Build              | P10 (IMPLEMENTED as `task_artifacts`)            | TaskGenerationResultSchema                                               |
+| 20  | `tasks`                         | Build              | P10 (IMPLEMENTED inside `task_artifacts.tasks`)  | ImplementationTaskSchema                                                 |
+| 21  | `task_versions`                 | Build              | P10 (IMPLEMENTED)                                | TaskVersionSchema                                                        |
+| 22  | `task_workspace_states`         | Build              | P10 (IMPLEMENTED as artifact + deferred overlay) | TaskWorkspaceStateSchema                                                 |
+| 23  | `assistant_conversations`       | Assistant          | P08–P10                                          | ProjectAssistantConversationSchema                                       |
+| 24  | `assistant_proposals`           | Assistant          | P08–P10                                          | Proposal schemas (PRD/AC/Design/Tasks)                                   |
+| 25  | `execution_operations`          | AI Execution       | P06                                              | AI operation tracking requirements                                       |
+| 26  | `subscriptions`                 | Billing            | P12                                              | BillingSubscriptionSchema                                                |
+| 27  | `usage_balances`                | Billing            | P06 (foundation) / P12 (full)                    | UsageBalanceSchema                                                       |
+| 28  | `usage_records`                 | Billing            | P06 (foundation)                                 | Usage accounting requirements                                            |
+| 29  | `transactions`                  | Billing            | P12                                              | BillingTransactionSchema                                                 |
+| 30  | `payment_methods`               | Billing            | P12                                              | PaymentMethodSchema                                                      |
+| 31  | `invoices`                      | Billing            | P12                                              | DemoInvoiceSchema                                                        |
+| 32  | `plan_definitions`              | Billing            | P12                                              | PLAN_CATALOG                                                             |
+| 33  | `extra_usage_packages`          | Billing            | P12                                              | EXTRA_USAGE_PACKAGES                                                     |
 
 ### JSONB Artifact Responsibilities (Conceptual Model)
 
@@ -69,7 +67,6 @@ Rather than fully normalizing every nested object, cohesive artifacts that are r
 | `projects`    | `confirmed_discovery` (IMPLEMENTED P05)            | ConfirmedDiscoveryContextSchema          | Confirmed context, server-constructed                                     |
 | `projects`    | `tech_stack_draft` (IMPLEMENTED P05)               | ProjectTechStackDraftSchema              | Editable draft with selections/compatibility                              |
 | `projects`    | `feature_generation_handoff` (IMPLEMENTED P05)     | FeatureGenerationHandoffSchema           | Validated Feature Generation handoff                                      |
-| `projects`    | `wireframe_state`                                  | ProjectWireframeStateSchema              | Complex structured artifact                                               |
 | `projects`    | `acceptance_criteria_generation_result`            | AcceptanceCriteriaGenerationResultSchema | Generated result                                                          |
 | `projects`    | `task_generation_result`                           | TaskGenerationResultSchema               | Generated result                                                          |
 | `projects`    | `design_direction`                                 | ProjectDesignDirectionSchema             | Optional preference (retired: canonical in `design_directions` since P09) |
@@ -245,7 +242,7 @@ Schemas: `src/db/schema/auth.ts`, `src/db/schema/account.ts`, `src/db/schema/pro
 **Sensitivity:** User content — not in telemetry
 **Phase:** P04 (extended by P05)
 
-P05 stores Discovery draft, confirmed Discovery, Tech Stack draft, and Feature Generation handoff as JSONB columns on `projects` with two separate monotonic write revisions (`discovery_write_revision`, `tech_stack_write_revision`). P04 advanced rows without these values are preserved (NULL/0). Deferred workspace artifact fields (Feature Canvas, Wireframe, PRD, AC, Design, Build, assistant state, deferred previews) remain in the transitional browser-local overlay (`specenter.project-artifacts.v1`) until P07–P10 own them; retired P05 fields in legacy overlays are ignored and preserved raw. `mainPreview`/`acceptancePreview`/`taskGraphPreview` in the client contract are derived presentation fields, not canonical columns. See `docs/backend/planning-persistence.md`.
+P05 stores Discovery draft, confirmed Discovery, Tech Stack draft, and Feature Generation handoff as JSONB columns on `projects` with two separate monotonic write revisions (`discovery_write_revision`, `tech_stack_write_revision`). P04 advanced rows without these values are preserved (NULL/0). Deferred workspace artifact fields (Feature Canvas, PRD, AC, Design, Build, assistant state, deferred previews) remain in the transitional browser-local overlay (`specenter.project-artifacts.v1`) until P07–P10 own them; retired P05 fields in legacy overlays are ignored and preserved raw. `mainPreview`/`acceptancePreview`/`taskGraphPreview` in the client contract are derived presentation fields, not canonical columns. See `docs/backend/planning-persistence.md`.
 
 ### Entity: `prd_documents` (IMPLEMENTED in P08)
 
@@ -383,40 +380,40 @@ remain in the browser overlay.
 
 ### Entity: `execution_operations` (IMPLEMENTED in P06)
 
-| Field                | Type          | Nullable | Default           | Description                                                                        |
-| -------------------- | ------------- | -------- | ----------------- | ---------------------------------------------------------------------------------- |
-| id                   | `uuid`        | NOT NULL | gen_random_uuid() | Primary key; stable operation id                                                   |
-| account_id           | `uuid`        | NOT NULL | —                 | FK to `accounts.id` (application owner)                                            |
-| project_id           | `text`        | NULLABLE | NULL              | Optional FK to `projects.id`; null for account-scoped idea analysis                |
-| operation_type       | `text`        | NOT NULL | —                 | One of `AI_OPERATION_TYPE_VALUES`                                                  |
-| execution_mode       | `text`        | NOT NULL | —                 | `interactive` or `worker`                                                          |
-| status               | `text`        | NOT NULL | `queued`          | `queued`, `running`, `succeeded`, `failed`, `cancellation_requested`, `cancelled`  |
-| model_id             | `text`        | NOT NULL | —                 | Server-resolved model id                                                           |
-| provider             | `text`        | NOT NULL | `9router`         | Provider identifier                                                                |
-| request_fingerprint  | `text`        | NOT NULL | —                 | Deterministic request/input hash for idempotency conflicts                         |
-| source_revisions     | `jsonb`       | NOT NULL | `{}`              | Trusted source revision digests captured at start                                  |
-| attempt_count        | `integer`     | NOT NULL | 0                 | Number of provider attempts started                                                |
-| worker_job_id        | `text`        | NULLABLE | NULL              | pg-boss job correlation id (the job id equals the operation id for new dispatches) |
-| execution_owner      | `text`        | NULLABLE | NULL              | P11 execution owner identity                                                       |
-| execution_generation | `integer`     | NOT NULL | 0                 | P11 fencing token advanced on every claim/recovery                                 |
-| lease_expires_at     | `timestamptz` | NULLABLE | NULL              | P11 database-timed execution lease expiry                                          |
-| last_heartbeat_at    | `timestamptz` | NULLABLE | NULL              | P11 last successful lease renewal                                                  |
-| dispatch_attempts    | `integer`     | NOT NULL | 0                 | P11 bounded dispatch attempts                                                      |
-| last_dispatch_at     | `timestamptz` | NULLABLE | NULL              | P11 last dispatch attempt                                                          |
-| recovery_attempts    | `integer`     | NOT NULL | 0                 | P11 bounded recovery attempts                                                      |
-| last_recovery_at     | `timestamptz` | NULLABLE | NULL              | P11 last recovery transition                                                       |
-| interruption_reason  | `text`        | NULLABLE | NULL              | P11 recovery reason (e.g. `ambiguous-provider-execution`)                          |
-| executable_input     | `jsonb`       | NULLABLE | NULL              | Validated worker input (server-computed revisions only; added in 0005)             |
-| result               | `jsonb`       | NULLABLE | NULL              | Validated result payload `{ operationType, result }`                               |
+| Field                | Type          | Nullable | Default           | Description                                                                                                    |
+| -------------------- | ------------- | -------- | ----------------- | -------------------------------------------------------------------------------------------------------------- |
+| id                   | `uuid`        | NOT NULL | gen_random_uuid() | Primary key; stable operation id                                                                               |
+| account_id           | `uuid`        | NOT NULL | —                 | FK to `accounts.id` (application owner)                                                                        |
+| project_id           | `text`        | NULLABLE | NULL              | Optional FK to `projects.id`; null for account-scoped idea analysis                                            |
+| operation_type       | `text`        | NOT NULL | —                 | One of `AI_OPERATION_TYPE_VALUES`                                                                              |
+| execution_mode       | `text`        | NOT NULL | —                 | `interactive` or `worker`                                                                                      |
+| status               | `text`        | NOT NULL | `queued`          | `queued`, `running`, `succeeded`, `failed`, `cancellation_requested`, `cancelled`                              |
+| model_id             | `text`        | NOT NULL | —                 | Server-resolved model id                                                                                       |
+| provider             | `text`        | NOT NULL | `9router`         | Provider identifier                                                                                            |
+| request_fingerprint  | `text`        | NOT NULL | —                 | Deterministic request/input hash for idempotency conflicts                                                     |
+| source_revisions     | `jsonb`       | NOT NULL | `{}`              | Trusted source revision digests captured at start                                                              |
+| attempt_count        | `integer`     | NOT NULL | 0                 | Number of provider attempts started                                                                            |
+| worker_job_id        | `text`        | NULLABLE | NULL              | pg-boss job correlation id (the job id equals the operation id for new dispatches)                             |
+| execution_owner      | `text`        | NULLABLE | NULL              | P11 execution owner identity                                                                                   |
+| execution_generation | `integer`     | NOT NULL | 0                 | P11 fencing token advanced on every claim/recovery                                                             |
+| lease_expires_at     | `timestamptz` | NULLABLE | NULL              | P11 database-timed execution lease expiry                                                                      |
+| last_heartbeat_at    | `timestamptz` | NULLABLE | NULL              | P11 last successful lease renewal                                                                              |
+| dispatch_attempts    | `integer`     | NOT NULL | 0                 | P11 bounded dispatch attempts                                                                                  |
+| last_dispatch_at     | `timestamptz` | NULLABLE | NULL              | P11 last dispatch attempt                                                                                      |
+| recovery_attempts    | `integer`     | NOT NULL | 0                 | P11 bounded recovery attempts                                                                                  |
+| last_recovery_at     | `timestamptz` | NULLABLE | NULL              | P11 last recovery transition                                                                                   |
+| interruption_reason  | `text`        | NULLABLE | NULL              | P11 recovery reason (e.g. `ambiguous-provider-execution`)                                                      |
+| executable_input     | `jsonb`       | NULLABLE | NULL              | Validated worker input (server-computed revisions only; added in 0005)                                         |
+| result               | `jsonb`       | NULLABLE | NULL              | Validated result payload `{ operationType, result }`                                                           |
 | progress             | `jsonb`       | NULLABLE | NULL              | R03 bounded provisional snapshot `{ prd?, ac?, design?, build? }`; cleared on terminal states (migration 0015) |
-| progress_updated_at  | `timestamptz` | NULLABLE | NULL              | R03 last progress write timestamp                                                  |
-| error_code           | `text`        | NULLABLE | NULL              | Safe failure classification                                                        |
-| error_message        | `text`        | NULLABLE | NULL              | Safe error message                                                                 |
-| error_detail         | `text`        | NULLABLE | NULL              | R03 safe drifted-field diagnostic (never content or provider payloads)             |
-| created_at           | `timestamptz` | NOT NULL | now()             | Server timestamp                                                                   |
-| started_at           | `timestamptz` | NULLABLE | NULL              | First claim timestamp                                                              |
-| completed_at         | `timestamptz` | NULLABLE | NULL              | Terminal timestamp (coherence check with status)                                   |
-| cancelled_at         | `timestamptz` | NULLABLE | NULL              | Present only when `status = 'cancelled'`                                           |
+| progress_updated_at  | `timestamptz` | NULLABLE | NULL              | R03 last progress write timestamp                                                                              |
+| error_code           | `text`        | NULLABLE | NULL              | Safe failure classification                                                                                    |
+| error_message        | `text`        | NULLABLE | NULL              | Safe error message                                                                                             |
+| error_detail         | `text`        | NULLABLE | NULL              | R03 safe drifted-field diagnostic (never content or provider payloads)                                         |
+| created_at           | `timestamptz` | NOT NULL | now()             | Server timestamp                                                                                               |
+| started_at           | `timestamptz` | NULLABLE | NULL              | First claim timestamp                                                                                          |
+| completed_at         | `timestamptz` | NULLABLE | NULL              | Terminal timestamp (coherence check with status)                                                               |
+| cancelled_at         | `timestamptz` | NULLABLE | NULL              | Present only when `status = 'cancelled'`                                                                       |
 
 **Constraints:** status/mode/attempt_count checks; completion coherence check (terminal statuses require `completed_at`, active statuses forbid it); cancelled timestamp coherence; P11 non-negative generation/dispatch/recovery counters; ownership coherence (`(execution_owner is null) = (lease_expires_at is null)`, and terminal rows have no owner). Indexes: `ix_execution_operations_account_created`, `ix_execution_operations_project_id`, `ix_execution_operations_status`, partial `ix_execution_operations_recovery_candidates` on `started_at` for running/cancellation-requested rows, partial `ix_execution_operations_dispatch_candidates` on `created_at` for queued rows. Foreign keys use `ON DELETE restrict` while UD04 retention is unresolved.
 
@@ -545,7 +542,7 @@ Factual per-attempt usage measurement separated from commercial policy (D25/UD02
 
 ### Durable Structured JSONB
 
-- Cohesive artifacts read and written as units: discovery drafts, tech stack drafts, wireframe state, PRD/AC/Design content, task plans.
+- Cohesive artifacts read and written as units: discovery drafts, tech stack drafts, PRD/AC/Design content, task plans.
 - Rationale: these are self-contained documents with no cross-entity query requirements.
 - Schema evolution: add fields to Zod schema, existing JSONB remains compatible.
 - Update granularity: full document replacement for most; Design separates content from layout.
@@ -648,20 +645,20 @@ Ownership is `accounts.id` (never a Better Auth identity).
 One row per account (unique `account_id`). Default Free row initialized
 idempotently.
 
-| Field                  | Type        | Nullable | Description                                     |
-| ---------------------- | ----------- | -------- | ----------------------------------------------- |
-| id                     | uuid        | NOT NULL | Primary key                                     |
-| account_id             | uuid        | NOT NULL | FK accounts.id (restrict), unique               |
-| plan_id                | text        | NOT NULL | free, starter, pro, max                         |
-| status                 | text        | NOT NULL | free, active, ending, expired                   |
-| billing_interval       | text        | NULLABLE | monthly, yearly                                 |
-| period_start           | timestamptz | NULLABLE | Paired with period_end                          |
-| period_end             | timestamptz | NULLABLE | Required for paid statuses                      |
-| cancel_at_period_end   | boolean     | NOT NULL | Non-renewal flag                                |
-| scheduled_plan_id      | text        | NULLABLE | Displayed only; execution requires UD09         |
-| source_payment_order_id | uuid       | NULLABLE | Provenance of the current paid period           |
-| revision               | integer     | NOT NULL | Optimistic concurrency (>= 0)                    |
-| created_at/updated_at  | timestamptz | NOT NULL |                                                 |
+| Field                   | Type        | Nullable | Description                             |
+| ----------------------- | ----------- | -------- | --------------------------------------- |
+| id                      | uuid        | NOT NULL | Primary key                             |
+| account_id              | uuid        | NOT NULL | FK accounts.id (restrict), unique       |
+| plan_id                 | text        | NOT NULL | free, starter, pro, max                 |
+| status                  | text        | NOT NULL | free, active, ending, expired           |
+| billing_interval        | text        | NULLABLE | monthly, yearly                         |
+| period_start            | timestamptz | NULLABLE | Paired with period_end                  |
+| period_end              | timestamptz | NULLABLE | Required for paid statuses              |
+| cancel_at_period_end    | boolean     | NOT NULL | Non-renewal flag                        |
+| scheduled_plan_id       | text        | NULLABLE | Displayed only; execution requires UD09 |
+| source_payment_order_id | uuid        | NULLABLE | Provenance of the current paid period   |
+| revision                | integer     | NOT NULL | Optimistic concurrency (>= 0)           |
+| created_at/updated_at   | timestamptz | NOT NULL |                                         |
 
 Checks: valid plan/status/interval, coherent period pair, paid statuses have a
 period end, Free has none, non-negative revision.
@@ -670,24 +667,24 @@ period end, Free has none, non-negative revision.
 
 Internal payment order with an immutable purchase snapshot.
 
-| Field                              | Type        | Nullable | Description                                     |
-| ---------------------------------- | ----------- | -------- | ----------------------------------------------- |
-| id                                 | uuid        | NOT NULL | Primary key                                     |
-| account_id                         | uuid        | NOT NULL | FK accounts.id (restrict)                       |
-| plan_id / billing_interval / purpose | text       | NOT NULL | subscribe/upgrade/renew                         |
-| amount / currency                  | integer/text | NOT NULL | Immutable snapshot of the payable amount        |
-| provider / provider_order_id       | text        | NOT NULL | Midtrans; unique provider order id               |
-| status                             | text        | NOT NULL | created, pending, paid, failed, expired, refunded, partially_refunded, disputed |
-| snap_token / snap_redirect_url     | text        | NULLABLE | Checkout metadata (never logged)                |
-| expires_at                         | timestamptz | NULLABLE |                                                 |
-| idempotency_key                    | text        | NOT NULL | Unique per account                             |
-| purchase_snapshot                  | jsonb       | NOT NULL | Plan, price, currency, policy version           |
-| activation_status                  | text        | NOT NULL | not-required, pending, applied, requires-review |
-| activation_note                    | text        | NULLABLE | Unresolved transition reason                    |
-| provider_status / provider_verified_at | text/timestamptz | NULLABLE | Last verified provider state        |
-| checkout_error                     | text        | NULLABLE | Safe internal code                              |
-| paid_at                            | timestamptz | NULLABLE | Coherent with terminal states                   |
-| created_at/updated_at              | timestamptz | NOT NULL |                                                 |
+| Field                                  | Type             | Nullable | Description                                                                     |
+| -------------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------- |
+| id                                     | uuid             | NOT NULL | Primary key                                                                     |
+| account_id                             | uuid             | NOT NULL | FK accounts.id (restrict)                                                       |
+| plan_id / billing_interval / purpose   | text             | NOT NULL | subscribe/upgrade/renew                                                         |
+| amount / currency                      | integer/text     | NOT NULL | Immutable snapshot of the payable amount                                        |
+| provider / provider_order_id           | text             | NOT NULL | Midtrans; unique provider order id                                              |
+| status                                 | text             | NOT NULL | created, pending, paid, failed, expired, refunded, partially_refunded, disputed |
+| snap_token / snap_redirect_url         | text             | NULLABLE | Checkout metadata (never logged)                                                |
+| expires_at                             | timestamptz      | NULLABLE |                                                                                 |
+| idempotency_key                        | text             | NOT NULL | Unique per account                                                              |
+| purchase_snapshot                      | jsonb            | NOT NULL | Plan, price, currency, policy version                                           |
+| activation_status                      | text             | NOT NULL | not-required, pending, applied, requires-review                                 |
+| activation_note                        | text             | NULLABLE | Unresolved transition reason                                                    |
+| provider_status / provider_verified_at | text/timestamptz | NULLABLE | Last verified provider state                                                    |
+| checkout_error                         | text             | NULLABLE | Safe internal code                                                              |
+| paid_at                                | timestamptz      | NULLABLE | Coherent with terminal states                                                   |
+| created_at/updated_at                  | timestamptz      | NOT NULL |                                                                                 |
 
 Checks: valid plan/interval/purpose/status/activation status, amount > 0,
 currency length, `paid_at` only for paid-family states.
@@ -696,31 +693,31 @@ currency length, `paid_at` only for paid-family states.
 
 Verified provider evidence processing record.
 
-| Field            | Type        | Nullable | Description                                   |
-| ---------------- | ----------- | -------- | --------------------------------------------- |
-| id               | uuid        | NOT NULL | Primary key                                   |
-| payment_order_id | uuid        | NOT NULL | FK payment_orders.id (restrict)                |
-| event_key        | text        | NOT NULL | Unique deterministic deduplication identity   |
-| provider_status  | text        | NOT NULL | Provider transaction status                   |
-| internal_status  | text        | NOT NULL | Internal state after processing               |
-| outcome          | text        | NOT NULL | applied, ignored, rejected, requires-review    |
-| metadata         | jsonb       | NOT NULL | Safe provider metadata only                   |
-| received_at/processed_at | timestamptz | NOT NULL/NULLABLE |                                     |
+| Field                    | Type        | Nullable          | Description                                 |
+| ------------------------ | ----------- | ----------------- | ------------------------------------------- |
+| id                       | uuid        | NOT NULL          | Primary key                                 |
+| payment_order_id         | uuid        | NOT NULL          | FK payment_orders.id (restrict)             |
+| event_key                | text        | NOT NULL          | Unique deterministic deduplication identity |
+| provider_status          | text        | NOT NULL          | Provider transaction status                 |
+| internal_status          | text        | NOT NULL          | Internal state after processing             |
+| outcome                  | text        | NOT NULL          | applied, ignored, rejected, requires-review |
+| metadata                 | jsonb       | NOT NULL          | Safe provider metadata only                 |
+| received_at/processed_at | timestamptz | NOT NULL/NULLABLE |                                             |
 
 ### Entity: `usage_periods`
 
 Commercial usage period per account. `allowance` NULL means unconfigured
 (never unlimited).
 
-| Field                       | Type        | Nullable | Description                        |
-| --------------------------- | ----------- | -------- | ---------------------------------- |
-| id                          | uuid        | NOT NULL | Primary key                        |
-| account_id                  | uuid        | NOT NULL | FK accounts.id (restrict)          |
-| period_start / period_end   | timestamptz | NOT NULL | Unique (account_id, period_start) |
-| policy_version              | text        | NOT NULL | Interpreted with the ledger        |
-| allowance                   | integer     | NULLABLE | Approved allowance or NULL         |
-| reserved / consumed / revision | integer  | NOT NULL | Non-negative counters              |
-| created_at/updated_at       | timestamptz | NOT NULL |                                    |
+| Field                          | Type        | Nullable | Description                       |
+| ------------------------------ | ----------- | -------- | --------------------------------- |
+| id                             | uuid        | NOT NULL | Primary key                       |
+| account_id                     | uuid        | NOT NULL | FK accounts.id (restrict)         |
+| period_start / period_end      | timestamptz | NOT NULL | Unique (account_id, period_start) |
+| policy_version                 | text        | NOT NULL | Interpreted with the ledger       |
+| allowance                      | integer     | NULLABLE | Approved allowance or NULL        |
+| reserved / consumed / revision | integer     | NOT NULL | Non-negative counters             |
+| created_at/updated_at          | timestamptz | NOT NULL |                                   |
 
 Checks: `period_end > period_start`, non-negative allowance/totals.
 
@@ -728,18 +725,18 @@ Checks: `period_end > period_start`, non-negative allowance/totals.
 
 One commercial accounting row per logical AI operation.
 
-| Field            | Type        | Nullable | Description                                  |
-| ---------------- | ----------- | -------- | -------------------------------------------- |
-| id               | uuid        | NOT NULL | Primary key                                  |
-| account_id       | uuid        | NOT NULL | FK accounts.id (restrict)                    |
-| usage_period_id  | uuid        | NOT NULL | FK usage_periods.id (restrict)               |
-| operation_id     | uuid        | NOT NULL | FK execution_operations.id (restrict), unique |
-| entry_type       | text        | NOT NULL | reserved, settled, released                  |
-| unit_amount      | integer     | NOT NULL | Commercial units (>= 0)                      |
-| policy_version   | text        | NOT NULL | Historical interpretation                    |
-| outcome          | text        | NULLABLE | success, failure, cancelled, interrupted, unknown |
-| settled_at       | timestamptz | NULLABLE |                                              |
-| created_at/updated_at | timestamptz | NOT NULL |                                          |
+| Field                 | Type        | Nullable | Description                                       |
+| --------------------- | ----------- | -------- | ------------------------------------------------- |
+| id                    | uuid        | NOT NULL | Primary key                                       |
+| account_id            | uuid        | NOT NULL | FK accounts.id (restrict)                         |
+| usage_period_id       | uuid        | NOT NULL | FK usage_periods.id (restrict)                    |
+| operation_id          | uuid        | NOT NULL | FK execution_operations.id (restrict), unique     |
+| entry_type            | text        | NOT NULL | reserved, settled, released                       |
+| unit_amount           | integer     | NOT NULL | Commercial units (>= 0)                           |
+| policy_version        | text        | NOT NULL | Historical interpretation                         |
+| outcome               | text        | NULLABLE | success, failure, cancelled, interrupted, unknown |
+| settled_at            | timestamptz | NULLABLE |                                                   |
+| created_at/updated_at | timestamptz | NOT NULL |                                                   |
 
 ### Relationships and indexes
 

@@ -47,7 +47,7 @@ pnpm admin bootstrap
   only `accounts.is_admin`, and writes durable operator-attributed audit
   evidence in the same transaction.
 - It is idempotent (`already-administrator` / `not-administrator`).
-- Revocation refuses to remove the final *usable* administrator (flagged, not
+- Revocation refuses to remove the final _usable_ administrator (flagged, not
   deleted, not restricted).
 - It creates no default administrator, password or hardcoded account, and
   grants nothing to the first user, an email domain, a plan or a browser value.
@@ -57,16 +57,16 @@ pnpm admin bootstrap
 `ADMIN_EMAILS` (server-only, comma-separated) is the deployment-level bootstrap
 policy for the owner account. Source: `src/server/admin/bootstrap.ts`.
 
-| Property              | Behavior                                                                                          |
-| --------------------- | ------------------------------------------------------------------------------------------------- |
-| Matching              | Exact full address only, case-insensitive after trim. A display name, a domain or a partial match never grants. |
-| Verification          | The persisted `user.email_verified` must be true **and** equal the session address.                |
-| Authority             | Grant-only. It promotes through `grantAdministrator` (same advisory lock, same audit evidence).    |
-| Timing                | Applied at the administrative authorization boundary, so a listed owner gains access on the next request. |
-| Idempotent            | Yes. A second run reports `already-administrator` and writes no second audit row.                 |
-| Malformed value       | Fails closed: nothing is granted, the count of rejected entries is logged, and production readiness reports an error. |
-| Empty / unset         | Bootstrap disabled. No administrator is created.                                                  |
-| Removal semantics     | Deleting an address from the configuration does **not** revoke access. Revocation stays an explicit audited `pnpm admin revoke`. |
+| Property          | Behavior                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Matching          | Exact full address only, case-insensitive after trim. A display name, a domain or a partial match never grants.                  |
+| Verification      | The persisted `user.email_verified` must be true **and** equal the session address.                                              |
+| Authority         | Grant-only. It promotes through `grantAdministrator` (same advisory lock, same audit evidence).                                  |
+| Timing            | Applied at the administrative authorization boundary, so a listed owner gains access on the next request.                        |
+| Idempotent        | Yes. A second run reports `already-administrator` and writes no second audit row.                                                |
+| Malformed value   | Fails closed: nothing is granted, the count of rejected entries is logged, and production readiness reports an error.            |
+| Empty / unset     | Bootstrap disabled. No administrator is created.                                                                                 |
+| Removal semantics | Deleting an address from the configuration does **not** revoke access. Revocation stays an explicit audited `pnpm admin revoke`. |
 
 `pnpm admin bootstrap` applies the same policy from an operator shell (useful
 before the owner's first request, e.g. during a release). It reports each
@@ -87,20 +87,20 @@ There is one administrator capability set, matching the existing product. It is
 not an enterprise RBAC system and no super-admin role exists. Individual
 actions apply their own domain preconditions and narrow checks:
 
-| Capability               | Access                                                   |
-| ------------------------ | -------------------------------------------------------- |
-| Administrative reads     | Administrator                                            |
-| Account restrictions     | Administrator; never self; never the final usable admin  |
-| Subscription monitoring  | Administrator (read-only)                                |
-| Subscription mutations   | Unavailable pending commercial policy                    |
-| Payment reconciliation   | Administrator through the P12 provider-status boundary   |
-| Activation retry         | Administrator through the P12 activation transaction     |
-| AI operation monitoring  | Administrator                                            |
-| Safe dispatch redrive    | Administrator, eligible queued operations only           |
-| Usage review             | Administrator (records a review, never edits usage)      |
-| Catalog visibility       | Administrator (read-only)                                |
-| Catalog editing          | Unavailable until commercial policy approval             |
-| Provisioning             | Trusted operator CLI only                                |
+| Capability              | Access                                                  |
+| ----------------------- | ------------------------------------------------------- |
+| Administrative reads    | Administrator                                           |
+| Account restrictions    | Administrator; never self; never the final usable admin |
+| Subscription monitoring | Administrator (read-only)                               |
+| Subscription mutations  | Unavailable pending commercial policy                   |
+| Payment reconciliation  | Administrator through the P12 provider-status boundary  |
+| Activation retry        | Administrator through the P12 activation transaction    |
+| AI operation monitoring | Administrator                                           |
+| Safe dispatch redrive   | Administrator, eligible queued operations only          |
+| Usage review            | Administrator (records a review, never edits usage)     |
+| Catalog visibility      | Administrator (read-only)                               |
+| Catalog editing         | Unavailable until commercial policy approval            |
+| Provisioning            | Trusted operator CLI only                               |
 
 No administrative endpoint accepts table names, column names, SQL, arbitrary
 JSON patches, arbitrary operation types or arbitrary target statuses.
@@ -117,29 +117,29 @@ Existing administrative routes are preserved:
 
 `AdminService` methods and their P13 status:
 
-| Method                                               | P13 status                                        |
-| ---------------------------------------------------- | ------------------------------------------------- |
-| `getOverview`                                        | Canonical aggregate queries                       |
-| `listUsers`, `getUser`                                | Canonical account queries                         |
-| `getAccountRestriction`                              | Canonical restriction read                        |
-| `suspendAccount`, `banAccount`, `restoreAccount`      | Supported narrow mutations                        |
-| `listSubscriptions`, `getSubscription`                | Canonical P12 monitoring                          |
-| `grantSubscription`, `extendSubscription`             | Unavailable: commercial policy unapproved         |
-| `changeSubscriptionPlan`                             | Unavailable: UD09 / proration unapproved          |
-| `revokeSubscription`                                 | Unavailable: refund/revocation policy unapproved  |
-| `correctMonthlyUsage`                                | Unavailable: correction policy unapproved         |
-| `listTransactions`, `getTransaction`                  | Canonical payment monitoring                      |
-| `verifyPaymentStatus`                                | Supported via P12 status reconciliation           |
-| `retryActivation`                                    | Supported for verified paid, pending activation   |
-| `listPlans`                                          | Canonical read-only catalog                       |
-| `savePlan`, `archivePlan`                            | Unavailable: pricing is environment-configured    |
-| `listPackages`                                       | Empty: no package catalog exists                  |
-| `savePackage`, `archivePackage`                      | Unavailable: top-ups are unapproved               |
-| `listOperations`, `getOperation`                      | Canonical execution monitoring                    |
-| `retryOperation`                                     | Narrow dispatch reconciliation only               |
-| `reviewOperationUsage`                               | Supported review recorded in audit                |
-| `getSystemHealth`                                    | Evidence-based health                            |
-| `listAuditEntries`                                   | Canonical durable audit history                   |
+| Method                                           | P13 status                                       |
+| ------------------------------------------------ | ------------------------------------------------ |
+| `getOverview`                                    | Canonical aggregate queries                      |
+| `listUsers`, `getUser`                           | Canonical account queries                        |
+| `getAccountRestriction`                          | Canonical restriction read                       |
+| `suspendAccount`, `banAccount`, `restoreAccount` | Supported narrow mutations                       |
+| `listSubscriptions`, `getSubscription`           | Canonical P12 monitoring                         |
+| `grantSubscription`, `extendSubscription`        | Unavailable: commercial policy unapproved        |
+| `changeSubscriptionPlan`                         | Unavailable: UD09 / proration unapproved         |
+| `revokeSubscription`                             | Unavailable: refund/revocation policy unapproved |
+| `correctMonthlyUsage`                            | Unavailable: correction policy unapproved        |
+| `listTransactions`, `getTransaction`             | Canonical payment monitoring                     |
+| `verifyPaymentStatus`                            | Supported via P12 status reconciliation          |
+| `retryActivation`                                | Supported for verified paid, pending activation  |
+| `listPlans`                                      | Canonical read-only catalog                      |
+| `savePlan`, `archivePlan`                        | Unavailable: pricing is environment-configured   |
+| `listPackages`                                   | Empty: no package catalog exists                 |
+| `savePackage`, `archivePackage`                  | Unavailable: top-ups are unapproved              |
+| `listOperations`, `getOperation`                 | Canonical execution monitoring                   |
+| `retryOperation`                                 | Narrow dispatch reconciliation only              |
+| `reviewOperationUsage`                           | Supported review recorded in audit               |
+| `getSystemHealth`                                | Evidence-based health                            |
+| `listAuditEntries`                               | Canonical durable audit history                  |
 
 The production default for every hook and page is the canonical
 `adminService` from `src/services/admin-client.ts`. The prototype
@@ -147,17 +147,17 @@ The production default for every hook and page is the canonical
 
 ## 5. Dashboard metric definitions
 
-| Metric                   | Definition                                                                  |
-| ------------------------ | --------------------------------------------------------------------------- |
-| Total users              | Non-deleted application accounts, all time                                  |
-| Active paid subscribers  | Subscriptions with paid time still effective at server time                 |
-| Revenue                  | Sum of verified paid payment-order amounts with `paid_at` in the period    |
-| New users                | Accounts registered within the selected period                              |
-| Revenue series           | Monthly buckets of the same verified paid amounts                           |
-| Pending payments         | Payment orders in `created`/`pending`                                        |
-| Failed generations       | Failed AI operations completed in the period                                |
-| CLI sync failures        | Unavailable: real CLI integration is deferred (M22)                         |
-| Subscriptions ending     | Paid subscriptions ending within the next 7 days                             |
+| Metric                  | Definition                                                              |
+| ----------------------- | ----------------------------------------------------------------------- |
+| Total users             | Non-deleted application accounts, all time                              |
+| Active paid subscribers | Subscriptions with paid time still effective at server time             |
+| Revenue                 | Sum of verified paid payment-order amounts with `paid_at` in the period |
+| New users               | Accounts registered within the selected period                          |
+| Revenue series          | Monthly buckets of the same verified paid amounts                       |
+| Pending payments        | Payment orders in `created`/`pending`                                   |
+| Failed generations      | Failed AI operations completed in the period                            |
+| CLI sync failures       | Unavailable: real CLI integration is deferred (M22)                     |
+| Subscriptions ending    | Paid subscriptions ending within the next 7 days                        |
 
 Revenue excludes pending, failed, expired, refunded, partially refunded and
 disputed orders. It is per currency; mixed currencies produce an unavailable
@@ -252,14 +252,14 @@ restriction.
 
 ## 10. System health evidence
 
-| Service               | Evidence                                                                                       |
-| --------------------- | ---------------------------------------------------------------------------------------------- |
-| Application API       | This authenticated request was served                                                          |
-| Database              | A bounded local query (`select 1`)                                                              |
-| Background workers    | `worker_health` heartbeats (fresh ≤ 90 s). Stale evidence is `unknown`, never proof of a worker |
-| AI provider           | Configuration presence only (`unknown` when configured; no probe)                              |
-| Payment integration   | Configuration presence only (`unknown` when configured; no probe)                              |
-| CLI synchronization   | `not-implemented` (M22 deferred)                                                                |
+| Service             | Evidence                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| Application API     | This authenticated request was served                                                           |
+| Database            | A bounded local query (`select 1`)                                                              |
+| Background workers  | `worker_health` heartbeats (fresh ≤ 90 s). Stale evidence is `unknown`, never proof of a worker |
+| AI provider         | Configuration presence only (`unknown` when configured; no probe)                               |
+| Payment integration | Configuration presence only (`unknown` when configured; no probe)                               |
+| CLI synchronization | `not-implemented` (M22 deferred)                                                                |
 
 The worker writes one health row per instance at start, every 30 seconds, and on
 draining/stopped transitions. No real AI generation or payment creation is used

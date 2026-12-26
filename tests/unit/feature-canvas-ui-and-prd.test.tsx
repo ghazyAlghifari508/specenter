@@ -13,8 +13,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeatureCanvasPage } from '@/features/feature-canvas/feature-canvas-page'
 import { buildInitialCanvasStateFromHandoff } from '@/features/feature-canvas/domain/hierarchy-selectors'
-import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
-import type { ProjectWireframeState } from '@/features/wireframe/domain/wireframe-schema'
 import { useFeatureCanvasStore } from '@/features/feature-canvas/store/feature-canvas-store'
 import { PrdWorkspacePage } from '@/features/prd/prd-workspace'
 import { ThemeProvider } from '@/lib/theme'
@@ -30,7 +28,6 @@ import {
 } from '@/services/mock/projects'
 import type { PrdGenerationOutcome, PrdGenerationService } from '@/services/prd-generation'
 import type { ProjectService } from '@/services/projects'
-import type { WireframeGenerationService } from '@/services/wireframe-generation-client'
 import type { TechStackService } from '@/services/tech-stack'
 import { useSessionStore } from '@/stores/session'
 
@@ -185,8 +182,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     simulatePrdOutcome?: PrdGenerationOutcome
     planTier?: 'free' | 'pro' | 'max'
     referenceMode?: boolean
-    wireframeFailure?: boolean
-    wireframeRecovery?: ProjectWireframeState | null
     /** Wraps the editable canvas in the completed-planning guard, like the app route does. */
     withPlanningBoundary?: boolean
   }) {
@@ -194,39 +189,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     })
     const projectService = options.projectService ?? createMockProjectService()
-    const generateWireframeSpy = vi.fn(
-      async ({ projectId: targetProjectId }: { projectId: string }) => {
-        if (options.wireframeFailure) {
-          throw new Error('Wireframe provider unavailable.')
-        }
-        const project = await projectService.getProject({
-          ownerId: TEST_USER.id,
-          projectId: targetProjectId,
-        })
-        const state = project
-          ? resolveProjectWireframe({
-              project,
-              canvasState:
-                project.featureCanvasState ?? useFeatureCanvasStore.getState().canvasState,
-            }).state
-          : null
-        if (!state) throw new Error('Wireframe fixture is unavailable.')
-        return state
-      },
-    )
-    const wireframeGenerationService: WireframeGenerationService = {
-      generateWireframe: generateWireframeSpy,
-      ...(options.wireframeRecovery
-        ? {
-            recoverWireframe: async () => ({
-              operationId: 'op_recovered_wireframe',
-              status: 'succeeded' as const,
-              result: options.wireframeRecovery ?? null,
-            }),
-          }
-        : {}),
-    }
-
     const rootRoute = createRootRoute({
       component: () => (
         <ToastProvider>
@@ -262,7 +224,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
             simulatePrdOutcome={options.simulatePrdOutcome}
             planTier={options.planTier}
             referenceMode={options.referenceMode}
-            wireframeGenerationService={wireframeGenerationService}
           />
         )
       },
@@ -301,10 +262,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       )
     })
     await flushUi(14)
-    return { router, generateWireframeSpy }
+    return { router }
   }
 
-  it('renders Features Map by default and switches between Features Map and Wireframe', async () => {
+  it('renders the Features Map as the single Scope artifact with no Wireframe tab', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
@@ -343,8 +304,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     ).toBe(true)
     expect(container.querySelector('input[aria-label="Search scope"]')).toBeNull()
 
-    // Map is the default view: React Flow canvas renders with Area, Capability,
-    // and Behavior terminology; Explorer is removed.
+    // The two-artifact Scope workspace is gone: no Features Map/Wireframe switcher.
+    expect(container.querySelector('button[role="radio"]')).toBeNull()
+    expect(container.textContent).not.toContain('Wireframe')
+
     expect(container.querySelector('.react-flow__node')).not.toBeNull()
     const selectTool = container.querySelector<HTMLButtonElement>(
       'button[aria-label="Select tool"]',
@@ -376,52 +339,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(findButtonByText(container, 'Undo')).toBeNull()
     expect(findButtonByText(container, 'Redo')).toBeNull()
     expect(findButtonByText(container, 'Save changes')).toBeNull()
-    const viewToggles = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).map((btn) => btn.textContent?.trim())
-    expect(viewToggles).toEqual(['Features Map', 'Wireframe'])
-    expect(viewToggles).not.toContain('Explorer')
-
-    // Wireframe is the second Scope mode and derives screens directly from
-    // the confirmed Features Map.
-    const wireframeToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggle ?? null)
-    await flushUi(10)
-    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
-    expect(container.querySelector('[data-testid="sitemap-canvas"]')).toBeNull()
-    const frames = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-testid="wireframe-frame"]'),
-    )
-    expect(frames).toHaveLength(2)
-    expect(frames.map((frame) => frame.dataset.layout)).toContain('authentication')
-    expect(frames.some((frame) => frame.textContent?.includes('Authentication'))).toBe(true)
-    expect(frames.some((frame) => frame.textContent?.includes('Billing'))).toBe(true)
-    expect(container.querySelector('button[aria-label="Desktop preview"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="Tablet preview"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="Mobile preview"]')).not.toBeNull()
-
-    const frameSelect = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Select frame"]',
-    )
-    await clickElement(frameSelect)
-    await flushUi(3)
-    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')).not.toBeNull()
-    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(true)
-    expect(findButtonByText(container, 'Add section')).toBeNull()
-
-    // Switch back to Features Map.
-    const mapToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Features Map')
-    await clickElement(mapToggle ?? null)
-    await flushUi(6)
-    expect(container.querySelector('.react-flow__node')).not.toBeNull()
     expect(container.querySelector('[data-testid="wireframe-canvas"]')).toBeNull()
   })
 
-  it('renders artifact-specific skeletons while Scope generation is pending and never persists them', async () => {
+  it('renders the artifact skeleton while Scope generation is pending and never persists it', async () => {
     const base = seedFeatureCanvasProject()
     const seededProject = seedFeatureCanvasProject({
       featureGenerationHandoff: null,
@@ -443,24 +364,11 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await renderFeatureCanvasRoute({ projectService })
 
-    // The workspace shell, tabs, and controls stay mounted while generation is
+    // The workspace shell and controls stay mounted while generation is
     // pending; only the canvas content is a skeleton.
-    expect(container.textContent).toContain('Features Map')
-    expect(container.textContent).toContain('Wireframe')
     expect(container.querySelectorAll('[data-skeleton-kind]').length).toBeGreaterThan(0)
     const generateSpec = findButtonByText(container, 'Generate Spec')
     expect(generateSpec?.disabled).toBe(true)
-    expect(container.textContent).not.toContain('Wireframe needs a confirmed Scope')
-
-    const wireframeToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggle ?? null)
-    await flushUi(8)
-
-    expect(container.querySelector('[data-testid="wireframe-skeleton-canvas"]')).not.toBeNull()
-    expect(container.querySelectorAll('[data-wireframe-skeleton-frame]').length).toBeGreaterThan(0)
-    expect(container.textContent).not.toContain('Wireframe needs a confirmed Scope')
 
     // Skeleton presentation is not canonical artifact state.
     const persisted = await projectService.getProject({
@@ -468,72 +376,7 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
       projectId: seededProject.id,
     })
     expect(persisted?.featureCanvasState ?? null).toBeNull()
-    expect(persisted?.wireframeState ?? null).toBeNull()
     expect(useFeatureCanvasStore.getState().canvasState).toBeNull()
-  })
-
-  it('shows a compact inline Wireframe error while keeping the Features Map accessible', async () => {
-    const seededProject = seedFeatureCanvasProject()
-    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
-    const projectService = createMockProjectService()
-
-    await renderFeatureCanvasRoute({ projectService, wireframeFailure: true })
-
-    const wireframeToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggle ?? null)
-    await flushUi(10)
-
-    const inlineError = container.querySelector('[data-testid="canvas-inline-error"]')
-    expect(inlineError?.textContent).toContain("Couldn't generate wireframe.")
-    expect(inlineError?.textContent).toContain('Retry')
-    expect(container.textContent).not.toContain('Wireframe needs a confirmed Scope')
-    expect(container.textContent).not.toContain('Your Features Map is still saved')
-
-    // Features Map remains available through its existing tab.
-    const mapToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Features Map')
-    await clickElement(mapToggle ?? null)
-    await flushUi(6)
-    expect(container.querySelector('.react-flow__node')).not.toBeNull()
-    expect(container.textContent).toContain('Authentication')
-  })
-
-  it('recovers a succeeded Wireframe operation without starting provider execution', async () => {
-    const seededProject = seedFeatureCanvasProject()
-    const canvas = buildInitialCanvasStateFromHandoff(seededProject)
-    if (!canvas) throw new Error('Expected seeded canvas')
-    const recovered = resolveProjectWireframe({
-      project: { ...seededProject, featureCanvasState: canvas },
-    }).state
-    if (!recovered) throw new Error('Expected recovered wireframe state')
-    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
-    const projectService = createMockProjectService()
-
-    const { generateWireframeSpy } = await renderFeatureCanvasRoute({
-      projectService,
-      wireframeRecovery: recovered,
-    })
-
-    const wireframeToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggle ?? null)
-    await flushUi(8)
-
-    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
-    expect(container.querySelectorAll('[data-testid="wireframe-frame"]').length).toBe(
-      recovered.pages.length,
-    )
-    expect(generateWireframeSpy).not.toHaveBeenCalled()
-
-    const persisted = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: seededProject.id,
-    })
-    expect(persisted?.wireframeState?.revision).toBe(recovered.revision)
   })
 
   it('blocks PRD generation for invalid hierarchy and recovers through feature generation', async () => {
@@ -653,30 +496,19 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.textContent).toContain('Generate Spec')
   })
 
-  it('requires an explicit Wireframe decision before generating the Spec', async () => {
+  it('generates the Spec directly from the accepted Features Map with no Wireframe gate', async () => {
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seedFeatureCanvasProject()] })
     const projectService = createMockProjectService()
     const prdService = createMockPrdGenerationService()
 
-    const { router } = await renderFeatureCanvasRoute({
-      projectService,
-      prdService,
-      wireframeFailure: true,
-    })
+    const { router } = await renderFeatureCanvasRoute({ projectService, prdService })
     await flushUi(4)
 
-    // No Wireframe exists because generation failed, so the user must decide
-    // explicitly whether to continue without one.
     await clickElement(findButtonByText(container, 'Generate Spec'))
-    await flushUi(2)
-    expect(document.body.textContent).toContain('Generate Spec without a Wireframe?')
-    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
+    await flushUi(12)
 
-    // Cancel leaves the user on the Features Map without starting generation.
-    await clickElement(findButtonByText(document.body, 'Cancel'))
-    await flushUi(2)
     expect(document.body.textContent).not.toContain('Generate Spec without a Wireframe?')
-    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/features')
+    expect(router.state.location.pathname).toBe('/projects/proj_f13_demo/prd')
   })
 
   it('opens the PRD workspace directly after the initial PRD commit instead of the read-only canvas', async () => {
@@ -692,10 +524,6 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
 
     await clickElement(findButtonByText(container, 'Generate Spec'))
     await flushUi(2)
-    // No Wireframe exists for this project, so Spec generation requires an
-    // explicit canonical decision before registering the operation.
-    expect(document.body.textContent).toContain('Generate Spec without a Wireframe?')
-    await clickElement(findButtonByText(document.body, 'Generate Spec without Wireframe'))
     // Generation navigates to the Spec workspace immediately and keeps the
     // workspace chrome visible while the result is generated and committed.
     const deadline = Date.now() + 6000
@@ -835,11 +663,10 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(container.querySelector('button[aria-label^="Out of scope"]')).toBeNull()
   })
 
-  it('renders reference mode without mutation controls in Features Map and Wireframe', async () => {
+  it('renders reference mode without mutation controls on the Features Map', async () => {
     const seededProject = seedFeatureCanvasProject()
     seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
     const projectService = createMockProjectService()
-    const saveWireframeSpy = vi.spyOn(projectService, 'saveWireframe')
 
     await renderFeatureCanvasRoute({ projectService, referenceMode: true })
     await flushUi(4)
@@ -862,98 +689,12 @@ describe('F13 Feature Canvas Page UI & PRD Handoff', () => {
     expect(findButtonByText(container, 'Exclude from scope')).toBeNull()
     expect(container.querySelector('button[aria-label^="Delete "]')).toBeNull()
 
-    // Wireframe selection, pan, and zoom remain available in read-only mode;
-    // editing and persistence controls stay disabled/hidden.
-    const wireframeToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggle ?? null)
-    await flushUi(8)
-    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
-    const frameSelect = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Select frame"]',
-    )
-    await clickElement(frameSelect)
-    await flushUi(3)
-    expect(container.querySelector<HTMLInputElement>('#wireframe-page-name')?.readOnly).toBe(true)
-    expect(container.querySelector('button[aria-label="Desktop preview"]')).toBeNull()
-    expect(findButtonByText(container, 'Page Settings')).toBeNull()
-    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
-
-    await flushUi(65)
-    expect(saveWireframeSpy).not.toHaveBeenCalled()
+    // Read-only mode never persists a planning write.
     const persisted = await projectService.getProject({
       ownerId: TEST_USER.id,
       projectId: 'proj_f13_demo',
     })
-    expect(persisted?.wireframeState).toBeUndefined()
-  })
-
-  it('shows read-only wireframe details and preserves pages when switching views', async () => {
-    const seededProject = seedFeatureCanvasProject()
-    seedMockProjectLibrary({ ownerId: TEST_USER.id, projects: [seededProject] })
-    const projectService = createMockProjectService()
-
-    await renderFeatureCanvasRoute({ projectService })
-    await flushUi(4)
-    const wireframeToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggle ?? null)
-    await flushUi(10)
-    expect(container.querySelector('[data-testid="wireframe-canvas"]')).not.toBeNull()
-    expect(
-      Array.from(container.querySelectorAll('button')).some(
-        (button) => button.textContent?.trim() === 'Sitemap',
-      ),
-    ).toBe(false)
-
-    const frames = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-testid="wireframe-frame"]'),
-    )
-    expect(frames.length).toBeGreaterThan(0)
-    const frameButton = container.querySelector<HTMLButtonElement>(
-      'button[aria-label^="Select frame"]',
-    )
-    await clickElement(frameButton ?? null)
-    await flushUi(4)
-    const pageNameInput = container.querySelector<HTMLInputElement>('#wireframe-page-name')
-    expect(pageNameInput).not.toBeNull()
-    expect(pageNameInput?.readOnly).toBe(true)
-    expect(container.querySelector<HTMLInputElement>('#wireframe-page-slug')?.readOnly).toBe(true)
-    expect(findButtonByText(container, 'Add section')).toBeNull()
-    expect(findButtonByText(container, 'Page Settings')).toBeNull()
-    expect(container.querySelector('[data-testid="wireframe-section-editor"]')).toBeNull()
-    const originalName = pageNameInput!.value
-
-    await flushUi(70)
-    const persisted = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: 'proj_f13_demo',
-    })
-    const savedPages = persisted?.wireframeState?.pages ?? []
-    expect(savedPages.length).toBeGreaterThan(0)
-    expect(savedPages.some((page) => page.name === originalName)).toBe(true)
-
-    // Switching Features Map -> Wireframe preserves canonical pages without regenerating.
-    const mapToggle = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Features Map')
-    await clickElement(mapToggle ?? null)
-    await flushUi(4)
-    const wireframeToggleAgain = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-    ).find((btn) => btn.textContent?.trim() === 'Wireframe')
-    await clickElement(wireframeToggleAgain ?? null)
-    await flushUi(6)
-    const persistedAfterSwitch = await projectService.getProject({
-      ownerId: TEST_USER.id,
-      projectId: 'proj_f13_demo',
-    })
-    expect(persistedAfterSwitch?.wireframeState?.pages.map((page) => page.pageId)).toEqual(
-      savedPages.map((page) => page.pageId),
-    )
-    expect(container.textContent).toContain(originalName)
+    expect(persisted?.featureCanvasState?.writeRevision ?? 0).toBe(0)
   })
 
   it('shows a compact expandable behavior preview and reveals the full list on demand', async () => {

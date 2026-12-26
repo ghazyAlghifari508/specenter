@@ -78,8 +78,8 @@ export const DesignScreenSchema = z.object({
 export type DesignScreen = z.infer<typeof DesignScreenSchema>
 
 /**
- * Exact canonical provenance of the Spec/AC/Feature/Wireframe/Direction state a
- * Design artifact represents.
+ * Exact canonical provenance of the Spec/AC/Feature/Direction state a Design
+ * artifact represents.
  *
  * `specificationVersionId` and `acceptanceCriteriaVersionId` are retained as
  * required compatibility fields (the existing UI reads them). They are
@@ -109,8 +109,6 @@ export const ProjectDesignSourceReferencesSchema = z.object({
   acceptanceCriteriaSourceMeaningfulPrdRevision: z.string().optional(),
   /** Feature Canvas hierarchy revision at capture. */
   featureHierarchyRevision: z.string().optional(),
-  /** Wireframe content revision at capture (null when no Wireframe exists). */
-  wireframeRevision: z.string().nullable().optional(),
   /** Design Direction content revision at capture. */
   designDirectionRevision: z.string().optional(),
 })

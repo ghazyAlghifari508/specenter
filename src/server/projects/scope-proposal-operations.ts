@@ -9,13 +9,10 @@ import {
 } from '@/schemas/project'
 import { ProjectFeatureCanvasStateSchema } from '@/features/feature-canvas/domain/hierarchy-schema'
 import type { ScopeProposal } from '@/schemas/project-assistant'
-import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
-import { computeWireframeRevision } from '@/features/wireframe/domain/wireframe-revision'
-import { syncWireframeWithScope } from '@/features/wireframe/domain/wireframe-scope-sync'
 import { applyScopeProposalChanges } from '@/features/feature-canvas/domain/scope-proposal'
 import type { ProjectRecordResult } from '@/services/projects'
 import { requireAuthenticatedAccount } from '@/server/auth/request-account'
-import { parseStoredAssistantState, parseStoredConfirmedDiscovery } from './records'
+import { parseStoredAssistantState } from './records'
 import { lockOwnedProjectRow } from './planning-store'
 import { loadWorkspaceProject } from './workspace-records'
 
@@ -62,9 +59,9 @@ function setScopeProposalStatus(
 
 /**
  * Applies one approved scope proposal atomically:
- * ownership + assistant revision + base hierarchy/wireframe revisions,
- * hierarchy validation, stable identities, wireframe reconciliation and
- * proposal status. Spec/AC/Design/Build are never rewritten here; their
+ * ownership + assistant revision + base hierarchy revision, hierarchy
+ * validation, stable identities and proposal status. Spec/AC/Design/Build are
+ * never rewritten here; their
  * source revisions intentionally diverge so review is surfaced downstream.
  */
 export async function applyScopeProposal(
@@ -100,16 +97,7 @@ export async function applyScopeProposal(
       }
       const canvas = ProjectFeatureCanvasStateSchema.safeParse(row.featureCanvasState)
       if (!canvas.success) return { status: 'failed' as const, reason: 'invalid' as const }
-      const wireframe = row.wireframeState
-        ? ProjectWireframeStateSchema.safeParse(row.wireframeState)
-        : null
-      if (wireframe && !wireframe.success) {
-        return { status: 'failed' as const, reason: 'invalid' as const }
-      }
-      if (
-        proposal.baseHierarchyRevision !== canvas.data.hierarchyRevision ||
-        proposal.baseWireframeRevision !== (wireframe?.data.revision ?? null)
-      ) {
+      if (proposal.baseHierarchyRevision !== canvas.data.hierarchyRevision) {
         const outdated = setScopeProposalStatus(assistant, proposal.id, 'outdated')
         const now = new Date()
         const [updated] = await tx
@@ -141,13 +129,6 @@ export async function applyScopeProposal(
       }
       const now = new Date()
       const nowIso = now.toISOString()
-      const nextWireframe = syncWireframeWithScope({
-        wireframe: wireframe?.data ?? null,
-        beforeCanvas: canvas.data,
-        afterCanvas: applied.state,
-        confirmedDiscovery: parseStoredConfirmedDiscovery(row),
-        nowIso,
-      })
       const nextCanvas = {
         ...applied.state,
         writeRevision: (canvas.data.writeRevision ?? 0) + 1,
@@ -160,16 +141,6 @@ export async function applyScopeProposal(
         .update(schema.projects)
         .set({
           featureCanvasState: nextCanvas,
-          ...(nextWireframe
-            ? {
-                wireframeState: {
-                  ...nextWireframe,
-                  writeRevision: (wireframe?.data.writeRevision ?? 0) + 1,
-                  revision: computeWireframeRevision(nextWireframe),
-                  updatedAt: nowIso,
-                },
-              }
-            : {}),
           assistantState: nextAssistant,
           assistantWriteRevision: nextAssistantRevision,
           revision: sql`${schema.projects.revision} + 1`,

@@ -397,22 +397,6 @@ export const serverProjectService: ProjectService = {
     )
   },
 
-  async saveWireframe(request) {
-    return persistPlanningArtifact(
-      request,
-      requireExpectedWriteRevision(request.expectedWriteRevision),
-      { type: 'wireframe', state: request.wireframeState },
-    )
-  },
-
-  async updateWireframeCanvas(request) {
-    return persistPlanningArtifact(
-      request,
-      requireExpectedWriteRevision(request.expectedWriteRevision),
-      { type: 'wireframe-viewport', state: request.canvasState },
-    )
-  },
-
   async completeFeaturesAndGeneratePrd(request) {
     return persistPlanningArtifact(request, requireExpectedRevision(request.expectedRevision), {
       type: 'complete',

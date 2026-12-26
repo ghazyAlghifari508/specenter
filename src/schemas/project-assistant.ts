@@ -197,13 +197,12 @@ export const ScopeProposalSchema = z.object({
   projectId: z.string().min(1),
   target: z.literal('scope').default('scope'),
   baseHierarchyRevision: z.string().min(1),
-  baseWireframeRevision: z.string().min(1).nullable(),
   instruction: z.string().min(1),
   assistantSummary: z.string().min(1),
   changes: z.array(ScopeProposalChangeSchema).min(1).max(40),
   affectedArtifacts: z
-    .array(z.enum(['wireframe', 'spec', 'ac', 'design', 'build']))
-    .default(['wireframe', 'spec', 'ac', 'design', 'build']),
+    .array(z.enum(['spec', 'ac', 'design', 'build']))
+    .default(['spec', 'ac', 'design', 'build']),
   status: ScopeProposalStatusSchema,
   createdAt: z.string(),
 })

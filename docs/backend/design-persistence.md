@@ -47,30 +47,29 @@ existing project contract:
   snapshot when no direction row exists.
 - `designWriteRevision`, `designLayoutRevision`.
 - `designNeedsReview`: derived by `deriveDesignNeedsReview` when captured Spec,
-  AC, feature hierarchy, Wireframe or Direction revisions no longer match.
+  AC, feature hierarchy or Direction revisions no longer match.
 
 Library list responses never load Design HTML or versions. Only workspace detail
 loads them.
 
 ## Revision model
 
-| Concept            | Field                                                       | Meaning                                                        |
-| ------------------ | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| Content identity   | `design_artifacts.content_revision`                         | `computeDesignContentRevision(screens)` (layout excluded)      |
-| Content version    | `design_artifacts.version_id`                               | Advances on every content mutation                             |
-| Content write      | `design_artifacts.write_revision`                           | Monotonic integer; every content mutation requires the value   |
-| Layout write       | `design_artifacts.layout_revision`                          | Monotonic integer; independent of content                      |
-| Direction identity | `design_directions.revision`                                | `computeDesignDirectionRevision(direction)`                    |
-| Version identity   | `design_versions.id` + `sequence`                           | Immutable snapshot identity and deterministic ordering         |
-| Source provenance  | `source_references` (`ProjectDesignSourceReferencesSchema`) | Exact Spec/AC/Feature/Wireframe/Direction revisions at capture |
+| Concept            | Field                                                       | Meaning                                                      |
+| ------------------ | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| Content identity   | `design_artifacts.content_revision`                         | `computeDesignContentRevision(screens)` (layout excluded)    |
+| Content version    | `design_artifacts.version_id`                               | Advances on every content mutation                           |
+| Content write      | `design_artifacts.write_revision`                           | Monotonic integer; every content mutation requires the value |
+| Layout write       | `design_artifacts.layout_revision`                          | Monotonic integer; independent of content                    |
+| Direction identity | `design_directions.revision`                                | `computeDesignDirectionRevision(direction)`                  |
+| Version identity   | `design_versions.id` + `sequence`                           | Immutable snapshot identity and deterministic ordering       |
+| Source provenance  | `source_references` (`ProjectDesignSourceReferencesSchema`) | Exact Spec/AC/Feature/Direction revisions at capture         |
 
 `ProjectDesignSourceReferencesSchema` keeps the required compatibility fields
 `specificationVersionId`/`acceptanceCriteriaVersionId` (they carry the current
 document/artifact revision digests, matching the prototype semantics) and adds
 the exact canonical document ids, content/meaningful revisions, write revisions,
-AC source Spec revisions, feature hierarchy revision, Wireframe revision and
-Direction revision. The latest historical version id is never substituted for
-current content revision.
+AC source Spec revisions, feature hierarchy revision and Direction revision. The
+latest historical version id is never substituted for current content revision.
 
 ## Design Direction
 
@@ -100,21 +99,18 @@ current content revision.
   (`src/server/ai/context.ts`) enforces authenticated ownership, active
   lifecycle, non-deletion and the completed-planning stage.
 - Canonical sources: committed Spec (`prd_documents`), committed AC
-  (`ac_documents`), Feature Canvas (`projects.feature_canvas_state`), optional
-  Wireframe (`projects.wireframe_state`) and the persisted Design Direction.
-  Browser-supplied project, Spec, AC, Wireframe or Design snapshots are never
-  accepted as authority.
+  (`ac_documents`), Feature Canvas (`projects.feature_canvas_state`) and the
+  persisted Design Direction. Browser-supplied project, Spec, AC or Design
+  snapshots are never accepted as authority.
 - AC freshness: if the AC's `sourceMeaningfulPrdRevision` differs from the
   current Spec meaningful revision and the user has not acknowledged that exact
   revision (`acknowledgedPrdRevision`), generation is rejected as `stale`.
   Acknowledgment is not synchronization and is preserved in provenance.
-- Wireframe: a Wireframe that refers to an earlier Features Map is rejected as
-  stale; no Wireframe frames are fabricated.
 - Applicability: `resolveDesignApplicability` keeps the existing behavior for
   UI-bearing and non-UI projects (`invalid` for non-UI generation). The route and
   Build bypass semantics are unchanged.
 - Executable input: `DesignGenerationExecutableInputSchema` stores only
-  server-computed project/Spec/AC/Feature/Wireframe/Direction revisions plus an
+  server-computed project/Spec/AC/Feature/Direction revisions plus an
   optional bounded instruction. It contains no prompt, provider setting, project
   copy or generated HTML.
 - Worker dispatch: `prepareDesignGeneration` in
@@ -130,12 +126,11 @@ current content revision.
 
 1. One bounded manifest call (`DesignScreenManifestSchema`,
    `src/features/design/domain/generation/model-screens.ts`) plans screens with a
-   logical key, name, purpose, type, feature/criterion references, Wireframe
-   references, device, interactions and optional shared visual notes.
-2. The server validates the manifest against canonical feature node ids,
-   criterion ids and existing Wireframe page/section names, assigns stable
-   authoritative ids (`assignDesignScreenId`), and derives viewports from
-   `DESIGN_DEVICE_VIEWPORTS`.
+   logical key, name, purpose, type, feature/criterion references, device,
+   interactions and optional shared visual notes.
+2. The server validates the manifest against canonical feature node ids and
+   criterion ids, assigns stable authoritative ids (`assignDesignScreenId`), and
+   derives viewports from `DESIGN_DEVICE_VIEWPORTS`.
 3. One HTML call per screen (`DesignScreenHtmlSchema`) runs with concurrency 2.
    Each call receives the shared context, the screen plan, the sibling screen
    names as navigation labels and the Design Direction.
@@ -225,8 +220,8 @@ owner-scoped transaction:
    state, preserving later manual edits/layout/restoration.
 6. Verify every executable-input source revision against current canonical
    state (Spec id/document/meaningful/write, AC id/revision/write/source Spec
-   revisions, Feature hierarchy, Wireframe, Direction id/revision) and the
-   result's source references.
+   revisions, Feature hierarchy, Direction id/revision) and the result's source
+   references.
 7. Validate screen ids, feature/criterion references and HTML safety.
 8. Insert the current artifact (write revision 1, layout revision 1,
    deterministic initial layout) and the initial immutable generated version
@@ -308,11 +303,11 @@ Transport: `src/schemas/workspace.ts` â†’ `src/services/project-functions.ts` â†
 ## Source consistency
 
 `deriveDesignNeedsReview` reports mismatch; it never deletes or regenerates
-Design. Meaningful Spec changes, AC changes, Feature scope changes, Wireframe
-changes and Direction changes are detectable. Formatting-only Spec changes use
-the existing meaningful revision semantics. Layout-only Feature/Wireframe/Design
-changes do not invalidate Design. Restoring history restores its historical
-references and does not relabel it synchronized with newer sources.
+Design. Meaningful Spec changes, AC changes, Feature scope changes and Direction
+changes are detectable. Formatting-only Spec changes use the existing meaningful
+revision semantics. Layout-only Feature/Design changes do not invalidate Design.
+Restoring history restores its historical references and does not relabel it
+synchronized with newer sources.
 
 ## P10 source contract
 
@@ -327,7 +322,7 @@ Build generation can consume from the canonical project detail:
 - AC mappings: `screens[].acceptanceCriterionIds`.
 - Source provenance: `screens[].sourceReferences` / artifact
   `sourceReferences` (Spec document id/revisions, AC id/revisions, feature
-  hierarchy, Wireframe, Direction).
+  hierarchy, Direction).
 - Freshness: `designNeedsReview`.
 - Non-UI applicability: `resolveDesignApplicability(project) === 'not-applicable'`.
 

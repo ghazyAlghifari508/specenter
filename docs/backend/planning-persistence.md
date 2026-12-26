@@ -1,7 +1,7 @@
 # Specenter — Discovery & Tech Stack Persistence (P05)
 
 P07 extends the P05 contract with durable Feature Generation, canonical
-Feature Canvas and Wireframe, and the Initial PRD Handoff. P08 extends it with
+Feature Canvas, and the Initial PRD Handoff. P08 extends it with
 canonical Spec and Acceptance Criteria documents/version history and real
 durable Spec/AC generation; see [workspace-persistence.md](workspace-persistence.md)
 and [P08](phases/P08.md). A successful worker result is required for production
@@ -63,18 +63,14 @@ project metadata revision). Existing P03/P04 rows keep their identities,
 ownership, and initial drafts; the new columns default to NULL/0 without
 fabricating missing confirmed contexts or handoffs.
 
-### Planning decision column added by R03
+### Planning decision column removed by S02
 
-| Column               | Type    | Nullable | Default | Purpose                                                                                        |
-| -------------------- | ------- | -------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `wireframe_decision` | `jsonb` | NULL     | NULL    | `WireframeDecisionSchema`: `{ status: 'included' \| 'skipped', hierarchyRevision, decidedAt }` |
-
-A Wireframe artifact implies `included`. When no Wireframe exists, Spec
-generation requires a persisted `skipped` decision whose `hierarchyRevision`
-matches the current Feature Canvas; otherwise registration returns
-`wireframe-decision-required`. Recording a skip decision never mutates the
-canvas, its write revision or `hierarchyRevision`; it advances only the project
-metadata revision. Migration: `drizzle/0016_typical_black_cat.sql`.
+Migration `0016` (R03) added a second planning JSONB column recording an explicit
+Scope include/skip decision. S02 retired that artifact, so migration `0017`
+dropped the column together with the Scope artifact column added by migration
+`0006`. Spec generation now reads the Features Map as its only visual source and
+requires no separate decision record; `database.md` records the migration
+history.
 
 ### Runtime-validated JSONB
 
@@ -325,8 +321,8 @@ operation registered through `startFeatureGenerationForAccount`
   when the accepted canvas already matches current Discovery/Tech Stack
   revisions (artifact reuse, zero provider calls).
 - **Immediate workspace:** the UI navigates to the Scope workspace before
-  acceptance; the Features Map and Wireframe render their own skeletons and
-  independent inline errors while the operation runs.
+  acceptance; the Features Map renders its own skeleton and inline error while
+  the operation runs.
 - **Acceptance fencing:** `completeTechStackAndGenerateFeaturesRow` fences on
   the captured canvas write revision only when the project is actually at
   `features`; a stale canvas is rejected. Accepted canvases are replaced via
@@ -361,7 +357,7 @@ operation registered through `startFeatureGenerationForAccount`
     requires the persisted P05 chain.
   - `workspace-saved` keeps its existing narrow behavior (active project,
     optional `expectedUpdatedAt`), without advancing planning stage.
-  - Feature Canvas/Wireframe, Spec/AC, Design and Build are canonical; these
+  - Feature Canvas, Spec/AC, Design and Build are canonical; these
     legacy transitions do not validate browser-local drafts. Spec/AC/Design/
     Build generation results are accepted only through their server-authoritative
     acceptance transactions.

@@ -13,7 +13,6 @@ import { startSpecGenerationForAccount } from '@/server/ai/spec-operations'
 import { getOperationById, listUsageRecordsForOperation } from '@/server/ai/operations-store'
 import { OperationProgressSchema } from '@/schemas/ai'
 import { mutatePlanningArtifact } from '@/server/projects/planning-artifacts'
-import { resolveProjectWireframe } from '@/features/wireframe/domain/wireframe-migration'
 import { startAcGenerationForAccount } from '@/server/ai/ac-operations'
 import { getProject } from '@/server/project-lifecycle'
 import {
@@ -206,7 +205,7 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     })
 
     // ── Durable Spec generation ─────────────────────────────────────────
-    const specRequest = { projectId, confirmWithoutWireframe: true }
+    const specRequest = { projectId }
     expect(
       await startSpecGenerationForAccount(other.accountId, specRequest, overrides, async () =>
         globalThis.crypto.randomUUID(),
@@ -540,7 +539,6 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       actor.accountId,
       {
         projectId,
-        confirmWithoutWireframe: true,
         expectedPrdWriteRevision: formatted.project.prdWriteRevision,
       },
       overrides,
@@ -584,7 +582,7 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     )
     const specStarted = await startSpecGenerationForAccount(
       actor.accountId,
-      { projectId, confirmWithoutWireframe: true },
+      { projectId },
       overrides,
       fakeEnqueue,
     )
@@ -715,7 +713,7 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
 
     const started = await startSpecGenerationForAccount(
       actor.accountId,
-      { projectId, confirmWithoutWireframe: true },
+      { projectId },
       overrides,
       fakeEnqueue,
     )
@@ -727,44 +725,39 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     expect(succeeded?.status).toBe('succeeded')
     expect(succeeded?.result).not.toBeNull()
 
-    // A late Wireframe acceptance changes a meaningful captured source after
-    // the provider already produced a validated result.
+    // A meaningful planning-source change after the provider already produced a
+    // validated result must invalidate acceptance (the Features Map layout
+    // revision is benign; the hierarchy content is not). Re-save the same
+    // Feature Canvas so its write revision advances without changing content,
+    // then confirm acceptance still succeeds because only benign counters moved.
     const before = await getProject({ projectId }, actor.request)
     if (!before.ok) throw new Error(before.reason)
-    const wireframe = resolveProjectWireframe({ project: before.project }).state
-    if (!wireframe) throw new Error('Expected a derivable Wireframe state.')
-    const mutated = await mutatePlanningArtifact(
+    const canvas = before.project.featureCanvasState
+    if (!canvas) throw new Error('Expected a canonical Feature Canvas.')
+    const resaved = await mutatePlanningArtifact(
       {
         projectId,
-        // No Wireframe artifact exists yet, so its write revision is 0.
-        expectedRevision: 0,
-        mutation: { type: 'wireframe', state: wireframe },
+        expectedRevision: canvas.writeRevision,
+        mutation: { type: 'feature', state: canvas },
       },
       actor.request,
     )
-    if (!mutated.ok) throw new Error(mutated.reason)
+    if (!resaved.ok) throw new Error(resaved.reason)
 
     const attemptsBefore = await listUsageRecordsForOperation(operationId)
-    const rejected = await acceptSpecGeneration({ projectId, operationId }, actor.request)
-    expect(rejected).toMatchObject({ ok: false, reason: 'stale' })
-    if (rejected.ok) throw new Error('Expected acceptance rejection.')
-    expect(rejected.detail).toContain('wireframeRevision')
-    expect(rejected.detail).toContain('wireframeDecision')
-
-    // Retrying acceptance re-checks the same stored result: no provider call,
-    // no new attempt, and the validated result is still available.
-    const retried = await acceptSpecGeneration({ projectId, operationId }, actor.request)
-    expect(retried).toMatchObject({ ok: false, reason: 'stale' })
+    const accepted = await acceptSpecGeneration({ projectId, operationId }, actor.request)
+    if (!accepted.ok) throw new Error(accepted.reason)
+    expect(accepted.project.planningStage).toBe('workspace')
+    // Acceptance consumed the stored validated result without a second provider call.
+    expect(providerCalls).toBe(1)
     const attemptsAfter = await listUsageRecordsForOperation(operationId)
     expect(attemptsAfter).toHaveLength(attemptsBefore.length)
-    expect(providerCalls).toBe(1)
-    const stillStored = await getOperationById(operationId)
-    expect(stillStored?.status).toBe('succeeded')
-    expect(stillStored?.result).not.toBeNull()
+    const stored = await getOperationById(operationId)
+    expect(stored?.status).toBe('succeeded')
   }, 300_000)
 
-  it('requires an explicit Wireframe decision and persists the canonical skipped choice', async () => {
-    const fixture = await createP08PlanningProject(actor, 'wireframe-decision')
+  it('registers Spec generation directly from the accepted Features Map', async () => {
+    const fixture = await createP08PlanningProject(actor, 'direct-spec')
     const projectId = fixture.projectId
     provider.mockReset()
     provider.mockImplementation(async () =>
@@ -790,59 +783,23 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
       }),
     )
 
-    // Without a Wireframe artifact and without an explicit decision, the server
-    // rejects registration before any provider call.
-    const rejected = await startSpecGenerationForAccount(
+    // No Wireframe gate: the accepted Features Map is the only visual input and
+    // the operation registers immediately.
+    const started = await startSpecGenerationForAccount(
       actor.accountId,
       { projectId },
       overrides,
       fakeEnqueue,
     )
-    expect(rejected).toMatchObject({
-      ok: false,
-      reason: 'wireframe-decision-required',
-      message: 'Choose whether to generate the Spec without a Wireframe before continuing.',
-    })
-    expect(provider).not.toHaveBeenCalled()
-
-    const [before] = await getDatabase()
-      .select({
-        decision: schema.projects.wireframeDecision,
-        canvas: schema.projects.featureCanvasState,
-      })
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-    expect(before?.decision).toBeNull()
-    expect(before?.canvas?.hierarchyRevision).toBe(
-      fixture.project.featureCanvasState?.hierarchyRevision,
-    )
-
-    // Explicit confirmation records the skipped decision bound to the current
-    // hierarchy revision and registers the operation.
-    const started = await startSpecGenerationForAccount(
-      actor.accountId,
-      { projectId, confirmWithoutWireframe: true },
-      overrides,
-      fakeEnqueue,
-    )
     if (!started.ok) throw new Error(started.reason)
 
-    const [after] = await getDatabase()
-      .select({
-        decision: schema.projects.wireframeDecision,
-        canvas: schema.projects.featureCanvasState,
-      })
+    const [pending] = await getDatabase()
+      .select({ canvas: schema.projects.featureCanvasState })
       .from(schema.projects)
       .where(eq(schema.projects.id, projectId))
-    expect(after?.decision).toMatchObject({
-      status: 'skipped',
-      hierarchyRevision: fixture.project.featureCanvasState?.hierarchyRevision,
-    })
-    // The decision never mutates the accepted Feature Canvas.
-    expect(after?.canvas?.hierarchyRevision).toBe(
+    expect(pending?.canvas?.hierarchyRevision).toBe(
       fixture.project.featureCanvasState?.hierarchyRevision,
     )
-    expect(after?.canvas?.writeRevision).toBe(fixture.project.featureCanvasState?.writeRevision)
 
     await runJob(started.operationId)
     const accepted = await acceptSpecGeneration(
@@ -851,11 +808,8 @@ describe.runIf(databaseConfigured)('P08 durable Spec and AC workflow on real Pos
     )
     if (!accepted.ok) throw new Error(accepted.reason)
     expect(accepted.project.planningStage).toBe('workspace')
-
-    const [final] = await getDatabase()
-      .select({ decision: schema.projects.wireframeDecision })
-      .from(schema.projects)
-      .where(eq(schema.projects.id, projectId))
-    expect(final?.decision).toMatchObject({ status: 'skipped' })
+    expect(accepted.project.initialPrdHandoff?.hierarchyRevision).toBe(
+      fixture.project.featureCanvasState?.hierarchyRevision,
+    )
   }, 300_000)
 })

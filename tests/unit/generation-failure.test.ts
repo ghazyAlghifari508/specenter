@@ -31,13 +31,13 @@ describe('generation failure recovery mapping', () => {
 
 describe('Spec drift presentation', () => {
   it('names the changed planning stages without leaking content', () => {
-    expect(describeSpecDrift('wireframeRevision')).toEqual(['Wireframe'])
+    expect(describeSpecDrift('hierarchyRevision')).toEqual(['Features Map'])
     expect(describeSpecDrift('hierarchyRevision,handoffFingerprint')).toEqual([
       'Features Map',
       'Scope',
     ])
-    expect(specDriftMessage('wireframeRevision')).toBe(
-      'The Wireframe changed after generation started. Review Scope and try again.',
+    expect(specDriftMessage('hierarchyRevision')).toBe(
+      'The Features Map changed after generation started. Review Scope and try again.',
     )
     expect(specDriftMessage('discoveryRevision,stackRevision')).toContain(
       'Discovery and Tech Stack changed',

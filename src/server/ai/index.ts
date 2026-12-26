@@ -91,7 +91,6 @@ export {
   discoverySourceRevisions,
   parseStoredFeatureCanvas,
   parseStoredInitialPrdHandoff,
-  parseStoredWireframe,
   requireCanonicalConfirmedDiscovery,
   requireDiscoveryPlanningStage,
   resolveAuthorizedAiProject,

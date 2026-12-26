@@ -833,7 +833,6 @@ function TechStackWorkspaceSession({
         await navigate({
           to: '/projects/$projectId/features',
           params: { projectId: project.id },
-          search: { scope: 'map' },
         })
         return
       }
@@ -886,7 +885,6 @@ function TechStackWorkspaceSession({
       void navigate({
         to: '/projects/$projectId/features',
         params: { projectId: project.id },
-        search: { scope: 'map' },
       })
     } catch (error) {
       if (generateTokenRef.current !== token || controller.signal.aborted) {
@@ -933,7 +931,6 @@ function TechStackWorkspaceSession({
         void navigate({
           to: '/projects/$projectId/features',
           params: { projectId: project.id },
-          search: { scope: 'map' },
           replace: true,
         })
       })

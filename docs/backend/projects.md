@@ -205,7 +205,7 @@ at `workspace`. There is no generic patch operation.
 
 Limitations (honest transitional semantics):
 
-- Feature Canvas/Wireframe (P07), Spec/AC (P08) and Design content, direction, layout and history (P09) are canonical PostgreSQL and synchronize across devices. Build workspace state, Assistant conversations/proposals and Design proposal metadata remain browser-local. P10 replaces the remaining Build responsibilities. Discovery and Tech Stack are canonical since P05.
+- Feature Canvas (P07), Spec/AC (P08) and Design content, direction, layout and history (P09) are canonical PostgreSQL and synchronize across devices. Build workspace state, Assistant conversations/proposals and Design proposal metadata remain browser-local. P10 replaces the remaining Build responsibilities. Discovery and Tech Stack are canonical since P05.
 - Remaining planning transitions validate the typed state change, lifecycle, and
   P05 source-chain prerequisites server-side, not the browser-local Build/
   Assistant artifact evidence that triggered them. Those are temporary
@@ -244,7 +244,7 @@ the local environment.
 
 ## Canonical planning artifacts
 
-P07 stores Feature Canvas, Wireframe and Initial PRD Handoff on the project row.
+P07 stores Feature Canvas and Initial PRD Handoff on the project row.
 Canonical reads merge only permitted deferred workspace data on the client.
 `mutatePlanningArtifact` derives the account from the request, locks the owned
 project, validates the mutation and checks the artifact write revision before

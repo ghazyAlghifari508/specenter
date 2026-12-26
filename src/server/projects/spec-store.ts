@@ -562,11 +562,8 @@ export async function acceptSpecGenerationRow(input: {
         techStackDraft: parseStoredTechStackDraft(row),
       })
     } catch (error) {
-      if (error instanceof AiOperationError) {
-        if (error.reason === 'wireframe-decision-required') {
-          return failed('stale', 'wireframeDecision')
-        }
-        if (error.reason === 'stale') return failed('stale', error.detail ?? undefined)
+      if (error instanceof AiOperationError && error.reason === 'stale') {
+        return failed('stale', error.detail ?? undefined)
       }
       throw error
     }
@@ -727,7 +724,6 @@ function buildAcceptedHandoff(
       canvas && typeof canvas.hierarchyRevision === 'string' ? canvas.hierarchyRevision : '',
     discoveryRevision: payload.sourceDiscoveryRevision,
     stackRevision: payload.sourceStackRevision,
-    wireframeRevision: row.wireframeState?.revision ?? null,
     status: 'ready' as const,
     summary:
       payload.summary.slice(0, 600) ||

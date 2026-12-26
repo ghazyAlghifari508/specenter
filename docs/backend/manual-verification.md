@@ -380,7 +380,7 @@ All scenarios are pending; none was executed in a browser during P14 implementat
 
 - Feature: Whole product
 - Preconditions: all earlier pending scenarios reviewed; disposable project.
-- Action: create a project, complete Discovery, Tech Stack, Feature Canvas, Wireframe, Spec, AC, Design and Build; refresh; open in a second browser; export.
+- Action: create a project, complete Discovery, Tech Stack, Features Map, Spec, AC, Design and Build; refresh; open in a second browser; export.
 - Expected: no artifact loss or phantom state; honest deferred assistant behavior; export matches canonical content.
 - Evidence: notes per step.
 - Status: PENDING

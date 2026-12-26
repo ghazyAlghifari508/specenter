@@ -28,8 +28,6 @@ export const DesignScreenManifestItemSchema = z.object({
   featureIds: z.array(z.string().min(1).max(200)).max(50).default([]),
   /** Canonical acceptance criterion ids this screen covers. */
   acceptanceCriterionIds: z.array(z.string().min(1).max(200)).max(50).default([]),
-  /** Wireframe page names/sections this screen follows, when applicable. */
-  wireframePageRefs: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
   device: z.enum(['desktop', 'tablet', 'mobile']).default('desktop'),
   /** Important interactions represented by the screen. */
   interactions: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
@@ -155,12 +153,7 @@ export function normalizeDesignScreenManifestCandidate(raw: unknown): unknown {
       `Screen ${index + 1}`
     if (typeof item.purpose !== 'string') item.purpose = item.name
     if (typeof item.screenType !== 'string' || !item.screenType.trim()) item.screenType = 'page'
-    for (const keyName of [
-      'featureIds',
-      'acceptanceCriterionIds',
-      'wireframePageRefs',
-      'interactions',
-    ]) {
+    for (const keyName of ['featureIds', 'acceptanceCriterionIds', 'interactions']) {
       const value = item[keyName]
       if (typeof value === 'string') {
         item[keyName] = value

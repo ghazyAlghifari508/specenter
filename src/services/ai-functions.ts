@@ -10,7 +10,6 @@ import type {
   RecommendAllDiscoveryAnswersAiResult,
   RecommendDiscoveryAnswerAiResult,
   RecommendTechStackAiResult,
-  RecoverWireframeGenerationResult,
   RetryTechStackCategoryAiResult,
   StartDurableTechStackRecommendationResult,
 } from '@/schemas/ai'
@@ -200,26 +199,6 @@ export const startBuildGenerationFn = createServerFn({ method: 'POST' })
       import('@tanstack/react-start/server'),
     ])
     return startBuildGenerationOperation(data, getRequest())
-  })
-
-export const generateWireframeStructureFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input)
-  .handler(async ({ data }) => {
-    const [{ generateWireframeStructureOperation }, { getRequest }] = await Promise.all([
-      import('@/server/ai/wireframe-generation'),
-      import('@tanstack/react-start/server'),
-    ])
-    return generateWireframeStructureOperation(data, getRequest())
-  })
-
-export const recoverWireframeGenerationFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input)
-  .handler(async ({ data }): Promise<RecoverWireframeGenerationResult> => {
-    const [{ recoverWireframeGenerationOperation }, { getRequest }] = await Promise.all([
-      import('@/server/ai/wireframe-generation'),
-      import('@tanstack/react-start/server'),
-    ])
-    return recoverWireframeGenerationOperation(data, getRequest())
   })
 
 export const assistWorkspaceFn = createServerFn({ method: 'POST' })

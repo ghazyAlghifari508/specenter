@@ -102,7 +102,6 @@ export const InitialPrdHandoffSchema = z.object({
   hierarchyRevision: z.string().min(1),
   discoveryRevision: z.string().min(1),
   stackRevision: z.string().min(1),
-  wireframeRevision: z.string().min(1).nullable().optional(),
   status: z.literal('ready'),
   summary: z.string().min(1),
   sections: z.array(PrdSectionSeedSchema),

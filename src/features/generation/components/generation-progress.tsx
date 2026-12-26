@@ -124,7 +124,6 @@ function GenerationFailurePanel({
   const isInsufficient = action.kind === 'upgrade'
   const isSourceConflict = action.kind === 'review-scope'
   const isPrecondition = action.kind === 'open-stage'
-  const isWireframeConfirmation = action.kind === 'confirm-wireframe-skip'
 
   const reviewScope = () =>
     void navigate({
@@ -140,9 +139,7 @@ function GenerationFailurePanel({
         ? reviewScope
         : action.kind === 'open-stage'
           ? onBack
-          : action.kind === 'confirm-wireframe-skip'
-            ? () => void workflow.startSpecGenerationWithoutWireframe()
-            : () => void workflow.retry(operation.target)
+          : () => void workflow.retry(operation.target)
   const secondaryLabel = isSourceConflict ? null : backLabel
   const message = isInsufficient
     ? operation.canUpgrade
@@ -169,7 +166,7 @@ function GenerationFailurePanel({
             message={message}
             actionLabel={primaryLabel ?? 'Retry'}
             onAction={primaryAction ?? undefined}
-            showActionIcon={!isSourceConflict && !isPrecondition && !isWireframeConfirmation}
+            showActionIcon={!isSourceConflict && !isPrecondition}
           />
         )}
       </div>

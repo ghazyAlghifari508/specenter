@@ -40,7 +40,7 @@ const TOOL_BUTTON_CLASS =
   'inline-flex size-8 items-center justify-center rounded-[7px] transition-colors focus-visible:outline-2 focus-visible:outline-accent'
 
 /**
- * Shared floating canvas toolbar used by Wireframe and Design: tool modes
+ * Shared floating canvas toolbar used by the Features Map and Design: tool modes
  * (Select/Hand plus optional Edit/Arrange), zoom controls and device preview
  * controls share one compact visual language and positioning.
  */

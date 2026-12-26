@@ -6,7 +6,6 @@ export type GenerationFailureActionKind =
   | 'reconnect'
   | 'review-scope'
   | 'open-stage'
-  | 'confirm-wireframe-skip'
   | 'upgrade'
 
 export interface GenerationFailureAction {
@@ -36,12 +35,6 @@ export function resolveGenerationFailureAction(
       return { kind: 'review-scope', label: 'Review scope', retriesSave: false }
     case 'precondition':
       return { kind: 'open-stage', label: 'Open Scope', retriesSave: false }
-    case 'wireframe-decision':
-      return {
-        kind: 'confirm-wireframe-skip',
-        label: 'Continue without Wireframe',
-        retriesSave: false,
-      }
     case 'insufficient-usage':
       return { kind: 'upgrade', label: null, retriesSave: false }
     case 'generation':

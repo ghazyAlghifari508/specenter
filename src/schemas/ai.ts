@@ -32,10 +32,6 @@ import {
   ScopeProposalSchema,
   SelectedProjectAssistantContextSchema,
 } from './project-assistant'
-import {
-  ProjectWireframeStateSchema,
-  type ProjectWireframeState,
-} from '@/features/wireframe/domain/wireframe-schema'
 import { SpecProvisionalDocumentSchema } from '@/features/prd/domain/generation/provisional-document'
 import { AcProvisionalDocumentSchema } from '@/features/ac/domain/generation/provisional-criteria'
 import { BuildProvisionalDocumentSchema } from '@/features/tasks/domain/generation/provisional-plan'
@@ -63,7 +59,6 @@ export const AI_OPERATION_TYPE_VALUES = [
   'ac.generate-criteria',
   'design.generate-screens',
   'build.generate-plan',
-  'wireframe.generate-structure',
   'workspace.assist',
 ] as const
 export const AiOperationTypeSchema = z.enum(AI_OPERATION_TYPE_VALUES)
@@ -107,7 +102,6 @@ export const AI_FAILURE_REASON_VALUES = [
   'usage-limit',
   'unavailable',
   'interrupted',
-  'wireframe-decision-required',
 ] as const
 export const AiFailureReasonSchema = z.enum(AI_FAILURE_REASON_VALUES)
 export type AiFailureReason = z.infer<typeof AiFailureReasonSchema>
@@ -213,20 +207,6 @@ export const WorkspaceAssistConversationMessageSchema = z.object({
   content: z.string().max(4_000),
 })
 
-export const GenerateWireframeStructureInputSchema = z.strictObject({
-  projectId: ProjectIdSchema,
-})
-export type GenerateWireframeStructureInput = z.infer<typeof GenerateWireframeStructureInputSchema>
-
-export type RecoverWireframeGenerationResult =
-  | {
-      ok: true
-      operationId: string | null
-      status: AiOperationStatus | null
-      result: ProjectWireframeState | null
-    }
-  | AiOperationFailure
-
 export const WorkspaceAssistInputSchema = z.strictObject({
   projectId: ProjectIdSchema,
   operationId: AiOperationIdSchema.optional(),
@@ -262,10 +242,6 @@ export const AiOperationResultPayloadSchema = z.discriminatedUnion('operationTyp
   z.object({
     operationType: z.literal('build.generate-plan'),
     result: BuildGenerationResultPayloadSchema,
-  }),
-  z.object({
-    operationType: z.literal('wireframe.generate-structure'),
-    result: ProjectWireframeStateSchema,
   }),
   z.object({
     operationType: z.literal('workspace.assist'),
@@ -471,8 +447,6 @@ export const SpecGenerationExecutableInputSchema = z.strictObject({
   expectedStackRevision: z.string().min(1),
   expectedHierarchyRevision: z.string().min(1),
   expectedCanvasWriteRevision: z.number().int().min(0),
-  expectedWireframeRevision: z.string().min(1).nullable(),
-  expectedWireframeDecision: z.enum(['included', 'skipped']),
   expectedHandoffFingerprint: z.string().min(1),
   /** Present only when an existing Spec document is being regenerated. */
   expectedPrdWriteRevision: z.number().int().min(0).optional(),
@@ -508,12 +482,6 @@ export const StartSpecGenerationInputSchema = z.strictObject({
   /** Present only when regenerating an existing Spec document. */
   expectedPrdWriteRevision: z.number().int().min(0).optional(),
   instruction: z.string().trim().min(1).max(2_000).optional(),
-  /**
-   * Explicit user confirmation to generate the Spec without a Wireframe. The
-   * server persists the canonical skipped decision for the current hierarchy
-   * revision before registering the operation.
-   */
-  confirmWithoutWireframe: z.boolean().optional(),
 })
 export type StartSpecGenerationInput = z.infer<typeof StartSpecGenerationInputSchema>
 
@@ -529,8 +497,8 @@ export type StartAcGenerationInput = z.infer<typeof StartAcGenerationInputSchema
 
 /**
  * Trusted Design generation worker input. Every value is server-computed from
- * canonical PostgreSQL state (current Spec, AC, Feature Canvas, Wireframe and
- * Design Direction) plus bounded preconditions; no project snapshot, prompt,
+ * canonical PostgreSQL state (current Spec, AC, Feature Canvas and Design
+ * Direction) plus bounded preconditions; no project snapshot, prompt,
  * provider setting or generated HTML is stored here.
  */
 export const DesignGenerationExecutableInputSchema = z.strictObject({
@@ -546,7 +514,6 @@ export const DesignGenerationExecutableInputSchema = z.strictObject({
   expectedAcSourcePrdRevision: z.string(),
   expectedAcSourceMeaningfulPrdRevision: z.string(),
   expectedFeatureHierarchyRevision: z.string().min(1),
-  expectedWireframeRevision: z.string().min(1).nullable(),
   designDirectionId: z.string().min(1).max(200),
   designDirectionRevision: z.string().min(1),
   /** Present only when an existing Design artifact is being regenerated. */

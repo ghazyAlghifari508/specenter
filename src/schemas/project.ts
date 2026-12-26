@@ -3,8 +3,6 @@ import {
   InitialPrdHandoffSchema,
   ProjectFeatureCanvasStateSchema,
 } from '@/features/feature-canvas/domain/hierarchy-schema'
-import { ProjectWireframeStateSchema } from '@/features/wireframe/domain/wireframe-schema'
-import { WireframeDecisionSchema } from '@/features/wireframe/domain/wireframe-decision'
 import { AcConversationSchema, AcWorkspaceStateSchema } from './ac'
 import {
   AcceptanceCriteriaGenerationResultSchema,
@@ -186,9 +184,6 @@ export const ProjectRecordSchema = z.object({
   /** Monotonic write revision for account-owned Workspace Assistant metadata. */
   assistantWriteRevision: z.number().int().min(0).optional(),
   featureCanvasState: ProjectFeatureCanvasStateSchema.nullable().optional(),
-  wireframeState: ProjectWireframeStateSchema.nullable().optional(),
-  /** Explicit Wireframe inclusion/skip decision for Spec generation (R03). */
-  wireframeDecision: WireframeDecisionSchema.nullable().optional(),
   initialPrdHandoff: InitialPrdHandoffSchema.nullable().optional(),
   prdWorkspaceState: ProjectPrdWorkspaceStateSchema.nullable().optional(),
   acWorkspaceState: AcWorkspaceStateSchema.nullable().optional(),
@@ -244,8 +239,6 @@ export const CanonicalProjectRecordSchema = ProjectRecordSchema.pick({
   techStackDraft: true,
   featureGenerationHandoff: true,
   featureCanvasState: true,
-  wireframeState: true,
-  wireframeDecision: true,
   initialPrdHandoff: true,
   prdWorkspaceState: true,
   acWorkspaceState: true,

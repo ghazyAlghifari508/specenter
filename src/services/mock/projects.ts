@@ -34,10 +34,8 @@ import {
   applySaveTaskGenerationResult,
   applySaveTaskWorkspace,
   applySaveTechStackDraft,
-  applySaveWireframe,
   applyUpdateDesignContent,
   applyUpdateDesignLayout,
-  applyUpdateWireframeCanvas,
   applyPrototypeBuildPlanMutation,
   applyPrototypeBuildProgressMutation,
 } from '@/features/projects/domain/workspace-mutations'
@@ -69,8 +67,6 @@ import type {
   RenameProjectRequest,
   SaveDiscoveryDraftRequest,
   SaveFeatureCanvasRequest,
-  SaveWireframeRequest,
-  UpdateWireframeCanvasRequest,
   SavePrdWorkspaceRequest,
   SaveAcWorkspaceRequest,
   SaveTechStackDraftRequest,
@@ -728,26 +724,6 @@ export function createMockProjectService(): ProjectService {
         request.projectId,
         'Project no longer exists.',
         (existing, nowIso) => applySaveFeatureCanvas(existing, request, nowIso),
-      )
-    },
-
-    async saveWireframe(request: SaveWireframeRequest): Promise<ProjectRecord> {
-      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      return updateStoredProject(
-        request.ownerId,
-        request.projectId,
-        'Project no longer exists.',
-        (existing, nowIso) => applySaveWireframe(existing, request, nowIso),
-      )
-    },
-
-    async updateWireframeCanvas(request: UpdateWireframeCanvasRequest): Promise<ProjectRecord> {
-      await wait(request.delayMs ?? DEFAULT_MOCK_DELAY_MS)
-      return updateStoredProject(
-        request.ownerId,
-        request.projectId,
-        'Project no longer exists.',
-        (existing, nowIso) => applyUpdateWireframeCanvas(existing, request, nowIso),
       )
     },
 

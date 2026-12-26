@@ -4,27 +4,26 @@
 
 ### CONFIRMED ACTIVE Capabilities
 
-| Capability                                                             | Entry Point                                                     | Evidence Classification                           |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------- |
-| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                           | CONFIRMED ACTIVE                                  |
-| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`               | CONFIRMED ACTIVE (P03: Better Auth)               |
-| Onboarding                                                             | `src/routes/onboarding.tsx`                                     | CONFIRMED ACTIVE (P03: server-backed)             |
-| Account settings                                                       | `src/routes/_user/settings/`                                    | CONFIRMED ACTIVE (mock)                           |
-| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/`    | CONFIRMED ACTIVE                                  |
-| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`            | CONFIRMED ACTIVE                                  |
-| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`           | CONFIRMED ACTIVE                                  |
-| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`             | CONFIRMED ACTIVE                                  |
-| Wireframe (embedded in Features workspace)                             | `src/features/wireframe/` (consumed by feature-canvas-page.tsx) | CONFIRMED ACTIVE                                  |
-| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`                  | CONFIRMED ACTIVE                                  |
-| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                   | CONFIRMED ACTIVE                                  |
-| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`               | CONFIRMED ACTIVE                                  |
-| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`                | CONFIRMED ACTIVE                                  |
-| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`               | CONFIRMED ACTIVE                                  |
-| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                               | CONFIRMED ACTIVE                                  |
-| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes         | CONFIRMED ACTIVE (server billing; mock test-only) |
-| Admin panel                                                            | `src/routes/admin/`                                             | CONFIRMED ACTIVE (mock)                           |
-| Pricing page                                                           | `src/routes/_public/pricing.tsx`                                | CONFIRMED ACTIVE                                  |
-| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                             | CONFIRMED ACTIVE (mock)                           |
+| Capability                                                             | Entry Point                                                  | Evidence Classification                           |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| Public application (landing, pricing, changelog, help, contact, legal) | `src/routes/_public/`                                        | CONFIRMED ACTIVE                                  |
+| Authentication (login, register)                                       | `src/routes/login.tsx`, `src/routes/register.tsx`            | CONFIRMED ACTIVE (P03: Better Auth)               |
+| Onboarding                                                             | `src/routes/onboarding.tsx`                                  | CONFIRMED ACTIVE (P03: server-backed)             |
+| Account settings                                                       | `src/routes/_user/settings/`                                 | CONFIRMED ACTIVE (mock)                           |
+| Project management (CRUD, lifecycle, dashboard)                        | `src/routes/_user/_dashboard/`, `src/routes/_user/projects/` | CONFIRMED ACTIVE                                  |
+| Discovery / Idea analysis                                              | `src/routes/_user/projects/$projectId/discovery.tsx`         | CONFIRMED ACTIVE                                  |
+| Tech Stack recommendation                                              | `src/routes/_user/projects/$projectId/tech-stack.tsx`        | CONFIRMED ACTIVE                                  |
+| Feature Canvas (graph-based)                                           | `src/routes/_user/projects/$projectId/features.tsx`          | CONFIRMED ACTIVE                                  |
+| PRD / Specification                                                    | `src/routes/_user/projects/$projectId/prd.tsx`               | CONFIRMED ACTIVE                                  |
+| Acceptance Criteria                                                    | `src/routes/_user/projects/$projectId/ac.tsx`                | CONFIRMED ACTIVE                                  |
+| Design                                                                 | `src/routes/_user/projects/$projectId/design.tsx`            | CONFIRMED ACTIVE                                  |
+| Build / Tasks                                                          | `src/routes/_user/projects/$projectId/tasks.tsx`             | CONFIRMED ACTIVE                                  |
+| Export                                                                 | `src/routes/_user/projects/$projectId/export.tsx`            | CONFIRMED ACTIVE                                  |
+| Workspace Assistant (composer)                                         | `src/features/project-assistant/`                            | CONFIRMED ACTIVE                                  |
+| Billing & subscription                                                 | `src/routes/_user/settings/billing.tsx`, billing routes      | CONFIRMED ACTIVE (server billing; mock test-only) |
+| Admin panel                                                            | `src/routes/admin/`                                          | CONFIRMED ACTIVE (mock)                           |
+| Pricing page                                                           | `src/routes/_public/pricing.tsx`                             | CONFIRMED ACTIVE                                  |
+| Generation pipeline (mock)                                             | `src/services/mock/*-generation.ts`                          | CONFIRMED ACTIVE (mock)                           |
 
 ### CONDITIONAL Capabilities
 
@@ -35,18 +34,17 @@
 
 ### EXCLUDED Capabilities
 
-| Capability | Status             | Evidence                                                                                                                                                                                |
-| ---------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sitemap    | EXPLICITLY REMOVED | Schema only (`src/features/sitemap/domain/sitemap-schema.ts`); no routes, no UI. Referenced only in project schema and wireframe migration for legacy support. No runtime reachability. |
+| Capability | Status             | Evidence                                                                                                                                                            |
+| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sitemap    | EXPLICITLY REMOVED | Schema only (`src/features/sitemap/domain/sitemap-schema.ts`); no routes, no UI. Referenced only in the project schema for legacy support. No runtime reachability. |
 
 ### LEGACY / RESIDUAL References
 
-| Reference                         | Path                                                   | Status                                                                      |
-| --------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `ProjectSitemapStateSchema`       | `src/schemas/project.ts`                               | Imported but field only exists for backward compat with wireframe migration |
-| `SaveSitemapRequest`              | `src/services/projects.ts`                             | Interface only; no runtime consumer                                         |
-| `ProjectSitemapState`             | `src/features/sitemap/domain/sitemap-schema.ts`        | Schema only, no UI                                                          |
-| Wireframe migration reads sitemap | `src/features/wireframe/domain/wireframe-migration.ts` | `metadataFromLegacySitemap()` — handles legacy migration path               |
+| Reference                   | Path                                            | Status                                                        |
+| --------------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
+| `ProjectSitemapStateSchema` | `src/schemas/project.ts`                        | Imported but the field only exists for backward compatibility |
+| `SaveSitemapRequest`        | `src/services/projects.ts`                      | Interface only; no runtime consumer                           |
+| `ProjectSitemapState`       | `src/features/sitemap/domain/sitemap-schema.ts` | Schema only, no UI                                            |
 
 ### UNVERIFIED
 
@@ -68,7 +66,7 @@
 
 - **Relational Store:** PostgreSQL via Drizzle ORM + node-postgres
 - **Queue:** pg-boss (deferred)
-- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), Discovery/Tech Stack artifacts (P05), AI execution/usage records (P06), Feature Canvas/Wireframe/Initial PRD Handoff (P07), canonical Spec and Acceptance Criteria documents with immutable version history (P08), canonical Design Direction, Design content, independent layout state and immutable Design versions (P09), and canonical Build plan, implementation progress, layout and immutable Build versions (P10). Deferred workspace artifacts that remain browser-local are limited to assistant conversations/proposals, unaccepted Build Assistant metadata, prototype CLI state, and their transitional previews under `specenter.project-artifacts.v1`; retired P05/P07/P08/P09/P10 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
+- **Current:** PostgreSQL is authoritative for auth/accounts (P03), project identity/ownership/metadata/lifecycle (P04), Discovery/Tech Stack artifacts (P05), AI execution/usage records (P06), Feature Canvas/Initial PRD Handoff (P07), canonical Spec and Acceptance Criteria documents with immutable version history (P08), canonical Design Direction, Design content, independent layout state and immutable Design versions (P09), and canonical Build plan, implementation progress, layout and immutable Build versions (P10). Deferred workspace artifacts that remain browser-local are limited to assistant conversations/proposals, unaccepted Build Assistant metadata, prototype CLI state, and their transitional previews under `specenter.project-artifacts.v1`; retired P05/P07/P08/P09/P10 fields in legacy overlays are ignored and preserved raw. Legacy prototype libraries (`specenter.mock-projects.*`) are untouched (UD06 unresolved).
 
 ## Logical Domain Boundaries
 
@@ -99,7 +97,7 @@
 | **Project Management**  | Project CRUD, lifecycle, ownership, planning stages             | Projects                                            | P04                  |
 | **Discovery**           | Adaptive Q&A, idea analysis, confirmed context                  | Discovery drafts, confirmed context                 | P05                  |
 | **Tech Stack**          | Stack recommendation, selection, compatibility                  | Tech stack drafts, selections                       | P05                  |
-| **Feature Canvas**      | Feature/subfeature hierarchy, graph layout, wireframe           | Feature graph, wireframe state                      | P07                  |
+| **Feature Canvas**      | Feature/subfeature hierarchy, graph layout                      | Feature graph state                                 | P07                  |
 | **PRD & AC**            | Document editing, version history, generation                   | PRD documents, AC documents, versions               | P08                  |
 | **Design**              | Screen-based design, HTML artifact, editing                     | Design artifacts, screens, proposals                | P09                  |
 | **Build**               | Task decomposition, dependencies, kanban, canvas                | Task plans, tasks, phases                           | P10                  |
@@ -151,7 +149,7 @@ Rules:
 - Server orchestration: `src/server/project-lifecycle.ts` + `src/server/projects/store.ts` (owner-scoped predicates, atomic revision checks, narrow typed workspace transitions).
 - Client transport: `src/services/project-functions.ts` (`createServerFn`) returns explicit result unions and `CanonicalProjectRecord` payloads.
 - Runtime service adapter: `src/services/project-client.ts` (`serverProjectService`) replaces the mock project service as the runtime default for P04 operations.
-- Canonical vs deferred boundary: PostgreSQL owns project identity, ownership, name, description, lifecycle, planning stage, revision, timestamps, deletion marker, and the initial Discovery draft. Deferred workspace artifacts (Discovery edits/confirmed context, Tech Stack, Feature Canvas, Wireframe, PRD, AC, Design, Build, Assistant state) remain in the explicitly transitional browser-local overlay (`src/services/project-artifacts.ts`, key `specenter.project-artifacts.v1`) and are preserved through narrow server metadata transitions.
+- Canonical vs deferred boundary: PostgreSQL owns project identity, ownership, name, description, lifecycle, planning stage, revision, timestamps, deletion marker, and the initial Discovery draft. Deferred workspace artifacts (Discovery edits/confirmed context, Tech Stack, Feature Canvas, PRD, AC, Design, Build, Assistant state) remain in the explicitly transitional browser-local overlay (`src/services/project-artifacts.ts`, key `specenter.project-artifacts.v1`) and are preserved through narrow server metadata transitions.
 - Deletion is provisionally reversible soft delete (`deleted_at`); UD04 retention remains unresolved (no purge job or trash UI).
 - Details: `docs/backend/projects.md`, `docs/backend/phases/P04.md`.
 
@@ -190,7 +188,7 @@ Rules:
 ### Implemented P09 Surface
 
 - Canonical Design storage (`src/db/schema/design.ts`; migration `drizzle/0009_shocking_martin_li.sql`): `design_directions` (current validated direction, semantic revision, write revision), `design_artifacts` (current content version, content revision, independent content/layout write revisions, direction snapshot, source provenance, content screens, layout JSONB) and `design_versions` (immutable historical content snapshots with direction and exact source references, partial-unique generation acceptance identity).
-- Real durable Design generation: operation type `design.generate-screens` (`src/server/ai/design-generation.ts`, `design-operations.ts`; dispatch in `worker-handler.ts`). Canonical Spec, AC, Feature Canvas, applicable Wireframe and Design Direction are resolved server-side with AC/Spec freshness rules; the browser never supplies source content.
+- Real durable Design generation: operation type `design.generate-screens` (`src/server/ai/design-generation.ts`, `design-operations.ts`; dispatch in `worker-handler.ts`). Canonical Spec, AC, Feature Canvas and Design Direction are resolved server-side with AC/Spec freshness rules; the browser never supplies source content.
 - Trusted prompt and bounded multi-call pipeline: a validated screen manifest followed by per-screen HTML generation with concurrency 2, a shared operation deadline, a global provider-call budget and shared attempt/usage accounting. No prototype HTML fallback.
 - HTML safety boundary: parser-based allowlist, CSS and URL validation, DOM/size bounds (`src/features/design/domain/html-safety.ts`), applied to generated, manually edited, proposed and restored HTML alongside the existing sandboxed iframe isolation and trusted editing bridge.
 - Server-authoritative acceptance and canonical editing: `src/server/projects/design-store.ts` accepts only successful stored operations in one transaction (project → Spec → AC → Direction → artifact lock order), creates the artifact, initial layout and initial version together, and provides independent content/layout mutations, checkpoints, proposal application, restoration and version retrieval.

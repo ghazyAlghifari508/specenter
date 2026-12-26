@@ -120,6 +120,13 @@
       "when": 1798148230521,
       "tag": "0016_typical_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798309469897,
+      "tag": "0017_remove_wireframe_artifacts",
+      "breakpoints": true
     }
   ]
 }

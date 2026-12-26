@@ -96,7 +96,6 @@ function executableInputFor(
     expectedAcSourcePrdRevision: source.ac.sourcePrdRevision ?? '',
     expectedAcSourceMeaningfulPrdRevision: source.ac.sourceMeaningfulPrdRevision ?? '',
     expectedFeatureHierarchyRevision: source.canvas.hierarchyRevision,
-    expectedWireframeRevision: source.wireframe?.revision ?? null,
     designDirectionId: source.direction.id,
     designDirectionRevision: source.directionRevision,
     ...(options.expectedDesignWriteRevision !== undefined
@@ -108,7 +107,7 @@ function executableInputFor(
 
 /**
  * Registers one durable Design generation operation bound to the authenticated
- * account and exact canonical Spec/AC/Feature/Wireframe/Direction revisions,
+ * account and exact canonical Spec/AC/Feature/Direction revisions,
  * then enqueues the minimal job through the existing queue.
  */
 export async function startDesignGenerationForAccount(
@@ -195,9 +194,6 @@ export async function startDesignGenerationForAccount(
         acRevision: executableInput.expectedAcRevision,
         acWriteRevision: String(executableInput.expectedAcWriteRevision),
         featureHierarchyRevision: executableInput.expectedFeatureHierarchyRevision,
-        ...(executableInput.expectedWireframeRevision
-          ? { wireframeRevision: executableInput.expectedWireframeRevision }
-          : {}),
         designDirectionId: executableInput.designDirectionId,
         designDirectionRevision: executableInput.designDirectionRevision,
       },

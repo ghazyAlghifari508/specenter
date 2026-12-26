@@ -1528,7 +1528,7 @@ export function DesignCanvas({
       ) : null}
 
       {/* Unified floating canvas toolbar (Select/Hand/Edit, zoom, devices,
-          Arrange) at the same bottom-centre position as Wireframe. */}
+          Arrange) at the same bottom-centre position as the Features Map. */}
       <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2">
         <div className="pointer-events-auto" onPointerDown={(event) => event.stopPropagation()}>
           <CanvasToolbar

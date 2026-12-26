@@ -370,7 +370,6 @@ async function prepareDesignGeneration(operation: AiOperationRow) {
     expected.expectedAcSourcePrdRevision !== (ac.sourcePrdRevision ?? '') ||
     expected.expectedAcSourceMeaningfulPrdRevision !== (ac.sourceMeaningfulPrdRevision ?? '') ||
     expected.expectedFeatureHierarchyRevision !== source.canvas.hierarchyRevision ||
-    expected.expectedWireframeRevision !== (source.wireframe?.revision ?? null) ||
     expected.designDirectionId !== source.direction.id ||
     expected.designDirectionRevision !== source.directionRevision ||
     (artifact

@@ -54,7 +54,6 @@ export async function createP10BuildProject(
             screenType: 'application',
             featureIds: [base.featureId],
             acceptanceCriterionIds: [base.criterionId],
-            wireframePageRefs: [],
             device: 'desktop',
             interactions: ['Open a plot', 'Record a planting'],
           },

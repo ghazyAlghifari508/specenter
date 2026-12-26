@@ -44,7 +44,6 @@ import type { ImplementationTask, TaskPlanChange } from '@/schemas/task'
 import {
   assertTransientPayloadWithinLimit,
   parseStoredFeatureCanvas,
-  parseStoredWireframe,
   resolveAuthorizedWorkspaceProject,
   sha256Fingerprint,
   type AuthorizedAiProjectContext,
@@ -143,7 +142,6 @@ function assistantContext(
   },
 ) {
   const canvas = parseStoredFeatureCanvas(context.row)
-  const wireframe = parseStoredWireframe(context.row)
   const nodes = canvas?.nodes ?? []
   const common = {
     project: {
@@ -176,24 +174,6 @@ function assistantContext(
         reason: exclusion.reason,
       })),
     },
-    wireframe: wireframe
-      ? {
-          revision: wireframe.revision,
-          applicability: wireframe.applicability,
-          notApplicableReason: wireframe.notApplicableReason,
-          pages: wireframe.pages.slice(0, 40).map((page) => ({
-            pageId: page.pageId,
-            name: page.name ?? page.title ?? page.pageId,
-            description: page.description ?? '',
-            linkedFeatureIds: [...page.linkedFeatureIds],
-            sections: page.sectionLayouts.slice(0, 20).map((section) => ({
-              title: section.title ?? '',
-              description: section.content.description,
-              linkedFeatureIds: [...section.linkedFeatureIds],
-            })),
-          })),
-        }
-      : null,
     selectedContext: input.selectedContext,
     instruction: input.instruction,
     ...(input.quickAction ? { quickAction: input.quickAction } : {}),
@@ -402,17 +382,15 @@ function buildProposalForTarget(
     if (!canvas) return invalid(['The project scope is unavailable.'])
     const applied = applyScopeProposalChanges(canvas, changes)
     if (!applied.ok) return invalid([applied.error])
-    const wireframe = parseStoredWireframe(source.context.row)
     const scopeProposal: ScopeProposal = {
       id: `scopeprop_${source.operationId}`,
       projectId: source.context.row.id,
       target: 'scope',
       baseHierarchyRevision: canvas.hierarchyRevision,
-      baseWireframeRevision: wireframe?.revision ?? null,
       instruction: source.instruction,
       assistantSummary: output.assistantMessage,
       changes,
-      affectedArtifacts: ['wireframe', 'spec', 'ac', 'design', 'build'],
+      affectedArtifacts: ['spec', 'ac', 'design', 'build'],
       status: 'ready',
       createdAt: nowIso,
     }

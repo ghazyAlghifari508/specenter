@@ -17,12 +17,6 @@ function specGenerationError(operation: AiOperationPublicRecord): PrdGenerationE
   if (code === 'stale' || code === 'conflict') {
     return new PrdGenerationError('source-changed', specDriftMessage(operation.errorDetail))
   }
-  if (code === 'wireframe-decision-required') {
-    return new PrdGenerationError(
-      'wireframe-decision-required',
-      'Confirm whether to generate the Spec without a Wireframe before continuing.',
-    )
-  }
   if (code === 'network' || code === 'timeout' || code === 'provider' || code === 'rate-limited') {
     return new PrdGenerationError(
       'network-interrupted',
@@ -52,16 +46,10 @@ export function createServerSpecGenerationService(): PrdGenerationService {
             ? { expectedPrdWriteRevision: request.project.prdWriteRevision }
             : {}),
           ...(request.instruction ? { instruction: request.instruction.slice(0, 2_000) } : {}),
-          ...(request.confirmWithoutWireframe ? { confirmWithoutWireframe: true } : {}),
         },
       })
       if (!started.ok) {
-        const code =
-          started.reason === 'cancelled'
-            ? 'cancelled'
-            : started.reason === 'wireframe-decision-required'
-              ? 'wireframe-decision-required'
-              : 'failed'
+        const code = started.reason === 'cancelled' ? 'cancelled' : 'failed'
         throw new PrdGenerationError(code, started.message)
       }
       let state

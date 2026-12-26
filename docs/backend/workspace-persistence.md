@@ -66,10 +66,9 @@ every mutation.
   `registerAndEnqueueDurableOperation` (`src/server/ai/durable-operations.ts`) and
   the existing `ai-operation-execute` queue with `{ operationId }` payloads.
   Registration is server-authoritative: the browser supplies only `projectId`,
-  optional `expectedPrdWriteRevision` (existing-document guard), optional
-  bounded instruction and optional `confirmWithoutWireframe` (explicit user
-  decision). It cannot supply source revisions; a cached canvas snapshot never
-  makes a valid canonical source look stale. The request
+  optional `expectedPrdWriteRevision` (existing-document guard) and an optional
+  bounded instruction. It cannot supply source revisions; a cached canvas
+  snapshot never makes a valid canonical source look stale. The request
   fingerprint hashes the source-only executable input (instruction excluded)
   and `resolveIdempotentOperationId` derives the operation id, so duplicate
   clicks, multiple tabs, interrupted enqueues and refresh recovery converge on
@@ -81,20 +80,13 @@ every mutation.
 - Trusted source: `resolveSpecGenerationSource` in
   `src/server/ai/spec-generation.ts` cross-checks confirmed Discovery, accepted
   Tech Stack, the Feature Generation handoff (embedded copies and revisions),
-  the Feature Canvas hierarchy revision, and the optional Wireframe source
-  revision. Browser-supplied project content is never accepted.
-- Explicit Wireframe decision: a Wireframe artifact means `included`; without
-  one, a persisted `projects.wireframe_decision` with `status = 'skipped'` and
-  the current canvas `hierarchyRevision` is required. Registration without a
-  current decision fails safely with `wireframe-decision-required` before any
-  provider call. `confirmWithoutWireframe: true` records the skipped decision
-  (`recordWireframeSkipDecision`) bound to the current hierarchy revision, then
-  re-resolves the canonical source; it never mutates the canvas or its write
-  revision. Migration: `drizzle/0016_typical_black_cat.sql`.
+  and the Feature Canvas hierarchy revision. The Features Map is the sole Scope
+  artifact and the sole visual source for Spec generation; browser-supplied
+  project content is never accepted.
 - Executable input: `SpecGenerationExecutableInputSchema` stores only
   server-computed revisions (project, Discovery, Stack, hierarchy, canvas write,
-  Wireframe, `wireframeDecision`, handoff fingerprint, optional target write
-  revision) plus a bounded instruction.
+  handoff fingerprint, optional target write revision) plus a bounded
+  instruction.
 - Worker dispatch: `runDurableAiOperationJob` (`src/server/ai/worker-handler.ts`)
   validates the executable input, ownership/access, canonical source freshness
   and target eligibility, claims the operation atomically, monitors persisted
@@ -186,12 +178,9 @@ Spec acceptance:
    `operation_id` and returns current state (including later manual edits).
 5. Re-verify every planning source (and the executable input) before writing.
    A mismatch returns `stale` with a bounded `detail` naming the drifted fields
-   (`wireframeRevision`, `wireframeDecision`, `hierarchyRevision`,
-   `discoveryRevision`, `stackRevision`, `handoffFingerprint`,
-   `prdWriteRevision`, …). A missing/stale Wireframe decision is reported as
-   `stale` with `wireframeDecision`; registration rejects it as
-   `wireframe-decision-required`. The client
-   maps this to `source-conflict` (Review scope) with a stage-specific message;
+   (`hierarchyRevision`, `discoveryRevision`, `stackRevision`,
+   `handoffFingerprint`, `prdWriteRevision`, …). The client maps this to
+   `source-conflict` (Review scope) with a stage-specific message;
    `Retry saving` is offered only for genuine save failures.
 6. Upsert the current `prd_documents` row and insert the initial immutable
    `prd_versions` row (`source = 'generated'`, `operation_id`).
@@ -371,7 +360,6 @@ P09 captured from canonical state:
 - AC version identity: `ac_versions.id`/`sequence`
 - AC revisions: semantic `revision`, `write_revision`, and Spec source revisions
 - Feature context: `projects.feature_canvas_state.hierarchyRevision` and node ids
-- Wireframe: `projects.wireframe_state.revision` when applicable
 - Freshness/review: `downstreamArtifactStatus.acNeedsReview`,
   `affectedRequirementIds`, `acknowledgedPrdRevision`
 

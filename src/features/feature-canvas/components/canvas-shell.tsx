@@ -1,7 +1,6 @@
 import { AlertTriangle, FileText, RefreshCw, WifiOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { cn } from '@/lib/cn'
 import { ProjectHeader } from '@/components/layout/pre-workspace/project-header'
 import { ReferencePageNavbar } from '@/components/layout/main-workspace/reference-page-navbar'
@@ -16,15 +15,11 @@ export interface CanvasShellRecoveryBanner {
   actionBusy?: boolean
 }
 
-export type ScopeView = 'map' | 'wireframe'
-
 export interface CanvasShellProps {
   projectName: string
   saveStatus: CanvasSaveStatus
-  scopeView: ScopeView
   banner?: CanvasShellRecoveryBanner | null
   inspectorAside?: ReactNode
-  onScopeViewChange: (view: ScopeView) => void
   onSaveAndExit: () => void
   onGeneratePrd: () => void
   onRetrySave?: () => void
@@ -41,10 +36,8 @@ export interface CanvasShellProps {
 export function CanvasShell({
   projectName,
   saveStatus,
-  scopeView,
   banner,
   inspectorAside,
-  onScopeViewChange,
   onSaveAndExit,
   onGeneratePrd,
   onRetrySave,
@@ -146,25 +139,8 @@ export function CanvasShell({
         </div>
       ) : null}
 
-      {/* Main Workspace Area: Features Map/Wireframe + Right Inspector */}
+      {/* Main Workspace Area: Features Map + Right Inspector */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden bg-canvas-bg">
-        {/* The view switcher is centered on the full workspace, not the canvas
-            column, so opening the inspector never shifts it. */}
-        <div className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2">
-          <div className="pointer-events-auto rounded-[10px] border border-border bg-surface/95 p-0.5 shadow-[var(--shadow-composer)] backdrop-blur-sm">
-            <SegmentedControl<ScopeView>
-              ariaLabel="Scope view"
-              size="sm"
-              className="border-transparent bg-transparent"
-              value={scopeView}
-              onValueChange={onScopeViewChange}
-              options={[
-                { value: 'map', label: 'Features Map' },
-                { value: 'wireframe', label: 'Wireframe' },
-              ]}
-            />
-          </div>
-        </div>
         <main className="relative min-w-0 flex-1 overflow-hidden">
           <div className="relative flex h-full w-full flex-col">{children}</div>
         </main>

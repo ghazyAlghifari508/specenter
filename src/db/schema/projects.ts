@@ -21,8 +21,6 @@ import type {
   InitialPrdHandoff,
   ProjectFeatureCanvasState,
 } from '../../features/feature-canvas/domain/hierarchy-schema'
-import type { ProjectWireframeState } from '../../features/wireframe/domain/wireframe-schema'
-import type { WireframeDecision } from '../../features/wireframe/domain/wireframe-decision'
 import { accounts } from './account'
 
 /**
@@ -62,9 +60,6 @@ export const projects = pgTable(
       'feature_generation_handoff',
     ).$type<FeatureGenerationHandoff | null>(),
     featureCanvasState: jsonb('feature_canvas_state').$type<ProjectFeatureCanvasState>(),
-    wireframeState: jsonb('wireframe_state').$type<ProjectWireframeState>(),
-    /** Explicit canonical Wireframe inclusion/skip decision for Spec generation. */
-    wireframeDecision: jsonb('wireframe_decision').$type<WireframeDecision>(),
     initialPrdHandoff: jsonb('initial_prd_handoff').$type<InitialPrdHandoff>(),
     /** Canonical account-owned Workspace Assistant conversations and proposals. */
     assistantState: jsonb('assistant_state').$type<AssistantWorkspaceState>(),

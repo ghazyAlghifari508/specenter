@@ -276,7 +276,7 @@ export function toDesignDirection(row: DesignDirectionRow): ProjectDesignDirecti
 
 /**
  * Honest derived review state: the current Design content references a Spec,
- * AC, Feature Canvas, Wireframe or Direction state that no longer matches.
+ * AC, Feature Canvas or Direction state that no longer matches.
  * It never rewrites or deletes existing Design content.
  */
 export function deriveDesignNeedsReview(input: {
@@ -312,13 +312,6 @@ export function deriveDesignNeedsReview(input: {
     references.featureHierarchyRevision &&
     hierarchyRevision &&
     references.featureHierarchyRevision !== hierarchyRevision
-  ) {
-    return true
-  }
-  const wireframeRevision = input.project.wireframeState?.revision ?? null
-  if (
-    references.wireframeRevision !== undefined &&
-    references.wireframeRevision !== wireframeRevision
   ) {
     return true
   }
