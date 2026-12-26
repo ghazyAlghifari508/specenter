@@ -11,12 +11,16 @@
  *   pnpm admin list
  *   pnpm admin grant --email operator@example.com --reason "Initial operator access"
  *   pnpm admin revoke --email operator@example.com --reason "Access no longer required"
+ *   pnpm admin bootstrap
  *
  * Security:
  * - No default administrator account or password is created.
  * - Granting requires an already-registered account; self-promotion through the
  *   public application is impossible.
  * - Revocation refuses to remove the final usable administrator.
+ * - `bootstrap` grants only exact verified emails configured in ADMIN_EMAILS and
+ *   is idempotent. Removing an address never revokes access; that stays an
+ *   explicit audited `revoke`.
  * - No credentials, tokens or secrets are read or printed by this command.
  */
 import { resolve } from 'node:path'
@@ -24,6 +28,10 @@ import { loadProjectEnv } from './lib/load-env.mjs'
 
 const rootDir = resolve(import.meta.dirname, '..')
 loadProjectEnv(rootDir)
+
+// Server modules are imported lazily below on purpose: a static import would be
+// hoisted and evaluate the database/auth modules before `loadProjectEnv` above,
+// so they would read configuration from the wrong (unloaded) environment.
 
 const argv = process.argv.slice(2)
 const command = argv[0]
@@ -36,11 +44,27 @@ function flag(name) {
 }
 
 function usage() {
-  console.error('Usage: pnpm admin <list|grant|revoke> [--email <email>] [--reason <reason>]')
+  console.error(
+    'Usage: pnpm admin <list|grant|revoke|bootstrap> [--email <email>] [--reason <reason>]',
+  )
   process.exitCode = 1
 }
 
-if (command === 'list') {
+if (command === 'bootstrap') {
+  const { bootstrapConfiguredAdministrators } = await import('../src/server/admin/bootstrap.ts')
+  const results = await bootstrapConfiguredAdministrators()
+  if (results.length === 0) {
+    console.log('ADMIN_EMAILS is empty or malformed; no administrator was bootstrapped.')
+    process.exitCode = 1
+  } else {
+    for (const entry of results) {
+      console.log(`${entry.email}  ${entry.result.status}`)
+    }
+    if (results.some((entry) => entry.result.status === 'not-found')) {
+      process.exitCode = 1
+    }
+  }
+} else if (command === 'list') {
   const { listAdministrators } = await import('../src/server/admin/provisioning.ts')
   const administrators = await listAdministrators()
   if (administrators.length === 0) {

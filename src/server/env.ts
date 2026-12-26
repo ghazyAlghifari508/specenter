@@ -1,6 +1,24 @@
 import '@tanstack/react-start/server-only'
 import { z } from 'zod'
 
+const ADMIN_EMAIL_ENTRY = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/**
+ * Validates a comma-separated administrator bootstrap list.
+ *
+ * Empty entries are tolerated (a trailing comma is a common configuration
+ * accident); any non-empty entry that is not an exact email address makes the
+ * whole value malformed, so a deployment cannot silently run with a policy it
+ * did not intend.
+ */
+function isValidAdminEmailList(value: string): boolean {
+  return value
+    .split(',')
+    .every(
+      (entry) => entry.trim().length === 0 || ADMIN_EMAIL_ENTRY.test(entry.trim().toLowerCase()),
+    )
+}
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_URL: z.string().url().optional(),
@@ -21,6 +39,17 @@ const serverEnvSchema = z.object({
   CONTACT_DELIVERY_TOKEN: z.string().min(1).optional(),
   CONTACT_DELIVERY_TIMEOUT_MS: z.string().regex(/^\d+$/).optional(),
   SENTRY_DSN: z.string().min(1).optional(),
+  /**
+   * Server-only administrator bootstrap policy: exact verified email addresses
+   * that receive administrator access through the canonical provisioning path.
+   * Never exposed to the browser, never a client-side authority.
+   */
+  ADMIN_EMAILS: z
+    .string()
+    .optional()
+    .refine((value) => value === undefined || isValidAdminEmailList(value), {
+      message: 'Must be a comma-separated list of exact email addresses.',
+    }),
 })
 
 export { serverEnvSchema }

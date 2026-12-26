@@ -38,6 +38,7 @@ browser API:
 pnpm admin list
 pnpm admin grant --email operator@example.com --reason "Initial operator access"
 pnpm admin revoke --email operator@example.com --reason "Access no longer required"
+pnpm admin bootstrap
 ```
 
 - The command loads environment with the same precedence as the database
@@ -50,9 +51,35 @@ pnpm admin revoke --email operator@example.com --reason "Access no longer requir
   deleted, not restricted).
 - It creates no default administrator, password or hardcoded account, and
   grants nothing to the first user, an email domain, a plan or a browser value.
+
+### 2.1 Environment bootstrap (`ADMIN_EMAILS`)
+
+`ADMIN_EMAILS` (server-only, comma-separated) is the deployment-level bootstrap
+policy for the owner account. Source: `src/server/admin/bootstrap.ts`.
+
+| Property              | Behavior                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Matching              | Exact full address only, case-insensitive after trim. A display name, a domain or a partial match never grants. |
+| Verification          | The persisted `user.email_verified` must be true **and** equal the session address.                |
+| Authority             | Grant-only. It promotes through `grantAdministrator` (same advisory lock, same audit evidence).    |
+| Timing                | Applied at the administrative authorization boundary, so a listed owner gains access on the next request. |
+| Idempotent            | Yes. A second run reports `already-administrator` and writes no second audit row.                 |
+| Malformed value       | Fails closed: nothing is granted, the count of rejected entries is logged, and production readiness reports an error. |
+| Empty / unset         | Bootstrap disabled. No administrator is created.                                                  |
+| Removal semantics     | Deleting an address from the configuration does **not** revoke access. Revocation stays an explicit audited `pnpm admin revoke`. |
+
+`pnpm admin bootstrap` applies the same policy from an operator shell (useful
+before the owner's first request, e.g. during a release). It reports each
+configured address as `granted`, `already-administrator` or `not-found` (no
+registered verified account).
+
+Because removal never revokes, a configuration typo cannot lock a deployment
+out of its own admin area; and because promotion requires an existing verified
+account, the environment cannot invent an identity.
+
 - `UD08` (organizational administrator policy) remains unresolved: the
   technical mechanism is implemented and documented, but who should be an
-  administrator is not an approved product decision.
+  administrator beyond the configured owner is not an approved product decision.
 
 ## 3. Permission scope
 

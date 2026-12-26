@@ -10,8 +10,8 @@ import {
   isResourcesActive,
   LANDING_ANCHOR_IDS,
   RESOURCES_DROPDOWN_ITEMS,
-  TOP_LEVEL_AUTH_ACTIONS,
 } from './public-navigation'
+import { PublicSessionActions } from './public-session-actions'
 
 export const MOBILE_MENU_PANEL_ID = 'public-mobile-navigation-panel'
 
@@ -191,21 +191,8 @@ export function MobileNavigation({
         </Link>
       </nav>
 
-      <div className="flex flex-col gap-2.5 border-t border-border p-5">
-        <Link
-          to={TOP_LEVEL_AUTH_ACTIONS.login.to}
-          onClick={handleNavigate}
-          className="inline-flex h-[42px] w-full items-center justify-center rounded-[6px] border border-border bg-surface text-[14px] font-medium leading-[20px] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {TOP_LEVEL_AUTH_ACTIONS.login.label}
-        </Link>
-        <Link
-          to={TOP_LEVEL_AUTH_ACTIONS.getStarted.to}
-          onClick={handleNavigate}
-          className="inline-flex h-10 w-full items-center justify-center rounded-[6px] bg-accent text-[14px] font-medium leading-[20px] text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          {TOP_LEVEL_AUTH_ACTIONS.getStarted.label}
-        </Link>
+      <div className="flex flex-col gap-2.5 border-t border-border p-5" onClick={handleNavigate}>
+        <PublicSessionActions variant="mobile" />
       </div>
     </div>
   )

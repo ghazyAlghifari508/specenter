@@ -167,8 +167,12 @@ Compatibility rules:
 14. **Health verification:** `curl -fsS https://<domain>/api/health` and
     `/api/ready`.
 15. **OAuth callbacks:** configure provider-side redirect URIs (section 9).
-16. **Administrator provisioning:** `pnpm admin grant --email <operator> --reason
-    <reason>` from an operator shell with the production `DATABASE_URL`.
+16. **Administrator provisioning:** set server-only `ADMIN_EMAILS` to the exact
+    verified owner address(es) (see [administration.md](administration.md) §2.1)
+    and either let the owner's next request promote the account or run
+    `pnpm admin bootstrap` from an operator shell with the production
+    `DATABASE_URL`. Explicit grants remain available:
+    `pnpm admin grant --email <operator> --reason "<reason>"`.
 17. **Midtrans notification:** set the dashboard URL to
     `https://<domain>/api/midtrans/notification` (section 10).
 18. **Monitoring:** configure Sentry DSN and an external uptime check against

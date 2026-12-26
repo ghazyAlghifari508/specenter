@@ -4,6 +4,7 @@ import { ArrowUp, Loader2 } from 'lucide-react'
 import { ComposerPerimeter } from '@/features/landing/components/composer-perimeter'
 import { TypingPlaceholder } from '@/features/landing/components/typing-placeholder'
 import { usePrefersReducedMotion } from '@/features/landing/lib/use-prefers-reduced-motion'
+import { usePublicSession } from '@/components/layout/public/public-session'
 import { savePendingIdeaDraft } from '@/lib/pending-idea'
 import { cn } from '@/lib/cn'
 
@@ -96,6 +97,7 @@ export function IdeaComposer({
   const internalRef = useRef<HTMLTextAreaElement | null>(null)
   const resolvedRef = textareaRef ?? internalRef
   const prefersReducedMotion = usePrefersReducedMotion()
+  const { authenticated } = usePublicSession()
 
   const [uncontrolledValue, setUncontrolledValue] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -174,9 +176,13 @@ export function IdeaComposer({
     setIsSubmitting(true)
     onSubmitDraft?.(draft.idea)
 
+    // An authenticated visitor continues straight to the workspace composer;
+    // an unauthenticated visitor registers first and the stored draft carries
+    // the intended action through authentication and onboarding.
+    const destination = authenticated ? '/projects/new' : '/register'
     timerRef.current = setTimeout(() => {
       setIsSubmitting(false)
-      void navigate({ to: '/register' })
+      void navigate({ to: destination })
     }, 180)
   }
 

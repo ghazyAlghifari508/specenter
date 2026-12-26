@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { PublicPlanCta } from '@/components/layout/public/public-plan-cta'
 import { getButtonClassName } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
@@ -113,9 +113,8 @@ export function PricingPreviewSection() {
                   </div>
 
                   <div className="mt-6">
-                    <Link
-                      to="/register"
-                      onClick={() =>
+                    <PublicPlanCta
+                      onUnauthenticatedClick={() =>
                         saveSelectedPlanDraft(tier.id, billingPeriod, 'landing-preview')
                       }
                       className={cn(
@@ -127,7 +126,7 @@ export function PricingPreviewSection() {
                       )}
                     >
                       {tier.ctaLabel}
-                    </Link>
+                    </PublicPlanCta>
                   </div>
 
                   <ul className="mt-6 space-y-3 border-t border-current/10 pt-6 text-[14px] leading-[1.45]">

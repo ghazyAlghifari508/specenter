@@ -4,6 +4,7 @@ import { ensureApplicationAccount } from '@/server/auth/account'
 import { getSessionFromRequest } from '@/server/auth'
 import { createServerLogger } from '@/server/logger'
 import { resolveEffectiveAccountRestriction } from '@/server/restrictions'
+import { applyAdminBootstrapForUser } from './bootstrap'
 
 const log = createServerLogger({ name: 'admin-authorization' })
 
@@ -49,11 +50,28 @@ export async function requireAdminActor(request?: Request): Promise<AdminActor> 
     throw new AdminAuthorizationError('unauthenticated', 'Not authenticated')
   }
 
-  const account = await ensureApplicationAccount({
+  let account = await ensureApplicationAccount({
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
   })
+
+  if (!account.deletedAt && !account.isAdmin) {
+    // Configured bootstrap: an exact verified email listed in ADMIN_EMAILS is
+    // promoted through the canonical provisioning path. Any other account is
+    // unaffected and falls through to the denial below.
+    const bootstrap = await applyAdminBootstrapForUser({
+      userId: session.user.id,
+      email: session.user.email,
+    })
+    if (bootstrap?.status === 'granted' || bootstrap?.status === 'already-administrator') {
+      account = await ensureApplicationAccount({
+        id: session.user.id,
+        name: session.user.name,
+        email: session.user.email,
+      })
+    }
+  }
 
   if (account.deletedAt || !account.isAdmin) {
     log.warn({ reason: 'forbidden', accountId: account.id }, 'Administrative authorization failed')

@@ -102,8 +102,9 @@ It lives outside `src/server/` because import protection denies `src/server/**` 
 - Every administrative server function re-reads the persisted flag and restriction; a stale session snapshot, role label or browser-supplied identity grants nothing.
 - `VITE_MOCK_ADMIN_ACCOUNT_IDS` is no longer used.
 - New accounts default to `is_admin = false`.
-- Provisioning uses the operator-only CLI `pnpm admin grant|revoke|list` (see [administration.md](administration.md)). It never creates a default administrator, and revocation refuses to remove the final usable administrator.
-- **Organizational policy is still unresolved (UD08).** The technical mechanism exists; who should be an administrator remains a product decision.
+- Provisioning uses the operator-only CLI `pnpm admin grant|revoke|list|bootstrap` (see [administration.md](administration.md)). It never creates a default administrator, and revocation refuses to remove the final usable administrator.
+- Deployment bootstrap reads the server-only `ADMIN_EMAILS` allow-list: exact, verified email addresses promoted through the same canonical provisioning path at the administrative authorization boundary. Removing an address never revokes access; revocation stays an explicit audited operator action. A malformed value fails closed.
+- **Organizational policy is still unresolved (UD08).** The technical mechanism exists; who should be an administrator beyond the configured owner remains a product decision.
 
 ## Authentication error handling
 

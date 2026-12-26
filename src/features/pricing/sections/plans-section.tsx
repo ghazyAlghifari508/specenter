@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { ArrowDown } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { PublicPlanCta } from '@/components/layout/public/public-plan-cta'
 import { getButtonClassName } from '@/components/ui/button'
 import { BillingPeriodSelector } from '@/features/pricing/components/billing-period-selector'
 import { PricingMatrix } from '@/features/pricing/components/pricing-matrix'
@@ -50,9 +50,10 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
           billingPeriod={billingPeriod}
           className="mt-8 md:mt-10"
           renderPlanAction={(tier, { variant }) => (
-            <Link
-              to="/register"
-              onClick={() => saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-cards')}
+            <PublicPlanCta
+              onUnauthenticatedClick={() =>
+                saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-cards')
+              }
               className={cn(
                 getButtonClassName({
                   variant,
@@ -62,7 +63,7 @@ export function PlansSection({ billingPeriod, onBillingPeriodChange }: PlansSect
               )}
             >
               {tier.ctaLabel}
-            </Link>
+            </PublicPlanCta>
           )}
         />
 

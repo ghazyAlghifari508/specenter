@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { Check, X } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { PublicPlanCta } from '@/components/layout/public/public-plan-cta'
 import { getButtonClassName } from '@/components/ui/button'
 import { PlanIcon } from '@/features/pricing/components/plan-icon'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
@@ -173,9 +173,8 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                       key={`cta-${planId}`}
                       className="border-t border-l border-border px-4 py-5 text-center"
                     >
-                      <Link
-                        to="/register"
-                        onClick={() =>
+                      <PublicPlanCta
+                        onUnauthenticatedClick={() =>
                           saveSelectedPlanDraft(tier.id, billingPeriod, 'pricing-comparison')
                         }
                         className={cn(
@@ -187,7 +186,7 @@ export function ComparisonSection({ billingPeriod }: ComparisonSectionProps) {
                         )}
                       >
                         {tier.ctaLabel}
-                      </Link>
+                      </PublicPlanCta>
                     </td>
                   )
                 })}

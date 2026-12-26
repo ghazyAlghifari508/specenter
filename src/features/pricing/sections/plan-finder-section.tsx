@@ -1,7 +1,7 @@
-import { Link } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { PublicPlanCta } from '@/components/layout/public/public-plan-cta'
 import { getButtonClassName } from '@/components/ui/button'
 import { PlanIcon } from '@/features/pricing/components/plan-icon'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
@@ -174,9 +174,8 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
               </div>
             </div>
 
-            <Link
-              to="/register"
-              onClick={() =>
+            <PublicPlanCta
+              onUnauthenticatedClick={() =>
                 saveSelectedPlanDraft(selectedPlanId, billingPeriod, 'pricing-plan-finder')
               }
               className={cn(
@@ -185,7 +184,7 @@ export function PlanFinderSection({ billingPeriod }: PlanFinderSectionProps) {
               )}
             >
               {plan.ctaLabel}
-            </Link>
+            </PublicPlanCta>
           </aside>
         </div>
       </PublicContainer>

@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { PublicContainer } from '@/components/layout/public/public-container'
+import { PublicPlanCta } from '@/components/layout/public/public-plan-cta'
 import { getButtonClassName } from '@/components/ui/button'
 import { PricingShapeWavesBackground } from '@/features/pricing/components/shape-waves-background'
 import { saveSelectedPlanDraft } from '@/features/pricing/lib/plan-selection-handoff'
@@ -32,9 +32,10 @@ export function PricingClosingSection({ billingPeriod }: PricingClosingSectionPr
             Turn your idea into a structured plan before you start coding.
           </p>
 
-          <Link
-            to="/register"
-            onClick={() => saveSelectedPlanDraft('free', billingPeriod, 'pricing-closing')}
+          <PublicPlanCta
+            onUnauthenticatedClick={() =>
+              saveSelectedPlanDraft('free', billingPeriod, 'pricing-closing')
+            }
             className={cn(
               getButtonClassName({ variant: 'primary', size: 'md' }),
               'mt-8 justify-center',
@@ -42,7 +43,7 @@ export function PricingClosingSection({ billingPeriod }: PricingClosingSectionPr
           >
             <span>Get started for free</span>
             <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          </PublicPlanCta>
         </div>
       </PublicContainer>
     </section>

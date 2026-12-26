@@ -181,20 +181,34 @@ describe.runIf(HAS_DATABASE)('P13 administrator provisioning', () => {
 
   it('protects the final usable administrator', async () => {
     const actor = await newActor('prov-final', { isAdmin: true })
-    // Neutralize earlier test-owned administrators so the scenario really is
-    // the final usable administrator (other accounts are never modified).
-    for (const other of createdActors) {
-      if (other.accountId !== actor.accountId) {
-        await setAdministratorFlag(other.accountId, false)
+    // Neutralize every other administrator so the scenario really is the final
+    // usable administrator. Non-test-owned administrators (a real deployment
+    // operator) are restored afterwards; the scenario must not depend on the
+    // machine's ambient administrator set.
+    const otherAdmins = await getDatabase()
+      .select({ accountId: schema.accounts.id })
+      .from(schema.accounts)
+      .where(eq(schema.accounts.isAdmin, true))
+    const neutralized = otherAdmins
+      .map((row) => row.accountId)
+      .filter((accountId) => accountId !== actor.accountId)
+    for (const accountId of neutralized) {
+      await setAdministratorFlag(accountId, false)
+    }
+
+    try {
+      const usable = await getDatabase().transaction((tx) => countUsableAdministrators(tx))
+      // The assertion is explicit: with more usable admins present the scenario
+      // is not the final-administrator case, so it fails loudly instead of passing.
+      expect(usable).toBe(1)
+
+      const result = await revokeAdministrator({ email: actor.email, reason: 'Remove last admin' })
+      expect(result.status).toBe('last-administrator')
+    } finally {
+      for (const accountId of neutralized) {
+        await setAdministratorFlag(accountId, true)
       }
     }
-    const usable = await getDatabase().transaction((tx) => countUsableAdministrators(tx))
-    // The assertion is explicit: with more usable admins present the scenario is
-    // not the final-administrator case, so the test fails loudly instead of passing.
-    expect(usable).toBe(1)
-
-    const result = await revokeAdministrator({ email: actor.email, reason: 'Remove last admin' })
-    expect(result.status).toBe('last-administrator')
   })
 
   it('lists administrators without exposing credentials', async () => {

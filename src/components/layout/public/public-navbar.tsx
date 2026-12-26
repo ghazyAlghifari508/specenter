@@ -3,7 +3,6 @@ import { ChevronDown, Menu, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { SpecenterLogo } from '@/components/brand'
 import { ThemeIconToggle } from '@/components/shared/theme-toggle'
-import { getButtonClassName } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
 import { MOBILE_MENU_PANEL_ID, MobileNavigation } from './mobile-navigation'
@@ -15,8 +14,8 @@ import {
   isResourcesActive,
   LANDING_ANCHOR_IDS,
   RESOURCES_DROPDOWN_ITEMS,
-  TOP_LEVEL_AUTH_ACTIONS,
 } from './public-navigation'
+import { MobileTopBarAction, PublicSessionActions } from './public-session-actions'
 
 const NAV_LINK_BASE =
   'inline-flex items-center gap-1 rounded-[6px] px-2.5 py-2 text-[14px] leading-[21px] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:px-3'
@@ -178,36 +177,13 @@ export function PublicNavbar() {
         {/* Desktop & Tablet Right Actions */}
         <div className="hidden items-center gap-2 md:flex md:justify-end lg:gap-2.5">
           <ThemeIconToggle />
-          <Link
-            to={TOP_LEVEL_AUTH_ACTIONS.login.to}
-            className="rounded-[6px] px-1.5 py-1.5 text-[14px] font-normal leading-[21px] text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            {TOP_LEVEL_AUTH_ACTIONS.login.label}
-          </Link>
-          <Link
-            to={TOP_LEVEL_AUTH_ACTIONS.getStarted.to}
-            className={getButtonClassName({
-              variant: 'primary',
-              size: 'md',
-              className:
-                'md:h-[34px] md:px-[14px] md:text-[13px] lg:h-[39px] lg:px-[16px] lg:text-[14px]',
-            })}
-          >
-            {TOP_LEVEL_AUTH_ACTIONS.getStarted.label}
-          </Link>
+          <PublicSessionActions variant="desktop" />
         </div>
 
         {/* Mobile Right Actions */}
         <div className="flex items-center gap-2.5 md:hidden">
           <ThemeIconToggle />
-          {!mobileOpen ? (
-            <Link
-              to={TOP_LEVEL_AUTH_ACTIONS.login.to}
-              className="rounded-[6px] px-1.5 py-1.5 text-[14px] font-normal leading-[21px] text-foreground-secondary transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              {TOP_LEVEL_AUTH_ACTIONS.login.label}
-            </Link>
-          ) : null}
+          {!mobileOpen ? <MobileTopBarAction /> : null}
           <button
             ref={mobileTriggerRef}
             type="button"
