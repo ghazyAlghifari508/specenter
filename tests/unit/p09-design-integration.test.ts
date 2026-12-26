@@ -301,6 +301,13 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
     expect(accepted.project.designGenerationResult?.screens[0]?.html).toContain('Garden dashboard')
     expect(accepted.project.designDirection?.source).toBe('deterministic-default')
     expect(accepted.project.designNeedsReview).toBe(false)
+    // S03: the shared design contract revision is persisted with the artifact and
+    // the deterministic application shell is composed into the accepted screen.
+    expect(
+      accepted.project.designGenerationResult?.history?.[0]?.sourceReferences
+        ?.designContractRevision,
+    ).toMatch(/^dc_[0-9a-f]{8}$/)
+    expect(accepted.project.designGenerationResult?.screens[0]?.html).toContain('sp-shell-sidebar')
     const artifact = accepted.project.designGenerationResult!
     const screenId = artifact.screens[0]!.id
 
@@ -956,7 +963,15 @@ describe.runIf(databaseConfigured)('P09 durable Design workflow on real PostgreS
         })
       }
       if (request.system === DESIGN_SCREEN_SYSTEM_PROMPT) {
-        const isPlotDetail = request.prompt.includes('plot-detail')
+        // The screen being generated is identified by its structured key field;
+        // the shared contract now also lists every sibling name and navigation
+        // label, so a plain substring search would match both screens.
+        const screenKey = (
+          JSON.parse(
+            request.prompt.replace(/^<project_data>\n/, '').replace(/\n<\/project_data>$/, ''),
+          ) as { screen: { key: string } }
+        ).screen.key
+        const isPlotDetail = screenKey === 'plot-detail'
         if (isPlotDetail) await secondScreenGate
         return response({
           html: designHtml(

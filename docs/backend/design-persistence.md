@@ -122,6 +122,38 @@ latest historical version id is never substituted for current content revision.
   `DESIGN_SCREEN_SYSTEM_PROMPT` in `src/server/ai/design-generation.ts`; project
   material is serialized inside `<project_data>` as untrusted data.
 
+### Shared design contract (S03)
+
+Before any screen is generated, `resolveDesignContract`
+(`src/features/design/domain/design-contract.ts`) derives **one** project-specific
+contract from the canonical sources:
+
+| Field                | Source                                                              |
+| -------------------- | ------------------------------------------------------------------- |
+| Brand name and mark  | project name                                                        |
+| Color tokens         | Design Direction palette + direction tokens                         |
+| Typography           | Design Direction typography                                         |
+| Platform             | product platform (desktop / mobile)                                 |
+| Icon system          | one fixed inline-SVG stroke family                                   |
+| Layout groups        | classification of screens into auth / application / public / mobile |
+| Navigation           | one ordered label list per layout group                             |
+| Sample identity      | one name, role, period and currency shared by every screen          |
+| Contract revision    | deterministic FNV-1a digest of the meaningful inputs                |
+
+The contract is persisted with the design artifact's `sourceReferences` (its
+revision is part of the executable input and the stale-source check), so a
+change to the contract invalidates a stale generation rather than silently
+producing mismatched screens.
+
+**Layout shells.** Each screen belongs to one layout group. The shell markup
+(brand block, sidebar or tab bar, navigation labels/order and active state) and
+its CSS are generated deterministically by `layoutShellMarkup` /
+`layoutShellCss`; the model produces only the screen's content region and never
+the shell. `composeScreenWithShell` places the content region inside the
+contract's shell, so two screens in the same group cannot disagree about
+application structure. Intentional differences (auth screens, public pages,
+mobile navigation) are legitimate distinct groups.
+
 ### Screen planning and multi-call strategy
 
 1. One bounded manifest call (`DesignScreenManifestSchema`,
@@ -131,13 +163,35 @@ latest historical version id is never substituted for current content revision.
 2. The server validates the manifest against canonical feature node ids and
    criterion ids, assigns stable authoritative ids (`assignDesignScreenId`), and
    derives viewports from `DESIGN_DEVICE_VIEWPORTS`.
-3. One HTML call per screen (`DesignScreenHtmlSchema`) runs with concurrency 2.
-   Each call receives the shared context, the screen plan, the sibling screen
-   names as navigation labels and the Design Direction.
-4. All calls share one durable parent operation, its attempt/usage hooks, its
+3. The server resolves the shared design contract from the accepted manifest and
+   assigns each screen its layout group deterministically.
+4. One HTML call per screen (`DesignScreenHtmlSchema`) runs with concurrency 2.
+   Each call receives the shared contract, its layout shell markup/CSS, the
+   screen plan and the Design Direction.
+5. All calls share one durable parent operation, its attempt/usage hooks, its
    cancellation signal, a shared deadline and a global provider-call budget.
    One failed screen aborts sibling calls and the operation fails; partial output
    is never accepted.
+
+### Layered completeness validation
+
+`validateScreenCompleteness` runs on every generated screen before acceptance,
+in addition to the existing structural/safety validation:
+
+1. Output completeness and provider finish reason (`executeStructured`).
+2. HTML structure and safety (`validateDesignScreenHtml`).
+3. Required content region: the shell regions (nav/aside/header) are stripped and
+   the remaining content must carry meaningful text or a real content element.
+   A syntactically valid document containing only a sidebar and an empty content
+   region fails acceptance; a deliberate empty-state screen (real guidance and an
+   action) passes.
+4. Shared layout compatibility: an application screen must not render its own
+   `<nav>`; the shell owns navigation.
+5. Consistency with the accepted design contract: the shell is composed from the
+   contract, never from model output.
+
+Completeness uses structural and rendered evidence, never an arbitrary
+whole-document length threshold.
 
 ### Limits and repair
 

@@ -29,6 +29,11 @@ export const DesignScreenManifestItemSchema = z.object({
   /** Canonical acceptance criterion ids this screen covers. */
   acceptanceCriterionIds: z.array(z.string().min(1).max(200)).max(50).default([]),
   device: z.enum(['desktop', 'tablet', 'mobile']).default('desktop'),
+  /**
+   * S03 layout group assigned by the canonical design contract. Screens in one
+   * group share one application shell, navigation and brand block.
+   */
+  layoutGroup: z.string().trim().min(1).max(60).optional(),
   /** Important interactions represented by the screen. */
   interactions: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
 })
@@ -38,6 +43,11 @@ export const DesignScreenManifestSchema = z.object({
   screens: z.array(DesignScreenManifestItemSchema).min(1).max(DESIGN_MANIFEST_MAX_SCREENS),
   /** Cross-screen visual notes the screen prompts must respect. */
   sharedVisualDirection: z.string().trim().max(1_500).optional(),
+  /**
+   * Revision of the canonical design contract every screen was planned against.
+   * Present when the manifest was produced by the shared-contract pipeline.
+   */
+  designContractRevision: z.string().trim().min(1).max(80).optional(),
 })
 export type DesignScreenManifest = z.infer<typeof DesignScreenManifestSchema>
 

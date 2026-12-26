@@ -111,6 +111,8 @@ export const ProjectDesignSourceReferencesSchema = z.object({
   featureHierarchyRevision: z.string().optional(),
   /** Design Direction content revision at capture. */
   designDirectionRevision: z.string().optional(),
+  /** Shared design contract revision the screens were generated against (S03). */
+  designContractRevision: z.string().optional(),
 })
 export type ProjectDesignSourceReferences = z.infer<typeof ProjectDesignSourceReferencesSchema>
 

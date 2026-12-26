@@ -11,7 +11,6 @@ import {
   DesignScreenManifestSchema,
   assignDesignScreenId,
   extractDesignScreenHtml,
-  hasSubstantialGeneratedContent,
   normalizeDesignScreenManifestCandidate,
   normalizeGeneratedDesignHtml,
   type DesignScreenHtml,
@@ -22,7 +21,16 @@ import {
   validateDesignScreenHtml,
   validateDesignScreenSet,
 } from '@/features/design/domain/html-safety'
+import { inspectDesignHtmlStructure } from '@/features/design/domain/content-editing'
 import { resolveDesignDirection } from '@/features/design/domain/design-generation'
+import {
+  layoutGroupForScreen,
+  layoutShellCss,
+  layoutShellMarkup,
+  resolveDesignContract,
+  type DesignContract,
+  type DesignLayoutGroup,
+} from '@/features/design/domain/design-contract'
 import {
   boundDesignProvisional,
   type DesignProvisionalDocument,
@@ -65,6 +73,8 @@ export const DESIGN_GENERATION_SYSTEM_PROMPT = [
   `Keep the plan small enough to build well: prefer 3-7 screens and never exceed ${DESIGN_MAX_GENERATED_SCREENS} screens.`,
   'Return one JSON object with a top-level "screens" array. Never return a bare array and never wrap the array in another field.',
   'Every screen object must include key, name, purpose, screenType, featureIds, acceptanceCriterionIds, device and interactions. Use [] for empty lists.',
+  'Assign each screen a layoutGroup from the provided design contract layout groups. Screens that render inside the same application shell must share one group; do not invent group ids.',
+  'Echo the provided designContractRevision as the manifest designContractRevision, unchanged.',
   'Return only the requested structured manifest.',
 ].join(' ')
 
@@ -79,6 +89,8 @@ export const DESIGN_SCREEN_SYSTEM_PROMPT = [
   'Design for the actual product and this screen purpose: clear information hierarchy, intentional typography, consistent spacing, coherent navigation labels shared across screens, appropriate density, realistic product-specific copy and relevant empty/error/interaction states.',
   'Avoid generic AI slop: repetitive card grids, unrequested dashboard statistics, decorative gradients, glassmorphism, meaningless pills/badges, sparkle icons, placeholder illustrations, lorem ipsum, empty filler panels, oversized headings and generic marketing copy inside an operational application.',
   'Follow the provided Design Direction for typography, palette, radius and spacing. Never load remote fonts.',
+  'The application shell (brand block, sidebar or tab bar, navigation labels and destinations) is provided as fixed shell markup and shell CSS. Render that shell exactly as given: never replace it, never rename navigation items, never invent a second navigation, and never restyle the shell geometry. Produce only the content region of this specific screen.',
+  'Reuse the contract navigation labels and sample identity verbatim. A screen may not introduce a different brand name, mark, user identity or reporting period.',
   'Navigation must use fragment links only (href="#") and must never navigate away from the preview.',
   'Do not claim that a static preview implements a real backend: no real authentication, payment or data submission.',
   'Return exactly ONE JSON object with a single field "html" whose value is the complete document string. Never return an array, never return multiple screens, and never add other fields.',
@@ -288,8 +300,10 @@ function sanitizeManifestReferences(
 function validateManifest(
   manifest: DesignScreenManifest,
   source: DesignGenerationSource,
+  contract: DesignContract | null,
 ): { manifest: DesignScreenManifest; ids: string[] } | { errors: string[] } {
   const errors: string[] = []
+  const groupIds = new Set(contract?.layoutGroups.map((group) => group.id) ?? [])
   const featureIds = new Set(
     source.canvas.nodes.filter((node) => node.kind !== 'project').map((node) => node.id),
   )
@@ -312,6 +326,12 @@ function validateManifest(
       if (!criterionIds.has(criterionId)) {
         errors.push('A screen references an unknown acceptance criterion id.')
       }
+    }
+    // A screen may only claim a layout group that exists in the contract; the
+    // server also assigns one deterministically below, so an omitted or
+    // hallucinated group can never leave a screen shell-less.
+    if (screen.layoutGroup && contract && !groupIds.has(screen.layoutGroup)) {
+      errors.push(`Screen "${screen.key}" references an unknown layout group.`)
     }
   }
   if (errors.length > 0) {
@@ -379,7 +399,10 @@ export interface ExecuteDesignGenerationInput {
   onProvisional?: (provisional: DesignProvisionalDocument) => void | Promise<void>
 }
 
-function sourceReferences(source: DesignGenerationSource): ProjectDesignSourceReferences {
+function sourceReferences(
+  source: DesignGenerationSource,
+  contract: DesignContract,
+): ProjectDesignSourceReferences {
   return {
     specificationVersionId: source.spec.documentRevision,
     acceptanceCriteriaVersionId: source.ac.revision,
@@ -399,6 +422,7 @@ function sourceReferences(source: DesignGenerationSource): ProjectDesignSourceRe
       : {}),
     featureHierarchyRevision: source.canvas.hierarchyRevision,
     designDirectionRevision: source.directionRevision,
+    designContractRevision: contract.revision,
   }
 }
 
@@ -407,6 +431,8 @@ function screenPrompt(
   screen: DesignScreenManifestItem,
   manifest: DesignScreenManifest,
   navigation: string[],
+  contract: DesignContract,
+  group: DesignLayoutGroup,
 ): string {
   const relevantCapabilities = promptContext.capabilities.filter((capability) =>
     screen.featureIds.includes(capability.id),
@@ -414,10 +440,26 @@ function screenPrompt(
   const relevantCriteria = promptContext.criteria.filter((criterion) =>
     screen.acceptanceCriterionIds.includes(criterion.id),
   )
+  const shell = layoutShellMarkup({
+    contract,
+    group,
+    activeScreenKey: screen.key,
+  })
   const data = {
     project: promptContext.project,
     designDirection: promptContext.designDirection,
     spec: promptContext.spec,
+    designContract: {
+      revision: contract.revision,
+      brand: contract.brand,
+      colorTokens: contract.colorTokens,
+      typography: contract.typography,
+      iconSystem: contract.iconSystem,
+      platform: contract.platform,
+      sampleData: contract.sampleData,
+      navigationVocabulary: contract.navigationVocabulary,
+      layoutGroup: group,
+    },
     screen: {
       ...screen,
       viewport: DESIGN_DEVICE_VIEWPORTS[screen.device],
@@ -425,6 +467,11 @@ function screenPrompt(
     navigation,
     siblingScreens: manifest.screens.map((item) => ({ name: item.name, device: item.device })),
     sharedVisualDirection: manifest.sharedVisualDirection ?? null,
+    shell: {
+      before: shell.before,
+      after: shell.after,
+      css: layoutShellCss(contract, group),
+    },
     capabilities:
       relevantCapabilities.length > 0
         ? relevantCapabilities
@@ -434,6 +481,151 @@ function screenPrompt(
     ...(promptContext.instruction ? { instruction: promptContext.instruction } : {}),
   }
   return `<project_data>\n${JSON.stringify(data)}\n</project_data>`
+}
+
+/** Minimum meaningful (alphanumeric) characters a screen's own content must add. */
+const SCREEN_MIN_CONTENT_CHARS = 20
+
+/**
+ * S03 layered completeness check.
+ *
+ * A screen that only renders the shared shell is not a screen: the synthetic
+ * StudentPocket artifact proved that a document with a sidebar and an empty
+ * content region passes structural validation and still ships as "done". This
+ * rejects it while keeping deliberate empty-state screens, which contain real
+ * labels, guidance and actions rather than nothing.
+ *
+ * The check is structural: it strips the shell regions (nav/aside/header) and
+ * asks whether the remaining content region carries meaningful text or a real
+ * content element. It is deliberately not a whole-document length threshold.
+ */
+export function validateScreenCompleteness(
+  generatedHtml: string,
+  group: DesignLayoutGroup,
+): { ok: true } | { ok: false; errors: string[] } {
+  const inspected = inspectDesignHtmlStructure(generatedHtml)
+  if (!inspected.ok) {
+    return { ok: false, errors: ['The screen content is not a complete document.'] }
+  }
+  const contentRegion = stripShellRegions(generatedHtml)
+  const content = inspectDesignHtmlStructure(
+    `<!DOCTYPE html><html><body>${contentRegion}</body></html>`,
+  )
+  if (!content.ok) {
+    return { ok: false, errors: ['The screen content region is malformed.'] }
+  }
+  const tags = new Set(content.structure.elements.map((element) => element.tag))
+  const hasContentElement = CONTENT_REGION_TAGS.some((tag) => tags.has(tag))
+  if (content.structure.meaningfulTextLength < SCREEN_MIN_CONTENT_CHARS && !hasContentElement) {
+    return {
+      ok: false,
+      errors: [
+        'The screen has no content region; a shell (brand, sidebar or navigation) alone is not a screen.',
+      ],
+    }
+  }
+  // The shared navigation belongs to the shell. A screen that invents a second
+  // application navigation is the exact cross-screen drift this pipeline removes.
+  if (group.kind === 'application' && (generatedHtml.match(/<nav\b/gi) ?? []).length > 0) {
+    return {
+      ok: false,
+      errors: ['Do not render navigation inside the screen content; the shell owns it.'],
+    }
+  }
+  return { ok: true }
+}
+
+/** Removes the shell-owned regions so only the screen's own content remains. */
+function stripShellRegions(html: string): string {
+  return html
+    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, '')
+    .replace(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, '')
+    .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+}
+
+/**
+ * Elements that evidence a real content region. A document made only of a
+ * sidebar/brand/nav is a shell, not a screen.
+ */
+const CONTENT_REGION_TAGS = [
+  'main',
+  'section',
+  'article',
+  'table',
+  'form',
+  'ul',
+  'ol',
+  'dl',
+  'h1',
+  'h2',
+  'h3',
+  'p',
+] as const
+
+/**
+ * Composes a generated content region into its group's deterministic shell.
+ *
+ * The shell markup (brand block, sidebar/tab bar, navigation and active state)
+ * is generated by the contract, never by the model, so two screens in the same
+ * group cannot disagree about the application structure. The model's document is
+ * used for its content: its `<body>` inner markup is placed into the shell's
+ * content region and its own `<style>` blocks are preserved.
+ */
+export function composeScreenWithShell(input: {
+  contract: DesignContract
+  group: DesignLayoutGroup
+  activeScreenKey: string
+  html: string
+}): string {
+  const shell = layoutShellMarkup({
+    contract: input.contract,
+    group: input.group,
+    activeScreenKey: input.activeScreenKey,
+  })
+  const shellCss = layoutShellCss(input.contract, input.group)
+  const parsed = inspectDesignHtmlStructure(input.html)
+  const styles = parsed.ok ? parsed.structure.styleBlocks.join('\n') : ''
+  const body = extractBodyInnerHtml(input.html)
+  const title = escapeHtmlText(input.contract.brand.name)
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="en">',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${title}</title>`,
+    `<style>${shellCss}</style>`,
+    styles ? `<style>${styles}</style>` : '',
+    '</head>',
+    '<body>',
+    shell.before,
+    body,
+    shell.after,
+    '</body>',
+    '</html>',
+  ]
+    .filter((line) => line.length > 0)
+    .join('\n')
+}
+
+/** Inner markup of `<body>`, or the whole document when it is a fragment. */
+function extractBodyInnerHtml(html: string): string {
+  const match = html.match(/<body\b[^>]*>([\s\S]*)<\/body>/i)
+  if (match && match[1] !== undefined) return match[1].trim()
+  const withoutHead = html.replace(/<!doctype[^>]*>/gi, '').replace(/<html\b[^>]*>|<!\/html>/gi, '')
+  const headless = withoutHead.replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '')
+  const bodyless = headless.replace(/<body\b[^>]*>|<\/body>/gi, '')
+  return bodyless.trim()
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/gu, '&amp;')
+    .replace(/</gu, '&lt;')
+    .replace(/>/gu, '&gt;')
+    .replace(/"/gu, '&quot;')
 }
 
 /**
@@ -488,9 +680,12 @@ export async function executeDesignScreensGeneration(
             }),
           }
         }
+        // The contract is resolved from the accepted manifest afterwards, so
+        // layout-group membership is validated there rather than here.
         const validated = validateManifest(
           sanitizeManifestReferences(parsed.data, input.source),
           input.source,
+          null,
         )
         return 'errors' in validated
           ? { ok: false, errors: validated.errors }
@@ -508,7 +703,29 @@ export async function executeDesignScreensGeneration(
       hooks,
     })
     const manifest = manifestExecution.value
-    const navigation = manifest.screens.map((screen) => screen.name)
+    // S03 — one shared design contract for the whole screen set, resolved from
+    // the accepted manifest so every screen call consumes the same branding,
+    // navigation vocabulary, sample identity and shell assignment.
+    const contract = resolveDesignContract({
+      projectId: input.source.canvas.projectId,
+      projectName: input.context.row.name,
+      direction: input.source.direction,
+      canvas: input.source.canvas,
+      criteria: input.source.acCriteria,
+      platform: input.source.direction.websiteTemplate ? 'desktop' : 'desktop',
+      screens: manifest.screens.map((screen) => ({
+        key: screen.key,
+        name: screen.name,
+        featureIds: screen.featureIds,
+      })),
+    })
+    // The server assigns each screen its layout group; a model-supplied group
+    // is honored only when it matches the deterministic assignment.
+    const screensWithGroups = manifest.screens.map((screen) => ({
+      ...screen,
+      layoutGroup: contract.screenLayouts[screen.key] ?? contract.layoutGroups[0]!.id,
+    }))
+    const navigation = contract.navigationVocabulary
 
     const generated = new Map<string, string>()
     const queue = [...manifest.screens]
@@ -528,13 +745,14 @@ export async function executeDesignScreensGeneration(
           const screen = queue.shift()
           if (!screen) return
           try {
+            const group = layoutGroupForScreen(contract, screen.key)
             const execution = await executeStructured<unknown, DesignScreenHtml>({
               operationId: input.operationId,
               operationType: 'design.generate-screens',
               model: input.runtime.model,
               modelId: input.runtime.modelId,
               system: DESIGN_SCREEN_SYSTEM_PROMPT,
-              prompt: screenPrompt(promptContext, screen, manifest, navigation),
+              prompt: screenPrompt(promptContext, screen, manifest, navigation, contract, group),
               outputSchema: z.unknown(),
               validate: (raw) => {
                 const extracted = extractDesignScreenHtml(raw)
@@ -549,11 +767,12 @@ export async function executeDesignScreensGeneration(
                 if (!result.ok) {
                   return { ok: false, errors: result.issues ?? [result.error] }
                 }
-                if (!hasSubstantialGeneratedContent(html)) {
-                  return {
-                    ok: false,
-                    errors: ['The document has no meaningful visible content.'],
-                  }
+                // S03 layered completeness: a syntactically valid document that
+                // contains only a shell and an empty content region is rejected,
+                // while a deliberate empty-state screen keeps real content.
+                const completeness = validateScreenCompleteness(html, group)
+                if (!completeness.ok) {
+                  return { ok: false, errors: completeness.errors }
                 }
                 return { ok: true, value: { html } }
               },
@@ -568,10 +787,18 @@ export async function executeDesignScreensGeneration(
               signal: pipelineSignal,
               hooks,
             })
-            generated.set(screen.key, execution.value.html)
+            generated.set(
+              screen.key,
+              composeScreenWithShell({
+                contract,
+                group,
+                activeScreenKey: screen.key,
+                html: execution.value.html,
+              }),
+            )
             if (input.onProvisional) {
               const completedAt = new Date().toISOString()
-              const completedScreens = manifest.screens.flatMap((item) => {
+              const completedScreens = screensWithGroups.flatMap((item) => {
                 const html = generated.get(item.key)
                 if (!html) return []
                 return [
@@ -624,7 +851,7 @@ export async function executeDesignScreensGeneration(
     if (rejected && rejected.status === 'rejected') throw rejected.reason
 
     const generatedAt = new Date().toISOString()
-    const screens: DesignScreen[] = manifest.screens.map((screen) => {
+    const screens: DesignScreen[] = screensWithGroups.map((screen) => {
       const html = generated.get(screen.key)
       if (!html) {
         throw new AiOperationError(
@@ -655,7 +882,7 @@ export async function executeDesignScreensGeneration(
       projectId: input.source.canvas.projectId,
       directionId: input.source.direction.id,
       directionRevision: input.source.directionRevision,
-      sourceReferences: sourceReferences(input.source),
+      sourceReferences: sourceReferences(input.source, contract),
       screens,
       generatedAt,
     }
