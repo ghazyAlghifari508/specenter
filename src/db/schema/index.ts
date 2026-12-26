@@ -10,7 +10,7 @@
  *   `accounts` (plural)   — Specenter's application account profile entity.
  *   `user`, `session`, `verification` — Better Auth managed identity tables.
  */
-export { user, session, account, verification } from './auth'
+export { user, session, account, verification, deviceCode } from './auth'
 export { accounts, onboardingPreferences } from './account'
 export { projects } from './projects'
 export {

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as PublicRouteImport } from './routes/_public'
 import { Route as UserRouteImport } from './routes/_user'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as DeviceRouteImport } from './routes/device'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -48,6 +49,7 @@ import { Route as AdminTransactionsIndexRouteImport } from './routes/admin/trans
 import { Route as AdminTransactionsTransactionIdRouteImport } from './routes/admin/transactions.$transactionId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users.$userId'
+import { Route as ApiAgentSplatRouteImport } from './routes/api/agent/$'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiMidtransNotificationRouteImport } from './routes/api/midtrans/notification'
 import { Route as UserDashboardAppIndexRouteImport } from './routes/_user/_dashboard/app/index'
@@ -83,6 +85,11 @@ const UserRoute = UserRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeviceRoute = DeviceRouteImport.update({
+  id: '/device',
+  path: '/device',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -267,6 +274,11 @@ const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
   path: '/$userId',
   getParentRoute: () => AdminUsersRoute,
 } as any)
+const ApiAgentSplatRoute = ApiAgentSplatRouteImport.update({
+  id: '/api/agent/$',
+  path: '/api/agent/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -405,6 +417,7 @@ const UserSettingsBillingPaymentsPaymentIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof PublicIndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/device': typeof DeviceRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/register': typeof RegisterRoute
@@ -433,6 +446,7 @@ export interface FileRoutesByFullPath {
   '/admin/subscriptions/$subscriptionId': typeof AdminSubscriptionsSubscriptionIdRoute
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/agent/$': typeof ApiAgentSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/help/': typeof PublicHelpIndexRoute
@@ -465,6 +479,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof PublicIndexRoute
+  '/device': typeof DeviceRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/register': typeof RegisterRoute
@@ -487,6 +502,7 @@ export interface FileRoutesByTo {
   '/admin/subscriptions/$subscriptionId': typeof AdminSubscriptionsSubscriptionIdRoute
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/agent/$': typeof ApiAgentSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/help': typeof PublicHelpIndexRoute
@@ -522,6 +538,7 @@ export interface FileRoutesById {
   '/_public': typeof PublicRouteWithChildren
   '/_user': typeof UserRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/device': typeof DeviceRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
   '/register': typeof RegisterRoute
@@ -552,6 +569,7 @@ export interface FileRoutesById {
   '/admin/subscriptions/$subscriptionId': typeof AdminSubscriptionsSubscriptionIdRoute
   '/admin/transactions/$transactionId': typeof AdminTransactionsTransactionIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
+  '/api/agent/$': typeof ApiAgentSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/midtrans/notification': typeof ApiMidtransNotificationRoute
   '/_public/help/': typeof PublicHelpIndexRoute
@@ -587,6 +605,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/device'
     | '/login'
     | '/onboarding'
     | '/register'
@@ -615,6 +634,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions/$subscriptionId'
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
+    | '/api/agent/$'
     | '/api/auth/$'
     | '/api/midtrans/notification'
     | '/help/'
@@ -647,6 +667,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/device'
     | '/login'
     | '/onboarding'
     | '/register'
@@ -669,6 +690,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions/$subscriptionId'
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
+    | '/api/agent/$'
     | '/api/auth/$'
     | '/api/midtrans/notification'
     | '/help'
@@ -703,6 +725,7 @@ export interface FileRouteTypes {
     | '/_public'
     | '/_user'
     | '/admin'
+    | '/device'
     | '/login'
     | '/onboarding'
     | '/register'
@@ -733,6 +756,7 @@ export interface FileRouteTypes {
     | '/admin/subscriptions/$subscriptionId'
     | '/admin/transactions/$transactionId'
     | '/admin/users/$userId'
+    | '/api/agent/$'
     | '/api/auth/$'
     | '/api/midtrans/notification'
     | '/_public/help/'
@@ -768,9 +792,11 @@ export interface RootRouteChildren {
   PublicRoute: typeof PublicRouteWithChildren
   UserRoute: typeof UserRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  DeviceRoute: typeof DeviceRoute
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
   RegisterRoute: typeof RegisterRoute
+  ApiAgentSplatRoute: typeof ApiAgentSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiMidtransNotificationRoute: typeof ApiMidtransNotificationRoute
 }
@@ -796,6 +822,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/device': {
+      id: '/device'
+      path: '/device'
+      fullPath: '/device'
+      preLoaderRoute: typeof DeviceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -1049,6 +1082,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/$userId'
       preLoaderRoute: typeof AdminUsersUserIdRouteImport
       parentRoute: typeof AdminUsersRoute
+    }
+    '/api/agent/$': {
+      id: '/api/agent/$'
+      path: '/api/agent/$'
+      fullPath: '/api/agent/$'
+      preLoaderRoute: typeof ApiAgentSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -1424,9 +1464,11 @@ const rootRouteChildren: RootRouteChildren = {
   PublicRoute: PublicRouteWithChildren,
   UserRoute: UserRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  DeviceRoute: DeviceRoute,
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
   RegisterRoute: RegisterRoute,
+  ApiAgentSplatRoute: ApiAgentSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiMidtransNotificationRoute: ApiMidtransNotificationRoute,
 }

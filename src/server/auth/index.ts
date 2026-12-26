@@ -1,6 +1,8 @@
 import '@tanstack/react-start/server-only'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { bearer } from 'better-auth/plugins'
+import { deviceAuthorization } from 'better-auth/plugins/device-authorization'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { getDatabase } from '@/db'
 import * as schema from '@/db/schema'
@@ -44,9 +46,28 @@ function createAuthInstance() {
         session: schema.session,
         account: schema.account,
         verification: schema.verification,
+        deviceCode: schema.deviceCode,
       },
     }),
-    plugins: [tanstackStartCookies()],
+    plugins: [
+      tanstackStartCookies(),
+      /**
+       * CLI authentication: `Authorization: Bearer <session-token>` is resolved
+       * to the same validated session as the cookie, so the Agent API never
+       * needs a second identity authority.
+       */
+      bearer(),
+      /**
+       * RFC 8628 device authorization for `specenter login`: the user approves
+       * in the browser, the CLI receives a revocable session token. The client
+       * id is a stable public identifier, not a secret.
+       */
+      deviceAuthorization({
+        expiresIn: '10m',
+        interval: '2s',
+        validateClient: (clientId) => clientId === 'specenter-cli',
+      }),
+    ],
     trustedOrigins,
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,

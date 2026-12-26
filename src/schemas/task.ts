@@ -81,6 +81,14 @@ export const TaskStatusUpdateSchema = z.object({
   source: z.enum(['manual', 'cli']),
   updatedAt: z.string(),
   eventId: z.string().optional(),
+  /**
+   * Concise agent-reported implementation/verification evidence attached by the
+   * CLI. It is explicitly self-reported (`source: 'cli'`) and never treated as
+   * an independently verified result.
+   */
+  evidence: z.string().max(2000).optional(),
+  /** Explicit reason recorded when an agent blocks a task back to Not started. */
+  blockedReason: z.string().max(500).optional(),
 })
 export type TaskStatusUpdate = z.infer<typeof TaskStatusUpdateSchema>
 

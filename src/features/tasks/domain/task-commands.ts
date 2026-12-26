@@ -686,6 +686,10 @@ export interface SetStatusOptions {
   source?: 'manual' | 'cli'
   eventId?: string
   acknowledgeWarning?: boolean
+  /** Agent-reported evidence (CLI source only). */
+  evidence?: string
+  /** Blocked reason when the CLI returns a task to Not started. */
+  blockedReason?: string
 }
 
 export function setTaskStatus(
@@ -728,6 +732,8 @@ export function setTaskStatus(
       source,
       updatedAt: nowIso,
       ...(options.eventId ? { eventId: options.eventId } : {}),
+      ...(options.evidence ? { evidence: options.evidence.slice(0, 2000) } : {}),
+      ...(options.blockedReason ? { blockedReason: options.blockedReason.slice(0, 500) } : {}),
     }
     if (source === 'cli' && unfinished.length > 0) {
       next.reviewState = {

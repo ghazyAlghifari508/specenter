@@ -655,8 +655,15 @@ async function loadCurrentSourceForAcknowledgment(
 
 // ── Progress mutations ─────────────────────────────────────────────────
 
+export interface AgentProgressProvenance {
+  /** Marks the transition as agent-originated (CLI) rather than manual UI. */
+  source?: 'manual' | 'cli'
+  evidence?: string
+  blockedReason?: string
+}
+
 export async function mutateBuildProgressRow(
-  input: BuildProgressMutationInput & { ownerId: string },
+  input: BuildProgressMutationInput & { ownerId: string } & AgentProgressProvenance,
 ): Promise<BuildStoreResult> {
   return getDatabase().transaction(async (tx) => {
     const row = await lockOwnedProjectRow(tx, input.ownerId, input.projectId)
@@ -677,8 +684,10 @@ export async function mutateBuildProgressRow(
         input.taskId,
         input.status,
         {
-          source: 'manual',
+          source: input.source ?? 'manual',
           ...(input.acknowledgeWarning ? { acknowledgeWarning: true } : {}),
+          ...(input.evidence ? { evidence: input.evidence } : {}),
+          ...(input.blockedReason ? { blockedReason: input.blockedReason } : {}),
         },
         nowIso,
       )
