@@ -216,18 +216,18 @@ describe('F06 Help Center, Documentation Navigation & Help Article', () => {
     cleanups = []
   })
 
-  it('maintains a unique 6-topic / 18-article catalog with derived counts, featured guide labels, and alias resolution', () => {
+  it('maintains a unique 6-topic / 19-article catalog with derived counts, featured guide labels, and alias resolution', () => {
     expect(HELP_TOPICS).toHaveLength(6)
-    expect(HELP_ARTICLES).toHaveLength(18)
+    expect(HELP_ARTICLES).toHaveLength(19)
 
     const ids = new Set(HELP_ARTICLES.map((a) => a.id))
     const slugs = new Set(HELP_ARTICLES.map((a) => a.slug))
-    expect(ids.size).toBe(18)
-    expect(slugs.size).toBe(18)
+    expect(ids.size).toBe(19)
+    expect(slugs.size).toBe(19)
 
     expect(getTopicArticleCount('getting-started')).toBe(2)
     expect(getTopicArticleCount('project-planning')).toBe(3)
-    expect(getTopicArticleCount('specifications-tasks')).toBe(4)
+    expect(getTopicArticleCount('specifications-tasks')).toBe(5)
     expect(getTopicArticleCount('editing-revisions')).toBe(3)
     expect(getTopicArticleCount('billing-usage')).toBe(3)
     expect(getTopicArticleCount('account-workspace')).toBe(3)

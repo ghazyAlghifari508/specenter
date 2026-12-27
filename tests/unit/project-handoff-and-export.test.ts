@@ -251,12 +251,35 @@ function projectFixture(overrides: Partial<ProjectRecord> = {}): ProjectRecord {
 }
 
 describe('F17 implementation handoff', () => {
-  it('builds the canonical prompt without invented commands or credentials', () => {
-    const prompt = buildImplementationPrompt('Fintrack')
+  it('builds the project-specific handoff prompt from the verified CLI contract', () => {
+    const prompt = buildImplementationPrompt({
+      projectName: 'Fintrack',
+      projectId: 'proj_fintrack',
+      apiUrl: 'https://app.specenter.test',
+      artifacts: {
+        specRevision: 'prdrev_1',
+        acRevision: 'ac_1',
+        designRevision: 'designver_1',
+        planRevision: 'plan-1',
+        progressRevision: 'progress-1',
+      },
+    })
     expect(prompt).toContain('Fintrack')
-    expect(prompt).toContain('configured Specenter CLI, if available')
-    expect(prompt).toContain('exported planning files')
-    expect(prompt).not.toMatch(/npm install|npx |specenter login|access token/i)
+    expect(prompt).toContain('proj_fintrack')
+    expect(prompt).toContain('https://app.specenter.test')
+    expect(prompt).toContain(
+      'specenter init --project proj_fintrack --api https://app.specenter.test',
+    )
+    expect(prompt).toContain('specenter tasks next --json')
+    expect(prompt).toContain('specenter login')
+    expect(prompt).toContain('prdrev_1')
+    // Distribution truth: the registry package is not published, so the prompt
+    // documents the verified local tarball install instead of a dead command.
+    expect(prompt).toContain('not published on npm')
+    expect(prompt).toContain('specenter-cli-0.1.0.tgz')
+    expect(prompt).not.toContain('npm install -g @specenter/cli')
+    // No credentials or tokens are ever embedded.
+    expect(prompt).not.toMatch(/access_token|Bearer\s+[A-Za-z0-9]|token=|secret/i)
   })
 
   it('resolves deterministic simulated connection outcomes without claiming real connectivity', async () => {
@@ -516,9 +539,10 @@ describe('F17 implementation handoff', () => {
   })
 
   it('R38.36 prompt carries design context only when provided', () => {
-    const legacy = buildImplementationPrompt('Fintrack')
+    const legacy = buildImplementationPrompt({ projectName: 'Fintrack' })
     expect(legacy).not.toContain('design-tokens')
-    const withDesign = buildImplementationPrompt('Fintrack', {
+    const withDesign = buildImplementationPrompt({
+      projectName: 'Fintrack',
       hasDesign: true,
       designChanged: true,
       stackLabels: ['React'],
@@ -527,7 +551,7 @@ describe('F17 implementation handoff', () => {
     expect(withDesign).toContain('React')
     expect(withDesign).toContain('design/design-tokens.json')
     expect(withDesign).toContain('earlier Design version')
-    expect(withDesign).toContain('configured Specenter CLI, if available')
+    expect(withDesign).toContain('specenter tasks next --json')
   })
 
   it('exports manually edited canonical Design HTML without editor bridge code', async () => {

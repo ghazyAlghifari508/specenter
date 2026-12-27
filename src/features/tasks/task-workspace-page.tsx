@@ -31,6 +31,7 @@ import {
 } from '@/features/projects/hooks/use-projects'
 import { writeDeferredBuildState, extractDeferredBuildState } from '@/services/project-artifacts'
 import { detectBuildPersistenceActions } from './domain/build-persistence'
+import { shouldDeferExternalWorkspaceSync } from './domain/workspace-sync'
 import {
   resolveArtifactAvailability,
   resolveDesignApplicability,
@@ -74,7 +75,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const toast = useToast()
   const user = useSessionStore((state) => state.user)
   const ownerId = user?.id ?? 'user_demo'
-  const projectQuery = useProjectQuery(ownerId, projectId)
+  const projectQuery = useProjectQuery(ownerId, projectId, undefined, { liveProgress: true })
   const project = projectQuery.data
   const generation = useGenerationWorkflow(projectId)
   const savePlanMutation = useMutateBuildPlanMutation(ownerId)
@@ -152,12 +153,23 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
   const persistingRef = useRef(false)
   const [retryToken, setRetryToken] = useState(0)
 
+  const deferExternalSync = shouldDeferExternalWorkspaceSync({
+    sameProject: storeProjectId === projectId,
+    hasLocalWorkspace: workspace !== null,
+    saveStatus,
+  })
   useEffect(() => {
     if (!project) {
       return
     }
     const key = `${projectId}:${project.taskWorkspaceState?.source.generationOperationId ?? project.taskGenerationResult?.operationId ?? 'none'}:${project.taskWorkspaceState?.updatedAt ?? ''}`
     if (initializedRef.current === key && storeProjectId === projectId && workspace) {
+      return
+    }
+    // A background progress refresh must never clobber unsaved local Build
+    // edits. While a save is in flight or pending, defer applying the newer
+    // server snapshot until the pending mutation settles.
+    if (deferExternalSync) {
       return
     }
     if (storeProjectId !== projectId) {
@@ -174,7 +186,7 @@ function TaskWorkspacePageContent({ projectId, initialView }: TaskWorkspacePageP
     lastPersistedRef.current =
       project.taskWorkspaceState ?? useTaskWorkspaceStore.getState().workspace
     initializedRef.current = key
-  }, [project, projectId, initialize, reset, storeProjectId, workspace])
+  }, [project, projectId, initialize, reset, storeProjectId, workspace, deferExternalSync])
 
   useEffect(() => {
     if (!initialView || !workspace || storeProjectId !== projectId) {

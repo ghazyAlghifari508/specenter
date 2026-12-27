@@ -138,5 +138,71 @@ authentication required, `3` conflict/stale/invalid transition/dependency.
 CLI mutations go through `mutateBuildProgressRow`, the same canonical Build
 store consumed by the browser. They update the `task_artifacts` row and bump
 `progressRevision`, so the Kanban Board and Build Canvas observe the same task
-ids and status after their next query refresh (< 2s polling interval in the
-Build workspace). No separate task database or status authority exists.
+ids and status without a manual reload. No separate task database or status
+authority exists.
+
+How the browser observes CLI progress:
+
+- The Build workspace (`TaskWorkspacePage`) opens `useProjectQuery` with
+  `liveProgress: true`. That adds `refetchInterval = BUILD_PROGRESS_SYNC_INTERVAL_MS`
+  (2000 ms) and `refetchIntervalInBackground: false`, so polling pauses in a
+  hidden tab.
+- A refreshed project record with a new `taskWorkspaceState.updatedAt` is
+  applied to the task store, which updates the Kanban Board, Build Map and
+  progress counts from the same canonical `task_artifacts` row.
+- While the browser holds unsaved local Build edits (`dirty` or `saving`), an
+  external refresh is deferred by `shouldDeferExternalWorkspaceSync` so a CLI
+  update can never overwrite pending local work. Once the save settles, the
+  next refresh applies normally.
+- Progress mutations only touch progress/layout-compatible fields; they never
+  bump `planRevision` or invalidate Spec/AC/Design revisions.
+- When a tab reconnects or becomes active again, the next poll restores the
+  canonical current progress.
+
+## 7. Implement with AI handoff
+
+`src/features/project-handoff/domain/cli-capabilities.ts` is the single
+maintained CLI capability contract used by both the handoff prompt and the
+"Implement with AI" dialog: package name, CLI/API versions, Node requirement,
+command list, task mutation flags, exit codes, distribution state and
+documentation link. `tests/unit/s05-agent-handoff.test.tsx` checks it against
+`packages/cli/package.json` and the CLI's own help output.
+
+`buildImplementationPrompt` generates the project-specific prompt from actual
+project data:
+
+- project name, stable project id and the real API endpoint;
+- accepted artifact revisions captured at handoff time (Spec, AC, Design, Build
+  plan, progress);
+- the mandatory preflight sequence (inspect repository, Node version, package
+  manager, CLI presence, install, `doctor`, `whoami`, `login` wait, `init`,
+  `project info`, begin);
+- canonical artifact retrieval commands, the dependency-aware task workflow
+  (`tasks next` → `start` → implement → verify → `review` → `complete` or
+  `block`), the review policy, revision preconditions, recovery guidance and
+  exit codes.
+
+The prompt never contains tokens or credentials. It reflects distribution
+truth: while `CLI_DISTRIBUTION.published` is false it instructs the local
+tarball install and never advertises `npm install -g @specenter/cli`.
+
+The dialog presents the Project name, the copyable CLI setup command (with a
+muted unpublished note while applicable), the agent instructions, a link to the
+"Connect your coding agent" help article
+(`/help/connect-your-coding-agent`) and a Copy prompt action.
+
+## 8. Revision integrity for agents
+
+- `tasks next`, `tasks list`, `tasks start`/`review`/`complete` expose
+  `planRevision` and `progressRevision`; mutations accept them as
+  `--expected-plan-revision` / `--expected-progress-revision`.
+- A replaced plan fails with `stale_artifact_revision` even when the requested
+  status was already reached, so an agent cannot silently continue against an
+  incompatible plan.
+- A concurrent browser write while a CLI mutation runs is surfaced as
+  `concurrent_update_conflict` or `stale_artifact_revision` with recovery
+  guidance; the prompt tells the agent to refresh via `tasks next` and re-check
+  the task.
+- If the accepted Spec, AC, Design or Build plan revisions changed since the
+  handoff prompt was generated, the prompt instructs the agent to re-read the
+  affected artifacts and re-check the current task before continuing.

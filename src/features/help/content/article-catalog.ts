@@ -191,6 +191,15 @@ export const HELP_ARTICLES: readonly HelpArticleSummary[] = [
     ],
     contentStatus: 'provisional',
   },
+  {
+    id: 'connect-your-coding-agent',
+    slug: 'connect-your-coding-agent',
+    topicId: 'specifications-tasks',
+    title: 'Connect your coding agent',
+    description: 'Authorize the Specenter CLI, bind a repository, and keep task progress in sync.',
+    keywords: ['cli', 'coding agent', 'implement with ai', 'handoff', 'login', 'agent api'],
+    contentStatus: 'provisional',
+  },
 
   // Editing & revisions (3)
   {

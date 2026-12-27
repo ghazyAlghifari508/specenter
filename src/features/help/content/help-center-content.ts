@@ -53,6 +53,7 @@ export const HELP_CENTER_TOPICS: readonly HelpCenterTopic[] = [
       'write-acceptance-criteria',
       'work-with-task-dependencies',
       'export-your-plan',
+      'connect-your-coding-agent',
     ],
   },
   {
@@ -76,9 +77,10 @@ export const HELP_CENTER_TOPICS: readonly HelpCenterTopic[] = [
     title: 'Implementation & export',
     description: 'Take your plan into development.',
     artwork: 'handoff',
-    articleSlugs: ['export-your-plan'],
+    articleSlugs: ['export-your-plan', 'connect-your-coding-agent'],
     allArticleSlugs: [
       'export-your-plan',
+      'connect-your-coding-agent',
       'how-the-planning-workflow-works',
       'work-with-task-dependencies',
     ],

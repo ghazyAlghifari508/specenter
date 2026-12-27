@@ -99,6 +99,55 @@ const CREATE_FIRST_PROJECT_DOC: HelpArticleDocument = {
 }
 
 const PROVISIONAL_DOCUMENTS: Record<string, HelpArticleDocument> = {
+  'connect-your-coding-agent': {
+    id: 'connect-your-coding-agent',
+    status: 'provisional',
+    sections: [
+      {
+        id: 'install-the-cli',
+        heading: '1. Install the Specenter CLI',
+        tocLabel: 'Install the CLI',
+        paragraphs: [
+          'The Specenter CLI (@specenter/cli) lets a coding agent on your computer read accepted planning artifacts and update task progress for your projects. It requires Node.js 22 or newer and works on Windows, macOS, and Linux.',
+          'The package is not published on npm yet. Build and install the local tarball from the Specenter repository: run `node scripts/build.mjs` and `npm pack` inside `packages/cli`, then run `npm install -g ./specenter-cli-0.1.0.tgz`. Check the installation with `specenter --version`.',
+        ],
+      },
+      {
+        id: 'authorize-the-cli',
+        heading: '2. Authorize access',
+        tocLabel: 'Authorize access',
+        paragraphs: [
+          'Run `specenter login`. The CLI prints a verification URL and a short code. Sign in to Specenter, open the device page, and approve the code. The CLI receives a revocable token bound to your account; it never inherits administrator privileges. Run `specenter logout` to revoke it.',
+        ],
+      },
+      {
+        id: 'bind-a-repository',
+        heading: '3. Bind a repository',
+        tocLabel: 'Bind a repository',
+        paragraphs: [
+          'Run `specenter init --project <project-id>` in your repository. It writes a non-secret `specenter.json` containing the project id, API URL, and API version after verifying the project belongs to your account. Run `specenter doctor` to check the runtime, credentials, binding, and API reachability.',
+        ],
+      },
+      {
+        id: 'retrieve-artifacts-and-tasks',
+        heading: '4. Retrieve artifacts and work through tasks',
+        tocLabel: 'Retrieve artifacts and tasks',
+        paragraphs: [
+          'Use `specenter spec get --json`, `specenter ac get --json`, `specenter design list --json`, and `specenter tasks list --json` to read canonical artifacts. Then run `specenter tasks next --json` to select the next dependency-eligible task.',
+          'Mark the task In progress with `specenter tasks start <task-id>` before implementing. After implementing and verifying, submit the task with `specenter tasks review <task-id> --evidence "<summary>"` and mark it Done only when the completion policy is satisfied. If blocked, run `specenter tasks block <task-id> --reason "<reason>"`.',
+        ],
+      },
+      {
+        id: 'sync-and-recovery',
+        heading: '5. Synchronization and recovery',
+        tocLabel: 'Synchronization and recovery',
+        paragraphs: [
+          'Task updates appear in the Build Board and Map automatically while the workspace is open. Pass the plan and progress revisions you received from the CLI as --expected-plan-revision and --expected-progress-revision so stale work is rejected instead of overwriting newer progress.',
+          'If the CLI reports a stale revision or a replaced task plan, run `specenter tasks next --json` again and re-check the task before continuing. Exit code 2 means you need to run `specenter login` again.',
+        ],
+      },
+    ],
+  },
   'how-the-planning-workflow-works': {
     id: 'how-the-planning-workflow-works',
     status: 'provisional',

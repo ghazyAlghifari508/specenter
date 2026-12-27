@@ -50,10 +50,36 @@ export function useProjectsQuery(
   })
 }
 
+export interface ProjectQueryOptions {
+  /**
+   * Poll the canonical project record while this observer is mounted so that
+   * external mutations (for example coding-agent CLI task updates) appear
+   * without a manual refresh. Polling pauses while the tab is in the
+   * background (TanStack Query default).
+   */
+  liveProgress?: boolean
+}
+
+/** Build-workspace polling interval for external progress synchronization. */
+export const BUILD_PROGRESS_SYNC_INTERVAL_MS = 2000
+
+/** Refetch options for a project query; external sync polls only while active. */
+export function projectQueryRefetchOptions(options: ProjectQueryOptions = {}): {
+  refetchInterval?: number
+  refetchIntervalInBackground?: boolean
+} {
+  if (!options.liveProgress) return {}
+  return {
+    refetchInterval: BUILD_PROGRESS_SYNC_INTERVAL_MS,
+    refetchIntervalInBackground: false,
+  }
+}
+
 export function useProjectQuery(
   ownerId: string | null | undefined,
   projectId: string,
   projectService: ProjectService = serverProjectService,
+  options: ProjectQueryOptions = {},
 ) {
   return useQuery<ProjectRecord | null, Error>({
     queryKey: projectQueryKeys.detail(ownerId ?? 'anonymous', projectId),
@@ -64,6 +90,7 @@ export function useProjectQuery(
       }
       return projectService.getProject({ ownerId, projectId })
     },
+    ...projectQueryRefetchOptions(options),
   })
 }
 

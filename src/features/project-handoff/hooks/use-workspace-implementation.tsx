@@ -96,7 +96,17 @@ export function useWorkspaceImplementationActions(
         )
       }
       files.push('implementation.md')
-      const prompt = buildImplementationPrompt(project.name, {
+      const prompt = buildImplementationPrompt({
+        projectName: project.name,
+        projectId: project.id,
+        apiUrl: typeof window !== 'undefined' ? window.location.origin : null,
+        artifacts: {
+          specRevision: project.prdWorkspaceState?.document.documentRevision ?? null,
+          acRevision: project.acWorkspaceState?.revision ?? null,
+          designRevision: designArtifact?.versionId ?? null,
+          planRevision: project.taskWorkspaceState?.planRevision ?? null,
+          progressRevision: project.taskWorkspaceState?.progressRevision ?? null,
+        },
         stackLabels: stackLabelsFor(project),
         hasDesign: Boolean(designArtifact),
         designChanged: Boolean(
@@ -194,6 +204,7 @@ export function useWorkspaceImplementationActions(
       <ImplementationPromptDialog
         key={project?.id ?? 'no-project'}
         open={implementationPromptOpen}
+        projectName={project?.name ?? null}
         prompt={implementationPromptState.prompt}
         preparationError={implementationPromptState.error}
         finalFocus={implementationTriggerRef}

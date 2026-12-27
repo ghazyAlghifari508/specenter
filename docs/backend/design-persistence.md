@@ -128,17 +128,17 @@ Before any screen is generated, `resolveDesignContract`
 (`src/features/design/domain/design-contract.ts`) derives **one** project-specific
 contract from the canonical sources:
 
-| Field                | Source                                                              |
-| -------------------- | ------------------------------------------------------------------- |
-| Brand name and mark  | project name                                                        |
-| Color tokens         | Design Direction palette + direction tokens                         |
-| Typography           | Design Direction typography                                         |
-| Platform             | product platform (desktop / mobile)                                 |
-| Icon system          | one fixed inline-SVG stroke family                                   |
-| Layout groups        | classification of screens into auth / application / public / mobile |
-| Navigation           | one ordered label list per layout group                             |
-| Sample identity      | one name, role, period and currency shared by every screen          |
-| Contract revision    | deterministic FNV-1a digest of the meaningful inputs                |
+| Field               | Source                                                              |
+| ------------------- | ------------------------------------------------------------------- |
+| Brand name and mark | project name                                                        |
+| Color tokens        | Design Direction palette + direction tokens                         |
+| Typography          | Design Direction typography                                         |
+| Platform            | product platform (desktop / mobile)                                 |
+| Icon system         | one fixed inline-SVG stroke family                                  |
+| Layout groups       | classification of screens into auth / application / public / mobile |
+| Navigation          | one ordered label list per layout group                             |
+| Sample identity     | one name, role, period and currency shared by every screen          |
+| Contract revision   | deterministic FNV-1a digest of the meaningful inputs                |
 
 The contract is persisted with the design artifact's `sourceReferences` (its
 revision is part of the executable input and the stale-source check), so a

@@ -593,7 +593,7 @@ describe('F25 group D — task workspace and handoff', () => {
     expect(model.sourceRevisions.plan).toBe(state.planRevision)
     expect(model.readiness).toBeDefined()
 
-    const prompt = buildImplementationPrompt(project.name)
+    const prompt = buildImplementationPrompt({ projectName: project.name, projectId: project.id })
     expect(prompt).toContain('Budgetly')
     expect(prompt).not.toContain('Fintrack')
   })
