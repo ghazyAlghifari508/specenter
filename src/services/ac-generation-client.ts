@@ -64,6 +64,9 @@ export function createServerAcGenerationService(): AcceptanceCriteriaGenerationS
         state = await waitForDurableOperation({
           operationId: started.operationId,
           signal: request.signal,
+          onPending: (operation) => {
+            if (operation.progress?.ac) request.onProgress?.(operation.progress.ac)
+          },
         })
       } catch (error) {
         if (error instanceof DurableGenerationAbortedError) {

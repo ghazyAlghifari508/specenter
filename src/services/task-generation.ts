@@ -1,6 +1,7 @@
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectRecord } from '@/schemas/project'
 import type { TaskGenerationResult } from '@/schemas/task'
+import type { BuildProvisionalDocument } from '@/features/tasks/domain/generation/provisional-plan'
 import type { DurableGenerationHandle } from './prd-generation'
 
 export type TaskGenerationOutcome = 'ready' | 'failed' | 'offline' | 'insufficient-usage'
@@ -27,6 +28,8 @@ export class TaskGenerationError extends Error {
 
 export interface TaskGenerationProgress {
   stages: readonly string[]
+  /** Validated phases/tasks streamed by the durable worker, when available. */
+  provisional?: BuildProvisionalDocument
 }
 
 export interface TaskGenerationRequest {

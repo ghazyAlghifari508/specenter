@@ -1936,7 +1936,11 @@ export function startDesignGeneration(
             frames = progress.screens.map((screen) => ({ id: screen.id, name: screen.name }))
           }
           reportProgress({
-            design: { stage: progress.stage, frames },
+            design: {
+              stage: progress.stage,
+              frames,
+              ...(progress.provisional ? { provisional: progress.provisional } : {}),
+            },
           })
         },
       })
@@ -2081,7 +2085,20 @@ export function startTaskGeneration(
         signal,
         delayMs: config.taskGenerationDelayMs,
         onProgress: (progress) => {
-          reportProgress({ tasks: { stages: [...progress.stages] } })
+          reportProgress({
+            tasks: {
+              stages: [...progress.stages],
+              ...(progress.provisional
+                ? {
+                    provisional: progress.provisional,
+                    phases: progress.provisional.phases.map((phase) => ({
+                      id: phase.id,
+                      title: phase.title,
+                    })),
+                  }
+                : {}),
+            },
+          })
         },
       })
       if (isDurableHandle(result)) {

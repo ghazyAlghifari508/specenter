@@ -1,5 +1,6 @@
 import type { AcWorkspaceState } from '@/schemas/ac'
 import type { ProjectDesignArtifact } from '@/schemas/design'
+import type { DesignProvisionalDocument } from '@/features/design/domain/generation/provisional-design'
 import type { PrdDocument } from '@/schemas/prd'
 import type { ProjectRecord } from '@/schemas/project'
 import type { DurableGenerationHandle } from './prd-generation'
@@ -25,6 +26,8 @@ export class DesignGenerationError extends Error {
 export interface DesignGenerationProgress {
   stage: 'direction' | 'screens' | 'assembling'
   screens?: readonly { id: string; name: string }[]
+  /** Validated screens streamed by the durable worker, when available. */
+  provisional?: DesignProvisionalDocument
 }
 
 export interface GenerateDesignRequest {

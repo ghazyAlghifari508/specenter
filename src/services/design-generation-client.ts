@@ -76,6 +76,15 @@ export function createServerDesignGenerationService(): DesignGenerationService {
         state = await waitForDurableOperation({
           operationId: started.operationId,
           signal: request.signal,
+          onPending: (operation) => {
+            const provisional = operation.progress?.design
+            if (!provisional) return
+            request.onProgress?.({
+              stage: 'screens',
+              screens: provisional.screens.map((screen) => ({ id: screen.id, name: screen.name })),
+              provisional,
+            })
+          },
         })
       } catch (error) {
         if (error instanceof DurableGenerationAbortedError) {
